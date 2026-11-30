@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.14 — 2026-11-30
+
+Release carries the site bundle.
+
+- The hosted demo deploys when a release is published.
+
+### Upgrade
+
+No database migrations are added in this release.
+
 ## 0.4.13 — 2026-11-25
 
 Orbit 0.4.13 supports hosted setup with mail disabled and lets the setup owner sign in with `rer signin`. It retains rer 0.2.113.

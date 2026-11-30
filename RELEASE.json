@@ -1,17 +1,12 @@
 {
-  "version": "0.4.13",
-  "previousVersion": "0.4.12",
-  "date": "2026-11-25",
-  "publicReleaseNotes": "Orbit 0.4.13 supports hosted setup with mail disabled and lets the setup owner sign in with `rer signin`. It retains rer 0.2.113.\n\n- Deploy with `MAIL_PROVIDER=none` when no mail provider is configured. Use `rer signin` to open the owner sign-in link and confirm it in the browser. The link expires and can be used once.\n- Orbit disables invitations and email delivery while mail is off. Keep the existing provider configuration if the workspace uses email delivery.\n\n### Upgrade\n\nStop writes and take a private backup before updating from 0.4.12 in place. Apply `migrations/core/0093_owner_signin_rer.sql` through the usual rer upgrade. The migration moves existing owner sign-in grants to the table rer uses. Preserve the migration ledger and all previously applied migrations.",
+  "version": "0.4.14",
+  "previousVersion": "0.4.13",
+  "date": "2026-11-30",
+  "publicReleaseNotes": "Release carries the site bundle.\n\n- The hosted demo deploys when a release is published.\n\n### Upgrade\n\nNo database migrations are added in this release.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [
-    {
-      "id": "migrations/core/0093_owner_signin_rer.sql",
-      "buyerSteps": "Apply once through rer during the upgrade. This migration renames the owner sign-in grant table and replaces the owner lookup views. Existing grant rows and previously applied migrations are preserved."
-    }
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Update from 0.4.12 in place after stopping writes and taking a private backup outside the checkout. Use rer export locally or Records → Export archive when hosted. Adopt v0.4.13 and run rer install with Node 22.20.0, pnpm 10.12.4 and rer 0.2.113. Use rer setup locally or rer deploy --env-file .dev.vars.deploy when hosted. Preserve the migration ledger, all previously applied migrations and owner customizations. Let rer apply migrations/core/0093_owner_signin_rer.sql once. Older installations must first account for earlier pending migrations. Preserve the workspace's existing provider configuration if it uses email delivery. With MAIL_PROVIDER=none, use rer signin to confirm owner access and verify existing records before resuming writes."
+  "agentUpdateInstructions": "Adopt v0.4.14 using the normal rer upgrade and retain existing configuration, customizations and the migration ledger. Apply pending migrations from earlier releases through rer."
 }
