@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "78eaad7d00b7ca39f9da68dfa9967182b3430ac36d666b4725b833d7f584dfff",
+      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
       "executable": false
     },
     "agent-surface.json": {
@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "bc7ad092521f9d963db213c02311fe3b55005cd1a63afa587aaee17b714fd9dc",
+      "sha256": "0e758ebdefcc06003037bde7822ac7534375a57838dbfeb712d03bb8d008b3fe",
       "executable": false
     },
     "CLAUDE.md": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2c7cce58a1437e4b0104046706ee4c79ad96965c233d8a36149a3573f1fe2872",
+      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
       "executable": false
     },
     "DEMO.md": {
@@ -3835,7 +3835,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ecea25460c40c6e75af67fdffc649136facf7978551678e1152fb9d64f4f6302",
+      "sha256": "f975a578bd59b7e941132674ad1219cc1b6bbbdf98ed79e4ebabff6ab24647e5",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -3959,11 +3959,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "899e5158a25138909c64f04a644800aa689c1b2940635da1df4aa863b6333e8f",
+      "sha256": "dbb649f1a9865b10dbd61c85545ed8d6470cfcda5ccc22ebc4678a990733b888",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "8471569c83af0f170050df739f86032495ff4dbe6294d1ee564f39de00c7152d",
+      "sha256": "158273ee5e8ad89875ae34518981590bef7e68c0cbfbfd931fe5e74fc999dc88",
       "executable": false
     },
     "rer-project.json": {
@@ -4323,7 +4323,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "f0f6ef134232a57431aaa828d2e5b6ee76dcef2ecf99ab980222925e8fbdf10f",
+      "sha256": "73fad74c3178026eb37e5a64a1770d2cb0a2894d7f8b59e0afbf41bd1554c673",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.15 — 2026-12-01
+
+Import acceptance no longer names a CRM vendor.
+
+- RECORD-008's acceptance point now reads as CSV exports of an existing CRM. Orbit's import runs on mapped CSV files and its tests use HubSpot-shaped fixtures; no export from a live HubSpot account has been imported, so the listing makes no such claim.
+
+### Upgrade
+
+No database migrations are added in this release.
+
 ## 0.4.14 — 2026-11-30
 
 Release carries the site bundle.
