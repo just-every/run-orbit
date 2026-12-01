@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b1111cf2e42c6c112e98f7d9fbc6968f608a36c303939b8e0cf4d3e0a5b61caa",
+      "sha256": "7b47318acf60f3acabb9006da1ce784a6484238979a63a569c2c45c51b8527da",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1697d62b3b5ac1b714f2b7b8b738b73ad952773fd10709b07548d0087d59b6d1",
+      "sha256": "4f1db1ec08bdb66b6e2c9923f0e09c27b68d5a4ffcc88bd6acf1871239becacb",
       "executable": false
     },
     "DEMO.md": {
@@ -815,7 +815,7 @@
       "executable": false
     },
     "docs/imports/MOVING.md": {
-      "sha256": "92a782fac6b1f4a197e02e71e25702a28a996ce446cb8f1b9bcc031cbe6efcd1",
+      "sha256": "4aba34760f7e409be029316b52c797d588646c5dc84ab85f716fe44030a78e4d",
       "executable": false
     },
     "docs/overview.md": {
@@ -3903,7 +3903,7 @@
       "executable": false
     },
     "public/moving-guide.html": {
-      "sha256": "14298a9b7c38654dd838ef4c73feb03752a7b504a8d0e2c55608a11adae1fdca",
+      "sha256": "00dca5f1c9b4c4abadade689306f6ea9d071facecc31cd6759bda635d4e343dd",
       "executable": false
     },
     "public/operator-native.css": {
@@ -6459,11 +6459,11 @@
       "executable": false
     },
     "src/core/features/imports/planner.ts": {
-      "sha256": "ae67165a190edcf614b39c6a8e692566a9fcdda96d06c03cd07e8ddb22723b9a",
+      "sha256": "b8a4fc635a55f1987bd8d686941c7cd3835799c4debedf28f26e1b9d4f53ad52",
       "executable": false
     },
     "src/core/features/imports/repository.ts": {
-      "sha256": "f4270dc3c197e9183400b0ee72278845274fb21503cb27fccdc91ead2c8aee2a",
+      "sha256": "9f181449f2c39bab34468a1d40bec25ae72766bf0a0726f4f982fa1adad846b0",
       "executable": false
     },
     "src/core/features/imports/review-erasure.ts": {
@@ -6483,7 +6483,7 @@
       "executable": false
     },
     "src/core/features/imports/salesforce/csv.ts": {
-      "sha256": "765a2ab275fe423a2bcf907ad1d26a8b3011e9ff72407453a154544ed8aa9ef0",
+      "sha256": "81caee8228c2da4076aeda74372e0a0b6ab4825fb57359c720b787107830507c",
       "executable": false
     },
     "src/core/features/imports/source.ts": {
@@ -6935,7 +6935,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/import-provenance.ts": {
-      "sha256": "2fc7a2e95f5482dd87d2f8dda4b790225bc503a65a19b72d90296838602764fc",
+      "sha256": "c49a39909510ac4bc851c24074944676dbf685e36abe309597f7617dce9fe576",
       "executable": false
     },
     "src/core/features/operator/ui/imports-hubspot.tsx": {
@@ -6951,7 +6951,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/imports-page.tsx": {
-      "sha256": "95f76a857ac991a9f2241e7874b3eda52727aab2b2074f11a78bc13e599cb10e",
+      "sha256": "957f5f605e780e73f61840b1b4ba3b7a3c5553c059d89a7c45bbcdd952e6dfec",
       "executable": false
     },
     "src/core/features/operator/ui/imports-pipedrive.tsx": {
@@ -10803,7 +10803,7 @@
       "executable": false
     },
     "tests/e2e/imports-salesforce.mjs": {
-      "sha256": "5f942ac02c5fe32a72a2102cf6c7826b4077d45b827edfc187f194a12c6f30dd",
+      "sha256": "74446fb913eed83dfabef6ce2931f5f96eabc58c43086712627878b722057702",
       "executable": false
     },
     "tests/e2e/imports.spec.mjs": {
@@ -11895,7 +11895,7 @@
       "executable": false
     },
     "tests/support/salesforce-import-proof.ts": {
-      "sha256": "5be060afd849649158dbfa721832b33e92fa92333a802891430d40dda5917fc2",
+      "sha256": "7f328cb0c0bf88303da6be6a5d17ea457334d24575c1e0938146130f1fd6020d",
       "executable": false
     },
     "tests/support/saved-views-proof.ts": {

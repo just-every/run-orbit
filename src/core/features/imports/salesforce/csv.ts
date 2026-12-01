@@ -1,14 +1,29 @@
 import type { Row } from '../source';
 import type { ImportPlan } from '../../../../modules/import-kit/d1/index';
 
+const assumedCurrencyPrefix = 'SALESFORCE_ASSUMED_CURRENCY_';
+
+export function salesforceAssumedCurrency(currency: string) {
+  return {
+    severity: 'warning' as const,
+    code: `${assumedCurrencyPrefix}${currency}`,
+    message: `Opportunities with an amount and no currency code use the reviewed workspace currency (${currency}).`,
+  };
+}
+
 export function salesforceReviewCurrency(plan: ImportPlan) {
   if (!plan.namespace.startsWith('orbit:salesforce:')) return undefined;
+  let hasAmountWithoutCurrency = false;
   for (const entry of plan.entries) {
     if (entry.source.kind !== 'deal' || entry.rejection) continue;
-    const payload = entry.source.payload as { data?: { currency?: string } };
+    const payload = entry.source.payload as { data?: { currency?: string; amount?: string } };
     const currency = payload.data?.currency?.toUpperCase();
     if (currency) return currency;
+    if (payload.data?.amount) hasAmountWithoutCurrency = true;
   }
+  if (!hasAmountWithoutCurrency) return undefined;
+  const assumed = plan.source.diagnostics.find(item => item.code.startsWith(assumedCurrencyPrefix));
+  return assumed?.code.slice(assumedCurrencyPrefix.length) ?? null;
 }
 
 export function salesforceDomain(website: string) {

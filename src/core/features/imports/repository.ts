@@ -31,6 +31,7 @@ export class ImportRepository {
  if(plan.entries.some(e=>e.source.kind==='suppression'&&e.rejection))throw new RecordError(409,'Resolve all rejected suppression rows before applying any records.');
  let job=review.job_id?await readD1ImportJob(review.job_id,context):undefined;
  const currency=(!job||['queued','applying','failed'].includes(job.state))?salesforceReviewCurrency(plan):undefined;
+ if(currency===null)throw new RecordError(409,'This Salesforce review did not record the workspace currency. Run a new dry run before applying its amounts.');
  if(currency){
   const currentCurrency=sql("EXISTS(SELECT 1 FROM workspace_settings WHERE id='workspace' AND currency=?)",currency);
   const current=await this.db.prepare(`SELECT ${currentCurrency.sql} AS matches`).bind(currency).first<{matches:number}>();
@@ -38,6 +39,7 @@ export class ImportRepository {
   const authority=context.authorization.predicate;
   context.authorization.predicate=(action,destination)=>{
    const check=authority(action,destination);
+   if(action!=='apply')return check;
    return sql(`(${check.sql}) AND (${currentCurrency.sql})`,...check.params??[],currency);
   };
  }

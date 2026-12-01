@@ -1285,7 +1285,7 @@ Core · target · **partial** · Cites BASE-DATA-001, BASE-INPUT-001 · Rules D-
 2. Repeat with an authorized real export.
 
 **Evidence.** `src/core/features/imports/salesforce/csv.ts`; `tests/support/salesforce-import-proof.ts`; `tests/e2e/imports-salesforce.mjs`
-**Gap.** Reviewed Accounts, Contacts, Opportunities and Opportunity Contact Roles CSVs retain source IDs and link records through mapped stages. Synthetic exports exercise a preview that leaves customer records untouched, both direct and role-based contact links, stage mappings, replay and undo around native edits. Apply rechecks the workspace currency when the reviewed export includes currency codes. OAuth and sandbox qualification, authorized customer export, Leads and conversions, record types, broader owner and role translation, activity, custom objects, products, files and automation mapping remain pending.
+**Gap.** Reviewed Accounts, Contacts, Opportunities and Opportunity Contact Roles CSVs retain source IDs and link records through mapped stages. Synthetic exports exercise a preview that leaves customer records untouched, both direct and role-based contact links, stage mappings, replay and undo around native edits. Apply rechecks the workspace currency for reviewed amounts, including those without an explicit currency code. The review reports role metadata and full website URLs retained only in the source CSV, and contact links skipped on existing matched opportunities. OAuth and sandbox qualification, authorized customer export, Leads and conversions, record types, broader owner and role translation, activity, custom objects, products, files and automation mapping remain pending.
 
 ### Connected selling, follow-up and automation
 

@@ -15,7 +15,7 @@ export async function salesforceBrowserFlow(page, settings) {
   await page.setViewportSize({width:390,height:900});
   await page.goto('/app/settings/data/import');
 
-  async function preview() {
+  async function preview({firstRun = false} = {}) {
     await page.getByRole('radio',{name:'Salesforce CSV',exact:true}).check();
     for (const file of input.files) {
       await page.getByLabel(filenames[file.kind],{exact:true}).setInputFiles({
@@ -23,6 +23,7 @@ export async function salesforceBrowserFlow(page, settings) {
       });
     }
     await page.getByRole('button',{name:'Review dry run',exact:true}).click();
+    if (firstRun) await expect(page.getByLabel('Name for this import')).toHaveValue('');
     await page.getByLabel('Name for this import').fill(input.account);
     const mappings = page.locator('.crm-mapping');
     await expect(mappings.filter({hasText:'Contacts: Contact.csv'}).getByLabel('Account ID (from Accounts)')).toHaveValue('AccountId');
@@ -46,13 +47,14 @@ export async function salesforceBrowserFlow(page, settings) {
     await expect(page.getByRole('status')).toContainText('Import undone',{timeout:90_000});
   }
 
-  await preview();
+  await preview({firstRun:true});
   const result = page.getByRole('list',{name:'Dry run row results'});
   const reviewedDeal = result.getByRole('listitem').filter({hasText:'Salesforce Alder renewal'});
   await reviewedDeal.getByText('Audit details',{exact:true}).click();
   await expect(reviewedDeal).toContainText(`Destination stage: ${stage.name}`);
   await expect(reviewedDeal.getByText(ids.deal,{exact:true})).toBeVisible();
   await expect(result).toContainText('links with opportunity');
+  await expect(result).toContainText('role label stay in the reviewed CSV');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect(await list('company','Salesforce Alder')).toHaveLength(0);
   expect(await list('contact','sf-maya@example.test')).toHaveLength(0);

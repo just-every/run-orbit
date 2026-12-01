@@ -8,7 +8,7 @@ export function importKindLabel(kind:ImportKind,vendor:ImportInput['vendor']){
  return kindNames[kind];
 }
 /** An import's name with its kind, unless the name already says it: "HubSpot 72407 (HubSpot export)", "Spreadsheet". */
-export function importLabel(account:string,vendor:string){const kind=vendors[vendor];if(!kind)return account;return account.trim().toLowerCase()===kind.toLowerCase()||!account.trim()?account.trim()||kind[0]!.toUpperCase()+kind.slice(1):`${account} (${kind})`;}
+export function importLabel(account:string,vendor:string){if(!Object.hasOwn(vendors,vendor))return account;const kind=vendors[vendor];return account.trim().toLowerCase()===kind.toLowerCase()||!account.trim()?account.trim()||kind[0]!.toUpperCase()+kind.slice(1):`${account} (${kind})`;}
 /** Decode only the importer-owned custom field's structured format, never customer prose. */
 export function importProvenance(name:string,value:unknown,operators:readonly {id:string;display_name:string}[]=[]):Record<string,unknown>|null{
  if(name!=='import_source')return null;

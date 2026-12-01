@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createId} from '../../src/core/shared/ids';
+import {nativeId} from '../../src/core/features/imports/source';
 import type {launchFixture} from './launch-fixture';
 import {createDependencies} from './dependencies';
 import {finish,json} from './crm-import-flow';
@@ -22,12 +23,14 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   const invalid = structuredClone(source);
   invalid.files[1].csv = invalid.files[1].csv.replace(ids.otherAccount, '001900000000999AAA');
   invalid.files[2].csv = invalid.files[2].csv.replace('200,USD', '200,EUR');
+  invalid.files[2].csv = invalid.files[2].csv.replace('150,USD', '150.001,USD');
   invalid.files[3].csv += `\r\n00K900000000103AAA,${ids.deal},003900000000999AAA,false,Reviewer`;
   const rejected = await preview(invalid);
   const reasons = rejected.rows.filter((row: any) => row.status === 'rejected').map((row: any) => row.reason);
-  assert.equal(reasons.length, 4);
+  assert.equal(reasons.length, 5);
   assert.ok(reasons.some((reason: string) => /companies file/.test(reason)));
   assert.ok(reasons.some((reason: string) => /currency differs/.test(reason)));
+  assert.ok(reasons.some((reason: string) => /fractions of a cent/.test(reason)));
   assert.ok(reasons.some((reason: string) => /contacts file/.test(reason)));
   assert.ok(reasons.some((reason: string) => /deals file/.test(reason)));
 
@@ -40,6 +43,8 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   const role = review.rows.find((row: any) => row.sourceId === ids.primaryRole);
   assert.equal(role.status, 'ready');
   assert.equal(role.details.contact_id, ids.adviser);
+  assert.match(role.reason, /ID and role label stay in the reviewed CSV/);
+  assert.match(review.rows.find((row: any) => row.sourceId === ids.account).reason, /full website URL stays in the reviewed CSV/);
   const saved = await json(await f.request(`imports/${review.id}`));
   assert.deepEqual(saved.rows, review.rows);
   assert.equal(saved.job, null);
@@ -47,10 +52,18 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   assert.deepEqual(await snapshot(), before);
   const settings = {name:'Launch checks',timezone:'UTC',workingHours:{days:[1,2,3,4,5],start:'09:00',end:'17:00'},
     staleIntervalDays:14,awaitingResponseWorkingDays:5,freeMailDomains:[]};
+  const unlabelled = structuredClone(source);
+  unlabelled.files[2].csv = unlabelled.files[2].csv.replace(',CurrencyIsoCode', '').replaceAll(',USD', '');
+  delete unlabelled.files[2].mapping.currency;
+  const assumed = await preview(unlabelled);
+  assert.equal(assumed.counts.rejected, 0);
+  assert.match(assumed.rows.find((row: any) => row.sourceId === ids.deal).reason, /reviewed workspace currency \(USD\)/);
   await json(await f.request('settings', 'PUT', {...settings,currency:'EUR'}));
-  const staleCurrency = await f.request(`imports/${review.id}/apply`, 'POST', {fingerprint:review.fingerprint,confirmed:true});
-  assert.equal(staleCurrency.status, 409);
-  assert.match((await staleCurrency.json() as {error:string}).error, /currency changed/);
+  for (const savedReview of [review, assumed]) {
+    const staleCurrency = await f.request(`imports/${savedReview.id}/apply`, 'POST', {fingerprint:savedReview.fingerprint,confirmed:true});
+    assert.equal(staleCurrency.status, 409);
+    assert.match((await staleCurrency.json() as {error:string}).error, /currency changed/);
+  }
   assert.deepEqual(await snapshot(), before);
   await json(await f.request('settings', 'PUT', {...settings,currency:'USD'}));
   await finish(f, review);
@@ -84,6 +97,8 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   const closed = await detail('opportunity', otherDeal.id);
   assert.equal(closed.record.stage_id, wonStage);
   assert.equal(closed.record.lifecycle, 'won');
+  assert.notEqual(closed.record.company_id, account.id);
+  assert.equal(closed.contacts[0].company_id, closed.record.company_id);
   assert.equal(closed.contacts[0].email, 'sf-jo@example.test');
   assert.equal(closed.contacts[0].is_primary, 1);
   assert.equal(closed.contacts.length, 1);
@@ -111,4 +126,22 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   assert.equal((await f.request(`records/opportunity/${otherDeal.id}`)).status, 404);
   assert.equal((await list('company', 'Salesforce Birch')).length, 0);
   assert.equal((await list('contact', 'sf-jo@example.test')).length, 0);
+
+  const foreignOrg = {...source, account:'Separate Salesforce org', files:source.files.slice(2)};
+  const missingParents = await preview(foreignOrg);
+  assert.equal(missingParents.counts.rejected, 6);
+  assert.ok(missingParents.rows.every((row: any) => row.status === 'rejected'));
+
+  // The native row survives a Records restore without private import markers.
+  const restoredDealId = nativeId(`orbit:salesforce:${foreignOrg.account}`, 'deal', ids.deal);
+  const restored = await f.records.prepareSave('opportunity', {
+    title:'Restored opportunity', stage_id:f.stage, value_cents:0,
+  }, f.actor, undefined, {createId:restoredDealId});
+  await f.db.batch(restored.statements);
+  const existing = await preview({...source, account:foreignOrg.account});
+  assert.equal(existing.rows.find((row: any) => row.sourceId === ids.deal).status, 'linked');
+  const skippedRoles = existing.rows.filter((row: any) => row.kind === 'contact_role' && row.status === 'rejected');
+  assert.equal(skippedRoles.length, 2);
+  assert.ok(skippedRoles.every((row: any) => /kept the existing opportunity/.test(row.reason)));
+  assert.deepEqual((await detail('opportunity', restoredDealId)).contacts, []);
 }

@@ -12,7 +12,7 @@ import type { ImportInput } from './contracts';
 import {plannedOwner,importOwnerSnapshots} from './owner-targets';
 import {mapImportOwners,importOwners} from './owners';
 import {namedCompanies} from './named-companies';
-import {salesforceContactRoles,salesforceDomain,salesforceLifecycle,salesforceOpportunityContacts} from './salesforce/csv';
+import {salesforceAssumedCurrency,salesforceContactRoles,salesforceDomain,salesforceLifecycle,salesforceOpportunityContacts} from './salesforce/csv';
 
 /** A custom field keeps a whole number or decimal as a number, and everything else as text. */
 function customValues(values:Record<string,string>){return Object.fromEntries(Object.entries(values).map(([name,value])=>[name,/^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(value)?Number(value):value]));}
@@ -78,6 +78,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const ownerSnapshots=await importOwnerSnapshots(db,rows.filter(row=>['contact','company'].includes(row.kind)).map(row=>({kind:row.kind,id:references.get(`${row.kind}:${row.id}`)!})));
  const companyFor=named.contactCompanies;
  const contactRoles=salesforceContactRoles(rows,duplicates);
+ const existingDealSources=new Set(rows.filter(row=>row.kind==='deal'&&existing.has(row)).map(row=>row.id));
  function permission(row:Row){return row.data.permission?.toLowerCase()==='subscribed'||(!row.data.permission&&input.contactability==='confirmed_contactable');}
  function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key);if(!match||duplicates.has(key)||rows.some(other=>other.kind===kind&&other.id===value&&other.error))throw new Error(`This row names a ${kind==='deal'?'deal':kind} ID that is not in the ${kind==='deal'?'deals':kind==='company'?'companies':'contacts'} file. Add that file, or check the ID.`);return match;});}
  const order=['suppression','company','contact','deal','note','call','meeting','task','contact_role'];
@@ -85,7 +86,8 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(row.error)throw new Error(row.error);if(duplicates.has(`${row.kind}:${row.id}`))throw new Error('Duplicate source ID in this file.');
   if(row.kind==='contact_role'){
    if(!references.has(`deal:${row.data.opportunity_id}`)||linked(row,'deal','opportunity_id').length!==1)throw new Error('A contact role must link to one opportunity.');
-   results.set(row.source,{effects:[]});continue;
+   if(existingDealSources.has(row.data.opportunity_id))throw new Error('Orbit kept the existing opportunity and its saved contact links. This contact role will not be applied.');
+   results.set(row.source,{effects:[],unmapped:[{reason:'Orbit applies this contact link with the opportunity. The Salesforce contact role ID and role label stay in the reviewed CSV.'}]});continue;
   }
   if(row.kind==='suppression'){const reference=nativeId(namespace,'suppression-reference',row.id);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:'suppression',record_id:stopId,source_id:row.id,mailbox:email(row.data.email)!},links:[]}}]});continue;}
   const ownerMapping=row.ownerMapping,ownerEffects=ownerMapping&&['contact','company'].includes(row.kind)?plannedOwner(ownerSnapshots,namespace,row.kind,references.get(`${row.kind}:${row.id}`)!,row.id,ownerMapping,context.authorization.principalId,at,input.account):[];
@@ -97,6 +99,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(salesforce&&row.kind==='deal'){
    if(!stage||!stages.has(stage))throw new Error('Map this row’s source stage to a current Orbit stage.');
    if(data.currency&&data.currency.toUpperCase()!==settings?.currency)throw new Error('Salesforce currency differs from the Orbit workspace currency. Orbit does not convert amounts.');
+   if(data.amount&&!/^\d+(?:\.\d{1,2}0*)?$/.test(data.amount))throw new Error('Use a non-negative Salesforce amount with no fractions of a cent. Orbit does not round source amounts.');
    salesforceLinks=salesforceOpportunityContacts(contactRoles.get(row.id)??[],linked(row,'contact','contact_ids'),role=>linked(role,'contact','contact_id'));
    row.source.payload={...row.source.payload as object,destinationStageId:stage,associations:salesforceLinks.associations};
    row.source.payloadHash=sha256(canonicalJson(row.source.payload));
@@ -160,7 +163,22 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  }catch(error){row.error=(error as Error).message;if(connected)source.diagnostics.push({severity:'warning',code:'UNSUPPORTED_RECORD',message:row.error,kind:row.kind,sourceId:row.id,location:row.source.location});results.set(row.source,{effects:[],rejection:row.error});
   // The exact original remains in kit custody. Rejected rows need only their location and reason in the resumable plan, avoiding unindexed personal-data copies.
   row.source.sourceId=`rejected:${sha256(row.source.sourceId)}`;row.source.payload={rejected:true,...row.reviewColumns?{reviewColumns:row.reviewColumns}:{}};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}}
- for(const row of rows)if(!row.error&&row.unmapped.length){const result=results.get(row.source)!;result.unmapped=[...result.unmapped??[],...row.unmapped.map(column=>({field:`column:${column}`,reason:`Column “${column}” is not imported. Orbit keeps it only in its private copy of the original file.`}))];}
+ let assumedSalesforceCurrency=false;
+ for(const row of rows){
+  if(row.error)continue;
+  const result=results.get(row.source)!;
+  const unmapped=row.unmapped.map(column=>({field:`column:${column}`,reason:`Column “${column}” is not imported. Orbit keeps it only in its private copy of the original file.`}));
+  if(salesforce&&!existing.has(row)){
+   if(row.kind==='company'&&row.data.website)unmapped.push({field:'website',reason:'Orbit stores the website domain. The full website URL stays in the reviewed CSV.'});
+   if(row.kind==='deal'&&row.data.amount&&!row.data.currency&&settings?.currency){
+    assumedSalesforceCurrency=true;
+    unmapped.push({field:'currency',reason:`No source currency code was supplied. Orbit will use the reviewed workspace currency (${settings.currency}).`});
+   }
+   if(row.kind==='deal'&&!row.data.is_closed&&!/^(true|1)$/i.test(row.data.is_won??''))unmapped.push({field:'is_closed',reason:'The source does not say this opportunity is closed. Orbit will import it as open.'});
+  }
+  if(unmapped.length)result.unmapped=[...result.unmapped??[],...unmapped];
+ }
+ if(assumedSalesforceCurrency&&settings?.currency)source.diagnostics.push(salesforceAssumedCurrency(settings.currency));
  // Each task projection has its own source identity. Erasure and preserved
  // undo receipts address one native target per source, just like owner effects.
  const taskSources:SourceRecord[]=[];

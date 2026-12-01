@@ -46,10 +46,10 @@ Choose **Salesforce CSV** and upload object exports from the same Salesforce org
 
 - **Accounts** with `Id`, `Name` and optionally `Website`.
 - **Contacts** with `Id`, `AccountId`, names, email, and any `HasOptedOutOfEmail` or `EmailBouncedDate` values. A missing opt-out does not establish consent.
-- **Opportunities** with `Id`, `AccountId`, `Name`, `StageName`, and optionally `Amount`, `CloseDate`, `CurrencyIsoCode`, `IsClosed` and `IsWon`. Use amounts in the Orbit workspace currency. Rows with a different currency code are held for review. A saved review with currency codes requires the same workspace currency when you apply it.
+- **Opportunities** with `Id`, `AccountId`, `Name`, `StageName`, and optionally `Amount`, `CloseDate`, `CurrencyIsoCode`, `IsClosed` and `IsWon`. Use amounts in the Orbit workspace currency. The review rejects mismatched codes and fractions of a cent. Amounts without a source currency code use the workspace currency shown in the review. Apply requires that same currency.
 - **Opportunity Contact Roles** with `Id`, `OpportunityId`, `ContactId`, and optionally `IsPrimary` and `Role`. Orbit links the contacts and keeps the primary designation. If Salesforce supplies no primary, Orbit uses the contact on the Opportunity row or selects one of the associated contacts. If an Opportunities file includes `ContactId`, that column also supplies a contact link.
 
-Keep the ID columns as text and include the records they link to in the upload. Review the column choices and map each Salesforce stage to an existing Orbit stage. Use the same import name for the same Salesforce org on replay. Imported records show their original Salesforce IDs under **Import source**.
+Keep the ID columns as text and include the records they link to in the upload. Review the column choices and map each Salesforce stage to an existing Orbit stage. Use a distinct import name for each Salesforce org and reuse it on replay. Newly imported Accounts, Contacts and Opportunities show their original Salesforce IDs under **Import source**. The review identifies fields kept only in the uploaded CSV, including full website URLs and contact-role IDs and labels. Existing opportunities that Orbit matches after a restore keep their saved contact links, and the review lists any roles it skips for them.
 
 This CSV workflow covers those objects and relationships. Live connections, converted leads, activity history, files and Salesforce automation remain outside this workflow.
 
