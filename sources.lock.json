@@ -1919,7 +1919,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "888c977d1adde25315a818c4254d02b8d77411e88502e5a22a6f3bba1f3efbaf",
+      "sha256": "a26affa34603ea43ec18ba2cfb88e70c32b48f17b64ce06691eda5cc3d804a04",
       "executable": false
     },
     "management/integration/profile.json": {
