@@ -34,7 +34,7 @@ function sourceRequests(db:D1Database,cookie:string){
  return {request,signed};
 }
 
-test('API-002 credentials stay local while DATA-001 local archive restores records and keeps the hosted owner able to sign in by mail without reviving sessions',async()=>{
+test('API-002 credentials stay local and API-003 subscriptions restore paused while DATA-001 archives preserve data and the hosted owner can still sign in',async()=>{
  const source=await launchFixture(),target=await launchFixture();
  const request=async(f:Awaited<ReturnType<typeof launchFixture>>,path:string,method='GET',body?:unknown,headers:Record<string,string>={})=>{const response=await f.request(path,method,body,headers);assert.ok(response.ok,`${method} ${path}: ${response.status} ${(await response.clone().text()).slice(0,300)}`);return response.json() as Promise<any>;};
  try{
@@ -53,6 +53,32 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
  const trialOwned=await source.customer('trial-owned@example.test');
  await source.db.prepare('UPDATE opportunities SET owner_id=? WHERE id=?').bind(source.actor,trialOwned.opportunityId).run();
  const apiCredential=await issueNativeCredential(source.db,source.actor,trialOwned.opportunityId);
+ const company=await request(source,'records/company','POST',{name:'Archived webhook company'});
+ const webhookPath='settings/deal-webhooks';
+ const webhookBodies:string[]=[];
+ const webhookApp=(db:D1Database)=>createApp({database:db,assets:{fetch:async()=>new Response(null,{status:404})},
+  sourceSecurity:createSourceSecurity({ORBIT_ENCRYPTION_KEY:randomBytes(32).toString('hex')}),
+  webhookNetwork:{resolve:async()=>['93.184.215.14'],post:async(_url,_address,request)=>{
+   const {body}=await request();
+   webhookBodies.push(body);
+   const {challenge}=JSON.parse(body);
+   return {status:204,headers:new Headers(challenge?{'X-Orbit-Webhook-Challenge':challenge}:{})};
+  }},
+ });
+ const webhookRequest=(app:ReturnType<typeof webhookApp>,cookie:string,path:string,method='GET',body?:unknown)=>app.request(`https://orbit.test/api/v1/${path}`,{
+  method,headers:{Cookie:cookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),
+ });
+ const sourceWebhook=webhookApp(source.db),sourceCookie=`__Host-orbit_session=${sourceSession.token}`;
+ const webhookDefinition={companyId:company.id,endpoint:'https://receiver.example.net/orbit',fields:['previousStageId','stageId']};
+ const registered=await webhookRequest(sourceWebhook,sourceCookie,webhookPath,'POST',webhookDefinition);
+ assert.equal(registered.status,201);
+ assert.equal(registered.headers.get('Cache-Control'),'no-store');
+ const webhook=await registered.json() as {id:string;secret:string};
+ const webhookRoute=`${webhookPath}/${webhook.id}`;
+ assert.equal((await webhookRequest(sourceWebhook,sourceCookie,webhookRoute+'/verify','POST')).status,200);
+ const definition=await source.db.prepare('SELECT * FROM deal_webhook_definitions WHERE id=?').bind(webhook.id).first();
+ const ciphertext=await source.db.prepare('SELECT secret_ciphertext FROM deal_webhook_subscriptions WHERE id=?').bind(webhook.id).first<string>('secret_ciphertext');
+ assert.ok(ciphertext);
  const scheduled=await source.message(trialOwned.contactId,trialOwned.opportunityId);
  const libraryRows=['template','snippet','signature'].map((kind,index)=>({id:createId(),kind,name:`Archive ${kind}`,subject:kind==='template'?'Hello {{contact.name}}':'',body:`Saved ${kind} 雪`,visibility:index===1?'private':'shared',owner_id:source.actor,revision:index+1,updated_at:new Date().toISOString()}));
  for(const row of libraryRows)await source.db.prepare('INSERT INTO message_library(id,kind,name,subject,body,visibility,owner_id,revision,updated_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(...Object.values(row)).run();
@@ -71,6 +97,9 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
  assert.equal(exported.state,'ready');
  const archive=await request(source,`records/archive/exports/${exported.id}/download`);
  assert.ok(!JSON.stringify(archive).includes(apiCredential.secret));assert.ok(!archive.manifest.tables.some((table:{name:string})=>table.name==='api_credentials'));
+ assert.ok(!JSON.stringify(archive).includes(webhook.secret)&&!JSON.stringify(archive).includes(ciphertext));
+ assert.ok(!archive.manifest.tables.some((table:{name:string})=>['deal_webhook_subscriptions','deal_webhook_deliveries'].includes(table.name)));
+ assert.deepEqual(archive.parts.flatMap((part:ArchivePart)=>part.records).filter((record:ArchivePart['records'][number])=>record.table==='deal_webhook_definitions').map((record:ArchivePart['records'][number])=>record.row),[definition]);
  const exportedLibrary=archive.parts.flatMap((part:ArchivePart)=>part.records).filter((record:ArchivePart['records'][number])=>record.table==='message_library').map((record:ArchivePart['records'][number])=>record.row);
  assert.deepEqual(exportedLibrary.sort((a:any,b:any)=>a.id.localeCompare(b.id)),libraryRows.sort((a,b)=>a.id.localeCompare(b.id)));
  assert.deepEqual(archive.parts.flatMap((part:ArchivePart)=>part.records).filter((record:ArchivePart['records'][number])=>record.table==='outbound_opt_out_capabilities').map((record:ArchivePart['records'][number])=>record.row),[capability]);
@@ -119,6 +148,8 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
   await localArchiveRoundTrip(source.db,local.db);
   assert.deepEqual((await local.db.prepare('SELECT * FROM call_dial_attempts ORDER BY id').all()).results,callAttempts,'The local archive preserves definite failure separately from uncertainty');
   assert.equal(await local.db.prepare('SELECT count(*) FROM api_credentials').first('count(*)'),0,'CLI restore creates no API credential authority');
+  assert.deepEqual(await local.db.prepare('SELECT * FROM deal_webhook_definitions WHERE id=?').bind(webhook.id).first(),definition);
+  assert.equal(await local.db.prepare('SELECT count(*) FROM deal_webhook_subscriptions').first('count(*)'),0,'CLI restore creates no webhook authority');
   assert.deepEqual((await local.db.prepare('SELECT * FROM message_library ORDER BY id').all()).results,libraryRows,'The local CLI preserves library content, permissions, ownership and revision');
   assert.deepEqual(await local.db.prepare('SELECT library_selection_json,merge_review_json FROM drafts WHERE id=?').bind(draft).first(),draftMetadata);
   assert.deepEqual(await local.db.prepare('SELECT * FROM outbound_opt_out_capabilities WHERE token=?').bind(capability.token).first(),capability,'The local CLI preserves the exact capability and origin');
@@ -129,6 +160,8 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
  await restore(target,archive);
  assert.deepEqual((await target.db.prepare('SELECT * FROM call_dial_attempts ORDER BY id').all()).results,callAttempts,'Records restore preserves failed outcomes, uncertainty and historical attribution');
  assert.equal(await target.db.prepare('SELECT count(*) FROM api_credentials').first('count(*)'),0,'Records restore creates no API credential authority');
+ assert.deepEqual(await target.db.prepare('SELECT * FROM deal_webhook_definitions WHERE id=?').bind(webhook.id).first(),definition);
+ assert.equal(await target.db.prepare('SELECT count(*) FROM deal_webhook_subscriptions').first('count(*)'),0,'Records restore creates no webhook authority');
  assert.deepEqual((await target.db.prepare('SELECT * FROM message_library ORDER BY id').all()).results,libraryRows,'Records restore preserves library content, permissions, ownership and revision');
  assert.deepEqual(await target.db.prepare('SELECT library_selection_json,merge_review_json FROM drafts WHERE id=?').bind(draft).first(),draftMetadata);
  assert.deepEqual(await target.db.prepare('SELECT * FROM outbound_opt_out_capabilities WHERE token=?').bind(capability.token).first(),capability,'Records restore preserves the exact capability and origin');
@@ -142,6 +175,23 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
  assert.equal((await target.db.prepare('SELECT email FROM contacts WHERE id=?').bind(customer.id).first<{email:string}>())?.email,'archive@example.test');
  assert.deepEqual((await target.db.prepare('SELECT origin FROM form_embed_origins').all<{origin:string}>()).results.map(row=>row.origin),['https://website.example']);
  assert.equal(await target.db.prepare('SELECT id FROM sessions LIMIT 1').first(),null,'Restoring never revives source or destination sessions');
+ const targetCookie=(await emailLinkSignIn(target.db,'hosted-owner@example.test')).cookie;
+ const targetWebhook=webhookApp(target.db);
+ const listed=await webhookRequest(targetWebhook,targetCookie,webhookPath);
+ assert.equal(listed.status,200);
+ assert.deepEqual((await listed.json() as {subscriptions:unknown[]}).subscriptions,[
+  {...webhookDefinition,id:webhook.id,company:'Archived webhook company',state:'paused',authorized:true},
+ ]);
+ assert.equal((await webhookRequest(targetWebhook,targetCookie,webhookRoute+'/verify','POST')).status,409);
+ assert.equal(webhookBodies.length,1,'Restored definitions do not contact the receiver before reconnecting');
+ const reconnect=await webhookRequest(targetWebhook,targetCookie,webhookRoute+'/reconnect','POST');
+ assert.equal(reconnect.status,200);
+ const renewed=await reconnect.json() as {id:string;secret:string};
+ assert.equal(renewed.id,webhook.id);
+ assert.ok(renewed.secret!==webhook.secret,'Reconnect issues fresh signing authority');
+ assert.equal(webhookBodies.length,1);
+ assert.equal((await webhookRequest(targetWebhook,targetCookie,webhookRoute+'/verify','POST')).status,200);
+ assert.equal(webhookBodies.length,2);
  const mail=mailedIdentity(target.db),options={ownerClaimed:async()=>true,mailSender:mail.mailSender};
  assert.equal((await identityResponse(mail.post('/auth/magic-link',{json:{email:'owner@orbit.test'}}),mail.bindings,options))?.status,202);
  assert.equal(mail.sent.length,0,'The retired trial owner cannot receive a sign-in link');

@@ -29,6 +29,7 @@ export function dealWebhookRoutes(db:D1Database,options:WebhookOptions){
   return c.json({error:'The webhook operation could not be confirmed.'},500);
  });
  app.use('*',async(c,next)=>{
+  c.header('Cache-Control','no-store');
   await repo.administer(c.get('operator'),[]);
   await next();
  });
@@ -73,6 +74,13 @@ export function dealWebhookRoutes(db:D1Database,options:WebhookOptions){
   if(!id.success)return c.json({error:'Invalid subscription.'},400);
   const security=requireSigning(),secret='orbit_hook_'+random();
   await repo.rotate(c.get('operator'),id.data,await security.seal(secret));
+  return c.json({id:id.data,secret});
+ });
+ app.post('/:id/reconnect',async c=>{
+  const id=identity.safeParse(c.req.param('id'));
+  if(!id.success)return c.json({error:'Invalid subscription.'},400);
+  const security=requireSigning(),secret='orbit_hook_'+random();
+  await repo.renew(c.get('operator'),id.data,await security.seal(secret));
   return c.json({id:id.data,secret});
  });
  app.post('/:id/disable',async c=>{

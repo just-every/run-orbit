@@ -4,7 +4,7 @@ import type {AuthenticatedOperator} from '../../identity';
 import {RecordError} from '../../records/shared';
 import {resolveDestination,webhookEndpoint,WebhookFailure,webhookNetwork,type WebhookNetwork} from './destination';
 import {requireSuccess,signedWebhook} from './message';
-import {currentSubscription,maintenanceClear,type StageField,type Subscription,WebhookRepository} from './repository';
+import {currentSubscription,maintenanceClear,stageFields,type StageField,type Subscription,WebhookRepository} from './repository';
 
 const maximumAttempts=3;
 const retryDelay=[60_000,300_000];
@@ -82,7 +82,8 @@ export class WebhookDelivery {
     const current=await this.load(claim,subscription.revision);
     if(!current)throw new WebhookFailure('The subscription or deal is outside current access.');
     const stageValues={previousStageId:current.previous_stage,stageId:current.current_stage};
-    const fields=Object.fromEntries((JSON.parse(current.fields_json) as StageField[]).map(field=>[field,stageValues[field]]));
+    const selected=(JSON.parse(current.fields_json) as StageField[]).filter(field=>stageFields.includes(field));
+    const fields=Object.fromEntries(selected.map(field=>[field,stageValues[field]]));
     const body=JSON.stringify({id:claim.event_id,type:'deal.stage_changed',occurredAt:current.occurred_at,dealId:current.deal_id,fields});
     const request=await signedWebhook(secret,claim.event_id,body,this.clock.now());
     if(actor)await this.repository.administer(actor,[]);

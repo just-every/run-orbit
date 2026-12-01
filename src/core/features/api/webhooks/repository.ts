@@ -50,10 +50,12 @@ export class WebhookRepository {
  }
 
  async subscriptions(){
-  const rows=await this.db.prepare(`SELECT s.id,s.endpoint,s.company_id,s.fields_json,s.state,s.created_at,c.name AS company,
-   CASE WHEN ${currentSubscription} THEN 1 ELSE 0 END AS authorized
-   FROM deal_webhook_subscriptions s JOIN companies c ON c.id=s.company_id
-   WHERE s.installation_id IN(SELECT id FROM delegation_installation) ORDER BY s.created_at DESC,s.id DESC`).all<Pick<Subscription,'id'|'endpoint'|'company_id'|'fields_json'|'state'|'created_at'>&{company:string;authorized:number}>();
+  const rows=await this.db.prepare(`SELECT d.id,d.endpoint,d.company_id,d.fields_json,c.name AS company,
+   CASE WHEN d.disabled=1 THEN 'disabled' ELSE COALESCE(s.state,'paused') END AS state,
+   CASE WHEN s.id IS NULL OR (${currentSubscription}) THEN 1 ELSE 0 END AS authorized
+   FROM deal_webhook_definitions d JOIN companies c ON c.id=d.company_id
+   LEFT JOIN deal_webhook_subscriptions s ON s.id=d.id AND s.installation_id IN(SELECT id FROM delegation_installation)
+   ORDER BY d.created_at DESC,d.id DESC`).all<Pick<Subscription,'id'|'endpoint'|'company_id'|'fields_json'>&{state:Subscription['state']|'paused';company:string;authorized:number}>();
   return rows.results.map(row=>({
    id:row.id,endpoint:row.endpoint,companyId:row.company_id,company:row.company,
    fields:JSON.parse(row.fields_json) as StageField[],state:row.state,authorized:Boolean(row.authorized),
@@ -71,14 +73,29 @@ export class WebhookRepository {
 
  async register(actor:AuthenticatedOperator,companyId:string,endpoint:string,fields:StageField[],secret:string,now:string){
   const id=createId();
-  const [created]=await this.administer(actor,[this.db.prepare(`
-   INSERT INTO deal_webhook_subscriptions(id,installation_id,administrator_id,company_id,endpoint,fields_json,secret_ciphertext,state,created_at)
-   SELECT ?,i.id,?,?,?, ?,?,'unverified',? FROM delegation_installation i
-   WHERE EXISTS(SELECT 1 FROM companies WHERE id=?)
-   AND (SELECT count(*) FROM deal_webhook_subscriptions s WHERE s.installation_id=i.id AND s.state<>'disabled')<20
-   RETURNING id`).bind(id,actor.operatorId,companyId,endpoint,JSON.stringify(fields),secret,now,companyId)]);
+  const [,created]=await this.administer(actor,[
+   this.db.prepare(`INSERT INTO deal_webhook_definitions(id,company_id,endpoint,fields_json,created_at)
+    SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM companies WHERE id=?)
+    AND EXISTS(SELECT 1 FROM delegation_installation)
+    AND (SELECT count(*) FROM deal_webhook_definitions WHERE disabled=0)<20`).bind(id,companyId,endpoint,JSON.stringify(fields),now,companyId),
+   this.enableVerification(actor,id,secret),
+  ]);
   if(!created.results.length)throw new RecordError(409,'Choose an existing company and keep at most 20 registered endpoints.');
   return id;
+ }
+
+ private enableVerification(actor:AuthenticatedOperator,id:string,secret:string){
+  return this.db.prepare(`INSERT INTO deal_webhook_subscriptions
+   (id,installation_id,administrator_id,company_id,endpoint,fields_json,secret_ciphertext,state,created_at)
+   SELECT d.id,i.id,?,d.company_id,d.endpoint,d.fields_json,?,'unverified',d.created_at
+   FROM deal_webhook_definitions d CROSS JOIN delegation_installation i
+   WHERE d.id=? AND d.disabled=0 AND NOT EXISTS(SELECT 1 FROM deal_webhook_subscriptions WHERE id=d.id)
+   RETURNING id`).bind(actor.operatorId,secret,id);
+ }
+
+ async renew(actor:AuthenticatedOperator,id:string,secret:string){
+  const [result]=await this.administer(actor,[this.enableVerification(actor,id,secret)]);
+  if(!result.results.length)throw new RecordError(409,'Only a paused subscription can be reconnected.');
  }
 
  async startChallenge(actor:AuthenticatedOperator,id:string,now:string,cooldown:string){
@@ -111,6 +128,7 @@ export class WebhookRepository {
  async disable(actor:AuthenticatedOperator,id:string){
   const db=this.db;
   await this.administer(actor,[
+   db.prepare('UPDATE deal_webhook_definitions SET disabled=1 WHERE id=?').bind(id),
    db.prepare(`UPDATE deal_webhook_subscriptions SET state='disabled',secret_ciphertext=NULL,revision=revision+1
     WHERE id=? AND installation_id IN(SELECT id FROM delegation_installation) AND state<>'disabled'`).bind(id),
    db.prepare(`UPDATE deal_webhook_deliveries SET state='failed',lease_id=NULL,failure='Subscription disabled.'

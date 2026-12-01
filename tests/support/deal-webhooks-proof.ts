@@ -74,8 +74,9 @@ export async function proveDealWebhooks(db:D1Database,ownerCookie:string){
   const stages=[{name:'Private stage name',probability:10,requiredFields:[],staleIntervalDays:3},{name:'New stage',probability:50,requiredFields:[],staleIntervalDays:3}];
   const pipeline=await json('settings/pipelines','POST',{name:'Webhook pipeline',stages},201);
   const [initial,next]=(await json('settings')).stages.filter((stage:{pipeline_id:string})=>stage.pipeline_id===pipeline.id);
+  const contact=await json('records/contact','POST',{name:'Private webhook contact',email:'private-webhook@example.test',company_id:company.id},201);
   const input={title:'Private deal title',stage_id:initial.id,company_id:company.id,value_cents:123456};
-  const deal=await json('records/opportunity','POST',input,201);
+  const deal=await json('records/opportunity','POST',{...input,contact_ids:[contact.id],primary_contact_id:contact.id},201);
   const outOfScope=await json('records/opportunity','POST',{...input,title:'Other deal',company_id:other.id},201);
   const move=(id:string,from:string,to:string)=>json(`records/opportunity/${id}/move`,'POST',{reviewedStageId:from,stageId:to});
   const definition={endpoint:`https://${name}:${origin.port}/orbit`,companyId:company.id,fields:['stageId']};
@@ -143,6 +144,8 @@ export async function proveDealWebhooks(db:D1Database,ownerCookie:string){
   await move(deal.id,initial.id,next.id);
   const retrying=(await history()).deliveries.find((entry:{eventId:string})=>entry.eventId!==event.id);
   assert.equal(retrying.state,'pending');
+  const retryOccurredAt=await db.prepare('SELECT occurred_at FROM timeline_entries WHERE id=?').bind(retrying.eventId).first('occurred_at');
+  await json(`records/contact/${contact.id}`,'DELETE',{confirmed:true});
   const kick=()=>json('records/company','POST',{name:'Webhook retry clock '+offset},201);
   offset+=61_000;await kick();
   offset+=301_000;await kick();
@@ -150,7 +153,12 @@ export async function proveDealWebhooks(db:D1Database,ownerCookie:string){
   const exhausted=(await history()).deliveries.find((entry:{eventId:string})=>entry.eventId===retrying.eventId);
   assert.equal(exhausted.state,'failed');
   assert.equal(exhausted.attempts,3);
-  assert.equal(captured.filter(request=>request.id===retrying.eventId).length,3);
+  const retries=captured.filter(request=>request.id===retrying.eventId);
+  assert.equal(retries.length,3);
+  assert.ok(retries.every(request=>request.body===retries[0].body),'Erasing a linked contact while queued leaves only the originally permitted fields');
+  assert.deepEqual(JSON.parse(retries[0].body),{
+   id:retrying.eventId,type:'deal.stage_changed',occurredAt:retryOccurredAt,dealId:deal.id,fields:{stageId:next.id},
+  });
 
   await json(base+'/disable','POST');
   assert.equal((await api(base+'/deliveries/'+retrying.eventId+'/replay','POST')).status,409);

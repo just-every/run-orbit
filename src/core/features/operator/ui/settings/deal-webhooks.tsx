@@ -6,11 +6,11 @@ import {useOperatorResource} from '../use-operator-resource';
 const path='settings/deal-webhooks';
 const fields={previousStageId:'Previous stage ID',stageId:'New stage ID'};
 type Field=keyof typeof fields;
-type Subscription={id:string;endpoint:string;company:string;fields:Field[];state:'unverified'|'active'|'disabled';authorized:boolean};
+type Subscription={id:string;endpoint:string;company:string;fields:Field[];state:'paused'|'unverified'|'active'|'disabled';authorized:boolean};
 type Settings={available:boolean;subscriptions:Subscription[]};
 type Delivery={eventId:string;state:'pending'|'sending'|'delivered'|'failed';attempts:number;lastAttemptAt:string|null;failure:string|null};
 type History={deliveries:Delivery[];nextCursor:string|null};
-const status={unverified:'Awaiting verification',active:'Active',disabled:'Disabled'};
+const status={paused:'Paused after restore',unverified:'Awaiting verification',active:'Active',disabled:'Disabled'};
 const deliveryStatus={pending:'Queued',sending:'Sending',delivered:'Delivered',failed:'Failed'};
 const loadSettings=()=>recordsRequest<Settings>(path);
 const message=(error:unknown)=>error instanceof Error?error.message:'The webhook operation could not be confirmed.';
@@ -81,13 +81,14 @@ export function DealWebhooks(){
    setNotice('Endpoint registered. Save the signing secret, then verify the endpoint.');
   });
  }
- async function change(event:FormEvent<HTMLFormElement>,subscription:Subscription,action:'verify'|'rotate'|'disable'){
+ async function change(event:FormEvent<HTMLFormElement>,subscription:Subscription,action:'verify'|'rotate'|'reconnect'|'disable'){
   event.preventDefault();
   await run(async()=>{
    const result=await recordsRequest<{secret?:string}>(`${path}/${subscription.id}/${action}`,'POST');
    if(result.secret)setSecret(result.secret);
    setNotice(action==='verify'?'Endpoint verified. It will receive future deal stage changes.':
-    action==='rotate'?'Signing secret rotated. Update your receiver now.':'Subscription disabled.');
+    action==='rotate'?'Signing secret rotated. Update your receiver now.':
+    action==='reconnect'?'Save the new signing secret, then verify the endpoint.':'Subscription disabled.');
   });
  }
  return <section className="operator-surface settings-card" aria-labelledby="deal-webhooks">
@@ -122,8 +123,9 @@ export function DealWebhooks(){
    <p>{subscription.endpoint}</p>
    <p>{subscription.authorized||subscription.state==='disabled'?status[subscription.state]:'Access withdrawn'} · {subscription.fields.map(field=>fields[field]).join(', ')}</p>
    {([
+    ['reconnect','Reconnect endpoint',subscription.state==='paused'&&data.available],
     ['verify','Verify endpoint',subscription.state==='unverified'&&subscription.authorized&&data.available],
-    ['rotate','Rotate signing secret',subscription.state!=='disabled'&&subscription.authorized&&data.available],
+    ['rotate','Rotate signing secret',(subscription.state==='active'||subscription.state==='unverified')&&subscription.authorized&&data.available],
     ['disable','Disable subscription',subscription.state!=='disabled'],
    ] as const).map(([action,label,visible])=>visible&&<form key={action} method="post" action={`/api/v1/${path}/${subscription.id}/${action}`} onSubmit={event=>void change(event,subscription,action)}>
     <button className="orbit-button orbit-button--quiet" disabled={busy}>{label}</button>

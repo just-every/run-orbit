@@ -78,6 +78,8 @@ Local package-mode archives: `rer export --output exports/FILE` and `rer import 
 
 Local restore withdraws published contact forms because their capture authorization does not travel. In Settings › Forms, choose **Reopen latest publication**, review a new contact limit and expiry, then **Approve reviewed page** and **Publish approved page**. The form text, reviewed page and existing submissions remain available.
 
+Both archive formats retain deal-stage webhook definitions, including the endpoint path, company and selected stage fields. Store credentials in your receiver's private configuration and keep them out of the endpoint path. Signing secrets and delivery queues and history stay with the original installation. Restored subscriptions are paused. In Settings › Integrations, choose **Reconnect endpoint**, save the new signing secret, then choose **Verify endpoint**. Only future stage changes can be delivered.
+
 Hosted archives: Settings › Data › Export and restore prepares, resumes, downloads, restores and cancels the hosted installation's own archive. The CLI also supports this archive through Orbit's remote portability adapter. From a checkout with dependencies installed, sign in by an ordinary email link shortly before the transfer (archive operations require fresh email confirmation within 10 minutes). Put only `__Host-orbit_session=...` from that sign-in in an owned private (0600) file under the ignored `.rer/` directory and run:
 
 ```sh
