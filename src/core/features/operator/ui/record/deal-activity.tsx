@@ -34,7 +34,7 @@ function schedulerWords(scheduler:NonNullable<DealMessages['scheduler']>){
 
 /** A deal's activity: its drafts not yet sent, its messages, its timeline, its hand-off tasks and stage moves in one
  * list, with Log a call, Plan a meeting and Add a note. */
-export function DealActivity({opportunity,drafts,messages,handoffs,reload,readOnly=false,onFilesChanged}:{opportunity:OpportunityDetail;drafts:OperatorDraft[];messages:DealMessages|null;handoffs:HandoffEntry[];reload:()=>void;readOnly?:boolean;onFilesChanged?:()=>void}){
+export function DealActivity({opportunity,drafts,messages,handoffs,reload,readOnly=false,onFilesChanged,onFilesDeleted}:{opportunity:OpportunityDetail;drafts:OperatorDraft[];messages:DealMessages|null;handoffs:HandoffEntry[];reload:()=>void;readOnly?:boolean;onFilesChanged?:()=>void;onFilesDeleted?:(fileCleanupPending?:boolean)=>void}){
  // A cited hand-off (#handoff-<id>) opens its task.
  const hash=useRouterState({select:state=>state.location.hash});
  const names=new Map(opportunity.contacts.flatMap(contact=>{const name=contact.name??contact.email??'A contact';return [[contact.id,name],...(contact.email?[[contact.email.toLowerCase(),name]]:[])] as [string,string][];})),byEmail=new Map(opportunity.contacts.filter(contact=>contact.email).map(contact=>[contact.email!.toLowerCase(),contact.name??contact.email!]));
@@ -47,9 +47,9 @@ export function DealActivity({opportunity,drafts,messages,handoffs,reload,readOn
   ...(messages?.messages??[]).map(message=>({key:`message-${message.id}`,anchor:acceptanceAnchors.get(message.id),kind:messageKind(message.state),title:message.subject,line:<>To {to(message.recipientEmail)} · {messageState(message,messages!.outcomesTracked)}</>,at:message.acceptedAt??message.scheduledAt??message.createdAt,tools:['scheduled','draft'].includes(message.state)?<MessageTools message={message} mailProvider={messages!.mailProvider} reload={reload}/>:null})),
   ...opportunity.timeline.filter(entry=>!(entry.kind.startsWith('message.')&&messageIds.has(String((entry.payload as any)?.messageId)))).map(entry=>{
    const refreshFiles=entry.kind==='manual.call'?onFilesChanged:undefined;
-   const refresh=refreshFiles?()=>{reload();refreshFiles();}:reload;
    return timelineEntry({line:{...entry,signalType:opportunity.signals.find(signal=>signal.id===entry.id)?.type??null,payload:(entry.payload&&typeof entry.payload==='object'?entry.payload:{}) as Record<string,unknown>},
-    kind:'opportunity',recordId:opportunity.id,contactNames:names,reload:refresh,onChanged:refresh,
+    kind:'opportunity',recordId:opportunity.id,contactNames:names,reload,onChanged:refreshFiles?()=>{reload();refreshFiles();}:reload,
+    onDeleted:entry.kind==='manual.call'?onFilesDeleted:undefined,
     extraTools:!readOnly&&refreshFiles?<Opens summary="Attach file">{()=><AttachmentPicker dealId={opportunity.id} callId={entry.id} onUploaded={refreshFiles}/>}</Opens>:null});
   }).filter((entry):entry is ActivityEntry=>Boolean(entry)),
   ...handoffs.map(entry=>({key:`handoff-${entry.task.id}`,anchor:`handoff-${entry.task.id}`,kind:'Task',title:entry.task.title,line:[`Hand-off · ${label(entry.task.status).toLowerCase()}`,entry.task.source_client_id?`proposed by ${entry.task.source_client_id}`:'',entry.task.due_at?`due ${formatDateTime(entry.task.due_at)}`:''].filter(Boolean).join(' · '),at:entry.task.due_at,tools:<Opens summary="Open task" initiallyOpen={hash===`handoff-${entry.task.id}`}>{()=><HandoffTasks opportunityId={opportunity.id} only={entry.task.id} onChange={reload}/>}</Opens>})),

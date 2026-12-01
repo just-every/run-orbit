@@ -33,14 +33,23 @@ const formats: Record<string, [string, string]> = {
   zip: [zip, 'zip'],
 };
 
+function fileFormat(name: string) {
+  const dot = name.lastIndexOf('.');
+  const extension = name.slice(dot + 1).toLowerCase();
+  return dot >= 0 && Object.hasOwn(formats, extension) ? formats[extension] : undefined;
+}
+
+export function attachmentContentType(name: string) {
+  return fileFormat(name)?.[0] ?? 'application/octet-stream';
+}
+
 export function attachmentInput(name: string | undefined, size: string | undefined) {
   const filename = name?.normalize('NFC');
   if (!filename || filename !== filename.trim() || /[\p{Cc}\p{Cf}\\/]/u.test(filename) ||
       new TextEncoder().encode(filename).byteLength > 255) {
     throw new RecordError(400, 'Choose a file with a valid name of up to 255 bytes.');
   }
-  const extension = filename.slice(filename.lastIndexOf('.') + 1).toLowerCase();
-  const format = filename.includes('.') && Object.hasOwn(formats, extension) ? formats[extension] : undefined;
+  const format = fileFormat(filename);
   if (!format) throw new RecordError(400, 'This file type is not allowed. Choose a document, image or ZIP archive.');
   if (!size || !/^\d+$/.test(size) || Number(size) < 1) throw new RecordError(400, 'Choose a non-empty file.');
   if (Number(size) > attachmentLimit) throw tooLarge();

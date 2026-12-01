@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import type { DealAttachment } from '../../../records/attachments';
 import { attachmentAccept, attachmentLimit } from '../../../records/attachment-upload';
+import { InlineConfirm } from '../autosave/inline-confirm';
 import { formatDateTime } from '../formatters';
 import { recordsRequest } from '../records-api';
 import { useOperatorResource } from '../use-operator-resource';
-import { useRefresh } from './use-refresh';
 
 const filesPath = (id: string) => `records/opportunity/${id}/files`;
 const bytes = new Intl.NumberFormat(undefined, { unit: 'byte', style: 'unit' });
@@ -68,31 +68,73 @@ export function AttachmentPicker({ dealId, callId, onUploaded }: { dealId: strin
   </form>;
 }
 
-export function DealFiles({ dealId, revision, onUploaded }: { dealId: string; revision: number; onUploaded: () => void }) {
+function DeleteAttachment({ dealId, file, version, onDeleted }: {
+  dealId: string; file: DealAttachment; version?: number; onDeleted: (fileCleanupPending?: boolean) => void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const action = version === undefined ? 'Delete file' : `Delete version ${version}`;
+
+  async function remove() {
+    setBusy(true);
+    setError('');
+    try {
+      const path = `${filesPath(dealId)}/${file.id}`;
+      const result = await recordsRequest<{ fileCleanupPending: boolean }>(version === undefined ? `${path}/all` : path, 'DELETE');
+      setAsking(false);
+      onDeleted(result.fileCleanupPending);
+    } catch (reason) {
+      setError((reason as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return asking
+    ? <InlineConfirm busy={busy} error={error} action={action} keep="Keep it"
+      sentence={version === undefined ? `Delete all versions of ${file.name}?` : `Delete version ${version} of ${file.name}?`}
+      onConfirm={() => void remove()} onKeep={() => {
+        setAsking(false);
+        setError('');
+        requestAnimationFrame(() => trigger.current?.focus());
+      }}/>
+    : <button ref={trigger} type="button" className="operator-text-button" onClick={() => setAsking(true)}>{action}</button>;
+}
+
+export function DealFiles({ dealId, revision, onUploaded, onDeleted, cleanupQueued }: {
+  dealId: string; revision: number; onUploaded: () => void; onDeleted: (fileCleanupPending?: boolean) => void; cleanupQueued: boolean;
+}) {
   const load = useCallback(() => recordsRequest<{ files: DealAttachment[] }>(filesPath(dealId)), [dealId, revision]);
   const { data, error, loading, reload } = useOperatorResource(`deal-files:${dealId}`, load);
-  useRefresh(reload);
   const groups = new Map<string, DealAttachment[]>();
   const files = [...(data?.files ?? [])].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt) || b.id.localeCompare(a.id));
   for (const file of files) {
-    const versions = groups.get(file.name) ?? [];
+    const key = JSON.stringify([file.call?.id ?? null, file.name]);
+    const versions = groups.get(key) ?? [];
     versions.push(file);
-    groups.set(file.name, versions);
+    groups.set(key, versions);
   }
 
   return <section className="r-file-panel" aria-labelledby="deal-files-heading">
     <h2 id="deal-files-heading">Files</h2>
+    {cleanupQueued && <p role="status">File removal from storage was queued. Orbit retries it automatically.</p>}
     {!error && <AttachmentPicker dealId={dealId} onUploaded={onUploaded}/>}
     {error ? <p role="alert">{error.message} <button className="operator-text-button" type="button" onClick={reload}>Retry</button></p>
       : loading ? <p role="status">Loading files…</p>
       : !groups.size ? <p className="r-empty">No files attached yet.</p>
-      : <ul className="r-file-list">{[...groups].map(([name, versions]) => <li key={name}>
-        <h3>{name}</h3>
+      : <ul className="r-file-list">{[...groups].map(([key, versions]) => <li key={key}>
+        <h3>{versions[0].name}</h3>
         <ol>{versions.map((file, index) => <li key={file.id}>
           <a href={`/api/v1/${filesPath(dealId)}/${file.id}`}>Download version {versions.length - index}</a>
           <div className="r-muted">{file.type} · {bytes.format(file.size)} · {file.uploader} · {formatDateTime(file.uploadedAt)}</div>
-          {file.call ? <a href={`#entry-${file.call.id}`}>Logged call · {formatDateTime(file.call.occurredAt)}</a> : <span>Deal attachment</span>}
+          <div className="r-file-version-actions">
+            {file.call ? <a href={`#entry-${file.call.id}`}>Logged call · {formatDateTime(file.call.occurredAt)}</a> : <span>Deal attachment</span>}
+            {versions.length > 1 && <DeleteAttachment dealId={dealId} file={file} version={versions.length - index} onDeleted={onDeleted}/>}
+          </div>
         </li>)}</ol>
+        <DeleteAttachment dealId={dealId} file={versions[0]} onDeleted={onDeleted}/>
       </li>)}</ul>}
   </section>;
 }

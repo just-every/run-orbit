@@ -21,7 +21,7 @@ const taskEvents:Record<string,string>={'task.created':'Created','task.completed
 
 /** The kind word, title and quiet line for one timeline entry, in the owner's words; evaluations stay in Recorded details.
  * contactNames names the record's people by id and by lowercased email. */
-export function timelineEntry({line,kind,recordId,contactNames,reload,onChanged,extraTools}:{line:TimelineLine;kind:RecordKind;recordId:string;contactNames:Map<string,string>;reload:()=>void;onChanged?:()=>void;extraTools?:ReactNode}):ActivityEntry|null{
+export function timelineEntry({line,kind,recordId,contactNames,reload,onChanged,onDeleted,extraTools}:{line:TimelineLine;kind:RecordKind;recordId:string;contactNames:Map<string,string>;reload:()=>void;onChanged?:()=>void;onDeleted?:(fileCleanupPending?:boolean)=>void;extraTools?:ReactNode}):ActivityEntry|null{
  if(line.kind==='opportunity.evaluated'||line.kind==='draft.created')return null;
  const payload=line.payload,type=line.signalType??text(payload.type)??'',by=line.actorType==='operator'&&line.actorName?`Recorded by ${line.actorName}`:`From ${sourceLabel(line.actorName??line.sourceName)}`;
  let kindWord=words[line.kind]??(line.kind.includes('.')&&/^(email|meeting|form|page|content)\./.test(line.kind)?signalKind(line.kind):label(line.kind));
@@ -38,17 +38,22 @@ export function timelineEntry({line,kind,recordId,contactNames,reload,onChanged,
  else if(line.kind==='owner.changed'){const before=text(payload.previousOwnerName),after=text(payload.currentOwnerName);title=before||after?`Owner: ${before||'Unassigned'} → ${after||'Unassigned'}`:'Owner changed';rest=by;}
  else if(line.kind==='stage.changed'){const crossing=payload.previousPipelineId&&payload.currentPipelineId&&payload.previousPipelineId!==payload.currentPipelineId;title=`${crossing?text(payload.previousPipelineName)+' / ':''}${text(payload.previousStageName)||'A stage'} → ${crossing?text(payload.currentPipelineName)+' / ':''}${text(payload.currentStageName)||'a stage'}`;rest=by;}
  else if(line.kind==='lifecycle.changed'){const state=text(payload.state);kindWord=state==='won'?'Won':state==='lost'?'Lost':'Reopened';title=state==='open'?'Reopened':`Closed as ${state}`;rest=text(payload.reason)||by;}
+ else if(line.kind==='file.deleted'){
+  kindWord=payload.scope==='version'?'File version deleted':'File deleted';
+  title=text(payload.name);
+  rest=[payload.scope==='call'?'Logged call deleted':'',by].filter(Boolean).join(' · ');
+ }
  else if(line.kind==='record.updated'||line.kind==='record.created'||line.kind.startsWith('relationship.')){title=firstLine(text(payload.text))||label(line.kind);rest=[restLines(text(payload.text)),line.actorName?`By ${line.actorName}`:''].filter(Boolean).join('\n');kindWord=words[line.kind]??'Changed';}
  else if(line.kind.startsWith('manual.')){
   const minutes=Number(payload.durationMinutes??0),people=(Array.isArray(payload.contactIds)?payload.contactIds:[]).map(id=>contactNames.get(String(id))).filter(Boolean);
   rest=[restLines(text(payload.text)),[minutes?`${minutes} minutes`:'',people.length?`with ${people.join(', ')}`:''].filter(Boolean).join(' · ')].filter(Boolean).join('\n')||null;
-  const editable=!['twilio','calendar-writeback'].includes(line.sourceName);
-  tools=<><EntryPrivacy source="entry" id={line.id}/>{editable?<><Opens summary="Edit entry">{()=><EntryEditor kind={kind} recordId={recordId} entry={{id:line.id,kind:line.kind,occurredAt:line.occurredAt,text:text(payload.text),durationMinutes:minutes,contactIds:Array.isArray(payload.contactIds)?payload.contactIds.map(String):[]}} onSaved={()=>onChanged?.()}/>}</Opens><DeleteTimelineEntry kind={kind} recordId={recordId} entryId={line.id} onDeleted={reload}/></>:null}</>;
+  const editable=!['twilio','calendar-writeback','calendar writeback'].includes(line.sourceName.toLowerCase());
+  tools=<><EntryPrivacy source="entry" id={line.id}/>{editable?<><Opens summary="Edit entry">{()=><EntryEditor kind={kind} recordId={recordId} entry={{id:line.id,kind:line.kind,occurredAt:line.occurredAt,text:text(payload.text),durationMinutes:minutes,contactIds:Array.isArray(payload.contactIds)?payload.contactIds.map(String):[]}} onSaved={()=>onChanged?.()}/>}</Opens><DeleteTimelineEntry kind={kind} recordId={recordId} entryId={line.id} onDeleted={onDeleted??reload} call={kind==='opportunity'&&line.kind==='manual.call'}/>{extraTools}</>:null}</>;
  }
  else rest=text(payload.note)||by;
  // A subject that is just the event label needs one label, not a second headline.
  const same=(a:string,b:string)=>a.trim().toLowerCase()===b.trim().toLowerCase();
  if(typeof title==='string'&&(same(title,kindWord)||same(title,mailEvidenceTitle(line.kind,type||undefined)))){kindWord=title;title=null;}
- return {key:`timeline-${line.id}`,anchor:`entry-${line.id}`,kind:kindWord,title,line:rest,at:line.occurredAt,tools:extraTools?<>{tools}{extraTools}</>:tools,
+ return {key:`timeline-${line.id}`,anchor:`entry-${line.id}`,kind:kindWord,title,line:rest,at:line.occurredAt,tools,
   details:<><p className="r-muted">Occurred {formatDateTime(line.occurredAt)} · recorded {formatDateTime(line.recordedAt)} · {line.actorName??label(line.actorType)} · {sourceLabel(line.sourceName)}</p><AuditValue value={payload}/></>};
 }

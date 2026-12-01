@@ -14,20 +14,19 @@ import { createArchiveRoutes } from './archive-routes';
 import { RecordError, type RecordKind } from './shared';
 import { MentionAccessError, mentionable, mentionsOf } from './mentions';
 import { dealAttachmentRoutes } from './attachment-routes';
-import { sweepDealFiles } from './attachment-cleanup';
+import { DealAttachmentsRepository } from './attachments';
 import {logUnexpected} from '../../platform/unexpected-error';
-export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;agentErasureSecret?:string;attachments?:R2Bucket}={}){const app=new Hono<{Variables:{operator:AuthenticatedOperator}}>(),repo=new RecordsRepository(db),imports=new ImportMergeRepository(db),manual=new ManualRepository(db),data=new DataRepository(db,options.agentErasureSecret);
+export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;agentErasureSecret?:string;attachments?:R2Bucket}={}){const app=new Hono<{Variables:{operator:AuthenticatedOperator}}>(),repo=new RecordsRepository(db),imports=new ImportMergeRepository(db),manual=new ManualRepository(db,options.attachments&&new DealAttachmentsRepository(db,options.attachments)),data=new DataRepository(db,options.agentErasureSecret);
  app.onError((e,c)=>{if(e instanceof RecordError)return c.json({error:e.message,recordId:e.recordId,...(e instanceof MentionAccessError?{withoutAccess:e.colleagues}:{})},e.status);logUnexpected('records',e);return c.json({error:'Record operation failed; no success was confirmed.'},500);});
  const recordId=z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
  app.use('*',async(c,next)=>{const match=/\/(contact|company|opportunity)\/([^/]+)(?:\/entries\/([^/]+))?/.exec(c.req.path);if(match&&!['duplicates','merge'].includes(match[2])){for(const value of [match[2],match[3]].filter(Boolean)){if(!recordId.safeParse(value).success)return c.json({error:'Invalid record ID.'},400);}}await next();});
- if(options.attachments){
-  const bucket=options.attachments;
-  app.use('*',async(c,next)=>{
+ if (options.attachments) {
+  const files = new DealAttachmentsRepository(db, options.attachments);
+  app.use('*', async (c, next) => {
    await next();
-   const match=/\/(contact|company|opportunity)\/([^/]+)(\/entries\/[^/]+)?$/.exec(c.req.path);
-   if(!match||c.res.status>=400||!(c.req.method==='DELETE'||(c.req.method==='PUT'&&match[3])))return;
-   try{await sweepDealFiles(db,bucket,match[1]==='opportunity'?match[2]:undefined);}
-   catch(error){logUnexpected('deal file cleanup',error);c.header('X-Orbit-Deal-File-Cleanup','pending');}
+   if (c.req.method !== 'DELETE' || c.res.status >= 400 || !/\/(contact|company|opportunity)\/[^/]+$/.test(c.req.path)) return;
+   try { await files.retryCleanup(); }
+   catch (error) { logUnexpected('deal file cleanup', error); c.header('X-Orbit-Deal-File-Cleanup', 'pending'); }
   });
  }
  app.route('/opportunity/:id/files',dealAttachmentRoutes(db,options.attachments,options.ownership!==false));
@@ -59,7 +58,9 @@ export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;ag
   });
   app.delete(`/${kind}/:id`,async c=>{if((await c.req.json()).confirmed!==true)return c.json({error:'Confirm record deletion.'},400);return c.json(await data.remove(kind,c.req.param('id'),c.get('operator').operatorId,c.get('operator').sessionId));});
   for(const method of ['post','put'] as const)app[method](`/${kind}/:id/entries${method==='put'?'/:entryId':''}`,async c=>{const input=z.object({kind:z.enum(['note','call','meeting']),text:z.string().max(100000),occurredAt:z.iso.datetime(),durationMinutes:z.number().int().min(0).optional(),contactIds:z.array(recordId).max(1000).optional()}).safeParse(await c.req.json());if(!input.success)return c.json({error:'Enter a valid manual entry.'},400);return c.json(await manual.save(kind,c.req.param('id'),input.data,c.get('operator').operatorId,c.req.param('entryId')));});
-  app.delete(`/${kind}/:id/entries/:entryId`,async c=>c.json(await manual.remove(kind,c.req.param('id'),c.req.param('entryId'),c.get('operator').operatorId)));
+  app.delete(`/${kind}/:id/entries/:entryId`,async c=>{
+   return c.json(await manual.remove(kind,c.req.param('id'),c.req.param('entryId'),c.get('operator')));
+  });
  }
  app.post('/opportunity/:id/move',async c=>{const input=z.object({stageId:recordId,reviewedStageId:recordId}).strict().safeParse(await c.req.json());if(!input.success)return c.json({error:'Review the current stage and choose a destination stage.'},400);return c.json(await moveOpportunity(db,c.req.param('id'),input.data.stageId,input.data.reviewedStageId,c.get('operator').operatorId));});
  app.post('/opportunity/:id/lifecycle',async c=>{const input=z.object({state:z.enum(['open','won','lost']),reason:z.string().max(2000).default('')}).safeParse(await c.req.json());if(!input.success)return c.json({error:'Choose a lifecycle state and closing reason.'},400);return c.json(await repo.lifecycle(c.req.param('id'),input.data.state,input.data.reason,c.get('operator').operatorId));});return app;}

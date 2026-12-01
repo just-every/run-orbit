@@ -83,6 +83,10 @@ Open NOW and follow the checklist. Add a company and contact with **Add your fir
 
 Open the opportunity from NOW, choose **Write follow-up**, save the exact message and review **Approve and send**. Sending needs a configured customer mail sender; source setup and manual drafts work without one. **See an example** opens a separate read-only workspace and never adds sample customers to yours.
 
+### Manage deal and call files
+
+Open a deal's **Files** panel to upload files and see their versions. To attach a file to a logged call, choose **Attach file** on the call in **Activity**. Use **Delete file** to remove all versions of one attachment, or **Delete version** to remove just the selected version. Deleting a logged call also removes its attachments. **Activity** records the file name, operator and time.
+
 ### Capture mail and calendars
 
 Open **Capture** to import mail/calendar files or connect Gmail and Google Calendar, or Outlook mail and calendars. Each connection uses your own OAuth client and read-only permissions. Choose labels or folders and calendars before intake starts; calendar capture also has a fixed date window. Capture shows evidence and proposals for review, with the existing reply, bounce and stop-condition safeguards.

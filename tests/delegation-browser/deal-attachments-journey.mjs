@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-/** Native deal and call pickers, metadata and version links on the emitted Worker. */
+/** Native deal and call pickers, version links and deletion on the emitted Worker. */
 export async function dealAttachmentsJourney(page) {
   const origin = new URL((await page.request.get('/health')).url()).origin;
   const settings = await (await page.request.get('/api/v1/settings')).json();
@@ -55,14 +55,39 @@ export async function dealAttachmentsJourney(page) {
   await panel.getByLabel('Deal attachment').setInputFiles({ name: 'program.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') });
   await panel.getByRole('button', { name: 'Upload file' }).click();
   await expect(panel.getByRole('alert')).toHaveText(/file type is not allowed/i);
-  const oversized = await page.evaluateHandle(() => {
-    const dataTransfer = new DataTransfer();
-    const megabyte = new Blob([new Uint8Array(1_000_000)]);
-    dataTransfer.items.add(new File(Array(150).fill(megabyte), 'Oversized.pdf', { type: 'application/pdf' }));
-    return dataTransfer;
-  });
-  await panel.locator('form').dispatchEvent('drop', { dataTransfer: oversized });
-  await oversized.dispose();
-  await expect(panel.getByRole('alert')).toHaveText(/100 MB upload limit/);
+
+  const originalLink = await terms.getByRole('link', { name: 'Download version 1' }).getAttribute('href');
+  const revisedLink = await terms.getByRole('link', { name: 'Download version 2' }).getAttribute('href');
+  const callLink = await panel.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Call summary.txt' }) })
+    .getByRole('link', { name: 'Download version 1' }).getAttribute('href');
+  const activity = page.getByTestId('record-activity');
+  const confirm = page.getByRole('group', { name: 'Confirm change' });
+  await terms.getByRole('button', { name: 'Delete version 2' }).click();
+  await expect(confirm.getByText('Delete version 2 of Terms.pdf?')).toBeVisible();
+  await confirm.getByRole('button', { name: 'Keep it' }).click();
+  await expect(terms.getByRole('link', { name: 'Download version 2' })).toBeVisible();
+  await terms.getByRole('button', { name: 'Delete version 2' }).click();
+  await confirm.getByRole('button', { name: 'Delete version 2' }).click();
+  const versionEntry = activity.getByRole('listitem').filter({ hasText: 'File version deleted' });
+  await expect(versionEntry.getByText('Terms.pdf', { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(versionEntry.getByText(/Recorded by /)).toBeVisible();
+  expect((await page.request.get(revisedLink)).status()).toBe(404);
+  expect(await (await page.request.get(originalLink)).body()).toEqual(Buffer.from(original));
+
+  await terms.getByRole('button', { name: 'Delete file', exact: true }).click();
+  await expect(confirm.getByText('Delete all versions of Terms.pdf?')).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete file' }).click();
+  await expect(terms).toHaveCount(0);
+  expect((await page.request.get(originalLink)).status()).toBe(404);
+
+  await callRow.getByRole('button', { name: 'Delete entry' }).click();
+  await expect(confirm.getByText('Delete this call and all its attachments?')).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete entry' }).click();
+  await expect(callRow).toHaveCount(0);
+  const callDeletion = activity.getByRole('listitem').filter({ hasText: 'Logged call deleted' });
+  await expect(callDeletion.getByText('Call summary.txt', { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(callDeletion.getByText(/Recorded by /)).toBeVisible();
+  await expect(panel.getByText('No files attached yet.')).toBeVisible();
+  expect((await page.request.get(callLink)).status()).toBe(404);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 }

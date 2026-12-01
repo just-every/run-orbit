@@ -173,3 +173,4 @@
 .r-file-list h3{font-size:1rem;margin:.75rem 0 .25rem}
 .r-file-list li{min-width:0;overflow-wrap:anywhere}
 .r-file-list ol li{padding:.35rem 0}
+.r-file-version-actions{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .75rem}
