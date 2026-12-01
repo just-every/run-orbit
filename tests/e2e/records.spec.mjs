@@ -41,10 +41,13 @@ test('record list summaries use company, contact and opportunity fields without 
  expect(noDomain.primary_domain).toBeNull();expect(withDomain.primary_domain).toBe(`summary-${unique}.example`);expect(blocked.contactability).toBe('do_not_contact');expect(contactable.contactability).toBe('contactable');
  expect(opportunity.company_id).toBe(withDomain.id);expect(opportunity.stage_id).toBe(stage.id);expect(opportunity.value_cents).toBe(123400);
  await page.getByRole('link',{name:'Companies',exact:true}).click();
+ const owner=page.getByRole('combobox',{name:'Owner',exact:true});
+ await expect(owner).toHaveValue('my');await owner.selectOption('unassigned');
  const card=name=>page.locator('.operator-queue-card').filter({has:page.getByRole('heading',{name,exact:true})});
  await expect(card(noDomain.name)).toBeVisible();await expect(card(noDomain.name).locator('p')).toBeEmpty();await expect(card(withDomain.name).locator('p')).toHaveText(withDomain.primary_domain);if(process.env.RECORD_SUMMARY_SCREENSHOT)await page.screenshot({path:process.env.RECORD_SUMMARY_SCREENSHOT,fullPage:true});
  await expect(page.locator('.operator-queue__list')).not.toContainText(/undefined|null/);
  await page.getByRole('link',{name:'Contacts',exact:true}).click();
+ await expect(owner).toHaveValue('my');await owner.selectOption('unassigned');
  const blockedMeta=card(blocked.name).locator('p');await expect(blockedMeta).toContainText(blocked.email);await expect(card(contactable.name).locator('p')).toHaveText(contactable.email);
  const blockedParts=(await blockedMeta.innerText()).split(' · ');expect(blockedParts[0]).toBe(blocked.email);expect(blockedParts).toHaveLength(2);expect(blockedParts[1].toLowerCase().replaceAll(' ','_')).toBe(blocked.contactability);
  await expect(page.locator('.operator-queue__list')).not.toContainText(/undefined|null|do_not_contact/);
