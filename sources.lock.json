@@ -735,7 +735,7 @@
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
-      "sha256": "c92264f7ecbcc5ae2c4e00b6aab6dbc868dfefda38b1ea906c28bf46cf4cea2b",
+      "sha256": "b59596dd39b8bf48106f8e67d9f2f4d096186df9bc22ef2cf39bf94dda6575d7",
       "executable": false
     },
     "docs/artifact/CONTRACT.md": {
@@ -5591,7 +5591,7 @@
       "executable": false
     },
     "src/core/features/api/credentials.ts": {
-      "sha256": "9dcbb61942a276e059161a4a511665d7b5a135b6aa3a4e47b6f8bf4cbf70efb8",
+      "sha256": "7aa5aa1be13286038205ec625a5e577a339c9b43f1443b860aa94434ece749e4",
       "executable": false
     },
     "src/core/features/api/deal-fields.ts": {
@@ -5611,7 +5611,7 @@
       "executable": false
     },
     "src/core/features/api/routes.ts": {
-      "sha256": "2046dc8d1bf42f95c01ebbf59e1727b85cb289bc1fe3368b7dafb0b46eef19d6",
+      "sha256": "ddca16788233ff445d0fbb3ed1070b14d3e825edf508f1e419e99f73cbd25ab6",
       "executable": false
     },
     "src/core/features/assistance/demo-output.ts": {
@@ -7335,7 +7335,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/settings/api-credentials.tsx": {
-      "sha256": "41fc7ef361b47d1676441a44cda5d0d30c8ca2bd634213ecebc0fce920e59e64",
+      "sha256": "c4aab587a1b9b4844e935576eeca9ea26aa2333f9fa27012fc5bbcb0721c9309",
       "executable": false
     },
     "src/core/features/operator/ui/settings/area.tsx": {
@@ -11515,7 +11515,7 @@
       "executable": false
     },
     "tests/support/api-credentials-proof.ts": {
-      "sha256": "e98f98b92987f9dfa4c6df0891e366d360ef6267bab6cc101997f628a319b371",
+      "sha256": "4632e7c6132a0db1b102a8762d4dd551deb14bb8d57020ccc53267d43a3dbfe4",
       "executable": false
     },
     "tests/support/app.ts": {
@@ -11715,7 +11715,7 @@
       "executable": false
     },
     "tests/support/integrations-api-guide.mjs": {
-      "sha256": "96c98d913b2f42f249de7c63475872717303cbf170fbabc12d90f0a76744b0ef",
+      "sha256": "56eeb50cff4a777239996e8623e086631cf9851d3b9bb9cf097cfe97a331d220",
       "executable": false
     },
     "tests/support/isolated-database.ts": {

@@ -20,18 +20,27 @@ type Credential={
  fields:(typeof dealReadFields)[number][];expiresAt:string;revokedAt:string|null;revision:number;
 };
 type Issued={credential:Credential;secret:string};
-type Definition={name:string;principalId:string;recordIds:string[];fields:string[];expiresAt:string};
+type Definition={name:string;principalId:string;recordIds:string[];fields:string[];expiresInDays:number};
 type Review={credential:Credential;action:'rotate'|'revoke'};
-const loadCredentials=()=>recordsRequest<{credentials:Credential[]}>(path);
+type CredentialList={credentials:Credential[];checkedAt:string};
 
 export function ApiCredentialsPanel({operators}:{operators:Principal[]}){
- const list=useOperatorResource('api-credentials',loadCredentials);
+ const [list,setList]=useState<(CredentialList&{receivedAt:number})|null>(null);
+ const [listError,setListError]=useState('');
  const [showIssue,setShowIssue]=useState(false),[review,setReview]=useState<Review|null>(null);
  const [issued,setIssued]=useState<Issued|null>(null),[busy,setBusy]=useState(false);
  const [error,setError]=useState(''),[status,setStatus]=useState('');
  const [dealNames,setDealNames]=useState<Record<string,string>>({});
  const secretHeading=useRef<HTMLHeadingElement>(null);
  const principals=operators.filter(operator=>operator.status==='active'&&!operator.collaborator);
+
+ const reload=useCallback(async()=>{
+  setListError('');
+  try{setList({...await recordsRequest<CredentialList>(path),receivedAt:performance.now()});}
+  catch(failure){setList(null);setListError((failure as Error).message);}
+ },[]);
+
+ useEffect(()=>{void reload();},[reload]);
 
  useEffect(()=>{
   const clearRestoredSecret=(event:PageTransitionEvent)=>{if(event.persisted)setIssued(null);};
@@ -43,11 +52,11 @@ export function ApiCredentialsPanel({operators}:{operators:Principal[]}){
 
  async function change(action:()=>Promise<void>){
   setBusy(true);setError('');setStatus('');setIssued(null);
-  try{await action();list.reload();}
+  try{await action();await reload();}
   catch(failure){
    setError((failure as Error).message);
    const code=(failure as {status?:number}).status;
-   if(code===403||code===404||code===409)list.reload();
+   if(code===403||code===404||code===409)await reload();
   }finally{setBusy(false);}
  }
 
@@ -82,17 +91,17 @@ export function ApiCredentialsPanel({operators}:{operators:Principal[]}){
    <RecipeValue label="API credential secret" value={issued.secret}/>
    <div><button type="button" className="orbit-button orbit-button--secondary" onClick={()=>setIssued(null)}>Done</button></div>
   </div>}
-  {list.error?<>
-   <OperatorState kind="error">{list.error.message}</OperatorState>
-   <div><button type="button" className="orbit-button orbit-button--secondary" onClick={list.reload}>Reload credentials</button></div>
-  </>:!list.data?<OperatorState>Loading API credentials…</OperatorState>:<>
+  {listError?<>
+   <OperatorState kind="error">{listError}</OperatorState>
+   <div><button type="button" className="orbit-button orbit-button--secondary" onClick={()=>void reload()}>Reload credentials</button></div>
+  </>:!list?<OperatorState>Loading API credentials…</OperatorState>:<>
    <div><button type="button" className="orbit-button orbit-button--primary" aria-expanded={showIssue} disabled={busy} onClick={()=>{setReview(null);setShowIssue(!showIssue);}}>
     {showIssue?'Close credential form':'New API credential'}
    </button></div>
    {showIssue&&<IssueCredential principals={principals} busy={busy} onIssue={issue}/>}
-   {list.data.credentials.length===0?<p className="settings-card__line">No API credentials yet.</p>:
-    <ul className="settings-rows integration-rows" aria-label="API credentials">{list.data.credentials.map(credential=>{
-     const expired=Date.parse(credential.expiresAt)<=Date.now();
+   {list.credentials.length===0?<p className="settings-card__line">No API credentials yet.</p>:
+    <ul className="settings-rows integration-rows" aria-label="API credentials">{list.credentials.map(credential=>{
+     const expired=Date.parse(credential.expiresAt)<=Date.parse(list.checkedAt)+performance.now()-list.receivedAt;
      const state=credential.revokedAt?'Revoked':expired?'Expired':'Issued';
      const principal=operators.find(operator=>operator.id===credential.principalId);
      return <li key={credential.id}>
@@ -144,9 +153,8 @@ function IssueCredential({principals,busy,onIssue}:{principals:Principal[];busy:
   const name=String(form.get('name')).trim();
   if(!name){setError('Enter a credential name.');return;}
   setError('');
-  const days=Number(form.get('days'));
   onIssue({name,principalId:String(form.get('principalId')),recordIds:selected.map(deal=>deal.id),fields,
-   expiresAt:new Date(Date.now()+days*86400000).toISOString()},selected);
+   expiresInDays:Number(form.get('days'))},selected);
  }
 
  return <div className="api-credential-issue">

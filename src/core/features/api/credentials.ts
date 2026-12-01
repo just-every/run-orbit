@@ -7,17 +7,21 @@ import {systemClock} from '../../platform/clock';
 import {createId} from '../../shared/ids';
 import {hash,random} from '../delegation/protocol';
 import {audit,RecordError} from '../records/shared';
-
 import {dealReadFields} from './deal-fields';
+
 const recordId=z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+const dayMs=86_400_000;
 export const credentialDefinition=z.object({
  name:z.string().trim().min(1).max(100),
  principalId:recordId,
  operations:z.array(z.enum(['deal.read','deal.create','deal.update'])).min(1).max(3),
  recordIds:z.array(recordId).min(1).max(100),
  fields:z.array(z.enum(dealReadFields)).min(1).max(dealReadFields.length),
- expiresAt:z.iso.datetime(),
-}).strict();
+ expiresAt:z.iso.datetime().optional(),
+ expiresInDays:z.number().int().min(1).max(90).optional(),
+}).strict().refine(input=>(input.expiresAt===undefined)!==(input.expiresInDays===undefined),{
+ path:['expiresAt'],message:'Provide either expiresAt or expiresInDays.',
+});
 type Definition=z.infer<typeof credentialDefinition>;
 type Credential={id:string;installation_id:string;name:string;principal_id:string;operations_json:string;records_json:string;fields_json:string;verifier:string;created_at:string;expires_at:string;revoked_at:string|null;revision:number};
 const administrator="EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND o.status='active' AND o.setup_owner=1 AND NOT EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=o.id))";
@@ -47,8 +51,10 @@ export class ApiCredentials {
  }
  async issue(actor:AuthenticatedOperator,input:Definition){
   await this.requireAdministrator(actor.operatorId);
-  const now=this.clock.now(),expires=new Date(input.expiresAt),records=JSON.stringify([...new Set(input.recordIds)].sort());
-  if(expires<=now||expires.getTime()-now.getTime()>90*86400000)throw new RecordError(400,'expiresAt must be a future UTC timestamp within 90 days.');
+  const now=this.clock.now(),records=JSON.stringify([...new Set(input.recordIds)].sort());
+  const expires=new Date(input.expiresInDays===undefined?input.expiresAt??'':now.getTime()+input.expiresInDays*dayMs);
+  const lifetime=expires.getTime()-now.getTime();
+  if(!Number.isFinite(lifetime)||lifetime<=0||lifetime>90*dayMs)throw new RecordError(400,'expiresAt must be a future UTC timestamp within 90 days.');
   const installation=await this.db.prepare('SELECT id FROM delegation_installation').first<{id:string}>();
   if(!installation)throw new RecordError(409,'The installation identity is unavailable.');
   const id=createId(),secret='orbit_api_'+random(),verifier=await hash(secret);

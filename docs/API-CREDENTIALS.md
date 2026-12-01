@@ -24,7 +24,7 @@ The credential stays within its issuing installation, workspace, selected deals 
 The installation owner can also manage credentials through `/api/v1/settings/api-credentials` with a native session. Mutations require the installation’s same-origin `Origin` header.
 
 - `GET /api/v1/settings/api-credentials` lists credential metadata.
-- `POST /api/v1/settings/api-credentials` requires `name`, `principalId`, `operations`, `recordIds`, `fields` and `expiresAt`. Use 1–100 existing deal IDs and at least one field. Pass a future UTC ISO timestamp within 90 days. The Settings form issues `deal.read`. The API also accepts the separate `deal.create` and `deal.update` operations.
+- `POST /api/v1/settings/api-credentials` requires `name`, `principalId`, `operations`, `recordIds`, `fields` and one expiry input. Pass `expiresAt` as a future UTC ISO timestamp within 90 days, or `expiresInDays` as a whole number from 1 to 90 measured from the server’s current time. Use 1–100 existing deal IDs and at least one field. The Settings form issues `deal.read`. The API also accepts the separate `deal.create` and `deal.update` operations.
 - `POST /api/v1/settings/api-credentials/<credential ID>/rotate` and `/revoke` each require a body with the current `revision`. Issue and rotation return `{ credential, secret }` and revocation returns `{ revoked: true }`.
 
 Invalid inputs return HTTP 400. If the API returns HTTP 409, reload the current metadata and review the principal, deal scope or credential revision before trying again.
