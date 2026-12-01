@@ -11487,7 +11487,7 @@
       "executable": false
     },
     "tests/support/agent-door-proof.ts": {
-      "sha256": "e869c6f55704052d8aad3b4f155d10d42798cf18bd372d6d074ebac38e645b30",
+      "sha256": "635b6b372284bda95b0b5009ed77c40cd8a932a01ec12a981ae9913b37c90808",
       "executable": false
     },
     "tests/support/agent-door-stalled-risk-proof.ts": {

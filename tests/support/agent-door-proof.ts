@@ -101,6 +101,14 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     const door=orbitAgentDoor(bindings);
     const metadata=await door.handle(new Request(origin+'/.well-known/oauth-protected-resource/mcp'));
     assert.equal((await metadata!.json() as {resource:string}).resource,origin+'/mcp');
+    const prePolicyBearer=await sign('at+jwt',{iss:issuer,aud:origin+'/mcp',sub:'business-owner',email:owner.email,act:{sub:'seller-assistant',name:'Ari'},client_id:'door-test',business:'door-company',scope:'events:read',consent:'consent-test',jti:crypto.randomUUID(),iat:now,exp:now+300});
+    assert.equal((await door.handle(new Request(origin+'/mcp',{method:'POST',headers:{Authorization:'Bearer '+prePolicyBearer,'Content-Type':'application/json',Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28','MCP-Method':'initialize'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'},protocolVersion:'2026-07-28',capabilities:{},clientInfo:{name:'door-test',version:'1'}}})})))!.status,401);
+    const principal={person:{id:owner.operatorId},agent:{id:'ari',name:'Ari'},scopes:['records:read','records:write','handoffs:read','handoffs:write','events:read','drafts:read','drafts:write','briefs:read','risks:read','sources:read','forecasts:read','forecasts:write','reports:read','reports:write','operations:read','workflows:write','capture:read','capture:write'],consent:'door-test-consent'};
+    const companyArgs={kind:'company',record:{name:'Brightwork Studio'},idempotency_key:'native-company'};
+    assert.equal((await door.invoke('orbit.records.create',companyArgs,principal)).code,'policy_unset');
+    const envelope=await policyEnvelope({origin,business:'door-company',seq:0,revision:0,signer:{privateKey:keys.privateKey,kid:'test',issuer,installationId:installation}},autonomousPolicy());
+    const adopted=await door.handle(post('/api/rer/agent-policy',{policy:envelope.policy}));
+    assert.equal(adopted!.status,200,await adopted!.clone().text());
     for(const version of ['2026-07-28','2025-06-18']) {
       const bearer=await sign('at+jwt',{iss:issuer,aud:origin+'/mcp',sub:'business-owner',email:owner.email,act:{sub:'seller-assistant',name:'Ari'},client_id:'door-test',business:'door-company',scope:'events:read',consent:'consent-test',jti:crypto.randomUUID(),iat:now,exp:now+300});
       const call=new Request(origin+'/mcp',{method:'POST',headers:{Authorization:'Bearer '+bearer,'Content-Type':'application/json',Accept:'application/json, text/event-stream','MCP-Protocol-Version':version,'MCP-Method':'initialize'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{_meta:{'io.modelcontextprotocol/protocolVersion':version},protocolVersion:version,capabilities:{},clientInfo:{name:'door-test',version:'1'}}})});
@@ -108,12 +116,6 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
       assert.equal(response!.status,200);
       assert.equal((await response!.json() as {result:{protocolVersion:string}}).result.protocolVersion,version);
     }
-    const principal={person:{id:owner.operatorId},agent:{id:'ari',name:'Ari'},scopes:['records:read','records:write','handoffs:read','handoffs:write','events:read','drafts:read','drafts:write','briefs:read','risks:read','sources:read','forecasts:read','forecasts:write','reports:read','reports:write','operations:read','workflows:write','capture:read','capture:write'],consent:'door-test-consent'};
-    const companyArgs={kind:'company',record:{name:'Brightwork Studio'},idempotency_key:'native-company'};
-    assert.equal((await door.invoke('orbit.records.create',companyArgs,principal)).code,'policy_unset');
-    const envelope=await policyEnvelope({origin,business:'door-company',seq:0,revision:0,signer:{privateKey:keys.privateKey,kid:'test',issuer,installationId:installation}},autonomousPolicy());
-    const adopted=await door.handle(post('/api/rer/agent-policy',{policy:envelope.policy}));
-    assert.equal(adopted!.status,200,await adopted!.clone().text());
     async function businessCall(name:string,args:Record<string,unknown>,overrides:Record<string,unknown>={},method='tools/call',rpcId=2,requestState?:string) {
       const issued=Math.floor(Date.now()/1000);
       const bearer=await sign('at+jwt',{iss:issuer,aud:origin+'/mcp',sub:'business-owner',email:bindings.OWNER_EMAIL,act:{sub:'business-ari',name:'Ari'},client_id:'business-client',business:'door-company',scope:principal.scopes.join(' '),consent:'door-test-consent',jti:crypto.randomUUID(),iat:issued,exp:issued+300,...overrides});
