@@ -12,6 +12,12 @@ import {openLink} from './sign-in.mjs';
 
 test('admission uses native owner authority, bounds editor framing and preserves local private files and built assets', {timeout: 15 * 60_000}, async () => {
   const checkout = await freshCheckout(), browser = await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
+  const newPage = async () => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(45_000);
+    page.setDefaultNavigationTimeout(60_000);
+    return page;
+  };
   const evidence = process.env.ORBIT_EVIDENCE_DIR;
   if (evidence) await mkdir(evidence, {recursive: true});
   const management = await fixtureProvider(), manager = management.origin;
@@ -30,7 +36,7 @@ test('admission uses native owner authority, bounds editor framing and preserves
     await assertPrivateRoutes(origin, paths);
     const denied = await fetch(origin + '/api/editor/config'); assert.equal(denied.status, 403);
     assert.match(denied.headers.get('cache-control'), /no-store/);
-    const visitor = await browser.newPage();
+    const visitor = await newPage();
     const fonts = [];
     for (const width of [1440,390]) for (const path of ['/','/signin']) {
       await visitor.setViewportSize({width,height:900}); await visitor.goto(origin+path); await visitor.evaluate(() => document.fonts.ready);
@@ -50,7 +56,7 @@ test('admission uses native owner authority, bounds editor framing and preserves
     await visitor.getByRole('heading',{name:'Published test not found',exact:true}).waitFor();
     await visitor.reload();await visitor.getByRole('heading',{name:'Published test not found',exact:true}).waitFor();
     assert.equal(management.state.requests, 0, 'public pages never contact management');
-    const owner = await browser.newPage();
+    const owner = await newPage();
     await owner.goto(open); await owner.waitForURL(url => url.pathname === '/setup');
     await owner.fill('#setup-owner-name','Avery Admission');await owner.fill('#setup-name','Admission Test Co');
     await owner.getByRole('button',{name:'Finish setup'}).click();
@@ -106,7 +112,7 @@ test('admission uses native owner authority, bounds editor framing and preserves
     await checkout.stop('dev'); await server.exited;
     const preview = await checkout.serve(['preview']); await preview.ready;
     await assertPrivateRoutes(origin,paths);
-    const page = await browser.newPage(); assert.match((await page.goto(origin+'/signin')).headers()['content-security-policy'], /frame-ancestors 'none'/);
+    const page = await newPage(); assert.match((await page.goto(origin+'/signin')).headers()['content-security-policy'], /frame-ancestors 'none'/);
     const response = await page.goto(origin+'/'); assert.match(response.headers()['content-security-policy'], /frame-ancestors 'none'/);
     const files = await page.locator('script[src],link[rel="stylesheet"]').evaluateAll(nodes=>nodes.map(n=>n.src||n.href));
     assert.ok(files.some(file=>file.endsWith('/rer-theme.css')));

@@ -93,9 +93,9 @@ test('REPORT-002 REPORT-003 REPORT-004 an owner’s tile board links viewer-fenc
   }finally{await context.close();}
  }
  await dashboardJourney({browser,worker,ownerCookie:f.cookie,seller:{cookie:seller.cookie,operatorId:seller.operator.operatorId},seed:sales,disclosed,directory});
- await browser.close();await worker.dispose();await f.target.reopen();worker=await emittedSlackWorker(f.target,origin=>dashboardSlackFixture(f,origin));browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic','--disable-gpu',...worker.browserArgs]});console.info('Owned emitted Worker PID',worker.pid);
+ await browser.close();await worker.dispose();await f.target.reopen();const slackWorker=await emittedSlackWorker(f.target,origin=>dashboardSlackFixture(f,origin));worker=slackWorker;browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic','--disable-gpu',...worker.browserArgs]});console.info('Owned emitted Worker PID',worker.pid);
  await dashboardSlackScreens(browser,worker,f.cookie,directory);
- await salesReportJourney({browser,worker,ownerCookie:f.cookie,seller:{cookie:seller.cookie,operatorId:seller.operator.operatorId,email:seller.operator.email,displayName:'Marcus Lee'},seed:sales,disclosed,directory});
+ await salesReportJourney({browser,worker:slackWorker,ownerCookie:f.cookie,seller:{cookie:seller.cookie,operatorId:seller.operator.operatorId,email:seller.operator.email,displayName:'Marcus Lee'},seed:sales,disclosed,directory});
 });
 
 test('Sum and Mean identify money or the measured field, and record group names obey current field authority through the report API',async()=>{

@@ -11,7 +11,7 @@ import {salesReportArchive} from './sales-report-archive';
  * drill-through and exported; a collaborator's grant is revoked; late evidence arrives; every figure is hand-counted; the
  * report travels through Records and local archives and erasure withdraws it. */
 type Seed=Awaited<ReturnType<typeof seedSalesReport>>;
-type Worker={origin:string;certificate:{cert:string}};
+type Worker={origin:string;certificate:{cert:string};confirmArchiveExport(cookie:string):Promise<void>};
 const DAY=86400000,ops='/api/v2/workspaces/workspace/operations',access='/api/v2/access/workspaces/workspace';
 const usd=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
 const pct=(value:number)=>new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:1}).format(value);
@@ -192,6 +192,7 @@ export async function salesReportJourney({browser,worker,ownerCookie,seller,seed
   assert.deepEqual(totals(afterLate,'reasons'),totals(saved,'reasons'));assert.deepEqual(totals(afterLate,'activities'),totals(saved,'activities'));
   assert.deepEqual(afterLate.late.sections.find((part:any)=>part.measure==='follow_up').cells.map((cell:any)=>[cell.key,cell.value]),[['won',1],['won_value',3_000_000]]);
   await late.errors.check(directory,'sales-late-1440');await late.created.close();
+  await worker.confirmArchiveExport(ownerCookie);
   await salesReportArchive({worker,ownerCookie,saved,report:usMonthly,unrelatedReport:disclosed[1440]!,sellerId:seller.operatorId,contactId:seed.people.Dune!.contact});
  }finally{await setCurrency(workspace.currency);}
 }

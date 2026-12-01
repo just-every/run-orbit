@@ -2431,7 +2431,7 @@
       "executable": false
     },
     "newtests/t096/browser-sales-report.ts": {
-      "sha256": "adcd8a2bcc1077d24fd7da2674ddd926884db6dd4ec4598d925f46345853295f",
+      "sha256": "2100d6d3e4337f055c2e9975c03cd89fe725fb066a10174b2e340e073f76b74a",
       "executable": false
     },
     "newtests/t096/browser-shared-values.ts": {
@@ -2495,7 +2495,7 @@
       "executable": false
     },
     "newtests/t096/emitted-slack-worker.ts": {
-      "sha256": "000c985a9f6a42a979c0c2ad3324a7a863a6df9c56fbac81fb94bd676dd76405",
+      "sha256": "e44745155a49cc074def2cc507653950c25744af2bb2d4190aa2dbcd5e8ac28f",
       "executable": false
     },
     "newtests/t096/empty-native.test.ts": {
@@ -3823,7 +3823,7 @@
       "executable": false
     },
     "newtests/t096/report-disclosure.test.ts": {
-      "sha256": "c265efec4065fd3226e02054f3530d9c5720265524b22e745eb5ce0cab7de6c3",
+      "sha256": "307fad9f2abd70626add16bc11f413f45e6284726b7f2e3f37667487499fd1a6",
       "executable": false
     },
     "newtests/t096/report-population-race.test.ts": {
@@ -10915,7 +10915,7 @@
       "executable": false
     },
     "tests/delegation-browser/records-layout.test.ts": {
-      "sha256": "c9ed20a4f636589e8437901cf4b67220cae295a0d4b3df8025b55739fc50a2cc",
+      "sha256": "8dcbfec7401d1a6ea0100b296d0bce8602c5841f95b77089bd7acd159d5689ed",
       "executable": false
     },
     "tests/delegation-browser/records-search-hydration-journey.mjs": {
@@ -11523,7 +11523,7 @@
       "executable": false
     },
     "tests/rer/admission.test.mjs": {
-      "sha256": "b1c7dbf458aeed31a1b4f9c565d03db2c28f7060317e50d55716124f65930f90",
+      "sha256": "2c4f1ec107bc807b4aa51f6e34aae3e80d6b07acc6235b73c8cdb1a14bd5769a",
       "executable": false
     },
     "tests/rer/archive-evidence.mjs": {

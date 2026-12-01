@@ -30,7 +30,8 @@ import {createId} from '../../src/core/shared/ids';
 test('RECORD-022 seller owner views and grouped searches, OUT-013 send consent and bound review, Mailchimp setup and erasure, long record names, sorted saved views, lead conversion and collaborator revocation', async () => {
   const fixture = await isolatedDatabase();
   const port = Number(process.env.ORBIT_RECORD_LAYOUT_PORT ?? 8728);
-   const origin = `https://orbit.127.0.0.1.nip.io:${port}`;
+  const host = 'orbit.127.0.0.1.nip.io';
+  const origin = `https://${host}:${port}`;
   const runtime=new unstable_DevEnv(),mailchimp=mailchimpLedgerEdge(fetch);mailchimp.validationEnabled=false;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
@@ -58,7 +59,9 @@ test('RECORD-022 seller owner views and grouped searches, OUT-013 send consent a
       callingProvider.submissions++;return Response.json({status:callingProvider.status,code:callingProvider.code},{status:callingProvider.status});
     }}});await worker.ready;mailchimp.validate=url=>worker.fetch(url);
     if((await worker.fetch(origin+'/health')).status!==200)throw new Error('Emitted Worker did not become healthy.');
-    browser = await chromium.launch({headless:true,executablePath:process.env.ORBIT_CHROMIUM_EXECUTABLE,args:['--no-proxy-server','--host-resolver-rules=MAP orbit.127.0.0.1.nip.io 127.0.0.1','--proxy-bypass-list=orbit.127.0.0.1.nip.io;127.0.0.1;localhost','--no-sandbox','--use-mock-keychain','--password-store=basic',...certificateTrust(certificate.cert)]});
+    // Mailchimp requires a public-shaped HTTPS callback. Resolve it inside this isolated browser.
+    const browserEnv=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/^(?:https?|all|no)_proxy$/i.test(name)));
+    browser = await chromium.launch({headless:true,executablePath:process.env.ORBIT_CHROMIUM_EXECUTABLE,env:browserEnv,args:['--no-proxy-server',`--host-resolver-rules=MAP ${host} 127.0.0.1`,'--no-sandbox','--use-mock-keychain','--password-store=basic',...certificateTrust(certificate.cert)]});
     const sellerBrowser=browser;
     const [first,second]=await Promise.all(sellers.map(async({id,name,session})=>({id,name,context:await sellerBrowser.newContext({baseURL:origin,ignoreHTTPSErrors:true,extraHTTPHeaders:{Cookie:`${sessionCookieName}=${session.token}`}})})));
     try{await recordOwnerViewsJourney([first,second],origin);}finally{await Promise.all([first.context.close(),second.context.close()]);}
