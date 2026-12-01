@@ -1,7 +1,7 @@
 import {ObligationPanel} from './obligation-panel';
 import {useAppAccess} from '../../../access/app-access';
 import {ReadOnlyRecord} from './read-only-record';
-import {useCallback,useMemo,useState} from 'react';
+import {useCallback,useMemo,useState,type FormEvent} from 'react';
 import {Link,useParams} from '@tanstack/react-router';
 import type {OpportunityContext} from '../../../relationships/contracts';
 import {SavedLabel} from '../autosave/saved-label';
@@ -63,7 +63,7 @@ function EditableOpportunityRecordPage(){
  return <OperatorShell title={name} eyebrow={<span className="r-eyebrow">{company}<SavedLabel show={record.saved('title')}/></span>} heading={<><RecordTitle form={record} field="title" label="Opportunity title" required="An opportunity needs a title."/>{closed?<DealOutcome record={detail.record}/>:null}</>}>
   <RecordFrame
    waiting={<WorkflowRecordApprovals kind="opportunity" id={id} workspace={workspace} onChanged={reload}/>}
-   next={closed?null:<><NextAction opportunity={opportunity} presentation={workspace} aiConfigured={Boolean(data.configuration?.aiConfigured)} reload={reload} composing={composing} onCompose={()=>setComposing(!composing)}/>{composing?<div className="r-composer"><EvidenceActions opportunity={opportunity} reload={reload} mode="draft"/></div>:null}</>}
+   next={closed?null:<><NextAction opportunity={opportunity} presentation={workspace} aiConfigured={Boolean(data.configuration?.aiConfigured)} reload={reload} composing={composing} onCompose={()=>setComposing(!composing)} queueAction={opportunity.queueState!=='now'?<PutInNow key={id} id={id} reload={reload}/>:null}/>{composing?<div className="r-composer"><EvidenceActions opportunity={opportunity} reload={reload} mode="draft"/></div>:null}</>}
    activity={<DealActivity opportunity={opportunity} drafts={drafts} messages={messages} handoffs={handoffs} reload={reload}/>}
    folds={<><ObligationPanel opportunityId={id} presentation={workspace}/><FollowUpResults outcomes={messages?.outcomes} presentation={workspace}/><RecordedDetails opportunity={opportunity} presentation={workspace} reload={reload}/></>}
    details={<DetailsPanel>
@@ -74,4 +74,26 @@ function EditableOpportunityRecordPage(){
    </DetailsPanel>}
   />
  </OperatorShell>;
+}
+
+function PutInNow({id,reload}:{id:string;reload:()=>void}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const path=`records/opportunity/${id}/put-in-now`;
+ async function submit(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(busy)return;
+  const reason=new FormData(event.currentTarget).get('reason');
+  setBusy(true);setError('');
+  try{await recordsRequest(path,'POST',{reason});reload();}
+  catch(error){setError((error as Error).message);}
+  finally{setBusy(false);}
+ }
+ return <details className="r-fold">
+  <summary>Put in NOW</summary>
+  <form className="r-fold-body r-confirm" method="post" action={`/api/v1/${path}`} onSubmit={submit}>
+   <label>Reason<input name="reason" required maxLength={2000}/></label>
+   <button className="orbit-button orbit-button--secondary" type="submit" disabled={busy}>Put deal in NOW</button>
+   {error?<p className="r-fail" role="alert">{error}</p>:null}
+  </form>
+ </details>;
 }

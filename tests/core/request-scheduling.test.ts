@@ -91,6 +91,47 @@ test('a fresh hosted schedule sends once through ordinary requests racing Cron, 
   assert.equal(transitions[0].source,'timer');assert.equal(transitions[0].actor_type,'feature');
   assert.equal(transitions[0].actor_id,null);assert.equal(transitions[0].actor_name,null);
   assert.equal(transitions[0].occurred_at,new Date().toISOString());
+
+  // OPP-007: a manual transition uses the same queue without replacing an existing NOW reason.
+  const manual=await api('/records/opportunity',{title:'Harbor manual review',stage_id:closeStage,owner_id:null,value_cents:10000});
+  assert.equal(manual.status,201,await manual.clone().text());
+  const {id:manualId}=await manual.json() as {id:string};
+  const dealPath=`/records/opportunity/${manualId}`,putInNow=dealPath+'/put-in-now';
+  const readManual=async()=>(await api(dealPath)).json() as Promise<{record:Deal;timeline:Entry[]}>;
+  const beforeManual=await readManual();
+  assert.equal(beforeManual.record.queue_state,'none');
+  assert.equal((await api(putInNow,{reason:'  '})).status,400);
+  assert.equal((await api(`/records/opportunity/${createId()}/put-in-now`,{reason:'Unknown deal'})).status,404);
+  const reason='Review the revised proposal before Friday';
+  const racing=await Promise.all([api(putInNow,{reason}),api(putInNow,{reason})]);
+  const changes=await Promise.all(racing.map(async response=>{
+   assert.equal(response.status,200,await response.clone().text());
+   return (await response.json() as {changed:boolean}).changed;
+  }));
+  assert.deepEqual(changes.sort(),[false,true]);
+  const repeat=await api(putInNow,{reason:'Do not replace the original reason'});
+  assert.equal(repeat.status,200);
+  assert.deepEqual(await repeat.json(),{id:manualId,changed:false});
+  const nativeRepeat=await app.request(`https://orbit.test/api/v1${putInNow}`,{
+   method:'POST',headers:{Cookie:`__Host-orbit_session=${session.token}`,Origin:'https://orbit.test'},body:new URLSearchParams({reason}),
+  });
+  assert.equal(nativeRepeat.status,303);
+  assert.equal(nativeRepeat.headers.get('Location'),`/app/opportunities/${manualId}`);
+  const afterManual=await readManual(),manualEvents=afterManual.timeline.filter(entry=>entry.kind==='queue.now');
+  assert.equal(afterManual.record.queue_state,'now');
+  assert.equal((await readNow()).find(deal=>deal.id===manualId)?.queueReason,'Operator prioritized');
+  for(const field of ['score','band','owner_id','stage_id','lifecycle'] as const)assert.equal(afterManual.record[field],beforeManual.record[field]);
+  assert.equal(manualEvents.length,1);
+  assert.deepEqual(JSON.parse(manualEvents[0].payload_json),{opportunityId:manualId,reason,previousState:'none'});
+  assert.equal(manualEvents[0].actor_type,'operator');
+  assert.equal(manualEvents[0].actor_id,actor);
+  assert.equal(manualEvents[0].actor_name,'Avery Patel');
+  assert.equal((await api(dealPath+'/lifecycle',{state:'won',reason:'Customer signed'})).status,200);
+  assert.equal((await api(putInNow,{reason})).status,409);
+  const closed=await readManual();
+  assert.equal(closed.record.queue_state,'none');
+  assert.deepEqual(closed.timeline.filter(entry=>entry.kind==='queue.now'),manualEvents);
+  assert.equal((await readNow()).some(deal=>deal.id===manualId),false);
   await Promise.all(background);
  }finally{release();await Promise.allSettled(background);context.mock.timers.reset();await platform.dispose();}
 });

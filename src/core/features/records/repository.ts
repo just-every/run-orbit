@@ -173,5 +173,20 @@ export class RecordsRepository extends RecordSeedRepository {
   if(kind!=='opportunity'&&options.ownership!==false&&!legacyActorContext(this.db)){const owners=await ownershipForRecords(this.db,kind,records.map(record=>String(record.id)));const enriched=records.map(record=>({...record,ownership:owners.get(String(record.id))??{ownerId:null,ownerName:null,revision:0}}));return options.sort?sortViewRecords(enriched,options.sort):enriched;}
   return options.sort?sortViewRecords(records,options.sort):records;
  }
+ async putInNow(id:string,reason:string,actor:string){
+  const at=new Date().toISOString(),entryId=createId();
+  // The entry selects the transition within the write batch, so repeated or racing requests cannot log it twice.
+  const [,,,record]=await this.db.batch<{lifecycle:string;changed:number}>([
+   this.db.prepare(`INSERT INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json)
+    SELECT ?,'queue.now',?,?,'operator',?,'records',json_object('opportunityId',id,'reason',?,'previousState',queue_state)
+    FROM opportunities WHERE id=? AND lifecycle='open' AND queue_state<>'now'`).bind(entryId,at,at,actor,reason,id),
+   this.db.prepare("INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) SELECT id,'opportunity',? FROM timeline_entries WHERE id=?").bind(id,entryId),
+   this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason='Operator prioritized',next_due_at=NULL,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM timeline_entries WHERE id=?)").bind(at,id,entryId),
+   this.db.prepare('SELECT lifecycle,EXISTS(SELECT 1 FROM timeline_entries WHERE id=?) AS changed FROM opportunities WHERE id=?').bind(entryId,id),
+  ]);
+  if(!record.results[0])throw new RecordError(404,'Record not found.');
+  if(record.results[0].lifecycle!=='open')throw new RecordError(409,'Only open deals can be put in NOW.');
+  return {id,changed:record.results[0].changed===1};
+ }
  async lifecycle(id:string,state:'open'|'won'|'lost',reason:string,actor:string){await requireRecord(this.db,'opportunity',id);if(state!=='open'&&!reason.trim())throw new RecordError(400,'Give a closing reason.');const now=new Date().toISOString();await this.db.batch([this.db.prepare("UPDATE opportunities SET lifecycle=?,closed_at=?,closed_by=?,close_reason=?,queue_state='none',queue_reason=?,next_due_at=NULL,updated_at=? WHERE id=?").bind(state,state==='open'?null:now,state==='open'?null:actor,state==='open'?null:reason,state==='open'?'Operator reopened':'Operator closed',now,id),this.db.prepare("UPDATE drafts SET is_stale=1,stale_reason='Opportunity lifecycle changed' WHERE opportunity_id=?").bind(id),...(state==='open'?[]:[this.db.prepare("UPDATE outbound_messages SET state='cancelled',failure=?,updated_at=? WHERE opportunity_id=? AND state='scheduled'").bind(closedReason(state),now,id)]),...(state==='open'?[mutationJob(this.db,id,actor,'Operator reopened')]:[]),...timeline(this.db,actor,'opportunity',id,'lifecycle.changed',{state,reason}),audit(this.db,actor,'lifecycle.changed','opportunity',id,{state,reason})]);return {id,state};}
 }
