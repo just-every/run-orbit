@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "edb17405044b77c1b36ed2a97008ca539c21c88ce8d83cbdd20702b6cc2c9886",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "4bda09ee8aedc8599d9e0f0e8f0794060fdc25751a96943cfa99244583fdeff6",
       "executable": false
     },
     "DEMO.md": {
@@ -5735,7 +5735,7 @@
       "executable": false
     },
     "src/core/features/capture/intake.ts": {
-      "sha256": "aba85494a67d72b152c00e9894a43c65e25e144ae828659466de0ef1c0c16a1f",
+      "sha256": "3c8a7ffac2b5b81d9a4d870cc14ff7481cab68f3154bdb3456231b8c536f5346",
       "executable": false
     },
     "src/core/features/capture/mail-association.ts": {
@@ -7568,6 +7568,10 @@
     },
     "src/core/features/outreach/automatic-replies.ts": {
       "sha256": "0135518b943806222c2cf54ab6fd4ae29babc9e91603c8403f4b6d97d25a7429",
+      "executable": false
+    },
+    "src/core/features/outreach/contact-stop.ts": {
+      "sha256": "ff3bab37e8226c35dad406752ad1a0d204405f1f30989ca4cb99b7324a258de4",
       "executable": false
     },
     "src/core/features/outreach/delivery-outcomes.ts": {
@@ -10495,7 +10499,7 @@
       "executable": false
     },
     "tests/core/capture-boundaries.test.ts": {
-      "sha256": "9c2b746522edfe0f3226aa2ec3e614f2c5c17210ebee1c0431e3dcef45ce637c",
+      "sha256": "5b2c6f0f4bfe2df56b57c57a853a416533a64c44d8cdf27e33f63a9a2aa73b6b",
       "executable": false
     },
     "tests/core/capture-connector.test.ts": {

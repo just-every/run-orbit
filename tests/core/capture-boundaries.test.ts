@@ -1,21 +1,72 @@
 import {captureSourceBoundary} from '../support/capture-source-boundary';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { captureFixture, eml, unsubscribeMessage } from '../support/capture-fixture';
+import { captureFixture, eml, unsubscribeMessage, type CaptureFixture } from '../support/capture-fixture';
 import { createApp } from '../support/app';
 import { payloadHash } from '../../src/core/platform/source-security';
 import { createSourceSecurity } from '../../src/core/platform/source-security';
 import { IngestionRepository } from '../../src/core/features/ingestion/repository';
 import { signSource } from '../../src/core/features/ingestion/booking-webhooks';
 import { createId } from '../../src/core/shared/ids';
+import { runOrbitTimers } from '../../src/core/features/outreach/timing-repository';
+import { nextPermitted } from '../../src/core/features/outreach/time';
 
 const rfc = (minutes: number) => new Date(Date.now() - minutes * 60000).toUTCString().replace('GMT', '+0000');
 const count = async (db: D1Database, sql: string, ...bindings: unknown[]) => Number(await db.prepare(sql).bind(...bindings).first('n'));
 
+async function scheduleCaptureFollowUps(f: CaptureFixture) {
+  const submissions: string[] = [];
+  const mail = { send: async (message: { id: string }) => {
+    submissions.push(message.id);
+    return { providerMessageId: 'unexpected-submission' };
+  } };
+  const app = createApp({ database: f.db, assets: { fetch: async () => new Response('') }, outboundMail: mail });
+  const api = async <T>(path: string, body?: object, status = 200): Promise<T> => {
+    const response = await app.request(`https://orbit.test/api/v1/${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { cookie: f.cookie, origin: 'https://orbit.test', 'content-type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    assert.equal(response.status, status, await response.clone().text());
+    return response.json() as Promise<T>;
+  };
+  const due = nextPermitted(new Date(Date.now() + 300000), 'UTC');
+  const otherDue = nextPermitted(new Date(due.getTime() + 86400000), 'UTC');
+  const schedule = async (path: string, contactId: string, time: Date, unlinked = false) => {
+    const { id: draft } = await api<{ id: string }>(path, {
+      contactId, subject: 'Reviewed follow-up', body: 'Can we set a time to talk?', ...(unlinked ? { opportunityId: null } : {})
+    }, 201);
+    const { reviewHash } = await api<{ reviewHash: string }>(`library/drafts/${draft}/render`);
+    await api(`library/drafts/${draft}/render`, { revision: 1, reviewHash });
+    const scheduledAt = time.toISOString();
+    const message = await api<{ id: string; state: string; scheduledAt: string }>(`workbench/drafts/${draft}/approve`, {
+      revision: 1, scheduledAt, scheduledAtConfirmation: scheduledAt
+    });
+    assert.equal(message.state, 'scheduled');
+    assert.equal(message.scheduledAt, scheduledAt);
+    return message.id;
+  };
+  const deal = await schedule(`workbench/opportunities/${f.opportunity}/drafts`, f.ana, due);
+  const contact = await schedule(`workbench/records/contact/${f.ana}/drafts`, f.ana, due, true);
+  const other = await schedule(`workbench/records/contact/${f.bob}/drafts`, f.bob, otherDue, true);
+  type Message = { id: string; draftId: string; state: string; failure: string | null };
+  const read = async () => {
+    const paths = [`workbench/opportunities/${f.opportunity}/messages`, `workbench/records/contact/${f.ana}/mail`, `workbench/records/contact/${f.bob}/mail`];
+    return Promise.all(paths.map(async (path, index) => {
+      const { messages } = await api<{ messages: Message[] }>(path);
+      const matches = messages.filter(message => message.id === [deal, contact, other][index]);
+      assert.equal(matches.length, 1);
+      return matches[0]!;
+    }));
+  };
+  const before = await read();
+  assert.deepEqual(before.map(message => message.state), ['scheduled', 'scheduled', 'scheduled']);
+  return { api, before, read, dispatch: () => runOrbitTimers(f.db, mail, due), submissions };
+}
+
 test('CAPTURE-003 CAPTURE-005 OUT-001 OUT-007 ACTION-005 RECORD-012 SIGNAL-009 a captured reply stops outreach at once while its proposals wait; capture never drafts, sends or makes anyone contactable, and only an operator session may capture', async () => {
   const f = await captureFixture();
   try {
-    const sends = f.sent.length, drafts = await count(f.db, 'SELECT count(*) n FROM drafts'), outbound = await count(f.db, 'SELECT count(*) n FROM outbound_messages');
     const reply = eml({ From: 'Ana Ruiz <ana@acme.example>', To: 'seller@orbit.test', Subject: 'Quick question', Date: rfc(15), 'Message-ID': '<question-1@acme.example>' }, 'Before Tuesday, can you share the security review?\nPhone: +1 212 555 0199');
     // Neither a source name nor an old signing credential grants access to capture's replay namespace.
     const ingressSecurity = createSourceSecurity({ ORBIT_ENCRYPTION_KEY: '22'.repeat(32) })!;
@@ -42,7 +93,34 @@ test('CAPTURE-003 CAPTURE-005 OUT-001 OUT-007 ACTION-005 RECORD-012 SIGNAL-009 a
       assert.equal(((await (await f.upload([{ name: 'forged.eml', text: forged(headers) }])).json()) as { summary: { skipped: number } }).summary.skipped, 1, `${headers.From} is not Ana`);
     assert.equal(await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(f.scheduled).first('state'), 'scheduled');
     assert.equal(await count(f.db, 'SELECT count(*) n FROM capture_proposals WHERE record_id=?', f.ana), 0);
-    assert.equal((await f.upload([{ name: 'reply.eml', text: reply }])).status, 201);
+    const followUps = await scheduleCaptureFollowUps(f);
+    const sends = f.sent.length, drafts = await count(f.db, 'SELECT count(*) n FROM drafts'), outbound = await count(f.db, 'SELECT count(*) n FROM outbound_messages');
+    const uploadReply = async () => {
+      const response = await f.upload([{ name: 'reply.eml', text: reply }]);
+      assert.equal(response.status, 201);
+      return (await response.json() as { summary: { attached: number; replayed: number } }).summary;
+    };
+    const captured = await uploadReply();
+    assert.equal(captured.attached, 0);
+    const cancelled = await followUps.read();
+    assert.deepEqual(cancelled.slice(0, 2).map(({ state, failure }) => ({ state, failure })), [
+      { state: 'cancelled', failure: 'Customer reply' },
+      { state: 'cancelled', failure: 'Customer reply' }
+    ]);
+    assert.deepEqual(cancelled[2], followUps.before[2], 'Another contact at the same company keeps their schedule');
+    for (const message of cancelled.slice(0, 2)) {
+      const { draft } = await followUps.api<{ draft: { isStale: boolean; staleReason: string } }>(`drafts/${message.draftId}`);
+      assert.equal(draft.isStale, true);
+      assert.equal(draft.staleReason, 'Customer reply');
+    }
+    const pendingLinks = async () => (await followUps.api<{ proposals: { kind: string; record_id: string }[] }>('capture/proposals')).proposals.filter(proposal => proposal.kind === 'link_signal' && proposal.record_id === f.ana);
+    const links = await pendingLinks();
+    assert.equal(links.length, 1);
+    assert.equal((await uploadReply()).replayed, 1);
+    await followUps.dispatch();
+    assert.deepEqual(followUps.submissions, [], 'Neither cancelled follow-up reaches the provider when due');
+    assert.deepEqual(await followUps.read(), cancelled, 'Replay and dispatch preserve both cancellations and the other schedule');
+    assert.deepEqual(await pendingLinks(), links, 'The captured reply still waits for linking');
     assert.deepEqual(await f.db.prepare('SELECT state,failure FROM outbound_messages WHERE id=?').bind(f.scheduled).first(), { state: 'cancelled', failure: 'Customer reply' }, 'the scheduled send is cancelled at once');
     for (const draft of [f.scheduledDraft, f.unsentDraft]) assert.equal(await f.db.prepare('SELECT is_stale FROM drafts WHERE id=?').bind(draft).first('is_stale'), 1, 'unsent drafts are stale (ACTION-005)');
     const pending = await count(f.db, "SELECT count(*) n FROM capture_proposals WHERE status='pending'");

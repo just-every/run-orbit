@@ -371,8 +371,8 @@ Core · published · **partial** · Cites BASE-INPUT-001, BASE-DATA-004, BASE-SE
 **Acceptance.**
 1. Capture a threaded reply, booked meeting, permanent bounce and automatic reply; inspect atomic linking/stale/cancellation effects and verify automatic reply stops nothing.
 
-**Evidence.** `src/core/features/capture/intake.ts`; `src/core/features/capture/proposals.ts`; `tests/core/capture-intake.test.ts`
-**Gap.** Unasserted in the carried evidence: booked meeting cancels scheduled work; drafts staled atomically; automatic reply stops no scheduled work. Asserted: threaded reply linked; permanent bounce stops contact.
+**Evidence.** `src/core/features/capture/intake.ts`; `src/core/features/capture/proposals.ts`; `tests/core/capture-intake.test.ts`; `tests/core/capture-boundaries.test.ts` — file import cancels both composers' schedules and stales their drafts while the reply's link proposal is pending
+**Gap.** Unasserted in the carried evidence: booked meeting cancels scheduled work; atomic rollback of draft staling; automatic reply stops no scheduled work. Asserted: threaded reply linked; permanent bounce stops contact.
 
 #### CAPTURE-004 — Reviewed proposals
 
@@ -701,8 +701,8 @@ Core · published · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS
 **Acceptance.**
 1. Schedule a message, deliver reply/booking/unsubscribe/bounce or a manual stop, then advance dispatch; cancel the message and stale the draft without duplicates.
 
-**Evidence.** `src/core/features/outreach/service.ts`; `src/core/features/outreach/scheduler.ts`; `tests/core/signals-outreach.test.ts`
-**Gap.** Unasserted in the carried evidence: booking cancels scheduled mail; unsubscribe cancels scheduled mail; bounce cancels scheduled mail; manual stop cancels scheduled mail; replay has no second effect. Asserted: reply cancels scheduled mail; stop stales unsent draft.
+**Evidence.** `src/core/features/outreach/service.ts`; `src/core/features/outreach/scheduler.ts`; `tests/core/signals-outreach.test.ts`; `tests/core/capture-boundaries.test.ts` — one held reply cancels both approved follow-ups and stales their drafts, preserves another contact's schedule, and remains in review through replay and dispatch with zero submissions
+**Gap.** Unasserted in the carried evidence: booking, unsubscribe, bounce and manual stop cancel scheduled mail; replay for those stop conditions; unattributed-stop pause.
 
 #### OUT-008 — Quiet hours
 

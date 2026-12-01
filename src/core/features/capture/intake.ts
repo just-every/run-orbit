@@ -8,6 +8,7 @@ import {confidence,type SignalEvent} from '../ingestion/contracts';
 import type {SignalTarget} from '../ingestion/linking-repository';
 import {companyTargets} from './targets';
 import {matchingReplyMessages} from '../outreach/reply-matching';
+import {stopScheduledOutreach} from '../outreach/contact-stop';
 import type {Fact,Participant} from './facts';
 import {proposalStatements,type ProposalDraft} from './proposals';
 import {capturePrivacy} from './privacy';
@@ -59,13 +60,6 @@ function signalType(fact:Fact,sourceId:string,senderIsOperator:boolean){
  if(fact.autoReply)return `${sourceId}:email.auto_replied`;
  if(fact.forwarded)return `${sourceId}:email.forwarded`;
  return senderIsOperator?'email.sent':'email.replied';
-}
-// A reply or a booked meeting stops outreach to that person at once (OUT-007, ACTION-005); proposals wait.
-function stopStatements(db:D1Database,contactIds:string[],reason:string,at:string){
- return contactIds.flatMap(id=>[
-  db.prepare('UPDATE drafts SET is_stale=1,stale_reason=?,updated_at=? WHERE recipient_contact_id=?').bind(reason,at,id),
-  db.prepare("UPDATE outbound_messages SET state='cancelled',failure=?,updated_at=? WHERE contact_id=? AND state='scheduled'").bind(reason,at,id),
- ]);
 }
 /** Why nobody in a message could be linked; an operator's own address is never a customer, even when a contact shares it. */
 async function unknownReason(db:D1Database,participants:Participant[],operators:Set<string>){
@@ -140,7 +134,7 @@ export async function intake(db:D1Database,source:CaptureSource,fact:Fact,option
   const senderContact=fact.kind==='message'&&fact.sender?known.find(p=>p.email===fact.sender!.email)?.contact:null;
   if(type==='email.replied'&&senderContact)stopped=[senderContact.id];
   if(type==='meeting.booked')stopped=known.filter(p=>p.contact).map(p=>p.contact!.id);
-  statements.push(...stopStatements(db,stopped,type==='email.replied'?'Customer reply':'Meeting booked',at));
+  statements.push(...stopScheduledOutreach(db,stopped,type==='email.replied'?'Customer reply':'Meeting booked',at));
  }
  const drafts:ProposalDraft[]=await proposalsFor(db,fact,type,known,attached!==null,bounce,senderIsOperator,stopped);
  statements.push(...await proposalStatements(db,source.id,signalId,fact.eventId,evidence,drafts,at,fact.kind==='event'?fact:undefined));
