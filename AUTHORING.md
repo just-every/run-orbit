@@ -174,7 +174,8 @@ node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
 node node_modules/@runeditrun/rer/edition-authoring/cli.mjs check
 ```
 
-Review the resulting diff, including generated files. To check real data,
+Stage the regenerated views and lock, review the staged diff, and commit the
+merge in the rehearsal checkout. To check real data,
 restore the backup using the saved **pre-update** source first. Once it can
 sign in and data checks pass, stop dev and preview there, switch that recovery
 checkout to the candidate source, install its pins and run `rer setup` with
@@ -186,7 +187,8 @@ until you verify the candidate and reconcile any newer writes.
 In the Northwind rehearsal, the brand patch and source lock merged cleanly
 between v0.4.12 and v0.4.15, and the merged lock passed its check. A second rehearsal deliberately edited the old
 launch instruction and reproduced a README conflict with the new instruction.
-Keep the business requirement alongside the incoming launch procedure. The incoming
+The rehearsal kept the incoming launch procedure and moved the business
+requirement into `.seed/intent.md`. The regenerated lock passed its check. The incoming
 release changed owner sign-in and added migration `0093_owner_signin_rer.sql`.
 Run sign-in and access checks even when the files changed by your business
 merge without a conflict. [Northwind Freight example](examples/northwind-freight)

@@ -667,7 +667,7 @@
       "executable": false
     },
     "AUTHORING.md": {
-      "sha256": "1fa04b80b8c335b5109e840a9dd59c564e66aa17869854bdc53c92ba2bb48523",
+      "sha256": "ae2a41b0b3706c119f534f9fbb9abf3a0ea0e972743f6cbf6ba0ccfa9e230cdb",
       "executable": false
     },
     "base-copies.json": {
@@ -3835,7 +3835,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "3a757a2e4fe854de0bc5351e442c0efd3ead3481424c0a66da5b1327cc3607fa",
+      "sha256": "e897bb2c36d9a57892e52f048a5f572e6f943bae43c4eade51eba25253072b3a",
       "executable": false
     },
     "OWNER-STEPS.md": {
