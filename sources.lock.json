@@ -11679,7 +11679,7 @@
       "executable": false
     },
     "tests/support/current-sales-archive.ts": {
-      "sha256": "c3a603302b5185ffe8de3e742e1ef2bbef82992f302b1e5d19d97e5b9a04480c",
+      "sha256": "6bde46afaee38e0ce3b71b4a38ebe7706859291494aa813ab8e026d0ab60e0e9",
       "executable": false
     },
     "tests/support/current-sales-data.ts": {
