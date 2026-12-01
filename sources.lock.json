@@ -11039,7 +11039,7 @@
       "executable": false
     },
     "tests/e2e/operator.spec.mjs": {
-      "sha256": "2d1885d81f9f391c6641ecaac34da609e435978a1115b12a3e99985e2d80e940",
+      "sha256": "97373f979e551bd2a8da075c3ec20b6558ef95da0d8e85820059a05b1ddf0016",
       "executable": false
     },
     "tests/e2e/opportunity-defaults.mjs": {
@@ -12003,7 +12003,7 @@
       "executable": false
     },
     "tests/support/notification-direct-proof.ts": {
-      "sha256": "5aa8b43f29ae37c83c8a8cd4d968c72a4742a1c815c7099bc27b52312233a2c4",
+      "sha256": "24c13bba889efb65b5a3dffe2240905be2df247a8abbfc983701e255f9eb4165",
       "executable": false
     },
     "tests/support/notification-responsibility.ts": {

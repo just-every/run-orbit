@@ -29,6 +29,8 @@ async function openOpportunity(page) {
 }
 
 test.describe("authenticated operator UI", () => {
+  // The fixture broker can spend up to a minute handing D1 to the session issuer and restarting the Worker.
+  test.describe.configure({ timeout: 90_000 });
   test.beforeEach(async ({ context }) => {
     await authenticateOperator(context);
   });

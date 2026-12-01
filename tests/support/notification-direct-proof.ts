@@ -21,12 +21,17 @@ export async function notificationDirectProof({bindings,cookie,reviewerCookie,ow
  assert.ok(!own.notifications.some((n:any)=>n.opportunityId===created.id),'The self-notification is never inserted');
  assert.deepEqual(own.notifications,before.notifications,'Existing notices and their read state stay intact');
  const deal=await native('/api/v1/records/opportunity',{title:'Synthetic colleague notice',stage_id:stage,owner_id:other.operatorId,value_cents:0},201);
+ const noticesForDeal=(feed:any)=>feed.notifications.filter((notice:any)=>notice.opportunityId===deal.id).map((notice:any)=>notice.kind).sort();
+ const assigned=await inbox(reviewerCookie);
+ assert.equal(assigned.unread,otherBefore.unread+1,'The new owner receives one assignment notice');
+ assert.deepEqual(noticesForDeal(assigned),['record.assigned']);
  const event={type:'meeting.booked',subject:'Synthetic colleague enquiry',occurredAt:new Date().toISOString(),eventId:crypto.randomUUID()};
  await native(`/api/v1/workbench/opportunities/${deal.id}/events`,event,201);
- await native(`/api/v1/workbench/opportunities/${deal.id}/events`,event,201);
  const colleague=await inbox(reviewerCookie);
- assert.equal(colleague.unread,otherBefore.unread+1,'The other responsible person still receives one notice on replay');
- assert.equal(colleague.notifications.filter((n:any)=>n.opportunityId===deal.id).length,1);
+ assert.equal(colleague.unread,assigned.unread+1,'Entering NOW sends one additional notice to the responsible operator');
+ assert.deepEqual(noticesForDeal(colleague),['opportunity.now','record.assigned']);
+ await native(`/api/v1/workbench/opportunities/${deal.id}/events`,event,201);
+ assert.deepEqual(await inbox(reviewerCookie),colleague,'Replaying the event leaves both notices and their read states intact');
  assert.equal((await inbox()).unread,before.unread);
 
  const title='Synthetic agent notification proof',definition={trigger:{kind:'record_created',recordType:'opportunity'},conditions:[{field:'title',operator:'equals',value:title}],actions:[{kind:'notify',title:'Agent-created work needs review',operatorIds:[ownerId]}]};
@@ -56,5 +61,5 @@ export async function notificationDirectProof({bindings,cookie,reviewerCookie,ow
  for(const id of [created.id,deal.id,agentId,automated.id])await native(`/api/v1/records/opportunity/${id}`,{confirmed:true},200,'DELETE');
  for(const contact of ownRecord.contacts)await native(`/api/v1/records/contact/${contact.id}`,{confirmed:true},200,'DELETE');
  await native(`/api/v1/records/company/${ownRecord.record.company_id}`,{confirmed:true},200,'DELETE');
- console.log(JSON.stringify({proof:'direct-notifications',directCreateDelta:0,colleagueDelta:1,agentDelta:1,automationDelta:1,replayDelta:0,existingRowsUnchanged:true}));
+ console.log(JSON.stringify({proof:'direct-notifications',directCreateDelta:0,assignmentDelta:1,colleagueNowDelta:1,agentDelta:1,automationDelta:1,replayDelta:0,existingRowsUnchanged:true}));
 }
