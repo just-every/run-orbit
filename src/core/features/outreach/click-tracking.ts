@@ -64,13 +64,15 @@ export async function reviewClickTracking(db:D1Database,draftId:string,origin:st
 }
 
 type ReviewedClicks=Awaited<ReturnType<typeof reviewClickTracking>>;
-export function bindClickTracking(db:D1Database,messageId:string,review:ReviewedClicks,reviewHash:string|undefined){
+export function bindClickTracking(db:D1Database,messageId:string,review:ReviewedClicks,reviewHash:string|undefined,basis:string|undefined){
  if(!review.preview.available||!review.policy||!review.origin||review.preview.reviewHash!==reviewHash){
   throw new WorkbenchError(409,'Click tracking settings or link destinations changed. Review the exact disclosure and links again.');
  }
+ const permission=basis?.trim();
+ if(!permission||permission.length>500)throw new WorkbenchError(409,'Record the applicable consent or qualified basis for tracking this recipient before approving.');
  const {version,disclosure}=review.policy,origin=review.origin;
  const links=review.preview.destinations.map(destination=>({destination,id:createId(),token:Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('')}));
- return {snapshot:{origin,disclosure},statements:[
+ return {snapshot:{origin,disclosure,basis:permission,destinations:review.preview.destinations},statements:[
   db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'click_review_changed',NULL WHERE NOT ${clickPolicyAllows('?')}`).bind(version),
   db.prepare(`INSERT INTO outreach_click_links(id,token,origin,destination,message_id,contact_id,ordinal,policy_version,contactability_revision)
    SELECT json_extract(l.value,'$.id'),json_extract(l.value,'$.token'),?,json_extract(l.value,'$.destination'),m.id,m.contact_id,l.key,?,c.contactability_revision
@@ -79,11 +81,12 @@ export function bindClickTracking(db:D1Database,messageId:string,review:Reviewed
 }
 
 export async function clickTrackedBody(db:D1Database,message:OutboundMessage){
- const snapshot=message.render_snapshot_json?JSON.parse(message.render_snapshot_json).clickTracking as {origin:string;disclosure:string}|undefined:undefined;
+ const snapshot=message.render_snapshot_json?JSON.parse(message.render_snapshot_json).clickTracking as {origin:string;disclosure:string;basis?:string;destinations?:string[]}|undefined:undefined;
  if(!snapshot)return message.body;
- const links=(await db.prepare('SELECT token,destination FROM outreach_click_links WHERE message_id=? ORDER BY ordinal').bind(message.id).all<{token:string;destination:string}>()).results;
+ if(!snapshot.basis)throw new Error('Click tracking permission requires fresh approval.');
+ const links=(await db.prepare(`SELECT token,destination FROM outreach_click_links WHERE message_id=? AND ${clickPolicyAllows('outreach_click_links.policy_version')} ORDER BY ordinal`).bind(message.id).all<{token:string;destination:string}>()).results;
  const matches=bodyLinks(message.body,snapshot.origin);
- if(!links.length||matches.length!==links.length||matches.some((match,index)=>match.destination!==links[index]?.destination))throw new Error('Approved click destinations are unavailable. Review the email again.');
+ if(!links.length||matches.length!==links.length||snapshot.destinations?.length!==links.length||matches.some((match,index)=>match.destination!==links[index]?.destination||match.destination!==snapshot.destinations?.[index]))throw new Error('Approved click destinations are unavailable. Review the email again.');
  let result='',offset=0;
  for(const [index,match] of matches.entries()){
   result+=message.body.slice(offset,match.offset)+snapshot.origin+clickPath+links[index]!.token;

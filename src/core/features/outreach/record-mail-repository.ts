@@ -37,7 +37,7 @@ export class RecordMailRepository {
   return {id};
  }
  async history(contactId:string){
-  const messages=(await this.db.prepare(`SELECT id,draft_id AS draftId,revision,state,recipient_email AS recipientEmail,subject,body,json_extract(render_snapshot_json,'$.clickTracking.disclosure') AS clickDisclosure,json_extract(render_snapshot_json,'$.clickTracking.origin') AS clickOrigin,failure,mailbox_address AS sendingMailbox,provider_thread_id AS providerThreadId,scheduled_at AS scheduledAt,next_attempt_at AS retryAfter,created_at AS createdAt FROM record_mail_outbound_messages WHERE contact_id=? ORDER BY created_at DESC`).bind(contactId).all()).results;
+  const messages=(await this.db.prepare(`SELECT id,draft_id AS draftId,revision,state,recipient_email AS recipientEmail,subject,body,json_extract(render_snapshot_json,'$.clickTracking.disclosure') AS clickDisclosure,json_extract(render_snapshot_json,'$.clickTracking.origin') AS clickOrigin,json_extract(render_snapshot_json,'$.clickTracking.destinations') AS clickDestinations,failure,mailbox_address AS sendingMailbox,provider_thread_id AS providerThreadId,scheduled_at AS scheduledAt,next_attempt_at AS retryAfter,created_at AS createdAt FROM record_mail_outbound_messages WHERE contact_id=? ORDER BY created_at DESC`).bind(contactId).all()).results;
   const drafts=(await this.db.prepare('SELECT id,subject,is_stale AS isStale,created_at AS createdAt FROM record_mail_drafts WHERE recipient_contact_id=? ORDER BY updated_at DESC').bind(contactId).all()).results;
   const obligations=(await this.db.prepare('SELECT message_id AS messageId,operator_id AS operatorId,owner_id AS ownerId,due_at AS dueAt,closed_at AS closedAt,closed_reason AS closedReason FROM record_mail_obligations WHERE contact_id=? ORDER BY opened_at DESC').bind(contactId).all()).results;
   return {messages,drafts,obligations};
@@ -61,6 +61,7 @@ export function recordMailTimeline(db:D1Database,draftId:string,actor:string,kin
   db.prepare("INSERT INTO timeline_entry_records SELECT ?,'company',c.company_id FROM drafts d JOIN contacts c ON c.id=d.recipient_contact_id WHERE d.id=? AND c.company_id IS NOT NULL AND EXISTS(SELECT 1 FROM timeline_entries WHERE id=?)").bind(entry,draftId,entry),
   db.prepare("INSERT OR IGNORE INTO timeline_entry_records SELECT ?,'opportunity',opportunity_id FROM drafts WHERE id=? AND opportunity_id IS NOT NULL AND EXISTS(SELECT 1 FROM timeline_entries WHERE id=?)").bind(entry,draftId,entry),
   db.prepare("INSERT OR IGNORE INTO timeline_entry_records SELECT ?,'opportunity',history_opportunity_id FROM record_mail_context WHERE draft_id=? AND history_opportunity_id IS NOT NULL AND EXISTS(SELECT 1 FROM timeline_entries WHERE id=?)").bind(entry,draftId,entry),
+  ...(kind==='message.accepted'?[db.prepare("INSERT OR IGNORE INTO timeline_entry_records SELECT ?,'company',origin_id FROM record_mail_context WHERE draft_id=? AND origin_type='company' AND EXISTS(SELECT 1 FROM timeline_entries WHERE id=?)").bind(entry,draftId,entry)]:[]),
   db.prepare("INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT ?,?,?,'draft',?,?,? WHERE EXISTS(SELECT 1 FROM timeline_entries WHERE id=?)").bind(createId(),actor,kind,draftId,JSON.stringify(payload),at,entry)
  ];
 }

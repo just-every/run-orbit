@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import type {TestContext} from 'node:test';
+import {OutreachService} from '../../src/core/features/outreach/service';
 import {createOutboundMail} from '../../src/core/platform/outbound-mail';
 import {createId} from '../../src/core/shared/ids';
 import {createApp} from './app';
 import {createDependencies} from './dependencies';
 import {isolatedDatabase} from './isolated-database';
+import {proveClickArchive} from './reviewed-click-archive';
 import {nextWeeklyOccurrence} from './test-clock';
 
 export async function proveReviewedClickTracking(context:TestContext){
@@ -42,7 +44,8 @@ export async function proveReviewedClickTracking(context:TestContext){
    return (await response.json() as {id:string}).id;
   };
   const preview=async(id:string)=>(await read<{clickTracking:{available:boolean;disclosure:string;destinations:string[];reviewHash:string}}>(`workbench/drafts/${id}/approval-preview`)).clickTracking;
-  const approve=(id:string,revision:number,reviewHash?:string)=>request(`workbench/drafts/${id}/approve`,'POST',{revision,...(reviewHash?{clickTracking:true,clickTrackingReviewHash:reviewHash}:{})});
+  const basis='Recipient requested measured links in this evaluation email.';
+  const approve=(id:string,revision:number,reviewHash?:string)=>request(`workbench/drafts/${id}/approve`,'POST',{revision,...(reviewHash?{clickTracking:true,clickTrackingBasis:basis,clickTrackingReviewHash:reviewHash}:{})});
   const draft=await newDraft(body(before));
   assert.equal((await read<{enabled:boolean}>(settings)).enabled,false);
   assert.equal((await preview(draft)).available,false);
@@ -58,7 +61,9 @@ export async function proveReviewedClickTracking(context:TestContext){
   assert.equal((await request(settings,'PUT',{enabled:true,disclosure:disclosure+' Visits may be automated.'},true)).status,200);
   assert.equal((await approve(draft,2,reviewed.reviewHash)).status,409,'A disclosure change requires a new review');
   assert.equal(submitted.length,0);
-  const final=await preview(draft),accepted=await approve(draft,2,final.reviewHash);
+  const final=await preview(draft);
+  assert.equal((await request(`workbench/drafts/${draft}/approve`,'POST',{revision:2,clickTracking:true,clickTrackingReviewHash:final.reviewHash})).status,409,'An unknown basis cannot enable collection');
+  const accepted=await approve(draft,2,final.reviewHash);
   assert.equal(accepted.status,200);
   const message=await accepted.json() as {id:string;state:string};
   assert.equal(message.state,'accepted');
@@ -80,6 +85,10 @@ export async function proveReviewedClickTracking(context:TestContext){
    return timeline.filter(entry=>entry.kind==='outreach.link_visit').map(entry=>({id:entry.id,source:entry.source,payload:JSON.parse(entry.payload_json)}));
   };
   assert.equal((await activity(kinds[0]!)).length,0,'HEAD does not count');
+  const newCompanyResponse=await request('records/company','POST',{name:'Unrelated new employer'});
+  assert.equal(newCompanyResponse.status,201);
+  const {id:newCompany}=await newCompanyResponse.json() as {id:string};
+  await db.prepare('UPDATE contacts SET company_id=? WHERE id=?').bind(newCompany,contactId).run();
   const beforeClick=await read<{opportunity:{score:number;queueReason:string}}>(`opportunities/${deal.id}`);
   for(const [url,destination] of [[first+'?destination=https://other.test',approved],[first,approved],[second,secondary]]){
    const clicked=await app.request(url,{headers:destination===secondary?{'User-Agent':'Proofpoint URL check'}:{}});
@@ -100,11 +109,20 @@ export async function proveReviewedClickTracking(context:TestContext){
    assert.equal(main.payload.count,2);
    assert.equal(events.find(event=>event.payload.destination===secondary)?.payload.classification,'automated');
   }
+  assert.deepEqual(await activity('company/'+newCompany),[],'A later employer never receives the old message’s subject or link');
+  assert.equal((await app.request(second,{headers:{'User-Agent':'GoogleImageProxy'}})).status,302);
+  assert.ok((await activity(kinds[0]!)).some(event=>event.payload.classification==='proxy'));
   const afterClick=await read<{opportunity:{score:number;queueReason:string}}>(`opportunities/${deal.id}`);
   assert.equal(afterClick.opportunity.score,beforeClick.opportunity.score);
   assert.equal(afterClick.opportunity.queueReason,beforeClick.opportunity.queueReason);
   assert.equal((await approve(await newDraft(body(approved),true),1)).status,200);
   assert.equal(submitted[1],body(approved),'The per-message default sends the original links and no disclosure');
+  const scheduledDraft=await newDraft(body(approved));
+  const scheduledAt=new Date(start+60000).toISOString();
+  const scheduled=await request(`workbench/drafts/${scheduledDraft}/approve`,'POST',{revision:1,scheduledAt,scheduledAtConfirmation:scheduledAt,clickTracking:true,clickTrackingBasis:basis,clickTrackingReviewHash:(await preview(scheduledDraft)).reviewHash});
+  assert.equal(scheduled.status,200);
+  const scheduledMessage=await scheduled.json() as {id:string;state:string};
+  assert.equal(scheduledMessage.state,'scheduled');
   for(const enabled of [false,true]){
    assert.equal((await request(settings,'PUT',{enabled,disclosure},true)).status,200);
    const clicked=await app.request(first);
@@ -112,6 +130,10 @@ export async function proveReviewedClickTracking(context:TestContext){
    assert.equal(clicked.headers.get('Location'),approved);
    assert.equal((await activity(kinds[0]!)).find(event=>event.payload.destination===approved)?.payload.count,2,'Disabling stops old links from collecting, including after a later opt-in');
   }
+  context.mock.timers.setTime(start+60000);
+  await new OutreachService(db,outboundMail).dispatchDue();
+  assert.equal(await db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(scheduledMessage.id).first('state'),'failed','A withdrawn tracking approval cannot send later');
+  assert.equal(submitted.length,2);
   const dealLess=await newDraft(`Details: <${secondary}>`,true);
   const recordSend=await approve(dealLess,1,(await preview(dealLess)).reviewHash);
   assert.equal(recordSend.status,200);
@@ -122,9 +144,11 @@ export async function proveReviewedClickTracking(context:TestContext){
   const contactVisits=await activity(kinds[0]!);
   assert.equal(contactVisits.find(event=>event.payload.messageId===dealLessMessage.id)?.payload.count,1);
   assert.ok(!(await activity(kinds[2]!)).some(event=>event.payload.messageId===dealLessMessage.id),'Deal-less engagement does not appear on an unrelated deal');
-  const savedMail=await read<{messages:{id:string;clickDisclosure:string|null}[]}>(`workbench/records/contact/${contactId}/mail`);
+  const savedMail=await read<{messages:{id:string;clickDisclosure:string|null;clickDestinations:string|null}[]}>(`workbench/records/contact/${contactId}/mail`);
   assert.equal(savedMail.messages.find(item=>item.id===dealLessMessage.id)?.clickDisclosure,disclosure);
-  context.mock.timers.setTime(start+90*86400000);
+  assert.deepEqual(JSON.parse(savedMail.messages.find(item=>item.id===dealLessMessage.id)!.clickDestinations!),[secondary]);
+  await proveClickArchive(db,app,ownerSession.token,[message.id,dealLessMessage.id],recordLink,disclosure);
+  context.mock.timers.setTime(start+60000+90*86400000);
   assert.equal((await app.request(recordLink)).headers.get('Location'),secondary,'The redirect still works when collection expires');
   const freshOwner=await deps.auth.createSession(owner);
   const currentContact=()=>app.request(`${origin}/api/v1/records/contact/${contactId}`,{headers:{Cookie:`__Host-orbit_session=${freshOwner.token}`}});
@@ -133,6 +157,7 @@ export async function proveReviewedClickTracking(context:TestContext){
   const erased=await app.request(`${origin}/api/v1/records/contact/${contactId}`,{method:'DELETE',headers:{Cookie:`__Host-orbit_session=${freshOwner.token}`,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({confirmed:true})});
   assert.equal(erased.status,200);
   assert.equal((await app.request(recordLink)).headers.get('Location'),secondary,'Erasure keeps the reviewed redirect working');
+  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM timeline_entries WHERE kind='outreach.link_visit' AND json_extract(payload_json,'$.messageId') IN (?,?)").bind(message.id,dealLessMessage.id).first('n'),0,'Erasure removes the click history from all its linked records');
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM outreach_click_links WHERE contact_id=? OR message_id IN (?,?)').bind(contactId,message.id,dealLessMessage.id).first<{n:number}>())?.n,0);
  }finally{
   context.mock.timers.reset();

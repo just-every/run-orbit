@@ -17,8 +17,9 @@ export function DraftApproval({draft,dirty,recipientName,onSubmitted,mailProvide
 
  const [mailboxSourceId,setMailboxSourceId]=useState('');
  const [trackClicks,setTrackClicks]=useState(false);
+ const [trackingBasis,setTrackingBasis]=useState('');
  const clickPreview=availability?.clickTracking;
- const clickBlocked=trackClicks&&(!clickPreview?.available||clickPreview.renderHash!==rendered.review?.reviewHash);
+ const clickBlocked=trackClicks&&(!trackingBasis.trim()||!clickPreview?.available||clickPreview.renderHash!==rendered.review?.reviewHash);
  useEffect(()=>{let active=true;setPreview(null);setAvailability(null);void workbenchRequest<ApprovalPreview>(`/drafts/${draft.id}/approval-preview${mailboxSourceId?'?mailboxSourceId='+encodeURIComponent(mailboxSourceId):''}`).then(value=>{if(active)setAvailability(value);},error=>{if(active)setError((error as Error).message);});return()=>{active=false;};},[draft.id,mailboxSourceId,draft.revision,rendered.review?.reviewHash]);
  const differentZones=Boolean(preview&&preview.timezone!==workspaceTimeZone());
  async function approve(confirmation?:AvailablePreview){if(!availability?.available||clickBlocked)return;setBusy(true);setError('');try{
@@ -31,7 +32,7 @@ export function DraftApproval({draft,dirty,recipientName,onSubmitted,mailProvide
    if(trackClicks&&next.clickTracking.reviewHash!==shown.clickTracking.reviewHash)throw new Error('Click tracking settings or link destinations changed. Review the refreshed disclosure and links before approving.');
    if(requestedAt||next.quietHours){setPreview(next);return;}
   }
-  const sent=await workbenchRequest<{state:string;scheduledAt?:string}>(`/drafts/${draft.id}/approve`,{revision:draft.revision,...(trackClicks?{clickTracking:true,clickTrackingReviewHash:shown.clickTracking.reviewHash}:{}),...(mailboxSourceId?{mailboxSourceId,mailboxReviewHash:shown.mailboxReviewHash}:{}),...(requestedAt?{scheduledAt:requestedAt,scheduledAtConfirmation:confirmation?.scheduledAt}:confirmation?{quietHoursConfirmation:confirmation.localTime}:{})});
+  const sent=await workbenchRequest<{state:string;scheduledAt?:string}>(`/drafts/${draft.id}/approve`,{revision:draft.revision,...(trackClicks?{clickTracking:true,clickTrackingBasis:trackingBasis.trim(),clickTrackingReviewHash:shown.clickTracking.reviewHash}:{}),...(mailboxSourceId?{mailboxSourceId,mailboxReviewHash:shown.mailboxReviewHash}:{}),...(requestedAt?{scheduledAt:requestedAt,scheduledAtConfirmation:confirmation?.scheduledAt}:confirmation?{quietHoursConfirmation:confirmation.localTime}:{})});
   setPreview(null);onSubmitted?.({state:sent.state,scheduledAt:sent.scheduledAt??null});setResult({...sent,scheduleReason:confirmation?.scheduleReason});
  }catch(error){setError((error as Error).message);setConfirmationError(!/mail|sender|provider/i.test((error as Error).message));setPreview(null);await rendered.load();onOptOutChanged?.();}finally{setBusy(false);}}
  return <section id="send-approval" className="operator-surface workbench-form"><h2>Approve and send</h2>
@@ -40,6 +41,8 @@ export function DraftApproval({draft,dirty,recipientName,onSubmitted,mailProvide
   <DraftOptOut mailboxSourceId={mailboxSourceId} draftId={draft.id} disabled={busy||Boolean(result)} onState={setOptOut} onChanged={()=>onOptOutChanged?.()}/>
   <div className="settings-check"><label><input type="checkbox" checked={trackClicks} disabled={(!trackClicks&&!clickPreview?.available)||dirty||busy||Boolean(result)} onChange={event=>{setTrackClicks(event.target.checked);setPreview(null);setError('');}}/> Track link clicks in this email</label></div>
   {trackClicks&&clickPreview?.available?<div>
+   <label>Consent or qualified basis for this recipient<input maxLength={500} value={trackingBasis} disabled={busy} onChange={event=>{setTrackingBasis(event.target.value);setPreview(null);}}/></label>
+   <p>Record how this recipient permitted link tracking or which qualified basis applies. Leave tracking off if you are unsure.</p>
    <p><strong>Disclosure in email:</strong> {clickPreview.disclosure}</p>
    <p>Privacy notice: {clickPreview.privacyUrl}</p>
    <p><strong>Exact destinations for tracked links</strong></p>

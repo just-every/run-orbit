@@ -1461,8 +1461,8 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-00
 1. Enable disclosed opens and clicks; review and send a tracked Gmail one-to-one message and Microsoft 365 sequence step, then verify an inferred open, click and unchanged reviewed redirect destination.
 2. An untracked message says not tracked; opaque tokens cannot read another message, identify a CRM record or authorize another action.
 
-**Evidence.** `tests/core/outbound-boundaries.test.ts` — OUT-016 reviewed click tracking and managed opt-out bind exact mail and preserve recipient scope (`tests/support/reviewed-click-tracking.ts`)
-**Gap.** Owner workspace opt-in and a per-message switch for single-recipient deal and deal-less email, off by default. Approval binds the disclosure, privacy notice address and exact rendered destinations. The development transport proof exercises changed destination and disclosure refusals, delivered content and the public redirect. Open tracking, template and sequence controls, rep defaults and live provider acceptance remain unverified.
+**Evidence.** `tests/core/outbound-boundaries.test.ts` — OUT-016 reviewed click tracking binds exact mail and preserves recipient scope (`tests/support/reviewed-click-tracking.ts`)
+**Gap.** Owner workspace opt-in and a per-message switch for single-recipient deal and deal-less email, off by default. Approval records the recipient-specific tracking basis and binds the disclosure, privacy notice address and exact rendered destinations. The development transport proof exercises changed destination and disclosure refusals, delivered content and the public redirect. Open tracking, template and sequence controls, rep defaults and live provider acceptance remain unverified.
 
 #### OUT-021 — Tracking classification and notifications
 
@@ -1475,8 +1475,8 @@ Core · target · **partial** · From OUT-016 · Cites BASE-MAIL-001, BASE-ROLE-
 2. Read first/last time, count, clicked link and source on contact, message and deal; the first eligible open and first click per link produce one real-time rep notice, with personal channels under NOTIFY-003.
 3. Collect no cookie, script, fingerprint or cross-message identifier and retain no raw network metadata.
 
-**Evidence.** `tests/core/outbound-boundaries.test.ts` — OUT-016 reviewed click tracking and managed opt-out bind exact mail and preserve recipient scope (`tests/support/reviewed-click-tracking.ts`)
-**Gap.** Redirect visits are inferred, aggregated by link and classification, and appear on matching contact, company and deal activity. The proof covers known scanners and unknown visitors. Proxy-specific classification, human-classified notifications and the full notification journey remain unverified.
+**Evidence.** `tests/core/outbound-boundaries.test.ts` — OUT-016 reviewed click tracking binds exact mail and preserves recipient scope (`tests/support/reviewed-click-tracking.ts`)
+**Gap.** Redirect visits are inferred, aggregated by link and classification, and appear on matching contact, company and deal activity. The proof covers known scanners, Google image proxy traffic, unknown visitors and the original company audience after a contact moves. Other proxies, human-classified notifications and the full notification journey remain unverified.
 
 #### OUT-022 — Tracking expiry, suppression and sales meaning
 
@@ -1489,7 +1489,7 @@ Core · target · **partial** · From OUT-016 · Cites BASE-MAIL-001, BASE-ROLE-
 2. A multi-recipient event names only a recipient; any do-not-track recipient makes the whole message untracked.
 3. Inferred opens/clicks never complete a reply, meeting, action-evidence bar, sequence exit or high-band condition; reports separate engagement from replies.
 
-**Evidence.** `tests/core/outbound-boundaries.test.ts` — OUT-016 reviewed click tracking and managed opt-out bind exact mail and preserve recipient scope (`tests/support/reviewed-click-tracking.ts`)
+**Evidence.** `tests/core/outbound-boundaries.test.ts` — OUT-016 reviewed click tracking binds exact mail and preserves recipient scope (`tests/support/reviewed-click-tracking.ts`)
 **Gap.** Existing links continue redirecting after workspace disablement, expiry or contact erasure. Clicks leave deal score and waiting state unchanged. Dedicated do-not-track, multi-recipient behavior and provider and jurisdiction qualification remain unverified.
 
 #### OUT-017 — One-to-one email from any permitted record

@@ -32,7 +32,7 @@ export class OutreachService {
   const repository=new OutreachRepository(this.db);let receipt;
   const optOut=await boundOptOut(this.db,message.id);
   let body:string;try{body=await clickTrackedBody(this.db,message);}catch{
-   await repository.settle(message.id,message.operator_id,'failed',null,'Approved click links are unavailable. Review the exact message again.');
+   await repository.settle(message.id,message.operator_id,'failed',null,'Click tracking permission, settings or links changed. Review a new draft before sending.');
    return {id:message.id,state:'failed'};
   }
   try{

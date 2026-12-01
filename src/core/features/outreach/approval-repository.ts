@@ -9,7 +9,7 @@ import { deferral, oneToOneLimitSql, sharedLimitSql, installationBudgetPredicate
 import { bindOptOut, draftOptOut, relayRefusalAudit } from './opt-out';
 import { capabilityStatement } from './opt-out-capability';
 import {bindClickTracking,reviewClickTracking} from './click-tracking';
-export interface ApprovalInput {clickTracking?:boolean;clickTrackingReviewHash?:string;clickTrackingOrigin?:string;mailbox?:MailboxBinding;idempotencyKey?:string;scheduledAt?:string;scheduledAtConfirmation?:string;quietHoursConfirmation?:string;now?:Date;messageIdDomain?:string;optOutTransport?:boolean;optOutOrigin?:string}
+export interface ApprovalInput {clickTracking?:boolean;clickTrackingBasis?:string;clickTrackingReviewHash?:string;clickTrackingOrigin?:string;mailbox?:MailboxBinding;idempotencyKey?:string;scheduledAt?:string;scheduledAtConfirmation?:string;quietHoursConfirmation?:string;now?:Date;messageIdDomain?:string;optOutTransport?:boolean;optOutOrigin?:string}
 export class ApprovalRepository {
  constructor(readonly db:D1Database){}
  async preview(draftId:string,now=new Date(),scheduledAt?:string) {
@@ -31,7 +31,7 @@ export class ApprovalRepository {
   if(input.scheduledAtConfirmation&&input.scheduledAtConfirmation!==scheduled)throw new WorkbenchError(409,'The permitted schedule changed. Review the schedule again before approving.');
   const rendered=await renderDraft(this.db,draftId,actor);requireRendered(rendered.review);
   const id=createId(),key=input.idempotencyKey??`${draftId}:${revision}`,messageId=`<${id}@${input.messageIdDomain??'orbit.local'}>`;
-  const clickTracking=input.clickTracking?bindClickTracking(this.db,id,await reviewClickTracking(this.db,draftId,input.clickTrackingOrigin,rendered.review),input.clickTrackingReviewHash):null;
+  const clickTracking=input.clickTracking?bindClickTracking(this.db,id,await reviewClickTracking(this.db,draftId,input.clickTrackingOrigin,rendered.review),input.clickTrackingReviewHash,input.clickTrackingBasis):null;
   const optOut=await draftOptOut(this.db,draftId,input.optOutTransport??true);
   if(optOut.refusal){await relayRefusalAudit(this.db,actor,'draft',draftId).run();throw new WorkbenchError(409,optOut.refusal);}
   const minute=new Date(now.getTime()-60000).toISOString(),day=new Date(now.getTime()-86400000).toISOString();

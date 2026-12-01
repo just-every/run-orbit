@@ -29,7 +29,7 @@ export class OutreachRepository {
   }
   async messages(opportunityId: string) {
     return (await this.db.prepare(`SELECT id,draft_id AS draftId,revision,state,recipient_email AS recipientEmail,subject,body,
-      json_extract(render_snapshot_json,'$.clickTracking.disclosure') AS clickDisclosure,json_extract(render_snapshot_json,'$.clickTracking.origin') AS clickOrigin,
+      json_extract(render_snapshot_json,'$.clickTracking.disclosure') AS clickDisclosure,json_extract(render_snapshot_json,'$.clickTracking.origin') AS clickOrigin,json_extract(render_snapshot_json,'$.clickTracking.destinations') AS clickDestinations,
       provider_message_id AS providerMessageId,mailbox_address AS sendingMailbox,provider_thread_id AS providerThreadId,failure,(SELECT carries FROM (SELECT message_id,carries FROM outbound_message_opt_out UNION ALL SELECT message_id,carries FROM record_mail_outbound_message_opt_out) WHERE message_id=outbound_messages.id) AS optOut,next_attempt_at AS retryAfter,scheduled_at AS scheduledAt,created_at AS createdAt,
       (SELECT MIN(t.occurred_at) FROM timeline_entry_records r JOIN timeline_entries t ON t.id=r.timeline_entry_id
         WHERE r.record_type='opportunity' AND r.record_id=outbound_messages.opportunity_id AND t.kind='message.accepted'
