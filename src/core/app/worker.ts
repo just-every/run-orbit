@@ -33,6 +33,8 @@ import { publicDemoConfig } from "./mounts/public-config.server";
 import { invitationLanding } from "../features/access/invitation-landing";
 import { collaboratorLanding } from "../features/access/collaborator-home";
 import { movedPage } from "./moved-pages";
+import {clickPrivacyResponse,clickRedirectResponse} from '../features/outreach/click-tracking-public';
+import {clickPath,clickPrivacyPath} from '../features/outreach/click-tracking';
 import { optOutResponse } from '../features/outreach/opt-out-public';
 import {orbitAgentDoor, orbitBusinessSettings} from '../features/agent-door';
 export default withDemo({
@@ -53,6 +55,8 @@ async function handle(request: Request, bindings: PlatformBindings, executionCon
     if(path.startsWith('/unsubscribe/'))return optOutResponse(request,bindings.DB);
     const expectedHost = bindings.AUTH_ORIGIN ? new URL(bindings.AUTH_ORIGIN).host : undefined;
     if (expectedHost && url.host !== expectedHost && !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) return new Response("Not found", { status: 404 });
+    if(path.startsWith(clickPath))return clickRedirectResponse(request,bindings.DB);
+    if(path===clickPrivacyPath)return clickPrivacyResponse(request,bindings.DB);
     const asset = await staticAssetResponse(request, bindings);
     if (asset) return asset;
     if (path === '/mcp' || path.startsWith('/agents') || path === '/api/rer/agent-decisions' || path === '/api/rer/agent-policy' || path.startsWith('/.well-known/oauth-protected-resource') || path === '/api/rer/business-settings' || path.startsWith('/rer-business')) {

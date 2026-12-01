@@ -1,3 +1,4 @@
+import {ClickTrackingSettingsCard} from './click-tracking';
 import {DeliveryOutcomes} from '../delivery-outcomes';
 import {OptOutSettings} from '../opt-out-settings';
 import {SenderStatus} from '../sender-status';
@@ -14,6 +15,7 @@ export function MailArea(){
   <SendingCapacity/>
   <OptOutSettings/>
   <DeliveryOutcomes/>
+  <ClickTrackingSettingsCard/>
   <LinkCard title="Message library" text="Templates, snippets and signatures for your follow-ups." href="/app/settings/mail/library"/>
  </SettingsArea>;
 }

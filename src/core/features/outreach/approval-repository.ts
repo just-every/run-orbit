@@ -8,7 +8,8 @@ import { permitted, localTime, nextPermitted, recentLocalTime } from './time';
 import { deferral, oneToOneLimitSql, sharedLimitSql, installationBudgetPredicate } from './sending-limits';
 import { bindOptOut, draftOptOut, relayRefusalAudit } from './opt-out';
 import { capabilityStatement } from './opt-out-capability';
-export interface ApprovalInput {mailbox?:MailboxBinding;idempotencyKey?:string;scheduledAt?:string;scheduledAtConfirmation?:string;quietHoursConfirmation?:string;now?:Date;messageIdDomain?:string;optOutTransport?:boolean;optOutOrigin?:string}
+import {bindClickTracking,reviewClickTracking} from './click-tracking';
+export interface ApprovalInput {clickTracking?:boolean;clickTrackingReviewHash?:string;clickTrackingOrigin?:string;mailbox?:MailboxBinding;idempotencyKey?:string;scheduledAt?:string;scheduledAtConfirmation?:string;quietHoursConfirmation?:string;now?:Date;messageIdDomain?:string;optOutTransport?:boolean;optOutOrigin?:string}
 export class ApprovalRepository {
  constructor(readonly db:D1Database){}
  async preview(draftId:string,now=new Date(),scheduledAt?:string) {
@@ -30,6 +31,7 @@ export class ApprovalRepository {
   if(input.scheduledAtConfirmation&&input.scheduledAtConfirmation!==scheduled)throw new WorkbenchError(409,'The permitted schedule changed. Review the schedule again before approving.');
   const rendered=await renderDraft(this.db,draftId,actor);requireRendered(rendered.review);
   const id=createId(),key=input.idempotencyKey??`${draftId}:${revision}`,messageId=`<${id}@${input.messageIdDomain??'orbit.local'}>`;
+  const clickTracking=input.clickTracking?bindClickTracking(this.db,id,await reviewClickTracking(this.db,draftId,input.clickTrackingOrigin,rendered.review),input.clickTrackingReviewHash):null;
   const optOut=await draftOptOut(this.db,draftId,input.optOutTransport??true);
   if(optOut.refusal){await relayRefusalAudit(this.db,actor,'draft',draftId).run();throw new WorkbenchError(409,optOut.refusal);}
   const minute=new Date(now.getTime()-60000).toISOString(),day=new Date(now.getTime()-86400000).toISOString();
@@ -40,15 +42,16 @@ export class ApprovalRepository {
    ${recordMailRecipientScope(this.db)}
    AND EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active')
    AND(d.recommendation_id IS NULL OR EXISTS(SELECT 1 FROM recommendations WHERE id=d.recommendation_id AND is_current=1))
-   ON CONFLICT DO NOTHING`).bind(id,actor,rendered.review.subject,rendered.review.body,scheduled?'scheduled':'queued',at,at,key,messageId,scheduled,at,scheduled?null:at,scheduled?null:at,scheduled?0:1,JSON.stringify(rendered.review),input.mailbox?.sourceId??null,input.mailbox?.connectionId??null,input.mailbox?.address??null,input.mailbox?.provider??null,draftId,revision,actor);
+   ON CONFLICT DO NOTHING`).bind(id,actor,rendered.review.subject,rendered.review.body,scheduled?'scheduled':'queued',at,at,key,messageId,scheduled,at,scheduled?null:at,scheduled?null:at,scheduled?0:1,JSON.stringify({...rendered.review,...(clickTracking?{clickTracking:clickTracking.snapshot}:{})}),input.mailbox?.sourceId??null,input.mailbox?.connectionId??null,input.mailbox?.address??null,input.mailbox?.provider??null,draftId,revision,actor);
   let result:D1Result[];try{result=await this.db.batch([insertion,
     this.db.prepare(`UPDATE outbound_messages SET state='draft',claimed_at=NULL,first_attempt_at=NULL,attempt_count=0,failure='Sending limit reached; review and retry after the displayed time',next_attempt_at=? WHERE id=? AND state='queued' AND ((mailbox_source_id IS NULL AND (SELECT COUNT(*) FROM outbound_delivery_budget WHERE ${installationBudgetPredicate} AND claimed_at>?)>${sharedLimitSql}) OR (SELECT COUNT(*) FROM outbound_delivery_budget WHERE operator_id=? AND claimed_at>?)>${oneToOneLimitSql('?')})`).bind(at,id,minute,actor,day,actor),
     this.db.prepare("UPDATE opportunities SET queue_state='next',queue_reason='Scheduled message',next_due_at=?,updated_at=? WHERE id=(SELECT opportunity_id FROM outbound_messages WHERE id=? AND state='scheduled') AND lifecycle='open'").bind(scheduled,at,id),
     ...rendered.guards,
+    ...(clickTracking?.statements??[]),
     ...(input.mailbox?[mailboxApprovalFence(this.db,actor,input.mailbox)]:[]),
     ...bindOptOut(this.db,id,draftId,optOut),
     ...(input.optOutOrigin&&optOut.carries?[capabilityStatement(this.db,id,input.optOutOrigin)]:[])
-  ]);}catch(error){if(/runtime_controls.value/.test(String(error)))throw new WorkbenchError(409,'Merge values, permissions or the opt-out state changed. Review the exact rendered message again before approving.');throw error;}
+  ]);}catch(error){if(/runtime_controls.value/.test(String(error)))throw new WorkbenchError(409,'Merge values, permissions, click tracking or the opt-out state changed. Review the exact rendered message again before approving.');throw error;}
   if(result[0]!.meta.changes!==1)throw new WorkbenchError(409,'Revision already approved, changed, or is no longer permitted.');
   if(result[1]!.meta.changes>=1){const held=await deferral(this.db,actor,now,Boolean(input.mailbox));if(held)await this.db.prepare("UPDATE outbound_messages SET failure=?,next_attempt_at=? WHERE id=? AND state='draft'").bind(held.failure,held.retryAt,id).run();}
   return this.message(id);

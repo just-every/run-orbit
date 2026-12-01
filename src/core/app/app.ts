@@ -47,6 +47,8 @@ import {mailboxTransportResolver} from '../features/outreach/mailbox/transport';
 import { createWorkbenchRoutes } from "../features/workbench/routes";
 import { Hono, type MiddlewareHandler } from "hono";
 import {runRequestTimers} from '../features/outreach/scheduler';
+import {clickPrivacyResponse,clickRedirectResponse} from '../features/outreach/click-tracking-public';
+import {clickPath,clickPrivacyPath} from '../features/outreach/click-tracking';
 import {optOutResponse} from '../features/outreach/opt-out-public';
 
 import { createDraftRoutes } from "../features/drafts";
@@ -72,6 +74,8 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   const mail=mailboxTransportResolver(input.database,input.outboundMail,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch});
   const app = new Hono<AppEnvironment>();
   const dependencies = createDependencies(input.database);
+  app.all(`${clickPath}:token`,c=>clickRedirectResponse(c.req.raw,input.database));
+  app.all(clickPrivacyPath,c=>clickPrivacyResponse(c.req.raw,input.database));
   app.all('/unsubscribe/:token',c=>optOutResponse(c.req.raw,input.database));
   const requireApiOperator: MiddlewareHandler<AppEnvironment> = async (context, next) => {
     const operator = await input.authenticate(context.req.raw);

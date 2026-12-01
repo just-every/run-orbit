@@ -1,3 +1,4 @@
+import {ApprovedClickTracking,type ApprovedClickTrackingDetails} from './approved-click-tracking';
 import {recordStateLabel} from './record-presentation';
 import {messageStatus} from './message-status';
 import {recordsRequest} from './records-api';
@@ -12,7 +13,7 @@ import { OperatorShell, OperatorState } from "./operator-shell";
 import { useOperatorResource } from "./use-operator-resource";
 import { DraftContentFields } from "../../drafts/ui/draft-content-fields";
 
-interface SubmittedMessage {sendingMailbox?:string; draftId: string; revision: number; state: string; scheduledAt: string | null;recipientEmail:string;subject:string;body:string }
+interface SubmittedMessage extends ApprovedClickTrackingDetails {sendingMailbox?:string; draftId: string; revision: number; state: string; scheduledAt: string | null;recipientEmail:string;subject:string;body:string }
 const submittedTitles: Record<string, string> = { scheduled: "Scheduled message", failed: "Message not sent", bounced: "Message bounced", "delivery-unknown":"Delivery unresolved", reconciling:"Reconciling provider acceptance", queued:"Submission in progress", delivered:"Delivered message" };
 
 export function DraftPage() {
@@ -85,7 +86,7 @@ export function DraftPage() {
       <section className="operator-draft-editor" style={{display:"block"}} data-testid="draft-editor">
         {draft.preparedByLabel&&<p>Prepared by {draft.preparedByLabel}</p>}
         {submitted ? <OperatorState>{submitted.state === "scheduled" && submitted.scheduledAt ? <>This message is scheduled for <time dateTime={submitted.scheduledAt}>{formatDateTime(submitted.scheduledAt, presentation)}</time>. To change it, cancel it from the record first.</> : <>{messageStatus(submitted.state)} It can no longer be edited. To write to this customer again, start a new follow-up from the record.</>}</OperatorState> : null}
-        {submitted ? <SentMessage sendingMailbox={resource.data.submitted?.sendingMailbox} recipient={resource.data.submitted?.recipientEmail??draft.recipientEmail} subject={resource.data.submitted?.subject??draft.subject} body={resource.data.submitted?.body??draft.body} /> : <form className="operator-surface operator-draft-form" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}><fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+        {submitted ? <SentMessage tracking={resource.data.submitted??undefined} sendingMailbox={resource.data.submitted?.sendingMailbox} recipient={resource.data.submitted?.recipientEmail??draft.recipientEmail} subject={resource.data.submitted?.subject??draft.subject} body={resource.data.submitted?.body??draft.body} /> : <form className="operator-surface operator-draft-form" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}><fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
           <label>Recipient
             <input data-testid="draft-recipient" required onChange={(event) => setDraft({ ...draft, recipientEmail: event.target.value })} type="email" value={draft.recipientEmail} />
           </label>
@@ -123,19 +124,20 @@ export function DraftPage() {
             <div><dt>Revision</dt><dd>{draft.revision}</dd></div>
           </dl>
         </details>
-      {resource.data.submitted ? null : <DraftApproval mailProvider={resource.data.mailProvider} onSubmitted={message=>{setJustSubmitted(message);resource.reload();}} onOptOutChanged={resource.reload} recipientName={contacts.find(contact=>contact.id===draft.recipientContactId)?.name??undefined} draft={draft} dirty={draft.recipientEmail !== resource.data?.draft.recipientEmail || draft.subject !== resource.data?.draft.subject || draft.body !== resource.data?.draft.body} />}
+      {resource.data.submitted ? null : <DraftApproval key={draft.id} mailProvider={resource.data.mailProvider} onSubmitted={message=>{setJustSubmitted(message);resource.reload();}} onOptOutChanged={resource.reload} recipientName={contacts.find(contact=>contact.id===draft.recipientContactId)?.name??undefined} draft={draft} dirty={draft.recipientEmail !== resource.data?.draft.recipientEmail || draft.subject !== resource.data?.draft.subject || draft.body !== resource.data?.draft.body} />}
     </OperatorShell>
   );
 }
 
 /** A message handed to the mail service is a record, not a form: what was sent, as text. */
-function SentMessage({ recipient, subject, body,sendingMailbox }: { recipient: string; subject: string; body: string;sendingMailbox?:string }) {
+function SentMessage({ recipient, subject, body,sendingMailbox,tracking }: { recipient: string; subject: string; body: string;sendingMailbox?:string;tracking?:ApprovedClickTrackingDetails }) {
   return <section className="operator-surface operator-draft-form" aria-label="Message as sent" data-testid="sent-message">
     <dl className="operator-sent-message">
       {sendingMailbox&&<div><dt>Sending mailbox</dt><dd>{sendingMailbox}</dd></div>}
       <div><dt>Recipient</dt><dd>{recipient}</dd></div>
       <div><dt>Subject</dt><dd>{subject}</dd></div>
-      <div><dt>Body</dt><dd style={{ whiteSpace: "pre-wrap" }}>{body}</dd></div>
+      <div><dt>{tracking?.clickDisclosure?'Approved body':'Body'}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{body}</dd></div>
     </dl>
+    {tracking&&<ApprovedClickTracking {...tracking}/>}
   </section>;
 }

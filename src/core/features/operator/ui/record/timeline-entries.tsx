@@ -33,6 +33,10 @@ export function timelineEntry({line,kind,recordId,contactNames,reload,onChanged}
  }
  else if(line.kind==='signal.recorded'){kindWord=signalKind(type||'email.replied');rest=by;}
  else if(/^(email|meeting|form|page|content)\./.test(line.kind)){rest=text(payload.body)?quote(text(payload.body)):by;}
+ else if(line.kind==='outreach.link_visit'){
+  kindWord='Engagement';title='Email link visit · inferred';
+  rest=<>{text(payload.subject)} · {text(payload.destination)} · {Number(payload.count)} {Number(payload.count)===1?'visit':'visits'} · {payload.classification==='automated'?'Automated':'Visitor unknown'} · First {formatDateTime(text(payload.firstAt))} · Last {formatDateTime(text(payload.lastAt))}</>;
+ }
  else if(line.kind==='message.accepted'){const recipient=text(payload.recipient);rest=`To ${contactNames.get(recipient.toLowerCase())??(recipient||'the recipient')} · accepted by the mail provider`;}
  else if(line.kind==='action.completed'){const skipped=text(payload.outcome)==='skipped';kindWord=skipped?'Skipped':'Done';title=skipped?'Skipped the next action':'Marked the next action done';rest=text(payload.note)||by;}
  else if(line.kind==='owner.changed'){const before=text(payload.previousOwnerName),after=text(payload.currentOwnerName);title=before||after?`Owner: ${before||'Unassigned'} → ${after||'Unassigned'}`:'Owner changed';rest=by;}

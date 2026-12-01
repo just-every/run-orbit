@@ -9,6 +9,7 @@ import { nextPermitted, permitted } from './time';
 import { boundOptOut, relayRefusal, relayRefusalAudit, relayRefusedAtDispatch } from './opt-out';
 import { deferral, oneToOneLimitSql, sharedLimitSql, installationBudgetPredicate } from './sending-limits';
 import { messageOptOutUrl } from './opt-out-capability';
+import {clickTrackedBody} from './click-tracking';
 
 export class OutreachService {
  constructor(readonly db:D1Database,readonly mail:OutboundMail){}
@@ -30,9 +31,13 @@ export class OutreachService {
   }
   const repository=new OutreachRepository(this.db);let receipt;
   const optOut=await boundOptOut(this.db,message.id);
+  let body:string;try{body=await clickTrackedBody(this.db,message);}catch{
+   await repository.settle(message.id,message.operator_id,'failed',null,'Approved click links are unavailable. Review the exact message again.');
+   return {id:message.id,state:'failed'};
+  }
   try{
    const url=(mail.provider==='rer'||mail.provider==='gmail'||mail.provider==='microsoft')&&mail.optOutOrigin&&optOut!==false?await messageOptOutUrl(this.db,message.id,mail.optOutOrigin):undefined;
-   receipt=await mail.send({...message,...(optOut===undefined?{}:{opt_out:optOut}),...(url?{opt_out_url:url}:{})});
+   receipt=await mail.send({...message,body,...(optOut===undefined?{}:{opt_out:optOut}),...(url?{opt_out_url:url}:{})});
   }catch(error){
    const now=new Date(),at=now.toISOString();
    if(error instanceof MailboxSendError&&error.outcome==='deferred'){await this.db.prepare("UPDATE outbound_messages SET state='scheduled',mailbox_submission_claimed=0,next_attempt_at=?,failure=?,updated_at=? WHERE id=? AND state='queued'").bind(error.retryAt??new Date(now.getTime()+60000).toISOString(),error.message,at,message.id).run();return {id:message.id,state:'scheduled'};}

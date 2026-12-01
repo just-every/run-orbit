@@ -1,3 +1,4 @@
+import {ApprovedClickTracking,type ApprovedClickTrackingDetails} from './approved-click-tracking';
 import {DataValue} from './data-value';
 import {formatDate} from './formatters';
 import {useCallback,useEffect,useState} from 'react';
@@ -7,7 +8,7 @@ import {OperatorState} from './operator-shell';
 import type {ActivityEntry} from './record/activity';
 interface Contact {id:string;name:string|null;email:string|null;contactability:string}
 export interface MailContext {record:{lifecycle?:string};contacts:Contact[];deals:{id:string;title:string;contactId:string}[]}
-export type MailMessage={id:string;draftId:string;state:string;subject:string;body:string;recipientEmail:string;failure:string|null;scheduledAt:string|null;createdAt?:string;acceptedAt?:string|null};
+export type MailMessage=ApprovedClickTrackingDetails&{id:string;draftId:string;state:string;subject:string;body:string;recipientEmail:string;failure:string|null;scheduledAt:string|null;createdAt?:string;acceptedAt?:string|null};
 export interface MailHistory {messages:MailMessage[];drafts:{id:string;subject:string;isStale:number;createdAt?:string}[];obligations:{messageId:string;dueAt:string;closedAt:string|null;closedReason:string|null;operatorId:string;ownerId:string|null}[]}
 async function request<T>(path:string,body?:unknown):Promise<T>{const response=await fetch(`/api/v1/workbench/${path}`,body===undefined?undefined:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const value=await response.json() as T&{error?:string};if(!response.ok)throw new Error(value.error??'The mail operation failed.');return value;}
 
@@ -46,7 +47,7 @@ export function MailTools({message,reload}:{message:MailMessage;reload:()=>Promi
  const [retry,setRetry]=useState<{localTime:string;timezone:string;quietHours:boolean}>(),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  async function run(work:()=>Promise<void>){setBusy(true);setError('');try{await work();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <>
-  <details><summary>Approved message</summary><p>To: {message.recipientEmail}</p><p style={{whiteSpace:'pre-wrap'}}>{message.body}</p></details>
+  <details><summary>Approved message</summary><p>To: {message.recipientEmail}</p><p style={{whiteSpace:'pre-wrap'}}>{message.body}</p><ApprovedClickTracking clickDisclosure={message.clickDisclosure} clickOrigin={message.clickOrigin}/></details>
   {message.state==='draft'?<button type="button" disabled={busy} onClick={()=>void run(async()=>setRetry(await request(`drafts/${message.draftId}/approval-preview`)))}>Review send retry</button>:null}
   {retry?<div role="alert" className="r-confirm"><p>Recipient time: {retry.localTime} ({retry.timezone}). {retry.quietHours?'This is outside permitted sending hours.':''} Confirm submission of the saved approved message above.</p><div><button type="button" className="operator-button" disabled={busy} onClick={()=>void run(async()=>{try{await request(`messages/${message.id}/retry`,{quietHoursConfirmation:retry.localTime});setRetry(undefined);}finally{await reload();}})}>Confirm retry now</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setRetry(undefined)}>Cancel retry</button></div></div>:null}
   {message.state==='scheduled'?<button type="button" className="operator-text-button" disabled={busy} onClick={()=>void run(async()=>{await request(`messages/${message.id}/cancel`,{});await reload();})}>Cancel scheduled email</button>:null}

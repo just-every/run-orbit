@@ -1,6 +1,11 @@
+/** A retired identity keeps only its approved redirect destination. */
+function retireClickLinks(db:D1Database,contactId:string){
+ return db.prepare('UPDATE outreach_click_links SET contact_id=NULL,message_id=NULL,accepted_at=NULL WHERE contact_id=?').bind(contactId);
+}
 /** Called by the Records merge transaction before retiring a contact. Approved bytes are immutable. */
 export function recordMailContactMerge(db:D1Database,retiredId:string,survivorId:string,at:string){
  return [
+  retireClickLinks(db,retiredId),
   db.prepare("UPDATE record_mail_outbound_messages SET state='cancelled',failure='Contact merged; review a new draft',updated_at=? WHERE contact_id IN(?,?) AND state IN('draft','scheduled','queued')").bind(at,retiredId,survivorId),
   db.prepare("UPDATE record_mail_drafts SET is_stale=1,stale_reason='Contact merged',updated_at=? WHERE recipient_contact_id IN(?,?)").bind(at,retiredId,survivorId),
   db.prepare('UPDATE record_mail_drafts SET recipient_contact_id=? WHERE recipient_contact_id=?').bind(survivorId,retiredId),
@@ -13,6 +18,7 @@ export function recordMailContactMerge(db:D1Database,retiredId:string,survivorId
 /** Notifications contain customer names and must disappear before their message rows cascade. */
 export function recordMailContactErasure(db:D1Database,contactId:string){
  return [
+  retireClickLinks(db,contactId),
   db.prepare("DELETE FROM notifications WHERE event_key IN(SELECT 'record-mail:'||m.id||':'||n.state FROM record_mail_outbound_messages m CROSS JOIN (SELECT 'accepted' AS state UNION ALL SELECT 'failed' UNION ALL SELECT 'bounced' UNION ALL SELECT 'delivery-unknown' UNION ALL SELECT 'reconciling') n WHERE m.contact_id=?)").bind(contactId),
   db.prepare("DELETE FROM notifications WHERE event_key IN(SELECT 'reply:'||signal_id FROM signal_links WHERE record_type='contact' AND record_id=? UNION SELECT json_extract(t.payload_json,'$.notificationEventKey') FROM signal_links l JOIN timeline_entries t ON t.id=l.signal_id WHERE l.record_type='contact' AND l.record_id=?)").bind(contactId,contactId)
  ];

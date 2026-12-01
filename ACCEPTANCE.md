@@ -8,10 +8,10 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 42 | 112 | 24 | 178 |
+| Core | 42 | 115 | 21 | 178 |
 | Agent surface | 0 | 18 | 8 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 42 | 130 | 32 | 204 |
+| Full target | 42 | 133 | 29 | 204 |
 
 Judged from the code and tests at commit `6f772da4e344a4ed1402048626f69401756d1718` (1 November 2026). AI-001, CAPTURE-007, FORECAST-001, PUBLIC-003, RECORD-002 and SIGNAL-009 were restored to done, and the DATA-001, INTEGRATE-005, INTEGRATE-010 and OPP-009 rows rechecked, from the code and tests at commit `c5fef74276b106cc2660384644a851ed9100d831` (2 November 2026) by ct judge ct-judge-orbit-restore-20261102-0815 against push Verify 41398288087. CAPTURE-001, DATA-003, INTEGRATE-005, INTEGRATE-010, OPP-009, OUT-004, RECORD-011, SIGNAL-001 and SIGNAL-002 were restored to done, and the DATA-001, OPP-004 and OUT-012 rows rechecked, from the code and tests at commit `9ae202f6a3ac267dd595ae6de2415647e29cc990` (2 November 2026) by ct judge ct-judge-orbit-assert-20261102-1840 against push Verify 41491239750. BRIEF-003 and BRIEF-004 were proved through native HTTP journeys and the emitted browser journey from code and tests at commit `a4ada5e8ee73af1dd57154b1e11b03cc5ed5816e` (4 November 2026); the only subsequent changes are these status records and their generated counts and source lock. ACTION-004 was proved through native draft, sign-out and email-link routes and the emitted draft editor from code and tests at commit `df220b90772d27a546f0d58d739c90b1d550179d` (5 November 2026); subsequent changes for that proof are its status record, generated counts and source lock. Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1453,7 +1453,7 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-00
 
 #### OUT-016 — Disclosed per-message tracking
 
-Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1 · Register R-9
+Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1 · Register R-9
 
 **Requirement.** An administrator enables tracking for the workspace, choosing open tracking, link-click tracking or both, and the disclosure text Orbit adds to tracked mail and the workspace privacy notice. Each rep then turns tracking on or off per one-to-one message, template and sequence email step (workspace default off; a rep may set their own default on). The OUT-001 review shows the tracking state, every tracked link and its exact destination, and the approval binds that state with the content. For opted-in mail sent through any Orbit transport, including OUT-013 Gmail and Microsoft 365 mailbox sending and the shared customer-mail transport, Orbit embeds one per-message, per-recipient image token and rewrites each tracked link to a per-message redirect on the installation origin that answers 302 to the reviewed destination unchanged. Gmail and Microsoft 365 report no opens or clicks through their APIs, so these tokens are the only source of open and click evidence and Orbit claims no other. Tokens are opaque, scoped to the approved message and recipient, contain no address or CRM id and authorize no other operation. Tracking is off initially; the disclosure and each reviewed destination are explicit.
 
@@ -1461,12 +1461,12 @@ Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-00
 1. Enable disclosed opens and clicks; review and send a tracked Gmail one-to-one message and Microsoft 365 sequence step, then verify an inferred open, click and unchanged reviewed redirect destination.
 2. An untracked message says not tracked; opaque tokens cannot read another message, identify a CRM record or authorize another action.
 
-**Evidence.** None.
-**Gap.** OUT-016: the complete original tracking journey, token and retention controls, classification and notification behavior, authorized provider acceptance and legal qualification remain unproved. Mailbox delivery remains OUT-013, sequence execution SEQUENCE-001 and SEQUENCE-003, additional notification channels NOTIFY-003 and multi-recipient behavior OUT-019.
+**Evidence.** `tests/core/outbound-boundaries.test.ts` — OUT-016 reviewed click tracking and managed opt-out bind exact mail and preserve recipient scope (`tests/support/reviewed-click-tracking.ts`)
+**Gap.** Owner workspace opt-in and a per-message switch for single-recipient deal and deal-less email, off by default. Approval binds the disclosure, privacy notice address and exact rendered destinations. The development transport proof exercises changed destination and disclosure refusals, delivered content and the public redirect. Open tracking, template and sequence controls, rep defaults and live provider acceptance remain unverified.
 
 #### OUT-021 — Tracking classification and notifications
 
-Core · target · **missing** · From OUT-016 · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1 · Register R-9
+Core · target · **partial** · From OUT-016 · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1 · Register R-9
 
 **Requirement.** No cookie, script, fingerprint or cross-message identifier is set or read, and a token resolves only to its one message and recipient. Each open or click becomes an inferred signal (SIGNAL-006) on the contact, message and deal timeline with first and last time, count and the clicked link. Machine traffic is labeled and not counted as a human event: Apple Mail Privacy Protection and Gmail or Outlook image-proxy prefetches, security-scanner link checks within seconds of delivery, and requests before provider acceptance are classified `proxy` or `automated` with the reason. The sending rep receives a real-time in-app notification (NOTIFY-001), and optionally push or email under NOTIFY-003, for the first human-classified open and the first click on each link, deduplicated per message. Network metadata is inspected transiently without retaining raw IP addresses or full user-agent strings. Uncertain traffic remains unknown; every report is inferred, and only non-machine human-classified events trigger the deduplicated notice with an uncertainty label.
 
@@ -1475,12 +1475,12 @@ Core · target · **missing** · From OUT-016 · Cites BASE-MAIL-001, BASE-ROLE-
 2. Read first/last time, count, clicked link and source on contact, message and deal; the first eligible open and first click per link produce one real-time rep notice, with personal channels under NOTIFY-003.
 3. Collect no cookie, script, fingerprint or cross-message identifier and retain no raw network metadata.
 
-**Evidence.** None.
-**Gap.** OUT-016: the complete original tracking journey, token and retention controls, classification and notification behavior, authorized provider acceptance and legal qualification remain unproved. Mailbox delivery remains OUT-013, sequence execution SEQUENCE-001 and SEQUENCE-003, additional notification channels NOTIFY-003 and multi-recipient behavior OUT-019.
+**Evidence.** `tests/core/outbound-boundaries.test.ts` — OUT-016 reviewed click tracking and managed opt-out bind exact mail and preserve recipient scope (`tests/support/reviewed-click-tracking.ts`)
+**Gap.** Redirect visits are inferred, aggregated by link and classification, and appear on matching contact, company and deal activity. The proof covers known scanners and unknown visitors. Proxy-specific classification, human-classified notifications and the full notification journey remain unverified.
 
 #### OUT-022 — Tracking expiry, suppression and sales meaning
 
-Core · target · **missing** · From OUT-016 · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1 · Register R-9
+Core · target · **partial** · From OUT-016 · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1 · Register R-9
 
 **Requirement.** Opens and clicks never satisfy ACTION-001 evidence, exit or advance a sequence, count as a reply or meeting, or raise a band to high (SIGNAL-006, SEQUENCE-002); reports show them as engagement, separate from replies. A contact can be marked do-not-track, and an administrator can switch tracking off for the workspace at once; do-not-contact, do-not-track, erasure (DATA-002) and contact deletion void that contact's tokens, so later requests still redirect the link but record nothing. Mail not sent through Orbit, or sent with tracking off, shows `not tracked`, never `not opened`. A message with more than one external recipient carries one message-level token whose events are attributed to "a recipient", and is sent untracked if any external recipient is do-not-track (OUT-019). Before tracking collection ships, it must satisfy OUT-015’s source/time, inferred/unreliable report and proxy/automated classifications; reports never become human replies or stop follow-up. Collection stops 90 days after provider acceptance; only aggregate counts, times and inference labels remain under the documented retention policy. Redirects keep the reviewed destination after expiry, disablement, suppression or erasure without keeping erased identity. Non-US collection needs recorded applicable consent or a qualified basis; uncertainty disables it.
 
@@ -1489,8 +1489,8 @@ Core · target · **missing** · From OUT-016 · Cites BASE-MAIL-001, BASE-ROLE-
 2. A multi-recipient event names only a recipient; any do-not-track recipient makes the whole message untracked.
 3. Inferred opens/clicks never complete a reply, meeting, action-evidence bar, sequence exit or high-band condition; reports separate engagement from replies.
 
-**Evidence.** None.
-**Gap.** OUT-016: the complete original tracking journey, token and retention controls, classification and notification behavior, authorized provider acceptance and legal qualification remain unproved. Mailbox delivery remains OUT-013, sequence execution SEQUENCE-001 and SEQUENCE-003, additional notification channels NOTIFY-003 and multi-recipient behavior OUT-019.
+**Evidence.** `tests/core/outbound-boundaries.test.ts` — OUT-016 reviewed click tracking and managed opt-out bind exact mail and preserve recipient scope (`tests/support/reviewed-click-tracking.ts`)
+**Gap.** Existing links continue redirecting after workspace disablement, expiry or contact erasure. Clicks leave deal score and waiting state unchanged. Dedicated do-not-track, multi-recipient behavior and provider and jurisdiction qualification remain unverified.
 
 #### OUT-017 — One-to-one email from any permitted record
 
