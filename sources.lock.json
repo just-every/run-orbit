@@ -10499,7 +10499,7 @@
       "executable": false
     },
     "tests/core/capture-boundaries.test.ts": {
-      "sha256": "afabfe0a217bfc24f6a7e5973e77baea90af492a990f96fe7286be0195ef6be4",
+      "sha256": "2eca256e42973c99fefdf902092294340f9d94045e206b45a48f1fc03c9b1134",
       "executable": false
     },
     "tests/core/capture-connector.test.ts": {

@@ -71,6 +71,12 @@ async function scheduleCaptureFollowUps(f: CaptureFixture) {
 test('CAPTURE-003 CAPTURE-005 OUT-001 OUT-007 ACTION-005 RECORD-012 SIGNAL-009 a captured reply stops outreach at once while its proposals wait; capture never drafts, sends or makes anyone contactable, and only an operator session may capture', async () => {
   const f = await captureFixture();
   try {
+    const mailCounts = async () => ({
+      sends: f.sent.length,
+      drafts: await count(f.db, 'SELECT (SELECT count(*) FROM drafts)+(SELECT count(*) FROM record_mail_drafts) n'),
+      outbound: await count(f.db, 'SELECT (SELECT count(*) FROM outbound_messages)+(SELECT count(*) FROM record_mail_outbound_messages) n')
+    });
+    const initialMail = await mailCounts();
     const reply = eml({ From: 'Ana Ruiz <ana@acme.example>', To: 'seller@orbit.test', Subject: 'Quick question', Date: rfc(15), 'Message-ID': '<question-1@acme.example>' }, 'Before Tuesday, can you share the security review?\nPhone: +1 212 555 0199');
     // Neither a source name nor an old signing credential grants access to capture's replay namespace.
     const ingressSecurity = createSourceSecurity({ ORBIT_ENCRYPTION_KEY: '22'.repeat(32) })!;
@@ -97,16 +103,17 @@ test('CAPTURE-003 CAPTURE-005 OUT-001 OUT-007 ACTION-005 RECORD-012 SIGNAL-009 a
       assert.equal(((await (await f.upload([{ name: 'forged.eml', text: forged(headers) }])).json()) as { summary: { skipped: number } }).summary.skipped, 1, `${headers.From} is not Ana`);
     assert.equal(await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(f.scheduled).first('state'), 'scheduled');
     assert.equal(await count(f.db, 'SELECT count(*) n FROM capture_proposals WHERE record_id=?', f.ana), 0);
+    assert.deepEqual(await mailCounts(), initialMail, 'The preceding capture attempts create no draft, approval or send');
     const followUps = await scheduleCaptureFollowUps(f);
     const sentDeal = await f.db.prepare("SELECT draft_id AS id FROM outbound_messages WHERE message_id=? AND state='accepted'").bind(f.anaThread).first<{ id: string }>();
     assert.ok(sentDeal);
     const readSentDrafts = () => Promise.all([sentDeal.id, followUps.sentContact.draft].map(id => followUps.api<{ draft: { isStale: boolean } }>(`drafts/${id}`)));
     const sentDrafts = await readSentDrafts();
     assert.deepEqual(sentDrafts.map(({ draft }) => draft.isStale), [false, false]);
+    const reviewedMail = await mailCounts();
     const automatic = eml({ From: 'Ana Ruiz <ana@acme.example>', To: 'seller@orbit.test', Subject: 'Away this week', Date: rfc(16), 'Message-ID': '<away@acme.example>', 'Auto-Submitted': 'auto-replied' }, 'I am out of the office.');
     assert.equal((await f.upload([{ name: 'away.eml', text: automatic }])).status, 201);
     assert.deepEqual(await followUps.read(), followUps.before, 'An automatic reply stops neither composer');
-    const sends = f.sent.length, drafts = await count(f.db, 'SELECT count(*) n FROM drafts'), outbound = await count(f.db, 'SELECT count(*) n FROM outbound_messages');
     const uploadReply = async () => {
       const response = await f.upload([{ name: 'reply.eml', text: reply }]);
       assert.equal(response.status, 201);
@@ -177,10 +184,8 @@ test('CAPTURE-003 CAPTURE-005 OUT-001 OUT-007 ACTION-005 RECORD-012 SIGNAL-009 a
       assert.ok([200, 409].includes((await f.request(`/api/v1/capture/proposals/${proposal.id}/accept`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status));
     assert.equal(await f.db.prepare('SELECT contactability FROM contacts WHERE id=?').bind(f.ana).first('contactability'), 'do_not_contact');
     assert.ok(await f.db.prepare("SELECT 1 FROM audit_entries WHERE action='contact.suppressed'").first(), 'the accepted stop leaves its suppression proof (RECORD-012)');
-    assert.equal(await count(f.db, 'SELECT count(*) n FROM drafts'), drafts);
-    assert.equal(await count(f.db, 'SELECT count(*) n FROM outbound_messages'), outbound);
+    assert.deepEqual(await mailCounts(), reviewedMail, 'Capture and proposal review create no draft, approval or send');
     assert.equal(await count(f.db, "SELECT count(*) n FROM outbound_messages WHERE state IN('queued','scheduled','accepted') AND updated_at>(SELECT max(captured_at) FROM capture_items)"), 0);
-    assert.equal(f.sent.length, sends, 'the mail provider was never called');
     assert.equal(await count(f.db, "SELECT count(*) n FROM contacts WHERE contactability='contactable' AND id NOT IN(?,?)", f.ana, f.bob), 0, 'capture made nobody contactable');
 
     // Only an operator session reaches capture. A signed source's signature is not authority here.
