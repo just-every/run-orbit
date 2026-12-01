@@ -55,4 +55,34 @@ export class ImportRepository {
  return{id,job,undo:await this.undoReport(row.job_id,context)};
  }
 }
-export function summary(plan:ImportPlan){const reviewRow=importReviewRows(plan),salesforce=plan.namespace.startsWith('orbit:salesforce:');return{...salesforce?{vendor:'salesforce'}:{},fingerprint:plan.fingerprint,owners:importOwnerSummary(plan),counts:{...plan.counts,input:plan.counts.input-1-plan.entries.filter(e=>e.source.kind.endsWith('-owner')||e.source.kind==='owner-mapping'||['task-series','task-entry'].includes(e.source.kind)).length},rows:plan.entries.filter(e=>e.source.kind!=='safety'&&e.source.kind!=='owner-mapping'&&!['task-series','task-entry'].includes(e.source.kind)&&!e.source.kind.endsWith('-owner')).map(e=>{const kind=e.source.kind.replace(/-reference$/,''),reference=e.effects.find(effect=>effect.targetKind==='reference'),record=(reference?.value as any)?.row,company=e.effects.find(effect=>effect.targetKind==='company'),review=reviewRow({...e.source,kind}),displayName=review.displayName??(kind==='company'&&e.source.sourceId.startsWith('company-name:')?(company?.value as any)?.row?.name:undefined);const destinationStageId=(e.source.payload as {destinationStageId?:string}).destinationStageId;const owner=plan.entries.find(item=>item.source.kind===`${kind}-owner`&&(item.source.payload as any).sourceRowId===e.source.sourceId)?.effects[0],ownerChange=(owner?.value as any)?.history;return{...ownerChange?{ownerChange}:{},kind,sourceId:e.source.sourceId,...displayName?{displayName}:{},...destinationStageId?{destinationStageId}:{},...review.details?{details:{...review.details,...salesforce&&!e.rejection?{'ID in old system':e.source.sourceId}:{}}}:{},location:e.source.location,status:e.rejection?'rejected':reference&&record?.record_kind!=='suppression'?'linked':e.effects.length||kind==='contact_role'?'ready':'linked',reason:e.rejection??e.unmapped.map(m=>m.reason).join(' '),...record&&['contact','company','deal'].includes(record.record_kind)?{recordKind:record.record_kind==='deal'?'opportunity':record.record_kind,recordId:record.record_id}:{}};}),diagnostics:plan.diagnostics,suppressed:(plan.entries[0].source.payload as any).emails.length};}
+export function summary(plan:ImportPlan){
+ const reviewRow=importReviewRows(plan),salesforce=plan.namespace.startsWith('orbit:salesforce:');
+ const internalEntry=(kind:string)=>kind.endsWith('-owner')||['owner-mapping','task-series','task-entry'].includes(kind);
+ const rows=plan.entries.filter(entry=>entry.source.kind!=='safety'&&!internalEntry(entry.source.kind)).map(entry=>{
+  const kind=entry.source.kind.replace(/-reference$/,'');
+  const reference=entry.effects.find(effect=>effect.targetKind==='reference');
+  const record=(reference?.value as any)?.row;
+  const company=entry.effects.find(effect=>effect.targetKind==='company');
+  const review=reviewRow({...entry.source,kind});
+  const derivedName=kind==='company'&&entry.source.sourceId.startsWith('company-name:')?(company?.value as any)?.row?.name:undefined;
+  const displayName=review.displayName??derivedName;
+  const {destinationStageId}=entry.source.payload as {destinationStageId?:string};
+  const owner=plan.entries.find(item=>item.source.kind===`${kind}-owner`&&(item.source.payload as any).sourceRowId===entry.source.sourceId)?.effects[0];
+  const ownerChange=(owner?.value as any)?.history;
+  const status=entry.rejection?'rejected':reference&&record?.record_kind!=='suppression'?'linked':entry.effects.length||kind==='contact_role'?'ready':'linked';
+  const details=review.details&&{...review.details,...salesforce&&!entry.rejection?{id_in_old_system:entry.source.sourceId}:{}};
+  return {
+   kind,sourceId:entry.source.sourceId,location:entry.source.location,status,
+   reason:entry.rejection??entry.unmapped.map(item=>item.reason).join(' '),
+   ...displayName?{displayName}:{},...details?{details}:{},...ownerChange?{ownerChange}:{},...destinationStageId?{destinationStageId}:{},
+   ...record&&['contact','company','deal'].includes(record.record_kind)?{
+    recordKind:record.record_kind==='deal'?'opportunity':record.record_kind,recordId:record.record_id,
+   }:{},
+  };
+ });
+ return {
+  ...salesforce?{vendor:'salesforce'}:{},fingerprint:plan.fingerprint,owners:importOwnerSummary(plan),
+  counts:{...plan.counts,input:rows.length},rows,diagnostics:plan.diagnostics,
+  suppressed:(plan.entries[0].source.payload as {emails:string[]}).emails.length,
+ };
+}

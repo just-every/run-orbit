@@ -815,7 +815,7 @@
       "executable": false
     },
     "docs/imports/MOVING.md": {
-      "sha256": "10ba3b4ccd5f80100e6d99810dcfba8a1516aa45700142b5dfd2514e2ca063f5",
+      "sha256": "92a782fac6b1f4a197e02e71e25702a28a996ce446cb8f1b9bcc031cbe6efcd1",
       "executable": false
     },
     "docs/overview.md": {
@@ -3903,7 +3903,7 @@
       "executable": false
     },
     "public/moving-guide.html": {
-      "sha256": "ff955cacaa90ec9bf3f85ce4454a91c87032774e6e2248796d10337e4875d134",
+      "sha256": "14298a9b7c38654dd838ef4c73feb03752a7b504a8d0e2c55608a11adae1fdca",
       "executable": false
     },
     "public/operator-native.css": {
@@ -6463,7 +6463,7 @@
       "executable": false
     },
     "src/core/features/imports/repository.ts": {
-      "sha256": "93b24c533ca9af2364f6cb1ebdbac3e0cb15efed68987e3cba0b0d56b3d7542f",
+      "sha256": "f4270dc3c197e9183400b0ee72278845274fb21503cb27fccdc91ead2c8aee2a",
       "executable": false
     },
     "src/core/features/imports/review-erasure.ts": {
@@ -6483,11 +6483,11 @@
       "executable": false
     },
     "src/core/features/imports/salesforce/csv.ts": {
-      "sha256": "3aacb9bc9a851f621cc72d0f8cf232974ad9fa9f1c499ffb659c7e81a2ffef6b",
+      "sha256": "765a2ab275fe423a2bcf907ad1d26a8b3011e9ff72407453a154544ed8aa9ef0",
       "executable": false
     },
     "src/core/features/imports/source.ts": {
-      "sha256": "70add68c48e2cbcdb02ff92a2b0457ac607e8ce9101666369001fc17296fe3d3",
+      "sha256": "1b60a3b6cdbdfe7ee5c70a7da54b75f471174690c4a6810827e8595d919d13bc",
       "executable": false
     },
     "src/core/features/imports/targets-stop.ts": {
@@ -10803,7 +10803,7 @@
       "executable": false
     },
     "tests/e2e/imports-salesforce.mjs": {
-      "sha256": "b2fc7dc691f333db9a73b70d51d8345a124ccd67d7063d77cbc9218c7d924508",
+      "sha256": "5f942ac02c5fe32a72a2102cf6c7826b4077d45b827edfc187f194a12c6f30dd",
       "executable": false
     },
     "tests/e2e/imports.spec.mjs": {
@@ -11891,11 +11891,11 @@
       "executable": false
     },
     "tests/support/salesforce-export.ts": {
-      "sha256": "5dec0173f58968c87e13eeb338c68e2e94165ab413726dbb930744d85f35c26d",
+      "sha256": "a1005b51e71b2015b70d44f80b52b376df50451de7834dddd9c08ca5424b7cea",
       "executable": false
     },
     "tests/support/salesforce-import-proof.ts": {
-      "sha256": "a4fab8dc83ce475a306538cf9c138c80b3ca33801517432e3b5be3d0e1445dac",
+      "sha256": "5be060afd849649158dbfa721832b33e92fa92333a802891430d40dda5917fc2",
       "executable": false
     },
     "tests/support/saved-views-proof.ts": {

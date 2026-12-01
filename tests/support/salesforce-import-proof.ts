@@ -8,7 +8,7 @@ import {salesforceExport,salesforceIds as ids} from './salesforce-export';
 export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFixture>>) {
   const wonStage = createId();
   await createDependencies(f.db).workspace.ensurePipelineStage({id:wonStage,name:'Won',position:1});
-  const source = salesforceExport(f.stage, wonStage);
+  const source = salesforceExport(f.stage, {closedStage:wonStage});
   const preview = (input = source) => f.request('imports/dry-run', 'POST', input).then(json);
   const list = async (kind: string, query: string) =>
     (await json(await f.request(`records/${kind}?q=${encodeURIComponent(query)}`))).records;
@@ -25,14 +25,15 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   invalid.files[3].csv += `\r\n00K900000000103AAA,${ids.deal},003900000000999AAA,false,Reviewer`;
   const rejected = await preview(invalid);
   const reasons = rejected.rows.filter((row: any) => row.status === 'rejected').map((row: any) => row.reason);
-  assert.equal(reasons.length, 3);
+  assert.equal(reasons.length, 4);
   assert.ok(reasons.some((reason: string) => /companies file/.test(reason)));
   assert.ok(reasons.some((reason: string) => /currency differs/.test(reason)));
   assert.ok(reasons.some((reason: string) => /contacts file/.test(reason)));
+  assert.ok(reasons.some((reason: string) => /deals file/.test(reason)));
 
   const review = await preview();
   assert.equal(review.vendor, 'salesforce');
-  assert.equal(review.counts.input, 9);
+  assert.equal(review.counts.input, 11);
   assert.equal(review.counts.rejected, 0);
   assert.equal(review.rows.find((row: any) => row.sourceId === ids.deal).destinationStageId, f.stage);
   assert.equal(review.rows.find((row: any) => row.sourceId === ids.otherDeal).destinationStageId, wonStage);
@@ -44,7 +45,6 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   assert.equal(saved.job, null);
   assert.equal((await f.request(`imports/${review.id}`, 'GET', undefined, {Cookie:''})).status, 401);
   assert.deepEqual(await snapshot(), before);
-
   const settings = {name:'Launch checks',timezone:'UTC',workingHours:{days:[1,2,3,4,5],start:'09:00',end:'17:00'},
     staleIntervalDays:14,awaitingResponseWorkingDays:5,freeMailDomains:[]};
   await json(await f.request('settings', 'PUT', {...settings,currency:'EUR'}));
@@ -56,11 +56,10 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   await finish(f, review);
 
   const [accounts, contacts, deals] = await snapshot();
-  assert.deepEqual([accounts.length, contacts.length, deals.length], [2, 3, 2]);
+  assert.deepEqual([accounts.length, contacts.length, deals.length], [2, 3, 3]);
   const account = accounts.find((row: any) => row.name === 'Salesforce Alder');
   const buyer = contacts.find((row: any) => row.email === 'sf-maya@example.test');
   const adviser = contacts.find((row: any) => row.email === 'sf-ari@example.test');
-  const otherContact = contacts.find((row: any) => row.email === 'sf-jo@example.test');
   const deal = deals.find((row: any) => row.title === 'Salesforce Alder renewal');
   const otherDeal = deals.find((row: any) => row.title === 'Salesforce Birch rollout');
   for (const [kind, id, sourceId] of [
@@ -82,10 +81,16 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   assert.equal(linked.record.value_cents, 125025);
   assert.deepEqual(new Map(linked.contacts.map((contact: any) => [contact.id, contact.is_primary])),
     new Map([[buyer.id, 0], [adviser.id, 1]]));
-  const directlyLinked = await detail('opportunity', otherDeal.id);
-  assert.equal(directlyLinked.record.stage_id, wonStage);
-  assert.equal(directlyLinked.record.lifecycle, 'won');
-  assert.deepEqual(directlyLinked.contacts.map((contact: any) => [contact.id, contact.is_primary]), [[otherContact.id, 1]]);
+  const closed = await detail('opportunity', otherDeal.id);
+  assert.equal(closed.record.stage_id, wonStage);
+  assert.equal(closed.record.lifecycle, 'won');
+  assert.equal(closed.contacts[0].email, 'sf-jo@example.test');
+  assert.equal(closed.contacts[0].is_primary, 1);
+  assert.equal(closed.contacts.length, 1);
+
+  const directDeal = deals.find((row: any) => row.title === 'Salesforce Alder expansion');
+  const directlyLinked = await detail('opportunity', directDeal.id);
+  assert.deepEqual(directlyLinked.contacts.map((contact: any) => [contact.id, contact.is_primary]), [[buyer.id, 1]]);
 
   const replay = await preview();
   await finish(f, replay);

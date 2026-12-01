@@ -8,11 +8,12 @@ export const salesforceIds = {
   otherContact: '003900000000103AAA',
   deal: '006900000000101AAA',
   otherDeal: '006900000000102AAA',
+  directDeal: '006900000000103AAA',
   role: '00K900000000101AAA',
   primaryRole: '00K900000000102AAA',
 };
 
-export function salesforceExport(stage: string, otherStage = stage, currency = 'USD'): ImportInput {
+export function salesforceExport(stage: string, {closedStage = stage, currency = 'USD'} = {}): ImportInput {
   const ids = salesforceIds;
   function file(kind: ImportKind, name: string, header: string, rows: string[]) {
     return {
@@ -22,7 +23,7 @@ export function salesforceExport(stage: string, otherStage = stage, currency = '
   }
   return {
     vendor: 'salesforce', account: 'Salesforce training org', contactability: 'mapped_permission',
-    stages: {'Needs Analysis': stage, 'Closed Won': otherStage},
+    stages: {'Needs Analysis': stage, 'Closed Won': closedStage},
     files: [
       file('company', 'Account.csv', 'Id,Name,Website', [
         `${ids.account},Salesforce Alder,https://www.alder.example.test/about`,
@@ -35,11 +36,13 @@ export function salesforceExport(stage: string, otherStage = stage, currency = '
       ]),
       file('deal', 'Opportunity.csv', 'Id,AccountId,Name,StageName,Amount,CurrencyIsoCode,CloseDate,IsClosed,IsWon,ContactId', [
         `${ids.deal},${ids.account},Salesforce Alder renewal,Needs Analysis,1250.25,${currency},2027-02-03,false,false,`,
-        `${ids.otherDeal},${ids.otherAccount},Salesforce Birch rollout,Closed Won,200,${currency},2027-01-30,true,true,${ids.otherContact}`,
+        `${ids.otherDeal},${ids.otherAccount},Salesforce Birch rollout,Closed Won,200,${currency},2027-01-30,true,true,`,
+        `${ids.directDeal},${ids.account},Salesforce Alder expansion,Needs Analysis,150,${currency},2027-02-15,false,false,${ids.buyer}`,
       ]),
       file('contact_role', 'OpportunityContactRole.csv', 'Id,OpportunityId,ContactId,IsPrimary,Role', [
         `${ids.role},${ids.deal},${ids.buyer},false,Business User`,
         `${ids.primaryRole},${ids.deal},${ids.adviser},true,Decision Maker`,
+        `00K900000000104AAA,${ids.otherDeal},${ids.otherContact},false,Business User`,
       ]),
     ],
   };
