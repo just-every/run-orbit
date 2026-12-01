@@ -13,7 +13,8 @@ import {emailLinkSignIn} from '../../tests/support/email-link';
 import {createId} from '../../src/core/shared/ids';
 import {archiveCatalog,type ArchiveTable} from '../../src/core/features/records/archive-schema';
 import {archiveSchemaObjects,type SchemaObjectTable} from '../../src/core/features/records/archive-schema-objects';
-import {foldExcludedTables,foldInstalledCatalog,foldSchemaHash,type FoldArchiveTable} from '../../src/core/features/records/archive-fold-catalog';
+import {quoteArchiveTables} from '../../src/core/shared/archive-lineage';
+import {foldDomainTables,foldExcludedTables,foldInstalledCatalog,foldSchemaHash,type FoldArchiveTable} from '../../src/core/features/records/archive-fold-catalog';
 import {preForecastCatalog} from '../../src/core/features/records/forecast-archive-compatibility';
 import {preOptOutCapabilityCatalog} from '../../src/core/features/records/archive-generations';
 import {preLibraryCatalog} from '../../src/core/features/records/library-archive-compatibility';
@@ -64,7 +65,7 @@ export async function proveReleasedForecastUpgrade(){
   await target.upgrade('0049_opt_out_capabilities.sql');db=target.db;await assertRetained(db,before);
   const preceding=await snapshot(db),precedingCatalog=await releasedCatalog(db),precedingHash=await foldSchemaHash(precedingCatalog);
   await target.upgrade('0091_zoom_meetings.sql');db=target.db;
-  const beforeFormNotice=await snapshot(db),beforeFormNoticeCatalog=await foldInstalledCatalog(db),beforeFormNoticeHash=await foldSchemaHash(beforeFormNoticeCatalog);
+  const beforeFormNotice=await snapshot(db),beforeFormNoticeCatalog=await foldInstalledCatalog(db,foldDomainTables.filter(name=>!(quoteArchiveTables as readonly string[]).includes(name))),beforeFormNoticeHash=await foldSchemaHash(beforeFormNoticeCatalog);
   await target.upgrade();db=target.db;
   await assertRetained(db,before);await assertRetained(db,preceding);
   const installed=await foldInstalledCatalog(db),preDirect=preDirectNotificationCatalog(installed),currentRows=await snapshot(db);

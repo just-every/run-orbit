@@ -12,7 +12,7 @@ async function quoteRequest<T>(url: string, body?: FormData): Promise<T> {
     headers: { Accept: 'application/json' },
     ...(body ? { method: 'POST', body: new URLSearchParams(Array.from(body, ([name, value]) => [name, String(value)])) } : {}),
   });
-  const value = await response.json();
+  const value = await response.json() as { error?: string };
   if (!response.ok) throw new Error(value.error ?? 'The quote operation could not be confirmed.');
   return value as T;
 }

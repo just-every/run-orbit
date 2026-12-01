@@ -34,6 +34,7 @@ const dealQuery = `
   LEFT JOIN deal_quotes q ON q.opportunity_id=o.id AND q.company_id=o.company_id
   WHERE o.id=?`;
 const versionColumns = 'v.id,v.version,v.approved_at AS approvedAt,v.snapshot_json AS snapshotJson';
+const exactRecipient = recipientQuery + ' AND deal.company_id=? AND c.id=? AND c.name IS ? AND c.email=?';
 const currentJoin = `FROM quote_versions v
   JOIN deal_quotes q USING(opportunity_id,company_id)
   JOIN opportunities o ON o.id=v.opportunity_id AND o.company_id=v.company_id
@@ -102,9 +103,8 @@ export class QuoteRepository {
     return this.store.guard('EXISTS(SELECT 1 FROM opportunities WHERE id=? AND company_id=?)', [id, companyId]);
   }
 
-  private recipientGuard(id: string, companyId: string, recipient: Recipient) {
-    return this.store.guard(`EXISTS(${recipientQuery} AND deal.company_id=? AND c.id=? AND c.name IS ? AND c.email=?)`,
-      [id, companyId, recipient.id, recipient.name, recipient.email]);
+  private recipientBindings(id: string, companyId: string, recipient: Recipient) {
+    return [id, companyId, recipient.id, recipient.name, recipient.email];
   }
 
   async addProduct(actor: QuoteActor, id: string, input: ProductInput) {
@@ -146,7 +146,7 @@ export class QuoteRepository {
     const versionId = createId();
     await this.store.mutations.commit(actor, [
       ...this.companyGuard(id, companyId),
-      ...this.recipientGuard(id, companyId, recipient),
+      ...this.store.guard(`EXISTS(${exactRecipient})`, this.recipientBindings(id, companyId, recipient)),
       ...this.store.guard('COALESCE((SELECT current_version FROM deal_quotes WHERE opportunity_id=? AND company_id=?),0)=?',
         [id, companyId, previousVersion]),
       { sql: `INSERT INTO deal_quotes VALUES(?,?,?)
@@ -168,13 +168,17 @@ export class QuoteRepository {
     if (recipient.id !== recipientId) throw new AccessError('conflict', 'The recipient differs from the saved version.');
     if (quote.approvedAt) return quote;
     if (expiresOn < quoteDay(this.clock.now(), timezone)) throw new AccessError('conflict', 'This version has expired. Save and review a new version.');
+    const bindings = this.recipientBindings(id, row.companyId, recipient);
+    const [eligible] = (await this.store.mutations.read<Recipient>(actor,
+      exactRecipient, bindings)).results;
+    if (!eligible) throw new AccessError('conflict', 'The saved recipient changed or is unavailable. Save and review a new version.');
     const { renderQuotePdf } = await import('./pdf');
     const pdf = await renderQuotePdf(quote);
     const now = this.clock.now();
     if (expiresOn < quoteDay(now, timezone)) throw new AccessError('conflict', 'This version has expired. Save and review a new version.');
     const approvedAt = now.toISOString();
     await this.store.mutations.commit(actor, [
-      ...this.recipientGuard(id, row.companyId, recipient),
+      ...this.store.guard(`EXISTS(${exactRecipient})`, bindings),
       ...this.store.guard(`EXISTS(SELECT 1 ${currentJoin} AND v.approved_at IS NULL)`, [id, versionId]),
       { sql: 'UPDATE quote_versions SET approved_at=?,approved_by=?,pdf_base64=? WHERE id=?',
         bindings: [approvedAt, actor.principal.operatorId, pdf, versionId] },

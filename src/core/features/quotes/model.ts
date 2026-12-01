@@ -34,7 +34,7 @@ export type QuoteWorkspace = {
 };
 
 export function decimalHundredths(value: string) {
-  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(value)) return NaN;
+  if (!/^(?:\d{1,10}(?:\.\d{1,2})?|\.\d{1,2})$/.test(value)) return NaN;
   const [whole, fraction = ''] = value.split('.');
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }

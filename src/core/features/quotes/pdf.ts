@@ -1,4 +1,4 @@
-import pdfMake from 'pdfmake/build/pdfmake.js';
+import pdfMake from 'pdfmake/build/pdfmake.min.js';
 import fonts from 'pdfmake/build/vfs_fonts.js';
 import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { quoteMoney, quotePercent, taxDisclosure, type QuoteVersion } from './model';

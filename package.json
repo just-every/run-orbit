@@ -54,7 +54,7 @@
     "@tanstack/react-start": "1.168.60",
     "drizzle-orm": "0.45.2",
     "hono": "4.13.16",
-    "pdfmake": "0.2.20",
+    "pdfmake": "0.2.23",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "ulidx": "2.4.1",
