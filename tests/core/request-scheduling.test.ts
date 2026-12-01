@@ -132,6 +132,26 @@ test('a fresh hosted schedule sends once through ordinary requests racing Cron, 
   assert.equal(closed.record.queue_state,'none');
   assert.deepEqual(closed.timeline.filter(entry=>entry.kind==='queue.now'),manualEvents);
   assert.equal((await readNow()).some(deal=>deal.id===manualId),false);
+
+  const nextDeal=await new WorkbenchRepository(db).createOpportunity({title:'Manual review before scheduled send',companyName:'Harbor Labs',contactName:'Alex Kim',email:'alex@harbor.example',stageId:closeStage,valueCents:10000},actor);
+  const nextContact=await db.prepare('SELECT contact_id FROM opportunity_contacts WHERE opportunity_id=?').bind(nextDeal.id).first<string>('contact_id');
+  const draftResponse=await request(`opportunities/${nextDeal.id}/drafts`,{contactId:nextContact,subject:'Scheduled review',body:'Here is the reviewed follow-up.'});
+  assert.equal(draftResponse.status,201,await draftResponse.clone().text());
+  const nextDraft=await draftResponse.json() as {id:string};
+  const scheduled=await request(`drafts/${nextDraft.id}/approve`,{revision:1,scheduledAt:'2030-01-07T12:00:00Z'});
+  assert.equal(scheduled.status,200,await scheduled.clone().text());
+  const nextMessage=await scheduled.json() as {id:string};
+  const nextPath=`/records/opportunity/${nextDeal.id}`;
+  assert.equal(((await (await api(nextPath)).json()) as {record:Deal}).record.queue_state,'next');
+  const nativeMove=await app.request(`https://orbit.test/api/v1${nextPath}/put-in-now`,{
+   method:'POST',headers:{Cookie:`__Host-orbit_session=${session.token}`,Origin:'https://orbit.test'},body:new URLSearchParams({reason}),
+  });
+  assert.equal(nativeMove.status,303);
+  assert.equal(nativeMove.headers.get('Location'),`/app/opportunities/${nextDeal.id}`);
+  const moved=await (await api(nextPath)).json() as {record:Deal;timeline:Entry[]};
+  assert.equal(moved.record.queue_state,'now');
+  assert.deepEqual(moved.timeline.filter(entry=>entry.kind==='queue.now').map(entry=>JSON.parse(entry.payload_json)),[{opportunityId:nextDeal.id,reason,previousState:'next'}]);
+  assert.equal(await db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(nextMessage.id).first('state'),'scheduled');
   await Promise.all(background);
  }finally{release();await Promise.allSettled(background);context.mock.timers.reset();await platform.dispose();}
 });

@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "33b9fe13391feb7af6e83f5880c90a3be8a6830b367dbf0acea074b69c24d2f1",
+      "sha256": "14c92d9ef317d3dfd487bd525e9f34b0f2532bc92ad7fcf6a33d6ac2cbd9e340",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "903f921e30a8dc307cf15d5a986a7cc447e2eb7e2f379ad6e3a176fbe003a04c",
+      "sha256": "df292e16570bfd6b166cfc7ed3e94a462b6ef7c67f680e56de1f835c80559cce",
       "executable": false
     },
     "DEMO.md": {
@@ -2295,7 +2295,7 @@
       "executable": false
     },
     "newtests/t096/archive-native.test.ts": {
-      "sha256": "00fc361340de8e542f99154de858a3b26f1b8a2d74a96bd8d90820e07d3cb937",
+      "sha256": "3999652724178aa9a4a743a2dd9a65b1432568d10a37c44e63abdc7392267a0c",
       "executable": false
     },
     "newtests/t096/archive-schema-objects.test.ts": {
@@ -3759,7 +3759,7 @@
       "executable": false
     },
     "newtests/t096/private-entries-proof.ts": {
-      "sha256": "358c9ffa2e6d4cf6a68f046b1dbe9a1b00816036680363d37771eaf2c143c126",
+      "sha256": "5ff6272c68c640e1904e3924b1f18981e2edd0ea7ca0ed58158643fb981333e4",
       "executable": false
     },
     "newtests/t096/publication-fixture.ts": {
@@ -5311,7 +5311,7 @@
       "executable": false
     },
     "src/core/features/access/legacy-projection.ts": {
-      "sha256": "59e150b69868bfb0c75f9352c866380952ce9a3e0aad56d08f50bf33dedd0f3c",
+      "sha256": "c59b1e7a0bb47841dd647b78d6e9ac8421c838bacd7781861a9a7b77f37b60cc",
       "executable": false
     },
     "src/core/features/access/mutations.ts": {
@@ -10639,7 +10639,7 @@
       "executable": false
     },
     "tests/core/request-scheduling.test.ts": {
-      "sha256": "31561e8e5e08a1ae1430bb989f22ebc6ef89cd58e7d78937f14abbb35f8b6611",
+      "sha256": "80341e269269e34535a85116686a8fc9e322ee8f6404202fa555d4793cadf45a",
       "executable": false
     },
     "tests/core/retention.test.ts": {
