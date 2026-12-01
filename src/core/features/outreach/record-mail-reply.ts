@@ -19,7 +19,8 @@ export function capturedReplyHeaders(headers:string){
  let length=parent.length;
  const keepRoot=root!==undefined&&root.length+1+length<=referenceLimit;
  const limit=keepRoot?referenceLimit-root.length-1:referenceLimit;
- for(const id of recent.reverse()){
+ // Keep the header usable by the managed relay, which accepts up to twenty IDs.
+ for(const id of recent.slice(keepRoot?-18:-19).reverse()){
   if(length+id.length+1>limit)break;
   chain.push(id);
   length+=id.length+1;

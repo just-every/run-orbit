@@ -103,8 +103,8 @@ test('CAPTURE-004 CAPTURE-005 OUT-027 captured evidence uses reviewed changes, g
     assert.equal(await f.db.prepare("SELECT count(*) n FROM capture_proposals WHERE proposed_value='cara@acme.example'").first('n'), 1);
     assert.equal(await f.db.prepare("SELECT count(*) n FROM contacts WHERE email='cara@acme.example'").first('n'), 0);
     assert.ok(await f.db.prepare("SELECT 1 FROM audit_entries WHERE action='capture.declined' AND entity_id=?").bind(cara.id).first());
-    await workflowJourney(f);
     await exerciseTimelineReply(f,context.mock);
+    await workflowJourney(f);
   } finally { await f.dispose(); }
 });
 
@@ -120,8 +120,8 @@ async function exerciseTimelineReply(f:Awaited<ReturnType<typeof captureFixture>
   const app=createApp({database:f.platform.db,assets:{fetch:async()=>new Response('')},outboundMail:createOutboundMail({
    MAIL_FROM:'orbit@customer-mail.example',MAIL_REPLY_TO:'orbit@customer-mail.example',SENDGRID_UNSUBSCRIBE_GROUP_ID:'1',SENDGRID_API_KEY:'test-only'
   })});
-  const request=(path:string,method='GET',body?:unknown,accept='application/json')=>app.request(`https://orbit.test/api/v1/${path}`,{
-   method,headers:{cookie:f.cookie,origin:'https://orbit.test','content-type':'application/json',accept},body:body===undefined?undefined:JSON.stringify(body)
+  const request=(path:string,method='GET',body?:unknown)=>app.request(`https://orbit.test/api/v1/${path}`,{
+   method,headers:{cookie:f.cookie,origin:'https://orbit.test','content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)
   });
   const read=async<T>(path:string,method='GET',body?:unknown,status=200):Promise<T>=>{
    const response=await request(path,method,body);assert.equal(response.status,status,await response.clone().text());return response.json() as Promise<T>;
@@ -133,7 +133,7 @@ async function exerciseTimelineReply(f:Awaited<ReturnType<typeof captureFixture>
   },'Bob is coordinating the rest of this conversation.');
   const files=new FormData();files.append('files',new File([mail],'reply-address.eml'));
   const capture=await app.request('https://orbit.test/api/v1/capture/imports',{method:'POST',headers:{cookie:f.cookie,origin:'https://orbit.test'},body:files});
-  assert.equal(capture.status,200,await capture.clone().text());
+  assert.equal(capture.status,201,await capture.clone().text());
   const timeline=async(kind:string,id:string,subject:string)=>{
    const detail=await read<{timeline:{id:string;kind:string;payload_json:string}[]}>(`records/${kind}/${id}`);
    const entry=detail.timeline.find(entry=>entry.kind==='signal.recorded'&&JSON.parse(entry.payload_json).subject===subject);
@@ -162,13 +162,21 @@ async function exerciseTimelineReply(f:Awaited<ReturnType<typeof captureFixture>
   assert.equal(requests[0]!.headers.References,references);
 
   const fromEntry=await timeline('company',f.company,'Budget');
-  const native=await request(`workbench/records/company/${f.company}/entries/${fromEntry}/reply`,'POST',undefined,'text/html');
-  assert.equal(native.status,303);const [,fromId]=/^\/app\/drafts\/([A-Z0-9]+)$/.exec(native.headers.get('location')??'')!;
+  const native=await app.request(`https://orbit.test/api/v1/workbench/records/company/${f.company}/entries/${fromEntry}/reply`,{
+   method:'POST',headers:{cookie:f.cookie,origin:'https://orbit.test',accept:'text/html','content-type':'application/x-www-form-urlencoded'},body:''
+  });
+  assert.equal(native.status,303,await native.clone().text());
+  const location=native.headers.get('location')??'';
+  assert.match(location,/^\/app\/drafts\/[0-9A-HJKMNP-TV-Z]{26}$/);
+  const fromId=location.split('/').at(-1);
   const from=await read<{draft:{recipientEmail:string;subject:string}}>(`drafts/${fromId}`);
   assert.deepEqual([from.draft.recipientEmail,from.draft.subject],['ana@acme.example','Re: Budget']);
+  const pending=await read<{id:string}>(path,'POST',{},201);
+  await read(`drafts/${pending.id}`,'PUT',{revision:1,recipientEmail:draft.recipientEmail,subject:draft.subject,body:'Another unsent reply.'});
   const contact=await read<{record:{name:string;email:string;company_id:string}}>(`records/contact/${f.bob}`);
   await read(`records/contact/${f.bob}`,'PUT',{name:contact.record.name,email:contact.record.email,company_id:contact.record.company_id,contactability:'do_not_contact'});
   assert.match((await read<{error:string}>(path,'POST',{},409)).error,/must not be contacted/);
+  await read(`workbench/drafts/${pending.id}/approve`,'POST',{revision:2,quietHoursConfirmation:preview.localTime},409);
   assert.equal(requests.length,1);
  }finally{transport.mock.restore();}
 }
