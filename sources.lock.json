@@ -11071,7 +11071,7 @@
       "executable": false
     },
     "tests/e2e/workbench.spec.mjs": {
-      "sha256": "33c6a99a5c46ddccdd694d1f36efdbed8ceddce402effc01ffeaef64151aae28",
+      "sha256": "a6379bc98212d1ca2cb48aa5f698ea31e4c9daae0014e9c62f7fbfe405c115fb",
       "executable": false
     },
     "tests/e2e/worker-smoke.spec.mjs": {
@@ -11079,7 +11079,7 @@
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {
-      "sha256": "9fe6ff967739a55a9abd31b791ca99543b189bbc8f86a28498c8b1fb63d4fda3",
+      "sha256": "e3a09d2a8a1551a2e83e8dceefa7f7b9d62ddb80faa1bc3320f8efc278cc8271",
       "executable": false
     },
     "tests/evidence/contract/AGENT-002/deal-risks-open-1440.png": {
@@ -11955,7 +11955,7 @@
       "executable": false
     },
     "tests/support/integrations-api-guide.mjs": {
-      "sha256": "432ec9d83ca03da153bd2de86f2c95b320dc1cdfbcd4bb2c1f63b8539184a053",
+      "sha256": "23d4f267d406807861d4682ffa7f08a9e775be5b65526bf91a7782be78eb6370",
       "executable": false
     },
     "tests/support/isolated-database.ts": {

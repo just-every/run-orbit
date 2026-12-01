@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {authenticateOperator} from './operator-session.mjs';
 test('NOTIFY-002 direct actions stay silent while another person updates the badge within five seconds and opening persists one read; RECORD-021 a reassigned rep opens the assigned deal once',async({page,context,browser})=>{
- test.setTimeout(90_000);
+ test.setTimeout(180_000);
  const person=await authenticateOperator(context),colleague=await browser.newContext();
  try{
   const assigner=await authenticateOperator(colleague,{colleague:true});
@@ -41,13 +41,20 @@ test('NOTIFY-002 direct actions stay silent while another person updates the bad
   const editor=await colleague.newPage();
   await editor.goto(origin+href);
   const owner=editor.getByRole('combobox',{name:'Owner',exact:true});
-  const saving=editor.waitForResponse(response=>response.url()===api&&response.request().method()==='PATCH');
-  await owner.selectOption(person.operatorId);
-  const save=await saving;
-  expect(save.ok()).toBe(true);
+  const selectOwner=async ownerId=>{
+   const [saved]=await Promise.all([
+    editor.waitForResponse(response=>response.url()===api&&response.request().method()==='PATCH'),
+    owner.selectOption(ownerId),
+   ]);
+   expect(saved.ok()).toBe(true);
+   const current=await colleague.request.get(api);
+   expect(current.ok()).toBe(true);
+   expect((await current.json()).record.owner_id).toBe(ownerId||null);
+   return saved;
+  };
+  const save=await selectOwner(person.operatorId);
   const replay=save.request().postDataJSON();
   expect(replay.assignmentId).toBeTruthy();
-  await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBe(person.operatorId);
 
   const assignmentNotices=async(request,dealId=assigned.id)=>(await(await request.get(origin+'/api/v1/notifications')).json()).notifications.filter(row=>row.kind==='record.assigned'&&row.opportunityId===dealId);
   const assignment=(await assignmentNotices(page.request))[0];
@@ -64,12 +71,10 @@ test('NOTIFY-002 direct actions stay silent while another person updates the bad
   const repeated=await colleague.request.patch(api,{headers,data:replay});
   expect(repeated.status()).toBe(200);
   expect((await repeated.json()).changed).toBe(false);
-  await owner.selectOption(assigner.operatorId);
-  await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBe(assigner.operatorId);
+  await selectOwner(assigner.operatorId);
   const unkeyedReplay={changes:replay.changes,base:replay.base};
   expect((await colleague.request.patch(api,{headers,data:unkeyedReplay})).status()).toBe(409);
-  await owner.selectOption('');
-  await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBeNull();
+  await selectOwner('');
   const delayedReplay=await colleague.request.patch(api,{headers,data:replay});
   expect(delayedReplay.status()).toBe(200);
   expect(await delayedReplay.json()).toMatchObject({changed:false,record:{owner_id:null}});

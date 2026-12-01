@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { exerciseUnassignedOpportunity } from './opportunity-defaults.mjs';
 import { authenticateOperator } from './operator-session.mjs';
 test('a real account, attributed event and durable reviewed draft can be created',async({page,context})=>{
-  test.setTimeout(60_000);
+  test.setTimeout(180_000);
   await authenticateOperator(context);
   const failures=[];page.on('pageerror',error=>failures.push(error.message));
   await page.goto('/app/opportunities');

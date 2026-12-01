@@ -34,11 +34,14 @@ export async function proveIntegrationsApiGuide(page,info){
  await expect(page).toHaveURL(/\/docs\/api-credentials$/);
  await expect(page.getByRole('heading',{level:1})).toBeVisible();
  const examples=await page.locator('.docs-prose pre code.language-js').allTextContents();
- expect(examples).toHaveLength(4);
+ expect(examples).toHaveLength(6);
  // Native navigation now uses the session cookie jar; it must not be injected into bearer-only requests.
  await page.context().setExtraHTTPHeaders({});
  const bearerHeaders=[];
- const observed=request=>{if(new URL(request.url()).pathname.startsWith('/api/rest/v1/deals/'))bearerHeaders.push(request.allHeaders().then(headers=>({hasCookie:Boolean(headers.cookie)})));};
+ const observed=request=>{
+  const path=new URL(request.url()).pathname;
+  if(path.startsWith('/api/rest/v1/deals/')||path==='/api/rest/v1/contacts')bearerHeaders.push(request.allHeaders().then(headers=>({hasCookie:Boolean(headers.cookie)})));
+ };
  page.on('request',observed);
  const session=await page.context().newCDPSession(page);
  const execute=async expression=>{
@@ -58,13 +61,18 @@ export async function proveIntegrationsApiGuide(page,info){
   await execute(examples[3]);
   // Reuse the guide's bearer-only request after revocation. No native cookie accompanies either read.
   await execute("var revokedRead = await fetch('/api/rest/v1/deals/' + encodeURIComponent(dealId) + '?fields=title,expected_close_at,owner_id,products', {credentials:'omit',headers:{Authorization:'Bearer ' + issued.secret}})");
+  await execute("var guideContactId = (await orbitJson('/api/v1/records/contact')).records[0].id; globalThis.prompt = message => message.includes('operator') ? principalId : guideContactId");
+  await execute(examples[4]);
+  await execute(examples[5]);
+  await execute("await orbitJson('/api/v1/settings/api-credentials/' + contactIssued.credential.id + '/revoke', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:contactIssued.credential.revision})})");
   const receipts=await page.evaluate(()=>window.guideReceipts);
-  expect(await Promise.all(bearerHeaders)).toEqual([{hasCookie:false},{hasCookie:false}]);
-  expect(receipts.filter(row=>row.path==='/api/v1/settings/api-credentials'&&row.method==='POST').map(row=>row.status)).toEqual([201]);
+  expect(await Promise.all(bearerHeaders)).toEqual([{hasCookie:false},{hasCookie:false},{hasCookie:false}]);
+  expect(receipts.filter(row=>row.path==='/api/v1/settings/api-credentials'&&row.method==='POST').map(row=>row.status)).toEqual([201,201]);
   expect(receipts.filter(row=>row.path.startsWith('/api/rest/v1/deals/')).map(row=>row.status)).toEqual([200,401]);
-  expect(receipts.filter(row=>row.path.endsWith('/revoke')).map(row=>row.status)).toEqual([200]);
+  expect(receipts.filter(row=>row.path==='/api/rest/v1/contacts').map(row=>row.status)).toEqual([200]);
+  expect(receipts.filter(row=>row.path.endsWith('/revoke')).map(row=>row.status)).toEqual([200,200]);
   // Metadata never re-discloses the one-time secret.
-  await execute("var metadata = await orbitJson('/api/v1/settings/api-credentials'); if (JSON.stringify(metadata).includes(issued.secret)) throw Error('Secret re-disclosed')");
+  await execute("var metadata = JSON.stringify(await orbitJson('/api/v1/settings/api-credentials')); if (metadata.includes(issued.secret) || metadata.includes(contactIssued.secret)) throw Error('Secret re-disclosed')");
   const receipt=info.outputPath('api-guide-receipt.json');
   await writeFile(receipt,JSON.stringify({receipts,secretReturnedToTest:false,bearerRequestsCarryNativeCookie:false},null,2)+'\n');
   await info.attach('api-guide-receipt.json',{contentType:'application/json',path:receipt});
