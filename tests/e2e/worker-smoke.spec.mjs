@@ -51,7 +51,7 @@ for (const viewport of viewports) {
 
 }
 
-contract("DOCS-001", "installed docs navigation reaches every page and Integrations leads to a working scoped read credential", async ({ page }) => {
+async function proveDocsAndCredentialSetup({page}) {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const failures = watchPageFailures(page);
@@ -99,7 +99,11 @@ contract("DOCS-001", "installed docs navigation reaches every page and Integrati
   await expectNoHorizontalOverflow(page);
   expect(failures).toEqual([]);
   await proveIntegrationsApiGuide(page,test.info());
-});
+}
+
+// Keep the one-time secrets out of Playwright's automatic traces and screenshots.
+const credentialTest=test.extend({trace:'off',screenshot:'off'});
+credentialTest("DOCS-001 — installed docs navigation reaches every page and Integrations leads to a working scoped read credential", proveDocsAndCredentialSetup);
 
 contract("PUBLIC-003", "sign-in honestly reports unconfigured mail delivery", async ({ page }) => {
   const failures = watchPageFailures(page);

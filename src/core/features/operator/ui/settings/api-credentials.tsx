@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {dealReadFields} from '../../../api/deal-fields';
 import {OperatorState} from '../operator-shell';
 import {RecipeValue} from '../recipe-snippet';
@@ -30,6 +30,7 @@ export function ApiCredentialsPanel({operators}:{operators:Principal[]}){
  const [issued,setIssued]=useState<Issued|null>(null),[busy,setBusy]=useState(false);
  const [error,setError]=useState(''),[status,setStatus]=useState('');
  const [dealNames,setDealNames]=useState<Record<string,string>>({});
+ const secretHeading=useRef<HTMLHeadingElement>(null);
  const principals=operators.filter(operator=>operator.status==='active'&&!operator.collaborator);
 
  useEffect(()=>{
@@ -37,6 +38,8 @@ export function ApiCredentialsPanel({operators}:{operators:Principal[]}){
   window.addEventListener('pageshow',clearRestoredSecret);
   return ()=>window.removeEventListener('pageshow',clearRestoredSecret);
  },[]);
+
+ useEffect(()=>{if(issued)secretHeading.current?.focus();},[issued]);
 
  async function change(action:()=>Promise<void>){
   setBusy(true);setError('');setStatus('');setIssued(null);
@@ -70,56 +73,56 @@ export function ApiCredentialsPanel({operators}:{operators:Principal[]}){
   });
  }
 
- if(list.error)return <>
-  <OperatorState kind="error">{list.error.message}</OperatorState>
-  <div><button type="button" className="orbit-button orbit-button--secondary" onClick={list.reload}>Reload credentials</button></div>
- </>;
- if(!list.data)return <OperatorState>Loading API credentials…</OperatorState>;
  return <>
   {error&&<OperatorState kind="error">{error}</OperatorState>}
   {status&&<p role="status">{status}</p>}
-  {issued&&<div className="r-confirm" role="region" aria-labelledby="new-api-secret" aria-live="polite">
-   <h3 id="new-api-secret">Secret for {issued.credential.name}</h3>
-   <p>Save this secret in your integration’s credential store. Orbit shows it once.</p>
+  {issued&&<div className="r-confirm" role="region" aria-labelledby="new-api-secret">
+   <h3 id="new-api-secret" ref={secretHeading} tabIndex={-1}>Secret for {issued.credential.name}</h3>
+   <p role="status">Save this secret in your integration’s credential store. Orbit shows it once.</p>
    <RecipeValue label="API credential secret" value={issued.secret}/>
    <div><button type="button" className="orbit-button orbit-button--secondary" onClick={()=>setIssued(null)}>Done</button></div>
   </div>}
-  <div><button type="button" className="orbit-button orbit-button--primary" aria-expanded={showIssue} disabled={busy} onClick={()=>{setReview(null);setShowIssue(!showIssue);}}>
-   {showIssue?'Close credential form':'New API credential'}
-  </button></div>
-  {showIssue&&<IssueCredential principals={principals} busy={busy} onIssue={issue}/>}
-  {list.data.credentials.length===0?<p className="settings-card__line">No API credentials yet.</p>:
-   <ul className="settings-rows integration-rows" aria-label="API credentials">{list.data.credentials.map(credential=>{
-    const expired=Date.parse(credential.expiresAt)<=Date.now();
-    const state=credential.revokedAt?'Revoked':expired?'Expired':'Issued';
-    const principal=operators.find(operator=>operator.id===credential.principalId);
-    return <li key={credential.id}>
-     <div className="integration-row"><div>
-      <strong>{credential.name}</strong>
-      <p>{state} · Expires <time dateTime={credential.expiresAt}>{formatExpiry.format(new Date(credential.expiresAt))}</time></p>
-      <p>Principal: {principal?principal.display_name:'Unavailable operator'}</p>
-     </div></div>
-     <details>
-      <summary>Scope</summary>
-      <p>{credential.operations.map(operation=>operationLabels[operation]??operation).join(', ')}</p>
-      <p>Fields: {credential.fields.map(field=>fieldLabels[field]).join(', ')}</p>
-      <ul className="api-credential-deals" aria-label="Scoped deals">{credential.recordIds.map(id=><li key={id}>
-       <a href={`/app/opportunities/${id}`}>{dealNames[id]??id}</a>
-      </li>)}</ul>
-     </details>
-     {!credential.revokedAt&&<div className="api-credential-actions">
-      {!expired&&<button type="button" className="orbit-button orbit-button--secondary" disabled={busy} aria-label={`Rotate ${credential.name}`} onClick={()=>setReview({credential,action:'rotate'})}>Rotate</button>}
-      <button type="button" className="orbit-button orbit-button--secondary" disabled={busy} aria-label={`Revoke ${credential.name}`} onClick={()=>setReview({credential,action:'revoke'})}>Revoke</button>
-     </div>}
-     {review?.credential.id===credential.id&&<div className="r-confirm">
-      <p>{review.action==='rotate'?'Rotating immediately replaces the current secret and keeps the same scope and expiry.':'Revoking immediately blocks access with this credential.'}</p>
-      <div>
-       <button type="button" className="orbit-button orbit-button--primary" disabled={busy} onClick={confirm}>{review.action==='rotate'?'Confirm rotation':'Confirm revocation'}</button>
-       <button type="button" className="orbit-button orbit-button--secondary" onClick={()=>setReview(null)}>Cancel</button>
-      </div>
-     </div>}
-    </li>;
-   })}</ul>}
+  {list.error?<>
+   <OperatorState kind="error">{list.error.message}</OperatorState>
+   <div><button type="button" className="orbit-button orbit-button--secondary" onClick={list.reload}>Reload credentials</button></div>
+  </>:!list.data?<OperatorState>Loading API credentials…</OperatorState>:<>
+   <div><button type="button" className="orbit-button orbit-button--primary" aria-expanded={showIssue} disabled={busy} onClick={()=>{setReview(null);setShowIssue(!showIssue);}}>
+    {showIssue?'Close credential form':'New API credential'}
+   </button></div>
+   {showIssue&&<IssueCredential principals={principals} busy={busy} onIssue={issue}/>}
+   {list.data.credentials.length===0?<p className="settings-card__line">No API credentials yet.</p>:
+    <ul className="settings-rows integration-rows" aria-label="API credentials">{list.data.credentials.map(credential=>{
+     const expired=Date.parse(credential.expiresAt)<=Date.now();
+     const state=credential.revokedAt?'Revoked':expired?'Expired':'Issued';
+     const principal=operators.find(operator=>operator.id===credential.principalId);
+     return <li key={credential.id}>
+      <div className="integration-row"><div>
+       <strong>{credential.name}</strong>
+       <p>{state} · Expires <time dateTime={credential.expiresAt}>{formatExpiry.format(new Date(credential.expiresAt))}</time></p>
+       <p>Principal: {principal?principal.display_name:'Unavailable operator'}</p>
+      </div></div>
+      <details>
+       <summary>Scope</summary>
+       <p>{credential.operations.map(operation=>operationLabels[operation]??operation).join(', ')}</p>
+       <p>Fields: {credential.fields.map(field=>fieldLabels[field]).join(', ')}</p>
+       <ul className="api-credential-deals" aria-label="Scoped deals">{credential.recordIds.map(id=><li key={id}>
+        <a href={`/app/opportunities/${id}`}>{dealNames[id]??id}</a>
+       </li>)}</ul>
+      </details>
+      {!credential.revokedAt&&<div className="api-credential-actions">
+       {!expired&&<button type="button" className="orbit-button orbit-button--secondary" disabled={busy} aria-label={`Rotate ${credential.name}`} onClick={()=>setReview({credential,action:'rotate'})}>Rotate</button>}
+       <button type="button" className="orbit-button orbit-button--secondary" disabled={busy} aria-label={`Revoke ${credential.name}`} onClick={()=>setReview({credential,action:'revoke'})}>Revoke</button>
+      </div>}
+      {review?.credential.id===credential.id&&<div className="r-confirm">
+       <p>{review.action==='rotate'?'Rotating immediately replaces the current secret and keeps the same scope and expiry.':'Revoking immediately blocks access with this credential.'}</p>
+       <div>
+        <button type="button" className="orbit-button orbit-button--primary" disabled={busy} onClick={confirm}>{review.action==='rotate'?'Confirm rotation':'Confirm revocation'}</button>
+        <button type="button" className="orbit-button orbit-button--secondary" onClick={()=>setReview(null)}>Cancel</button>
+       </div>
+      </div>}
+     </li>;
+    })}</ul>}
+  </>}
  </>;
 }
 
@@ -131,7 +134,8 @@ function IssueCredential({principals,busy,onIssue}:{principals:Principal[];busy:
   return (await recordsRequest<{records:Deal[]}>(`records/opportunity?${params}`)).records;
  },[query]);
  const deals=useOperatorResource('api-credential-deals',load);
- const choices=[...selected,...(deals.data??[]).filter(deal=>!selected.some(item=>item.id===deal.id))];
+ const results=deals.data??[];
+ const choices=[...results,...selected.filter(deal=>!results.some(item=>item.id===deal.id))];
 
  function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
@@ -165,13 +169,15 @@ function IssueCredential({principals,busy,onIssue}:{principals:Principal[];busy:
     {deals.error&&<OperatorState kind="error">{deals.error.message}</OperatorState>}
     {deals.loading&&<OperatorState>Loading deals…</OperatorState>}
     {deals.data?.length===0&&<p>{query?'No deals matched your search.':'Add a deal in Records before issuing a credential.'}</p>}
-    {choices.map(deal=>{
-     const checked=selected.some(item=>item.id===deal.id);
-     return <label key={deal.id}><input type="checkbox" checked={checked} disabled={busy||!checked&&selected.length>=100}
-      onChange={()=>setSelected(current=>checked?current.filter(item=>item.id!==deal.id):[...current,deal])}/>
-      <span>{deal.title}{deal.company_name?` · ${deal.company_name}`:''}</span>
-     </label>;
-    })}
+    {choices.length>0&&<div className="api-credential-choices">
+     {choices.map(deal=>{
+      const checked=selected.some(item=>item.id===deal.id);
+      return <label key={deal.id}><input type="checkbox" checked={checked} disabled={busy||!checked&&selected.length>=100}
+       onChange={()=>setSelected(current=>checked?current.filter(item=>item.id!==deal.id):[...current,deal])}/>
+       <span>{deal.title}{deal.company_name?` · ${deal.company_name}`:''}</span>
+      </label>;
+     })}
+    </div>}
     <p>{selected.length} of 100 deals selected.</p>
    </fieldset>
    <fieldset className="api-credential-options"><legend>Readable fields</legend>

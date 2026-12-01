@@ -93,7 +93,7 @@ Follow [Google setup](docs/CONNECT-GMAIL.md) or [Microsoft setup](docs/CONNECT-O
 
 ### Read scoped deals from an integration
 
-The installation owner can create a named, expiring API credential for selected deals and fields. Follow [Create and use an API credential](docs/API-CREDENTIALS.md) for copyable browser-console steps: find active principal and deal IDs through the existing APIs, send the exact request body to `POST /api/v1/settings/api-credentials`, save the one-time secret and read deals with a bearer header. No Node installation is needed. The guide includes the response shape, expiry rules and revocation. Each credential stays within its issuing installation and workspace and its principal’s current access.
+In **Settings › Integrations › API access**, the installation owner can issue, list, rotate and revoke named, expiring API credentials for selected deals and fields. Save the one-time secret when you issue or rotate a credential. Each credential stays within its issuing installation and workspace and its principal’s current access. See [Read deals with an API credential](docs/API-CREDENTIALS.md) for request paths and field names.
 
 ### Verify, reset and move data
 

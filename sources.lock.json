@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "92cef86ec6f908466ae2133b9b50594989ab10e5d75d1ad015d4a13e60a205ff",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "020cf23a3ea537c84bdf29b9251fe680bb2c3255ad0fc2f38677804ac560a114",
       "executable": false
     },
     "DEMO.md": {
@@ -735,7 +735,7 @@
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
-      "sha256": "69654b8dc12b716b585edb10362f3b11abed56f38b42ddd90ebca8307096ee23",
+      "sha256": "c92264f7ecbcc5ae2c4e00b6aab6dbc868dfefda38b1ea906c28bf46cf4cea2b",
       "executable": false
     },
     "docs/artifact/CONTRACT.md": {
@@ -3923,7 +3923,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "24f88c9b1aa6ea3193c99ce942e067d889cc1065f82d759074150ae1f1a687dc",
+      "sha256": "983c613c32cd8795467a2c5fa9ef58f343f46f40e4122ed716fcc665b1100af3",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -5592,6 +5592,10 @@
     },
     "src/core/features/api/credentials.ts": {
       "sha256": "9dcbb61942a276e059161a4a511665d7b5a135b6aa3a4e47b6f8bf4cbf70efb8",
+      "executable": false
+    },
+    "src/core/features/api/deal-fields.ts": {
+      "sha256": "c65d4cffb06a44ecc81e0fa3127437bf90403f89e5754561dd90b8e2be2ad3aa",
       "executable": false
     },
     "src/core/features/api/privacy.ts": {
@@ -7330,6 +7334,10 @@
       "sha256": "57372dc24d0c8f72f45300529ff22b4b8eb2a1f9e081a650622829d4902b6de5",
       "executable": false
     },
+    "src/core/features/operator/ui/settings/api-credentials.tsx": {
+      "sha256": "41fc7ef361b47d1676441a44cda5d0d30c8ca2bd634213ecebc0fce920e59e64",
+      "executable": false
+    },
     "src/core/features/operator/ui/settings/area.tsx": {
       "sha256": "e486b6df8caa165a3c1249462200b2568159dfb22f072626b29f640c5bb03eaa",
       "executable": false
@@ -7363,7 +7371,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/settings/settings.css": {
-      "sha256": "f0af8f960b7ce969fe9a681d57a660dcfd29f9cec0358a2ed75f11761b8b859f",
+      "sha256": "5b3b86f6027049791fe5d937ddd57f1365441caf13de3214bbf727de0107309a",
       "executable": false
     },
     "src/core/features/operator/ui/settings/team.tsx": {
@@ -10839,7 +10847,7 @@
       "executable": false
     },
     "tests/e2e/worker-smoke.spec.mjs": {
-      "sha256": "c7d459a95d2ca4c5dfb4611e5a4d7e8605f7060b936c12ae85ea1037fb2ecf7a",
+      "sha256": "123e5a5ee7f643b9f93d916c965ad128c75ecd31ac1c2fbd5f19b35e64015613",
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {
@@ -11707,7 +11715,7 @@
       "executable": false
     },
     "tests/support/integrations-api-guide.mjs": {
-      "sha256": "432ec9d83ca03da153bd2de86f2c95b320dc1cdfbcd4bb2c1f63b8539184a053",
+      "sha256": "96c98d913b2f42f249de7c63475872717303cbf170fbabc12d90f0a76744b0ef",
       "executable": false
     },
     "tests/support/isolated-database.ts": {

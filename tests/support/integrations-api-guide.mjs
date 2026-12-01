@@ -2,7 +2,7 @@ import {expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
 import {authenticateOperator} from '../e2e/operator-session.mjs';
 
-/** Follow the same-origin guide and execute its actual rendered console examples, without returning or logging secrets. */
+/** Prove the native Settings lifecycle and the standalone API it configures. */
 export async function proveIntegrationsApiGuide(page,info){
  await authenticateOperator(page.context(),{owner:true});
  await page.setViewportSize({width:1440,height:900});
@@ -27,53 +27,110 @@ export async function proveIntegrationsApiGuide(page,info){
  const calls=await page.request.get('/api/v1/calls/settings');
  const configured=calls.ok()?(await calls.json()).configured:null;
  await expect(page.locator('[data-product="twilio"]').locator('xpath=ancestor::section[1]')).toHaveAttribute('aria-labelledby',configured===null?'integrations-status-unavailable':configured?'integrations-connected':'integrations-not-connected');
- await expect(page.getByRole('region',{name:'API access',exact:true})).toBeVisible();
+ const access=page.getByRole('region',{name:'API access',exact:true});
+ const name='Reporting lifecycle';
+ const nativePath='/api/v1/settings/api-credentials';
+ const {records}=await (await page.request.get('/api/v1/records/opportunity')).json();
+ const deal=records.find(record=>record.title==='Ordering proof X');
+ const outside=records.find(record=>record.title==='Ordering proof Y');
+ expect(Boolean(deal&&outside),'The workspace has two distinct deals for the scope check').toBe(true);
+ // The secure session cookie remains for native actions. Bearer requests explicitly omit it.
+ await page.context().setExtraHTTPHeaders({});
+ await access.getByRole('button',{name:'New API credential',exact:true}).click();
+ const form=access.getByRole('form',{name:'Issue API credential'});
+ await form.getByLabel('Credential name').fill(name);
+ await form.getByLabel('Principal').selectOption({label:'API guide owner (synthetic-orbit-api-owner@example.test)'});
+ await access.getByRole('searchbox',{name:'Find deals'}).fill(deal.title);
+ await access.getByRole('button',{name:'Search deals',exact:true}).click();
+ await expect(form.getByRole('checkbox',{name:outside.title,exact:true})).toHaveCount(0);
+ await form.getByRole('checkbox',{name:deal.title,exact:true}).check();
+ await form.getByRole('checkbox',{name:'Deal title',exact:true}).check();
+ await form.getByLabel('Expires in (days)').fill('7');
+ const issued=page.waitForResponse(response=>new URL(response.url()).pathname===nativePath&&response.request().method()==='POST');
+ await form.getByRole('button',{name:'Issue credential',exact:true}).click();
+ const issueResponse=await issued;
+ expect(issueResponse.status()).toBe(201);
+ expect(issueResponse.headers()['cache-control']).toContain('no-store');
+
+ function secretVisible(){
+  return access.getByRole('region',{name:'Secret for '+name}).getByLabel('API credential secret',{exact:true});
+ }
+ const captureSecret=async slot=>{
+  await expect(secretVisible()).toBeVisible();
+  // Keep secret values in the page, out of assertions, traces and retained artifacts.
+  expect(await secretVisible().evaluate((input,key)=>{
+   window[key]=input.value;
+   return input.value.length>0;
+  },slot)).toBe(true);
+ };
+ const bearerRead=(slot,id,fields='')=>page.evaluate(async({slot,id,fields})=>{
+  const path='/api/rest/v1/deals'+(id?'/'+encodeURIComponent(id):'');
+  const response=await fetch(path+fields,{credentials:'omit',headers:{Authorization:'Bearer '+window[slot]}});
+  return {status:response.status,data:response.ok?await response.json():null};
+ },{slot,id,fields});
+
+ await captureSecret('originalCredentialSecret');
+ await access.getByRole('button',{name:'Done',exact:true}).click();
+ await expect(secretVisible()).toHaveCount(0);
+ const row=access.getByRole('list',{name:'API credentials',exact:true}).getByRole('listitem').filter({has:page.getByText(name,{exact:true})});
+ await expect(row).toContainText('Principal: API guide owner');
+ expect(await bearerRead('originalCredentialSecret',deal.id)).toEqual({status:200,data:{deal:{id:deal.id,title:deal.title}}});
+ expect((await bearerRead('originalCredentialSecret',deal.id,'?fields=value_cents')).status).toBe(403);
+ expect((await bearerRead('originalCredentialSecret',outside.id)).status).toBe(403);
+ const list=await bearerRead('originalCredentialSecret',null);
+ expect(list.status).toBe(200);
+ expect(list.data.deals).toEqual([{id:deal.id,title:deal.title}]);
+ await row.getByText('Scope',{exact:true}).click();
+ await expect(row.getByText('Fields: Deal title')).toBeVisible();
+ await expect(row.getByRole('link',{name:deal.title})).toHaveAttribute('href','/app/opportunities/'+deal.id);
+
+ await row.getByRole('button',{name:'Rotate '+name,exact:true}).click();
+ await row.getByRole('button',{name:'Confirm rotation',exact:true}).click();
+ await captureSecret('replacementCredentialSecret');
+ expect((await bearerRead('originalCredentialSecret',deal.id)).status).toBe(401);
+ expect(await bearerRead('replacementCredentialSecret',deal.id)).toEqual({status:200,data:{deal:{id:deal.id,title:deal.title}}});
+ await access.getByRole('button',{name:'Done',exact:true}).click();
+ await expect(secretVisible()).toHaveCount(0);
+
+ // Wait for the updated revision before beginning the next review.
+ const metadata=await page.evaluate(async name=>{
+  const response=await fetch('/api/v1/settings/api-credentials');
+  const text=await response.text();
+  const credential=JSON.parse(text).credentials.find(row=>row.name===name);
+  return {revision:credential.revision,days:Math.round((Date.parse(credential.expiresAt)-Date.parse(credential.createdAt))/86400000),
+   withoutSecrets:!text.includes(window.originalCredentialSecret)&&!text.includes(window.replacementCredentialSecret)};
+ },name);
+ expect(metadata).toEqual({revision:2,days:7,withoutSecrets:true});
+ await row.getByRole('button',{name:'Revoke '+name,exact:true}).click();
+ await row.getByRole('button',{name:'Confirm revocation',exact:true}).click();
+ await expect(row).toContainText('Revoked');
+ expect((await bearerRead('replacementCredentialSecret',deal.id)).status).toBe(401);
+
+ await page.reload();
+ await expect(row).toContainText('Revoked');
+ await expect(secretVisible()).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:info.outputPath('integrations-1440.png'),fullPage:true});
- await page.getByRole('link',{name:'Create and use a read credential'}).click();
+ await access.getByRole('link',{name:'Create and use a read credential'}).click();
  await expect(page).toHaveURL(/\/docs\/api-credentials$/);
- await expect(page.getByRole('heading',{level:1})).toBeVisible();
- const examples=await page.locator('.docs-prose pre code.language-js').allTextContents();
- expect(examples).toHaveLength(4);
- // Native navigation now uses the session cookie jar; it must not be injected into bearer-only requests.
- await page.context().setExtraHTTPHeaders({});
- const bearerHeaders=[];
- const observed=request=>{if(new URL(request.url()).pathname.startsWith('/api/rest/v1/deals/'))bearerHeaders.push(request.allHeaders().then(headers=>({hasCookie:Boolean(headers.cookie)})));};
- page.on('request',observed);
- const session=await page.context().newCDPSession(page);
- const execute=async expression=>{
-  const result=await session.send('Runtime.evaluate',{expression,awaitPromise:true,replMode:true});
-  expect(Boolean(result.exceptionDetails),'The guide example executes successfully').toBe(false);
- };
- try{
-  // Save only URL paths/status codes. The secret stays within the browser's console scope.
-  await page.evaluate(()=>{
-   window.guideReceipts=[];const original=window.fetch;
-   window.fetch=async(...args)=>{const response=await original(...args);window.guideReceipts.push({path:new URL(response.url).pathname,method:args[1]?.method??'GET',status:response.status});return response;};
-  });
-  await execute(examples[0]);
-  await execute("globalThis.prompt = message => message.includes('operator') ? settings.operators.find(operator => operator.status === 'active' && operator.collaborator === 0).id : deals.records[0].id");
-  await execute(examples[1]);
-  await execute(examples[2]);
-  await execute(examples[3]);
-  // Reuse the guide's bearer-only request after revocation. No native cookie accompanies either read.
-  await execute("var revokedRead = await fetch('/api/rest/v1/deals/' + encodeURIComponent(dealId) + '?fields=title,expected_close_at,owner_id,products', {credentials:'omit',headers:{Authorization:'Bearer ' + issued.secret}})");
-  const receipts=await page.evaluate(()=>window.guideReceipts);
-  expect(await Promise.all(bearerHeaders)).toEqual([{hasCookie:false},{hasCookie:false}]);
-  expect(receipts.filter(row=>row.path==='/api/v1/settings/api-credentials'&&row.method==='POST').map(row=>row.status)).toEqual([201]);
-  expect(receipts.filter(row=>row.path.startsWith('/api/rest/v1/deals/')).map(row=>row.status)).toEqual([200,401]);
-  expect(receipts.filter(row=>row.path.endsWith('/revoke')).map(row=>row.status)).toEqual([200]);
-  // Metadata never re-discloses the one-time secret.
-  await execute("var metadata = await orbitJson('/api/v1/settings/api-credentials'); if (JSON.stringify(metadata).includes(issued.secret)) throw Error('Secret re-disclosed')");
-  const receipt=info.outputPath('api-guide-receipt.json');
-  await writeFile(receipt,JSON.stringify({receipts,secretReturnedToTest:false,bearerRequestsCarryNativeCookie:false},null,2)+'\n');
-  await info.attach('api-guide-receipt.json',{contentType:'application/json',path:receipt});
- }finally{page.off('request',observed);await session.detach();}
+ await expect(page.getByRole('heading',{name:'Read deals with an API credential',exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('api-guide-1440.png'),fullPage:true});
- // Candidate visual proof only; functional assertions run once, at desktop width.
  await page.setViewportSize({width:390,height:844});
  await page.screenshot({path:info.outputPath('api-guide-390.png'),fullPage:true});
  await page.goto('/app/settings/integrations',{waitUntil:'networkidle'});
- await page.locator('[data-product="slack"]').waitFor();
+ await row.waitFor();
+ await access.getByRole('button',{name:'New API credential',exact:true}).click();
+ await expect(form).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:info.outputPath('integrations-390.png'),fullPage:true});
+
+ await page.context().clearCookies();
+ await authenticateOperator(page.context(),{colleague:true});
+ await page.reload();
+ await expect(access.getByText('The installation owner manages API credentials.')).toBeVisible();
+ await expect(access.getByRole('button',{name:'New API credential',exact:true})).toHaveCount(0);
+ expect((await page.request.get(nativePath)).status()).toBe(403);
+ const receipt=info.outputPath('api-guide-receipt.json');
+ await writeFile(receipt,JSON.stringify({scopedRead:200,fieldAndRecordRefusal:403,oldAfterRotation:401,replacementAfterRevoke:401,ownerOnly:403},null,2)+'\n');
+ await info.attach('api-guide-receipt.json',{contentType:'application/json',path:receipt});
 }
