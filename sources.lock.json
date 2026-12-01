@@ -7279,7 +7279,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/records-page.tsx": {
-      "sha256": "ef306ba1b0a944a25f94489a85a1754b520702fa68410204d9f865785ea61ef1",
+      "sha256": "5a77767e446cc75616950f9f2bb035ee5f69164f0cbe90bb5613483200ba13ff",
       "executable": false
     },
     "src/core/features/operator/ui/records-query.ts": {
@@ -7315,7 +7315,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/saved-record-views.tsx": {
-      "sha256": "187888f868b7e7590df8df5e67296e1e5b9cf88cc20a1baac2a69e8a0334e95b",
+      "sha256": "658deb1da479636660073421c8a3a9e1806d74e3405b86778cd8bf318f2d6d4d",
       "executable": false
     },
     "src/core/features/operator/ui/sender-status.tsx": {
@@ -10687,7 +10687,7 @@
       "executable": false
     },
     "tests/delegation-browser/record-owner-views-journey.ts": {
-      "sha256": "a71736e7ad4602fd8c123f07ed331ab84421d0445502dfd6d97da47d0e31f591",
+      "sha256": "c6883bbbaa67fa21ef00e050dd77289a209892c2dc6b6526d90483facd8d543d",
       "executable": false
     },
     "tests/delegation-browser/records-layout-journey.mjs": {
@@ -11887,7 +11887,7 @@
       "executable": false
     },
     "tests/support/saved-views-proof.ts": {
-      "sha256": "7b47e6092caf5c70a3e59963f0a7c0902f0190a7aefac83e2c4b01450d6b22ac",
+      "sha256": "05f82aacaac84b6707a8dc82c334ced7ecd8425cea2ef139cb546d065e3b4816",
       "executable": false
     },
     "tests/support/sdk-worker-fixture.ts": {

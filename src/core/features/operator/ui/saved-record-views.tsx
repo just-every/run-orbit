@@ -5,7 +5,7 @@ import {searchFilters,type RecordsSearch} from './records-query';
 type Column={key:string;label:string;archived:boolean};
 type View={id:string;authorId:string;revision:number;kind:RecordKind;name:string;visibility:'private'|'workspace';q:string;filters:Record<string,string>;columns:string[];sort:{column:string;direction:'asc'|'desc'};groupBy?:'owner'};
 /** Save list definitions, never a snapshot of the customer rows. */
-export function SavedRecordViews({kind,search,query,filters,groupBy,onSearch,onColumns,onOpen}:{kind:RecordKind;search:RecordsSearch;query:string;filters:Record<string,string>;groupBy?:'owner';onSearch:(next:Partial<RecordsSearch>)=>void;onColumns:(columns:Column[])=>void;onOpen:()=>void}){
+export function SavedRecordViews({kind,search,query,filters,groupBy,onSearch,onColumns,onOpen}:{kind:RecordKind;search:RecordsSearch;query:string;filters:Record<string,string>;groupBy?:'owner';onSearch:(next:Partial<RecordsSearch>)=>void;onColumns:(columns:Column[])=>void;onOpen:(next?:Partial<RecordsSearch>)=>void}){
  const [reopen,setReopen]=useState(0),[chosen,setChosen]=useState(search.saved??'');
  useEffect(()=>setChosen(search.saved??''),[search.saved,kind]);
  const [views,setViews]=useState<View[]>([]),[columns,setColumns]=useState<Column[]>([]),[current,setCurrent]=useState<View>(),[name,setName]=useState(''),[visibility,setVisibility]=useState<'private'|'workspace'>('private'),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
@@ -26,8 +26,7 @@ export function SavedRecordViews({kind,search,query,filters,groupBy,onSearch,onC
    if(view.kind!==kind)throw new Error('This saved view is for another record type.');
    setViews(catalog.views);setColumns(catalog.columns);onColumns(catalog.columns);
    setCurrent(view);setName(view.name);setVisibility(view.visibility);
-   onSearch({q:view.q||undefined,...searchFilters(view.filters,kind!=='opportunity'),columns:view.columns.join(','),sort:view.sort.column,direction:view.sort.direction,groupBy:view.groupBy});
-   onOpen();
+   onOpen({q:view.q||undefined,...searchFilters(view.filters,kind!=='opportunity'),columns:view.columns.join(','),sort:view.sort.column,direction:view.sort.direction,groupBy:view.groupBy});
   }).catch(e=>{if(active){setError(e.message);onOpen();}});
   return()=>{active=false;};
  },[search.saved,kind,reopen]);

@@ -65,12 +65,34 @@ export async function recordOwnerViewsJourney([first,second]:[Seller,Seller],ori
    await page.reload();
    await groupedRecords();
 
+   // Reopening the current view discards typing whose debounce has not reached the URL.
+   await views.locator('summary').click();
+   const reopen=views.getByRole('button',{name:'Reopen saved view',exact:true});
+   await expect(reopen).toBeEnabled();
+   const clockStart=new Date();
+   await page.clock.install({time:clockStart});
+   await page.clock.pauseAt(new Date(clockStart.getTime()+1000));
+   try{
+    await search.press('Control+a');
+    await search.press('W');
+    await expect(search).toHaveValue('W');
+    expect(new URL(page.url()).searchParams.get('q')).toBe(query);
+    await reopen.evaluate(button=>button.click());
+    await expect(search).toHaveValue(query);
+    await page.clock.runFor(500);
+    expect(new URL(page.url()).searchParams.get('q')).toBe(query);
+    await groupedRecords();
+   }finally{await page.clock.resume();}
+
    const definition={kind,name:`My Orchard ${plural}`,visibility:'workspace',q:query,filters:{owner_id:'my'},columns:['name'],sort:{column:'name',direction:'asc'},groupBy:'owner'};
    const shared=await post('views',definition,201);
-   for(const [seller,id] of [[first,east.id],[second,west.id]] as const){
+   for(const [seller,sellerPage,id,name] of [[first,pages[0],east.id,names[0]],[second,pages[1],west.id,names[1]]] as const){
     const read=await seller.context.request.get(`/api/v1/records/views/${shared.view.id}`);
     expect(read.status()).toBe(200);
     expect((await read.json()).records.map((record:{id:string})=>record.id)).toEqual([id]);
+    await sellerPage.goto(`${path}?saved=${shared.view.id}`);
+    await expect(sellerPage.getByRole('region',{name:seller.name,exact:true}).locator('.records-list').getByRole('heading')).toHaveText([name]);
+    await expect(rows(sellerPage)).toHaveText([name]);
    }
    const legacy=await post('views',{...definition,name:`Legacy ${plural}`,filters:{},groupBy:undefined},201);
    await page.goto(`${path}?saved=${legacy.view.id}`);
