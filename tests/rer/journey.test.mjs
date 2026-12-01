@@ -10,6 +10,7 @@ import { freePort, freshCheckout, listening } from './checkout.mjs';
 import {privateFiles,assertPrivateRoutes,setupWithProbes} from './private-routes.mjs';
 import {devKey,localOwnerSignIn,openLink} from './sign-in.mjs';
 import {assertArchiveCarries,assertRestored,assertRestoredDealFiles,captureMail,readEvidence,saveDealFiles,seedSlack} from './archive-evidence.mjs';
+import {assertRestoredQuote,createQuoteArchiveFixture} from '../support/deal-quote-archive.mjs';
 
 // The README's "Run it on your computer" journey through the public rer
 // commands in a fresh checkout: setup, one-click sign-in, /setup, reset and
@@ -24,6 +25,13 @@ const hostRequest = (port, path, host) => new Promise((done, fail) => get({ host
   let body = ''; response.on('data', (chunk) => { body += chunk; }); response.on('end', () => done({ status: response.statusCode, body }));
 }).on('error', fail));
 const contentHash = (output) => JSON.parse(output.trim().split('\n').find((line) => line.includes('"event":"result"'))).contentHash;
+
+const authenticatedRequest = (page, origin) => async (path, options = {}) => {
+  const response = await page.request.fetch(origin + path, {
+    method: options.method, headers: { ...options.headers, Origin: origin }, data: options.body,
+  });
+  return new Response(await response.body(), { status: response.status(), headers: response.headers() });
+};
 
 // The platform's signed Business settings, from a test issuer whose public key the checkout is told to trust.
 async function signedBusiness(origin) {
@@ -130,6 +138,7 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   assert.equal(await api('/api/v1/records/contact', { name: 'Ada Lovelace', email: 'ada@northwind.example' }), 201);
   await captureMail(operator, origin);
   const dealFiles = await saveDealFiles(operator.context().request, origin, saved.stages[0].id);
+  const savedQuote = await createQuoteArchiveFixture(authenticatedRequest(operator, origin));
   await exitOf(await checkout.stop('dev'), 143, 'dev stop');
   assert.equal((await dev.exited).code, 143);
   assert.equal(await listening(port), false, 'dev stop closes the port');
@@ -174,6 +183,7 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   const again = await openOwner(origin, await browser.newContext({ javaScriptEnabled: false }));
   assert.equal(new URL(again.page.url()).pathname, '/app', 'restored first-run completion opens the app');
   const searcher = (await openOwner(origin, await browser.newContext())).page;
+  await assertRestoredQuote(authenticatedRequest(searcher, origin), savedQuote);
   const found = await searcher.evaluate(async () => (await fetch('/api/v1/records/contact?q=Lovelace')).text());
   assert.match(found, /Ada Lovelace/, 'restored contacts are searchable');
   await assertRestoredDealFiles(searcher.context().request, dealFiles);

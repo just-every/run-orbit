@@ -12,4 +12,13 @@ The line installs `rer`, the Run Edit Run command, clones Orbit's `main` into a 
 
 If a later terminal says `rer: command not found`, run `~/.local/bin/rer cli path` and then the one line it prints; it puts `rer` on your PATH and changes no shell file itself. Until you do, type `~/.local/bin/rer` in place of `rer`. To start Orbit again later, run the same line from the same folder, or `cd run-orbit && rer dev`. `rer dev --stop` stops it.
 
+## Prepare a deal quote
+
+1. Open an opportunity with a company and a contactable recipient who belongs to that company. On the opportunity page, open **Quotes** and add products and their default USD prices to the **Company price book**. The book is available on that company’s other opportunities.
+2. Choose **Create quote**. Select a recipient and products, then set quantities, USD unit prices, discounts, and the expiry date. Choose how to treat US sales tax. Enter a rate to charge tax on the discounted subtotal, or explain why tax is exempt or uncollected.
+3. Choose **Save version for review**. Check the recipient, lines, tax disclosure and total, then approve that version for PDF export. Orbit saves the PDF for you to download.
+4. Use **Edit as new version** for changes. The new version needs approval, and earlier approved PDFs are available under **Previous versions**. If the saved recipient changes or the quote expires before approval, save and review a fresh version.
+
+An approved PDF keeps the reviewed text and recipient after a record merge. Orbit stops a company merge when both price books contain a product with the same name, or both companies have quote history for the same opportunity. Both sets of records stay available.
+
 Next: the [Overview](overview.md) explains NOW, scores and approvals, [Run it locally](../RUN-LOCALLY.md) lists every command, and [Operations](../OPERATIONS.md) covers deploying Orbit to your own Cloudflare account.

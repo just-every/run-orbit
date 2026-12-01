@@ -8,10 +8,10 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 41 | 117 | 20 | 178 |
+| Core | 41 | 118 | 19 | 178 |
 | Agent surface | 0 | 18 | 8 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 41 | 135 | 28 | 204 |
+| Full target | 41 | 136 | 27 | 204 |
 
 Judged from the code and tests at commit `6f772da4e344a4ed1402048626f69401756d1718` (1 November 2026). AI-001, CAPTURE-007, FORECAST-001, PUBLIC-003, RECORD-002 and SIGNAL-009 were restored to done, and the DATA-001, INTEGRATE-005, INTEGRATE-010 and OPP-009 rows rechecked, from the code and tests at commit `c5fef74276b106cc2660384644a851ed9100d831` (2 November 2026) by ct judge ct-judge-orbit-restore-20261102-0815 against push Verify 41398288087. CAPTURE-001, DATA-003, INTEGRATE-005, INTEGRATE-010, OPP-009, OUT-004, RECORD-011, SIGNAL-001 and SIGNAL-002 were restored to done, and the DATA-001, OPP-004 and OUT-012 rows rechecked, from the code and tests at commit `9ae202f6a3ac267dd595ae6de2415647e29cc990` (2 November 2026) by ct judge ct-judge-orbit-assert-20261102-1840 against push Verify 41491239750. BRIEF-003 and BRIEF-004 were proved through native HTTP journeys and the emitted browser journey from code and tests at commit `a4ada5e8ee73af1dd57154b1e11b03cc5ed5816e` (4 November 2026); the only subsequent changes are these status records and their generated counts and source lock. ACTION-004 was proved through native draft, sign-out and email-link routes and the emitted draft editor from code and tests at commit `df220b90772d27a546f0d58d739c90b1d550179d` (5 November 2026); subsequent changes for that proof are its status record, generated counts and source lock. Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -2010,7 +2010,7 @@ Core · target · **done** · Cites BASE-ROLE-001, BASE-AUDIT-001
 
 #### QUOTE-001 — Products, quotes and signatures
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-DATA-001 · Register R-11
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Register R-11
 
 **Requirement.** Reps maintain products and price books and create versioned deal quotes with quantities, USD unit prices, discounts, explicit US sales-tax treatment, expiration and approval thresholds. Review the exact proposal and recipient before sharing; the customer receives a hosted quote page and a PDF of exactly the approved version, with an optional Stripe or Nectar payment link when the quote says so; DocuSign handles signature envelopes and a signed or declined outcome returns to the deal without silently marking an unsigned quote won. Approved versions, signers, provider IDs and signed-document links remain attributable and portable. Stripe/Nectar and QuickBooks Online/Xero receive only a reviewed billing/accounting handoff, preventing duplicate customers or invoices. Quote versions, dates and prices become AGENT-002 risk evidence, so a quote that contradicts a recorded commitment or call is a cited conflict. It carries the signed-quote step of BOUNDARY-001's US buyer walk: the walk's USD deal is quoted with explicit US sales-tax treatment, DocuSign holds the signature envelope, and an unconfigured DocuSign or payment provider appears as unresolved setup; no quote shows as signed without DocuSign's returned outcome. QUOTE-001 inherits FORECAST-001’s product/quote-line linkage and the comparison of those lines’ one-time and recurring USD schedules; current deals already keep their schedules under FORECAST-001. QUOTE-001 inherits INTEGRATE-005’s signed-quote Slack notice, using its fixed allowed fields and authenticated Orbit link. QUOTE-001 inherits INTEGRATE-005’s signed-quote Slack notice, using its fixed allowed fields and authenticated Orbit link. Whichever of BOUNDARY-001's named clauses ships last also walks a US buyer from a USD deal through booking, support context, signed quote, billing/accounting and post-sale Buoy handoff, inspecting the correct product links, ownership boundaries and unresolved provider setup without a substituted mock or a reduced CRM scope.
 
@@ -2019,8 +2019,8 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-DATA-001 · Register 
 2. As AGENT-002 evidence, contradict a quote date with a logged call and inspect the cited conflict.
 3. As the signed-quote step of BOUNDARY-001's walk, quote and sign the walk's USD deal after its support context and inspect the DocuSign link, the signature boundary and an unconfigured provider shown as unresolved setup without a substituted mock.
 
-**Evidence.** None.
-**Gap.** No implementation found. No implementation of this complete target flow was found.
+**Evidence.** `src/core/features/quotes/`; `migrations/core/0098_versioned_quotes.sql`; `tests/e2e/records.spec.mjs` and `tests/e2e/deal-quotes.mjs` — exact approval, company reassignment, merges and erasure; `tests/rer/journey.test.mjs` and `newtests/t096/archive-cli-native.test.ts` — populated local and native archive round trips
+**Gap.** Opportunity detail has a local company price book and versioned USD quotes with quantities, unit prices, discounts, explicit US sales-tax treatment and expiry. A full operator reviews a saved version for a contactable deal recipient from that company before exporting the PDF. A new version requires its own approval and earlier approved PDFs retain their exact bytes. The PDF font limits supported text; approval refuses text that would render with missing characters. Remaining acceptance includes manager thresholds, hosted customer pages, DocuSign outcomes, payment and accounting handoffs, linked forecast and risk evidence, Slack signed-quote notices and the full BOUNDARY-001 buyer walk.
 
 ### Category integrations and enrichment
 

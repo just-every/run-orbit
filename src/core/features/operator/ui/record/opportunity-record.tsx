@@ -1,3 +1,4 @@
+import {QuotesPanel} from './quotes-panel';
 import {ObligationPanel} from './obligation-panel';
 import {useAppAccess} from '../../../access/app-access';
 import {ReadOnlyRecord} from './read-only-record';
@@ -85,7 +86,7 @@ function EditableOpportunityRecordPage({id,initialQueueAction}:{id:string;initia
    waiting={<WorkflowRecordApprovals kind="opportunity" id={id} workspace={workspace} onChanged={reload}/>}
    next={next}
    activity={<DealActivity opportunity={opportunity} drafts={drafts} messages={messages} handoffs={handoffs} reload={reload} onFilesChanged={refreshFiles} onFilesDeleted={filesDeleted}/>}
-   folds={<><DealFiles key={id} dealId={id} revision={filesRevision} onUploaded={refreshFiles} onDeleted={filesDeleted} cleanupQueued={cleanupQueuedFor===id}/><ObligationPanel opportunityId={id} presentation={workspace}/><FollowUpResults outcomes={messages?.outcomes} presentation={workspace}/><RecordedDetails opportunity={opportunity} presentation={workspace} reload={reload}/></>}
+   folds={<><QuotesPanel key={id} opportunityId={id}/><DealFiles key={id} dealId={id} revision={filesRevision} onUploaded={refreshFiles} onDeleted={filesDeleted} cleanupQueued={cleanupQueuedFor===id}/><ObligationPanel opportunityId={id} presentation={workspace}/><FollowUpResults outcomes={messages?.outcomes} presentation={workspace}/><RecordedDetails opportunity={opportunity} presentation={workspace} reload={reload}/></>}
    details={<DetailsPanel>
     <DealValues id={id} record={record} settings={settings} scheduled={scheduled} definitions={definitions} context={context} onChanged={reload}/>
     <DealPeople dealId={id} form={context} titles={titles} closed={closed}/>

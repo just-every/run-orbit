@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { quoteTables } from '../support/deal-quote-archive.mjs';
 
 // Fixture for the README journey's archive: one captured .eml (through the Capture upload door) and Slack
 // definitions plus provenance, with the bot token and action capability rows that must never travel.
@@ -73,8 +74,8 @@ INSERT INTO slack_action_tokens(id,notice_id,action,event_key,channel_id,record_
 INSERT INTO slack_deletions(notice_id,team_id,app_id,channel_id,message_ts,state,error,created_at,updated_at) VALUES('synthetic-orbit-notice','TWORKSPACE','AORBIT','CINTERNAL','1800000000.000001','held','Restored deletion needs administrator confirmation','2026-11-02T09:04:00.000Z','2026-11-02T09:04:00.000Z');`);
 }
 
-const kept = ['capture_items', 'slack_installation', 'slack_channels', 'slack_mappings', 'slack_notices', 'slack_deletions'], authority = ['slack_credentials', 'slack_action_tokens'];
-/** The captured and Slack rows an archive carries, and how many authority rows the installation holds. */
+const kept = ['capture_items', 'slack_installation', 'slack_channels', 'slack_mappings', 'slack_notices', 'slack_deletions', ...quoteTables], authority = ['slack_credentials', 'slack_action_tokens'];
+/** Domain rows an archive carries, and how many authority rows the installation holds. */
 export async function readEvidence(root) {
   const results = await sql(root, [...kept.map((table) => `SELECT * FROM ${table} ORDER BY rowid`), `SELECT s.* FROM signals s JOIN capture_items c ON c.signal_id=s.id ORDER BY s.id`, ...authority.map((table) => `SELECT count(*) n FROM ${table}`)].join(';\n'));
   return { rows: Object.fromEntries([...kept, 'capture_signals'].map((name, index) => [name, results[index]])), authority: Object.fromEntries(authority.map((name, index) => [name, results[kept.length + 1 + index][0].n])) };
@@ -85,12 +86,13 @@ export function assertArchiveCarries(exported, archive, evidence) {
   const counts = Object.fromEntries(exported.tables.map((table) => [table.name, table.count]));
   for (const table of kept) assert.equal(counts[table], evidence.rows[table].length, `${table} is archived with its rows`);
   assert.ok(evidence.rows.capture_items.length > 0 && evidence.rows.slack_notices.length > 0 && evidence.rows.slack_deletions.length > 0, 'the archived installation holds captured evidence and Slack history');
+  assert.deepEqual(quoteTables.map(table => counts[table]), [1, 1, 2], 'the archive carries a price book, quote and two versions');
   for (const table of authority) assert.ok(!(table in counts), `${table} is not archived`);
   for (const secret of [credential, actionToken]) assert.ok(!archive.includes(secret), 'bot credential and action capability stay out of the archive file');
 }
 
 export function assertRestored(before, after) {
   assert.deepEqual(before.authority, { slack_credentials: 1, slack_action_tokens: 1 }, 'the archived installation held bot and action authority');
-  assert.deepEqual(after.rows, before.rows, 'captured evidence and Slack definitions, mappings, notices and deletion history are restored unchanged');
+  assert.deepEqual(after.rows, before.rows, 'capture, Slack and quote rows are restored field for field');
   assert.deepEqual(after.authority, { slack_credentials: 0, slack_action_tokens: 0 }, 'the restored installation holds no bot credential or action capability');
 }
