@@ -10515,7 +10515,7 @@
       "executable": false
     },
     "tests/core/capture-data.test.ts": {
-      "sha256": "5eba3eb68a59c13b5e5427ddc0fb8660f2a883c2cc17ad1c45e1781af4f3a67f",
+      "sha256": "b0dbae69948fa61cb621218b679a2ab68abb8e35e717d437c2111044db85b5e3",
       "executable": false
     },
     "tests/core/capture-erasure.test.ts": {
@@ -11643,7 +11643,7 @@
       "executable": false
     },
     "tests/support/current-sales-archive.ts": {
-      "sha256": "cfbfacce3e98bf7a6c7b3f18f7b3912447673e17930b9c4f641e0be2c61df144",
+      "sha256": "1fbfad01586cecd1de6002a0f1eda396d6abaf8a1c34e4e4e622c5c3ea286ac3",
       "executable": false
     },
     "tests/support/current-sales-data.ts": {
