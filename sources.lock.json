@@ -8231,7 +8231,7 @@
       "executable": false
     },
     "src/core/features/records/archive-export.ts": {
-      "sha256": "c186b40e167187b624a7462c7f7d05b3842423fd8260c7a6a17aac1c15e0615f",
+      "sha256": "38b62822dc109afe1f64e1c4b7e8d610f03aedd59b780fcc68b6ad4cccb4c205",
       "executable": false
     },
     "src/core/features/records/archive-fold-catalog.ts": {
@@ -8255,7 +8255,7 @@
       "executable": false
     },
     "src/core/features/records/archive-import-progress.ts": {
-      "sha256": "a2a980640378da602b9f47e7ce9db008f4739a077ec3a69ed10ed66bfc498f0a",
+      "sha256": "9bddbdb7783b63ec38464b794411e377dc3da937d50a28c950c9d9a1b0b0301e",
       "executable": false
     },
     "src/core/features/records/archive-import-recovery.ts": {

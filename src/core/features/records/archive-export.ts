@@ -48,7 +48,13 @@ export class ArchiveExportRepository{
   return {id,state:'preparing',completedTables:0,totalTables:catalog.length};
  }
  private async initializeSnapshot(job:Job){const manifest:TransferManifest=JSON.parse(job.manifest_json);manifest.rows=0;
-  for(const table of manifest.tables){table.rows=(await this.db.prepare(`SELECT COALESCE(MAX(rowid),0) AS n FROM ${snapshotName(job.id,table.name)}`).first<{n:number}>())!.n;manifest.rows+=table.rows;if(!Number.isSafeInteger(table.rows)||!Number.isSafeInteger(manifest.rows))throw new RecordError(413,'Archive row inventory exceeds safe integer bounds.');}
+  const counts=await this.db.batch<{n:number}>(manifest.tables.map(table=>
+   this.db.prepare(`SELECT COALESCE(MAX(rowid),0) AS n FROM ${snapshotName(job.id,table.name)}`)));
+  for(const [index,table] of manifest.tables.entries()){
+   table.rows=counts[index]!.results[0]!.n;
+   manifest.rows+=table.rows;
+   if(!Number.isSafeInteger(table.rows)||!Number.isSafeInteger(manifest.rows))throw new RecordError(413,'Archive row inventory exceeds safe integer bounds.');
+  }
   const update=this.db.prepare("UPDATE archive_jobs SET state='preparing',manifest_json=? WHERE id=? AND state='snapshotting'").bind(JSON.stringify(manifest),job.id),profile=storedExportProfile(manifest);
   if(profile)await this.db.batch([...await profile.writeFence(this.db,job.id,manifest),update]);else await update.run();
   await profile?.observe(this.db,job.id,'after-initialize');

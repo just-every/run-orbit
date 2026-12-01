@@ -28,16 +28,20 @@ async function save(db: D1Database, job: ImportJob, p: Progress, statements: D1P
     const rollback=enteringRollback&&context?.prepareRollback?await context.prepareRollback(job):undefined;
     await db.batch([...(rollback?.before??(context?await context.fence(job):[])),db.prepare('INSERT INTO archive_step_claims VALUES(?,?)').bind(job.id,job.progress_json),db.prepare("INSERT INTO runtime_controls VALUES('archive_applying',?)").bind(job.id),...(rollback?.statements??[]),...statements,db.prepare('UPDATE archive_jobs SET progress_json=? WHERE id=?').bind(JSON.stringify(p),job.id),db.prepare('DELETE FROM archive_step_claims WHERE job_id=?').bind(job.id),db.prepare("DELETE FROM runtime_controls WHERE name='archive_applying'"),...(context?await context.fence(job):[])]);
 }
-async function begin(db: D1Database, job: ImportJob, catalog: ArchiveTable[], layouts: Map<string, StageLayout>,context?:ImportContext) { const c = (table: string, column: string, alias?: string) => stageCell(layouts.get(table)!, column, alias); const manifest: ArchiveManifest = JSON.parse(job.manifest_json); const parts = (await db.prepare('SELECT count(*) AS n FROM archive_parts WHERE job_id=?').bind(job.id).first<{
-    n: number;
-}>())!.n; if (context)await verifyArchiveContentIdentity(db,job.id,manifest); if (parts !== manifest.parts)
-    throw new RecordError(409, 'The archive is incomplete. Upload every part before restoring.'); for (const table of manifest.tables) {
-    const count = (await db.prepare(`SELECT count(*) AS n FROM ${stageName(job.id, table.name)}`).first<{
-        n: number;
-    }>())!.n;
-    if (count !== table.rows)
-        throw new RecordError(409, `The archive is missing rows for ${table.name}.`);
-} await checkArchiveOperators(db,job.id,layouts.get('operators')!); if(await db.prepare(`SELECT 1 FROM ${stageName(job.id,'audit_entries')} a WHERE ${c('audit_entries','action','a')} IN('contact.suppressed','contact.suppression_cleared','capture.erased_item','capture.erased_mailbox') AND NOT EXISTS(SELECT 1 FROM ${stageName(job.id,'privacy_matching_contexts')} p WHERE ${c('privacy_matching_contexts','context_id','p')}=substr(${c('audit_entries','entity_id','a')},1,32)) LIMIT 1`).first())throw new RecordError(400,'Archive privacy matching context is missing.'); if (!await db.prepare(`SELECT 1 FROM ${stageName(job.id, 'operators')} WHERE ${c('operators','status')}='active' LIMIT 1`).first())
+async function begin(db: D1Database, job: ImportJob, catalog: ArchiveTable[], layouts: Map<string, StageLayout>,context?:ImportContext) {
+    const c = (table: string, column: string, alias?: string) => stageCell(layouts.get(table)!, column, alias);
+    const manifest: ArchiveManifest = JSON.parse(job.manifest_json);
+    const parts = await db.prepare('SELECT count(*) AS n FROM archive_parts WHERE job_id=?').bind(job.id).first<number>('n');
+    if (context) await verifyArchiveContentIdentity(db,job.id,manifest);
+    if (parts !== manifest.parts)
+        throw new RecordError(409, 'The archive is incomplete. Upload every part before restoring.');
+    const counts = await db.batch<{n: number}>(manifest.tables.map(table =>
+        db.prepare(`SELECT count(*) AS n FROM ${stageName(job.id, table.name)}`)));
+    for (const [index, table] of manifest.tables.entries()) {
+        if (counts[index]!.results[0]!.n !== table.rows)
+            throw new RecordError(409, `The archive is missing rows for ${table.name}.`);
+    }
+    await checkArchiveOperators(db,job.id,layouts.get('operators')!); if(await db.prepare(`SELECT 1 FROM ${stageName(job.id,'audit_entries')} a WHERE ${c('audit_entries','action','a')} IN('contact.suppressed','contact.suppression_cleared','capture.erased_item','capture.erased_mailbox') AND NOT EXISTS(SELECT 1 FROM ${stageName(job.id,'privacy_matching_contexts')} p WHERE ${c('privacy_matching_contexts','context_id','p')}=substr(${c('audit_entries','entity_id','a')},1,32)) LIMIT 1`).first())throw new RecordError(400,'Archive privacy matching context is missing.'); if (!await db.prepare(`SELECT 1 FROM ${stageName(job.id, 'operators')} WHERE ${c('operators','status')}='active' LIMIT 1`).first())
     throw new RecordError(400, 'An archive must retain an active operator for native access.'); for (const table of ['contacts', 'companies', 'opportunities', 'signals'])
     if (await db.prepare(`SELECT id FROM ${table} LIMIT 1`).first())
         throw new RecordError(409, 'Restore requires an empty customer database.'); if (await db.prepare("SELECT name FROM runtime_controls WHERE name IN ('archive_import','archive_export')").first())
