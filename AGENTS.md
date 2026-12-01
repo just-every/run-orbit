@@ -11,12 +11,14 @@ After editing `CONTRACT.md`, run `node src/base/contract-docs.mjs write`, then
 
 ## Run it locally
 
-Start the app this way in every checkout, in this order (Node 22.20.0 and pnpm 10.12.4 are pinned):
+Follow the README's [existing-checkout instructions](README.md#run-an-existing-checkout)
+to install `rer` and recover pinned tool downloads if needed. From the
+checkout root, run these commands in order (Node 22.20.0 and pnpm 10.12.4 are pinned):
 
 ```sh
 rer install
 rer setup --owner-email EMAIL
-rer dev
+rer dev --detach
 ```
 
 `setup` takes the real owner mailbox from `--owner-email` or its prompt, claims that owner with a private one-use setup token and exits with no app running. `dev` prints `RER_READY`, `RER_SIGNED_IN` and `RER_OPEN` once `/health` answers: open the `RER_OPEN` link on this computer and the app opens signed in as the owner, through a dev session that works only behind this checkout's key (`.rer/local/dev-key.env`). The product name reads Orbit Dev; `rer dev --as seller` starts as a persona and `rer dev --login` turns dev sign-in off. Sign-in itself is Base operator-auth over Orbit's own operators: mail is suppressed silently and local sign-in is one click. The first sign-in lands on first-run setup at `/setup`; finish it to reach the app. Stop `dev` with `rer dev --stop` (and `preview` with `rer preview --stop`) before build, verification or data transfer.

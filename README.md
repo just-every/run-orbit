@@ -74,6 +74,39 @@ Once `/health` answers, `dev` prints `RER_READY`, `RER_SIGNED_IN` and `RER_OPEN`
 
 No owner JSON file is needed: the owner email flag and first-run form supply the installation details.
 
+### Run an existing checkout
+
+Use this path when you already cloned Orbit or are working on a branch. Run the
+commands from the checkout root. Install `rer` as described above if it is
+missing, then add its bin directory to the current shell.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+rer install
+rer setup --owner-email owner@example.test
+rer dev --detach
+```
+
+Use your own mailbox for an installation you plan to keep. A reserved
+`.test` address works for an isolated local trial because local sign-in does
+not send mail. `setup` prepares the database and claims the owner before
+`dev` starts the persistent local server. Open the private `RER_OPEN` link
+from the same checkout. Keep the full link out of shared logs and transcripts.
+
+If `rer install` reports that it could not fetch a pinned runtime, a machine
+with working npm registry access and an existing Node/npm install can use both
+exact versions from npm. Run this in the checkout and keep the resulting
+`PATH` for setup, dev and verification in that shell.
+
+```sh
+orbit_tools="$HOME/.local/share/orbit-toolchain"
+npm install --prefix "$orbit_tools" --no-save --no-package-lock node@22.20.0 pnpm@10.12.4
+export PATH="$orbit_tools/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer install
+```
+
 Your first sign-in opens **first-run setup at `/setup`**: confirm the business name, time zone, currency and pipeline stages, then finish. Until you do, every app page returns you to `/setup`; afterwards `/setup` takes you into the app, and Settings holds later changes.
 
 
