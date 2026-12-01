@@ -1,3 +1,4 @@
+import {dealAttachmentsJourney} from './deal-attachments-journey.mjs';
 import {mailchimpLedgerEdge} from '../support/mailchimp-ledger-proof';
 import {typedFieldsJourney} from './typed-fields-journey.mjs';
 import {browserPrivateData} from '../support/browser-private-data';
@@ -61,6 +62,7 @@ test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and 
     await nativeLongRecordLayoutJourney(await context.newPage());
     await recordsSearchHydrationJourney(await context.newPage());
     await typedFieldsJourney(await context.newPage(),calendarData.contact);
+    await dealAttachmentsJourney(await context.newPage());
   } finally {
     await browser?.close();
     await runtime.teardown();

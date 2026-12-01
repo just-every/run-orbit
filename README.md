@@ -83,6 +83,10 @@ Open NOW and follow the checklist. Add a company and contact with **Add your fir
 
 Open the opportunity from NOW, choose **Write follow-up**, save the exact message and review **Approve and send**. Sending needs a configured customer mail sender; source setup and manual drafts work without one. **See an example** opens a separate read-only workspace and never adds sample customers to yours.
 
+### Manage deal and call files
+
+Open a deal's **Files** panel to upload files and see their versions. To attach a file to a logged call, choose **Attach file** on the call in **Activity**. Use **Delete file** to remove all versions of one attachment, or **Delete version** to remove just the selected version. Deleting a logged call also removes its attachments. **Activity** records the file name, operator and time.
+
 ### Capture mail and calendars
 
 Open **Capture** to import mail/calendar files or connect Gmail and Google Calendar, or Outlook mail and calendars. Each connection uses your own OAuth client and read-only permissions. Choose labels or folders and calendars before intake starts; calendar capture also has a fixed date window. Capture shows evidence and proposals for review, with the existing reply, bounce and stop-condition safeguards.
@@ -116,7 +120,7 @@ Orbit runs on your own Cloudflare account; the free Workers plan is enough to st
 
 1. **Cloudflare account ID.** Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) (create a free account if you have none). The address bar then reads `dash.cloudflare.com/` followed by a 32-character code: that code is your account ID. It is also shown as **Account ID** on [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
 2. **workers.dev subdomain.** Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) once. If Cloudflare asks you to choose your `workers.dev` subdomain, pick a name and confirm. Orbit's address becomes `https://sales-orbit-production.<that name>.workers.dev`. If a subdomain is already shown, there is nothing to do.
-3. **Cloudflare API token.** Open [My Profile → API Tokens](https://dash.cloudflare.com/profile/api-tokens) → **Create Token** → **Create Custom Token** → **Get started**. Name it `Orbit deploy`. Under **Permissions**, add exactly two rows: **Account · Workers Scripts · Edit** and **Account · D1 · Edit**. Under **Account Resources**, choose **Include · your account**. Choose **Continue to summary** → **Create Token**, then copy the token: Cloudflare shows it only once.
+3. **Cloudflare API token.** Open [My Profile → API Tokens](https://dash.cloudflare.com/profile/api-tokens) → **Create Token** → **Create Custom Token** → **Get started**. Name it `Orbit deploy`. Under **Permissions**, add **Account · Workers Scripts · Edit**, **Account · D1 · Edit** and **Account · Workers R2 Storage · Edit**. Under **Account Resources**, choose **Include · your account**. Choose **Continue to summary** → **Create Token**, then copy the token: Cloudflare shows it only once.
 4. **Your owner email.** The mailbox you sign in with. Hosted Orbit emails you a sign-in link there.
 5. **Sign-in mail.** Hosted Orbit sends sign-in links through SendGrid, so it needs a verified sender email (`MAIL_FROM`) and a SendGrid API key (`SENDGRID_API_KEY`). Run `rer dev`, open **Settings › Mail › Sender**, choose **Set up the sender** and follow steps 1 and 2 there: they show exactly where to verify a sender and create a key with Mail Send access.
 

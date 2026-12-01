@@ -14,6 +14,11 @@
       "binding": "DB"
     }
   ],
+  "r2": [
+    {
+      "binding": "DEAL_FILES"
+    }
+  ],
   "originVar": "AUTH_ORIGIN",
   "vars": {
     "AUTH_LOCAL": "false",

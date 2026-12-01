@@ -46,6 +46,7 @@ export interface PlatformBindings {
   SENDGRID_API_KEY?: string;
   ASSETS: Fetcher;
   DB: D1Database;
+  DEAL_FILES?: R2Bucket;
 }
 
 export function createAssetStore(bindings: PlatformBindings): AssetStore {

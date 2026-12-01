@@ -1,3 +1,4 @@
+import { dealAttachmentsProof } from '../support/deal-attachments';
 import {savedViewsProof} from '../support/saved-views-proof';
 import {typedFieldsProof} from '../support/typed-fields-proof';
 import { testState } from '../support/test-state';
@@ -7,12 +8,14 @@ import { getPlatformProxy } from 'wrangler';
 import { RecordsRepository } from '../../src/core/features/records/repository';
 import { TestDataRepository as DataRepository } from '../support/record-data';
 import { createId } from '../../src/core/shared/ids';
-const platform=await getPlatformProxy<{DB:D1Database}>({configPath:'wrangler.jsonc',envFiles:['tests/support/no-local-settings.env'],persist:{path:process.env.RECORDS_TEST_STATE??`${testState()}/v3`},remoteBindings:false});after(()=>platform.dispose());
+const platform=await getPlatformProxy<{DB:D1Database;DEAL_FILES:R2Bucket}>({configPath:'wrangler.jsonc',envFiles:['tests/support/no-local-settings.env'],persist:{path:process.env.RECORDS_TEST_STATE??`${testState()}/v3`},remoteBindings:false});after(()=>platform.dispose());
 const db=platform.env.DB,records=new RecordsRepository(db),data=new DataRepository(db);
 async function fixture(){const actor=createId(),stage=createId(),now=new Date().toISOString();await db.prepare("INSERT INTO operators(id,email,display_name,status,created_at,updated_at) VALUES(?,?,?,'active',?,?)").bind(actor,`${actor}@test.example`,'Records operator',now,now).run();await db.prepare('INSERT INTO pipeline_stages SELECT ?,?,COALESCE(MAX(position),0)+1,?,? FROM pipeline_stages').bind(stage,'Records stage',now,now).run();return {actor,stage};}
-test('RECORD-014 typed fields and saved filtered views retain current access, stable sort and archived meaning through export',async()=>{
+test('RECORD-014 typed fields and saved views retain archived meaning, and RECORD-018 RECORD-025 deal and call file versions enforce access and erase their bytes',async()=>{
  await typedFieldsProof();
  await savedViewsProof();
+ const {actor,stage}=await fixture();
+ await dealAttachmentsProof(db,platform.env.DEAL_FILES,actor,stage);
 });
 test('RECORD-013 DATA-002 customer history survives one deal deletion, then contact erasure removes mail and linked signals and recomputes the surviving deal',async()=>{
  const {actor,stage}=await fixture(),email=`${createId()}@history.test`;
