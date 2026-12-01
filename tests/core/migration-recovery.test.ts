@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {getPlatformProxy} from 'wrangler';
+import {sampleData} from '../fixtures/sample-data';
 import {createTestDependencies} from '../support/test-dependencies';
 
 // Exact original migration bytes from Sales dbcb9a40ac7df23e8810a229603b3cc81bd735d6.
@@ -22,7 +23,15 @@ test('BASE-OPS-002 previous schema sample and four outbound states survive migra
   wrangler(['migrations','apply','DB']);
   const platform=await getPlatformProxy<{DB:D1Database}>({configPath:config,persist:{path:join(state,'v3')},remoteBindings:false});
   try{
-   await createTestDependencies(platform.env.DB).sampleData.seed();
+   const db=platform.env.DB;
+   await createTestDependencies(db).sampleData.seed({...sampleData,drafts:[]});
+   // Populate the original draft shape before the multi-recipient migration exists.
+   const now=new Date().toISOString();
+   await db.batch(sampleData.drafts.map(draft=>db.prepare(`
+    INSERT INTO drafts(id,opportunity_id,recommendation_id,author_id,recipient_contact_id,recipient_email,
+     subject,body,revision,is_stale,stale_reason,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+   `).bind(draft.id,draft.opportunityId,draft.recommendationId,draft.authorId,draft.recipientContactId,
+    draft.recipientEmail,draft.subject,draft.body,draft.revision,Number(draft.isStale),draft.staleReason,now,now)));
    await platform.env.DB.prepare("UPDATE workspace_settings SET working_hours_json=json_object('start','08:00','end','18:00','weekdays',json('[1,2,3,4,5]'))").run();
    for(const [index,status]of ['queued','accepted','failed','delivery-unknown'].entries())await platform.env.DB.prepare("INSERT INTO outbound_messages(id,draft_id,revision,opportunity_id,operator_id,recipient_email,subject,body,state,provider_message_id,failure,settlement_id,created_at,updated_at) SELECT ?,id,?,opportunity_id,author_id,recipient_email,?,?,?,?,'Recorded prior failure',?,created_at,updated_at FROM drafts ORDER BY id LIMIT 1").bind(`migration-${index}`,index+1,`Old ${status} subject`,`Old approved ${status} body`,status,`provider-${index}`,`settlement-${index}`).run();
   }finally{await platform.dispose();}

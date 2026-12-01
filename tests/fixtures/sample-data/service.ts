@@ -12,6 +12,7 @@ import { toIsoString } from "../../../src/core/shared/time";
 
 import { SampleDataRepository } from "./repository";
 import { sampleData } from "./sample";
+import type { SampleData } from "./schema";
 
 export interface SampleSeedServices {
   audit: AuditService;
@@ -32,24 +33,24 @@ export class SampleDataService {
     private readonly clock: Clock
   ) {}
 
-  async seed(): Promise<{ version: string; applied: boolean }> {
-    if (await this.repository.hasRun(sampleData.version)) {
-      return { version: sampleData.version, applied: false };
+  async seed(data: SampleData = sampleData): Promise<{ version: string; applied: boolean }> {
+    if (await this.repository.hasRun(data.version)) {
+      return { version: data.version, applied: false };
     }
 
-    await this.services.workspace.ensureWorkspace(sampleData.workspace);
-    for (const stage of sampleData.pipelineStages) await this.services.workspace.ensurePipelineStage(stage);
-    for (const operator of sampleData.operators) await this.services.auth.ensureOperator(operator);
-    for (const company of sampleData.companies) await this.services.records.ensureCompany(company);
-    for (const contact of sampleData.contacts) await this.services.records.ensureContact(contact);
-    for (const opportunity of sampleData.opportunities) await this.services.records.ensureOpportunity(opportunity);
-    for (const association of sampleData.opportunityContacts) {
+    await this.services.workspace.ensureWorkspace(data.workspace);
+    for (const stage of data.pipelineStages) await this.services.workspace.ensurePipelineStage(stage);
+    for (const operator of data.operators) await this.services.auth.ensureOperator(operator);
+    for (const company of data.companies) await this.services.records.ensureCompany(company);
+    for (const contact of data.contacts) await this.services.records.ensureContact(contact);
+    for (const opportunity of data.opportunities) await this.services.records.ensureOpportunity(opportunity);
+    for (const association of data.opportunityContacts) {
       await this.services.records.ensureOpportunityContact(association);
     }
-    for (const source of sampleData.signalSources) await this.services.signals.ensureSource(source);
-    for (const signal of sampleData.signals) await this.services.signals.recordSignal(signal);
-    for (const link of sampleData.signalLinks) await this.services.signals.ensureLink(link);
-    for (const evaluation of sampleData.evaluations) {
+    for (const source of data.signalSources) await this.services.signals.ensureSource(source);
+    for (const signal of data.signals) await this.services.signals.recordSignal(signal);
+    for (const link of data.signalLinks) await this.services.signals.ensureLink(link);
+    for (const evaluation of data.evaluations) {
       await this.services.opportunities.recordCurrentEvaluation({
         ...evaluation,
         now: evaluation.evaluatedAt
@@ -62,13 +63,13 @@ export class SampleDataService {
         });
       }
     }
-    for (const recommendation of sampleData.recommendations) {
+    for (const recommendation of data.recommendations) {
       await this.services.recommendations.ensureRecommendation(recommendation);
       for (const signalId of recommendation.evidenceSignalIds) {
         await this.services.recommendations.ensureEvidence({ recommendationId: recommendation.id, signalId });
       }
     }
-    for (const entry of sampleData.timelineEntries) {
+    for (const entry of data.timelineEntries) {
       await this.services.timeline.ensureEntry({
         ...entry,
         payloadJson: JSON.stringify(entry.payload)
@@ -77,12 +78,12 @@ export class SampleDataService {
         await this.services.timeline.ensureRecord({ timelineEntryId: entry.id, ...record });
       }
     }
-    for (const draft of sampleData.drafts) await this.services.drafts.ensureDraft(draft);
-    for (const audit of sampleData.auditEntries) {
+    for (const draft of data.drafts) await this.services.drafts.ensureDraft(draft);
+    for (const audit of data.auditEntries) {
       await this.services.audit.ensureEntry({ ...audit, detailsJson: JSON.stringify(audit.details) });
     }
 
-    await this.repository.markRun(sampleData.version, toIsoString(this.clock.now()));
-    return { version: sampleData.version, applied: true };
+    await this.repository.markRun(data.version, toIsoString(this.clock.now()));
+    return { version: data.version, applied: true };
   }
 }

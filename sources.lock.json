@@ -3887,7 +3887,7 @@
       "executable": false
     },
     "patches/wrangler-4.129.1.patch": {
-      "sha256": "8ba3c59eb5ff6ac2d08e4df36aea6eb859137c7c5b103eefc3aee9f2953d9206",
+      "sha256": "bcbc663cf4eb5e8eb3c62558e8a0d6d663e1d5f7ec3c23afaba84f110bf1244f",
       "executable": false
     },
     "playwright.config.mjs": {
@@ -3895,7 +3895,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "e8e14cdc2853ea2ccdf54648f8b701398dd4406c49b78b9b583e184b0b33f867",
+      "sha256": "2490267e17a5064d2423863f5ba92208010566b5e98031023bf1f58fd828bd36",
       "executable": false
     },
     "pnpm-workspace.yaml": {
@@ -4055,7 +4055,7 @@
       "executable": false
     },
     "scripts/browser-server.mjs": {
-      "sha256": "fe771108effc127ea03e0bb4b15964b354904740db58ec2c1863293a411a34e7",
+      "sha256": "a2e6d178b9bc009ecafe03b7c1d709f23a5ceab63ec09e182d24de6809b29e06",
       "executable": false
     },
     "scripts/build-delivery-artifact.mjs": {
@@ -10683,7 +10683,7 @@
       "executable": false
     },
     "tests/archive/server.mjs": {
-      "sha256": "dac5d58fa4112e552678ab4a422083393f78afe13600fcbb4174691c7202a98d",
+      "sha256": "fe5ca2b69c27a01da3843bdd6f5aa49642c1b4dafaa888b2c39d329064a4c621",
       "executable": false
     },
     "tests/archive/session.ts": {
@@ -10803,7 +10803,7 @@
       "executable": false
     },
     "tests/core/migration-recovery.test.ts": {
-      "sha256": "23043db9d2e648e8f49b84c6021673168c190eb441c500d5c7e4ca7b275626c4",
+      "sha256": "154a4b9d2cd2f442377a503372fd00122cd3d884cca59e89512f336d1b0ee101",
       "executable": false
     },
     "tests/core/onboarding-archive.test.ts": {
@@ -11479,7 +11479,7 @@
       "executable": false
     },
     "tests/fixtures/sample-data/service.ts": {
-      "sha256": "c3bf395cfe2c14dea42f05fe314343d218c77256512f31238c9cb351a3a86d8a",
+      "sha256": "e3c3d44507629b3d20a07bdc62ea4a0deb2dbfd6bb2ff16a31930248e13fcc79",
       "executable": false
     },
     "tests/launch-runtime/declared-signin.test.ts": {

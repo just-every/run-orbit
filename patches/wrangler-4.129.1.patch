@@ -183,7 +183,7 @@ diff --git a/wrangler-dist/cli.js b/wrangler-dist/cli.js
      miniflare.convertV4MiniflareOptions({
        modules: true,
        script: "",
-@@ -223420,11 +223486,12 @@ async function executeLocally({
+@@ -223420,11 +223486,14 @@ async function executeLocally({
        d1Databases: { DATABASE: id }
      })
    );
@@ -193,13 +193,15 @@ diff --git a/wrangler-dist/cli.js b/wrangler-dist/cli.js
 +  if (localSession) localSession.miniflare = mf;
    let results;
    try {
-+    const db = await mf.getD1Database("DATABASE");
++    const db = await (localSession
++      ? localSession.database ??= mf.getD1Database("DATABASE")
++      : mf.getD1Database("DATABASE"));
 +    const sql = input.file ? readFileSync(input.file) : input.command;
 +    const queries = splitSqlQuery(sql);
      results = await db.batch(queries.map((query) => db.prepare(query)));
    } catch (e10) {
      const cause = e10?.cause ?? e10;
-@@ -223432,7 +223499,7 @@ async function executeLocally({
+@@ -223432,7 +223501,7 @@ async function executeLocally({
        telemetryMessage: "d1 execute local query failed"
      });
    } finally {
@@ -208,7 +210,7 @@ diff --git a/wrangler-dist/cli.js b/wrangler-dist/cli.js
    }
    assert36__default.default(Array.isArray(results));
    const allResults = results.map((result) => ({
-@@ -225763,7 +225830,7 @@ var init_apply2 = __esm({
+@@ -225763,7 +225832,7 @@ var init_apply2 = __esm({
          }
        },
        positionalArgs: ["database"],
@@ -217,7 +219,7 @@ diff --git a/wrangler-dist/cli.js b/wrangler-dist/cli.js
          if (!config2.configPath) {
            throw new UserError(
              "No configuration file found. Create a wrangler.jsonc file to define your D1 database.",
-@@ -225845,7 +225912,8 @@ Your database may not be available to serve requests during the migration, conti
+@@ -225845,7 +225914,8 @@ Your database may not be available to serve requests during the migration, conti
                command: query,
                file: void 0,
                json: void 0,
@@ -227,7 +229,23 @@ diff --git a/wrangler-dist/cli.js b/wrangler-dist/cli.js
              });
              if (response === null) {
                throw new UserError(
-@@ -225895,7 +225963,7 @@ Your database may not be available to serve requests during the migration, conti
+@@ -225878,9 +225948,12 @@ Your database may not be available to serve requests during the migration, conti
+             ];
+           }
+           migration.status = success3 ? "\u2705" : "\u274C";
+-          logger2.table(
+-            unappliedMigrations.map((m6) => ({ name: m6.name, status: m6.status }))
+-          );
++          // Noninteractive local runs need the final table, and the error table if a file fails.
++          if (!localSession.miniflare || !isNonInteractiveOrCI() || !success3 || migration === unappliedMigrations.at(-1)) {
++            logger2.table(
++              unappliedMigrations.map((m6) => ({ name: m6.name, status: m6.status }))
++            );
++          }
+           if (errorNotes.length > 0) {
+             logger2.error(
+               `Migration ${migration.name} failed with the following errors:`
+@@ -225895,7 +225968,7 @@ Your database may not be available to serve requests during the migration, conti
              );
            }
          }

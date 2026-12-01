@@ -15,7 +15,7 @@ patchedDependencies:
     hash: a8e94ec9b7f23d0fee3d9be4188fad52d2534919b53dcb66d8fa6bb8fb8cccf8
     path: patches/picomatch@4.0.7.patch
   wrangler@4.129.1:
-    hash: 8ba3c59eb5ff6ac2d08e4df36aea6eb859137c7c5b103eefc3aee9f2953d9206
+    hash: bcbc663cf4eb5e8eb3c62558e8a0d6d663e1d5f7ec3c23afaba84f110bf1244f
     path: patches/wrangler-4.129.1.patch
 
 importers:
@@ -55,7 +55,7 @@ importers:
         version: 4.13.0(playwright-core@1.64.1)
       '@cloudflare/vite-plugin':
         specifier: 1.54.5
-        version: 1.54.5(vite@8.2.4(@types/node@22.19.17)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0))(wrangler@4.129.1(patch_hash=8ba3c59eb5ff6ac2d08e4df36aea6eb859137c7c5b103eefc3aee9f2953d9206)(@cloudflare/workers-types@5.20260908.1))
+        version: 1.54.5(vite@8.2.4(@types/node@22.19.17)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0))(wrangler@4.129.1(patch_hash=bcbc663cf4eb5e8eb3c62558e8a0d6d663e1d5f7ec3c23afaba84f110bf1244f)(@cloudflare/workers-types@5.20260908.1))
       '@cloudflare/workers-types':
         specifier: 5.20260908.1
         version: 5.20260908.1
@@ -112,7 +112,7 @@ importers:
         version: 8.2.4(@types/node@22.19.17)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0)
       wrangler:
         specifier: 4.129.1
-        version: 4.129.1(patch_hash=8ba3c59eb5ff6ac2d08e4df36aea6eb859137c7c5b103eefc3aee9f2953d9206)(@cloudflare/workers-types@5.20260908.1)
+        version: 4.129.1(patch_hash=bcbc663cf4eb5e8eb3c62558e8a0d6d663e1d5f7ec3c23afaba84f110bf1244f)(@cloudflare/workers-types@5.20260908.1)
 
 packages:
 
@@ -2334,14 +2334,14 @@ snapshots:
     optionalDependencies:
       workerd: 1.20260907.1
 
-  '@cloudflare/vite-plugin@1.54.5(vite@8.2.4(@types/node@22.19.17)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0))(wrangler@4.129.1(patch_hash=8ba3c59eb5ff6ac2d08e4df36aea6eb859137c7c5b103eefc3aee9f2953d9206)(@cloudflare/workers-types@5.20260908.1))':
+  '@cloudflare/vite-plugin@1.54.5(vite@8.2.4(@types/node@22.19.17)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0))(wrangler@4.129.1(patch_hash=bcbc663cf4eb5e8eb3c62558e8a0d6d663e1d5f7ec3c23afaba84f110bf1244f)(@cloudflare/workers-types@5.20260908.1))':
     dependencies:
       '@cloudflare/unenv-preset': 2.16.1(unenv@2.0.0-rc.24)(workerd@1.20260907.1)
       miniflare: 5.20260907.0-alpha(patch_hash=29a9a6841df220087fcf4e9b3100673e7d01827c6e8132e8a101b03842e23c9b)
       unenv: 2.0.0-rc.24
       vite: 8.2.4(@types/node@22.19.17)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0)
       workerd: 1.20260907.1
-      wrangler: 4.129.1(patch_hash=8ba3c59eb5ff6ac2d08e4df36aea6eb859137c7c5b103eefc3aee9f2953d9206)(@cloudflare/workers-types@5.20260908.1)
+      wrangler: 4.129.1(patch_hash=bcbc663cf4eb5e8eb3c62558e8a0d6d663e1d5f7ec3c23afaba84f110bf1244f)(@cloudflare/workers-types@5.20260908.1)
       ws: 8.21.0
     transitivePeerDependencies:
       - bufferutil
@@ -4046,7 +4046,7 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20260907.1
       '@cloudflare/workerd-windows-64': 1.20260907.1
 
-  wrangler@4.129.1(patch_hash=8ba3c59eb5ff6ac2d08e4df36aea6eb859137c7c5b103eefc3aee9f2953d9206)(@cloudflare/workers-types@5.20260908.1):
+  wrangler@4.129.1(patch_hash=bcbc663cf4eb5e8eb3c62558e8a0d6d663e1d5f7ec3c23afaba84f110bf1244f)(@cloudflare/workers-types@5.20260908.1):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.0
       '@cloudflare/unenv-preset': 2.16.1(unenv@2.0.0-rc.24)(workerd@1.20260907.1)
