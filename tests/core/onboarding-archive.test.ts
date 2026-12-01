@@ -66,7 +66,8 @@ test('API-002 credentials stay local and API-003 subscriptions restore paused wh
   }},
  });
  const webhookRequest=(app:ReturnType<typeof webhookApp>,cookie:string,path:string,method='GET',body?:unknown)=>app.request(`https://orbit.test/api/v1/${path}`,{
-  method,headers:{Cookie:cookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),
+  method,headers:{Cookie:cookie,Origin:'https://orbit.test',...(body===undefined?{}:{'Content-Type':'application/json'})},
+  body:body===undefined?undefined:JSON.stringify(body),
  });
  const sourceWebhook=webhookApp(source.db),sourceCookie=`__Host-orbit_session=${sourceSession.token}`;
  const webhookDefinition={companyId:company.id,endpoint:'https://receiver.example.net/orbit',fields:['previousStageId','stageId']};

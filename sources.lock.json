@@ -4203,7 +4203,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "d6f567291e33ad1989a55a1429d24497454ebce49e87b3194164bb5b423ab19d",
+      "sha256": "7f0d517d45be8727d49cb89ae95e077444dbeea1e0588d94a165ddba7106fca7",
       "executable": false
     },
     "scripts/installer/portability.mjs": {
@@ -5635,7 +5635,7 @@
       "executable": false
     },
     "src/core/features/api/webhooks/routes.ts": {
-      "sha256": "aee60edc249ff84d7c21f90d6d4261993baaa0ecf5bda3edff1f3d76ff205bc8",
+      "sha256": "3300e04dd83e068fd4ebfc966dd2dcb989f76a47cd881ea886a2cfe9f8ee28f9",
       "executable": false
     },
     "src/core/features/assistance/demo-output.ts": {
@@ -10627,7 +10627,7 @@
       "executable": false
     },
     "tests/core/onboarding-archive.test.ts": {
-      "sha256": "319c0c3514fe9fc864f7bac714e77e9d82669f29ee80a64bdb1692a5eaae53a8",
+      "sha256": "b50d4949b9d9fb3fb4486bebdd356a9d2b40ca755a6923b72ba34db1028566a1",
       "executable": false
     },
     "tests/core/operator-erasure.test.ts": {

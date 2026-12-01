@@ -20,7 +20,7 @@ export default {
   await db.prepare("UPDATE mailbox_send_authorizations SET state='paused'").run();
   if(await db.prepare('SELECT 1 FROM crm_import_hubspot_connection WHERE secret_ciphertext IS NOT NULL LIMIT 1').first())throw new Error('Disconnect HubSpot before local restore. Its token never travels; connect again explicitly after restore.');
   if(await db.prepare('SELECT 1 FROM api_credentials LIMIT 1').first())throw new Error('Local restore requires an installation without API credentials; they never travel or regain authority.');
-  if(await db.prepare('SELECT 1 FROM deal_webhook_subscriptions LIMIT 1').first())throw new Error('Local archive restore requires an installation without deal webhooks. Register fresh endpoints after restoring.');
+  if(await db.prepare('SELECT 1 FROM deal_webhook_subscriptions LIMIT 1').first())throw new Error('Restore into an empty installation, then reconnect restored webhook endpoints in Settings.');
   if(tables.api_credentials)await db.prepare('DELETE FROM "'+tables.api_credentials.replaceAll('"','""')+'"').run();
   if(tables.call_credentials)await db.prepare('DELETE FROM "'+tables.call_credentials.replaceAll('"','""')+'"').run();
   if(tables.record_mail_outbound_messages)await db.prepare(`UPDATE "${tables.record_mail_outbound_messages.replaceAll('"','""')}" SET state='cancelled',failure='Archive transfer requires fresh review and approval before sending' WHERE state IN('draft','scheduled','queued')`).run();

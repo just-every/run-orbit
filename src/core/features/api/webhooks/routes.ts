@@ -29,7 +29,6 @@ export function dealWebhookRoutes(db:D1Database,options:WebhookOptions){
   return c.json({error:'The webhook operation could not be confirmed.'},500);
  });
  app.use('*',async(c,next)=>{
-  c.header('Cache-Control','no-store');
   await repo.administer(c.get('operator'),[]);
   await next();
  });
