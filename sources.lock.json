@@ -2314,6 +2314,10 @@
       "sha256": "7ed2cf61393d3b962b2f7112f665363de2b58cb7d6e6e78782b356b497ad192a",
       "executable": false
     },
+    "newtests/t096/assigned-seller-journey.ts": {
+      "sha256": "a47e4a71aabedb5ea1c79a6296121d5456b99b32639e2eced11274115d64b232",
+      "executable": false
+    },
     "newtests/t096/browser-access-journey.ts": {
       "sha256": "ebbd9d805be7c1104518c5f979197237fd8d93ef8027662f07921d8566ab21ff",
       "executable": false
@@ -5340,6 +5344,18 @@
     },
     "src/core/features/access/routes.ts": {
       "sha256": "343159262775db8b216f5ac036d64c7a91114e5f61c30fdf9b5e53fc23fc16ba",
+      "executable": false
+    },
+    "src/core/features/access/seller-administration.ts": {
+      "sha256": "1101421e520c02ec5a041b65213009187b9728fef66f62fbfeb81de99d9098b2",
+      "executable": false
+    },
+    "src/core/features/access/seller-policy.ts": {
+      "sha256": "1423aa9ccbbc9cb696d2412314ecda48bd7434375ad2b40d7b83a99906d53627",
+      "executable": false
+    },
+    "src/core/features/access/seller-settings.tsx": {
+      "sha256": "df405d2b0044271c77f44c1d69e87cc5fa71d5faf923ce613c153d7982c7d98e",
       "executable": false
     },
     "src/core/features/access/service.ts": {
