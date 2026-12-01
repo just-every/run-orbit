@@ -2451,7 +2451,7 @@
       "executable": false
     },
     "newtests/t096/dashboard-access-proof.ts": {
-      "sha256": "c7979c7f084109150e4adb87dad29d0b2280b9a9e8d691ad18fd6d22e6cf95c2",
+      "sha256": "40d913d5470a170de9a1c1c13241622a8ccde61c7cd0972455249c3b9ea9a851",
       "executable": false
     },
     "newtests/t096/dashboard-archive.ts": {
