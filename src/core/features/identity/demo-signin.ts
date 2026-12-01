@@ -9,7 +9,7 @@ export async function demoSignIn(request: Request, identity: OrbitIdentity): Pro
   const url = new URL(request.url), {config, store} = identity;
   if (url.pathname === '/signin') {
     const returnTo = safeReturnTo(url.searchParams.get('returnTo'));
-    return pageResponse({branding:config.branding, title:'Orbit', heading:'Open Orbit', content:`<form method="post" action="/auth/demo/enter?returnTo=${encodeURIComponent(returnTo)}"><button>Continue as owner</button></form>`});
+    return pageResponse({branding:config.branding, title:config.branding!.productName, heading:`Open ${config.branding!.productName}`, content:`<form method="post" action="/auth/demo/enter?returnTo=${encodeURIComponent(returnTo)}"><button>Continue as owner</button></form>`});
   }
   requirePost(request, config);
   const person = await store.person("o.setup_owner=1 AND o.status='active'");

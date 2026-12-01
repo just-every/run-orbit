@@ -1,3 +1,4 @@
+import { publicProductConfig } from '../../../app/mounts/public-config';
 import { useCallback, useState, type FormEvent } from 'react';
 import { ConsoleLink } from './capture-guide';
 import { CopyField } from './capture-copy-field';
@@ -14,7 +15,7 @@ const keeps = 'Orbit keeps a message only when someone in it is already a contac
 /** Shown only when the installation has no receiving mailbox: the one-time hosting step, in plain words. */
 function NotConfigured() {
   return <div className="capture-panel">
-    <h2>This Orbit can’t receive mail yet</h2>
+    <h2>{publicProductConfig.name} can’t receive mail yet</h2>
     <p>The installer needs to connect a receiving domain once. Calendar links and file uploads work in the meantime.</p>
     <CaptureHostedSetupAction />
   </div>;
@@ -22,9 +23,9 @@ function NotConfigured() {
 
 function Create() {
   return <div className="capture-panel capture-panel--primary">
-    <h2>Create your Orbit address</h2>
+    <h2>Create your {publicProductConfig.name} address</h2>
     <p>You get a private email address. Any customer mail you send or forward to it lands in Orbit, filed against the right contact.</p>
-    <form method="post" action="/api/v1/capture/forward"><button className="orbit-button orbit-button--primary" type="submit">Create my Orbit address</button></form>
+    <form method="post" action="/api/v1/capture/forward"><button className="orbit-button orbit-button--primary" type="submit">Create my {publicProductConfig.name} address</button></form>
     <p className="capture-panel__aside">{keeps}</p>
   </div>;
 }
@@ -75,8 +76,8 @@ function ConfirmationNotice({ confirmation }: { confirmation: Confirmation }) {
 function Address({ status, onChanged }: { status: ForwardStatus & { address: string }; onChanged: () => void }) {
   return <>
     <div className="capture-panel capture-panel--primary">
-      <h2>Your Orbit address</h2>
-      <CopyField label="Your Orbit address" value={status.address} />
+      <h2>Your {publicProductConfig.name} address</h2>
+      <CopyField label={`Your ${publicProductConfig.name} address`} value={status.address} />
       <p className="capture-panel__aside">{keeps}</p>
       {status.local ? <TryLocally onCaptured={onChanged} /> : null}
     </div>
@@ -125,7 +126,7 @@ function Address({ status, onChanged }: { status: ForwardStatus & { address: str
 export function CaptureAddressSetup({ error }: { error?: string }) {
   const load = useCallback(async () => {
     const response = await fetch('/api/v1/capture/forward', { credentials: 'same-origin' });
-    if (!response.ok) throw new Error('Your Orbit address could not load.');
+    if (!response.ok) throw new Error(`Your ${publicProductConfig.name} address could not load.`);
     return await response.json() as ForwardStatus;
   }, []);
   const status = useOperatorResource('capture-forward', load);

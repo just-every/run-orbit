@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.16 — 2026-12-01
+
+Use the application name saved during setup in the signed-in headers, page titles and staff mail. Long names wrap on phones.
+
 ## 0.4.15 — 2026-12-01
 
 Import acceptance no longer names a CRM vendor.

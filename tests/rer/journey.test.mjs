@@ -63,9 +63,12 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   await exitOf(await checkout.rer(['check', '--profile', 'first-party']), 0, 'structural check before configuration');
   await exitOf(await checkout.rer(['setup', '--non-interactive', '--port', String(port)]), 3, 'non-interactive setup without an owner email');
 
-  const setup = await exitOf(await setupWithProbes(checkout,['setup', '--owner-email', owner, '--port', String(port), '--non-interactive'],origin,privatePaths), 0, 'setup');
+  const brandName = 'Ashgrove Commercial Joinery & Design';
+  const answersPath = join(checkout.root, '.rer-setup-answers.json');
+  await writeFile(answersPath, JSON.stringify({ APP_NAME: brandName }), { mode: 0o600 });
+  const setup = await exitOf(await setupWithProbes(checkout,['setup', '--owner-email', owner, '--port', String(port), '--answers', '.rer-setup-answers.json', '--non-interactive'],origin,privatePaths).finally(() => rm(answersPath, { force: true })), 0, 'setup');
   assert.match(setup, new RegExp(`^RER_SETUP_READY ${origin}$`, 'm'));
-  assert.match(setup, /rer dev opens .* signed in as the owner/);
+  assert.match(setup, /(?:rer|rer\.mjs) dev opens .* signed in as the owner/);
   assert.equal(await listening(port), false, 'setup leaves no app running');
   const settings = join(checkout.root, '.dev.vars'), bytes = await readFile(settings);
   assert.equal((await stat(settings)).mode & 0o777, 0o600);
@@ -124,7 +127,26 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   assert.equal(new URL(page.url()).pathname, '/app', 'finished setup continues into the app');
 
   // The CLI's own request is proven by the checkout, so it never spends the owner's sign-in allowance.
-  const operator = (await openOwner(origin, await browser.newContext())).page;
+  const operator = (await openOwner(origin, await browser.newContext({ viewport: { width: 1440, height: 900 } }))).page;
+  await operator.goto(`${origin}/app`);
+  await operator.locator('.operator-mark [data-rer-name]').waitFor();
+  const appBrand = await operator.locator('.operator-mark [data-rer-name]').textContent();
+  if (process.env.ORBIT_BRAND_SHOTS) {
+    await operator.evaluate(() => document.fonts.ready);
+    await operator.screenshot({ path: join(process.env.ORBIT_BRAND_SHOTS, 'orbit-1440.png') });
+  }
+  await operator.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await operator.evaluate(() => document.documentElement.scrollWidth <= 390), 'branded signed-in shell fits 390 px without horizontal scroll');
+  if (process.env.ORBIT_BRAND_SHOTS) {
+    await operator.screenshot({ path: join(process.env.ORBIT_BRAND_SHOTS, 'orbit-390.png') });
+  }
+  await operator.goto(`${origin}/delegation/settings`);
+  const nativeBrand = await operator.locator('.operator-mark [data-rer-name]').textContent();
+  const nativeTitle = await operator.title();
+  assert.deepEqual([appBrand, nativeBrand], [brandName, brandName], 'signed-in shells carry the setup name');
+  assert.ok(nativeTitle.includes(brandName) && !nativeTitle.includes('Orbit'), `signed-in title carries the setup name, not Orbit: ${nativeTitle}`);
+  await operator.setViewportSize({ width: 1440, height: 900 });
+  await operator.goto(`${origin}/app`);
   const api = (path, data) => operator.evaluate(async ([path, data]) => (await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })).status, [path, data]);
   assert.equal(await api('/api/v1/records/company', { name: 'Northwind Freight', primary_domain: 'northwind.example' }), 201);
   assert.equal(await api('/api/v1/records/contact', { name: 'Ada Lovelace', email: 'ada@northwind.example' }), 201);

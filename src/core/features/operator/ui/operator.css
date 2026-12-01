@@ -35,9 +35,10 @@
 /* Header: the lockup, the menu (the daily jobs, or the Settings areas on Settings pages), then Settings and Sign out
    apart at the right end, on one hairline. The current item is ink at 650 with a tangerine underline inside the bar. */
 .operator-header { position: relative; display: flex; align-items: center; gap: clamp(18px, 2.4vw, 36px); min-height: 72px; padding: 12px var(--ob-gutter); border-bottom: 1.5px solid var(--ob-line); background: var(--ob-paper); }
-.operator-mark { flex: none; border-radius: 9px; text-decoration: none; }
-.operator-mark .ob-brand-name { font-size: 25px; }
-.operator-mark .ob-mark { width: 34px; }
+.operator-mark { flex: 0 1 auto; min-width: 0; max-width: 250px; border-radius: 9px; text-decoration: none; }
+.operator-mark .ob-brand { max-width: 100%; }
+.operator-mark .ob-brand-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: clamp(17px, 5vw, 25px); line-height: 1.08; }
+.operator-mark .ob-mark { flex: none; width: 34px; }
 /* The menu fits one row from 901 px (Settings from 1,101 px); should a longer name not fit, it wraps, never scrolls sideways. */
 .operator-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px clamp(14px, 1.6vw, 26px); }
 .operator-header[data-menu="settings"] { gap: clamp(16px, 2vw, 36px); }

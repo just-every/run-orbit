@@ -6,8 +6,10 @@
 /* Keep this native frame aligned with OperatorShell, including its phone disclosure. */
 .operator-shell{--ob-gutter:clamp(20px,5vw,80px);min-height:100svh;background:#fff}
 .operator-header{position:relative;display:flex;align-items:center;gap:clamp(18px,2.4vw,36px);min-height:72px;padding:12px var(--ob-gutter);border-bottom:1.5px solid #e4ded3;background:var(--rer-page)}
-.operator-mark{flex:none;border-radius:9px;text-decoration:none}
-.ob-brand{display:inline-flex;align-items:center;gap:8px;font:700 25px/1 var(--rer-font-heading);letter-spacing:-.03em}
+.operator-mark{flex:0 1 auto;min-width:0;max-width:250px;border-radius:9px;text-decoration:none}
+.ob-brand{display:inline-flex;max-width:100%;align-items:center;gap:8px;font:700 clamp(17px,5vw,25px)/1.08 var(--rer-font-heading);letter-spacing:-.03em}
+.ob-brand-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.ob-brand .ob-mark{flex:none}
 .ob-mark{width:34px;height:34px}
 .operator-nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px clamp(14px,1.6vw,26px)}
 .operator-header[data-menu=settings]{gap:clamp(16px,2vw,36px)}

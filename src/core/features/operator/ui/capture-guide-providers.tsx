@@ -1,3 +1,4 @@
+import { publicProductConfig } from '../../../app/mounts/public-config';
 import type { ReactNode } from 'react';
 import { ConsoleLink, type GuideStep } from './capture-guide';
 import { CopyField } from './capture-copy-field';
@@ -82,7 +83,7 @@ export function microsoftSteps(provider: CaptureProviderInfo, finish: ReactNode,
       <li><ConsoleLink href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade/quickStartType~/null/sourceType/Microsoft_AAD_IAM">Open Microsoft Entra app registrations</ConsoleLink> and sign in.</li>
       <li>Use your work or school Microsoft account. A personal Outlook.com account can connect in step 5, but registering the app needs an organisation account or a free Azure account.</li>
     </ol> },
-    { title: 'Register Orbit', body: provider.redirectUri.startsWith('http://') ? localMicrosoftRegistration(provider.redirectUri) : <ol>
+    { title: `Register ${publicProductConfig.name}`, body: provider.redirectUri.startsWith('http://') ? localMicrosoftRegistration(provider.redirectUri) : <ol>
       <li>Choose <strong>New registration</strong> and name it <strong>Orbit</strong>.</li>
       <li>Under <Term meaning="who may sign in">Supported account types</Term>, choose <strong>Accounts in any organizational directory and personal Microsoft accounts</strong>.</li>
       <li>Under <strong>Redirect URI</strong>, choose <strong>Web</strong> and paste this address:

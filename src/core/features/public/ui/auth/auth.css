@@ -4,7 +4,10 @@
 .ob-auth-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--ob-header-h); padding-inline: var(--ob-gutter); }
 .ob-auth-main { position: relative; z-index: 1; display: grid; flex: 1; align-content: center; justify-items: center; gap: 28px; padding: clamp(32px, 6vh, 72px) 16px clamp(48px, 9vh, 112px); }
 .ob-auth--bar .ob-auth-main { align-content: start; padding-top: clamp(8px, 2vh, 24px); }
-.ob-auth-home { border-radius: 10px; }
+.ob-auth-home { min-width: 0; max-width: min(280px, 100%); border-radius: 10px; }
+.ob-auth-home .ob-brand { max-width: 100%; }
+.ob-auth-home .ob-mark { flex: none; }
+.ob-auth-home .ob-brand-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.08; }
 .ob-auth-card { width: min(468px, 100%); padding: clamp(28px, 4vw, 40px); border: 1.5px solid var(--ob-ink); border-radius: var(--ob-radius); background: var(--ob-card); box-shadow: var(--ob-shadow-card); }
 .ob-auth--bar .ob-auth-card { width: min(600px, 100%); }
 .ob-auth-eyebrow { color: var(--ob-muted); font-size: 15px; font-weight: 500; }

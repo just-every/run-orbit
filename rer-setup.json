@@ -13,6 +13,15 @@
   ],
   "fields": [
     {
+      "name": "APP_NAME",
+      "businessField": "display_name",
+      "label": "Application name",
+      "help": "Shown in the workspace and on its sign-in page.",
+      "kind": "text",
+      "required": false,
+      "group": "owner"
+    },
+    {
       "name": "OWNER_EMAIL",
       "label": "Owner email",
       "help": "This address becomes the first owner of your Orbit workspace.",
