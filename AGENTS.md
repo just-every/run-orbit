@@ -54,6 +54,9 @@ Orbit is a self-contained Sales edition for account selling guided by customer e
 
 Read `README.md`, `HANDOVER.md`, `CONTRACT.md`, `BASELINE.md`, `DIVERGENCE.md`, `seed.json`, and any `.seed/intent.md` first. The handover distinguishes implemented behaviour from the remaining contract work. Do not infer complete release acceptance from the focused test suite.
 
+Start with [Adapting Orbit](docs/ADAPTING.md) for the supported brand, record
+field and workflow entry points, and checks for a company-specific change.
+
 ## Implementation boundaries
 
 - One Cloudflare Worker serves Hono HTTP routes and TanStack Start documents. Preserve native session checks on HTTP, documents and generated functions. HTML forms that change state post before hydration.

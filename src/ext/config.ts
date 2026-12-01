@@ -1,8 +1,8 @@
 /**
  * Buyer-owned Orbit configuration.
  *
- * Example: replace `name` and `description` to set the identity shown on
- * the public identity plate.
+ * Name and description set the public identity. Add `accentColor` (#rrggbb)
+ * for the installed Lobby, sign-in, app accents and newly compiled enquiry pages.
  */
 import type { ProductConfig } from "../core/shared/public-config";
 

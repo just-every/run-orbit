@@ -4,6 +4,7 @@ export const productConfigSchema = z.object({
   public: z.object({
     name: z.string().trim().min(1),
     description: z.string().trim().min(1),
+    accentColor: z.string().regex(/^#[0-9a-f]{6}$/i, "accentColor must use #rrggbb").optional(),
     imageUrl: z.string().regex(/^\/(?!\/)[a-zA-Z0-9._/-]*$/, "imageUrl must be a same-origin local asset path").nullable(),
     showPoweredByCredit: z.boolean()
   }),

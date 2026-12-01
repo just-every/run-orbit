@@ -9,6 +9,14 @@ export async function typedFieldsJourney(page,contact){const evidence=resolve('.
  await fields.getByRole('button',{name:'Preview affected records',exact:true}).click();const preview=fields.getByRole('region',{name:'Affected field records',exact:true});await expect(preview).toContainText('Synthetic Calendar Contact: a value is required');
  for(const width of [1440,390]){await page.setViewportSize({width,height:900});await proof('affected-record-preview',width,fields,'[aria-labelledby="typed-fields"]');}
  await page.route('**/api/v1/settings/custom-fields/confirm',route=>route.abort('failed'),{times:1});await preview.getByRole('button',{name:'Apply reviewed definition',exact:true}).click();const refused=preview.getByRole('alert');await expect(refused).toBeFocused();await expect(fields.getByLabel('Field name',{exact:true})).toHaveValue('Synthetic required field');await refused.getByRole('button',{name:'Retry',exact:true}).click();await expect(fields.getByRole('status')).toBeFocused();await expect(fields.getByRole('button',{name:'Change Synthetic required field',exact:true})).toBeVisible();expect((await definitions()).find(f=>f.label==='Synthetic required field')).toMatchObject({required:1,archived:0});
+ await page.goto('/app/contacts');await page.getByRole('link',{name:'New contact',exact:true}).click();
+ await page.getByLabel('Name',{exact:true}).fill('Synthetic field create');
+ const createValue=page.getByLabel('Synthetic required field',{exact:true});
+ await expect(createValue).toHaveAttribute('required','');
+ await createValue.fill('Distinctive create value');
+ await page.getByRole('button',{name:'Create contact',exact:true}).click();
+ await page.waitForURL(/\/app\/contacts\/[0-9A-Z]{26}$/);
+ await expect(page.getByTestId('record-details').getByLabel('Synthetic required field',{exact:true})).toHaveValue('Distinctive create value');
  // OR4: each value saves on its own; while a required field is empty the server refuses a change, in words, under it.
  const record=async()=>(await page.request.get(`/api/v1/records/contact/${contact}`)).json();
  await page.setViewportSize({width:1440,height:900});await page.goto(`/app/contacts/${contact}`);const details=page.getByTestId('record-details'),job=details.getByLabel('Job title',{exact:true});

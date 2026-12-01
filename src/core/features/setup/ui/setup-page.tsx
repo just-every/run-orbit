@@ -31,7 +31,7 @@ export function SetupPage({ view }: { view: SetupView }) {
     <p className="ob-auth-eyebrow">First-run setup</p>
     <h1>Set up your workspace.</h1>
     {view.owner ? <>
-      <p className="ob-auth-lead">Welcome{ownerName ? `, ${ownerName}` : ''}. Tell Orbit who you are and how to present your business. You can change these later in Settings.</p>
+      <p className="ob-auth-lead">Welcome{ownerName ? `, ${ownerName}` : ''}. Tell us who you are and how to present your business. You can change these later in Settings.</p>
       <form method="post" action="/api/v1/setup" className="ob-auth-form">
         <label htmlFor="setup-owner-name">Your name</label>
         <input id="setup-owner-name" name="ownerName" required maxLength={200} autoComplete="name" defaultValue={ownerName} aria-describedby="setup-owner-name-help" />
