@@ -4307,11 +4307,11 @@
       "executable": false
     },
     "scripts/verify-unconfigured-host.ts": {
-      "sha256": "df0cb4ba0eef90aa26713ed97aae9eb01f3cbcb898d56b6357263f6ebfb5f5ab",
+      "sha256": "884be30069afa992cfdfbb47d633ca6c3f57e06e0de28f651493486cc4055551",
       "executable": false
     },
     "scripts/verify-worker.ts": {
-      "sha256": "8b72bd04c641bb31558d9e57282c4fac631d8325c3a08a2f25f864f5de95a14d",
+      "sha256": "9c9ce322638f18c0713dfa6d3dad93fa881c279bc58df372f7614f26f01efb7d",
       "executable": false
     },
     "scripts/verify.mjs": {
