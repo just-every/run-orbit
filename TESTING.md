@@ -4,6 +4,23 @@ Run `rer verify` after `rer install`, with Node 22.20.0 and pnpm 10.12.4.
 Stop `dev` and `preview` first. Verification uses temporary state and never
 reads or changes the owner's `.wrangler/state`.
 
+For a focused core records check, use pinned Node and pnpm and prepare a
+disposable database first. The direct runner expects `ORBIT_TEST_STATE` to
+point to that database.
+
+```sh
+mkdir -p .rer
+export ORBIT_TEST_STATE="$(mktemp -d "$PWD/.rer/records-check.XXXXXX")"
+pnpm exec tsx tests/support/prepare-state.ts
+pnpm exec tsx --test tests/core/records-complete.test.ts
+unset ORBIT_TEST_STATE
+```
+
+For a focused browser check, run `pnpm exec playwright install chromium` to
+install the browser matching the checkout's Playwright version. Put the
+project's pnpm and Node first on PATH for direct runner invocations, since
+the checkout tests start subprocesses that also call `pnpm`.
+
 The suite has a hard budget of 200 test cases and qualification flows.
 `scripts/verification-inventory.mjs` discovers every `.test` and `.spec` file
 under `tests/` and `newtests/`, counts nested cases, the `contract()` wrapper and

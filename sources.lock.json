@@ -10375,7 +10375,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "94fabb825257f519d5aeb5572b6da8a0173875c1b6d51a6b8d11052500ee49c7",
+      "sha256": "5ce0e3257e22baf7cc65402f5bacc6c8f79682a908c2b32bed46da076b77d32f",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
