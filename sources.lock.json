@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "b59e60b60560c1bd5bc926e33ea5af8686f921fee9585a4a137f2a3c34f96c66",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "ed1b3ca3d543f02f077087fe608054b4d7cf56ba509e163c1b60e9327a85a225",
       "executable": false
     },
     "DEMO.md": {
@@ -7187,7 +7187,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/entry-editor.tsx": {
-      "sha256": "9d8166b893b394253fb9fe6eeb508c3261c430c46a6c606c16d2fd303584793b",
+      "sha256": "9b0a9ce3b3c22a06c9a422cab5c307036d06f73a867b35857af3a701d642c02a",
       "executable": false
     },
     "src/core/features/operator/ui/record/menu-button.css": {
@@ -11351,7 +11351,7 @@
       "executable": false
     },
     "tests/rer/operator-manual-meeting.mjs": {
-      "sha256": "dea16f3022b1a8f0d68b07869acd59d63c24def777bfad6bbcfae18c3bd8ac05",
+      "sha256": "3e6bc16501ce7a2a7d923ec43d29228ad7df31229ebc7a6c20e83593aa045979",
       "executable": false
     },
     "tests/rer/operator-merge.mjs": {
@@ -11743,7 +11743,7 @@
       "executable": false
     },
     "tests/support/manual-meeting.ts": {
-      "sha256": "63ea594aef60c2d860b26fadf4c3cb9b5962486f5d53f8dde8fc0146236c0171",
+      "sha256": "95d3062de5fd59694bd8355f28b25dcbb120e2e872b72731806ffeb98918486b",
       "executable": false
     },
     "tests/support/notification-automation.mjs": {

@@ -14,7 +14,9 @@ export interface EntryContact{id:string;name?:string|null;email?:string|null}
 export function EntryEditor({kind,recordId,entry,contacts,onSaved}:{kind:RecordKind;recordId:string;entry:ManualEntryRow;contacts:EntryContact[];onSaved:()=>void}){
  const {id,kind:entryKind,text:entryText,occurredAt,durationMinutes,contactIds}=entry;
  const timed=entryKind==='manual.call'||entryKind==='manual.meeting';
- const copy=useMemo(()=>({text:entryText,occurredAt,durationMinutes:durationMinutes??0,contactIds:contactIds??[]}),[entryText,occurredAt,durationMinutes,contactIds]);
+ // Timeline renders reconstruct attendee arrays. Only changed values should replace the autosave copy.
+ const attendeeIds=JSON.stringify(contactIds??[]);
+ const copy=useMemo(()=>({text:entryText,occurredAt,durationMinutes:durationMinutes??0,contactIds:JSON.parse(attendeeIds) as string[]}),[entryText,occurredAt,durationMinutes,attendeeIds]);
  const send=useCallback(async(changes:Values,_base:Values,current:Values,init:{keepalive?:boolean})=>{
   const next={...current,...changes};
   await saveRequest(`records/${kind}/${recordId}/entries/${id}`,'PUT',{kind:entryKind.replace('manual.',''),...next},init);
