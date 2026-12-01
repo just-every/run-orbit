@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { captureFixture, fixtureMailbox, eml } from '../support/capture-fixture';
 import {createApp} from '../support/app';
 import {createOutboundMail} from '../../src/core/platform/outbound-mail';
+import {OutreachService} from '../../src/core/features/outreach/service';
+import {recordMailDatabase} from '../../src/core/features/outreach/record-mail-storage';
 
 interface Proposal { revision?: string; id: string; kind: string; record_id: string; field: string | null; current_value: string | null; proposed_value: string | null; details: { evidence: { sender: string; date: string; subject: string; quote: string[] } } }
 const rfc = (minutes: number) => new Date(Date.now() - minutes * 60000).toUTCString().replace('GMT', '+0000');
@@ -117,16 +119,17 @@ async function exerciseTimelineReply(f:Awaited<ReturnType<typeof captureFixture>
   return new Response(null,{status:202,headers:{'x-message-id':'timeline-reply-receipt'}});
  });
  try{
-  const app=createApp({database:f.platform.db,assets:{fetch:async()=>new Response('')},outboundMail:createOutboundMail({
+  const outboundMail=createOutboundMail({
    MAIL_FROM:'orbit@customer-mail.example',MAIL_REPLY_TO:'orbit@customer-mail.example',SENDGRID_UNSUBSCRIBE_GROUP_ID:'1',SENDGRID_API_KEY:'test-only'
-  })});
+  })!;
+  const app=createApp({database:f.platform.db,assets:{fetch:async()=>new Response('')},outboundMail});
   const request=(path:string,method='GET',body?:unknown)=>app.request(`https://orbit.test/api/v1/${path}`,{
    method,headers:{cookie:f.cookie,origin:'https://orbit.test','content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)
   });
   const read=async<T>(path:string,method='GET',body?:unknown,status=200):Promise<T>=>{
    const response=await request(path,method,body);assert.equal(response.status,status,await response.clone().text());return response.json() as Promise<T>;
   };
-  const subject='Re: Rollout conversation',parent='<timeline-reply@acme.example>',root='<root@acme.example>';
+  const subject='Re: Rollout conversation {{company.name}}',parent='<timeline-reply@acme.example>',root='<root@acme.example>';
   const mail=eml({
    From:'Ana Ruiz <ana@acme.example>', 'Reply-To':'Bob Stone <bob@acme.example>',To:'seller@orbit.test',Subject:subject,Date:rfc(2),
    'Message-ID':parent,References:`${root}\r\n ${f.anaThread}`,'In-Reply-To':f.anaThread
@@ -143,15 +146,16 @@ async function exerciseTimelineReply(f:Awaited<ReturnType<typeof captureFixture>
   const other=await read<{id:string}>('records/company','POST',{name:'A different company'},201);
   await read(`workbench/records/company/${other.id}/entries/${entryId}/reply`,'POST',{},404);
   const {id}=await read<{id:string}>(path,'POST',{},201);
-  const {draft}=await read<{draft:{recipientEmail:string;subject:string;body:string}}>(`drafts/${id}`);
-  assert.deepEqual([draft.recipientEmail,draft.subject,draft.body],['bob@acme.example',subject,'']);
+  const {draft}=await read<{draft:{recipientEmail:string;subject:string;body:string;capturedReply:boolean}}>(`drafts/${id}`);
+  assert.deepEqual([draft.recipientEmail,draft.subject,draft.body,draft.capturedReply],['bob@acme.example',subject,'',true]);
   const references=`${root} ${f.anaThread} ${parent}`;
-  const render=await read<{recipientEmail:string;reply:{inReplyTo:string;references:string}}>(`library/drafts/${id}/render`);
-  assert.deepEqual([render.recipientEmail,render.reply],['bob@acme.example',{inReplyTo:parent,references}]);
+  const render=await read<{recipientEmail:string;subject:string;fields:unknown[];reply:{inReplyTo:string;references:string}}>(`library/drafts/${id}/render`);
+  assert.deepEqual([render.recipientEmail,render.subject,render.fields,render.reply],['bob@acme.example',subject,[],{inReplyTo:parent,references}]);
   const preview=await read<{localTime:string}>(`workbench/drafts/${id}/approval-preview`);
   const approval=`workbench/drafts/${id}/approve`;
   assert.match((await read<{error:string}>(approval,'POST',{revision:1,quietHoursConfirmation:preview.localTime},409)).error,/Write and save the reply/);
   assert.equal(requests.length,0);
+  await read(`drafts/${id}`,'PUT',{revision:1,recipientEmail:'ana@acme.example',subject:draft.subject,body:'A redirected reply.'},409);
   await read(`drafts/${id}`,'PUT',{revision:1,recipientEmail:draft.recipientEmail,subject:draft.subject,body:'Hi Bob, thanks for picking this up.'});
   const accepted=await read<{id:string;state:string}>(approval,'POST',{revision:2,quietHoursConfirmation:preview.localTime});
   assert.equal(accepted.state,'accepted');
@@ -173,6 +177,22 @@ async function exerciseTimelineReply(f:Awaited<ReturnType<typeof captureFixture>
   assert.deepEqual([from.draft.recipientEmail,from.draft.subject],['ana@acme.example','Re: Budget']);
   const pending=await read<{id:string}>(path,'POST',{},201);
   await read(`drafts/${pending.id}`,'PUT',{revision:1,recipientEmail:draft.recipientEmail,subject:draft.subject,body:'Another unsent reply.'});
+  const queued=await read<{id:string}>(path,'POST',{},201);
+  await read(`drafts/${queued.id}`,'PUT',{revision:1,recipientEmail:draft.recipientEmail,subject:draft.subject,body:'A reply scheduled while both contacts are at Acme.'});
+  const scheduled=await read<{id:string;state:string;scheduledAt:string}>(`workbench/drafts/${queued.id}/approve`,'POST',{
+   revision:2,scheduledAt:new Date(Date.now()+86400000).toISOString()
+  });
+  assert.equal(scheduled.state,'scheduled');
+  const sender=await read<{record:{name:string;email:string;company_id:string}}>(`records/contact/${f.ana}`);
+  const moveSender=(companyId:string)=>read(`records/contact/${f.ana}`,'PUT',{name:sender.record.name,email:sender.record.email,company_id:companyId});
+  await moveSender(other.id);
+  const companyPath=`workbench/records/company/${f.company}/entries/${entryId}/reply`;
+  assert.match((await read<{error:string}>(companyPath,'POST',{},409)).error,/same account|on this account/);
+  await read(`workbench/drafts/${pending.id}/approve`,'POST',{revision:2,quietHoursConfirmation:preview.localTime},409);
+  await new OutreachService(recordMailDatabase(f.db),outboundMail).dispatchDue(new Date(scheduled.scheduledAt));
+  assert.equal(await f.db.prepare('SELECT state FROM record_mail_outbound_messages WHERE id=?').bind(scheduled.id).first('state'),'failed');
+  assert.equal(requests.length,1);
+  await moveSender(sender.record.company_id);
   const contact=await read<{record:{name:string;email:string;company_id:string}}>(`records/contact/${f.bob}`);
   await read(`records/contact/${f.bob}`,'PUT',{name:contact.record.name,email:contact.record.email,company_id:contact.record.company_id,contactability:'do_not_contact'});
   assert.match((await read<{error:string}>(path,'POST',{},409)).error,/must not be contacted/);

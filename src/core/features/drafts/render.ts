@@ -1,5 +1,5 @@
 import {isRecordMailDatabase} from '../outreach/record-mail-storage';
-import {replyDraftSource} from '../outreach/record-mail-reply';
+import {capturedReplySubject,replyDraftEvidence,replyDraftSource} from '../outreach/record-mail-reply';
 import {LibraryRepository,type LibraryKind} from './library-repository';
 import {WorkbenchError} from '../workbench/repository';
 import {mergeFieldLabel} from './merge-field-labels';
@@ -17,6 +17,10 @@ export async function draftDisplaySubject(db:D1Database,id:string):Promise<strin
  const subject=await db.prepare('SELECT subject FROM drafts WHERE id=?').bind(id).first<string>('subject');
  if(subject===null)return 'Saved draft unavailable';
  if(!subject.includes('{{')&&!subject.includes('}}'))return subject;
+ if(isRecordMailDatabase(db)){
+  const source=await replyDraftEvidence(db,id);
+  if(source?.headers&&subject===capturedReplySubject(source.subject))return subject;
+ }
  const context=await db.prepare(contextSql(db)).bind(id).first<{value:string}>();
  if(!context)return 'Draft needs a linked recipient';
  const rendered=mergeText(subject,JSON.parse(context.value));
@@ -37,7 +41,7 @@ export async function renderDraft(db:D1Database,id:string,actor:string){
   if(!entry||entry.kind!==kind||entry.revision!==selected.revision)stale.push(`${kind} changed or is no longer available; apply its current revision again`);
   selectionGuards.push(db.prepare("INSERT INTO runtime_controls(name,value) SELECT 'merge_review_changed',NULL WHERE NOT EXISTS(SELECT 1 FROM message_library WHERE id=? AND revision=? AND kind=? AND (visibility='shared' OR owner_id=?))").bind(selected.id,selected.revision,kind,actor));
  }
- const subject=expand(draft.subject),body=expand(draft.body);
+ const subject=reply?.subject===draft.subject?draft.subject:expand(draft.subject),body=expand(draft.body);
  if(subject.length>998||body.length>100000)missing.push('Rendered message exceeds the subject or body limit');
  const required=fields.size>0||Object.keys(selection).length>0;
  const snapshot={revision:draft.revision,sourceSubject:draft.subject,sourceBody:draft.body,subject,body,recipientEmail:draft.recipient_email,...(reply?{reply:{inReplyTo:reply.inReplyTo,references:reply.references}}:{}),fields:[...fields].map(([name,value])=>({name,value})),selection,context:context.value};

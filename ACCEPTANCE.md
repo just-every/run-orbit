@@ -1599,8 +1599,8 @@ Core · target · **partial** · From OUT-019 · Cites BASE-MAIL-001, BASE-ROLE-
 2. Record the unknown participant’s inbound basis, keep the provider thread and message-reference chain, and repeat through Microsoft 365 and the shared sender.
 3. A genuine exact-identity external participant’s reply closes the contact obligation and the linked deal’s follow-up or sequence enrollment; internal, automatic, foreign and ambiguous replies close nothing.
 
-**Evidence.** `src/core/features/operator/ui/record/timeline-entries.tsx`, `src/core/features/outreach/record-mail-repository.ts`, `tests/core/capture-review.test.ts`
-**Gap.** A captured customer email on a record timeline opens standard draft review for the sender or the exact Reply-To contact on the same account. Approval retains the subject and original Message-ID and References chain and enforces Do not contact. Remaining work includes Reply all, Orbit-sent thread actions, one-off recipients, provider conversation joining, and multi-recipient reply attribution across obligations and sequences.
+**Evidence.** `src/core/features/operator/ui/record/timeline-entries.tsx`, `src/core/features/outreach/record-mail-repository.ts`, `tests/core/capture-review.test.ts`, `tests/core/capture-data.test.ts`
+**Gap.** A captured customer email on a record timeline opens standard draft review for the sender or the exact Reply-To contact on the same account. The original subject is prefixed with Re: and treated as literal text. Approval and dispatch retain the reviewed thread headers and recheck the source, account and contactability. Records archive restore preserves the draft and its thread source. Remaining work includes Reply all, Orbit-sent thread actions, additional or replacement recipients, provider conversation joining, and multi-recipient reply attribution across obligations and sequences.
 
 #### OUT-028 — Multi-recipient delivery and disclosure
 

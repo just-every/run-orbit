@@ -4,6 +4,10 @@ import {replySender} from './reply-sender';
 
 const messageId=/<[^\s<>@\x00-\x1f\x7f-\uffff]+@[^\s<>@\x00-\x1f\x7f-\uffff]+>/g;
 const referenceLimit=980;
+export function capturedReplySubject(subject:string|null){
+ const original=(subject??'').replace(/[\r\n\x00]/g,' ').trim();
+ return (/^re\s*:/i.test(original)?original:original?`Re: ${original}`:'Re:').slice(0,998);
+}
 export function capturedReplyHeaders(headers:string){
  const message=parseMessage(headers+'\n\n');
  const from=message.rawHeaderAll('from'),replyTo=message.rawHeaderAll('reply-to'),ids=message.headerAll('message-id');
@@ -29,16 +33,24 @@ export function capturedReplyHeaders(headers:string){
  return {sender,recipient,inReplyTo:parent,references:chain.reverse().join(' ')};
 }
 
+export const replyDraftMarker=(draftId:string)=>`t.id=${draftId} AND t.kind='draft.created' AND json_extract(t.payload_json,'$.replyCaptureItemId') IS NOT NULL`;
+
+export async function replyDraftEvidence(db:D1Database,draftId:string){
+ return db.prepare(`SELECT json_extract(t.payload_json,'$.replyCaptureItemId') AS id,c.headers,s.subject
+  FROM timeline_entries t LEFT JOIN capture_items c ON c.id=json_extract(t.payload_json,'$.replyCaptureItemId') AND c.kind='message'
+  LEFT JOIN signals s ON s.id=c.signal_id WHERE ${replyDraftMarker('?')}`)
+  .bind(draftId).first<{id:string;headers:string|null;subject:string|null}>();
+}
+
 /** The draft-created entry records the source of a reply without copying its private original. */
 export async function replyDraftSource(db:D1Database,draftId:string,recipientEmail:string){
- const source=await db.prepare(`SELECT json_extract(t.payload_json,'$.replyCaptureItemId') AS id,c.headers
-  FROM timeline_entries t LEFT JOIN capture_items c ON c.id=json_extract(t.payload_json,'$.replyCaptureItemId') AND c.kind='message'
-  WHERE t.id=? AND t.kind='draft.created' AND json_extract(t.payload_json,'$.replyCaptureItemId') IS NOT NULL`)
-  .bind(draftId).first<{id:string;headers:string|null}>();
+ const source=await replyDraftEvidence(db,draftId);
  if(!source)return null;
  if(source.headers===null)throw new WorkbenchError(409,'The captured email is unavailable. Start a new draft to email this contact.');
  const {recipient,inReplyTo,references}=capturedReplyHeaders(source.headers);
  if(recipient!==recipientEmail.trim().toLowerCase())throw new WorkbenchError(409,'Keep the captured email’s reply address to send this reply.');
- return {inReplyTo,references,guard:db.prepare(`INSERT INTO runtime_controls(name,value)
-  SELECT 'record_mail_reply_source',NULL WHERE NOT EXISTS(SELECT 1 FROM capture_items WHERE id=? AND headers=?)`).bind(source.id,source.headers)};
+ return {inReplyTo,references,subject:capturedReplySubject(source.subject),guard:db.prepare(`INSERT INTO runtime_controls(name,value)
+  SELECT 'record_mail_reply_source',NULL WHERE NOT EXISTS(SELECT 1 FROM timeline_entries t JOIN capture_items c ON c.id=?
+   JOIN signals s ON s.id=c.signal_id WHERE ${replyDraftMarker('?')} AND json_extract(t.payload_json,'$.replyCaptureItemId')=c.id AND c.headers=? AND s.subject IS ?)`)
+  .bind(source.id,draftId,source.headers,source.subject)};
 }

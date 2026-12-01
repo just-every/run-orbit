@@ -82,6 +82,7 @@ const draftSchema = z.object({
   authorId: z.string(),
   preparedByLabel: z.string().optional(),
   authorLabel: z.string().optional(),
+  capturedReply: z.literal(true).optional(),
   recipientContactId: z.string().nullable(),
   recipientEmail: z.string().email(),
   subject: z.string(),

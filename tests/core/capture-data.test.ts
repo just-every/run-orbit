@@ -18,6 +18,17 @@ test('DATA-003 current sales capabilities round-trip without authority and erase
     await connectSource(f.db, { id: 'capture-provider', adapter: 'fake-mail', name: 'Provider mailbox', scope: { mail: { folders: ['INBOX'] } }, credential: 'provider-grant-never-exported' }, security, f.operator);
     const sealed = await f.db.prepare("SELECT ciphertext FROM capture_credentials WHERE source_id='capture-provider'").first<{ ciphertext: string }>();
     const current=await currentSalesData(f);
+    const entry=await f.db.prepare("SELECT id FROM signals WHERE type='email.replied' AND subject='Re: Proposal for Acme'").first<string>('id');
+    assert.ok(entry);
+    const reply=await f.request(`/api/v1/workbench/records/contact/${f.ana}/entries/${entry}/reply`,{method:'POST'});
+    assert.equal(reply.status,201,await reply.clone().text());
+    const {id:draftId}=await reply.json() as {id:string};
+    const renderPath=`library/drafts/${draftId}/render`;
+    const before=await f.request(`/api/v1/${renderPath}`);
+    assert.equal(before.status,200);
+    const review=await before.json() as {reply:{inReplyTo:string;references:string}};
+    assert.deepEqual(review.reply,{inReplyTo:'<reply-1@acme.example>',references:`${f.anaThread} <reply-1@acme.example>`});
+
     const archive = await exported(f), names = archive.manifest.tables.map((table: { name: string }) => table.name), text = JSON.stringify(archive);
     for (const table of ['capture_sources', 'capture_items', 'capture_proposals']) assert.ok(names.includes(table), `${table} is exported`);
     assert.ok(!names.includes('capture_credentials'));
@@ -30,6 +41,14 @@ test('DATA-003 current sales capabilities round-trip without authority and erase
     assert.equal(imported.state, 'complete');
     for (const table of ['capture_sources', 'capture_items', 'capture_proposals', 'signals', 'signal_links', 'unlinked_signals'])
       assert.deepEqual((await target.db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results, (await f.db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results, `${table} restores equivalently`);
+    for (const [table,column] of [['record_mail_drafts','id'],['record_mail_context','draft_id'],['timeline_entries','id']]){
+      const sql=`SELECT * FROM ${table} WHERE ${column}=?`;
+      assert.deepEqual(await target.db.prepare(sql).bind(draftId).first(),await f.db.prepare(sql).bind(draftId).first(),`${table} preserves the reply draft`);
+    }
+    const after=await target.request(renderPath);
+    assert.equal(after.status,200,await after.clone().text());
+    const restored=await after.json() as typeof review;
+    assert.deepEqual(restored.reply,review.reply);
     assert.equal(await target.db.prepare('SELECT count(*) n FROM capture_credentials').first('n'), 0, 'a restored provider source has no credential and must be reconnected');
     await proveCurrentArchive(f,target,current,archive,at=>context.mock.timers.setTime(at));
   } finally { await f.dispose(); await target.dispose(); }

@@ -1,7 +1,8 @@
 import {draftDisplaySubject} from './render';
 import {staleDraftReason} from '../outreach/stop-reason';
 import {draftRecordLinks} from '../outreach/record-mail-links';
-import {draftMailDatabase,recordMailDatabase} from '../outreach/record-mail-storage';
+import {replyDraftMarker} from '../outreach/record-mail-reply';
+import {draftMailDatabase,isRecordMailDatabase,recordMailDatabase} from '../outreach/record-mail-storage';
 import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
@@ -31,12 +32,14 @@ export class DraftsRepository {
   }
 
   async findDraft(id: string) {
-    const draft=(await drizzle(await draftMailDatabase(this.binding,id)).select().from(drafts).where(eq(drafts.id, id)).limit(1))[0];
+    const binding=await draftMailDatabase(this.binding,id);
+    const draft=(await drizzle(binding).select().from(drafts).where(eq(drafts.id, id)).limit(1))[0];
     if(!draft)return undefined;
     const attribution=await this.binding.prepare(`SELECT
       (SELECT json_extract(payload_json,'$.preparedBy.label') FROM timeline_entries WHERE json_extract(payload_json,'$.draftId')=? AND kind IN('draft.created','draft.updated') ORDER BY recorded_at DESC,id DESC LIMIT 1) AS preparer,
-      (SELECT json_extract(payload_json,'$.preparedBy.label') FROM timeline_entries WHERE json_extract(payload_json,'$.draftId')=? AND kind='draft.created' ORDER BY recorded_at,id LIMIT 1) AS author`).bind(id,id).first<{preparer:string|null;author:string|null}>();
-    return {...draft,staleReason:staleDraftReason(draft.staleReason),...(attribution?.preparer?{preparedByLabel:attribution.preparer}:{}),...(attribution?.author?{authorLabel:attribution.author}:{})};
+      (SELECT json_extract(payload_json,'$.preparedBy.label') FROM timeline_entries WHERE json_extract(payload_json,'$.draftId')=? AND kind='draft.created' ORDER BY recorded_at,id LIMIT 1) AS author,
+      EXISTS(SELECT 1 FROM timeline_entries t WHERE ${replyDraftMarker('?')}) AS capturedReply`).bind(id,id,id).first<{preparer:string|null;author:string|null;capturedReply:number}>();
+    return {...draft,staleReason:staleDraftReason(draft.staleReason),...(attribution?.preparer?{preparedByLabel:attribution.preparer}:{}),...(attribution?.author?{authorLabel:attribution.author}:{}),...(isRecordMailDatabase(binding)&&attribution?.capturedReply?{capturedReply:true as const}:{})};
   }
 
   async listOpportunityDrafts(opportunityId: string) {
@@ -62,12 +65,13 @@ export class DraftsRepository {
     auditEntryId: string;
   }): Promise<boolean> {
     const binding=await draftMailDatabase(this.binding,input.id);
+    const replyFence=isRecordMailDatabase(binding)?` AND (lower(trim(recipient_email))=lower(trim(?)) OR NOT EXISTS(SELECT 1 FROM timeline_entries t WHERE ${replyDraftMarker('drafts.id')}))`:'';
     const statements = [
       binding
         .prepare(
-          "UPDATE drafts SET recipient_email = ?, subject = ?, body = ?, merge_review_json = NULL, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND is_stale = 0 AND NOT EXISTS (SELECT 1 FROM outbound_messages WHERE draft_id = drafts.id AND revision = drafts.revision)"
+          `UPDATE drafts SET recipient_email = ?, subject = ?, body = ?, merge_review_json = NULL, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND is_stale = 0 AND NOT EXISTS (SELECT 1 FROM outbound_messages WHERE draft_id = drafts.id AND revision = drafts.revision)${replyFence}`
         )
-        .bind(input.recipientEmail, input.subject, input.body, input.updatedAt, input.id, input.expectedRevision),
+        .bind(input.recipientEmail, input.subject, input.body, input.updatedAt, input.id, input.expectedRevision, ...(replyFence?[input.recipientEmail]:[])),
       binding
         .prepare(
           "INSERT INTO timeline_entries (id, kind, occurred_at, recorded_at, actor_type, actor_id, source, payload_json) SELECT ?, 'draft.updated', ?, ?, 'operator', ?, 'drafts', ? WHERE EXISTS (SELECT 1 FROM drafts WHERE id = ? AND revision = ? AND updated_at = ?)"
