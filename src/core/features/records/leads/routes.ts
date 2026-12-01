@@ -29,7 +29,7 @@ async function conversionForm(db: D1Database, form: Record<string, string>) {
   const { stageId, title, valueCents, ownerId, expectedCloseAt } = form;
   const fields = async (prefix: string, kind: 'contact' | 'company' | 'opportunity') => {
     const definitions = await typedFields(db, kind);
-    return Object.fromEntries(definitions.filter(field => !field.archived).flatMap(field => {
+    return Object.fromEntries(definitions.filter(field => !field.archived).flatMap<[string, string | number | boolean]>(field => {
       const value = form[prefix + '.' + field.field_key];
       if (!value) return [];
       if (field.value_type === 'number') return [[field.field_key, Number(value)]];

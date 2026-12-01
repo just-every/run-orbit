@@ -44,7 +44,7 @@ export function LeadsInbox({ leads, nextBefore, status, error }: Inbox & { statu
         <label>Company<input name="companyName" maxLength={500} required /></label>
         <label>Company domain (optional)<input name="companyDomain" maxLength={500} /></label>
         <label>Source<input name="source" maxLength={500} required /></label>
-        <label>Email consent<select name="consent" defaultValue="not_recorded">
+        <label>Email consent<select aria-label="Email consent" name="consent" defaultValue="not_recorded">
           {Object.entries(consentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         {error ? <OperatorState kind="error">{error}</OperatorState> : null}
@@ -80,7 +80,7 @@ export function LeadPage({ lead, history, contactability, options, error }: Deta
       {options ? <ConversionForm action={action} title={lead.company_name + ' opportunity'} options={options} /> : null}
       {lead.status !== 'converted' ? <form action={action + '/activities'} method="post" className="operator-surface workbench-form record-create">
         <h2>Log activity</h2>
-        <label>Activity type<select name="kind"><option value="note">Note</option><option value="call">Call</option><option value="meeting">Meeting</option></select></label>
+        <label>Activity type<select aria-label="Activity type" name="kind"><option value="note">Note</option><option value="call">Call</option><option value="meeting">Meeting</option></select></label>
         <label>Details<textarea name="text" maxLength={10000} required /></label>
         <button className="operator-button">Save activity</button>
       </form> : null}
@@ -110,12 +110,12 @@ function ConversionForm({ action, title, options }: { action: string; title: str
     <h2>Convert to contact, company and deal</h2>
     <p>Orbit reuses a contact with the same email and keeps any existing do-not-contact setting. It uses that contact’s primary company or matches the company domain when provided.</p>
     <label>Deal title<input name="title" defaultValue={title.slice(0, 500)} maxLength={500} required /></label>
-    <label>Stage<select name="stageId" required><option value="">Choose a stage</option>
+    <label>Stage<select aria-label="Stage" name="stageId" required><option value="">Choose a stage</option>
       {options.stages.map(stage => <option key={stage.id} value={stage.id}>{stage.pipeline} · {stage.name}</option>)}
     </select></label>
     <label>Deal value (in minor currency units)<input name="valueCents" type="number" min="0" max="100000000000" defaultValue="0" /></label>
     <label>Expected close date<input name="expectedCloseAt" type="date" /></label>
-    <label>Deal owner<select name="ownerId"><option value="">Unassigned</option>
+    <label>Deal owner<select aria-label="Deal owner" name="ownerId"><option value="">Unassigned</option>
       {options.operators.map(person => <option key={person.id} value={person.id}>{person.display_name}</option>)}
     </select></label>
     <ConversionFields label="New contact fields" prefix="contactFields" fields={options.contactFields} people={options.operators} />

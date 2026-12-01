@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { createId } from '../../../shared/ids';
 import { isFullOperator } from '../../access/identity-class';
 import { contactPrimaryCompanyActivity } from '../../relationships';
+import { executeArchiveErasure } from '../archive-erasure';
 import { companyDomainKey, contactEmailKey } from '../identity';
 import { RecordsRepository } from '../repository';
 import { audit, RecordError } from '../shared';
@@ -64,11 +65,13 @@ export class LeadRepository {
       SELECT 'lead_mutation_guard',NULL WHERE NOT (${condition})`).bind(...bindings);
   }
 
-  private async write(actor: string, statements: D1PreparedStatement[]) {
+  private async write(actor: string, statements: D1PreparedStatement[], eraseArchiveCopies = false) {
     const authority = this.guard(`EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND o.status='active'
       AND NOT EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=o.id))`, actor);
     try {
-      await this.db.batch([authority, ...statements]);
+      const guarded = [authority, ...statements];
+      if (eraseArchiveCopies) await executeArchiveErasure(this.db, guarded);
+      else await this.db.batch(guarded);
     } catch (error) {
       if (String(error).includes('record_leads.email_key')) {
         throw new RecordError(409, 'A lead with this email is already in the inbox.');
@@ -132,7 +135,7 @@ export class LeadRepository {
       this.guard("EXISTS(SELECT 1 FROM record_leads WHERE id=? AND status<>'converted')", id),
       ...leadErasureStatements(this.db, { leadId: id }),
       audit(this.db, actor, 'lead.erased', 'lead', 'erased'),
-    ]);
+    ], true);
     return { deleted: true };
   }
 

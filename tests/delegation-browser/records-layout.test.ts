@@ -53,6 +53,13 @@ test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and 
     if((await worker.fetch(origin+'/health')).status!==200)throw new Error('Emitted Worker did not become healthy.');
     browser = await chromium.launch({headless:true,executablePath:process.env.ORBIT_CHROMIUM_EXECUTABLE,args:['--no-proxy-server','--host-resolver-rules=MAP orbit.127.0.0.1.nip.io 127.0.0.1','--proxy-bypass-list=orbit.127.0.0.1.nip.io;127.0.0.1;localhost','--no-sandbox','--use-mock-keychain','--password-store=basic',...certificateTrust(certificate.cert)]});
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors:true, extraHTTPHeaders: { Cookie: `${sessionCookieName}=${session.token}` } });
+    const leadsContext = await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true});
+    try {
+      await leadsContext.addCookies([{name:sessionCookieName,value:session.token,url:origin,secure:true,httpOnly:true,sameSite:'Lax'}]);
+      await leadConversionJourney(await leadsContext.newPage(),origin);
+    } finally {
+      await leadsContext.close();
+    }
     // Emitted documents and HTTP routes share one Worker; only provider network edges are replaced.
     await callingJourney(await context.newPage(),{fetch:worker.fetch.bind(worker),origin,provider:callingProvider,mailchimp,scheduled:async()=>{const local=(runtime as any).runtimes.find((controller:any)=>controller.mf);const emitted=await local.mf.getWorker(worker.config.name);return emitted.scheduled({cron:'* * * * *',scheduledTime:new Date()});},accountSid:callingAccount,token:callingToken});
     await calendarJourney(await context.newPage(),calendarData);
@@ -61,7 +68,6 @@ test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and 
     await collaboratorContext.close();
     await nativeLongRecordLayoutJourney(await context.newPage());
     await recordsSearchHydrationJourney(await context.newPage());
-    await leadConversionJourney(await context.newPage(),origin);
     await typedFieldsJourney(await context.newPage(),calendarData.contact);
   } finally {
     await browser?.close();

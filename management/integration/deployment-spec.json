@@ -516,6 +516,12 @@
       "name": "0093_owner_signin_rer.sql",
       "sha256": "f3851c70472dee71be47be0fa0ee71d8d9d5c3733136485bd21278de11a4ede0",
       "sql": "-- `rer signin` (rer 0.2.105 and later) writes its one-time owner grant into\n-- oa_owner_signins and picks the owner from oa_operators and oa_bootstrap.\n-- Orbit keeps its own operators, so the grant table takes rer's name (every\n-- row and its cascade to operators kept) and two read-only views project\n-- Orbit's active setup owner under the names rer reads. Only the owner is\n-- projected: rer signs in the owner, and Orbit's people stay in operators.\nALTER TABLE identity_owner_signins RENAME TO oa_owner_signins;\n\nDROP VIEW rer_owner_signin_operators;\n\nCREATE VIEW oa_operators AS\n SELECT o.id,o.email,'owner' AS role,o.status,\n  COALESCE(unixepoch(o.updated_at)*1000+CAST(substr(o.updated_at,21,3) AS INTEGER),0) AS version,\n  o.created_at\n FROM operators o WHERE o.setup_owner=1 AND o.status='active';\n\nCREATE VIEW oa_bootstrap AS\n SELECT 1 AS singleton,o.id AS claim_id FROM operators o WHERE o.setup_owner=1 AND o.status='active';\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0094_record_leads.sql",
+      "sha256": "26f861437542ba0fa67391a578669afe7fed542c296108dd561d8ad0aa89c759",
+      "sql": "CREATE TABLE record_leads (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  email_key TEXT NOT NULL UNIQUE,\n  company_name TEXT NOT NULL,\n  company_domain TEXT,\n  source TEXT NOT NULL,\n  consent TEXT NOT NULL CHECK (consent IN ('not_recorded', 'contactable', 'do_not_contact')),\n  status TEXT NOT NULL CHECK (status IN ('new', 'qualified', 'converted')),\n  created_at TEXT NOT NULL,\n  qualified_at TEXT,\n  converted_at TEXT,\n  contact_id TEXT REFERENCES contacts(id) ON DELETE SET NULL,\n  company_id TEXT REFERENCES companies(id) ON DELETE SET NULL,\n  opportunity_id TEXT UNIQUE REFERENCES opportunities(id) ON DELETE SET NULL\n);\nCREATE INDEX record_leads_inbox ON record_leads(status, id DESC);\nCREATE INDEX record_leads_contact ON record_leads(contact_id);\nCREATE INDEX record_leads_company ON record_leads(company_id);\n\nCREATE TABLE record_lead_entries (\n  lead_id TEXT NOT NULL REFERENCES record_leads(id) ON DELETE CASCADE,\n  entry_id TEXT NOT NULL REFERENCES timeline_entries(id) ON DELETE CASCADE,\n  PRIMARY KEY (lead_id, entry_id)\n);\nCREATE INDEX record_lead_entries_entry ON record_lead_entries(entry_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
