@@ -57,8 +57,19 @@ export async function calendarJourney(page,data){
  for(const width of [1440,390]){await page.setViewportSize({width,height:900});await proof('gmail-send-as-review',width,approval,'#send-approval');}
  await page.setViewportSize({width:1440,height:900});
  for(const source of data.scopeSources){
-  await page.goto('/app/settings/capture');
   const card=page.locator(`#capture-source-${source.id}`),scope=card.locator('.capture-source-scope');
+  const showScope=async navigate=>{
+   const [options]=await Promise.all([
+    page.waitForResponse(async response=>{
+     if(new URL(response.url()).pathname!==`/api/v1/capture/sources/${source.id}/options`||response.request().method()!=='GET')return false;
+     return response.status()!==200||!(await response.json()).continuation;
+    }),
+    navigate(),
+   ]);
+   expect(options.status()).toBe(200);
+   await expect(scope.getByRole('button',{name:'Save selected scope',exact:true})).toBeVisible();
+  };
+  await showScope(()=>page.goto('/app/settings/capture'));
   await expect(scope.getByLabel('Start date',{exact:true})).toHaveValue(data.savedWindow.start.slice(0,10));
   await expect(scope.getByLabel('End date',{exact:true})).toHaveValue(data.savedWindow.end.slice(0,10));
   await scope.getByLabel('Start date',{exact:true}).fill('2025-01-01');
@@ -66,7 +77,7 @@ export async function calendarJourney(page,data){
   await expect(card.getByRole('button',{name:'Save scope before syncing',exact:true})).toBeDisabled();
   const saved=page.waitForResponse(response=>new URL(response.url()).pathname===`/api/v1/capture/sources/${source.id}/scope`&&response.request().method()==='POST');
   await scope.getByRole('button',{name:'Save selected scope',exact:true}).click();expect((await saved).status()).toBe(200);
-  await page.reload();
+  await showScope(()=>page.reload());
   await expect(scope.getByLabel('Start date',{exact:true})).toHaveValue('2025-01-01');
   await expect(scope.getByLabel('End date',{exact:true})).toHaveValue('2028-01-01');
   const response=await page.request.get('/api/v1/capture/sources');expect(response.status()).toBe(200);

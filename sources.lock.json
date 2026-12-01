@@ -2367,7 +2367,7 @@
       "executable": false
     },
     "newtests/t096/browser-dashboard.ts": {
-      "sha256": "0978c721eb1d82e671085692bb6cc4ba167882ebd1e082b46fbb568d61beb4ae",
+      "sha256": "ba7c7a433813ff44e1860216f83802fa4c353fea481a7278bf5a100e8749303a",
       "executable": false
     },
     "newtests/t096/browser-forecast-journey.ts": {
@@ -10647,7 +10647,7 @@
       "executable": false
     },
     "tests/agent-door/graph-fixture.mjs": {
-      "sha256": "b3a284c80dc0a45db04c75e02daa222d4893c7a76e41c11167cd1e553f43b953",
+      "sha256": "73db7dc45bde920ff000bb840015af8d48768a117bd18c342eb49b8a5fb9f9e5",
       "executable": false
     },
     "tests/agent-door/initialize-owner.mjs": {
@@ -10663,7 +10663,7 @@
       "executable": false
     },
     "tests/agent-door/workflow-fixture.mjs": {
-      "sha256": "d086ac0a3a0d3f0828f4cc146d96db88fb2f3d10a5d7fe46739f8b3c0448dc3e",
+      "sha256": "8aa3322340c0982c06c84a2b32cdc43fa6c5c4294ccbba372fe81b7b205003bb",
       "executable": false
     },
     "tests/archive/browser.spec.mjs": {
@@ -10875,7 +10875,7 @@
       "executable": false
     },
     "tests/delegation-browser/calendar-journey.mjs": {
-      "sha256": "909fed658bfa3cc0f5ece24e5e3be788f73d40368db879f894ca3801ebcb027b",
+      "sha256": "0473245c65c18da39d86032b6420c8ced78603a2c0291c8d0af4a0c72bc84b78",
       "executable": false
     },
     "tests/delegation-browser/calling-journey.mjs": {

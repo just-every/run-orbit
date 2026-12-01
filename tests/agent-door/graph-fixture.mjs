@@ -1,10 +1,11 @@
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 
 /** Genuine native consent and uploaded mail for each conformance policy phase. */
-export async function graphFixture({request,origin,cookie}){
+export async function graphFixture({request,origin,cookie,mail}){
  const tag='synthetic-orbit-graph-'+randomUUID();
+ const post=(path,body,form,redirect)=>request(new URL(path,origin).href,{method:'POST',redirect,headers:{Cookie:cookie,Origin:origin,'Content-Type':form?'application/x-www-form-urlencoded':'application/json'},body:form?new URLSearchParams(body).toString():JSON.stringify(body)});
  const send=async(path,body,form=false,redirect='follow')=>{
-  const response=await request(new URL(path,origin).href,{method:'POST',redirect,headers:{Cookie:cookie,Origin:origin,'Content-Type':form?'application/x-www-form-urlencoded':'application/json'},body:form?new URLSearchParams(body).toString():JSON.stringify(body)});
+  const response=await post(path,body,form,redirect);
   if(response.status>=400)throw new Error('Native graph fixture request refused');return response;
  };
  const create=async(kind,record)=>(await (await send('/api/v1/records/'+kind,record)).json()).id;
@@ -23,7 +24,20 @@ export async function graphFixture({request,origin,cookie}){
  if(!signal)throw new Error('Native graph fixture evidence absent');
  const callback='https://assistant.example.test/callback',verifier=randomBytes(32).toString('hex');
  await send('/delegation/clients',{id:tag,redirect_uri:callback},true);
- const consent=await send('/delegation/authorize',{client_id:tag,redirect_uri:callback,response_type:'code',state:randomUUID(),code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`])},true,'manual');
+ const selection={client_id:tag,redirect_uri:callback,response_type:'code',state:randomUUID(),code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`])};
+ const authorize=()=>post('/delegation/authorize',selection,true,'manual');
+ const requestedAt=Date.now();
+ let consent=await authorize();
+ if(consent.status===403&&(await consent.text()).includes('Orbit sent a confirmation link to your email address.')){
+  // Conformance can outlast the owner's ten-minute proof. Complete the native challenge in that session.
+  const links=mail.read({after:requestedAt}).flatMap(message=>message.text.match(/https:\/\/[^\s]+/g)??[]).map(value=>new URL(value));
+  const token=links.find(url=>url.origin===origin&&url.pathname==='/auth/confirm')?.searchParams.get('token');
+  if(!token)throw new Error('Native graph fixture confirmation email was unavailable');
+  const confirmed=await post('/auth/confirm',{token},false,'manual');
+  if(confirmed.status!==303)throw new Error('Native graph fixture confirmation was refused');
+  await confirmed.body?.cancel();
+  consent=await authorize();
+ }
  if(consent.status!==303)throw new Error('Native graph fixture consent refused');
  const code=new URL(consent.headers.get('location')).searchParams.get('code');
  const credential=await (await send('/api/delegation/v1/token',{grant_type:'authorization_code',client_id:tag,redirect_uri:callback,code,code_verifier:verifier},true)).json();
