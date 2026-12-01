@@ -41,7 +41,13 @@ test('DATA-003 current sales capabilities round-trip without authority and erase
     assert.equal(imported.state, 'complete');
     for (const table of ['capture_sources', 'capture_items', 'capture_proposals', 'signals', 'signal_links', 'unlinked_signals'])
       assert.deepEqual((await target.db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results, (await f.db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results, `${table} restores equivalently`);
-    for (const [table,column] of [['record_mail_drafts','id'],['record_mail_context','draft_id'],['timeline_entries','id']]){
+    const draftSql='SELECT * FROM record_mail_drafts WHERE id=?';
+    const savedDraft=await f.db.prepare(draftSql).bind(draftId).first();
+    assert.ok(savedDraft);
+    assert.deepEqual(await target.db.prepare(draftSql).bind(draftId).first(),{
+      ...savedDraft,is_stale:1,stale_reason:'Archive restored; review before sending'
+    });
+    for (const [table,column] of [['record_mail_context','draft_id'],['timeline_entries','id']]){
       const sql=`SELECT * FROM ${table} WHERE ${column}=?`;
       assert.deepEqual(await target.db.prepare(sql).bind(draftId).first(),await f.db.prepare(sql).bind(draftId).first(),`${table} preserves the reply draft`);
     }

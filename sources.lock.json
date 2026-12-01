@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7998072311d96949ca2265ebe96e3c3c3a31ab4fed38802dc597ecb1eb84df07",
+      "sha256": "081cc2a946626aa97b9f54a25a4c530ed375973747d6e891a8e7017141a9fbe9",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "811a73b6831e3b91eaab7b134e346df57deddb3b841492b1b256341eb1ce4180",
+      "sha256": "ac46d647b1c5cb40d2019e9cdcd8613fcb8cc906bf7fe250cc53685397c57a7e",
       "executable": false
     },
     "DEMO.md": {
@@ -10511,7 +10511,7 @@
       "executable": false
     },
     "tests/core/capture-data.test.ts": {
-      "sha256": "7737878e4e7a65127b5cbd2cbeef323d31bd64b74f252bf1dc93b2ae57f2a2c0",
+      "sha256": "a9725b3079c36c52215eda86ba0a0278f5200c86a510160d031ef00428f1a7ae",
       "executable": false
     },
     "tests/core/capture-erasure.test.ts": {
