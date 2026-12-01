@@ -161,9 +161,14 @@ async function proveCollaboratorLeadPrivacy(
 ) {
   await db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(t.actor).run();
   const admin = '/api/v2/access/workspaces/workspace';
+  const records = '/api/v1/records';
+  const companyPath = records + '/company/' + lead.company_id;
+  const sharedNote = await t.json(companyPath + '/entries', {
+    body: { kind: 'note', text: 'Ordinary note on the shared company', occurredAt: new Date().toISOString() },
+  }, 200);
   const email = 'lead-collaborator@example.test';
   const invitation = await t.json(admin + '/invitations', {
-    body: { email, role: 'guest', expiresAt: new Date(Date.now() + 86400000).toISOString() },
+    body: { email, role: 'analyst', expiresAt: new Date(Date.now() + 86400000).toISOString() },
   }, 200);
   const viewer = await emailLinkSignIn(db, email);
   const call = (path: string, body?: object) => t.app.request('https://orbit.test' + path, {
@@ -177,12 +182,12 @@ async function proveCollaboratorLeadPrivacy(
       actions: ['graph.read', 'entries.read'], fields: [], purpose: 'Review linked sales records', expiresAt: null,
     } }, 200);
   }
-  const records = '/api/v1/records';
   assert.equal((await call(records + '/lead/' + lead.id)).status, 403);
   assert.equal((await call(records + '/lead/' + lead.id + '/convert', {})).status, 403);
-  const company = await call(records + '/company/' + lead.company_id);
-  assert.equal(company.status, 200);
-  const detail = await company.json() as { timeline: { kind: string }[] };
+  const company = await call(companyPath);
+  assert.equal(company.status, 200, await company.clone().text());
+  const detail = await company.json() as { timeline: { id: string; kind: string }[] };
+  assert.ok(detail.timeline.some(entry => entry.id === sharedNote.id), 'the collaborator can read ordinary entries on the granted company');
   assert.ok(!detail.timeline.some(entry => entry.kind.startsWith('lead.')));
   assert.ok(!JSON.stringify(detail).includes(privateText));
 }

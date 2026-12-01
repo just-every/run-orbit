@@ -11767,7 +11767,7 @@
       "executable": false
     },
     "tests/support/lead-conversion-proof.ts": {
-      "sha256": "dfe96a17efc572e835da8a9ff8c3a741fe2598f3490e37b4929486ffa8db38c0",
+      "sha256": "fa47fbb2ca7b58aee08133428efa36802a25ce9c154f69c04291a6541c8976b7",
       "executable": false
     },
     "tests/support/mail-transport-client.ts": {
