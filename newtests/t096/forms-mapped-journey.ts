@@ -126,9 +126,15 @@ export async function formsMappedJourney(){
   assert.deepEqual(await call(`${base}/${saved.id}/submissions`),submissionsAfterUnassigned);assert.deepEqual(await noticeInventory(),noticesAfterUnassigned);
   // Normal NOW events still notify after the form batch, and old rows stay intact.
   const ordinaryBefore=await inboxFor(0),ordinary=await call('/api/v1/records/opportunity','POST',{title:'Ordinary customer meeting',stage_id:f.stage,owner_id:reps[0].id,value_cents:0},201);
+  const assignmentInbox=await inboxFor(0);
+  const assignmentNotices=assignmentInbox.notifications.filter((notice:any)=>!ordinaryBefore.notifications.some((previous:any)=>previous.id===notice.id));
+  assert.equal(assignmentInbox.unread,ordinaryBefore.unread+1);
+  assert.equal(assignmentNotices.length,1);
+  assert.equal(assignmentNotices[0].kind,'record.assigned');
+  assert.equal(assignmentNotices[0].opportunityId,ordinary.id);
   await call(`/api/v1/workbench/opportunities/${ordinary.id}/events`,'POST',{type:'meeting.booked',subject:'Ordinary customer meeting',occurredAt:new Date().toISOString(),eventId:crypto.randomUUID()},201);
-  const ordinaryInbox=await inboxFor(0),ordinaryNotices=ordinaryInbox.notifications.filter((notice:any)=>!ordinaryBefore.notifications.some((previous:any)=>previous.id===notice.id));assert.equal(ordinaryInbox.unread,ordinaryBefore.unread+1);assert.equal(ordinaryNotices.length,1);assert.equal(ordinaryNotices[0].kind,'opportunity.now');assert.equal(ordinaryNotices[0].opportunityId,ordinary.id);
-  for(const notice of ordinaryBefore.notifications)assert.deepEqual(ordinaryInbox.notifications.find((item:any)=>item.id===notice.id),notice);
+  const ordinaryInbox=await inboxFor(0),ordinaryNotices=ordinaryInbox.notifications.filter((notice:any)=>!assignmentInbox.notifications.some((previous:any)=>previous.id===notice.id));assert.equal(ordinaryInbox.unread,assignmentInbox.unread+1);assert.equal(ordinaryNotices.length,1);assert.equal(ordinaryNotices[0].kind,'opportunity.now');assert.equal(ordinaryNotices[0].opportunityId,ordinary.id);
+  for(const notice of assignmentInbox.notifications)assert.deepEqual(ordinaryInbox.notifications.find((item:any)=>item.id===notice.id),notice);
   const scope=`/api/v1/records/ownership/company-rule/${company.id}`;
   const companyOwner=await call('/api/v1/records/ownership/review','POST',{kind:'company',ids:[company.id],ownerId:reps[0].id});
   await call(`/api/v1/records/ownership/${companyOwner.id}/apply`,'POST',{});

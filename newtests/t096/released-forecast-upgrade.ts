@@ -65,14 +65,17 @@ export async function proveReleasedForecastUpgrade(){
   await target.upgrade('0049_opt_out_capabilities.sql');db=target.db;await assertRetained(db,before);
   const preceding=await snapshot(db),precedingCatalog=await releasedCatalog(db),precedingHash=await foldSchemaHash(precedingCatalog);
   const beforeQuoteTables=foldDomainTables.filter(name=>![...quoteArchiveTables,'company_contact_owner_rules'].includes(name));
-  const beforeLeadTables=beforeQuoteTables.filter(name=>!['record_leads','record_lead_entries','sales_sequence_versions'].includes(name));
+  const beforeSequenceTables=beforeQuoteTables.filter(name=>name!=='sales_sequence_versions');
+  const beforeLeadTables=beforeSequenceTables.filter(name=>!['record_leads','record_lead_entries'].includes(name));
   await target.upgrade('0091_zoom_meetings.sql');db=target.db;
   const beforeFormNotice=await snapshot(db),beforeFormNoticeCatalog=await foldInstalledCatalog(db,beforeLeadTables),beforeFormNoticeHash=await foldSchemaHash(beforeFormNoticeCatalog);
   await target.upgrade('0093_owner_signin_rer.sql');db=target.db;
-  const beforeSequences=await snapshot(db),beforeSequencesCatalog=await foldInstalledCatalog(db,beforeLeadTables),beforeSequencesHash=await foldSchemaHash(beforeSequencesCatalog);
+  const beforeLeads=await snapshot(db),beforeLeadsCatalog=await foldInstalledCatalog(db,beforeLeadTables),beforeLeadsHash=await foldSchemaHash(beforeLeadsCatalog);
+  await target.upgrade('0096_record_leads.sql');db=target.db;
+  const beforeSequences=await snapshot(db),beforeSequencesCatalog=await foldInstalledCatalog(db,beforeSequenceTables),beforeSequencesHash=await foldSchemaHash(beforeSequencesCatalog);
   await target.upgrade('0097_sales_sequence_versions.sql');db=target.db;
   const beforeQuotes=await snapshot(db),beforeQuoteSchema=await foldInstalledCatalog(db,beforeQuoteTables);
-  await target.upgrade('0094_company_contact_owner_rules.sql');db=target.db;
+  await target.upgrade('0100_company_contact_owner_rules.sql');db=target.db;
   await db.prepare("INSERT INTO company_contact_owner_rules VALUES(?,'fill')").bind(company.id).run();
   const beforeRuleReview=await snapshot(db),beforeRuleReviewCatalog=await foldInstalledCatalog(db);
   const priorRuleManifest=manifestFor(beforeRuleReviewCatalog,beforeRuleReview,await foldSchemaHash(beforeRuleReviewCatalog),now);
@@ -81,6 +84,7 @@ export async function proveReleasedForecastUpgrade(){
   assert.equal(await db.prepare('SELECT mode FROM company_contact_owner_rules WHERE company_id=?').bind(company.id).first('mode'),'fill');
   const installed=await foldInstalledCatalog(db),preDirect=preDirectNotificationCatalog(installed),currentRows=await snapshot(db);
   assert.deepEqual((await validateFoldManifest(db,manifestFor(installed,currentRows,await foldSchemaHash(installed),now))).inputCatalog,installed);
+  assert.deepEqual((await validateFoldManifest(db,manifestFor(beforeLeadsCatalog,beforeLeads,beforeLeadsHash,now))).inputCatalog,beforeLeadsCatalog);
   assert.deepEqual((await validateFoldManifest(db,manifestFor(beforeSequencesCatalog,beforeSequences,beforeSequencesHash,now))).inputCatalog,beforeSequencesCatalog);
   assert.deepEqual(preQuoteCatalog(installed),beforeQuoteSchema,'Quote migration keeps every preceding archive field and schema object');
   assert.deepEqual((await validateFoldManifest(db,manifestFor(beforeQuoteSchema,beforeQuotes,await foldSchemaHash(beforeQuoteSchema),now))).inputCatalog,beforeQuoteSchema);

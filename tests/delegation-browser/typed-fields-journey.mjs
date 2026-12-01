@@ -80,7 +80,7 @@ async function createWithTypedFields(page,contact){
  await page.getByRole('button',{name:'Create company',exact:true}).click();
  await expect(page).toHaveURL(/\/app\/companies\/[0-9A-HJKMNP-TV-Z]{26}$/);
  await expect(page.getByLabel('Deployment environment',{exact:true})).toHaveValue('Cold storage');
- await page.goto('/app/companies?q=Cold%20storage');
+ await page.goto('/app/companies?owner=all&q=Cold%20storage');
  await expect(page.locator('.records-list>li')).toHaveCount(1);
  await expect(page.getByRole('heading',{name:'Synthetic warehouse operator'})).toBeVisible();
 

@@ -73,6 +73,10 @@ export async function salesforceBrowserFlow(page, settings) {
   expect(linked.record.stage_id).toBe(stage.id);
   expect(linked.contacts.map(row=>row.id).sort()).toEqual([buyer.id,adviser.id].sort());
   expect(linked.contacts.find(row=>row.is_primary).id).toBe(adviser.id);
+  const [closed] = await list('opportunity','Salesforce Birch rollout');
+  const closedResponse = await page.request.get(`/api/v1/records/opportunity/${closed.id}`);
+  expect(closedResponse.ok()).toBe(true);
+  expect((await closedResponse.json()).contacts).toMatchObject([{email:'sf-jo@example.test',is_primary:0}]);
 
   const recordPage = await page.context().newPage();
   try {

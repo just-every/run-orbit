@@ -78,7 +78,7 @@ export function TasksPage() {
    {error && <OperatorState kind="error">{error}</OperatorState>}{notice && <p className="tasks-page__notice" role="status">{notice}</p>}
    {creating && data && <SalesTaskForm key="new" data={data} busy={busy} onSave={input => save(input)} onCancel={() => setCreating(false)}/>}
    {missing && <OperatorState kind="error">Not found: that task does not exist or was deleted.</OperatorState>}
-   {linked && <ul className="tasks-page__rows tasks-page__linked" aria-label="Opened task">{row(linked)}</ul>}
+   {linked && linked.id === openId && !listed && <ul className="tasks-page__rows tasks-page__linked" aria-label="Opened task">{row(linked)}</ul>}
    <div className={`tasks-page__body${view === 'calendar' ? ' tasks-page__body--calendar' : ''}`}>
     {view === 'calendar' && data && <TaskCalendar date={date || data.today} onDate={value => {setDate(value); setOffset(0);}}/>}
     <div className="operator-surface tasks-page__list" aria-busy={loading}>

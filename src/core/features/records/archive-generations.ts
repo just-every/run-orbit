@@ -29,7 +29,7 @@ export const preOptOutCapabilityCatalog=(catalog:ArchiveTable[])=>catalog.filter
 const companyOwnerReviewTriggers=['contact','owner'].flatMap(subject=>
  ['insert','update','delete'].map(operation=>`company_contact_owner_review_${subject}_${operation}`));
 const preCompanyOwnerReviewCatalog=(catalog:ArchiveTable[])=>beforeSlice(catalog,['company_contact_owner_review_clocks'],companyOwnerReviewTriggers);
-/** Remove the exact rule objects when matching archives from before 0094. */
+/** Remove the exact rule objects when matching archives from before 0100. */
 function preCompanyContactOwnerCatalog(catalog:ArchiveTable[]){
  const triggers=['company_contact_owner_insert','company_contact_owner_update','company_contact_primary_insert','company_contact_primary_update'];
  return beforeSlice(preCompanyOwnerReviewCatalog(catalog),companyContactOwnerArchiveTables,triggers).map((table:SchemaObjectTable)=>table.schemaObjects?
