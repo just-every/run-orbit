@@ -18,13 +18,13 @@ export async function currentSalesData(f:CaptureFixture){
   assert.ok(response.ok,`${method} ${path}: ${response.status} ${await response.clone().text()}`);return response.json() as Promise<any>;
  };
  const native='/api/v1',fold='/api/v2/workspaces/workspace',operations=fold+'/operations';
- const sequenceInput={name:'Rollout sequence',visibility:'workspace',steps:[
+ const sequenceInput={name:'Rollout sequence',visibility:'private',steps:[
   {kind:'email',delayBusinessDays:0,subject:'Rollout',body:'Send the proposal to ana@acme.example.'},
   {kind:'wait',delayBusinessDays:2},
  ]};
  const initialSequence=await call(native+'/sequences',sequenceInput);
  const sequencePath=native+'/sequences/'+initialSequence.current.id;
- const savedSequence=await call(sequencePath,{...sequenceInput,revision:1,steps:[
+ const savedSequence=await call(sequencePath,{...sequenceInput,visibility:'workspace',revision:1,steps:[
   {kind:'call',delayBusinessDays:3,instructions:'Confirm the rollout.'},
  ]},'PUT');
  const record=await call(`${native}/records/contact/${f.ana}`);

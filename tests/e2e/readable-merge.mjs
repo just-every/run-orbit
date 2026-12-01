@@ -1,4 +1,3 @@
-import { sequenceLibraryJourney } from './sequences.mjs';
 import {expect} from '@playwright/test';
 import {authenticateOperator} from './operator-session.mjs';
 
@@ -40,6 +39,5 @@ export async function readableMergeReview(browser,page,draft,info){
   const timelineDraft=page.locator(`a[href="/app/drafts/${draft.id}"]`).first();await expect(timelineDraft).toHaveText(render.subject);await expect(timelineDraft).not.toContainText('{{');
   for(const width of [1440,390]){await page.setViewportSize({width,height:900});await timelineDraft.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath(`rendered-draft-timeline-${width}.png`),fullPage:true});}
 
-  await sequenceLibraryJourney(page, owner);
  }finally{await ownerContext.close();}
 }

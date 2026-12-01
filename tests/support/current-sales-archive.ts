@@ -23,8 +23,11 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  const request=(path:string,body?:unknown,method=body===undefined?'GET':'POST',override?:string)=>app.request('https://orbit.test'+path,{method,headers:{Cookie:override??cookie,Origin:'https://orbit.test','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
  const call=async(path:string,body?:unknown,method?:string)=>{const response=await request(path,body,method);assert.ok(response.ok,`${path}: ${response.status} ${await response.clone().text()}`);return response.json() as Promise<any>;};
  const restoredSequence=await call(data.sequencePath);
- assert.deepEqual(restoredSequence,{...data.savedSequence,current:{...data.savedSequence.current,owned:source.operator===target.actor}});
- const historicalSequence=await call(data.sequencePath+'/revisions/1');
+ assert.deepEqual(restoredSequence,{current:{...data.savedSequence.current,owned:false},revisions:[2]});
+ const historicalPath=data.sequencePath+'/revisions/1';
+ assert.equal((await request(historicalPath)).status,404,'A private revision stays private after restore');
+ const sourceOperator=await testAuth(target.db).createSession(source.operator);
+ const historicalSequence=await call(historicalPath,undefined,'GET',`__Host-orbit_session=${sourceOperator.token}`);
  assert.match(historicalSequence.steps[0].body,/ana@acme\.example/);
  await proveWorkflowCustody(source,target,data.workflow,request);
  let job=await call('/api/v1/records/archive/exports',{});
@@ -52,7 +55,7 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
   const stable=(entries:typeof original)=>entries.map(row=>JSON.stringify(row)).sort();
   assert.equal(await lineageHash(stable(restored)),await lineageHash(stable(original)),`${table} complete content digest survives`);
  }
- const otherSession=await testAuth(target.db).createSession(source.operator);assert.equal((await request(`/api/v1/records/archive/exports/${job.id}/download`,undefined,'GET',`__Host-orbit_session=${otherSession.token}`)).status,404,'one full operator cannot download another operator export job');
+ assert.equal((await request(`/api/v1/records/archive/exports/${job.id}/download`,undefined,'GET',`__Host-orbit_session=${sourceOperator.token}`)).status,404,'one full operator cannot download another operator export job');
  assert.equal(await target.db.prepare('SELECT count(*) n FROM access_form_authorities').first('n'),0);
  assert.equal(await target.db.prepare('SELECT count(*) n FROM publication_targets').first('n'),0);
  assert.equal(await target.db.prepare('SELECT count(*) n FROM delegation_grants').first('n'),0);

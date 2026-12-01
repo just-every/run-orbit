@@ -96,7 +96,7 @@ export function SequencesPage() {
     });
   }
 
-  return <OperatorShell eyebrow="Settings · Mail" title="Sequences"
+  return <OperatorShell eyebrow="Settings · Mail" title="Sequences" pollNotifications={false}
     action={<a className="operator-back-link" href="/app/settings/mail/library">Message library</a>}>
     {library.loading && <OperatorState>Loading sequences…</OperatorState>}
     {library.error && <OperatorState kind="error">{library.error.message}</OperatorState>}
