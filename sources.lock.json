@@ -5771,7 +5771,7 @@
       "executable": false
     },
     "src/core/features/capture/proposals.ts": {
-      "sha256": "82e40341088f5db303706adc6abe4901a88ba21f9e7a4064dda6f82217cd041b",
+      "sha256": "9fdf1ec66ad4df1ff6cff33f169c8aed81134ac207dfd6a4da45952a6e371047",
       "executable": false
     },
     "src/core/features/capture/provider-evidence.ts": {
@@ -5839,7 +5839,7 @@
       "executable": false
     },
     "src/core/features/capture/targets.ts": {
-      "sha256": "7a072af1e16de8178d5a67f8e8d8e7a168c7b80d9b7bee902bd7b1a4fa0770e9",
+      "sha256": "3a63db9fa62f0a02598594c085d98a3803a19f074257a245dd19f0e3c3ebad00",
       "executable": false
     },
     "src/core/features/capture/windows-zones.ts": {

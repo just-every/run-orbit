@@ -1,17 +1,20 @@
 import {targetsFor,type SignalTarget} from '../ingestion/linking-repository';
 
-const meetingDealQuery=`FROM opportunities o
+const meetingDealQuery=(contacts:string)=>`FROM opportunities o
  WHERE EXISTS(SELECT 1 FROM opportunity_contacts oc
-  JOIN json_each(?) c ON c.value=oc.contact_id WHERE oc.opportunity_id=o.id)`;
+  JOIN json_each(${contacts}) c ON c.value=oc.contact_id WHERE oc.opportunity_id=o.id)`;
+
+export const meetingDealChoicesSql=`SELECT json_group_array(json_object('id',deal.id,'title',deal.title))
+ FROM (SELECT o.id,o.title ${meetingDealQuery("json_extract(p.details_json,'$.contactIds')")} ORDER BY o.title,o.id) deal`;
 
 export async function meetingDeals(db:D1Database,contactIds:string[]){
- return (await db.prepare(`SELECT o.id,o.title ${meetingDealQuery} ORDER BY o.title,o.id`)
+ return (await db.prepare(`SELECT o.id,o.title ${meetingDealQuery('?')} ORDER BY o.title,o.id`)
   .bind(JSON.stringify(contactIds)).all<{id:string;title:string}>()).results;
 }
 
 export function meetingDealFence(db:D1Database,contactIds:string[],opportunityId:string){
  return db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'capture_meeting_deal',NULL
-  WHERE NOT EXISTS(SELECT 1 ${meetingDealQuery} AND o.id=?)`).bind(JSON.stringify(contactIds),opportunityId);
+  WHERE NOT EXISTS(SELECT 1 ${meetingDealQuery('?')} AND o.id=?)`).bind(JSON.stringify(contactIds),opportunityId);
 }
 
 /** The company of each linked contact or opportunity, so captured evidence lands on the account too. */
