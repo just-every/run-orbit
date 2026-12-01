@@ -94,6 +94,8 @@ export async function assignedSellerJourney() {
       await expect(access.getByRole('combobox',{name:`Deal access for ${email}`,exact:true})).toBeEnabled();
     }
 
+    assert.equal((await json(first,'/auth/session')).operator.role,'member');
+    assert.equal((await json(owner,'/auth/session')).operator.role,'owner');
     await checkReads(first,[west],[east,shared,unassigned]);
     await checkReads(second,[east],[west,shared,unassigned]);
     await checkPages(westPage,[west],[east,shared,unassigned]);

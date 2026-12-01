@@ -47,7 +47,7 @@ export function collaboratorNativeBoundary(db:D1Database):MiddlewareHandler<{Var
     const {changes,base}=input.data;
     const fields=Object.keys(changes);
     check(fields.length&&fields.every(key=>sellerEditableFields.includes(key))&&Object.keys(base).every(key=>fields.includes(key)),'Change the deal title, value or expected close date.');
-    const access=new AccessService(db),actor=await access.authorizeLegacy(operator,crypto.randomUUID(),'legacy.write');
+    const access=new AccessService(db),actor=await access.authorizeLegacy(operator,crypto.randomUUID());
     const result=await restrictedEdit(db,actor,'opportunity',deal[1],changes,{access,base});
     const record=await legacyDatabase(db,actor).prepare('SELECT * FROM opportunities WHERE id=?').bind(deal[1]).first();
     if(!record)return c.json({error:'Record does not exist.'},404);

@@ -29,7 +29,7 @@ export class AccessService implements AccessPort{
   const member=await this.db.prepare("SELECT role FROM access_memberships WHERE workspace_id=? AND operator_id=? AND status='active'").bind(c.workspaceId,c.principal.operatorId).first<{role:string}>();
   const seller=member?.role===assignedSeller;
   if(seller){
-   if(resource.type==='legacy'&&['legacy.read','legacy.write'].includes(operation))return{allowedFields:[],policyEpoch:c.policyEpoch,dependencies:[]};
+   if(resource.type==='legacy'&&operation==='legacy.read')return{allowedFields:[],policyEpoch:c.policyEpoch,dependencies:[]};
    if(resource.type!=='opportunity'||!['graph.read','graph.search','graph.update'].includes(operation))deny();
    if(operation==='graph.update'&&fields.some(field=>!sellerEditableFields.includes(field)))deny('This field requires full operator access.');
   }

@@ -2315,7 +2315,7 @@
       "executable": false
     },
     "newtests/t096/assigned-seller-journey.ts": {
-      "sha256": "a47e4a71aabedb5ea1c79a6296121d5456b99b32639e2eced11274115d64b232",
+      "sha256": "238c3c3cfe74bbb867c3e3769edf8fe5a0ab074ef9b1c90a1c121f1cf6a424f4",
       "executable": false
     },
     "newtests/t096/browser-access-journey.ts": {
@@ -5323,7 +5323,7 @@
       "executable": false
     },
     "src/core/features/access/native-boundary.ts": {
-      "sha256": "b82d2cd5da289221aa57a5b02031e0e4a49a19dca42ef0d3bd21692f665f9b94",
+      "sha256": "ca4eb8bfcad3cda8dcce108cfbf9c68c1259fa0bb075779f8162d7a07f849e5c",
       "executable": false
     },
     "src/core/features/access/policy.ts": {
@@ -5359,7 +5359,7 @@
       "executable": false
     },
     "src/core/features/access/service.ts": {
-      "sha256": "25d835ed4be0adf5271c793abadff0cd4abff23da93ccb6dfce3189edc2febb1",
+      "sha256": "a5b5769b0bd218318d231893cb3ed75fc49f3f392e9446225df16a121cec5452",
       "executable": false
     },
     "src/core/features/access/shared-entries.tsx": {
@@ -6323,7 +6323,7 @@
       "executable": false
     },
     "src/core/features/identity/accounts.ts": {
-      "sha256": "3fc3fa3d6576bbfd2e3a5c1685e19ffb91053b49a605e7a02b7419cd39a7cf1b",
+      "sha256": "1c816333833770da0cabd4ffed4a50b03860558e5f9114db476506658df416d2",
       "executable": false
     },
     "src/core/features/identity/auth.ts": {
@@ -6379,7 +6379,7 @@
       "executable": false
     },
     "src/core/features/identity/store.ts": {
-      "sha256": "18f5b6a5ad0915f9dad5ef0654ded6efb6f805e4ae9de1f478d645541ce49f5b",
+      "sha256": "ea6bcd44ce95ff05db58ca1c9777cf8becf1e8c31692868fd06f4c6c8dff293f",
       "executable": false
     },
     "src/core/features/imports/contracts.ts": {

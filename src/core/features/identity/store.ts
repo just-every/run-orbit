@@ -1,12 +1,13 @@
 import type { CompletedSession, Session } from '@runeditrun/rer/modules/operator-auth';
 import type { NativePerson } from '@runeditrun/rer/modules/operator-auth/accounts/native';
 import { safeReturnTo } from '@runeditrun/rer/modules/operator-auth';
+import { sellerMembership } from '../access/seller-policy';
 import { createId } from '../../shared/ids';
 
 /**
  * Orbit's people projected onto Base roles: the setup owner is `owner`, every
  * other native full operator `admin` (TEAM-002: any operator may invite or
- * remove operators), and an invited collaborator `member`. Workspace roles,
+ * remove operators), and assigned-only sellers and invited collaborators `member`. Workspace roles,
  * field access and invitations stay in Orbit's access_* tables.
  */
 export type OrbitRole = 'owner' | 'admin' | 'member';
@@ -21,7 +22,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 /** The authority version: operators.updated_at in epoch milliseconds, set by every change to an operator. */
 export const version = (o: string) => `COALESCE(unixepoch(${o}.updated_at)*1000+CAST(substr(${o}.updated_at,21,3) AS INTEGER),0)`;
-const role = (o: string) => `CASE WHEN ${o}.setup_owner=1 THEN 'owner' WHEN EXISTS(SELECT 1 FROM access_collaborators x WHERE x.operator_id=${o}.id) THEN 'member' ELSE 'admin' END`;
+const role = (o: string) => `CASE WHEN ${o}.setup_owner=1 THEN 'owner' WHEN EXISTS(SELECT 1 FROM access_collaborators x WHERE x.operator_id=${o}.id) OR ${sellerMembership(o+'.id')} THEN 'member' ELSE 'admin' END`;
 export const personColumns = (o: string) => `${o}.id,${o}.email,${o}.display_name,${o}.status,${o}.setup_owner,${o}.created_at,${version(o)} AS authority_version,${role(o)} AS orbit_role`;
 
 export interface PersonRow { id: string; email: string; display_name: string; status: string; setup_owner: number; created_at: string; authority_version: number; orbit_role: OrbitRole }

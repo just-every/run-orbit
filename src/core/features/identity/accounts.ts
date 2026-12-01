@@ -41,9 +41,10 @@ export function createNativeAccounts(store: SessionStore, input: { clock: () => 
       return rows.length === 1 ? rows[0]!.subject : null;
     },
     async bindAndIssueSession({ person, principal, returnTo }) {
-      if(principal.emailVerified!==true||typeof principal.email!=='string'||principal.email.trim().toLowerCase()!==person.email||person.role==='member')return null;
+      if(principal.emailVerified!==true||typeof principal.email!=='string'||principal.email.trim().toLowerCase()!==person.email)return null;
       if (!Number.isSafeInteger(principal.providerGeneration) || principal.providerGeneration < 0) return null;
       const pin = principal.providerPin, now = input.clock();
+      // The collaborator check is in the batch so assigned sellers can use their team's provider.
       // One transaction: current person, setting, generation and pin; a binding never moves to another operator. Orbit has no passwords to revoke.
       return store.issue({ person, kind: 'oidc', now, returnTo, principal, statements: [
         guard(db, {sql:"NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=?) AND NOT EXISTS(SELECT 1 FROM identity_domain_policies WHERE domain=? AND provider_id<>?)",args:[person.id,person.email.split('@')[1]??'',principal.provider??'']}),
