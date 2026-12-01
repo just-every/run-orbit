@@ -5,12 +5,15 @@ import {boundedRequestBody,RequestBodyTooLarge} from '../../platform/bounded-req
 import {consumeRateLimit,publicIdentity} from '../../platform/public-rate-limit';
 import {RecordError} from '../records/shared';
 import {authenticateApi,ApiError,type ApiCredential} from './authority';
-import {ApiDeals} from './resources';
-import {dealReadFields} from './credentials';
+import {ApiContacts,ApiDeals} from './resources';
+import {contactReadFields,dealReadFields} from './credentials';
 
 const id=z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 const fields=z.object({title:z.string().trim().min(1).max(500),stage_id:id,value_cents:z.number().int().min(0).max(100000000000),company_id:id.nullable()}).partial().strict();
 const creation=fields.required({title:true,stage_id:true,value_cents:true});
+const readQuery=z.object({fields:z.string().optional()}).strict();
+const pageQuery=readQuery.extend({limit:z.coerce.number().int().min(1).max(100).default(50),cursor:id.optional()});
+const dealPageQuery=pageQuery.extend({title:z.string().max(500).optional()});
 async function body(request:Request){
  try{return JSON.parse(new TextDecoder().decode(await boundedRequestBody(request,16384)));}catch(error){if(error instanceof RequestBodyTooLarge)throw new ApiError(413,'The request exceeds 16 KiB.');throw new ApiError(400,'Provide a valid JSON body.');}
 }
@@ -18,7 +21,7 @@ function parse<T>(schema:z.ZodType<T>,input:unknown):T{const result=schema.safeP
 
 /** Standalone versioned resources; no operator session is consulted or created. */
 export function publicApiRoutes(db:D1Database,clock:Clock=systemClock){
- const app=new Hono<{Variables:{credential:ApiCredential}}>(),deals=new ApiDeals(db,clock);
+ const app=new Hono<{Variables:{credential:ApiCredential}}>(),deals=new ApiDeals(db,clock),contacts=new ApiContacts(db,clock);
  app.onError((error,c)=>c.json({error:error instanceof ApiError||error instanceof RecordError?error.message:'The API request failed; no success was confirmed.'},error instanceof ApiError||error instanceof RecordError?error.status:503));
  app.use('*',async(c,next)=>{
   c.header('Cache-Control','no-store');
@@ -32,20 +35,28 @@ export function publicApiRoutes(db:D1Database,clock:Clock=systemClock){
   if(count>300){c.header('Retry-After',String(60-Math.floor(now/1000)%60));return c.json({error:'API rate limit exceeded.'},429);}
   await next();
  });
- const query=(c:{req:{query:()=>Record<string,string>;queries:()=>Record<string,string[]>}},list=false)=>{
+ const query=<T>(c:{req:{query:()=>Record<string,string>;queries:()=>Record<string,string[]>}},schema:z.ZodType<T>)=>{
   if(Object.values(c.req.queries()).some(values=>values.length!==1))throw new ApiError(400,'Repeated query parameters are not supported.');
-  return parse(z.object({fields:z.string().optional(),...(list?{limit:z.coerce.number().int().min(1).max(100).default(50),cursor:id.optional(),title:z.string().max(500).optional()}:{} )}).strict(),c.req.query()) as {fields?:string;limit:number;cursor?:string;title?:string};
+  return parse(schema,c.req.query());
  };
- const selection=(credential:ApiCredential,requested?:string)=>requested===undefined?JSON.parse(credential.fields_json) as string[]:parse(z.array(z.string().min(1)).min(1).max(dealReadFields.length),requested.split(','));
- app.get('/deals',async c=>{const input=query(c,true),credential=c.get('credential');return c.json(await deals.list(credential,input,selection(credential,input.fields)));});
- app.get('/deals/:id',async c=>{const input=query(c),credential=c.get('credential'),result=await deals.read(credential,parse(id,c.req.param('id')),selection(credential,input.fields));c.header('ETag',result.etag);return c.json({deal:result.deal});});
+ const selection=(credential:ApiCredential,requested:string|undefined,maxFields:number)=>requested===undefined?JSON.parse(credential.fields_json) as string[]:parse(z.array(z.string().min(1)).min(1).max(maxFields),requested.split(','));
+ app.get('/contacts',async c=>{
+  const input=query(c,pageQuery),credential=c.get('credential');
+  return c.json(await contacts.list(credential,input,selection(credential,input.fields,contactReadFields.length)));
+ });
+ app.get('/contacts/:id',async c=>{
+  const input=query(c,readQuery),credential=c.get('credential');
+  return c.json(await contacts.read(credential,parse(id,c.req.param('id')),selection(credential,input.fields,contactReadFields.length)));
+ });
+ app.get('/deals',async c=>{const input=query(c,dealPageQuery),credential=c.get('credential');return c.json(await deals.list(credential,input,selection(credential,input.fields,dealReadFields.length)));});
+ app.get('/deals/:id',async c=>{const input=query(c,readQuery),credential=c.get('credential'),result=await deals.read(credential,parse(id,c.req.param('id')),selection(credential,input.fields,dealReadFields.length));c.header('ETag',result.etag);return c.json({deal:result.deal});});
  app.post('/deals',async c=>{
-  query(c);const key=parse(z.string().min(1).max(128),c.req.header('Idempotency-Key'));
+  query(c,readQuery);const key=parse(z.string().min(1).max(128),c.req.header('Idempotency-Key'));
   const result=await deals.create(c.get('credential'),parse(creation,await body(c.req.raw)),key);
   return c.json(result,result.replayed?200:201);
  });
  app.patch('/deals/:id',async c=>{
-  query(c);const expected=parse(z.string().regex(/^"[a-f0-9]{64}"$/),c.req.header('If-Match')),input=parse(fields,await body(c.req.raw));
+  query(c,readQuery);const expected=parse(z.string().regex(/^"[a-f0-9]{64}"$/),c.req.header('If-Match')),input=parse(fields,await body(c.req.raw));
   if(!Object.keys(input).length)throw new ApiError(400,'Provide at least one changed field.');
   return c.json(await deals.update(c.get('credential'),parse(id,c.req.param('id')),input,expected));
  });
