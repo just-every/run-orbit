@@ -9,6 +9,9 @@ const fieldLabels:Record<string,string>={
  deal_ids:'Deal IDs (from the deals file)',reason:'Reason',
 };
 const kindNames:Record<ImportKind,string>={contact:'Contacts',company:'Companies',deal:'Deals',note:'Notes',suppression:'Do not contact list',call:'Calls',meeting:'Meetings',task:'Tasks'};
+export function importKindLabel(vendor:ImportInput['vendor'],kind:ImportKind){
+ return vendor==='salesforce'&&kind==='company'?'Accounts':vendor==='salesforce'&&kind==='deal'?'Opportunities':kindNames[kind];
+}
 const linkFields=['company_ids','contact_ids','deal_ids'];
 const label=(kind:ImportKind,field:string)=>field==='name'&&kind==='company'?'Company name':field==='owner'&&!['contact','company'].includes(kind)?'Owner (kept as history only)':fieldLabels[field];
 const headersOf=(file:ImportFile)=>parseCsv(file.csv.replace(/^﻿/,''))[0]??[];
@@ -27,7 +30,7 @@ export function ImportMappingFields({vendor,files,setFiles,stages,setStages,nati
  }
  return <>{files.map(file=>{
   const headers=headersOf(file),others=headers.filter(header=>header.trim()&&!Object.values(file.mapping).includes(header)),custom=file.customFields??[],missing=missingIdentityMapping(vendor,file),errorId=`import-${file.kind}-identity-error`;
-  return <details open className="crm-mapping" key={file.kind}><summary>{kindNames[file.kind]}: {file.name}</summary>
+  return <details open className="crm-mapping" key={file.kind}><summary>{importKindLabel(vendor,file.kind)}: {file.name}</summary>
    <p>Choose the column in your file that holds each detail. Leave a detail as “Not in this file” when your file has no such column.</p>
    <div className="crm-field-grid">{fields[file.kind].map(field=><label key={field}>{label(file.kind,field)}<select aria-label={label(file.kind,field)} aria-invalid={missing?.field===field||undefined} aria-describedby={missing?.field===field?errorId:undefined} value={file.mapping[field]??''} onChange={e=>map(file,field,e.target.value)}><option value="">Not in this file</option>{headers.map(header=><option key={header}>{header}</option>)}</select>{missing?.field===field?<span id={errorId} role="alert">{missing.message}</span>:null}</label>)}
     {linkFields.some(field=>file.mapping[field])?<label>Several IDs in one cell are separated by<select aria-label="Several IDs in one cell are separated by" value={file.separator} onChange={e=>update(file,{separator:e.target.value as ';'|','|'|'})}>{([[';','Semicolon ( ; )'],[',','Comma ( , )'],['|','Bar ( | )']] as const).map(([v,name])=><option key={v} value={v}>{name}</option>)}</select></label>:null}
