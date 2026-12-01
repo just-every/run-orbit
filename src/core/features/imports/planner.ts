@@ -69,14 +69,37 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  for(let index=rows.length-1;index>=0;index--){const row=rows[index];if(row.derivedContacts?.every(contact=>existing.has(contact)||contact.error||duplicates.has(`${contact.kind}:${contact.id}`)))rows.splice(index,1);}
  const ownerSnapshots=await importOwnerSnapshots(db,rows.filter(row=>['contact','company'].includes(row.kind)).map(row=>({kind:row.kind,id:references.get(`${row.kind}:${row.id}`)!})));
  const companyFor=named.contactCompanies;
+ const companyRows=new Map(rows.filter(row=>row.kind==='company').map(row=>[references.get(`company:${row.id}`)!,row.source]));
+ const companyIds=new Set([...companyRows.keys(),...[...ownerSnapshots.values()].flatMap(snapshot=>snapshot.companyId?[snapshot.companyId]:[])]);
+ const ruleRows=(await db.prepare(`SELECT rule.company_id,rule.mode,owner.id AS owner_id
+  FROM company_contact_owner_rules rule
+  LEFT JOIN record_ownership co ON co.record_type='company' AND co.record_id=rule.company_id
+  LEFT JOIN operators owner ON owner.id=co.owner_id AND owner.status='active'
+  WHERE rule.mode<>'off' AND rule.company_id IN(SELECT value FROM json_each(?))`).bind(JSON.stringify([...companyIds])).all<{company_id:string;mode:'fill'|'sync';owner_id:string|null}>()).results;
+ const companyRules=new Map(ruleRows.map(rule=>[rule.company_id,rule]));
+ const ownerRuleNotes=new Map<Row,string>();
  function permission(row:Row){return row.data.permission?.toLowerCase()==='subscribed'||(!row.data.permission&&input.contactability==='confirmed_contactable');}
  function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key);if(!match||duplicates.has(key)||rows.some(other=>other.kind===kind&&other.id===value&&other.error))throw new Error(`This row names a ${kind==='deal'?'deal':kind} ID that is not in the ${kind==='deal'?'deals':kind==='company'?'companies':'contacts'} file. Add that file, or check the ID.`);return match;});}
  for(const row of rows.sort((a,b)=>['suppression','company','contact','deal','note','call','meeting','task'].indexOf(a.kind)-['suppression','company','contact','deal','note','call','meeting','task'].indexOf(b.kind))){try{
   if(row.error)throw new Error(row.error);if(duplicates.has(`${row.kind}:${row.id}`))throw new Error('Duplicate source ID in this file.');
   if(row.kind==='suppression'){const reference=nativeId(namespace,'suppression-reference',row.id);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:'suppression',record_id:stopId,source_id:row.id,mailbox:email(row.data.email)!},links:[]}}]});continue;}
-  const ownerMapping=row.ownerMapping,ownerEffects=ownerMapping&&['contact','company'].includes(row.kind)?plannedOwner(ownerSnapshots,namespace,row.kind,references.get(`${row.kind}:${row.id}`)!,row.id,ownerMapping,context.authorization.principalId,at,input.account):[];
+  const id=references.get(`${row.kind}:${row.id}`)!,original=nativeOriginals.get(`${nativeKind(row.kind)}:${id}`),ownerMapping=row.ownerMapping;
+  let ownerEffects=ownerMapping&&['contact','company'].includes(row.kind)?plannedOwner(ownerSnapshots,namespace,row.kind,id,row.id,ownerMapping,context.authorization.principalId,at,input.account):[];
+  if(row.kind==='contact'&&ownerMapping){
+   const snapshot=ownerSnapshots.get(`contact:${id}`),named=companyFor.get(row);
+   const companyId=snapshot?snapshot.companyId:original?(JSON.parse(original) as NativeValue).row.company_id:named?references.get(`company:${named.id}`):linked(row,'company','company_ids')[0];
+   const rule=companyId?companyRules.get(companyId):null,companySource=companyId?companyRows.get(companyId):undefined;
+   const companyOwnerEffect=companySource?results.get(companySource)?.effects.find(effect=>effect.targetKind==='company-owner'):undefined;
+   const pendingOwner=(companyOwnerEffect?.value as {row?:{owner_id:string|null}}|undefined)?.row?.owner_id;
+   const fills=rule?.mode==='fill'&&!snapshot?.row?.owner_id&&(!snapshot&&rule.owner_id||pendingOwner);
+   if(rule?.mode==='sync'||fills){
+    ownerEffects=[];
+    ownerRuleNotes.set(row,rule.mode==='sync'
+     ?'Contact owner mapping skipped. This contact’s owner follows its primary company.'
+     :'Contact owner mapping skipped. The primary company’s rule fills this unassigned owner during import.');
+   }
+  }
   if(existing.has(row)){const reference=nativeId(namespace,'reference',`${row.kind}:${row.id}`);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:row.kind,record_id:references.get(`${row.kind}:${row.id}`)!,source_id:row.id,mailbox:row.kind==='contact'?email(row.data.email)??null:null},links:[]}},...ownerEffects],unmapped:[{reason:'Already in Orbit, with the same email or website domain. Orbit keeps the saved record and does not apply differences from the file. Only a stop in the file (unsubscribed, bounced or Do not contact) changes whether Orbit may email them.'}]});continue;}
-  const id=references.get(`${row.kind}:${row.id}`)!,original=nativeOriginals.get(`${nativeKind(row.kind)}:${id}`);
   if(original&&row.kind==='task'){const seriesId=nativeId(namespace,'task-series',row.id),entryId=nativeId(namespace,'task-entry',row.id),series=nativeOriginals.get(`task-series:${seriesId}`),entry=nativeOriginals.get(`note:${entryId}`);if(!series||!entry)throw new Error('The imported task source is withdrawn. Start a fresh reviewed export.');results.set(row.source,{effects:[{targetKind:'task-series',targetId:seriesId,value:JSON.parse(series)},{targetKind:'task',targetId:id,value:JSON.parse(original)},{targetKind:'note',targetId:entryId,value:JSON.parse(entry)}]});continue;}
   if(original){results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:JSON.parse(original)},...ownerEffects]});continue;}
   const data=row.data,native:Record<string,any>={...shapes[nativeKind(row.kind)],id,created_at:at,updated_at:at},links:Record<string,any>[]=[];
@@ -136,6 +159,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   // The exact original remains in kit custody. Rejected rows need only their location and reason in the resumable plan, avoiding unindexed personal-data copies.
   row.source.sourceId=`rejected:${sha256(row.source.sourceId)}`;row.source.payload={rejected:true,...row.reviewColumns?{reviewColumns:row.reviewColumns}:{}};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}}
  for(const row of rows)if(!row.error&&row.unmapped.length){const result=results.get(row.source)!;result.unmapped=[...result.unmapped??[],...row.unmapped.map(column=>({field:`column:${column}`,reason:`Column “${column}” is not imported. Orbit keeps it only in its private copy of the original file.`}))];}
+ for(const [row,reason]of ownerRuleNotes){const result=results.get(row.source);if(result&&!result.rejection)result.unmapped=[...result.unmapped??[],{field:'owner',reason}];}
  // Each task projection has its own source identity. Erasure and preserved
  // undo receipts address one native target per source, just like owner effects.
  const taskSources:SourceRecord[]=[];

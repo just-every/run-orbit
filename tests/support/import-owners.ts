@@ -32,6 +32,27 @@ export async function importOwnerFlow(f:any){
  for(const [kind,id] of [['contact',contact],['company',company]]){const detail=await json(await f.request(`records/${kind}/${id}`));assert.equal(detail.ownership.ownerId,owner.id);const history=detail.timeline.filter((entry:any)=>entry.kind==='owner.changed');assert.equal(history.length,1);assert.equal(history[0].actor_type,'source');assert.equal(history[0].actor_id,f.actor);assert.equal(history[0].source,'import');assert.equal(JSON.parse(history[0].payload_json).reason,'CSV import');}
  const replay=await json(await f.request('imports/dry-run','POST',mapped));await finish(f,replay);await finish(f,replay,'undo');assert.equal((await notices()).length,initialNotices.length);assert.equal((await json(await f.request(`records/contact/${contact}`))).timeline.filter((entry:any)=>entry.kind==='owner.changed').length,1);
  await finish(f,review,'undo');assert.equal(await f.db.prepare('SELECT id FROM contacts WHERE id=?').bind(contact).first(),null);assert.equal(await f.db.prepare('SELECT id FROM companies WHERE id=?').bind(company).first(),null);
+ const ruleCompany=await json(await f.request('records/company','POST',{name:'Company owner policy',primary_domain:'company-policy.example'}));
+ const assignCompany=await json(await f.request('records/ownership/review','POST',{kind:'company',ids:[ruleCompany.id],ownerId:f.actor}));
+ await json(await f.request(`records/ownership/${assignCompany.id}/apply`,'POST',{}));
+ const rulePath=`records/ownership/company-rule/${ruleCompany.id}`;
+ for(const mode of ['fill','sync']){
+  const rule=await json(await f.request(`${rulePath}/preview`,'POST',{mode}));
+  await json(await f.request(rulePath,'PUT',{mode,review:rule.review}));
+  const account=`Synthetic ${mode} company owner`,input={vendor:'hubspot',account,files:[
+   {kind:'company',name:'companies.csv',csv:'id,name,domain\n741,Company owner policy,company-policy.example',mapping:{id:'id',name:'name',domain:'domain'}},
+   {kind:'contact',name:'contacts.csv',csv:`id,name,email,company,owner\n742,Policy contact,${mode}@company-policy.example,741,synthetic-orbit-716@ownership.test`,mapping:{id:'id',name:'name',email:'email',company_ids:'company',owner:'owner'}},
+  ]};
+  const preview=await json(await f.request('imports/dry-run','POST',input));
+  const row=preview.rows.find((row:any)=>row.kind==='contact');
+  assert.match(row.reason,/Contact owner mapping skipped/);
+  assert.equal(row.ownerChange,undefined);
+  await finish(f,preview);
+  const importedId=nativeId(`orbit:hubspot:${account}`,'contact','742'),record=await json(await f.request(`records/contact/${importedId}`));
+  assert.equal(record.ownership.ownerId,f.actor);
+  const change=record.timeline.find((entry:any)=>entry.kind==='owner.changed');
+  assert.equal(JSON.parse(change.payload_json).rule,mode==='fill'?'Fill unassigned contact owners':'Always sync primary contact owners');
+ }
  // Existing records retain their fields; explicitly mapped ownership has its own before-image.
  const native=await json(await f.request('records/contact','POST',{name:'Prior owner contact',email:'synthetic-orbit-717@ownership.test'}));
  const prior=await json(await f.request('records/ownership/review','POST',{kind:'contact',ids:[native.id],ownerId:f.actor}));await json(await f.request(`records/ownership/${prior.id}/apply`,'POST',{}));

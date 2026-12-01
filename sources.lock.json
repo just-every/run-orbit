@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "51bbe82fbbb44b4fad0d59e727a0a9504ac5a97b8f133aa12b38e8cf3bdd562a",
+      "sha256": "8b776b66e253746347c58f91718927c2d823a3e990bc62e695849656011debaf",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b17fca9f48c089beac4123f3f988aa397f55a5eb8a65532deb68667ab74e8cf8",
+      "sha256": "3310c202b99771ff61550c6a92fde9655ceb4091f13d6f54f1c54457366e08aa",
       "executable": false
     },
     "DEMO.md": {
@@ -6427,7 +6427,7 @@
       "executable": false
     },
     "src/core/features/imports/owner-targets.ts": {
-      "sha256": "4458a80bec75dba273bb57592c5ee29ad584ee0864ba23c97ea94991ef6e257e",
+      "sha256": "819c6a0b02f2470a89cc315bc90368607eeefa1af3bca55ddf5ed12a83eb3e03",
       "executable": false
     },
     "src/core/features/imports/owner-undo.ts": {
@@ -6467,7 +6467,7 @@
       "executable": false
     },
     "src/core/features/imports/planner.ts": {
-      "sha256": "0af25cca4d1ac0cd609fcd51959ef3aa17885d61d68c093b7b48537adaa3704c",
+      "sha256": "dac0e0a25cb3539d7c94195505875e432eca436a738e047ca9dd8b587a8d2bbc",
       "executable": false
     },
     "src/core/features/imports/repository.ts": {
@@ -8131,7 +8131,7 @@
       "executable": false
     },
     "src/core/features/records/archive-fold-catalog.ts": {
-      "sha256": "0f8310feae457810d3e0a1b3a09cbf028415b3b48000e2972c2af2b5ef013444",
+      "sha256": "6e84caebe8d5adeaac64320943eaa4712df075b39db5c94336336e859a4f67fd",
       "executable": false
     },
     "src/core/features/records/archive-fold-profile.ts": {
@@ -11723,7 +11723,7 @@
       "executable": false
     },
     "tests/support/import-owners.ts": {
-      "sha256": "617746d935e57f5e34c26bedd3111439ea90ecc30bf1e2d09f9d34bf4426c72e",
+      "sha256": "7c9fbf92c79741e5e2f70136f85e468365f823456d0f0632d5f69997a5d5cd76",
       "executable": false
     },
     "tests/support/integrations-api-guide.mjs": {
@@ -11883,7 +11883,7 @@
       "executable": false
     },
     "tests/support/record-ownership.ts": {
-      "sha256": "4995e1063cd77afa893dfa4c59723fb0e8cc56260d14ae8bca4be006738923b3",
+      "sha256": "6edcc3051eb9b4e0258e12a34ce5a661e95f15c82f683839d74a132ca235b5c4",
       "executable": false
     },
     "tests/support/removed-source-proof.ts": {

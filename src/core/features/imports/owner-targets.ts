@@ -35,16 +35,21 @@ export function writeOwnerTarget(target:TargetRow,undoActor?:string){
  else statements.push(sql('INSERT INTO crm_import_targets(kind,id,revision,original_json) VALUES(?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,original_json=excluded.original_json',target.targetKind,target.targetId,target.revision,canonicalJson(target.value)));
  return statements;
 }
-export function removeOwnerTarget(kind:string,id:string,undoActor?:string){return [invalidateOwnershipReviews(kind,id),...undoActor?ownerUndoHistory(kind,id,null,undoActor):removeOwnerHistory(kind,id),sql('DELETE FROM record_ownership WHERE record_type=? AND record_id=?',recordKind(kind),id),sql('DELETE FROM crm_import_targets WHERE kind=? AND id=?',kind,id)];}
-export interface OwnerSnapshot {row:Record<string,any>|null;recordUpdatedAt:string|null;ownerName:string|null;marker:{revision:string;original_json:string}|null}
+export function removeOwnerTarget(kind:string,id:string,undoActor?:string){return [
+ invalidateOwnershipReviews(kind,id),...undoActor?ownerUndoHistory(kind,id,null,undoActor):removeOwnerHistory(kind,id),
+ sql('DELETE FROM record_ownership WHERE record_type=? AND record_id=?',recordKind(kind),id),
+ ...kind==='company-owner'?[sql(`INSERT INTO company_contact_owner_changes SELECT * FROM company_contact_owner_changes WHERE company_id=?`,id)]:[],
+ sql('DELETE FROM crm_import_targets WHERE kind=? AND id=?',kind,id),
+];}
+export interface OwnerSnapshot {row:Record<string,any>|null;companyId:string|null;recordUpdatedAt:string|null;ownerName:string|null;marker:{revision:string;original_json:string}|null}
 /** Read the reviewed owner set in two bounded queries, including matched native records. */
 export async function importOwnerSnapshots(db:D1Database,records:{kind:string;id:string}[]){
  const snapshots=new Map<string,OwnerSnapshot>();
  for(const kind of ['contact','company']){
   const ids=JSON.stringify([...new Set(records.filter(record=>record.kind===kind).map(record=>record.id))]);
-  const rows=(await db.prepare(`SELECT n.id,n.updated_at AS record_updated_at,x.owner_id,x.revision,x.updated_at,o.display_name,t.revision AS marker_revision,t.original_json
+  const rows=(await db.prepare(`SELECT n.id,${kind==='contact'?'n.company_id':'NULL'} AS company_id,n.updated_at AS record_updated_at,x.owner_id,x.revision,x.updated_at,o.display_name,t.revision AS marker_revision,t.original_json
    FROM ${kind==='contact'?'contacts':'companies'} n LEFT JOIN record_ownership x ON x.record_type=? AND x.record_id=n.id LEFT JOIN operators o ON o.id=x.owner_id LEFT JOIN crm_import_targets t ON t.kind=? AND t.id=n.id WHERE n.id IN(SELECT value FROM json_each(?))`).bind(kind,`${kind}-owner`,ids).all<any>()).results;
-  for(const row of rows)snapshots.set(`${kind}:${row.id}`,{row:row.revision===null?null:{record_type:kind,record_id:row.id,owner_id:row.owner_id,revision:row.revision,updated_at:row.updated_at},recordUpdatedAt:row.record_updated_at,ownerName:row.display_name,marker:row.marker_revision?{revision:row.marker_revision,original_json:row.original_json}:null});
+  for(const row of rows)snapshots.set(`${kind}:${row.id}`,{row:row.revision===null?null:{record_type:kind,record_id:row.id,owner_id:row.owner_id,revision:row.revision,updated_at:row.updated_at},companyId:row.company_id,recordUpdatedAt:row.record_updated_at,ownerName:row.display_name,marker:row.marker_revision?{revision:row.marker_revision,original_json:row.original_json}:null});
  }
  return snapshots;
 }

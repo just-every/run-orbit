@@ -121,7 +121,7 @@ export async function exerciseRecordOwnership(request:(path:string,method?:strin
  const removal=await call(`settings/operators/${departing.id}/removal-review`);
  assert.deepEqual(removal.contacts,[]);
  assert.equal(removal.syncedContacts.length,22);
- await call(`settings/operators/${departing.id}`,'DELETE',{confirmed:true,handover:{review:removal.review,companies:other}});
+ await call(`settings/operators/${departing.id}`,'DELETE',{confirmed:true,handover:{review:removal.review,companies:other,opportunities:null,tasks:null,handoffs:null}});
  const handedOver=await detail(replacement.id);
  assert.equal(handedOver.ownership.ownerId,other);
  const handoverChanges=handedOver.timeline.filter((entry:any)=>entry.kind==='owner.changed'&&JSON.parse(entry.payload_json).previous===departing.id);
