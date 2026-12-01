@@ -10379,7 +10379,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "94fabb825257f519d5aeb5572b6da8a0173875c1b6d51a6b8d11052500ee49c7",
+      "sha256": "8992c4389dc18fe3c92088ab76119aa989d88e9312442171e605edd374800b07",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {

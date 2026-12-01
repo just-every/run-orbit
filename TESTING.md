@@ -4,6 +4,12 @@ Run `rer verify` after `rer install`, with Node 22.20.0 and pnpm 10.12.4.
 Stop `dev` and `preview` first. Verification uses temporary state and never
 reads or changes the owner's `.wrangler/state`.
 
+Browser fixtures can use HTTPS at `orbit.127.0.0.1.nip.io` for a loopback
+Worker. In a proxy-managed container, include that test host along with
+`127.0.0.1` and `localhost` in the local proxy bypass. An
+`ERR_TUNNEL_CONNECTION_FAILED` on that host means the browser reached a proxy
+before it could reach the fixture.
+
 The suite has a hard budget of 200 test cases and qualification flows.
 `scripts/verification-inventory.mjs` discovers every `.test` and `.spec` file
 under `tests/` and `newtests/`, counts nested cases, the `contract()` wrapper and
