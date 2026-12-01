@@ -516,6 +516,12 @@
       "name": "0093_owner_signin_rer.sql",
       "sha256": "f3851c70472dee71be47be0fa0ee71d8d9d5c3733136485bd21278de11a4ede0",
       "sql": "-- `rer signin` (rer 0.2.105 and later) writes its one-time owner grant into\n-- oa_owner_signins and picks the owner from oa_operators and oa_bootstrap.\n-- Orbit keeps its own operators, so the grant table takes rer's name (every\n-- row and its cascade to operators kept) and two read-only views project\n-- Orbit's active setup owner under the names rer reads. Only the owner is\n-- projected: rer signs in the owner, and Orbit's people stay in operators.\nALTER TABLE identity_owner_signins RENAME TO oa_owner_signins;\n\nDROP VIEW rer_owner_signin_operators;\n\nCREATE VIEW oa_operators AS\n SELECT o.id,o.email,'owner' AS role,o.status,\n  COALESCE(unixepoch(o.updated_at)*1000+CAST(substr(o.updated_at,21,3) AS INTEGER),0) AS version,\n  o.created_at\n FROM operators o WHERE o.setup_owner=1 AND o.status='active';\n\nCREATE VIEW oa_bootstrap AS\n SELECT 1 AS singleton,o.id AS claim_id FROM operators o WHERE o.setup_owner=1 AND o.status='active';\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0094_sales_sequence_versions.sql",
+      "sha256": "9420b34f45eeb809945bb989a8210e05af68c2a352d10d1ce97ee6887c546cfc",
+      "sql": "CREATE TABLE sales_sequence_versions (\n sequence_id TEXT NOT NULL,\n revision INTEGER NOT NULL CHECK (revision > 0),\n owner_id TEXT NOT NULL REFERENCES operators(id),\n name TEXT NOT NULL,\n visibility TEXT NOT NULL CHECK (visibility IN ('private', 'workspace')),\n steps_json TEXT NOT NULL CHECK (json_valid(steps_json) AND json_type(steps_json) = 'array'),\n saved_at TEXT NOT NULL,\n PRIMARY KEY (sequence_id, revision)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -1728,9 +1728,10 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
 **Acceptance.**
 1. As a seller create/share a five-step email, wait, call-task, meeting and manual LinkedIn sequence, then refuse a read-only author.
 2. Copy a shared sequence to edit, lock one as manager and inspect versioned conditions, business-day delays, permitted team/workspace shares and internal-only CC.
+3. Preview the ordered steps and business-day delays, reopen the saved revision after reload, and prove that saving and previewing create no outbound work. Editing a copy leaves the shared original intact.
 
-**Evidence.** `src/core/features/outreach/scheduler.ts`; `src/core/features/drafts/service.ts`; `tests/core/outreach-limits.test.ts`
-**Gap.** Reviewed single scheduled messages exist; multi-step definitions, rep authoring and sharing, deal-less enrollments, step threading, internal CC and manual step execution are missing.
+**Evidence.** `src/core/features/sequences/`, `src/routes/app.settings.mail.sequences.tsx`, `tests/support/sequence-authoring.ts`, `tests/e2e/sequences.mjs`
+**Gap.** Full operators can author, reorder and preview the five step types, save immutable revisions with business-day delays, share within the workspace and copy a shared definition to edit privately. Team-scoped sharing, manager locks, conditions, step CC and opt-out settings are pending. Reviewed enrollment and execution remain under SEQUENCE-004.
 
 #### SEQUENCE-004 — Sequence enrollment and scheduled steps
 
@@ -1743,7 +1744,7 @@ Core · target · **partial** · From SEQUENCE-001 · Cites BASE-MAIL-001, BASE-
 2. Exercise a threaded second email and new-subject step, including the no-earlier-send fallback; review discloses the thread choice and each exact rendered recipient/step.
 
 **Evidence.** `src/core/features/outreach/scheduler.ts`; `src/core/features/drafts/service.ts`; `tests/core/outreach-limits.test.ts`
-**Gap.** Reviewed single scheduled messages exist; multi-step definitions, rep authoring and sharing, deal-less enrollments, step threading, internal CC and manual step execution are missing.
+**Gap.** Reviewed one-off scheduling and sequence authoring exist. Deal-less and deal-linked enrollment, step threading, internal CC and manual step execution remain pending.
 
 #### SEQUENCE-005 — Sequence outcome reports
 
@@ -1756,7 +1757,7 @@ Core · target · **partial** · From SEQUENCE-001 · Cites BASE-MAIL-001, BASE-
 2. Drill every figure into its permitted enrollments; inferred opens never count as success and automatic replies never count as replies.
 
 **Evidence.** `src/core/features/outreach/scheduler.ts`; `src/core/features/drafts/service.ts`; `tests/core/outreach-limits.test.ts`
-**Gap.** Reviewed single scheduled messages exist; multi-step definitions, rep authoring and sharing, deal-less enrollments, step threading, internal CC and manual step execution are missing.
+**Gap.** Reviewed one-off scheduling and sequence authoring exist. Enrollment-level sequence outcomes remain pending.
 
 #### SEQUENCE-002 — Immediate sequence exits and accountable outcomes
 
@@ -1780,7 +1781,7 @@ Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
 1. From a saved list of 50 eligible contacts (ten of them on no deal) and 3 ineligible contacts, enroll all of them in a five-step sequence with four email steps in one action; inspect the excluded reasons, open any rendered message, edit one and remove one, then approve once.
 
 **Evidence.** None.
-**Gap.** No implementation found. Reviewed single scheduled messages exist under OUT-009; sequences, batch rendering and batch approval do not.
+**Gap.** Reviewed one-off scheduling and sequence authoring exist. Bulk enrollment, batch rendering and batch approval remain pending.
 
 #### SEQUENCE-006 — Batch dispatch and isolated review holds
 

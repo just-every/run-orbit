@@ -1,3 +1,4 @@
+import {proveSequenceAuthoring} from '../support/sequence-authoring';
 import {exerciseRecordMail} from '../support/record-mail';
 import assert from 'node:assert/strict';
 import { after,test } from 'node:test';
@@ -73,7 +74,7 @@ test('OUT-008 recipient clocks respect weekdays, DST and time to review an out-o
   assert.equal(sends,1);
  }finally{context.mock.timers.reset();}
 });
-test('OUT-014 missing merge fields block; template revisions never rewrite approved content',async()=>{
+test('OUT-014 missing merge fields block; template revisions never rewrite approved content; SEQUENCE-001 authoring leaves outbound work untouched',async()=>{
  const f=await fixture(),second=await fixture(),outreach=new OutreachRepository(db),approval=new ApprovalRepository(db);await db.prepare("UPDATE outbound_messages SET claimed_at='2000-01-01T00:00:00.000Z' WHERE claimed_at IS NOT NULL").run();
  await db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(f.actor).run();
  const ownerSession=await createDependencies(db).auth.createSession(f.actor),repSession=await createDependencies(db).auth.createSession(second.actor);
@@ -92,6 +93,7 @@ test('OUT-014 missing merge fields block; template revisions never rewrite appro
  const collaborator=createId();await db.prepare('INSERT INTO access_collaborators(operator_id,invited_at) VALUES(?,?)').bind(collaborator,f.at).run();await createDependencies(db).auth.ensureOperator({id:collaborator,email:`${collaborator}@test.example`,displayName:'Library collaborator'});
  const collaboratorSession=await createDependencies(db).auth.createSession(collaborator);
  assert.equal((await api('library','GET',undefined,collaboratorSession.token)).status,403);assert.equal((await api('library','POST',content,collaboratorSession.token)).status,403);
+ await proveSequenceAuthoring(db,ownerSession.token,repSession.token,collaboratorSession.token);
  await db.prepare("UPDATE contacts SET name='Maya Chen',job_title='Operations lead' WHERE id=?").bind(f.contactId).run();
  await db.prepare("UPDATE contacts SET name='Jordan Lee',job_title=NULL WHERE id=?").bind(second.contactId).run();
  const libraryDrafts=[];

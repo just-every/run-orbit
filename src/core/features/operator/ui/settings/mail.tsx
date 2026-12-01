@@ -15,5 +15,6 @@ export function MailArea(){
   <OptOutSettings/>
   <DeliveryOutcomes/>
   <LinkCard title="Message library" text="Templates, snippets and signatures for your follow-ups." href="/app/settings/mail/library"/>
+  <LinkCard title="Sequences" text="Build and share ordered sales follow-ups." href="/app/settings/mail/sequences"/>
  </SettingsArea>;
 }

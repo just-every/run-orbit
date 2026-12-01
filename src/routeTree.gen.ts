@@ -53,6 +53,7 @@ import { Route as AppSettingsDataIndexRouteImport } from './routes/app.settings.
 import { Route as AppSettingsDataImportRouteImport } from './routes/app.settings.data.import'
 import { Route as AppSettingsMailIndexRouteImport } from './routes/app.settings.mail.index'
 import { Route as AppSettingsMailLibraryRouteImport } from './routes/app.settings.mail.library'
+import { Route as AppSettingsMailSequencesRouteImport } from './routes/app.settings.mail.sequences'
 import { Route as AppSettingsCaptureConnectMethodRouteImport } from './routes/app.settings.capture.connect.$method'
 
 const AppRoute = AppRouteImport.update({
@@ -275,6 +276,12 @@ const AppSettingsMailLibraryRoute = AppSettingsMailLibraryRouteImport.update({
   path: '/mail/library',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsMailSequencesRoute =
+  AppSettingsMailSequencesRouteImport.update({
+    id: '/mail/sequences',
+    path: '/mail/sequences',
+    getParentRoute: () => AppSettingsRoute,
+  } as any)
 const AppSettingsCaptureConnectMethodRoute =
   AppSettingsCaptureConnectMethodRouteImport.update({
     id: '/capture/connect/$method',
@@ -324,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/app/tasks/': typeof AppTasksIndexRoute
   '/app/settings/data/import': typeof AppSettingsDataImportRoute
   '/app/settings/mail/library': typeof AppSettingsMailLibraryRoute
+  '/app/settings/mail/sequences': typeof AppSettingsMailSequencesRoute
   '/app/settings/capture/': typeof AppSettingsCaptureIndexRoute
   '/app/settings/data/': typeof AppSettingsDataIndexRoute
   '/app/settings/mail/': typeof AppSettingsMailIndexRoute
@@ -369,6 +377,7 @@ export interface FileRoutesByTo {
   '/app/tasks': typeof AppTasksIndexRoute
   '/app/settings/data/import': typeof AppSettingsDataImportRoute
   '/app/settings/mail/library': typeof AppSettingsMailLibraryRoute
+  '/app/settings/mail/sequences': typeof AppSettingsMailSequencesRoute
   '/app/settings/capture': typeof AppSettingsCaptureIndexRoute
   '/app/settings/data': typeof AppSettingsDataIndexRoute
   '/app/settings/mail': typeof AppSettingsMailIndexRoute
@@ -417,6 +426,7 @@ export interface FileRoutesById {
   '/app/tasks/': typeof AppTasksIndexRoute
   '/app/settings/data/import': typeof AppSettingsDataImportRoute
   '/app/settings/mail/library': typeof AppSettingsMailLibraryRoute
+  '/app/settings/mail/sequences': typeof AppSettingsMailSequencesRoute
   '/app/settings/capture/': typeof AppSettingsCaptureIndexRoute
   '/app/settings/data/': typeof AppSettingsDataIndexRoute
   '/app/settings/mail/': typeof AppSettingsMailIndexRoute
@@ -466,6 +476,7 @@ export interface FileRouteTypes {
     | '/app/tasks/'
     | '/app/settings/data/import'
     | '/app/settings/mail/library'
+    | '/app/settings/mail/sequences'
     | '/app/settings/capture/'
     | '/app/settings/data/'
     | '/app/settings/mail/'
@@ -511,6 +522,7 @@ export interface FileRouteTypes {
     | '/app/tasks'
     | '/app/settings/data/import'
     | '/app/settings/mail/library'
+    | '/app/settings/mail/sequences'
     | '/app/settings/capture'
     | '/app/settings/data'
     | '/app/settings/mail'
@@ -558,6 +570,7 @@ export interface FileRouteTypes {
     | '/app/tasks/'
     | '/app/settings/data/import'
     | '/app/settings/mail/library'
+    | '/app/settings/mail/sequences'
     | '/app/settings/capture/'
     | '/app/settings/data/'
     | '/app/settings/mail/'
@@ -882,6 +895,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsMailLibraryRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/app/settings/mail/sequences': {
+      id: '/app/settings/mail/sequences'
+      path: '/mail/sequences'
+      fullPath: '/app/settings/mail/sequences'
+      preLoaderRoute: typeof AppSettingsMailSequencesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/app/settings/capture/connect/$method': {
       id: '/app/settings/capture/connect/$method'
       path: '/capture/connect/$method'
@@ -900,6 +920,7 @@ interface AppSettingsRouteChildren {
   AppSettingsWorkspaceRoute: typeof AppSettingsWorkspaceRoute
   AppSettingsDataImportRoute: typeof AppSettingsDataImportRoute
   AppSettingsMailLibraryRoute: typeof AppSettingsMailLibraryRoute
+  AppSettingsMailSequencesRoute: typeof AppSettingsMailSequencesRoute
   AppSettingsCaptureIndexRoute: typeof AppSettingsCaptureIndexRoute
   AppSettingsDataIndexRoute: typeof AppSettingsDataIndexRoute
   AppSettingsMailIndexRoute: typeof AppSettingsMailIndexRoute
@@ -914,6 +935,7 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsWorkspaceRoute: AppSettingsWorkspaceRoute,
   AppSettingsDataImportRoute: AppSettingsDataImportRoute,
   AppSettingsMailLibraryRoute: AppSettingsMailLibraryRoute,
+  AppSettingsMailSequencesRoute: AppSettingsMailSequencesRoute,
   AppSettingsCaptureIndexRoute: AppSettingsCaptureIndexRoute,
   AppSettingsDataIndexRoute: AppSettingsDataIndexRoute,
   AppSettingsMailIndexRoute: AppSettingsMailIndexRoute,
