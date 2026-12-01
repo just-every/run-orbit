@@ -4,7 +4,8 @@ Run `rer verify` after `rer install`, with Node 22.20.0 and pnpm 10.12.4.
 Stop `dev` and `preview` first. Verification uses temporary state and never
 reads or changes the owner's `.wrangler/state`.
 
-The suite has a hard budget of 200 test cases and qualification flows.
+The suite has 195 counted tests (193 registered cases and two qualification
+flows), with a hard cap of 200.
 `scripts/verification-inventory.mjs` discovers every `.test` and `.spec` file
 under `tests/` and `newtests/`, counts nested cases, the `contract()` wrapper and
 every parameter loop expansion, and rejects generators it cannot count.

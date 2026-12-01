@@ -5,8 +5,6 @@ import {publicRateLimit} from '../../src/core/platform/public-rate-limit';
 import {identityConfig,identityResponse} from '../../src/core/features/identity';
 import {TEST_SESSION_SECRET} from '../support/app';
 import type {PlatformBindings} from '../../src/core/platform/assets';
-import {createAIProvider} from '../../src/core/features/assistance/provider';
-import {createSourceSecurity} from '../../src/core/platform/source-security';
 import {createApp} from '../support/app';
 import {createDependencies} from '../support/dependencies';
 import {createId} from '../../src/core/shared/ids';
@@ -14,9 +12,6 @@ import { testState } from '../support/test-state';
 const platform=await getPlatformProxy<{DB:D1Database}>({configPath:'wrangler.jsonc',envFiles:['tests/support/no-local-settings.env'],persist:{path:`${testState()}/v3`},remoteBindings:false});after(()=>platform.dispose());const db=platform.env.DB;
 test('BASE-ACCESS-003 public limits share durable counters and expire without retaining clear visitor IPs',async()=>{
  const now=Date.now()+600000,request=new Request('https://orbit.test/',{headers:{'CF-Connecting-IP':createId()}});const first=await publicRateLimit(db,request,now);assert.equal(first,undefined);const rows=await db.prepare('SELECT bucket FROM public_rate_limits WHERE expires_at=?').bind(now+120000).all<{bucket:string}>();assert.ok(rows.results.every(row=>!row.bucket.includes(request.headers.get('CF-Connecting-IP')!)));for(let i=1;i<300;i++)assert.equal(await publicRateLimit(db,request,now),undefined);const blocked=await publicRateLimit(db,request,now);assert.equal(blocked?.status,429);assert.ok(blocked?.headers.get('Retry-After'));assert.equal(await publicRateLimit(db,request,now+60000),undefined);
-});
-test('BASE-SECRET-002 explicit provider configuration rejects partial inputs by variable name',()=>{
- assert.equal(createAIProvider({}),undefined);assert.throws(()=>createAIProvider({OPENAI_API_KEY:'test-secret'}),/AI_MODEL/);assert.throws(()=>createAIProvider({OPENAI_API_KEY:'test-secret',AI_MODEL:'configured'}),/AI_INPUT_COST_PER_MILLION/);assert.throws(()=>createSourceSecurity({ORBIT_ENCRYPTION_KEY:'invalid'}),/ORBIT_ENCRYPTION_KEY/);
 });
 test('BASE-ACCESS-004 BASE-INPUT-001 malformed authenticated JSON and cross-origin mutations fail before writing',async()=>{
  const deps=createDependencies(db),actor=createId();await deps.auth.ensureOperator({id:actor,email:`${actor}@test.invalid`,displayName:'Boundary test'});const session=await deps.auth.createSession(actor);const app=createApp({database:db,assets:{fetch:async()=>new Response('test')}});const headers={cookie:`__Host-orbit_session=${session.token}`,origin:'https://orbit.test','content-type':'application/json'};assert.equal((await app.request('https://orbit.test/api/v1/assistance/preview',{method:'POST',headers,body:'{bad'})).status,400);assert.equal((await app.request('https://orbit.test/api/v1/settings/operators',{method:'POST',headers:{...headers,origin:'https://evil.test'},body:JSON.stringify({email:'no@test.invalid',displayName:'No'})})).status,403);assert.equal(await db.prepare('SELECT id FROM operators WHERE email=?').bind('no@test.invalid').first(),null);

@@ -1,7 +1,7 @@
 import {isolateBrowserTemp} from '../tests/support/browser-temp.mjs';
 isolateBrowserTemp();
 import assert from 'node:assert/strict';
-import {verifyUnconfiguredHost} from './verify-unconfigured-host';
+import {verifyInvalidProviderConfiguration, verifyUnconfiguredHost} from './verify-unconfigured-host';
 import { request as httpRequest } from 'node:http';
 import { resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -22,15 +22,16 @@ const valid=await deps.auth.createSession(sampleData.operators[0].id), revoked=a
 await deps.auth.revoke(revoked.id);
 await platform.env.DB.prepare("UPDATE sessions SET expires_at='2000-01-01T00:00:00.000Z' WHERE id=?").bind(expired.id).run();
 await platform.dispose();
-// The standalone host proof completes before another Worker owns the same D1.
+// The standalone host proofs complete before another Worker owns the same D1.
 const unconfiguredHost=await verifyUnconfiguredHost(port+1);
+const invalidProviderConfiguration=await verifyInvalidProviderConfiguration(port+1);
 const cookie=(token:string)=>`${sessionCookieName}=${token}`;
 const providerCredentialCanary=crypto.randomUUID();
 const privateValues=[providerCredentialCanary,TEST_SESSION_SECRET,valid.token,revoked.token,expired.token];
 const privateValuesAbsent=(body:string)=>{for(const value of privateValues)assert.ok(!body.includes(value),'Bound credentials and session values must stay private.');};
 const worker=spawn(process.execPath,['node_modules/wrangler/bin/wrangler.js','dev','--config','dist/server/wrangler.json','--local','--persist-to',resolve(testState()),'--port',String(port),'--inspector-port',process.env.ORBIT_INSPECTOR_PORT??'0',...identityVarArgs(origin),'--var',`SENDGRID_API_KEY:${providerCredentialCanary}`],{stdio:['ignore','pipe','pipe'],env:{...process.env,CI:'1'}});
 let output='';worker.stdout.on('data',chunk=>output+=chunk);worker.stderr.on('data',chunk=>output+=chunk);
-const evidence:Record<string,unknown>={unconfiguredHost};
+const evidence:Record<string,unknown>={unconfiguredHost,invalidProviderConfiguration};
 async function setTitle(title:string){
  const headers={Cookie:cookie(valid.token),Origin:origin,'Content-Type':'application/json'};
  const response=await fetch(origin+'/api/v1/records/opportunity/'+sampleData.opportunities[0].id,{headers});
