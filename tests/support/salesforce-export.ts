@@ -25,9 +25,9 @@ export function salesforceExport(stage: string, {closedStage = stage, currency =
     vendor: 'salesforce', account: 'Salesforce training org', contactability: 'mapped_permission',
     stages: {'Needs Analysis': stage, 'Closed Won': closedStage},
     files: [
-      file('company', 'Account.csv', 'Id,Name,Website', [
-        `${ids.account},Salesforce Alder,https://www.alder.example.test/about`,
-        `${ids.otherAccount},Salesforce Birch,`,
+      file('company', 'Account.csv', 'Id,Name,Website,BillingCity', [
+        `${ids.account},Salesforce Alder,https://www.alder.example.test/about,Denver`,
+        `${ids.otherAccount},Salesforce Birch,,Portland`,
       ]),
       file('contact', 'Contact.csv', 'Id,AccountId,FirstName,LastName,Email,Title,HasOptedOutOfEmail', [
         `${ids.buyer},${ids.account},Maya,Alder,sf-maya@example.test,Buyer,true`,

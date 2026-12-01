@@ -44,7 +44,10 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   assert.equal(role.status, 'ready');
   assert.equal(role.details.contact_id, ids.adviser);
   assert.match(role.reason, /ID and role label stay in the reviewed CSV/);
-  assert.match(review.rows.find((row: any) => row.sourceId === ids.account).reason, /full website URL stays in the reviewed CSV/);
+  const companyReview = review.rows.find((row: any) => row.sourceId === ids.account);
+  assert.match(companyReview.reason, /full website URL stays in the reviewed CSV/);
+  assert.match(companyReview.reason, /Column “BillingCity” is not imported/);
+  assert.match(review.rows.find((row: any) => row.sourceId === ids.buyer).reason, /stores one contact name/);
   const saved = await json(await f.request(`imports/${review.id}`));
   assert.deepEqual(saved.rows, review.rows);
   assert.equal(saved.job, null);

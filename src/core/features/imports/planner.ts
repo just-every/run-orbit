@@ -91,7 +91,13 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   }
   if(row.kind==='suppression'){const reference=nativeId(namespace,'suppression-reference',row.id);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:'suppression',record_id:stopId,source_id:row.id,mailbox:email(row.data.email)!},links:[]}}]});continue;}
   const ownerMapping=row.ownerMapping,ownerEffects=ownerMapping&&['contact','company'].includes(row.kind)?plannedOwner(ownerSnapshots,namespace,row.kind,references.get(`${row.kind}:${row.id}`)!,row.id,ownerMapping,context.authorization.principalId,at,input.account):[];
-  if(existing.has(row)){const reference=nativeId(namespace,'reference',`${row.kind}:${row.id}`);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:row.kind,record_id:references.get(`${row.kind}:${row.id}`)!,source_id:row.id,mailbox:row.kind==='contact'?email(row.data.email)??null:null},links:[]}},...ownerEffects],unmapped:[{reason:'Already in Orbit, with the same email or website domain. Orbit keeps the saved record and does not apply differences from the file. Only a stop in the file (unsubscribed, bounced or Do not contact) changes whether Orbit may email them.'}]});continue;}
+  if(existing.has(row)){
+   const reference=nativeId(namespace,'reference',`${row.kind}:${row.id}`);
+   const reason=salesforce&&row.kind==='deal'
+    ?'Orbit matched this opportunity by its original Salesforce ID and will keep its saved fields and contact links.'
+    :'Already in Orbit, with the same email or website domain. Orbit keeps the saved record and does not apply differences from the file. Only a stop in the file (unsubscribed, bounced or Do not contact) changes whether Orbit may email them.';
+   results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:row.kind,record_id:references.get(`${row.kind}:${row.id}`)!,source_id:row.id,mailbox:row.kind==='contact'?email(row.data.email)??null:null},links:[]}},...ownerEffects],unmapped:[{reason}]});continue;
+  }
   const id=references.get(`${row.kind}:${row.id}`)!,original=nativeOriginals.get(`${nativeKind(row.kind)}:${id}`);
   const data=row.data;
   const stage=row.kind==='deal'?input.stages[data.stage]:undefined;
@@ -168,8 +174,10 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(row.error)continue;
   const result=results.get(row.source)!;
   const unmapped=row.unmapped.map(column=>({field:`column:${column}`,reason:`Column “${column}” is not imported. Orbit keeps it only in its private copy of the original file.`}));
+  if(salesforce&&row.kind==='contact'&&row.data.bounce)unmapped.push({field:'bounce',reason:'Orbit records a sending stop. The original bounce date stays in the reviewed CSV.'});
   if(salesforce&&!existing.has(row)){
    if(row.kind==='company'&&row.data.website)unmapped.push({field:'website',reason:'Orbit stores the website domain. The full website URL stays in the reviewed CSV.'});
+   if(row.kind==='contact'&&(row.data.first_name||row.data.last_name))unmapped.push({field:'name',reason:'Orbit stores one contact name. Separate first and last name columns stay in the reviewed CSV.'});
    if(row.kind==='deal'&&row.data.amount&&!row.data.currency&&settings?.currency){
     assumedSalesforceCurrency=true;
     unmapped.push({field:'currency',reason:`No source currency code was supplied. Orbit will use the reviewed workspace currency (${settings.currency}).`});
