@@ -69,7 +69,7 @@ export async function dealAttachmentsJourney(page) {
   await terms.getByRole('button', { name: 'Delete version 2' }).click();
   await confirm.getByRole('button', { name: 'Delete version 2' }).click();
   const versionEntry = activity.getByRole('listitem').filter({ hasText: 'File version deleted' });
-  await expect(versionEntry.getByText('Terms.pdf', { exact: true })).toBeVisible();
+  await expect(versionEntry.getByText('Terms.pdf', { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(versionEntry.getByText(/Recorded by /)).toBeVisible();
   expect((await page.request.get(revisedLink)).status()).toBe(404);
   expect(await (await page.request.get(originalLink)).body()).toEqual(Buffer.from(original));
@@ -85,7 +85,7 @@ export async function dealAttachmentsJourney(page) {
   await confirm.getByRole('button', { name: 'Delete entry' }).click();
   await expect(callRow).toHaveCount(0);
   const callDeletion = activity.getByRole('listitem').filter({ hasText: 'Logged call deleted' });
-  await expect(callDeletion.getByText('Call summary.txt', { exact: true })).toBeVisible();
+  await expect(callDeletion.getByText('Call summary.txt', { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(callDeletion.getByText(/Recorded by /)).toBeVisible();
   await expect(panel.getByText('No files attached yet.')).toBeVisible();
   expect((await page.request.get(callLink)).status()).toBe(404);

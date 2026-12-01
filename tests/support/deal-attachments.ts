@@ -31,7 +31,10 @@ export async function dealAttachmentsProof(db: D1Database, bucket: R2Bucket, act
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const remove = (path: string, token?: string | null) => request(path, { method: 'DELETE' }, token);
-  const newDeal = async (title: string) => json<{ id: string }>(await post('/opportunity', { title, stage_id: stageId, value_cents: 0 }), 201);
+  const newDeal = async (title: string) => {
+    const company = await json<{ id: string }>(await post('/company', { name: title + ' company' }), 201);
+    return json<{ id: string }>(await post('/opportunity', { title, company_id: company.id, stage_id: stageId, value_cents: 0 }), 201);
+  };
   const deal = await newDeal('Deal with files'), other = await newDeal('Unrelated deal');
   const record = '/opportunity/' + deal.id, filesPath = record + '/files';
   const occurredAt = new Date(Date.now() - 1000).toISOString();

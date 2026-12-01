@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f9becf173400f12be9f9fd75633e701c12d0b2761ea3b74596c16e29c714b5f0",
+      "sha256": "6fdca3a6388243fee9fa51b904bc02f1e8daec7ec8e1c0eb2dac29df25bf2da8",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6722e9a0b5cf44a09a695678944eebca68a95f20a483bbaf19a95dd5c657d0aa",
+      "sha256": "afd40de1a41503c47747d4b8f012fb270e01b20464004ed363d499e2649ac2b5",
       "executable": false
     },
     "DEMO.md": {
@@ -2264,6 +2264,10 @@
     },
     "migrations/core/0093_owner_signin_rer.sql": {
       "sha256": "f3851c70472dee71be47be0fa0ee71d8d9d5c3733136485bd21278de11a4ede0",
+      "executable": false
+    },
+    "migrations/core/0094_deal_file_deletions.sql": {
+      "sha256": "5b814ba98988978a26885af77b5890255b94d50341a502aa0a650f1655dcd2b3",
       "executable": false
     },
     "migrations/rewrites.json": {
@@ -3827,7 +3831,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "ec426fe1dfda3e435c51034d2ea572cdf1a326db58e791693fa3bbd72cb38301",
+      "sha256": "60974a14da5353b5c50380d7ff88b365a6a7f4c010d0a012513ec4bc35c6f6d4",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -10687,7 +10691,7 @@
       "executable": false
     },
     "tests/delegation-browser/deal-attachments-journey.mjs": {
-      "sha256": "e35a96d32e787c966d1e1046392675507af88bf6ad39dc4d88d99835b8c52c09",
+      "sha256": "5c5e006ea85c72bfdffa2d0f1971f9bf341e0b6a56a9b19fa2e68e33a7599d03",
       "executable": false
     },
     "tests/delegation-browser/journey.mjs": {
@@ -11675,7 +11679,7 @@
       "executable": false
     },
     "tests/support/deal-attachments.ts": {
-      "sha256": "9cbfa166873c98f475e6341c960030cc825e65b169c2dba6de0be7bca3abf906",
+      "sha256": "103e4937edbacae01cda651c3663ce6e17c5e8502aa86c350076f9995a3ea044",
       "executable": false
     },
     "tests/support/delayed-mail-socket.ts": {
