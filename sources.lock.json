@@ -11971,7 +11971,7 @@
       "executable": false
     },
     "tests/support/workflow-captured-meeting-journey.ts": {
-      "sha256": "e8170aca351b438ae58f7702e5d3288ff4285467f957d40a5401db0197af2d69",
+      "sha256": "a242deaef98fe266f261c390224c7d7022cc9781b6043e96ebd1e57e7ac6dcd6",
       "executable": false
     },
     "tests/support/workflow-copy-erasure-journey.ts": {

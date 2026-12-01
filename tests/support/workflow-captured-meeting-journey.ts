@@ -43,7 +43,7 @@ export async function workflowCapturedMeetingJourney(){
   await f.deps.workspace.ensurePipelineStage({id:held,name:'Meeting held',position:20});
   const otherCompany=await json('/api/v1/records/company',{name:'Other Company',primary_domain:'other.example'},201);
   const otherDeal=await json('/api/v1/records/opportunity',{title:'Other qualified deal',stage_id:qualified,company_id:otherCompany.id,contact_ids:[],value_cents:0},201);
-  const sibling=await json('/api/v1/records/opportunity',{title:'Acme renewal',stage_id:qualified,company_id:f.company,contact_ids:[f.ana],value_cents:0},201);
+  const sibling=await json('/api/v1/records/opportunity',{title:'Acme renewal',stage_id:qualified,company_id:f.company,contact_ids:[f.ana],primary_contact_id:f.ana,value_cents:0},201);
   const name='Advance after a captured meeting';
   mock.timers.enable({apis:['Date'],now:startedAt});
   const {workflow}=await json('/api/workflows',{name,definition:{
