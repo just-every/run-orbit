@@ -1,4 +1,5 @@
 import {RecordError} from '../records/shared';
+import {normalizedTypedFields,typedFieldFences,typedFieldSave} from '../records/typed-fields';
 import {assertRequiredFields,stagePolicy,stagePolicyFence} from '../pipelines/stage-policy';
 import { suppressionHashes, suppressionPredicate, suppressionContextFence } from '../records/suppression';
 import {contactStopStatements} from '../records/suppression-effects';
@@ -27,7 +28,7 @@ export class WorkbenchRepository {
     ]);
     return { companies: companies.results, contacts: contacts.results, stages: stages.results.map(({required_fields_json,...stage})=>({...stage,required_fields:JSON.parse(required_fields_json)})), opportunities: opportunities.results, pipelines:pipelines.results };
   }
-  async createOpportunity(input: { title: string; ownerId?:string|null; companyId?:string; companyName?: string; contactIds?:string[]; primaryContactId?:string; contactName?: string; email?: string; stageId: string; valueCents: number }, actor: string) {
+  async createOpportunity(input: { title: string; ownerId?:string|null; companyId?:string; companyName?: string; contactIds?:string[]; primaryContactId?:string; contactName?: string; email?: string; stageId: string; valueCents: number; customFields?:Record<string,string|number|boolean|null> }, actor: string) {
     // Manual forms send null for Unassigned; omitted owners retain the installed policy for existing callers.
     const email=input.email?.trim().toLowerCase()||null,emailKey=contactEmailKey(email),eligibleOwners=await eligibleOpportunityOwners(this.db),ownerId=input.ownerId===undefined?opportunityAssignmentPolicy.ownerForNewOpportunity({actorId:actor,eligibleOperatorIds:eligibleOwners}):input.ownerId;
     if(ownerId&&!eligibleOwners.includes(ownerId))throw new WorkbenchError(400,'Owner must be an active operator.');
@@ -44,18 +45,30 @@ export class WorkbenchRepository {
     const now = new Date().toISOString(), companyId = input.companyId??(input.companyName?createId():null), contactId = email?createId():null, id = createId();
     if(contactId)contactIds.push(contactId);
     const primaryContactId=input.primaryContactId??contactIds[0]!;
-    try{assertRequiredFields(policy,{title:input.title,stage_id:input.stageId,owner_id:ownerId,company_id:companyId,value_cents:input.valueCents,contact_ids:contactIds,primary_contact_id:primaryContactId,custom_fields:{}});}catch(error){if(error instanceof RecordError)throw new WorkbenchError(409,error.message);throw error;}
+    const customFields=input.customFields??{};
+    try{assertRequiredFields(policy,{title:input.title,stage_id:input.stageId,owner_id:ownerId,company_id:companyId,value_cents:input.valueCents,contact_ids:contactIds,primary_contact_id:primaryContactId,custom_fields:customFields});}catch(error){if(error instanceof RecordError)throw new WorkbenchError(409,error.message);throw error;}
+    async function inlineFields(db:D1Database,kind:'company'|'contact',recordId:string){
+      try{return await typedFieldFences(db,kind,recordId,{},{});}
+      catch(error){if(error instanceof RecordError)throw new WorkbenchError(400,`${error.message} Create the ${kind} in Records, then select it here.`);throw error;}
+    }
+    const companyFields=input.companyName&&companyId?await inlineFields(this.db,'company',companyId):[];
+    const contactFields=contactId?await inlineFields(this.db,'contact',contactId):[];
+    const dealFields=await typedFieldSave(this.db,'opportunity',id,customFields,{}).catch(error=>{
+      if(error instanceof RecordError)throw new WorkbenchError(error.status===409?409:400,error.message);
+      throw error;
+    });
     for(const linkedId of contactIds)assertCommercialRelationship({ contactId:linkedId, opportunityId: id }, { contactIds: new Set(contactIds), opportunityIds: new Set([id]) });
     try{await this.db.batch([
       ...suppressionContextFence(this.db,emailTokens),
       ...stagePolicyFence(this.db,[policy]),
+      ...companyFields,...contactFields,...dealFields.statements,
       ...(input.companyName?[this.db.prepare('INSERT INTO companies(id,name,created_at,updated_at) VALUES(?,?,?,?)').bind(companyId,input.companyName!,now,now)]:[]),
       ...(contactId?[this.db.prepare(`INSERT INTO contacts(id,company_id,name,email,email_key,contactability,created_at,updated_at) VALUES(?,?,?,?,?,CASE WHEN ${suppressionPredicate(emailTokens,true)} THEN 'do_not_contact' ELSE 'contactable' END,?,?)`).bind(contactId,companyId,input.contactName!,email,emailKey,now,now)]:[]),
-      this.db.prepare("INSERT INTO opportunities(id,title,lifecycle,stage_id,owner_id,company_id,value_cents,score,band,queue_state,queue_reason,created_at,updated_at) VALUES(?,?,'open',?,?,?,?,0,'low','now','Operator created opportunity',?,?)").bind(id,input.title,input.stageId,ownerId,companyId,input.valueCents,now,now),
+      this.db.prepare("INSERT INTO opportunities(id,title,lifecycle,stage_id,owner_id,company_id,value_cents,custom_fields_json,score,band,queue_state,queue_reason,created_at,updated_at) VALUES(?,?,'open',?,?,?,?,?,0,'low','now','Operator created opportunity',?,?)").bind(id,input.title,input.stageId,ownerId,companyId,input.valueCents,JSON.stringify(normalizedTypedFields(customFields,{},dealFields.fields)),now,now),
       ...contactIds.map(linkedId=>this.db.prepare('INSERT INTO opportunity_contacts(opportunity_id,contact_id,is_primary,created_at) VALUES(?,?,?,?)').bind(id,linkedId,linkedId===primaryContactId?1:0,now)),
       ...(input.ownerId?dealAssignmentStatements(this.db,id,input.ownerId,null,actor,now):[]),
       ...this.timeline(id,actor,'opportunity.created',{title:input.title},now)
-    ]);}catch(error){if(/runtime_controls.value/.test(String(error)))throw new WorkbenchError(409,'The pipeline rules changed. Reload before creating an opportunity.');const duplicate=await this.db.prepare("SELECT id FROM contacts WHERE email_key=? UNION SELECT survivor_id AS id FROM record_aliases WHERE record_type='contact' AND identity_key=?").bind(emailKey,emailKey).first<{id:string}>();if(duplicate)throw new WorkbenchError(409,`A contact already uses that identity: ${duplicate.id}.`,duplicate.id);throw error;}
+    ]);}catch(error){if(/runtime_controls.value/.test(String(error)))throw new WorkbenchError(409,'The pipeline rules changed. Reload before creating an opportunity.');if(/identity_guards|CHECK constraint failed: value\s*=\s*1/.test(String(error)))throw new WorkbenchError(409,'Custom fields changed concurrently. Reload before creating an opportunity.');const duplicate=await this.db.prepare("SELECT id FROM contacts WHERE email_key=? UNION SELECT survivor_id AS id FROM record_aliases WHERE record_type='contact' AND identity_key=?").bind(emailKey,emailKey).first<{id:string}>();if(duplicate)throw new WorkbenchError(409,`A contact already uses that identity: ${duplicate.id}.`,duplicate.id);throw error;}
     return { id };
   }
   timeline(opportunityId: string, actor: string, kind: string, payload: unknown, now: string, occurredAt = now, settlement?: string) {

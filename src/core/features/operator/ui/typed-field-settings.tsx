@@ -7,15 +7,17 @@ import {plainFailure} from '../../dashboards/save-failure';
 import {OperatorState} from './operator-shell';
 import {typeLabels} from './typed-field-words';
 import {fieldKeyFor} from './typed-field-key';
+import {useHydrated} from './use-hydrated';
 import './typed-field-settings.css';
 const blank:Definition={fieldKey:'',label:'',valueType:'text',required:false,unique:false,options:[],archived:false};
 const saved=(f:any):Definition=>({fieldKey:f.field_key,label:f.label,valueType:f.value_type,required:!!f.required,unique:!!f.is_unique,options:JSON.parse(f.options_json),archived:false});
 export function TypedFieldSettings(){
- const name=useRef<HTMLInputElement>(null),chosen=useRef(false);
+ const name=useRef<HTMLInputElement>(null),chosen=useRef(false),loading=useRef(0);
+ const hydrated=useHydrated();
  const [kind,setKind]=useState('contact'),[fields,setFields]=useState<any[]>([]),[editable,setEditable]=useState(false),[listFailure,setListFailure]=useState(''),[value,setValue]=useState(blank),[review,setReview]=useState<Review>(),[busy,setBusy]=useState(false),[outcome,setOutcome]=useState<Outcome>(),[open,setOpen]=useState(false),[named,setNamed]=useState(0),[changing,setChanging]=useState<any>();
  const key=changing?.field_key??fieldKeyFor(value.label,new Set(fields.map(f=>f.field_key)));
  // An empty list opens the create form; its first field takes focus only when the owner chose this record type, never on page load.
- async function load(){setListFailure('');try{const result=await recordsRequest<any>('settings/custom-fields?kind='+kind);setFields(result.fields);setEditable(result.editable);if(result.editable&&!result.fields.length){setOpen(true);if(chosen.current)setNamed(n=>n+1);}}catch(e){setListFailure(plainFailure(e));}}
+ async function load(){const request=++loading.current;setListFailure('');try{const result=await recordsRequest<any>('settings/custom-fields?kind='+kind);if(request!==loading.current)return;setFields(result.fields);setEditable(result.editable);if(result.editable&&!result.fields.length){setOpen(true);if(chosen.current)setNamed(n=>n+1);}}catch(e){if(request===loading.current)setListFailure(plainFailure(e));}}
  useEffect(()=>{setReview(undefined);setOutcome(undefined);setValue(blank);setChanging(undefined);void load();},[kind]);
  useEffect(()=>{if(named)name.current?.focus();},[named]);
  // A review shows where it was asked for: "editor", or the key of the archived row being restored. Its refusals show under that
@@ -36,7 +38,7 @@ export function TypedFieldSettings(){
  // Archiving keeps the field's saved name, type and choices, so its inputs hold still while Archive field is ticked.
  const locked=value.archived;
  return <section className="operator-surface workbench-form" aria-labelledby="typed-fields"><h2 id="typed-fields">Fields</h2>
-  <label>Record type<select aria-label="Field record type" value={kind} onChange={e=>{chosen.current=true;setKind(e.target.value);}}><option value="contact">Contacts</option><option value="company">Companies</option><option value="opportunity">Deals</option></select></label>
+  <label>Record type<select aria-label="Field record type" value={kind} disabled={!hydrated||busy} onChange={e=>{chosen.current=true;loading.current++;setEditable(false);setFields([]);setOpen(false);setKind(e.target.value);}}><option value="contact">Contacts</option><option value="company">Companies</option><option value="opportunity">Deals</option></select></label>
   {listFailure?<OperatorState kind="error">{listFailure} <button type="button" onClick={()=>void load()}>Retry</button></OperatorState>:<ul>{fields.map(f=><li key={f.field_key}><div className="typed-field-row"><span>{f.label} · {typeLabels[f.value_type]}{f.required?' · Required':''}{f.is_unique?' · Unique':''}{f.archived?' · Archived':''}</span>
    {editable&&!f.archived&&<button type="button" onClick={()=>{setChanging(f);setValue(saved(f));setReview(undefined);setOutcome(undefined);setOpen(true);setNamed(n=>n+1);}}>Change<span className="typed-field-visually-hidden"> {f.label}</span></button>}
    {editable&&!!f.archived&&<button type="button" aria-disabled={busy||undefined} onClick={()=>void preview(saved(f),f.field_key)}>Restore<span className="typed-field-visually-hidden"> {f.label}</span></button>}</div>

@@ -1,9 +1,11 @@
-import {useState,type FormEvent} from 'react';
+import {useCallback,useState,type FormEvent} from 'react';
 import {Link,useNavigate} from '@tanstack/react-router';
 import {OperatorShell,OperatorState} from './operator-shell';
 import {RecordSearchField} from './record-search-field';
 import {recordPath} from './records-query';
 import {useHydrated} from './use-hydrated';
+import {useOperatorResource} from './use-operator-resource';
+import {CreateFields,loadCreateFields,readCreateFields} from './record/create-fields';
 import type {CustomerRecord} from './records-api';
 import './records.css';
 
@@ -15,11 +17,15 @@ const words={contact:{title:'New contact',create:'Create contact',identity:'emai
 export function RecordCreatePage({kind}:{kind:'contact'|'company'}){
  const navigate=useNavigate(),hydrated=useHydrated(),[values,setValues]=useState({name:'',email:'',primary_domain:''}),[company,setCompany]=useState<CustomerRecord|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[existing,setExisting]=useState<Existing|null>(null);
- async function create(event:FormEvent){
-  event.preventDefault();setBusy(true);setError('');setExisting(null);
+ const load=useCallback(()=>loadCreateFields(kind),[kind]);
+ const fields=useOperatorResource(kind,load);
+ async function create(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();if(!fields.data||fields.error||busy)return;
+  setBusy(true);setError('');setExisting(null);
   const input=kind==='contact'?{name:values.name.trim()||null,email:values.email.trim()||null,company_id:company?.id??null}:{name:values.name.trim(),primary_domain:values.primary_domain.trim()||null};
   try{
-   const response=await fetch(`/api/v1/records/${kind}`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
+   const custom_fields=readCreateFields(event.currentTarget,fields.data);
+   const response=await fetch(`/api/v1/records/${kind}`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,custom_fields})});
    const result=await response.json().catch(()=>({})) as {id?:string;error?:string;recordId?:string};
    if(response.status===409&&result.recordId){
     const other=await fetch(`/api/v1/records/${kind}/${result.recordId}`,{credentials:'same-origin'}).then(answer=>answer.ok?answer.json() as Promise<{record:CustomerRecord}>:null).catch(()=>null);
@@ -37,8 +43,10 @@ export function RecordCreatePage({kind}:{kind:'contact'|'company'}){
    {kind==='contact'?<>{field('email','Email','email')}{taken('email')}
     <div className="record-create__company"><span className="record-create__label">Company</span>{company?<p className="record-link-picker__chip"><span>{company.name}</span><button type="button" className="operator-text-button" onClick={()=>setCompany(null)}>Change</button></p>:<RecordSearchField kind="company" label="Company" placeholder="Search companies" onChoose={setCompany}/>}</div>
    </>:<>{field('primary_domain','Website')}{taken('primary_domain')}</>}
+   {fields.data?<CreateFields inputs={fields.data}/>:null}
+   {fields.error?<OperatorState kind="error">Custom fields could not load. <button type="button" onClick={fields.reload}>Retry</button></OperatorState>:null}
    {error?<OperatorState kind="error">{error}</OperatorState>:null}
-   <button className="operator-button" disabled={busy||!hydrated}>{busy?'Creating…':words[kind].create}</button>
+   <button className="operator-button" disabled={busy||!hydrated||!fields.data||!!fields.error}>{busy?'Creating…':words[kind].create}</button>
   </form>
  </OperatorShell>;
 }

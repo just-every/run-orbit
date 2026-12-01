@@ -74,7 +74,62 @@ Once `/health` answers, `dev` prints `RER_READY`, `RER_SIGNED_IN` and `RER_OPEN`
 
 No owner JSON file is needed: the owner email flag and first-run form supply the installation details.
 
-Your first sign-in opens **first-run setup at `/setup`**: confirm the business name, time zone, currency and pipeline stages, then finish. Until you do, every app page returns you to `/setup`; afterwards `/setup` takes you into the app, and Settings holds later changes.
+### Run an existing checkout
+
+Use this path when you already cloned Orbit or are working on a branch. Run the
+commands from the checkout root. Install `rer` as described above if it is
+missing, then add its bin directory to the current shell.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+rer install
+rer setup --owner-email owner@example.test
+rer dev --detach
+```
+
+Use your own mailbox for an installation you plan to keep. A reserved
+`.test` address works for an isolated local trial because local sign-in does
+not send mail. `setup` prepares the database and claims the owner before
+`dev` starts the persistent local server. Open the private `RER_OPEN` link
+from the same checkout. Keep the full link out of shared logs and transcripts.
+If setup exits with an error after reporting **First owner claimed**, try
+`rer dev --detach` and open its private link. Verify that it reaches `/setup`
+or your existing workspace before continuing. If the app cannot start or sign
+in, use the path to the private log printed by the installer to diagnose setup.
+
+In a Linux container, use an init that reaps orphaned children. Without one,
+`rer setup` and `rer dev --stop` can report **Owned processes remain after
+cancellation** even after the Worker exits. Start the container with
+`docker run --init` when you control its launch. Within a running Linux container
+with Tini installed, use `tini -s -- rer setup --owner-email owner@example.test`
+and keep `tini -s -- rer dev --foreground` open in one terminal. Stop dev from
+another terminal using `rer dev --stop`.
+
+If your running container has Python 3, the checkout has an equivalent wrapper.
+
+```sh
+python3 scripts/run-with-subreaper.py rer setup --owner-email owner@example.test
+python3 scripts/run-with-subreaper.py rer dev --foreground
+```
+
+If `rer install` reports that it could not fetch a pinned runtime, a machine
+with working npm registry access and an existing Node/npm install can use both
+exact versions from npm. Run this in the checkout and keep the resulting
+`PATH` for setup, dev and verification in that shell.
+
+```sh
+orbit_tools="$HOME/.local/share/orbit-toolchain"
+npm install --prefix "$orbit_tools" --no-save --no-package-lock node@22.20.0 pnpm@10.12.4
+export PATH="$orbit_tools/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer install
+```
+
+Your first sign-in opens **first-run setup at `/setup`**. Enter your name and
+business name, then confirm the time zone, currency and pipeline stages.
+Until you finish, every app page returns you to `/setup`. Settings holds later
+changes.
 
 
 ### Get your first signal
@@ -105,12 +160,13 @@ Stop `dev` and `preview` before CLI export, import, reset, build or verification
 
 ```sh
 rer verify
-rer reset --yes
+mkdir -p exports
 rer export --output exports/orbit.rer
+# In an empty receiving checkout, with the archive copied there:
 rer import --input exports/orbit.rer --yes
 ```
 
-- `verify` runs the retained product flows within the 200-test seed budget with isolated temporary state; full declared-capacity clauses remain pending. It replaces generated `verification/` outputs; tracked historical evidence is retained under `docs/retained-verification/`. Before release, run `pnpm run verify:release` for the routine checks plus the unchanged full-capacity qualification (see [TESTING.md](TESTING.md)). Stop `dev` and `preview` first; verification never touches your state.
+- `verify` runs the retained product flows sequentially within the 200-test seed budget with isolated temporary state. On a fresh machine, install the browser used by those flows with `pnpm exec playwright install chromium` (using the pinned tools above). It replaces generated `verification/` outputs. For a quicker source check, run `pnpm run source:check`, `pnpm run check:boundaries` and `pnpm run typecheck`. Before release, run `pnpm run verify:release` for the routine checks plus the full-capacity qualification. [TESTING.md](TESTING.md)
 - `reset` lists exactly what it removes (`.wrangler/state`, `.rer/local`, `.seed/installer`, `.dev.vars`) and needs `--yes`. It refuses while `dev` or another local operation owns the state, and keeps source, dependencies, `exports/` and deployment receipts in `.rer/deploy/`. Run `setup` again afterwards for a fresh, empty installation.
 - Local `export` writes a new owner-only archive of Orbit records and deal and call file versions, with a content hash, row and object counts and listed exclusions. `import` restores an archive into an empty local installation (after `reset --yes`), then rebuilds search; run `setup` with the archive's owner email to sign in again. Hosted Records archives need a separate R2 backup for attachments. Published contact forms are withdrawn because capture authorization stays with the original installation. In Settings › Forms, choose **Reopen latest publication**, review a new contact limit and expiry, then **Approve reviewed page** and **Publish approved page**. Archives contain private customer data.
 
@@ -168,6 +224,34 @@ Managed Configure reads `rer-setup.json` and `management/integration/deployment-
 The command line and setup lifecycle come from the exact `@runeditrun/rer` version in devDependencies and pnpm-lock.yaml. `rer check --profile first-party` checks the package-mode contract. Shared application runtime copies retain their Base provenance in `base-copies.json` and `sources.lock.json`; Orbit's adapter remains `scripts/installer/local.mjs`.
 
 ## Customise and share improvements
+
+Use [Atlas Robotics](examples/atlas-robotics/README.md) as a worked example of a
+company-branded enquiry page, a searchable company field and a different
+follow-up cadence. Apply the example in a checkout dedicated to trying it.
+
+- **Brand and customer wording.** Edit `src/ext/config.ts`. `public.name` is the
+  name in the installed Lobby, the sign-in brand and the app header.
+  `public.description` is the run-site description. Optional
+  `public.accentColor` takes a six-digit hex colour and sets the Lobby action,
+  app accent tokens and newly compiled enquiry-page buttons. In Settings ›
+  Forms, set the customer-facing page title, heading and text, then compile,
+  review, approve and publish the revision. An existing published page keeps
+  the bytes you approved. Compile and approve a fresh revision to change its
+  colour or wording. Use `demo.enabled` to include or omit the fictional
+  walkthrough.
+- **Add a record field.** As owner, go to Settings › Pipeline › Fields, pick a
+  record type, define the field, preview affected records and apply. Active
+  definitions appear on the company, contact and deal creation forms and on
+  record details. If a company or contact needs required custom values, create
+  it in Records first, then select it when creating the deal. Use
+  **View options › Visible columns** to show the field on a list
+  and save your view. Full operators can search for words in field values in
+  that record list. The Records archive carries field definitions, history
+  and the records' values. Typed fields use the existing schema.
+- **Change a default rule.** Use Settings › Workspace › Deal timing for stale
+  and awaiting-response thresholds. Use Settings › Pipeline for stages and
+  stage rules. These settings apply to the current workspace and travel in
+  its Records archive.
 
 The maintained edition defaults save integration and verification work. Configuration and hooks are conveniences; editing domain internals, core schema, UI, framework or infrastructure is ordinary authoring too. Choose the change that serves the owner's outcome, without a required sequence of extension mechanisms. Complex merges and adaptation are the agent's work. Preserve the owner's actual requirements wherever recorded: `CONTRACT.md`, `DIVERGENCE.md`, owner instructions and optional `.seed/intent.md`; no particular intent file or registry is required.
 

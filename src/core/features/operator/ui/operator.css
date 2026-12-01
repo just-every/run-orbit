@@ -30,7 +30,7 @@
 :where(.ob-app) :where(a) { color: inherit; }
 /* Focus rings are for things without a border of their own. A text field, select or textarea shows focus on its one
    border instead (below): never a ring drawn outside it. */
-:where(.ob-app) :where(a, button, input:is([type="checkbox"], [type="radio"], [type="file"]), summary, [tabindex]):focus-visible { outline: 3px solid var(--ob-tangerine); outline-offset: 3px; }
+:where(.ob-app) :where(a, button, input:is([type="checkbox"], [type="radio"], [type="file"]), summary, [tabindex]):focus-visible { outline: 3px solid var(--ob-tangerine-on-paper); outline-offset: 3px; }
 
 /* Header: the lockup, the menu (the daily jobs, or the Settings areas on Settings pages), then Settings and Sign out
    apart at the right end, on one hairline. The current item is ink at 650 with a tangerine underline inside the bar. */
@@ -118,7 +118,7 @@
 .operator-queue-card h2, .operator-queue-card p { min-width: 0; overflow-wrap: anywhere; }
 .operator-queue-card > a { display: grid; grid-template-columns: 72px minmax(170px, 0.9fr) minmax(360px, 1.8fr) minmax(210px, 0.9fr); align-items: center; gap: 24px; min-width: 0; padding: 20px 24px; color: inherit; text-decoration: none; }
 .operator-queue-card__rank { color: var(--ob-ink); font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-.operator-queue__list > li:first-child .operator-queue-card__rank { color: var(--ob-tangerine); }
+.operator-queue__list > li:first-child .operator-queue-card__rank { color: var(--ob-tangerine-on-paper); }
 .operator-queue-card__headline { min-width: 0; }
 .operator-queue-card__headline h2 { margin: 0; font-size: 20px; font-weight: 720; letter-spacing: -0.01em; line-height: 1.2; }
 .operator-queue-card__headline p { margin: 5px 0 0; color: var(--ob-muted); font-size: 15px; }
@@ -129,7 +129,7 @@
 .operator-queue-card__reason { display: grid; justify-items: start; gap: 6px; min-width: 0; font-size: 14px; line-height: 1.4; }
 .operator-queue-card__reason > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .operator-queue-card__reason strong { color: var(--ob-muted); font-size: 13px; font-weight: 500; }
-.operator-queue-card__reason span { padding: 3px 12px; border-radius: 999px; background: var(--ob-tangerine); color: var(--ob-ink); font-size: 14px; font-weight: 700; }
+.operator-queue-card__reason span { padding: 3px 12px; border-radius: 999px; background: var(--ob-tangerine); color: var(--ob-tangerine-text); font-size: 14px; font-weight: 700; }
 .operator-queue-card__reason small { color: var(--ob-muted); font-size: 13px; }
 .operator-queue-card__reason small span { padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; white-space: nowrap; }
 

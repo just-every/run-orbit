@@ -36,7 +36,7 @@ export function OperatorShell({ action, children, eyebrow, title, heading, restr
     <div className="operator-shell ob-app">
       <a className="operator-skip-link" href="#operator-main">Skip to content</a>
       <header className="operator-header" data-menu={menu.mode}>
-        <a aria-label="Orbit home" className="operator-mark" href="/app"><OrbitLockup name={publicProductConfig.name} imageUrl={publicProductConfig.imageUrl} /></a>
+        <a aria-label={`${publicProductConfig.name} home`} className="operator-mark" href="/app"><OrbitLockup name={publicProductConfig.name} imageUrl={publicProductConfig.imageUrl} /></a>
         <nav aria-label={menu.label} className="operator-nav">
           {menu.mode === "settings" ? <><Link className="operator-nav__back" to="/app" activeOptions={{ exact: true, includeSearch: false, includeHash: false }}><span aria-hidden="true">← </span>NOW</Link><span className="operator-nav__label" aria-hidden="true">Settings</span></> : null}
           {menu.items.map((item) => <MenuLink key={item.path} item={item} current={item === menu.current} unread={unread} />)}

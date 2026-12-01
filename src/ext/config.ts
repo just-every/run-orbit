@@ -1,8 +1,8 @@
 /**
  * Buyer-owned Orbit configuration.
  *
- * Example: replace `name` and `description` to set the identity shown on
- * the public identity plate.
+ * See the README's customisation guide for installed and public surfaces.
+ * Every value in this module is public.
  */
 import type { ProductConfig } from "../core/shared/public-config";
 

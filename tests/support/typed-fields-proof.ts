@@ -40,6 +40,29 @@ export async function typedFieldsProof(){const f=await isolatedDatabase();try{co
   await configure({...definition,fieldKey:'synthetic_number',label:'Recorded amount',valueType:'number',required:false,unique:false});
   await t.json(`/api/v1/records/${kind}/${first.id}`,{method:'PUT',body:{...content(1),custom_fields:{...values,synthetic_number:43}}},200);
  }
+ const buyer=(await t.json<{records:{id:string}[]}>('/api/v1/records/contact?q=Synthetic%20typed%20contact%201',{},200)).records[0];
+ assert.ok(buyer,'the existing contact remains available to the workbench');
+ const workbench='/api/v1/workbench/opportunities';
+ const deal={title:'Workbench typed deal',stageId:stage,valueCents:0,contactIds:[buyer.id]};
+ const missing=await t.call(workbench,{body:deal});
+ assert.equal(missing.status,400);
+ assert.match(await missing.text(),/Synthetic code: a value is required/);
+ const customFields={synthetic_code:'warehouse-pilot',synthetic_tier:'Enterprise',synthetic_checked:false};
+ const inline=await t.call(workbench,{body:{...deal,companyName:'Must stay absent',customFields}});
+ assert.equal(inline.status,400);
+ assert.match(await inline.text(),/Create the company in Records/);
+ assert.equal(await db.prepare("SELECT COUNT(*) FROM companies WHERE name='Must stay absent'").first('COUNT(*)'),0);
+ const inlineContact=await t.call(workbench,{body:{...deal,contactName:'Unqualified buyer',email:'inline-buyer@example.test',customFields}});
+ assert.equal(inlineContact.status,400);
+ assert.match(await inlineContact.text(),/Create the contact in Records/);
+ assert.equal(await db.prepare("SELECT COUNT(*) FROM contacts WHERE email='inline-buyer@example.test'").first('COUNT(*)'),0);
+ const workbenchSaved=await t.json<{id:string}>(workbench,{body:{...deal,customFields}},201);
+ const readWorkbenchFields=async(app:typeof t)=>
+  JSON.parse((await app.json<{record:{custom_fields_json:string}}>(`/api/v1/records/opportunity/${workbenchSaved.id}`,{},200)).record.custom_fields_json);
+ assert.deepEqual(await readWorkbenchFields(t),customFields);
+ const duplicate=await t.call(workbench,{body:{...deal,customFields}});
+ assert.equal(duplicate.status,409);
+ assert.match(await duplicate.text(),/Synthetic code: this value already belongs/);
  const paged={kind:'contact',fieldKey:'synthetic_paged',label:'History pages',valueType:'text',required:false,unique:false,options:[],archived:false};
  for(let revision=1;revision<=53;revision++)await configure({...paged,label:`History meaning ${revision}`});
  const firstPage=await t.json<any>(base+'/history?kind=contact&fieldKey=synthetic_paged',{},200);
@@ -48,9 +71,16 @@ export async function typedFieldsProof(){const f=await isolatedDatabase();try{co
  assert.deepEqual([...firstPage.revisions,...secondPage.revisions].map((r:any)=>[r.revision,r.definition.label]),Array.from({length:53},(_,i)=>[53-i,`History meaning ${53-i}`]),'paged public reads retain every revision once in descending order');
  const target=await isolatedDatabase();try{await localArchiveRoundTrip(db,target.db);for(const table of ['record_custom_fields','record_custom_field_history'])assert.deepEqual((await target.db.prepare(`SELECT * FROM ${table} ORDER BY kind,field_key${table.endsWith('history')?',revision':''}`).all()).results,(await db.prepare(`SELECT * FROM ${table} ORDER BY kind,field_key${table.endsWith('history')?',revision':''}`).all()).results,'typed field meaning and archived history survive export and restore');
  const restored=await todayApp(target.db,{operatorId:t.actor});
+ assert.deepEqual(await readWorkbenchFields(restored),customFields,'workbench values survive restore, including false');
  for(const kind of ['contact','company','opportunity']){
   const path=base+`/history?kind=${kind}&fieldKey=synthetic_number`;
   assert.deepEqual(await restored.json(path,{},200),await t.json(path,{},200),'a fresh native session reads the same archived definition meaning after local restore');
+  const query=`/api/v1/records/${kind}?q=synthetic%20concurrent`;
+  const sourceMatches=await t.json<{records:{id:string;custom_fields_json:string}[]}>(query,{},200);
+  assert.equal(sourceMatches.records.length,1,'search finds the value supplied when the record was created');
+  assert.equal(JSON.parse(sourceMatches.records[0].custom_fields_json).synthetic_code,'synthetic-concurrent-value');
+  const restoredMatches=await restored.json<typeof sourceMatches>(query,{},200);
+  assert.deepEqual(restoredMatches.records.map(row=>row.id),sourceMatches.records.map(row=>row.id),'restored custom values remain searchable');
  }
  }finally{await target.dispose();}
  }finally{await f.dispose();}}

@@ -11,27 +11,30 @@ After editing `CONTRACT.md`, run `node src/base/contract-docs.mjs write`, then
 
 ## Run it locally
 
-Start the app this way in every checkout, in this order (Node 22.20.0 and pnpm 10.12.4 are pinned):
+Follow the README's [existing-checkout instructions](README.md#run-an-existing-checkout)
+to install `rer` and recover pinned tool downloads if needed. From the
+checkout root, run these commands in order (Node 22.20.0 and pnpm 10.12.4 are pinned):
 
 ```sh
 rer install
 rer setup --owner-email EMAIL
-rer dev
+rer dev --detach
 ```
 
-`setup` takes the real owner mailbox from `--owner-email` or its prompt, claims that owner with a private one-use setup token and exits with no app running. `dev` prints `RER_READY`, `RER_SIGNED_IN` and `RER_OPEN` once `/health` answers: open the `RER_OPEN` link on this computer and the app opens signed in as the owner, through a dev session that works only behind this checkout's key (`.rer/local/dev-key.env`). The product name reads Orbit Dev; `rer dev --as seller` starts as a persona and `rer dev --login` turns dev sign-in off. Sign-in itself is Base operator-auth over Orbit's own operators: mail is suppressed silently and local sign-in is one click. The first sign-in lands on first-run setup at `/setup`; finish it to reach the app. Stop `dev` with `rer dev --stop` (and `preview` with `rer preview --stop`) before build, verification or data transfer.
+`setup` takes the owner email from `--owner-email` or its prompt, claims that owner with a private one-use setup token and stops its temporary server. `dev` prints `RER_READY`, `RER_SIGNED_IN` and `RER_OPEN` once `/health` answers: open the `RER_OPEN` link on this computer and the app opens signed in as the owner, through a dev session that works only behind this checkout's key (`.rer/local/dev-key.env`). The default product name reads Orbit Dev. `rer dev --as seller` starts as a persona. Sign-in itself is Base operator-auth over Orbit's own operators: mail is suppressed silently and local sign-in is one click. The first sign-in lands on first-run setup at `/setup`; finish it to reach the app. Stop `dev` with `rer dev --stop` (and `preview` with `rer preview --stop`) before build, verification or data transfer.
 
 ```sh
 rer verify
-rer reset --yes
+mkdir -p exports
 rer export --output exports/installation.rer
+# In an empty receiving checkout, with the archive copied there:
 rer import --input exports/installation.rer --yes
 rer deploy
 rer describe
 ```
 
 - `verify` runs the complete verification with its own temporary state.
-- `reset --yes` removes only `.wrangler/state`, `.rer/local`, `.seed/installer` and `.dev.vars`, and refuses while `dev` runs.
+- `rer reset --yes` removes only `.wrangler/state`, `.rer/local`, `.seed/installer` and `.dev.vars`, and refuses while `dev` runs. Export before resetting an installation whose data you want to keep.
 - `export` writes a new private archive of every Orbit table; `import` restores one into an empty installation (after `reset --yes`), then run `setup` with the archive's owner email. Add `--target remote --origin HTTPS_ORIGIN --session-file FILE` to move a hosted installation's Records archive.
 - `deploy` deploys to the owner's Cloudflare account and needs `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `OWNER_EMAIL`; direct hosted deployment requires both `MAIL_FROM` and `SENDGRID_API_KEY`; RER-managed hosting selects `MAIL_PROVIDER=rer` with `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY`; `deploy --dry-run` makes no provider request. Never deploy without the owner's instruction.
 - `describe` lists every command, flag, effect and pin.
@@ -48,7 +51,7 @@ Read `README.md`, `HANDOVER.md`, `CONTRACT.md`, `BASELINE.md`, `DIVERGENCE.md`, 
 - `src/core/features` owns Orbit records, signals, scoring, recommendations and reviewed outreach. Database access belongs in repositories; validate external inputs in routes.
 - `src/family/sales` and `src/modules/sendgrid-email` contain selected component source owned by this edition. Edit it directly; origins support comparison and never override local changes.
 - `@runeditrun/rer` is pinned exactly in devDependencies. `src/base/` runtime and mail module retain their Base provenance; refresh shared source from its pinned Base revision and run `rer check`. Orbit's own adapter is `scripts/installer/local.mjs`.
-- `src/ext/config.ts` owns the public identity plate. Keep real behaviour and failed states visible; add no mocks, semantic fallbacks or invented AI output. Test fixtures live under `tests/` and never enter application code.
+- `src/ext/config.ts` owns the public identity settings. Follow the README's [customisation guide](README.md#customise-and-share-improvements) for branding, record fields, and workflow settings. Keep real behaviour and failed states visible; add no mocks, semantic fallbacks or invented AI output. Test fixtures live under `tests/` and never enter application code.
 - Signals retain source, event identity, occurred/received time and immutable evidence. Stage, owner, score, queue and provider delivery state stay independent.
 - Every customer send requires review of exact saved content. Preserve revision/staleness checks, recipient permission, one-attempt submission and truthful ambiguous outcomes. No signal or background action approves mail.
 - Preserve already-applied migration history; use new migrations for core or extension schema changes. Prefer small files and direct responsibility boundaries.
