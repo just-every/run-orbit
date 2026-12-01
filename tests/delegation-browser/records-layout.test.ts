@@ -1,3 +1,4 @@
+import {leadConversionJourney} from './lead-conversion-journey.mjs';
 import {mailchimpLedgerEdge} from '../support/mailchimp-ledger-proof';
 import {typedFieldsJourney} from './typed-fields-journey.mjs';
 import {browserPrivateData} from '../support/browser-private-data';
@@ -23,7 +24,7 @@ import { nativeLongRecordLayoutJourney } from './records-layout-journey.mjs';
 import { identityVars } from '../support/worker-identity.mjs';
 import {recordsSearchHydrationJourney} from './records-search-hydration-journey.mjs';
 
-test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and scheduled erasure preserve stops alongside full long record names, sorted saved views and collaborator revocation at 1440 and 390', async () => {
+test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and scheduled erasure preserve stops alongside full long record names, sorted saved views, lead conversion and collaborator revocation at 1440 and 390', async () => {
   const fixture = await isolatedDatabase();
   const port = Number(process.env.ORBIT_RECORD_LAYOUT_PORT ?? 8728);
    const origin = `https://orbit.127.0.0.1.nip.io:${port}`;
@@ -60,6 +61,7 @@ test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and 
     await collaboratorContext.close();
     await nativeLongRecordLayoutJourney(await context.newPage());
     await recordsSearchHydrationJourney(await context.newPage());
+    await leadConversionJourney(await context.newPage(),origin);
     await typedFieldsJourney(await context.newPage(),calendarData.contact);
   } finally {
     await browser?.close();

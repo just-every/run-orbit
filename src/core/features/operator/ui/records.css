@@ -104,3 +104,5 @@
 .saved-record-values dt{color:var(--ob-muted)}
 .saved-record-values dd{margin:3px 0 0}
 @media(max-width:700px){.saved-record-views__options{grid-template-columns:minmax(0,1fr)}}
+
+.lead-activity-text { white-space: pre-wrap; overflow-wrap: anywhere; }

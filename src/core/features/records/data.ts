@@ -1,3 +1,4 @@
+import {leadErasureStatements} from './leads/erasure';
 import {zoomContactErasure,zoomEvidenceErasure} from '../zoom/privacy';
 import {obligationErasureStatements} from '../obligations/effects';
 import {workflowContactErasure} from '../workflows/privacy';
@@ -54,6 +55,7 @@ export class DataRepository {
    const aliases=(await db.prepare("SELECT identity_key FROM record_aliases WHERE record_type='contact' AND survivor_id=?").bind(id).all<{identity_key:string}>()).results.map(row=>row.identity_key);
    const identities=[...new Set([record.email,...aliases].filter((value):value is string=>typeof value==='string'&&value.length>0))];
    contactEmails=identities;
+   statements.push(...leadErasureStatements(db,{contactId:id,emailKeys:identities}));
    // What the agent door recorded about this contact (held calls, approvals, outcomes, audit, events) goes in the same batch.
    const retiredIds=(await db.prepare("SELECT retired_id FROM record_merge_claims WHERE record_type='contact' AND survivor_id=?").bind(id).all<{retired_id:string}>()).results.map(row=>row.retired_id);
    statements.push(...await contactAgentErasureStatements(db,this.agentErasureSecret,id,[...identities,...retiredIds]));

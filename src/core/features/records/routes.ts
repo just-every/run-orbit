@@ -1,3 +1,4 @@
+import {createLeadRoutes} from './leads/routes';
 import {savedViewRoutes,savedViewColumns,viewSort} from './saved-views';
 import {createOwnershipRoutes} from '../ownership/routes';
 import {moveOpportunity} from '../pipelines/movement';
@@ -20,7 +21,10 @@ export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;ag
  app.use('*',async(c,next)=>{const match=/\/(contact|company|opportunity)\/([^/]+)(?:\/entries\/([^/]+))?/.exec(c.req.path);if(match&&!['duplicates','merge'].includes(match[2])){for(const value of [match[2],match[3]].filter(Boolean)){if(!recordId.safeParse(value).success)return c.json({error:'Invalid record ID.'},400);}}await next();});
  app.route('/views',savedViewRoutes(db,options));
  app.route('/archive',createArchiveRoutes(db));
- if(options.ownership!==false)app.route('/ownership',createOwnershipRoutes(db));
+ if(options.ownership!==false){
+  app.route('/ownership',createOwnershipRoutes(db));
+  app.route('/lead',createLeadRoutes(db));
+ }
  app.get('/mentionable',async c=>c.json({colleagues:await mentionable(db)}));
  app.get('/mentions',async c=>c.json({mentions:await mentionsOf(db,c.get('operator').operatorId)}));
  app.post('/contact/:id/clear-do-not-contact',async c=>{
