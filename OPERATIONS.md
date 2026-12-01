@@ -79,7 +79,7 @@ From the source checkout, stop dev and preview and export to a new filename:
 ```sh
 rer dev --stop
 rer preview --stop
-rer export --output exports/orbit-before-update.rer
+rer export --output exports/orbit-before-update.rer --json
 git rev-parse HEAD
 ```
 
@@ -100,19 +100,23 @@ data.
 ```sh
 rer install
 rer import --input exports/orbit-before-update.rer --yes
-rer export --output exports/orbit-restored.rer
-rer setup --owner-email EMAIL
-rer dev
+rer export --output exports/orbit-restored.rer --json
 ```
 
 Compare the two export receipts' content hashes and table row counts before
 setup changes the destination. If a hash or count differs, run
 `rer archive diff exports/orbit-before-update.rer exports/orbit-restored.rer`
 in the recovery checkout. Reconcile the reported differences against the
-restore changes under [Moving data](#moving-data) before using the workspace. Use the same
-owner email as the source and open the private dev sign-in link. Check the
-records, views and search in the app before reconnecting providers or publishing
-forms. Recreate collaborator invitations and grants using the
+restore changes under [Moving data](#moving-data) before using the workspace.
+Then start the recovery checkout with the same owner email as the source.
+
+```sh
+rer setup --owner-email EMAIL
+rer dev
+```
+
+Open the private dev sign-in link and check records, views and search before
+reconnecting providers or publishing forms. Recreate collaborator invitations and grants using the
 [limited-access guide](TEAM-ACCESS.md). Use the local CLI format for
 local-to-local transfers. Use Records archives for browser or hosted transfers.
 
