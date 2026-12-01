@@ -4,6 +4,8 @@ import { transferClient } from '../data-transfer/http.mjs';
 import { readSessionCookie } from '../data-transfer/session.mjs';
 import { RerError, invalid, missing } from '@runeditrun/rer/errors';
 
+const fileExclusion = 'Deal and call attachment bytes and metadata in DEAL_FILES. Back up and restore that private R2 bucket separately.';
+
 // A hosted installation moves its data through Orbit's own authenticated
 // Records archive API (the same archive the Records page downloads), using an
 // operator session cookie the owner saved from an ordinary sign-in.
@@ -15,5 +17,6 @@ export async function remoteTransfer({ root, path, origin, sessionFile, store },
  // Transfer messages name only paths, transfer IDs and HTTP statuses, never the cookie or archive content.
  try { await runTransfer({ operation, origin: url.origin, file: path }, transferClient(url.origin, cookie), message => store.report(message)); }
  catch (error) { throw new RerError('transfer_failed', `Remote ${operation} failed: ${error.message}`, 1); }
- return { target: 'remote', origin: url.origin, [operation === 'export' ? 'output' : 'input']: relative(root, path) };
+ store.report(fileExclusion);
+ return { target: 'remote', origin: url.origin, [operation === 'export' ? 'output' : 'input']: relative(root, path), exclusions: [fileExclusion] };
 }

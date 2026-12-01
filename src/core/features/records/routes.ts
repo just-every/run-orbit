@@ -14,11 +14,22 @@ import { createArchiveRoutes } from './archive-routes';
 import { RecordError, type RecordKind } from './shared';
 import { MentionAccessError, mentionable, mentionsOf } from './mentions';
 import { dealAttachmentRoutes } from './attachment-routes';
+import { sweepDealFiles } from './attachment-cleanup';
 import {logUnexpected} from '../../platform/unexpected-error';
 export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;agentErasureSecret?:string;attachments?:R2Bucket}={}){const app=new Hono<{Variables:{operator:AuthenticatedOperator}}>(),repo=new RecordsRepository(db),imports=new ImportMergeRepository(db),manual=new ManualRepository(db),data=new DataRepository(db,options.agentErasureSecret);
  app.onError((e,c)=>{if(e instanceof RecordError)return c.json({error:e.message,recordId:e.recordId,...(e instanceof MentionAccessError?{withoutAccess:e.colleagues}:{})},e.status);logUnexpected('records',e);return c.json({error:'Record operation failed; no success was confirmed.'},500);});
  const recordId=z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
  app.use('*',async(c,next)=>{const match=/\/(contact|company|opportunity)\/([^/]+)(?:\/entries\/([^/]+))?/.exec(c.req.path);if(match&&!['duplicates','merge'].includes(match[2])){for(const value of [match[2],match[3]].filter(Boolean)){if(!recordId.safeParse(value).success)return c.json({error:'Invalid record ID.'},400);}}await next();});
+ if(options.attachments){
+  const bucket=options.attachments;
+  app.use('*',async(c,next)=>{
+   await next();
+   const match=/\/(contact|company|opportunity)\/([^/]+)(\/entries\/[^/]+)?$/.exec(c.req.path);
+   if(!match||c.res.status>=400||!(c.req.method==='DELETE'||(c.req.method==='PUT'&&match[3])))return;
+   try{await sweepDealFiles(db,bucket,match[1]==='opportunity'?match[2]:undefined);}
+   catch(error){logUnexpected('deal file cleanup',error);c.header('X-Orbit-Deal-File-Cleanup','pending');}
+  });
+ }
  app.route('/opportunity/:id/files',dealAttachmentRoutes(db,options.attachments,options.ownership!==false));
  app.route('/views',savedViewRoutes(db,options));
  app.route('/archive',createArchiveRoutes(db));

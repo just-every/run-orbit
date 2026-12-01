@@ -18,6 +18,46 @@ export async function captureMail(operator, origin) {
   assert.equal(summary.captured + summary.unlinked, 1, 'the message is retained as captured evidence');
 }
 
+/** Upload two versions through the running Worker, then compare metadata and exact bytes after restore. */
+export async function saveDealFiles(request, origin, stageId) {
+  const headers = { Origin: origin };
+  const records = origin + '/api/v1/records/opportunity';
+  const deal = await request.post(records, { headers, data: { title: 'Archive file versions', stage_id: stageId, value_cents: 0 } });
+  assert.equal(deal.status(), 201, await deal.text());
+  const { id } = await deal.json();
+  const record = records + '/' + id;
+  const call = await request.post(record + '/entries', { headers, data: {
+    kind: 'call', text: 'Reviewed both versions', occurredAt: new Date(Date.now() - 1000).toISOString(), durationMinutes: 5,
+  } });
+  assert.equal(call.status(), 200, await call.text());
+  const callId = (await call.json()).id;
+  const url = record + '/files';
+  const uploads = [];
+  for (const [text, target] of [['First version', {}], ['Second version', { call: callId }]]) {
+    const bytes = Buffer.from('%PDF-1.7\n' + text + '\n%%EOF');
+    const query = new URLSearchParams({ name: 'Terms.pdf', size: String(bytes.length), ...target });
+    const response = await request.post(url + '?' + query, { headers: { ...headers, 'Content-Type': 'application/octet-stream' }, data: bytes });
+    assert.equal(response.status(), 201, await response.text());
+    uploads.push({ id: (await response.json()).id, bytes });
+  }
+  const response = await request.get(url);
+  assert.equal(response.status(), 200, await response.text());
+  const { files } = await response.json();
+  assert.equal(files.length, 2);
+  return { url, files, uploads };
+}
+
+export async function assertRestoredDealFiles(request, { url, files, uploads }) {
+  const response = await request.get(url);
+  assert.equal(response.status(), 200, await response.text());
+  assert.deepEqual((await response.json()).files, files, 'both versions retain the original metadata and call link');
+  for (const { id, bytes } of uploads) {
+    const downloaded = await request.get(url + '/' + id);
+    assert.equal(downloaded.status(), 200);
+    assert.deepEqual(await downloaded.body(), bytes);
+  }
+}
+
 const sql = (root, command) => execute(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'd1', 'execute', 'orbit-local-db', '--local', '--persist-to', '.wrangler/state', '--config', 'wrangler.jsonc', '--json', '--command', command],
   { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', X_LOCAL_EXPLORER: 'false' }, maxBuffer: 64 * 1024 * 1024 }).then(({ stdout }) => JSON.parse(stdout).map((result) => result.results));
 

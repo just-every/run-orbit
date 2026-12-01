@@ -19,8 +19,11 @@ export async function dealAttachmentsProof(db: D1Database, bucket: R2Bucket, act
   const post = (path: string, body: unknown) => request(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  const newDeal = async (title: string) => json<{ id: string }>(await post('/opportunity', { title, stage_id: stageId, value_cents: 0 }), 201);
-  const deal = await newDeal('Deal with files'), other = await newDeal('Unrelated deal');
+  const newCompany = async (name: string) => json<{ id: string }>(await post('/company', { name }), 201);
+  const newDeal = async (title: string, company_id: string) =>
+    json<{ id: string }>(await post('/opportunity', { title, stage_id: stageId, value_cents: 0, company_id }), 201);
+  const customer = await newCompany('File versions customer'), unrelatedCustomer = await newCompany('Unrelated file customer');
+  const deal = await newDeal('Deal with files', customer.id), other = await newDeal('Unrelated deal', unrelatedCustomer.id);
   const record = '/opportunity/' + deal.id, filesPath = record + '/files';
   const occurredAt = new Date(Date.now() - 1000).toISOString();
   const call = await json<{ id: string }>(await post(record + '/entries', { kind: 'call', text: 'Reviewed terms', durationMinutes: 10, occurredAt }), 200);
@@ -92,4 +95,9 @@ export async function dealAttachmentsProof(db: D1Database, bucket: R2Bucket, act
   assert.equal((await request(filesPath + '/' + callUpload.id)).status, 404);
   const remaining = await json<{ files: DealAttachment[] }>(await request(filesPath), 200);
   assert.equal(remaining.files.length, 2);
+  assert.equal(await bucket.head(`workspaces/workspace/deals/${deal.id}/${callUpload.id}`), null);
+  assert.ok(await bucket.head(`workspaces/workspace/deals/${deal.id}/${original.id}`), 'call deletion keeps the deal file');
+  await json(await request(record, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmed: true }) }), 200);
+  assert.equal((await request(filesPath + '/' + revised.id)).status, 404);
+  assert.deepEqual((await bucket.list({ prefix: `workspaces/workspace/deals/${deal.id}/` })).objects, []);
 }

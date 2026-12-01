@@ -4,6 +4,7 @@ import { attachmentAccept, attachmentLimit } from '../../../records/attachment-u
 import { formatDateTime } from '../formatters';
 import { recordsRequest } from '../records-api';
 import { useOperatorResource } from '../use-operator-resource';
+import { useRefresh } from './use-refresh';
 
 const filesPath = (id: string) => `records/opportunity/${id}/files`;
 const bytes = new Intl.NumberFormat(undefined, { unit: 'byte', style: 'unit' });
@@ -70,6 +71,7 @@ export function AttachmentPicker({ dealId, callId, onUploaded }: { dealId: strin
 export function DealFiles({ dealId, revision, onUploaded }: { dealId: string; revision: number; onUploaded: () => void }) {
   const load = useCallback(() => recordsRequest<{ files: DealAttachment[] }>(filesPath(dealId)), [dealId, revision]);
   const { data, error, loading, reload } = useOperatorResource(`deal-files:${dealId}`, load);
+  useRefresh(reload);
   const groups = new Map<string, DealAttachment[]>();
   const files = [...(data?.files ?? [])].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt) || b.id.localeCompare(a.id));
   for (const file of files) {

@@ -55,5 +55,14 @@ export async function dealAttachmentsJourney(page) {
   await panel.getByLabel('Deal attachment').setInputFiles({ name: 'program.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') });
   await panel.getByRole('button', { name: 'Upload file' }).click();
   await expect(panel.getByRole('alert')).toHaveText(/file type is not allowed/i);
+  const oversized = await page.evaluateHandle(() => {
+    const dataTransfer = new DataTransfer();
+    const megabyte = new Blob([new Uint8Array(1_000_000)]);
+    dataTransfer.items.add(new File(Array(150).fill(megabyte), 'Oversized.pdf', { type: 'application/pdf' }));
+    return dataTransfer;
+  });
+  await panel.locator('form').dispatchEvent('drop', { dataTransfer: oversized });
+  await oversized.dispose();
+  await expect(panel.getByRole('alert')).toHaveText(/100 MB upload limit/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 }
