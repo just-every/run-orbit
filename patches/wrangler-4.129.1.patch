@@ -128,6 +128,114 @@ diff --git a/wrangler-dist/cli.js b/wrangler-dist/cli.js
            this.inspectorProxyWorkerWebSocket?.promise.then((ws) => ws.close()).catch(() => {
            })
          ]);
+@@ -223316,6 +223370,15 @@ var init_splitter = __esm({
+     __name(isCompoundStatementEnd, "isCompoundStatementEnd");
+   }
+ });
++// Keep the local runtime open across files while retaining one D1 batch per migration.
++async function withLocalSqlSession(run) {
++  const localSession = {};
++  try {
++    return await run(localSession);
++  } finally {
++    await localSession.miniflare?.dispose();
++  }
++}
+ async function executeSql({
+   local,
+   remote,
+@@ -223326,7 +223389,8 @@ async function executeSql({
+   file: file3,
+   command: command2,
+   json: json2,
+-  preview: preview2
++  preview: preview2,
++  localSession
+ }) {
+   const existingLogLevel = logger2.loggerLevel;
+   if (json2) {
+@@ -223379,7 +223443,8 @@ async function executeSql({
+       config: config2,
+       name: name2,
+       input,
+-      persistTo
++      persistTo,
++      localSession
+     });
+   } finally {
+     if (json2) {
+@@ -223391,7 +223456,8 @@ async function executeLocally({
+   config: config2,
+   name: name2,
+   input,
+-  persistTo
++  persistTo,
++  localSession
+ }) {
+   const localDB = getDatabaseInfoFromConfig(config2, name2);
+   if (!localDB) {
+@@ -223412,7 +223478,7 @@ async function executeLocally({
+   logger2.log(
+     "\u{1F300} To execute on your remote database, add a --remote flag to your wrangler command."
+   );
+-  const mf = new miniflare.Miniflare(
++  const mf = localSession?.miniflare ?? new miniflare.Miniflare(
+     miniflare.convertV4MiniflareOptions({
+       modules: true,
+       script: "",
+@@ -223420,11 +223486,12 @@ async function executeLocally({
+       d1Databases: { DATABASE: id }
+     })
+   );
+-  const db = await mf.getD1Database("DATABASE");
+-  const sql = input.file ? readFileSync(input.file) : input.command;
+-  const queries = splitSqlQuery(sql);
++  if (localSession) localSession.miniflare = mf;
+   let results;
+   try {
++    const db = await mf.getD1Database("DATABASE");
++    const sql = input.file ? readFileSync(input.file) : input.command;
++    const queries = splitSqlQuery(sql);
+     results = await db.batch(queries.map((query) => db.prepare(query)));
+   } catch (e10) {
+     const cause = e10?.cause ?? e10;
+@@ -223432,7 +223499,7 @@ async function executeLocally({
+       telemetryMessage: "d1 execute local query failed"
+     });
+   } finally {
+-    await mf.dispose();
++    if (!localSession) await mf.dispose();
+   }
+   assert36__default.default(Array.isArray(results));
+   const allResults = results.map((result) => ({
+@@ -225763,7 +225830,7 @@ var init_apply2 = __esm({
+         }
+       },
+       positionalArgs: ["database"],
+-      async handler({ database, local, remote, persistTo, preview: preview2 }, { config: config2 }) {
++      handler: ({ database, local, remote, persistTo, preview: preview2 }, { config: config2 }) => withLocalSqlSession(async (localSession) => {
+         if (!config2.configPath) {
+           throw new UserError(
+             "No configuration file found. Create a wrangler.jsonc file to define your D1 database.",
+@@ -225845,7 +225912,8 @@ Your database may not be available to serve requests during the migration, conti
+               command: query,
+               file: void 0,
+               json: void 0,
+-              preview: preview2
++              preview: preview2,
++              localSession
+             });
+             if (response === null) {
+               throw new UserError(
+@@ -225895,7 +225963,7 @@ Your database may not be available to serve requests during the migration, conti
+             );
+           }
+         }
+-      }
++      })
+     });
+   }
+ });
 diff --git a/wrangler-dist/ProxyWorker.js b/wrangler-dist/ProxyWorker.js
 --- a/wrangler-dist/ProxyWorker.js
 +++ b/wrangler-dist/ProxyWorker.js
