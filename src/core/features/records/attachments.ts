@@ -1,4 +1,5 @@
 import type { AuthenticatedOperator } from '../identity';
+import { decodeTime } from 'ulidx';
 import { actorFence, clearGuards, guard, refused, version } from '../identity/store';
 import { createId } from '../../shared/ids';
 import { archiveImportActive } from '../../platform/archive-maintenance';
@@ -25,6 +26,7 @@ interface AttachmentMetadata {
   name: string;
   actor: string;
   callId: string;
+  uploadedAt: string;
 }
 
 interface CallCleanup {
@@ -38,9 +40,11 @@ interface CallCleanup {
 const dealKeyPrefix = (workspaceId: string, dealId: string) => `workspaces/${workspaceId}/deals/${dealId}/`;
 
 function metadata(object: R2Object): AttachmentMetadata {
-  const { name, actor, callId } = object.customMetadata ?? {};
+  const { name, actor, callId, uploadedAt } = object.customMetadata ?? {};
   if (!name || !actor || callId === undefined) throw new Error('Incomplete deal attachment metadata.');
-  return { name, actor, callId };
+  // R2 assigns a new storage timestamp on restore. Older uploads carry their
+  // original creation time in the file ID.
+  return { name, actor, callId, uploadedAt: uploadedAt ?? new Date(decodeTime(object.key.split('/').at(-1)!)).toISOString() };
 }
 
 async function fullOperatorFence(db: D1Database, operator: AuthenticatedOperator) {
@@ -113,13 +117,14 @@ export class DealAttachmentsRepository {
   ) {
     const checkTarget = () => this.dealPrefix(dealId, operator, callId, true);
     const prefix = await checkTarget();
-    const fileId = createId(), key = prefix + fileId;
+    const now = Date.now();
+    const fileId = createId(now), key = prefix + fileId;
     const confirmTarget = async () => {
       if (await checkTarget() !== prefix) throw new RecordError(409, 'The workspace changed during the upload.');
     };
     let publishing = false;
     try {
-      await storeAttachment(this.bucket, key, body, input, { name: input.name, actor: operator.operatorId, callId: callId ?? '' }, async () => {
+      await storeAttachment(this.bucket, key, body, input, { name: input.name, actor: operator.operatorId, callId: callId ?? '', uploadedAt: new Date(now).toISOString() }, async () => {
         await confirmTarget();
         publishing = true;
       });
@@ -163,12 +168,12 @@ export class DealAttachmentsRepository {
     await this.dealPrefix(dealId, operator);
     return objects.flatMap(object => {
       if (deleted.has(object.key)) return [];
-      const { name, actor, callId } = metadata(object);
+      const { name, actor, callId, uploadedAt } = metadata(object);
       const call = callById.get(callId) ?? null;
       return callId && !call ? [] : [{
         id: object.key.slice(prefix.length), name, call,
         type: object.httpMetadata?.contentType ?? 'application/octet-stream',
-        size: object.size, uploadedAt: object.uploaded.toISOString(), uploader: nameById.get(actor) ?? 'Former operator',
+        size: object.size, uploadedAt, uploader: nameById.get(actor) ?? 'Former operator',
       }];
     });
   }

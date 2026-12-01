@@ -1,10 +1,11 @@
 import { validStoredAdditionalRecipients } from '../../src/core/features/drafts/recipients.ts';
+import { PortabilityError } from '@runeditrun/rer/modules/portability';
 
 // Orbit's local archive uses Base portability with Orbit's own data policy:
 // operator sessions, sign-in proofs and provider bindings (identity_*), rate
 // limits, collaborator authority, delegation and mail-capture credentials stay
 // with an installation, as in the Records archive.
-export default {
+const policy = {
  product: 'just-every/sales-orbit',
  // record_saved_views carries definitions only; restored opens recheck current native authority.
  excludeTables: ['agent_door_state','agent_door_agents','agent_door_audit','agent_door_calls','agent_door_approvals','agent_door_reviews','agent_door_events','agent_door_usage','agent_door_replay_aliases','agent_door_relay','agent_door_retired_refs','bs_settings','bs_overrides','bs_logo','bs_team','bs_audit','bs_retired','bs_assert','orbit_agent_write_context', 'api_credentials', 'call_credentials', 'crm_import_hubspot_connection', 'crm_import_hubspot_pulls', 'crm_import_hubspot_pages', 'crm_import_hubspot_reviews', 'sessions', 'magic_links', 'owner_bootstrap', 'sample_seed_runs', 'public_rate_limits', 'auth_rate_limits', 'runtime_controls', 'record_erasure_signals', 'access_write_guards', 'access_invitations', 'access_grants', 'access_form_authorities', 'deal_file_deletions','deal_call_file_cleanup','deal_record_file_cleanup','record_owner_reviews', 'slack_action_tokens', 'slack_credentials', 'mailbox_send_authorizations','capture_credentials', 'capture_oauth', 'capture_locks', 'ik_%', 'crm_import_%', 'delegation_%', 'archive_%', 'identity_%'],
@@ -77,3 +78,19 @@ export default {
   return row;
  },
 };
+
+export async function createPolicy({ db }) {
+ // Cleanup queues stay with the installation. Refuse to transfer objects that
+ // may still be waiting for deletion, since the restore would lose those queues.
+ const { results: queues } = await db.prepare(`SELECT name FROM sqlite_master
+   WHERE type='table' AND name IN ('deal_file_deletions', 'deal_call_file_cleanup', 'deal_record_file_cleanup')`).all();
+ for (const { name } of queues) {
+  const pending = name === 'deal_file_deletions' ? ' WHERE completed_at IS NULL' : '';
+  if (await db.prepare(`SELECT 1 FROM ${name}${pending} LIMIT 1`).first()) {
+   throw new PortabilityError('attachment_cleanup_pending', 409);
+  }
+ }
+ return { ...policy, buckets: { DEAL_FILES: { prefix: 'workspaces/' } } };
+}
+
+export default policy;

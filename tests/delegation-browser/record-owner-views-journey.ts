@@ -96,6 +96,7 @@ export async function recordOwnerViewsJourney([first,second]:[Seller,Seller],ori
    }
    const legacy=await post('views',{...definition,name:`Legacy ${plural}`,filters:{},groupBy:undefined},201);
    await page.goto(`${path}?saved=${legacy.view.id}`);
+   await page.waitForURL(url=>url.searchParams.get('owner')==='all',{waitUntil:'commit'});
    await expect(owner.locator('option:checked')).toHaveText('All');
    await expect(group).toHaveValue('');
    await expect.poll(async()=>(await rows(page).allTextContents()).sort()).toEqual([...names].sort());

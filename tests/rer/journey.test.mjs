@@ -90,7 +90,7 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   // rer dev opens signed in: RER_OPEN trades the checkout key for a cookie and enters as the owner.
   const opened = await (await browser.newContext()).newPage();
   await opened.goto(openLink(ready));
-  await opened.waitForURL((url) => url.pathname === '/setup');
+  await opened.waitForURL((url) => url.pathname === '/setup', { waitUntil: 'domcontentloaded' });
   await opened.close();
   assert.equal((await fetch(`${origin}/health`)).status, 200);
   await assertPrivateRoutes(origin,privatePaths);

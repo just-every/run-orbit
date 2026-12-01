@@ -4235,11 +4235,11 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "a24ec43cba96824d24ce6d68c00eb0de1efbb2d27d13967ea6b0e8b994ee40b9",
+      "sha256": "4f855a3b6de78ef9b3c928db12020ef4831cab49ce00a942dbb35c4c1c4fae72",
       "executable": false
     },
     "scripts/installer/portability.mjs": {
-      "sha256": "4599be9da746637860e27f50a56052a3d83bc6a6aeba93cbad1339d92f124f2d",
+      "sha256": "8615f98d0d4a5c9c552c7643a37e5c22d948de88c3b47f03c21af4171d5c060f",
       "executable": false
     },
     "scripts/installer/remote-transfer.mjs": {
@@ -8335,7 +8335,7 @@
       "executable": false
     },
     "src/core/features/records/attachments.ts": {
-      "sha256": "e2de60b18a06e148a11877626b1e36e3952d3546b692aabdebb8a2916d12e396",
+      "sha256": "18c4aca1430ff5cca720f3e1ada0bf1a1372fe3bc0e80f3fc0c300441888624f",
       "executable": false
     },
     "src/core/features/records/capture-erasure.ts": {
@@ -10907,7 +10907,7 @@
       "executable": false
     },
     "tests/delegation-browser/record-owner-views-journey.ts": {
-      "sha256": "c6883bbbaa67fa21ef00e050dd77289a209892c2dc6b6526d90483facd8d543d",
+      "sha256": "fe7fff0202ea1dffd8d5459d665980b9bb6176a986a0e97057817197fc91acdc",
       "executable": false
     },
     "tests/delegation-browser/records-layout-journey.mjs": {
@@ -11555,7 +11555,7 @@
       "executable": false
     },
     "tests/rer/journey.test.mjs": {
-      "sha256": "c6dd6f88a4355316d71dc14610992819e289a3ad2912ac7e765d770aa9a10ef4",
+      "sha256": "d254ff6fbbdbbf7e4e96d2ae7b7df005e0568aa1c79e84400e7889e9dfcb9051",
       "executable": false
     },
     "tests/rer/managed-mail.mjs": {
