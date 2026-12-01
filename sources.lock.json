@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "21c9178d5f1e3ef3d70dd046185a57a1d776cbe6e7f7724bc8b1e20d57132b1f",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "b3ee8bf0a7dec50aad5c543c6b3877419b8901e095831eb382efe1aab2b4ebb8",
       "executable": false
     },
     "DEMO.md": {
@@ -743,7 +743,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e6b7ffb846f90f0d2b87781b3663f1a3f37b600a496ca28003390257b866f90d",
+      "sha256": "54f725a2d49409039316f3a60181ecfff736769cbfb2596cfd44d8089396244a",
       "executable": false
     },
     "docs/CONNECT-GMAIL.md": {

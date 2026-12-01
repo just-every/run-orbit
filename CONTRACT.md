@@ -431,10 +431,11 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 #### OPP-003 — Evaluation
 
-**Requirement.** A linked signal whose type carries a non-zero weight in the scoring policy, or a change to an open opportunity's stage, expected close date, value, owner, or associations, evaluates that opportunity within 30 seconds. The result records a 0–100 score, a low, medium, or high band, the evaluation time, the policy version, and each contributing signal's contribution. A closed opportunity is not evaluated. The default is each contributing signal's configured weight decays linearly to zero over the 30 days after its occurred time, the sum is clamped to 0–100, and 0–39 is low, 40–69 is medium, 70–100 is high.
+**Requirement.** A linked signal whose type carries a non-zero weight in the scoring policy, or a change to an open opportunity's stage, expected close date, value, owner, or associations, evaluates that opportunity within 30 seconds. The result records a 0–100 score, a low, medium, or high band, the evaluation time, the policy version, and each contributing signal's contribution. A closed opportunity is not evaluated. The default is each contributing signal's configured weight decays linearly to zero over the 30 days after its occurred time, the sum is clamped to 0–100, and 0–39 is low, 40–69 is medium, 70–100 is high. Scheduled refreshes keep open-deal scores and their contributions current as evidence ages, even when no new activity arrives.
 
 **Acceptance.**
 1. Ingest weighted signals and edit an open opportunity; inspect computed score, band, contributions and policy version, including decay and closed-deal exclusion.
+2. Advance the clock without adding deal activity. Run the scheduled refresh and check that two open deals reorder in NOW and expired contributions leave the score breakdown.
 
 #### OPP-004 — Explainability
 
@@ -2402,9 +2403,9 @@ FORM-003 is proved by the native form journey and the emitted hosted, framed and
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Published | 31 | 48 | 0 | 79 |
+| Published | 32 | 47 | 0 | 79 |
 | Target and push further | 11 | 82 | 32 | 125 |
-| All | 42 | 130 | 32 | 204 |
+| All | 43 | 129 | 32 | 204 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2445,7 +2446,7 @@ FORM-003 is proved by the native form journey and the emitted hosted, framed and
 | `CAPTURE-009` | Calendar link | published | partial | `tests/core/capture-no-console.test.ts` | Unasserted in the carried evidence: calendar link validated; clock advancement refreshes; event changes deduplicate; event cancellation retained; original event times retained. Asserted: broken link halts with reason. |
 | `OPP-001` | Lifecycle | published | partial | `src/core/features/opportunities/repository.ts`; `src/core/features/workbench/repository.ts`; `tests/core/signals-outreach.test.ts` — "OUT-007 OUT-009 SEQUENCE-002 stage move, close and genuine reply end scheduled follow-up atomically; automatic reply and open report do not" (fresh authenticated won-close reason readback) | Unasserted in the carried evidence: lost close retains reason; closing operator and time; later evidence never silently reopens; explicit reopen restores correct queue; stage and owner remain unchanged on reopening; history records every lifecycle transition. The cited evidence does not assert this complete journey; implementation or a test title alone is not proof. |
 | `OPP-002` | Independent state | published | partial | `src/core/features/records/repository.ts`; `tests/e2e/operator.spec.mjs` | Unasserted in the carried evidence: stage/owner changes preserve independent fields. Asserted: lifecycle independently visible; stage independently visible; owner independently visible; score independently visible; band independently visible; queue independently visible. |
-| `OPP-003` | Evaluation | published | partial | `src/core/features/opportunities/repository.ts`; `src/core/features/workbench/repository.ts`; `tests/core/signals-outreach.test.ts`; `src/core/features/workbench/policies.ts`; `src/core/features/records/repository.ts` | Unasserted in the carried evidence: band; contribution values; policy version; decay; closed-deal exclusion. Asserted: computed score after signal. |
+| `OPP-003` | Evaluation | published | done | Acceptance 1 and 2: `tests/core/request-scheduling.test.ts` at commit 93bda14068d13c5157e6ebec7cb1587889e7c15b (weighted events and open-deal edit through authenticated HTTP; frozen-clock Cron updates scores, bands and contributions, reorders two deals in NOW and removes expired evidence from the current breakdown; closed-deal evaluation stays fixed). `src/core/features/workbench/evaluation-repository.ts`; `src/core/features/outreach/timing-repository.ts`. | |
 | `OPP-004` | Explainability | published | partial | `tests/e2e/operator.spec.mjs` — OPP-004 — the mobile detail renders current score evidence and recommendation reason; push Verify runtime-browser in shards (batch-13); `src/core/features/opportunities/repository.ts`; `src/core/features/operator/ui/record/next-action.tsx`; `src/core/features/operator/ui/record/recorded-details.tsx` | Not reachable in the product, so unasserted: following each contribution to its source evidence. A contribution in the deal's Why this is first list has no link or visible signal ID, Recorded details lists each signal's subject, kind, source and linking basis without ids, and no route serves a signal's source evidence; `tests/e2e/operator.spec.mjs` resolves each contribution's signal ID from the opportunity API inside the test and then finds its Recorded details line by subject text. Asserted at 390 and 1440 in the browser: every contribution shown with its signal subject, type, signed points and source; the current recommendation's reason and next action beside them; each contributing signal's Recorded details line names its source and how it was linked. |
 | `OPP-005` | Evaluation failure | published | done | `src/core/features/opportunities/repository.ts`; `src/core/features/workbench/repository.ts`; `tests/core/signals-outreach.test.ts` |  |
 | `OPP-006` | NOW ordering | published | partial | `src/core/features/opportunities/repository.ts`; `tests/e2e/operator.spec.mjs` | Unasserted in the carried evidence: tied NOW order; rep filter; stage filter; band filter; ordering persists after reload. Asserted: untied NOW order. |
