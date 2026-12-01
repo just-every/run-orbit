@@ -102,6 +102,7 @@ it can report a final readiness failure after printing **First owner claimed**.
 Run `rer dev` in the same checkout and check its printed origin's `/health`.
 Use the private `RER_OPEN` link to finish first-run setup. If owner claim itself
 failed, inspect the redacted setup diagnostics and retry with the same address.
+The dev runner may append **Dev** to the configured name on local pages.
 
 If `rer dev --stop` fails in a Linux container, check the checkout and PID in
 the private launch diagnostics before stopping the process. If a later

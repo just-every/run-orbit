@@ -3935,11 +3935,11 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "ea82c16dbd60aa5bd95e9cb81b7fd3dbcad5db0b01040c80ed95350b8d0dd3f8",
+      "sha256": "851bf3a252b0204cadd08e86b5e1ab6dcfc6e5919ed602db5fe4f01671ae9d44",
       "executable": false
     },
     "RECORD-POLICIES.md": {
-      "sha256": "0ed49525a1ee40afad83da7875d9af339095c0b7b5938b3be02907faa2f7ef81",
+      "sha256": "2bdf8c3728a11b6b40655f21069dba2b0a1bcdb6766253828a214cba1812dc05",
       "executable": false
     },
     "release-history/0.4.1.json": {
@@ -10651,7 +10651,7 @@
       "executable": false
     },
     "tests/core/records-search.test.ts": {
-      "sha256": "1dafd9c9d8a88d33a0d2bf704b471e522a95b2d060a5fb222416fe26e9317245",
+      "sha256": "4cfdef89531abc00d506db6e6d220d11214194864f6e616e87aea5bd407147e5",
       "executable": false
     },
     "tests/core/request-scheduling.test.ts": {

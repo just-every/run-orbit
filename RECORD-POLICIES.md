@@ -10,6 +10,8 @@ are checked by TypeScript and their defaults implement the contract.
 | `opportunity.assignment.v1` | `opportunityAssignmentPolicy` | `ownerForNewOpportunity` receives the acting operator and eligible operator IDs. By default it returns the sole eligible operator or the acting operator. The Records and Workbench create APIs consult it only when the owner property is omitted. The Workbench form submits its Owner choice explicitly, including null for **Unassigned**. Published forms use their own reviewed routing settings. |
 
 These are source extensions, so an owner can edit and test them in their fork.
+The current opportunity assignment default described above differs from the
+unassigned default required by [RECORD-007](CONTRACT.md#record-007--ownership).
 Keep stored keys consistent with the selected identity policy. Existing aliases
 remain identity reservations until the surviving contact or company is deleted.
 The setup operator's self-removal protection and the authenticated, reviewed

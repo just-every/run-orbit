@@ -31,6 +31,10 @@ test('RECORD-016 reviewed owners and guarded bulk undo; OPP-009 TEAM-003 RECORD-
   const siteCompany=await records.save('company',{name:'Event account',custom_fields:{venue_site:'Richmond'}},actor);
   assert.deepEqual(await search('company','q=richmond'),[siteCompany.id]);
   assert.deepEqual(await search('contact','q=richmond'),[]);
+  // Graph projections can hold the same record ID in a different workspace.
+  await db.prepare("INSERT INTO graph_records (id,tenant_id,workspace_id,kind,fields_json,revision,data_epoch) VALUES (?,'other-tenant','other-workspace','company',?,1,1)")
+   .bind(siteCompany.id,JSON.stringify({custom_fields_json:JSON.stringify({venue_site:'Otherworkspaceneedle'})})).run();
+  assert.deepEqual(await search('company','q=otherworkspaceneedle'),[]);
   await records.save('company',{name:'Event account',custom_fields:{venue_site:'Fitzroy'}},actor,siteCompany.id);
   // The prior value remains searchable in the recorded field-change timeline.
   assert.deepEqual(await search('company','q=richmond'),[siteCompany.id]);
