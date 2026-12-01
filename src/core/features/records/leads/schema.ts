@@ -5,7 +5,7 @@ export const leadStatus = z.enum(['new', 'qualified', 'converted']);
 export const leadConsent = z.enum(['not_recorded', 'contactable', 'do_not_contact']);
 export const activityKind = z.enum(['note', 'call', 'meeting']);
 const requiredText = z.string().trim().min(1).max(500);
-const optionalDomain = z.string().trim().toLowerCase().transform(domain => domain.replace(/^www\./, ''))
+const optionalDomain = z.string().trim().max(500).toLowerCase().transform(domain => domain.replace(/^www\./, ''))
   .refine(domain => !domain || /^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain), 'Enter a company domain without a URL or path.')
   .optional();
 export const newLead = z.object({

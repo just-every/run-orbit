@@ -31,7 +31,7 @@ type Lead = {
 type LeadEntry = { id: string; kind: string; occurred_at: string; actor_name: string | null; payload_json: string };
 type Contactability = 'contactable' | 'do_not_contact';
 type NamedRecord = { id: string; name: string };
-type ContactMatch = NamedRecord & { company_id: string | null };
+type ContactMatch = { id: string; name: string | null; company_id: string | null };
 
 export class LeadRepository {
   constructor(private readonly db: D1Database) {}

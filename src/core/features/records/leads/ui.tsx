@@ -108,7 +108,7 @@ type ConversionOptions = NonNullable<Detail['options']>;
 function ConversionForm({ action, lead, options }: { action: string; lead: Detail['lead']; options: ConversionOptions }) {
   return <form action={action + '/convert'} method="post" className="operator-surface workbench-form record-create">
     <h2>Convert to contact, company and deal</h2>
-    <p>{options.contact ? `Reuse contact ${options.contact.name}.` : `Create contact ${lead.name}.`} Existing do-not-contact settings stay in effect.</p>
+    <p>{options.contact ? `Reuse contact ${options.contact.name || lead.email_key}.` : `Create contact ${lead.name}.`} Existing do-not-contact settings stay in effect.</p>
     <p>{options.company ? `Use company ${options.company.name}.` : `Create company ${lead.company_name}.`}</p>
     <input type="hidden" name="expectedContactId" value={options.contact?.id ?? ''} />
     <input type="hidden" name="expectedCompanyId" value={options.company?.id ?? ''} />
