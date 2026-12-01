@@ -1,5 +1,5 @@
 import {leadArchiveTables,selectedFoldTables} from '../../shared/archive-lineage';
-import {archiveSchemaObjects,type SchemaObjectTable} from './archive-schema-objects';
+import {archiveSchemaObjects,dealFileCleanupTriggers,type SchemaObjectTable} from './archive-schema-objects';
 import {storedLegacyLineage} from './archive-lineage';
 import {archiveHash,type ArchiveTable,type ArchiveColumn} from './archive-schema';
 import {RecordError} from './shared';
@@ -21,7 +21,7 @@ export async function foldInstalledCatalog(db:D1Database, domainTables:readonly 
  const names=inventory.filter(name=>!foldExcludedTables.has(name)&&!['ik_', 'crm_import_', 'delegation_', 'identity_', 'oa_','sqlite_','_cf_','rer_','record_search','timeline_search','archive_'].some(prefix=>name.startsWith(prefix)));
  const additions=new Set<string>([...domainTables,...foldKnownNativeAdditions]);if(names.filter(name=>!additions.has(name)).length>100||names.length>100+domainTables.length+foldKnownNativeAdditions.length)throw new RecordError(400,'The base archive catalog exceeds its unchanged 100-table allowance.');
  if(names.some(name=>!/^[a-z_][a-z0-9_]*$/.test(name)))throw new RecordError(400,'Archive table uses an unsupported identifier.');
- const objects=(await db.prepare('SELECT tbl_name,type,name,sql FROM sqlite_master WHERE tbl_name IN(SELECT value FROM json_each(?)) ORDER BY tbl_name,type,name').bind(JSON.stringify(names)).all<{tbl_name:string;type:string;name:string;sql:string|null}>()).results;
+ const objects=(await db.prepare(`SELECT tbl_name,type,name,sql FROM sqlite_master WHERE tbl_name IN(SELECT value FROM json_each(?)) AND name NOT IN(${dealFileCleanupTriggers}) ORDER BY tbl_name,type,name`).bind(JSON.stringify(names)).all<{tbl_name:string;type:string;name:string;sql:string|null}>()).results;
  const columns=(await db.prepare('SELECT n.value AS table_name,c.cid,c.name,c.type,c."notnull",c.dflt_value,c.pk FROM json_each(?) n CROSS JOIN pragma_table_info(n.value) c ORDER BY n.value,c.cid').bind(JSON.stringify(names)).all<ArchiveColumn&{table_name:string}>()).results;
  const fks=(await db.prepare('SELECT n.value AS table_name,f."table" AS dependency FROM json_each(?) n CROSS JOIN pragma_foreign_key_list(n.value) f ORDER BY n.value,f.id,f.seq').bind(JSON.stringify(names)).all<{table_name:string;dependency:string}>()).results;
  const tables=names.map(name=>{const visible=columns.filter(c=>c.table_name===name&&!(name==='signal_sources'&&c.name==='secret_ciphertext')).map(({table_name,...c})=>c);if(visible.length<1||visible.length>100||visible.some(c=>!/^[a-z_][a-z0-9_]*$/.test(c.name)))throw new RecordError(400,'Archive columns exceed the supported ordered 100-column profile.');const dependencies=[...new Set(fks.filter(f=>f.table_name===name&&names.includes(f.dependency)).map(f=>f.dependency))];if(name==='audit_entries')dependencies.push('privacy_matching_contexts');if(name==='contacts')dependencies.push('audit_entries');if(name==='access_memberships')dependencies.push('access_collaborators');return{name,columns:visible,dependencies,objects:objects.filter(o=>o.tbl_name===name).map(({tbl_name,...object})=>object)};});

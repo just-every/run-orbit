@@ -8235,7 +8235,7 @@
       "executable": false
     },
     "src/core/features/records/archive-fold-catalog.ts": {
-      "sha256": "70e213f77d240574ef33180645066ecf5f868980e025865bd77c8e0be8daa14b",
+      "sha256": "16180151a0deb63e245440200e9ee58fb536fd4622b3e0fa22f2a41bc6668207",
       "executable": false
     },
     "src/core/features/records/archive-fold-profile.ts": {
@@ -8291,7 +8291,7 @@
       "executable": false
     },
     "src/core/features/records/archive-schema-objects.ts": {
-      "sha256": "5aa43b0231670cbe1398279a2a8deaa079310842a0869b8b0b931cc0aaa4cfc0",
+      "sha256": "2c634cdb14175d89c61fa52112ad7701660d3fa201ca9340788470fd6fb44859",
       "executable": false
     },
     "src/core/features/records/archive-schema.ts": {
