@@ -2,19 +2,23 @@ import assert from 'node:assert/strict';
 import type {CaptureFixture} from './capture-fixture';
 import type {launchFixture} from './launch-fixture';
 import {testAuth} from './test-auth';
+import {capturedMeetingFile} from './workflow-captured-meeting-journey';
+
+const meetingSubject='Private reviewed archive meeting';
 
 type WorkflowData={
  delayed:{id:string;previewId:string;runId:string;recordId:string;before:string|null};
  written:{id:string;previewId:string;runId:string;writeId:string;recordId:string;initialBefore:string|null;before:string;after:string};
  approval:{id:string;previewId:string;runId:string;approvalId:string;recordId:string;before:number;after:number};
+ meeting:{workflowId:string;runId:string;signalId:string;subject:string};
 };
 type Call=(path:string,body?:unknown,method?:string)=>Promise<any>;
 
 /** Seed active source authority and durable workflow history through authenticated public routes. */
 export async function seedWorkflowCustody(f:CaptureFixture,call:Call):Promise<WorkflowData>{
  await f.db.prepare("UPDATE operators SET setup_owner=1 WHERE id=? AND status='active'").bind(f.operator).run();
- const create=async(name:string,recordType:'contact'|'opportunity',field:string,value:unknown,condition:{field:string;operator:'equals';value:unknown},delayMinutes=0)=>{
-  const definition={trigger:{kind:'record_changed',recordType},conditions:[condition],actions:[{kind:'set',field,value}],delayMinutes};
+ const create=async(name:string,recordType:'contact'|'opportunity',field:string,value:unknown,condition:{field:string;operator:'equals';value:unknown},delayMinutes=0,activityKind?:'meeting')=>{
+  const definition={trigger:{kind:activityKind?'activity_logged':'record_changed',recordType,activityKind},conditions:[condition],actions:[{kind:'set',field,value}],delayMinutes};
   const saved=await call('/api/workflows',{name,definition},'POST');
   const preview=await call(`/api/workflows/${saved.workflow.id}/preview`,{},'POST');
   assert.ok(preview.previewId,`${name} has a saved preview`);
@@ -52,10 +56,22 @@ export async function seedWorkflowCustody(f:CaptureFixture,call:Call):Promise<Wo
  assert.equal((await call(`/api/v1/records/opportunity/${f.opportunity}`)).record.value_cents,beforeAmount,'approval does not apply the material amount change');
  const writtenRun=await f.db.prepare('SELECT status FROM workflow_runs WHERE id=?').bind(write.run_id).first<string>('status');
  assert.equal(writtenRun,'completed','immediate contact workflow completes after its durable write');
+ const meeting=await create('Archive captured meeting','opportunity','title','Workflow reviewed meeting',{field:'title',operator:'equals',value:'Workflow approval target'},0,'meeting');
+ const at=Date.now(),upload=await f.upload([capturedMeetingFile(at-60000,at,'archive-workflow-meeting',meetingSubject)]);
+ assert.equal(upload.status,201,await upload.clone().text());
+ const {proposals}=await call('/api/v1/capture/proposals');
+ const link=proposals.find((p:any)=>p.kind==='link_signal'&&p.signal_type==='meeting.completed'&&p.details.evidence.subject===meetingSubject);
+ assert.ok(link);
+ await call(`/api/v1/capture/proposals/${link.id}/accept`,{opportunityId:f.opportunity});
+ await call('/api/workflows/process',{});
+ const meetingRun=(await call('/api/workflows')).runs.find((r:any)=>r.workflowId===meeting.id);
+ assert.equal(meetingRun?.status,'completed');
+ assert.equal((await call(`/api/v1/records/opportunity/${f.opportunity}`)).record.title,'Workflow reviewed meeting');
  return{
   delayed:{...delayed,runId:delayedRun,recordId:f.ana,before:beforeAna},
   written:{...written,runId:write.run_id,writeId:write.id,recordId:f.bob,initialBefore:beforeBob,before:'Workflow write target',after:'Workflow write result'},
-  approval:{...approval,runId:pending.run_id,approvalId:pending.id,recordId:f.opportunity,before:beforeAmount,after:beforeAmount+1000000}
+  approval:{...approval,runId:pending.run_id,approvalId:pending.id,recordId:f.opportunity,before:beforeAmount,after:beforeAmount+1000000},
+  meeting:{workflowId:meeting.id,runId:meetingRun.id,signalId:link.signal_id,subject:meetingSubject},
  };
 }
 
@@ -67,8 +83,8 @@ export async function proveWorkflowCustody(source:CaptureFixture,target:Awaited<
  if(ownerId!==target.actor){const session=await testAuth(target.db).createSession(target.actor);assert.equal((await request('/api/workflows/process',{},'POST',`__Host-orbit_session=${session.token}`)).status,403,'full receiver access alone never grants workflow authority');}
  const receipt=await target.db.prepare('SELECT * FROM workflow_record_writes WHERE id=?').bind(data.written.writeId).first<Record<string,unknown>>();
  const sourceReceipt=await source.db.prepare('SELECT * FROM workflow_record_writes WHERE id=?').bind(data.written.writeId).first<Record<string,unknown>>();
- const versions=(await target.db.prepare('SELECT workflow_id,version,status,preview_id,preview_json FROM workflow_versions WHERE workflow_id IN(?,?,?)').bind(data.delayed.id,data.written.id,data.approval.id).all<any>()).results;
- assert.equal(versions.length,3);
+ const versions=(await target.db.prepare('SELECT workflow_id,version,status,preview_id,preview_json FROM workflow_versions WHERE workflow_id IN(?,?,?,?)').bind(data.delayed.id,data.written.id,data.approval.id,data.meeting.workflowId).all<any>()).results;
+ assert.equal(versions.length,4);
  for(const v of versions){assert.equal(v.status,'paused');assert.equal(v.preview_id,null);assert.equal(v.preview_json,null);}
  const delayed=await target.db.prepare('SELECT id,status FROM workflow_runs WHERE id=?').bind(data.delayed.runId).first<any>();
  assert.deepEqual(delayed,{id:data.delayed.runId,status:'stopped'});
@@ -89,6 +105,12 @@ export async function proveWorkflowCustody(source:CaptureFixture,target:Awaited<
  const beforeProcess=await target.db.prepare('SELECT job_title FROM contacts WHERE id=?').bind(data.written.recordId).first<string>('job_title');
  const amountBefore=await target.db.prepare('SELECT value_cents FROM opportunities WHERE id=?').bind(data.approval.recordId).first<number>('value_cents');
  const processed=await asOwner('/api/workflows/process',{});assert.equal(processed.status,200,await processed.clone().text());
+ const archivedMeeting=await request(`/api/workflows/runs/${data.meeting.runId}`,undefined,'GET',ownerCookie);
+ assert.equal(archivedMeeting.status,200);
+ const result=await archivedMeeting.json() as any;
+ assert.equal(result.run.status,'completed');
+ assert.equal(result.presentation.trigger.text,data.meeting.subject);
+ assert.equal(result.presentation.trigger.href,`/app/opportunities/${data.approval.recordId}#entry-${data.meeting.signalId}`);
  assert.equal(await target.db.prepare('SELECT job_title FROM contacts WHERE id=?').bind(data.delayed.recordId).first<string>('job_title'),delayBefore);
  assert.equal(await target.db.prepare('SELECT job_title FROM contacts WHERE id=?').bind(data.written.recordId).first<string>('job_title'),beforeProcess);
  assert.equal(await target.db.prepare('SELECT value_cents FROM opportunities WHERE id=?').bind(data.approval.recordId).first<number>('value_cents'),amountBefore);

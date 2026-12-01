@@ -13,11 +13,18 @@ export async function record(db:D1Database,kind:string,id:string){if(!Object.has
 export function fieldValue(row:Record<string,any>,field:string){return field.startsWith('custom:')?JSON.parse(row.custom_fields_json??'{}')[field.slice(7)]??null:row[field]??null;}
 export function matches(row:Record<string,any>,d:Definition,at:string){if(d.trigger.kind==='schedule'&&Date.parse(row.updated_at)>Date.parse(at)-(d.trigger.staleDays??14)*86400000)return false;return d.conditions.every(c=>{const value=fieldValue(row,c.field),empty=value===null||value==='';switch(c.operator){case 'equals':return value===c.value;case 'not_equals':return value!==c.value;case 'empty':return empty;case 'not_empty':return !empty;case 'lt':return typeof value==='number'&&typeof c.value==='number'&&value<c.value;case 'gt':return typeof value==='number'&&typeof c.value==='number'&&value>c.value;}});}
 export const workflowAudit=(db:D1Database,actor:string,action:string,id:string,details:unknown,at:string)=>audit(db,actor,'workflow.'+action,'workflow',id,details,at);
+const activitySource=`FROM timeline_entries t WHERE t.id=?
+ AND NOT EXISTS(SELECT 1 FROM entry_privacy p WHERE p.source='entry' AND p.entry_id=t.id AND p.author_id<>?)
+ AND (t.kind<>'signal.recorded' OR (?='opportunity' AND ${capturedMeetingLink}))`;
+const activitySourceArgs=(event:Event,actor:string)=>[event.id.split(':')[0]!,actor,event.record_type,event.record_id];
+export function activitySourceFences(db:D1Database,event:Event,actor:string){
+ return event.kind==='activity_logged'
+  ?[guard(db,{sql:`EXISTS(SELECT 1 ${activitySource})`,args:activitySourceArgs(event,actor)})]
+  :[];
+}
 export async function sourceAvailable(db:D1Database,event:Event,actor:string,definition?:Definition){
  if(event.kind!=='activity_logged')return true;
- const entry=await db.prepare(`SELECT kind FROM timeline_entries t WHERE t.id=?
- AND NOT EXISTS(SELECT 1 FROM entry_privacy p WHERE p.source='entry' AND p.entry_id=t.id AND p.author_id<>?)
- AND (t.kind<>'signal.recorded' OR (?='opportunity' AND ${capturedMeetingLink}))`).bind(event.id.split(':')[0],actor,event.record_type,event.record_id).first<{kind:string}>();
+ const entry=await db.prepare(`SELECT kind ${activitySource}`).bind(...activitySourceArgs(event,actor)).first<{kind:string}>();
  if(!entry)return false;
  const kind=definition?.trigger.activityKind;
  if(entry.kind==='signal.recorded')return !kind||kind==='meeting';

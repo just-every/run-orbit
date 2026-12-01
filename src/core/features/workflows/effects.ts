@@ -9,8 +9,8 @@ import {insertTask} from '../tasks/repository';
 import {taskEffects,taskAssignment} from '../tasks/effects';
 import {OwnershipRepository} from '../ownership/repository';
 import {tables,type RecordKind} from '../records/shared';
-import {WorkflowError,type Action,type Run,type Version} from './contracts';
-import {activeFence,authorityFence,record,workflowAudit} from './repository';
+import {WorkflowError,type Action,type Event,type Run,type Version} from './contracts';
+import {activeFence,activitySourceFences,authorityFence,record,workflowAudit} from './repository';
 export interface EffectPlan {action:Action;id:string;ownerId?:string;beforeOwner?:string|null;taskId?:string;batchId?:string;message?:string;rotationCursor?:number}
 export function declaredWebhook(value:string){const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port&&u.port!=='443'||u.hostname.includes(':')||/^\d+(?:\.\d+){3}$/.test(u.hostname)||!u.hostname.includes('.')||/\.(local|localhost|internal|test|invalid)$/.test(u.hostname)||u.hostname==='localhost')throw new WorkflowError(400,'Declare a public HTTPS webhook with no embedded credentials.');return u.toString();}
 export async function planEffect(db:D1Database,action:Action,run:Pick<Run,'record_id'|'record_type'|'workflow_id'>,index:number):Promise<EffectPlan>{
@@ -33,8 +33,8 @@ export async function planEffect(db:D1Database,action:Action,run:Pick<Run,'recor
  }
  return plan;
 }
-export async function applyEffect(db:D1Database,v:Version,run:Run,plan:EffectPlan,index:number,at:string,fetcher:ProviderFetch){
- const action=plan.action,actor=run.owner_id,fences=()=>[authorityFence(db,actor,v.authority_version!),activeFence(db,v)],r=await record(db,run.record_type,run.record_id);if(!r)throw new WorkflowError(409,'Record was erased; this run cannot resume.');
+export async function applyEffect(db:D1Database,v:Version,run:Run,event:Event,plan:EffectPlan,index:number,at:string,fetcher:ProviderFetch){
+ const action=plan.action,actor=run.owner_id,fences=()=>[authorityFence(db,actor,v.authority_version!),activeFence(db,v),...activitySourceFences(db,event,actor)],r=await record(db,run.record_type,run.record_id);if(!r)throw new WorkflowError(409,'Record was erased; this run cannot resume.');
  if(action.kind==='webhook'){
   const prior=await db.prepare('SELECT status FROM workflow_steps WHERE run_id=? AND ordinal=?').bind(run.id,index).first<string>('status');
   if(prior==='submitting')throw new WorkflowError(409,'Webhook outcome is uncertain. Check the receiving system before resuming.');

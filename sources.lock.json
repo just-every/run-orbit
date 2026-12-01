@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "643270bb0ddab5e0ca2862566007bf80871b606e6bc53b92653a4c7b0b752660",
+      "sha256": "61948367f21b6c3716a55176ca9841d59b9d6fac6cd9b56671e15ca71f77d676",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "33328d0effb75d956d229e5b09dc4c66b7a945af9228e68108779f5bdeca1d4b",
+      "sha256": "169c7337d537b7e90f0978406e535d281bf939b2b24db8587be270fab0bf900b",
       "executable": false
     },
     "DEMO.md": {
@@ -5771,7 +5771,7 @@
       "executable": false
     },
     "src/core/features/capture/proposals.ts": {
-      "sha256": "d1a12d51a0561e7eb72e4aeb42fcb7f146ab8148723b0ca7dc7d86f03c71a816",
+      "sha256": "82e40341088f5db303706adc6abe4901a88ba21f9e7a4064dda6f82217cd041b",
       "executable": false
     },
     "src/core/features/capture/provider-evidence.ts": {
@@ -5831,7 +5831,7 @@
       "executable": false
     },
     "src/core/features/capture/routes.ts": {
-      "sha256": "aeaee7d81b2dd5debd289a569c5e93ca13faf26ae66f2043e51fedc7d10c1af9",
+      "sha256": "2147880a80c33e36f552d7c829fb4631ff2624f2f273d2281b0e1fcc6c275c0a",
       "executable": false
     },
     "src/core/features/capture/sources.ts": {
@@ -5839,7 +5839,7 @@
       "executable": false
     },
     "src/core/features/capture/targets.ts": {
-      "sha256": "62b7a8d41eb8647c503e24d222c548b0ad56206e3f58a68ff78af234ebfb1b57",
+      "sha256": "7a072af1e16de8178d5a67f8e8d8e7a168c7b80d9b7bee902bd7b1a4fa0770e9",
       "executable": false
     },
     "src/core/features/capture/windows-zones.ts": {
@@ -6539,7 +6539,7 @@
       "executable": false
     },
     "src/core/features/ingestion/repository.ts": {
-      "sha256": "59ba06295b4119bee291828b44cb29b33a8425bde9364bac59abc1a439024734",
+      "sha256": "a22ed264dccc879952b25669246c19677f5d69b14faeb86b02f282364aead2c3",
       "executable": false
     },
     "src/core/features/ingestion/routes.ts": {
@@ -6803,7 +6803,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/capture-proposals.tsx": {
-      "sha256": "85bd015d25875bd8e59b33e62d9b084f529e4a3f1d1ac318d1ba1f8e3818466c",
+      "sha256": "a567b4208887e98b3e8e76e879b9da6d071a3413e4869669117481987e00adff",
       "executable": false
     },
     "src/core/features/operator/ui/capture-provider-form.tsx": {
@@ -8763,15 +8763,15 @@
       "executable": false
     },
     "src/core/features/workflows/effects.ts": {
-      "sha256": "45fe4908d041085d2ee1263b8d9135cdb1a3d27dfc5a5e7c684ae8ae5b1131f2",
+      "sha256": "70f503bd9446f3e57ebe7e5fada1ea2ece9c1a408db9457e6c032ae761cefab4",
       "executable": false
     },
     "src/core/features/workflows/engine.ts": {
-      "sha256": "b28ac4fa90e32f0f92089ba233ebd0ebcf40378baac8f33266adb68c11d49562",
+      "sha256": "84ed354e3a77837a147e204328d7d9df039267b6e8dd957a28bfa0e76a510718",
       "executable": false
     },
     "src/core/features/workflows/events.ts": {
-      "sha256": "1f55de1f4092da147b85f77441a7719eda3f5680b3c71c81f0bb8811505f269b",
+      "sha256": "dcda5559c3df4890789cce284f387835817ccb4655a7a3364efde2d9732042be",
       "executable": false
     },
     "src/core/features/workflows/owner-notices.ts": {
@@ -8815,11 +8815,11 @@
       "executable": false
     },
     "src/core/features/workflows/repository.ts": {
-      "sha256": "d3b933e4bfa3d163abd16db3be3058560034eb388dcafd86c62c11dd9923fe75",
+      "sha256": "b2d206417c2c5b8ed976aa7bebbc8e59687555d6b3b65e480ae8ace1f2385048",
       "executable": false
     },
     "src/core/features/workflows/routes.ts": {
-      "sha256": "a624e511bf41dc519fa60e6f268840f4fc930a16d26b6025f2d8f05c85c99ad4",
+      "sha256": "e634e157e09320e51b61fbb1faa3f93383c916d32a32b21fa5c34a1bf72a9cc4",
       "executable": false
     },
     "src/core/features/workflows/run-presentation.ts": {
@@ -11631,11 +11631,11 @@
       "executable": false
     },
     "tests/support/current-sales-archive.ts": {
-      "sha256": "cfbfacce3e98bf7a6c7b3f18f7b3912447673e17930b9c4f641e0be2c61df144",
+      "sha256": "b46684af5475bbf4da29d37bb87f2493ddfafba5f8e5fc125d951df0fbcb416a",
       "executable": false
     },
     "tests/support/current-sales-data.ts": {
-      "sha256": "d57b9d61593a7cb51aaee292b12e9172ec2e8ba01d856f15f23aaf938b3dbf2c",
+      "sha256": "5a5dde635cce0cad4e64343ac9aa5b11317c55da0bb06f15b34a96f9b17defd2",
       "executable": false
     },
     "tests/support/current-sales-local.ts": {
@@ -11967,11 +11967,11 @@
       "executable": false
     },
     "tests/support/workflow-archive-proof.ts": {
-      "sha256": "fd859e8fcd2371384151ab5215c038adbe5d94f20f7b6351662de5a9bc714187",
+      "sha256": "9fa085a2bd4c0ab619025d297650e0143915b14bcb6f7fc5805ebaddb3622b12",
       "executable": false
     },
     "tests/support/workflow-captured-meeting-journey.ts": {
-      "sha256": "425814c03194f55afa39441896fcba5f8c8b1c8f7e4df00999435f84d03b50cf",
+      "sha256": "e8170aca351b438ae58f7702e5d3288ff4285467f957d40a5401db0197af2d69",
       "executable": false
     },
     "tests/support/workflow-copy-erasure-journey.ts": {

@@ -3,7 +3,7 @@ import {createId} from '../../shared/ids';
 import {tables} from '../records/shared';
 import {guard} from '../identity/store';
 import {archiveImportActive} from '../../platform/archive-maintenance';
-import {owner,record,matches,currentVersion,eventById,authorityFence,activeFence,sourceAvailable,rateFence,writeAllowance} from './repository';
+import {owner,record,matches,currentVersion,eventById,authorityFence,activeFence,activitySourceFences,sourceAvailable,rateFence,writeAllowance} from './repository';
 import {planActions,workflowContext,type PlannedAction} from './planning';
 import {applyEffect} from './effects';
 import {approvalFields} from './record-types';
@@ -70,11 +70,11 @@ export async function dispatchWorkflowRuns(db:D1Database,options:{at?:string;fet
       await db.prepare("INSERT OR IGNORE INTO workflow_approvals(id,run_id,record_id,approver_id,plan_json,created_at) VALUES(?,?,?,?,?,?)").bind(w.id,run.id,w.recordId,approver,JSON.stringify(w),at).run();held=true;continue;
      }
      const allowance=await writeAllowance(db,v.workflow_id,at,d.writeLimitPerHour??10000);if(!allowance.available){await db.prepare("UPDATE workflow_runs SET status='queued',reason=?,due_at=?,updated_at=? WHERE id=?").bind(`Hourly record write limit ${d.writeLimitPerHour??10000}; next window ${allowance.nextAt}`,allowance.nextAt,at,run.id).run();held=true;break;}
-     const ctx=workflowContext(db,v,e,run.id,at,index);ctx.writeFences=[rateFence(db,v.workflow_id,at,d.writeLimitPerHour??10000),authorityFence(db,run.owner_id,v.authority_version!),activeFence(db,v),db.prepare("INSERT INTO runtime_controls(name,value) VALUES('workflow_chain',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").bind(run.chain_json)];ctx.afterWriteStatements=[db.prepare("DELETE FROM runtime_controls WHERE name='workflow_chain'")];results.push(await applyRecordPlan(ctx,w));
+     const ctx=workflowContext(db,v,e,run.id,at,index);ctx.writeFences=[rateFence(db,v.workflow_id,at,d.writeLimitPerHour??10000),authorityFence(db,run.owner_id,v.authority_version!),activeFence(db,v),...activitySourceFences(db,e,run.owner_id),db.prepare("INSERT INTO runtime_controls(name,value) VALUES('workflow_chain',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").bind(run.chain_json)];ctx.afterWriteStatements=[db.prepare("DELETE FROM runtime_controls WHERE name='workflow_chain'")];results.push(await applyRecordPlan(ctx,w));
      }catch(error){const allowance=await writeAllowance(db,v.workflow_id,at,d.writeLimitPerHour??10000);if(!allowance.available){await db.prepare("UPDATE workflow_runs SET status='queued',reason=?,due_at=?,updated_at=? WHERE id=?").bind(`Hourly record write limit ${d.writeLimitPerHour??10000}; next window ${allowance.nextAt}`,allowance.nextAt,at,run.id).run();held=true;break;}const failure={skipped:true,recordId:w.recordId,reason:(error as Error).message};failedRecords.add(w.recordId);results.push(failure);outcomes.push(failure);}
     }
     if(held){const current=await db.prepare('SELECT status FROM workflow_runs WHERE id=?').bind(run.id).first<string>('status');if(current!=='queued')await stop(db,run,'needs_approval','Per-record approval required',at);break;}
-    if(p.effect&&!p.writes.length&&!failedRecords.has(run.record_id)){if(prior?.result_json){const result=JSON.parse(prior.result_json);if(result.batchId)p.effect.batchId=result.batchId;}results.push(await applyEffect(db,v,run,p.effect,index,at,options.fetcher??fetch));}
+    if(p.effect&&!p.writes.length&&!failedRecords.has(run.record_id)){if(prior?.result_json){const result=JSON.parse(prior.result_json);if(result.batchId)p.effect.batchId=result.batchId;}results.push(await applyEffect(db,v,run,e,p.effect,index,at,options.fetcher??fetch));}
     await db.prepare("UPDATE workflow_steps SET status='completed',result_json=? WHERE run_id=? AND ordinal=?").bind(JSON.stringify(results),run.id,index).run();outcomes.push({action:index,results});await db.prepare('UPDATE workflow_runs SET outcome_json=? WHERE id=?').bind(JSON.stringify(outcomes),run.id).run();
    }catch(error){await stop(db,run,run.attempts>=2?'dead_letter':'failed',(error as Error).message,at);held=true;break;}
   }

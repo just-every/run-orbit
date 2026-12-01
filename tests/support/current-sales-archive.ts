@@ -62,6 +62,7 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  assert.equal(Number(await target.db.prepare("SELECT count(*) n FROM outbound_messages WHERE state='scheduled'").first('n')),0,'restore never transfers approved scheduled dispatch authority');
  await proveOptOutArchive(source.db,target.db,data.optOut,setTime,'plain');
  const before=performance.now();await call(`/api/v1/records/contact/${source.ana}`,{confirmed:true},'DELETE');assert.ok(performance.now()-before<300000);
+ assert.equal(await target.db.prepare('SELECT 1 FROM capture_items WHERE signal_id=?').bind(data.workflow.meeting.signalId).first(),null);
  const absent=(value:unknown)=>{const serialized=JSON.stringify(value);for(const privateValue of data.privateValues)assert.ok(!serialized.includes(privateValue),`erased ${privateValue} absent`);};
  for(const kind of ['contact','company','opportunity'])absent(await call(`/api/v1/records/${kind}?q=${encodeURIComponent('ana@acme.example')}`));
  assert.equal((await request(`/api/v1/records/contact/${source.ana}`)).status,404);

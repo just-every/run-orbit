@@ -7,7 +7,7 @@ import {audit} from '../records/shared';
 import {IngestionRepository} from '../ingestion/repository';
 import type {SignalEvent} from '../ingestion/contracts';
 import {CaptureError} from './contracts';
-import {linkTargets} from './targets';
+import {linkTargets,meetingDeals,meetingDealFence} from './targets';
 import {queueReviewSql,queueRevision,readQueueReview,type QueueReview} from './next-action-review';
 
 export type ProposalKind='link_signal'|'create_contact'|'set_field'|'next_action'|'do_not_contact'|'question';
@@ -37,7 +37,10 @@ export async function listProposals(db:D1Database,filter:{status:'pending'|'acce
    WHERE p.status=?${scope}${filter.source?' AND s.source_id=?':''} ORDER BY s.occurred_at DESC,p.id LIMIT 200`).bind(filter.status,...(scope?[filter.recordType,filter.recordId,filter.recordId,filter.recordId]:[]),...(filter.source?[filter.source]:[])).all<Record<string,unknown>&{details_json:string}>()).results;
  return Promise.all(rows.map(async({details_json,queue_review,...row})=>{
   const review=typeof queue_review==='string'?JSON.parse(queue_review) as QueueReview:null;
-  return {...row,...(filter.status==='pending'&&review?{current_value:JSON.stringify({state:review.state,reason:review.reason,dueAt:review.dueAt}),revision:await queueRevision(String(row.id),review)}:{}),details:JSON.parse(details_json)};
+  const details=JSON.parse(details_json);
+  const deals=filter.status==='pending'&&row.kind==='link_signal'&&row.signal_type==='meeting.completed'
+   ?await meetingDeals(db,details.contactIds):undefined;
+  return {...row,...(filter.status==='pending'&&review?{current_value:JSON.stringify({state:review.state,reason:review.reason,dueAt:review.dueAt}),revision:await queueRevision(String(row.id),review)}:{}),details,...(deals?{meetingDeals:deals}:{})};
  }));
 }
 
@@ -51,12 +54,14 @@ function entry(db:D1Database,kind:string,actor:string,source:string,payload:unkn
 const fence=(db:D1Database,name:string,sql:string,...bindings:unknown[])=>db.prepare(`INSERT INTO runtime_controls(name,value) SELECT '${name}',NULL WHERE NOT (${sql})`).bind(...bindings);
 
 /** Apply one reviewed change. Nothing changes unless the record still has the value the person reviewed. */
-export async function acceptProposal(db:D1Database,id:string,actor:string,edit?:string,revision?:string){
+export async function acceptProposal(db:D1Database,id:string,actor:string,edit?:string,revision?:string,opportunityId?:string|null){
  const proposal=await db.prepare('SELECT * FROM capture_proposals WHERE id=?').bind(id).first<ProposalRow>();
  if(!proposal)throw new CaptureError(404,'Proposal not found.');
  if(proposal.status!=='pending')throw new CaptureError(409,'This proposal was already reviewed.');
  const signal=await db.prepare('SELECT id,source_id,source_event_id,type,subject,occurred_at,payload_json FROM signals WHERE id=?').bind(proposal.signal_id).first<{id:string;source_id:string;source_event_id:string;type:string;subject:string;occurred_at:string;payload_json:string}>();
  if(!signal)throw new CaptureError(409,'The captured evidence for this proposal no longer exists.');
+ const meetingLink=proposal.kind==='link_signal'&&signal.type==='meeting.completed';
+ if(opportunityId!==undefined&&!meetingLink)throw new CaptureError(400,'A deal choice applies only to completed meeting links.');
  const details=JSON.parse(proposal.details_json) as Record<string,any>,evidence={...details.evidence,proposalId:id},at=new Date().toISOString();
  const statements:D1PreparedStatement[]=[fence(db,'capture_proposal_pending',"EXISTS(SELECT 1 FROM capture_proposals WHERE id=? AND status='pending')",id)];
  if(details.graphProposal===true){
@@ -73,7 +78,17 @@ export async function acceptProposal(db:D1Database,id:string,actor:string,edit?:
   if(await db.prepare('SELECT 1 FROM signal_links WHERE signal_id=?').bind(signal.id).first())throw new CaptureError(409,'This evidence is already linked.');
   const contacts=[];for(const contact of details.contactIds as string[])if(await db.prepare('SELECT id FROM contacts WHERE id=?').bind(contact).first())contacts.push(contact);
   const company=details.companyId&&await db.prepare('SELECT id FROM companies WHERE id=?').bind(details.companyId).first()?details.companyId as string:null;
-  const targets=await linkTargets(db,contacts,company,'Operator accepted captured evidence');
+  if(meetingLink){
+   const deals=await meetingDeals(db,contacts);
+   // Older callers can accept an unambiguous link. Multiple deals require a choice.
+   if(opportunityId===undefined)opportunityId=deals.length===1?deals[0]!.id:null;
+   if(opportunityId){
+    if(!deals.some(deal=>deal.id===opportunityId))throw new CaptureError(409,'The selected deal is no longer associated with the meeting contacts. Reload the proposal.');
+    statements.push(meetingDealFence(db,contacts,opportunityId));
+   }
+   decided=opportunityId;
+  }
+  const targets=await linkTargets(db,contacts,company,'Operator accepted captured evidence',opportunityId);
   if(!targets.length)throw new CaptureError(409,'The records this evidence names no longer exist.');
   const event={...JSON.parse(signal.payload_json),eventId:signal.source_event_id,type:signal.type,subject:signal.subject,occurredAt:signal.occurred_at} as SignalEvent;
   statements.push(fence(db,'capture_signal_unlinked','NOT EXISTS(SELECT 1 FROM signal_links WHERE signal_id=?)',signal.id),...await new IngestionRepository(db).linkStatements(signal.id,event,targets,actor,at,'operator',signal.source_id,evidence));

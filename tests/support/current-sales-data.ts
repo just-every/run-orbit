@@ -71,5 +71,5 @@ export async function currentSalesData(f:CaptureFixture){
  const accepted=await f.app.request('https://orbit.test/api/v2/access/invitations/accept',{method:'POST',headers:{Cookie:reader.cookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:JSON.stringify({token:invitation.token})});assert.equal(accepted.status,200);
  const denied=await f.app.request('https://orbit.test/api/v1/records/archive/exports',{method:'POST',headers:{Cookie:reader.cookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:'{}'});assert.equal(denied.status,403,'report access never grants complete export');
  const workflow=await seedWorkflowCustody(f,call),optOut=await seedOptOutArchive(f);
- return {reader,call,report,forms:forms+'/'+saved.id,operation:compiled.operationId,token,workflow,optOut,privateValues:['ana@acme.example','Private reviewed form enquiry','Private rollout task','Private account planning']};
+ return {reader,call,report,forms:forms+'/'+saved.id,operation:compiled.operationId,token,workflow,optOut,privateValues:['ana@acme.example','Private reviewed form enquiry','Private rollout task','Private account planning',workflow.meeting.subject]};
 }
