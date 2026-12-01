@@ -1,0 +1,66 @@
+import type { Row } from '../source';
+
+export function salesforceDomain(website: string) {
+  try {
+    const url = new URL(website.includes('://') ? website : `https://${website}`);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error();
+    return url.hostname;
+  } catch {
+    throw new Error('Map a valid Salesforce website or leave that field out.');
+  }
+}
+
+function exportBoolean(value: string | undefined) {
+  if (!value) return undefined;
+  if (/^(true|1)$/i.test(value)) return true;
+  if (/^(false|0)$/i.test(value)) return false;
+  throw new Error('Salesforce checkbox values must be true, false, 1 or 0.');
+}
+
+export function salesforceLifecycle(data: Row['data']) {
+  const closed = exportBoolean(data.is_closed);
+  const won = exportBoolean(data.is_won);
+  if (closed === false && won === true || closed === true && won === undefined) {
+    throw new Error('Map the Salesforce IsClosed and IsWon columns to import this opportunity’s status.');
+  }
+  return won ? 'won' : closed ? 'lost' : 'open';
+}
+
+export function salesforceContactRoles(rows: Row[], duplicates: Set<string>) {
+  const byOpportunity = new Map<string, Row[]>();
+  for (const row of rows) {
+    if (row.kind !== 'contact_role' || row.error || duplicates.has(`contact_role:${row.id}`)) continue;
+    if (!row.data.opportunity_id || !row.data.contact_id) {
+      row.error = 'A contact role needs both an OpportunityId and a ContactId.';
+      continue;
+    }
+    const roles = byOpportunity.get(row.data.opportunity_id) ?? [];
+    roles.push(row);
+    byOpportunity.set(row.data.opportunity_id, roles);
+  }
+  return byOpportunity;
+}
+
+export function salesforceOpportunityContacts(roles: Row[], directContacts: string[], resolve: (row: Row) => string[]) {
+  const contacts = new Set(directContacts);
+  const primary = new Set<string>();
+  const associations = [];
+  for (const row of roles) {
+    try {
+      const [contact, extra] = resolve(row);
+      if (!contact || extra) throw new Error('A contact role must link to one contact.');
+      const isPrimary = exportBoolean(row.data.is_primary) ?? false;
+      if (isPrimary) primary.add(contact);
+      contacts.add(contact);
+      associations.push({ sourceId: row.id, contactId: row.data.contact_id, isPrimary });
+    } catch (error) {
+      row.error = (error as Error).message;
+    }
+  }
+  if (primary.size > 1) throw new Error('Salesforce has more than one primary contact for this opportunity. Correct its contact roles.');
+  return {
+    contacts: [...contacts],
+    primary: [...primary][0] ?? directContacts[0],
+    associations: associations.sort((a, b) => a.sourceId.localeCompare(b.sourceId)),
+  };
+}

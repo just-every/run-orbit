@@ -1,6 +1,6 @@
 import { parseCsv } from '../../shared/csv';
 import { canonicalJson,sha256,type SourceBundle,type SourceRecord } from '../../../modules/import-kit/d1/index';
-import { customFieldKinds,fields,missingIdentityMapping,type ImportInput } from './contracts';
+import { customFieldKinds,mappingFields,missingIdentityMapping,type ImportInput } from './contracts';
 export interface Row {ownerMapping?:{value:string;ownerId:string|null;ownerName:string|null;explicit:boolean};kind:string;id:string;data:Record<string,string>;custom:Record<string,string>;source:SourceRecord;separator:string;unmapped:string[];reviewColumns?:Record<string,number>;error?:string;derivedContacts?:Row[]}
 export interface ConnectedSource {artifacts:SourceBundle['artifacts'];diagnostics:SourceBundle['diagnostics'];errors:Record<string,string>;values?:Record<string,Record<string,string>>}
 export function readImport(input:ImportInput,connected?:ConnectedSource){
@@ -8,7 +8,8 @@ export function readImport(input:ImportInput,connected?:ConnectedSource){
  if(new Set(input.files.map(f=>f.kind)).size!==input.files.length)throw new Error('Choose at most one file of each type.');
  for(const file of input.files){
   const customFields=file.customFields??[];
-  if(Object.keys(file.mapping).some(key=>!fields[file.kind].includes(key)))throw new Error('Unknown mapping field.');
+  const supported=mappingFields(input.vendor,file.kind);
+  if(Object.keys(file.mapping).some(key=>!supported.includes(key)))throw new Error('Unknown mapping field.');
   const parsed=parseCsv(file.csv.replace(/^\uFEFF/,'')),headers=parsed.shift();if(!headers?.length||new Set(headers).size!==headers.length)throw new Error('Each CSV needs unique column headers.');
   if(parsed.length>1000)throw new Error('Each file supports up to 1,000 rows per reviewed import.');
   if(Object.values(file.mapping).some(header=>!headers.includes(header)))throw new Error('A mapped column is absent from its file.');

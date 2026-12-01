@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "ff5da432e09a73192f0c0930c412729a3f1cdbd362512663e5fbb802a730f817",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "c4809780b3b4d92b798d94875b745ae36cab7121dcc178f70e0501d98d947313",
       "executable": false
     },
     "DEMO.md": {
@@ -815,7 +815,7 @@
       "executable": false
     },
     "docs/imports/MOVING.md": {
-      "sha256": "9c2cee938d21a8457f06693160e0badb25ce4d1521196ad2dd34ccb9407ede35",
+      "sha256": "7dae1417fad125e3985f752faab4a777461f14085ce36e3de76ea896575f4904",
       "executable": false
     },
     "docs/overview.md": {
@@ -6367,7 +6367,7 @@
       "executable": false
     },
     "src/core/features/imports/contracts.ts": {
-      "sha256": "ddd6a4e8e227bd3398c3d066ab39de4158f82dc856d7d724c7abdf6bdcbc3bfc",
+      "sha256": "409be540be5bddbe2b5b2b006401f25c873f3e4e612653a6fa7e5e768a7c443e",
       "executable": false
     },
     "src/core/features/imports/erasure.ts": {
@@ -6459,11 +6459,11 @@
       "executable": false
     },
     "src/core/features/imports/planner.ts": {
-      "sha256": "0af25cca4d1ac0cd609fcd51959ef3aa17885d61d68c093b7b48537adaa3704c",
+      "sha256": "ae67165a190edcf614b39c6a8e692566a9fcdda96d06c03cd07e8ddb22723b9a",
       "executable": false
     },
     "src/core/features/imports/repository.ts": {
-      "sha256": "63b5fca95650b29a4a6fa53b4728ea6b2e9f1b24803e0bb66159e356b6a095cc",
+      "sha256": "970bc51b3008c935d0e6588c72de99ccbc8c71e6e95b316c73a9c5a08c965411",
       "executable": false
     },
     "src/core/features/imports/review-erasure.ts": {
@@ -6483,7 +6483,7 @@
       "executable": false
     },
     "src/core/features/imports/source.ts": {
-      "sha256": "3c84e54aefd2b9d4cf96af0021597694981e4effacffc5f3a3d1d2b6a193ab9c",
+      "sha256": "70add68c48e2cbcdb02ff92a2b0457ac607e8ce9101666369001fc17296fe3d3",
       "executable": false
     },
     "src/core/features/imports/targets-stop.ts": {
@@ -6931,7 +6931,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/import-provenance.ts": {
-      "sha256": "6386851950543aca486b343f4e29d4905e8dc158b6b9526d2631e8a79be5b92c",
+      "sha256": "2fc7a2e95f5482dd87d2f8dda4b790225bc503a65a19b72d90296838602764fc",
       "executable": false
     },
     "src/core/features/operator/ui/imports-hubspot.tsx": {
@@ -6939,7 +6939,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/imports-mapping.tsx": {
-      "sha256": "db2fb66ebe105040db38c6ede4200a27fde81ca8fa24bf2598ce1e9eaa4500ad",
+      "sha256": "cd7cfa17c467ac7d8d8b6b22ebd8ccd83f9e76aaa5af5bdbd6b15e62cccdad59",
       "executable": false
     },
     "src/core/features/operator/ui/imports-owners.tsx": {
@@ -6947,7 +6947,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/imports-page.tsx": {
-      "sha256": "2438779e1d097bfed247191094b2f66e4d4f8e32d42851a6c9b253ebaa794338",
+      "sha256": "95f76a857ac991a9f2241e7874b3eda52727aab2b2074f11a78bc13e599cb10e",
       "executable": false
     },
     "src/core/features/operator/ui/imports-pipedrive.tsx": {
@@ -10547,7 +10547,7 @@
       "executable": false
     },
     "tests/core/crm-import.test.ts": {
-      "sha256": "db7836eac60446815eb32c8d9da0ed2c505ca20a117f55ed4930dc0412c9c74a",
+      "sha256": "2800794949980b05e871991428cac9bfff56ca971477cf264b655daa39b519fa",
       "executable": false
     },
     "tests/core/identity.test.ts": {
@@ -10799,7 +10799,7 @@
       "executable": false
     },
     "tests/e2e/imports.spec.mjs": {
-      "sha256": "70416dbdbba9feab95387b58361bfa8cfac49fa7adfac211b5cefc2a62ae3272",
+      "sha256": "693662004b95fb90d9b806d1b72b07b555b1c79dddd75355aaa4a8f0c2fffb20",
       "executable": false
     },
     "tests/e2e/operator-session.mjs": {

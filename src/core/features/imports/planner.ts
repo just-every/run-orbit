@@ -12,6 +12,7 @@ import type { ImportInput } from './contracts';
 import {plannedOwner,importOwnerSnapshots} from './owner-targets';
 import {mapImportOwners,importOwners} from './owners';
 import {namedCompanies} from './named-companies';
+import {salesforceContactRoles,salesforceDomain,salesforceLifecycle,salesforceOpportunityContacts} from './salesforce/csv';
 
 /** A custom field keeps a whole number or decimal as a number, and everything else as text. */
 function customValues(values:Record<string,string>){return Object.fromEntries(Object.entries(values).map(([name,value])=>[name,/^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(value)?Number(value):value]));}
@@ -21,7 +22,13 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  source.artifacts.push(...originals);
  const ownerMappingTable=mapImportOwners(rows,input,await importOwners(db));
  for(const row of rows)if(['deal','task'].includes(row.kind)&&row.ownerMapping){row.source.payload={...row.source.payload as any,chosenOwner:row.ownerMapping.ownerId};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
- const settings=await db.prepare('SELECT free_mail_domains_json, timezone FROM workspace_settings').first<{free_mail_domains_json:string;timezone:string}>();
+ const settings=await db.prepare('SELECT free_mail_domains_json, timezone, currency FROM workspace_settings').first<{free_mail_domains_json:string;timezone:string;currency:string}>();
+ const salesforce=input.vendor==='salesforce';
+ if(salesforce)for(const row of rows){
+  if(row.kind!=='company'||row.error||row.data.domain||!row.data.website)continue;
+  try{row.data.domain=salesforceDomain(row.data.website);}catch(error){row.error=(error as Error).message;}
+  row.source.payloadHash=sha256(canonicalJson(row.source.payload));
+ }
  const stages=new Set((await db.prepare('SELECT id FROM pipeline_stages').all()).results.map(r=>r.id));
  const shapes:Record<string,Record<string,any>>={};
  for(const [kind,table] of Object.entries(tables)){const columns=(await db.prepare(`PRAGMA table_info(${table})`).all()).results;shapes[kind]=Object.fromEntries(columns.map(c=>[c.name,c.dflt_value==null?null:c.dflt_value.startsWith("'")?c.dflt_value.slice(1,-1).replaceAll("''", "'"):Number(c.dflt_value)]));}
@@ -55,6 +62,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  }
  for(const row of rows){
   const key=`${row.kind}:${row.id}`;if(references.has(key)){duplicates.add(key);continue;}
+  if(row.kind==='contact_role'){references.set(key,row.id);continue;}
   if(row.kind==='suppression'){references.set(key,stopId);continue;}
   let id=nativeId(namespace,row.kind,row.id),current=currentIds.get(row.kind)!.has(id);
   if(current&&!nativeOriginals.has(`${nativeKind(row.kind)}:${id}`))existing.add(row);
@@ -69,18 +77,34 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  for(let index=rows.length-1;index>=0;index--){const row=rows[index];if(row.derivedContacts?.every(contact=>existing.has(contact)||contact.error||duplicates.has(`${contact.kind}:${contact.id}`)))rows.splice(index,1);}
  const ownerSnapshots=await importOwnerSnapshots(db,rows.filter(row=>['contact','company'].includes(row.kind)).map(row=>({kind:row.kind,id:references.get(`${row.kind}:${row.id}`)!})));
  const companyFor=named.contactCompanies;
+ const contactRoles=salesforceContactRoles(rows,duplicates);
  function permission(row:Row){return row.data.permission?.toLowerCase()==='subscribed'||(!row.data.permission&&input.contactability==='confirmed_contactable');}
  function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key);if(!match||duplicates.has(key)||rows.some(other=>other.kind===kind&&other.id===value&&other.error))throw new Error(`This row names a ${kind==='deal'?'deal':kind} ID that is not in the ${kind==='deal'?'deals':kind==='company'?'companies':'contacts'} file. Add that file, or check the ID.`);return match;});}
- for(const row of rows.sort((a,b)=>['suppression','company','contact','deal','note','call','meeting','task'].indexOf(a.kind)-['suppression','company','contact','deal','note','call','meeting','task'].indexOf(b.kind))){try{
+ const order=['suppression','company','contact','deal','note','call','meeting','task','contact_role'];
+ for(const row of rows.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind))){try{
   if(row.error)throw new Error(row.error);if(duplicates.has(`${row.kind}:${row.id}`))throw new Error('Duplicate source ID in this file.');
+  if(row.kind==='contact_role'){
+   if(!references.has(`deal:${row.data.opportunity_id}`)||linked(row,'deal','opportunity_id').length!==1)throw new Error('A contact role must link to one opportunity.');
+   results.set(row.source,{effects:[]});continue;
+  }
   if(row.kind==='suppression'){const reference=nativeId(namespace,'suppression-reference',row.id);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:'suppression',record_id:stopId,source_id:row.id,mailbox:email(row.data.email)!},links:[]}}]});continue;}
   const ownerMapping=row.ownerMapping,ownerEffects=ownerMapping&&['contact','company'].includes(row.kind)?plannedOwner(ownerSnapshots,namespace,row.kind,references.get(`${row.kind}:${row.id}`)!,row.id,ownerMapping,context.authorization.principalId,at,input.account):[];
   if(existing.has(row)){const reference=nativeId(namespace,'reference',`${row.kind}:${row.id}`);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:row.kind,record_id:references.get(`${row.kind}:${row.id}`)!,source_id:row.id,mailbox:row.kind==='contact'?email(row.data.email)??null:null},links:[]}},...ownerEffects],unmapped:[{reason:'Already in Orbit, with the same email or website domain. Orbit keeps the saved record and does not apply differences from the file. Only a stop in the file (unsubscribed, bounced or Do not contact) changes whether Orbit may email them.'}]});continue;}
   const id=references.get(`${row.kind}:${row.id}`)!,original=nativeOriginals.get(`${nativeKind(row.kind)}:${id}`);
+  const data=row.data;
+  const stage=row.kind==='deal'?input.stages[data.stage]:undefined;
+  let salesforceLinks:ReturnType<typeof salesforceOpportunityContacts>|undefined;
+  if(salesforce&&row.kind==='deal'){
+   if(!stage||!stages.has(stage))throw new Error('Map this row’s source stage to a current Orbit stage.');
+   if(data.currency&&data.currency.toUpperCase()!==settings?.currency)throw new Error('Salesforce currency differs from the Orbit workspace currency. Orbit does not convert amounts.');
+   salesforceLinks=salesforceOpportunityContacts(contactRoles.get(row.id)??[],linked(row,'contact','contact_ids'),role=>linked(role,'contact','contact_id'));
+   row.source.payload={...row.source.payload as object,destinationStageId:stage,associations:salesforceLinks.associations};
+   row.source.payloadHash=sha256(canonicalJson(row.source.payload));
+  }
   if(original&&row.kind==='task'){const seriesId=nativeId(namespace,'task-series',row.id),entryId=nativeId(namespace,'task-entry',row.id),series=nativeOriginals.get(`task-series:${seriesId}`),entry=nativeOriginals.get(`note:${entryId}`);if(!series||!entry)throw new Error('The imported task source is withdrawn. Start a fresh reviewed export.');results.set(row.source,{effects:[{targetKind:'task-series',targetId:seriesId,value:JSON.parse(series)},{targetKind:'task',targetId:id,value:JSON.parse(original)},{targetKind:'note',targetId:entryId,value:JSON.parse(entry)}]});continue;}
   if(original){results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:JSON.parse(original)},...ownerEffects]});continue;}
-  const data=row.data,native:Record<string,any>={...shapes[nativeKind(row.kind)],id,created_at:at,updated_at:at},links:Record<string,any>[]=[];
-  const provenance={vendor:input.vendor,account:input.account,sourceId:row.id,owner:data.owner??null,...ownerMapping?{ownerId:ownerMapping.ownerId}:{},stage:data.stage??null,description:data.description??null,file:row.source.location.artifact.replace(/^[a-z]+\//,''),row:row.source.location.row};
+  const native:Record<string,any>={...shapes[nativeKind(row.kind)],id,created_at:at,updated_at:at},links:Record<string,any>[]=[];
+  const provenance={vendor:input.vendor,account:input.account,sourceId:row.id,owner:data.owner??null,...ownerMapping?{ownerId:ownerMapping.ownerId}:{},stage:data.stage??null,description:data.description??null,...data.currency?{currency:data.currency}:{},file:row.source.location.artifact.replace(/^[a-z_]+\//,''),row:row.source.location.row};
   if(['company','contact','deal'].includes(row.kind))native.custom_fields_json=JSON.stringify({...customValues(row.custom),import_source:JSON.stringify(provenance)});
   if(row.kind==='company'){
    if(!data.name)throw new Error('Company name is required.');const domain=data.domain?.trim().toLowerCase().replace(/^www\./,'')||null;
@@ -93,8 +117,8 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    Object.assign(native,{name,email:address,email_key:contactEmailKey(address),phone:data.phone||null,job_title:data.job_title||null,company_id:companies[0]??null,contactability:address&&!stopEmails.has(address)&&permission(row)?'contactable':'do_not_contact',contactability_revision:0});
   }
   if(row.kind==='deal'){
-   const companies=linked(row,'company','company_ids'),contacts=linked(row,'contact','contact_ids');if(companies.length>1)throw new Error('Choose one company ID for the deal.');
-   const stage=input.stages[data.stage];if(!stage||!stages.has(stage))throw new Error('Map this row’s source stage to a current Orbit stage.');
+   const companies=linked(row,'company','company_ids'),contacts=salesforceLinks?.contacts??linked(row,'contact','contact_ids');if(companies.length>1)throw new Error('Choose one company ID for the deal.');
+   if(!stage||!stages.has(stage))throw new Error('Map this row’s source stage to a current Orbit stage.');
    const amount=data.amount?Number(data.amount):0;if(!Number.isFinite(amount)||amount<0||Math.round(amount*100)>100000000000)throw new Error('Amount must be a non-negative decimal in the workspace currency.');
    if(!data.title)throw new Error('Deal title is required.');
    // A date without a time is midnight on the workspace clock, as in the deal editor.
@@ -108,8 +132,9 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
     }catch{throw new Error('Close date is invalid.');}
    }
    if(data.status&&!['open','won','lost'].includes(data.status))throw new Error('Unsupported source deal status. Export this deal with its current status.');
-   Object.assign(native,{title:data.title,lifecycle:data.status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:Math.round(amount*100),expected_close_at:expectedCloseAt,score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
-   for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
+   Object.assign(native,{title:data.title,lifecycle:salesforce?salesforceLifecycle(data):data.status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:Math.round(amount*100),expected_close_at:expectedCloseAt,score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
+   const primary=salesforceLinks?salesforceLinks.primary:contacts[0];
+   for(const contact of new Set(contacts))links.push({opportunity_id:id,contact_id:contact,is_primary:contact===primary?1:0,created_at:at});
   }
   if(['note','call','meeting'].includes(row.kind)){
    if(!data.text)throw new Error('Note text is required.');if(!data.occurred_at||!Number.isFinite(Date.parse(data.occurred_at))||Date.parse(data.occurred_at)>Date.now())throw new Error('Map a valid note occurrence time no later than now.');
