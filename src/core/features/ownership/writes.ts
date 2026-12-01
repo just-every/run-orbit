@@ -39,20 +39,27 @@ export function applyOwnershipStatements(db:D1Database,batch:OwnershipBatch,item
  statements.push(assignmentNotification(db,batch,actor,now),batchAudit(db,batch,actor,false,now),db.prepare("UPDATE ownership_batches SET state='applied',applied_at=? WHERE id=? AND state='reviewed'").bind(now,batch.id));
  return statements;
 }
-export function undoOwnershipStatements(db:D1Database,batch:OwnershipBatch,items:OwnershipItem[],actor:string){
- const now=new Date().toISOString(),statements:D1PreparedStatement[]=[];
+export function undoOwnershipStatements(db:D1Database,batch:OwnershipBatch,items:OwnershipItem[],actor:string,options?:{at:string;ownerOnly:boolean;beforeFinish:D1PreparedStatement}){
+ const now=options?.at??new Date().toISOString(),statements:D1PreparedStatement[]=[];
+ const ownerChanged='NOT EXISTS(SELECT 1 FROM record_ownership x WHERE x.record_type=? AND x.record_id=ownership_batch_items.record_id AND x.revision=applied_revision AND x.owner_id IS ?)';
+ const ineligibleOwner=`previous_owner_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM operators WHERE id=previous_owner_id AND status='active'${options?.ownerOnly?' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id)':''})`;
+ const stale=options?.ownerOnly
+  ?`WHEN ${ownerChanged} THEN 'Owner changed since assignment' WHEN ${ineligibleOwner} THEN 'Previous owner is inactive or unavailable'`
+  :`WHEN ${ineligibleOwner} THEN 'Previous owner is inactive or unavailable'
+    WHEN ${ownerChanged} OR COALESCE((SELECT revision FROM graph_records WHERE workspace_id='workspace' AND kind=? AND id=ownership_batch_items.record_id AND retired_into_id IS NULL),0)<>reviewed_record_revision OR (SELECT updated_at FROM ${tables[batch.record_type]} WHERE id=record_id) IS NOT reviewed_updated_at THEN 'Record changed since assignment'`;
+ const staleArgs=options?.ownerOnly?[batch.record_type,batch.owner_id]:[batch.record_type,batch.owner_id,batch.record_type];
  for(const item of items.filter(item=>item.applied)){
   const gate=itemGate(batch,item,'applied');
   statements.push(db.prepare(`UPDATE ownership_batch_items SET failure=CASE
    WHEN failure='Record changed during import' THEN failure
    WHEN NOT EXISTS(SELECT 1 FROM ${tables[batch.record_type]} WHERE id=record_id) THEN 'No permission or record unavailable'
-   WHEN previous_owner_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM operators WHERE id=previous_owner_id AND status='active') THEN 'Previous owner is inactive or unavailable'
-   WHEN NOT EXISTS(SELECT 1 FROM record_ownership x WHERE x.record_type=? AND x.record_id=ownership_batch_items.record_id AND x.revision=applied_revision AND x.owner_id IS ?) OR COALESCE((SELECT revision FROM graph_records WHERE workspace_id='workspace' AND kind=? AND id=ownership_batch_items.record_id AND retired_into_id IS NULL),0)<>reviewed_record_revision OR (SELECT updated_at FROM ${tables[batch.record_type]} WHERE id=record_id) IS NOT reviewed_updated_at THEN 'Record changed since assignment'
-   ELSE NULL END WHERE batch_id=? AND record_id=? AND applied=1 AND undone=0 AND EXISTS(SELECT 1 FROM ownership_batches WHERE id=? AND state='applied')`).bind(batch.record_type,batch.owner_id,batch.record_type,batch.id,item.record_id,batch.id));
+   ${stale}
+   ELSE NULL END WHERE batch_id=? AND record_id=? AND applied=1 AND undone=0 AND EXISTS(SELECT 1 FROM ownership_batches WHERE id=? AND state='applied')`).bind(...staleArgs,batch.id,item.record_id,batch.id));
   statements.push(db.prepare(`UPDATE record_ownership SET owner_id=?,revision=revision+1,updated_at=? WHERE record_type=? AND record_id=? AND ${gate.sql}`).bind(item.previous_owner_id,now,batch.record_type,item.record_id,...gate.values));
   statements.push(...history(db,batch,item,actor,true,now));
   statements.push(db.prepare(`UPDATE ownership_batch_items SET undone=1 WHERE batch_id=? AND record_id=? AND failure IS NULL AND applied=1 AND EXISTS(SELECT 1 FROM ownership_batches WHERE id=? AND state='applied')`).bind(batch.id,item.record_id,batch.id));
  }
+ if(options)statements.push(options.beforeFinish);
  statements.push(batchAudit(db,batch,actor,true,now),db.prepare("UPDATE ownership_batches SET state='undone',undone_at=? WHERE id=? AND state='applied'").bind(now,batch.id));
  return statements;
 }

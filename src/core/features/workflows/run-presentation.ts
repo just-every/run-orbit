@@ -3,7 +3,7 @@ import type {PlannedAction} from './planning';
 import {record,sourceAvailable} from './repository';
 
 type Row=Record<string,any>;
-type Item={text:string;href?:string;label?:string;detail?:string};
+type Item={text:string;href?:string;label?:string;detail?:string;changedBy?:string;changedAt?:string};
 const label=(value:string)=>value.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase());
 // Diagnostic messages can contain database identifiers. Exact diagnostics remain in technical details.
 const readable=(value:string)=>value.replace(/\b[0-9A-HJKMNP-TV-Z]{26}\b|\b[0-9a-f]{32,64}\b|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi,'record');
@@ -25,6 +25,13 @@ export async function presentRun(db:D1Database,run:Run,event:Event|null,steps:Ro
   return readable(String(input));
  }
  async function writeItem(result:Row):Promise<Item>{
+  if(result.kind==='assign_owner'){
+   const ref=await reference(result.recordType,result.recordId);
+   if(result.undone)return {text:'Restored previous owner',...ref,detail:await person(result.previousOwnerId)};
+   const changedAt=result.changedAt??undefined;
+   return {text:'Skipped owner restoration',...ref,detail:result.reason??undefined,
+    changedBy:changedAt?result.changedBy?await person(result.changedBy):'another source':undefined,changedAt};
+  }
   const stored=result.writeId?await db.prepare('SELECT record_type,record_id,field,before_json,after_json FROM workflow_record_writes WHERE id=?').bind(result.writeId).first<Row>():null;
   const kind=stored?.record_type??result.recordType??run.record_type,id=stored?.record_id??result.recordId??run.record_id;
   const ref=await reference(kind,id),field=stored?.field??result.field;

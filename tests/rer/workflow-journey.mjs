@@ -99,7 +99,47 @@ export async function workflowBrowserJourney({page,fixture,origin,directory},wid
  const presentation=await settings.evaluate(root=>{const visible=Array.from(root.querySelectorAll('*')).filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');return {small:visible.filter(el=>Array.from(el.childNodes).some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim())&&parseFloat(getComputedStyle(el).fontSize)<13).map(el=>el.tagName),icons:visible.filter(el=>['BUTTON','A'].includes(el.tagName)&&!el.textContent.trim()&&!el.getAttribute('title')&&!el.getAttribute('aria-describedby')).map(el=>el.tagName)};});
  await workflowOutcomesBrowserJourney({page,fixture,origin,directory},width);
  await workflowValuesBrowserJourney({page,fixture,origin,directory},width);
+ await workflowOwnershipBrowserJourney({page,fixture,origin});
  assert.deepEqual(presentation.small,[]);assert.deepEqual(presentation.icons,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'workflow view fits viewport');
+}
+
+export async function workflowOwnershipBrowserJourney({page,fixture,origin}){
+ const colleague=await fixture.openFullOperator();
+ try{
+  const operators=(await request(page,'/api/v1/settings',undefined,'GET')).operators;
+  const seller=operators.find(operator=>operator.email==='seller@dev.localhost');
+  assert.ok(seller,'The signed-in seller must be an eligible owner');
+  const name='Ownership undo contact',records='/api/v1/records';
+  const contact=await request(page,`${records}/contact`,{name});
+  const {workflow}=await request(page,'/api/workflows',{name:'Route ownership for review',definition:{
+   trigger:{kind:'record_changed',recordType:'contact'},conditions:[{field:'job_title',operator:'equals',value:'Routing review'}],
+   actions:[{kind:'assign_owner',mode:'fixed',operatorIds:[seller.id]}],delayMinutes:0,order:0
+  }});
+  const preview=await request(page,`/api/workflows/${workflow.id}/preview`,{});
+  await request(page,`/api/workflows/${workflow.id}/activate`,{previewId:preview.previewId});
+  await request(page,`${records}/contact/${contact.id}`,{changes:{job_title:'Routing review'}},'PATCH');
+  await request(page,'/api/workflows/process',{});
+  const read=()=>request(page,`${records}/contact/${contact.id}`,undefined,'GET');
+  assert.equal((await read()).ownership.ownerId,seller.id);
+  const review=await request(colleague.page,`${records}/ownership/review`,{kind:'contact',ids:[contact.id],ownerId:null});
+  await request(colleague.page,`${records}/ownership/${review.id}/apply`,{});
+  const reassigned=await read(),change=reassigned.timeline.find(entry=>entry.kind==='owner.changed'&&entry.actor_id===seller.id);
+  assert.ok(change);
+
+  await page.goto(origin+'/app/settings/pipeline');
+  const settings=page.locator('.workflows-settings');
+  await settings.getByRole('button',{name:'Execution history',exact:true}).click();
+  const run=settings.locator('details.workflows-card').filter({hasText:'Route ownership for review'}).filter({hasText:name});
+  await run.locator('summary').first().click();
+  await run.getByRole('button',{name:'Undo applied changes',exact:true}).click();
+  const outcome=run.getByRole('region',{name:'Run outcome',exact:true});
+  const skipped=outcome.getByRole('listitem').filter({hasText:'Skipped owner restoration'});
+  await expect(skipped.getByRole('link',{name,exact:true})).toHaveAttribute('href',`/app/contacts/${contact.id}`);
+  await expect(skipped).toContainText(`Owner changed by ${change.actor_name} on`);
+  await expect(skipped.locator('time')).toHaveAttribute('datetime',change.occurred_at);
+  assert.deepEqual((await read()).ownership,reassigned.ownership);
+  await request(page,`/api/workflows/${workflow.id}/pause`,{});
+ }finally{await colleague.context.close();}
 }
 
 /** Pipeline settings keep both visible creation and keyboard submission available. */

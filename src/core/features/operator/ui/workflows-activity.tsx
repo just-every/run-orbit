@@ -1,9 +1,9 @@
 import {useEffect,useState} from 'react';
 import {WorkflowApproval,WorkflowRun,workflowFieldLabel,workflowLabel,workflowRequest,workflowTime,workflowValue} from './workflows-types';
 
-type RunItem={text:string;href?:string;label?:string;detail?:string};
+type RunItem={text:string;href?:string;label?:string;detail?:string;changedBy?:string;changedAt?:string};
 type RunPresentation={ownerName:string;createdAt:string;updatedAt:string;reason:string|null;trigger:{label:string;text:string;href?:string;at?:string};actions:{label:string;status:string;attempts:number;items:RunItem[];error?:string}[];undo?:RunItem[]};
-function RunItems({items}:{items:RunItem[]}){return <ul className="workflows-results">{items.map((item,index)=><li key={index}><span>{item.text}{item.label&&<> · {item.href?<a href={item.href}>{item.label}</a>:item.label}</>}</span>{item.detail&&<p className="workflows-meta">{item.detail}</p>}</li>)}</ul>;}
+function RunItems({items}:{items:RunItem[]}){return <ul className="workflows-results">{items.map((item,index)=><li key={index}><span>{item.text}{item.label&&<> · {item.href?<a href={item.href}>{item.label}</a>:item.label}</>}</span>{item.detail&&<p className="workflows-meta">{item.detail}</p>}{item.changedAt&&<p className="workflows-meta">Owner changed by {item.changedBy} on <time dateTime={item.changedAt}>{workflowTime(item.changedAt)}</time>.</p>}</li>)}</ul>;}
 function WorkflowRunEvidence({run}:{run:WorkflowRun}) {
  const [details,setDetails]=useState<{presentation:RunPresentation;[key:string]:unknown}>(),[error,setError]=useState('');
  const revision=`${run.status}:${workflowValue(run.attempts)}:${workflowValue(run.outcome)}`;
