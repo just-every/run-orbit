@@ -58,7 +58,9 @@ export async function presentRun(db:D1Database,run:Run,event:Event|null,steps:Ro
  const entry=allowed&&event.kind==='activity_logged'?await db.prepare('SELECT id,kind,payload_json FROM timeline_entries WHERE id=?').bind(event.id.split(':')[0]).first<Row>():null;
  const target=await reference(run.record_type,run.record_id);
  const activity=entry?parse(entry.payload_json):null;
- const trigger={label:entry?`${label(entry.kind.split('.').at(-1))} logged`:event?label(event.kind):'Trigger unavailable',text:allowed?(activity?.text?readable(String(activity.text)):readable(event!.evidence)):'Source evidence is no longer available',href:allowed&&target.href?target.href+(entry?`#entry-${encodeURIComponent(entry.id)}`:''):undefined,at:event?.occurred_at};
+ const capturedMeeting=entry?.kind==='signal.recorded';
+ const activityText=capturedMeeting?activity?.subject:activity?.text;
+ const trigger={label:capturedMeeting?'Captured meeting completed':entry?`${label(entry.kind.split('.').at(-1))} logged`:event?label(event.kind):'Trigger unavailable',text:allowed?readable(String(activityText||event!.evidence)):'Source evidence is no longer available',href:allowed&&target.href?target.href+(entry?`#entry-${encodeURIComponent(entry.id)}`:''):undefined,at:event?.occurred_at};
  const undo=run.status==='undone'?await Promise.all((parse(run.outcome_json) as Row[]).map(writeItem)):undefined;
  return {ownerName:await person(run.owner_id),createdAt:run.created_at,updatedAt:run.updated_at,trigger,actions,undo,reason:run.reason?readable(run.reason):null};
 }

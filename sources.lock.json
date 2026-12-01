@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "643270bb0ddab5e0ca2862566007bf80871b606e6bc53b92653a4c7b0b752660",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "33328d0effb75d956d229e5b09dc4c66b7a945af9228e68108779f5bdeca1d4b",
       "executable": false
     },
     "DEMO.md": {
@@ -6539,7 +6539,7 @@
       "executable": false
     },
     "src/core/features/ingestion/repository.ts": {
-      "sha256": "ca5ef7735b33907fedd8f690239988a32a8331e04983a38bc5d3aed0903ee62a",
+      "sha256": "59ba06295b4119bee291828b44cb29b33a8425bde9364bac59abc1a439024734",
       "executable": false
     },
     "src/core/features/ingestion/routes.ts": {
@@ -7491,7 +7491,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/workflows-editor.tsx": {
-      "sha256": "e73555956a5bf5d7efaa7b2d4476ead045bc645fe2abe2fcfd355738ee0874d3",
+      "sha256": "d577f2a6b1cf80555b08b863f91d3e49a7a6b103b30855078a0a65c67d6923be",
       "executable": false
     },
     "src/core/features/operator/ui/workflows-field-policies.tsx": {
@@ -7515,7 +7515,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/workflows-types.tsx": {
-      "sha256": "aa6896d5b6186fd4e89d18a05cff78b64fd661a8efb9ba1f65bc9fc6d0ec73a3",
+      "sha256": "c8b497393bda7c624eae3b7c03cce478a06c989845934d248c53b77ff3b8b657",
       "executable": false
     },
     "src/core/features/operator/ui/workflows-version-undo.tsx": {
@@ -8771,7 +8771,7 @@
       "executable": false
     },
     "src/core/features/workflows/events.ts": {
-      "sha256": "ff4e0bb8d3f75814b1047065c10eb1cb0985bff21d286f6b2812521a91ef484c",
+      "sha256": "1f55de1f4092da147b85f77441a7719eda3f5680b3c71c81f0bb8811505f269b",
       "executable": false
     },
     "src/core/features/workflows/owner-notices.ts": {
@@ -8815,7 +8815,7 @@
       "executable": false
     },
     "src/core/features/workflows/repository.ts": {
-      "sha256": "2d5c8155ff98f5ce9e5945dd25ad7600162cdb94f775d9d84e218b620553b999",
+      "sha256": "d3b933e4bfa3d163abd16db3be3058560034eb388dcafd86c62c11dd9923fe75",
       "executable": false
     },
     "src/core/features/workflows/routes.ts": {
@@ -8823,7 +8823,7 @@
       "executable": false
     },
     "src/core/features/workflows/run-presentation.ts": {
-      "sha256": "d7a7d3bcc0f9015bf3ada73eeca6da49177ea76a1b7236802f67822d7c11991e",
+      "sha256": "2d9d18e5b0d095cfc44a4a698ed60073ec312a3e45cc3c7fdda5c8dc906930b3",
       "executable": false
     },
     "src/core/features/workspace/index.ts": {
@@ -10531,7 +10531,7 @@
       "executable": false
     },
     "tests/core/capture-review.test.ts": {
-      "sha256": "5ed1983cfb16cd9ec84f7a3d00c0a84946ece20fc03d121ea717b48030d15d79",
+      "sha256": "4126714e6c4996c50ec9b2ac1015c3d14f13e983f467e67d6461bbbb06153601",
       "executable": false
     },
     "tests/core/capture-upgrade.test.ts": {
@@ -11968,6 +11968,10 @@
     },
     "tests/support/workflow-archive-proof.ts": {
       "sha256": "fd859e8fcd2371384151ab5215c038adbe5d94f20f7b6351662de5a9bc714187",
+      "executable": false
+    },
+    "tests/support/workflow-captured-meeting-journey.ts": {
+      "sha256": "425814c03194f55afa39441896fcba5f8c8b1c8f7e4df00999435f84d03b50cf",
       "executable": false
     },
     "tests/support/workflow-copy-erasure-journey.ts": {

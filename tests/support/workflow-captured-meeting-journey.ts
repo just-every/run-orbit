@@ -12,10 +12,10 @@ export async function workflowCapturedMeetingJourney(){
   `DTSTAMP:${calendarTime(startedAt)}`,`DTSTART:${calendarTime(startedAt+60000)}`,`DTEND:${calendarTime(startedAt+120000)}`,
   'SUMMARY:Acme rollout review','ATTENDEE:mailto:ana@acme.example','END:VEVENT','END:VCALENDAR','',
  ].join('\r\n')};
- const json=async(path:string,body?:unknown)=>{
+ const json=async(path:string,body?:unknown,status=200)=>{
   const response=await f.request(path,body===undefined?{}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
   const result=await response.json() as any;
-  assert.equal(response.status,200,`${path}: ${JSON.stringify(result)}`);
+  assert.equal(response.status,status,`${path}: ${JSON.stringify(result)}`);
   return result;
  };
  const upload=async()=>{
@@ -37,6 +37,8 @@ export async function workflowCapturedMeetingJourney(){
   await f.db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(f.operator).run();
   const qualified=(await detail()).record.stage_id,held=createId();
   await f.deps.workspace.ensurePipelineStage({id:held,name:'Meeting held',position:20});
+  const otherCompany=await json('/api/v1/records/company',{name:'Other Company',primary_domain:'other.example'},201);
+  const otherDeal=await json('/api/v1/records/opportunity',{title:'Other qualified deal',stage_id:qualified,company_id:otherCompany.id,contact_ids:[],value_cents:0},201);
   const name='Advance after a captured meeting';
   mock.timers.enable({apis:['Date'],now:startedAt});
   const {workflow}=await json('/api/workflows',{name,definition:{
@@ -66,10 +68,18 @@ export async function workflowCapturedMeetingJourney(){
   const moved=await detail();
   assert.equal(moved.record.stage_id,held);
   assert.deepEqual(moved.movementHistory.map((entry:any)=>[entry.previousStageName,entry.currentStageName]),[['Qualified','Meeting held']]);
+  const unrelated=await json(`/api/v1/records/opportunity/${otherDeal.id}`);
+  assert.equal(unrelated.record.stage_id,qualified);
+  assert.deepEqual(unrelated.movementHistory,[]);
   const {runs,approvals}=await json('/api/workflows');
   assert.equal(runs.length,1);
   assert.equal(runs[0].status,'completed');
   assert.deepEqual(approvals,[]);
+  const run=await json(`/api/workflows/runs/${runs[0].id}`);
+  assert.deepEqual(run.presentation.trigger,{
+   label:'Captured meeting completed',text:'Acme rollout review',at:new Date(startedAt+120000).toISOString(),
+   href:`/app/opportunities/${f.opportunity}#entry-${signalId}`,
+  });
   const {history}=await json(`/api/workflows/records/opportunity/${f.opportunity}/history`);
   assert.deepEqual(history.map((entry:any)=>[entry.source,entry.workflowName,entry.version,entry.eventId,entry.field,entry.before,entry.after]),[
    ['workflow',name,1,`${signalId}:${f.opportunity}`,'stage_id',qualified,held],

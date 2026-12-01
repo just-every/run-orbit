@@ -1,14 +1,14 @@
 import {createId} from '../../shared/ids';
 
 // Require stored calendar evidence and the current deal link, independent of the incoming payload.
-export const capturedMeetingLink=`EXISTS(SELECT 1 FROM signals s JOIN capture_items i ON i.signal_id=s.id AND i.kind='event'
+export const capturedMeetingLink=`EXISTS(SELECT 1 FROM signals s JOIN capture_items i ON i.signal_id=s.id AND i.source_id=s.source_id AND i.kind='event'
  JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity'
  WHERE s.id=t.id AND s.type='meeting.completed' AND l.record_id=?)`;
 
 export function capturedMeetingEvent(db:D1Database,signalId:string,opportunityId:string){
  return db.prepare(`INSERT OR IGNORE INTO workflow_events(id,kind,record_type,record_id,occurred_at,evidence)
  SELECT t.id||':'||?,'activity_logged','opportunity',?,t.occurred_at,'Captured meeting completed'
- FROM timeline_entries t WHERE t.id=? AND ${capturedMeetingLink}
+ FROM timeline_entries t WHERE t.id=? AND t.kind='signal.recorded' AND ${capturedMeetingLink}
  AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('workflow_suppressed','archive_import','restore','archive_applying'))`)
  .bind(opportunityId,opportunityId,signalId,opportunityId);
 }

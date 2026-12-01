@@ -15,10 +15,12 @@ export function matches(row:Record<string,any>,d:Definition,at:string){if(d.trig
 export const workflowAudit=(db:D1Database,actor:string,action:string,id:string,details:unknown,at:string)=>audit(db,actor,'workflow.'+action,'workflow',id,details,at);
 export async function sourceAvailable(db:D1Database,event:Event,actor:string,definition?:Definition){
  if(event.kind!=='activity_logged')return true;
- const entry=await db.prepare("SELECT kind FROM timeline_entries t WHERE t.id=? AND NOT EXISTS(SELECT 1 FROM entry_privacy p WHERE p.source='entry' AND p.entry_id=t.id AND p.author_id<>?)").bind(event.id.split(':')[0],actor).first<{kind:string}>();
+ const entry=await db.prepare(`SELECT kind FROM timeline_entries t WHERE t.id=?
+ AND NOT EXISTS(SELECT 1 FROM entry_privacy p WHERE p.source='entry' AND p.entry_id=t.id AND p.author_id<>?)
+ AND (t.kind<>'signal.recorded' OR (?='opportunity' AND ${capturedMeetingLink}))`).bind(event.id.split(':')[0],actor,event.record_type,event.record_id).first<{kind:string}>();
  if(!entry)return false;
  const kind=definition?.trigger.activityKind;
- if(entry.kind==='signal.recorded')return event.record_type==='opportunity'&&(!kind||kind==='meeting')&&Boolean(await db.prepare(`SELECT 1 FROM timeline_entries t WHERE t.id=? AND ${capturedMeetingLink}`).bind(event.id.split(':')[0],event.record_id).first());
+ if(entry.kind==='signal.recorded')return !kind||kind==='meeting';
  return !kind||entry.kind===`manual.${kind}`||entry.kind===(kind==='note'?'note.created':`${kind}.logged`);
 }
 export function rateFence(db:D1Database,id:string,at:string,limit:number){return guard(db,{sql:'(SELECT count(*) FROM workflow_record_writes WHERE workflow_id=? AND occurred_at>=?)<?',args:[id,new Date(Date.parse(at)-3600000).toISOString(),limit]});}
