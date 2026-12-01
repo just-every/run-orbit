@@ -5199,7 +5199,7 @@
       "executable": false
     },
     "src/core/app/app.ts": {
-      "sha256": "f3e036e9cb5a13de52063c13654d5b2ba2847c2195552ac3678a48615f6cd0ed",
+      "sha256": "e43f2dea112df360ef879f9f38c1047c2785f05dcba11d9c4ac78cdd4acbea3e",
       "executable": false
     },
     "src/core/app/demo.css": {
@@ -8123,7 +8123,7 @@
       "executable": false
     },
     "src/core/features/records/archive-generations.ts": {
-      "sha256": "4fb516d92b1e1e119b47394fe74696093bc02a33e19e621ba5868b9ebc639c81",
+      "sha256": "3a075ea21427e14f97a8598813de68a5b1e28b09f5ef522c9db43a6610703fc2",
       "executable": false
     },
     "src/core/features/records/archive-import-context.ts": {
@@ -8211,7 +8211,7 @@
       "executable": false
     },
     "src/core/features/records/data.ts": {
-      "sha256": "616d8530574b3cb1c8030a41d3a840a931dddd510a322891dd1513ef4cd9a02b",
+      "sha256": "30c41fda4180d33c466545065b201c8c7649d59b4a4349512c18e32f035c8935",
       "executable": false
     },
     "src/core/features/records/entry-privacy.ts": {
@@ -8451,7 +8451,7 @@
       "executable": false
     },
     "src/core/features/settings/erasure.ts": {
-      "sha256": "c34da018d45ef18ef6fc958393a68afb35742232f155b6939dc05649c26ef17d",
+      "sha256": "194af932ea269094d2e821bca23d117b979680364779932a3565218b044f4f9d",
       "executable": false
     },
     "src/core/features/settings/owner-email.ts": {
@@ -8947,7 +8947,7 @@
       "executable": false
     },
     "src/core/shared/archive-lineage.ts": {
-      "sha256": "f04f737e6de364a39b5ac5a53bda947b569e433664948570d8b0318ea9c2c7f3",
+      "sha256": "89432ba61b9b0a021bc496020b23e93351583d94de2ead2dbbe61df0192d124b",
       "executable": false
     },
     "src/core/shared/archive-lines.ts": {
@@ -8967,7 +8967,7 @@
       "executable": false
     },
     "src/core/shared/archive-transfer-profile.ts": {
-      "sha256": "fe13bd89fa8df2267ca9dcd60c4231bd8869852ef451dbffe6381585ba7b8549",
+      "sha256": "8d0738fc42a2daccb7fd1d8837d0c83b5e237e9a81c0454c1967d403cfe61063",
       "executable": false
     },
     "src/core/shared/csv.ts": {
