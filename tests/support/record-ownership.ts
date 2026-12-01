@@ -68,4 +68,24 @@ export async function exerciseRecordOwnership(request:(path:string,method?:strin
  batch=await review([contacts[2]],inactive.id);result=await apply(batch.id);assert.ok(result.items[0].failure);assert.equal((await detail(contacts[2])).ownership.ownerId,null);
  const invalid=await review([contacts[2]],'00000000000000000000000000');
  const refused=await apply(invalid.id);assert.ok(refused.items[0].failure);assert.equal((await detail(contacts[2])).ownership.ownerId,null);
+
+ const ruleCompany=(await call('records/company','POST',{name:'Rule review company'},201)).id;
+ const member=(await call('records/contact','POST',{name:'Rule review contact',company_id:ruleCompany},201)).id;
+ const rule=`records/ownership/company-rule/${ruleCompany}`;
+ const companyReview=await call('records/ownership/review','POST',{kind:'company',ids:[ruleCompany],ownerId:other});
+ await apply(companyReview.id);
+ const stale=await call(`${rule}/preview`,'POST',{mode:'fill'});
+ assert.equal(stale.count,1);
+ const direct=await review([member],actor);
+ await apply(direct.id);
+ await call(rule,'PUT',{mode:'fill',review:stale.review},409);
+ assert.equal((await call(rule)).mode,'off');
+ const sync=await call(`${rule}/preview`,'POST',{mode:'sync'});
+ await call(rule,'PUT',{mode:'off',review:sync.review},409);
+ assert.equal((await detail(member)).ownership.ownerId,actor);
+ await call(rule,'PUT',{mode:'sync',review:sync.review});
+ const attempted=await review([member],actor);
+ const blocked=await apply(attempted.id);
+ assert.match(blocked.items[0].failure,/follows the primary company/);
+ assert.equal((await detail(member)).ownership.ownerId,other);
 }

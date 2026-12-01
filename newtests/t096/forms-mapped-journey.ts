@@ -129,6 +129,16 @@ export async function formsMappedJourney(){
   await call(`/api/v1/workbench/opportunities/${ordinary.id}/events`,'POST',{type:'meeting.booked',subject:'Ordinary customer meeting',occurredAt:new Date().toISOString(),eventId:crypto.randomUUID()},201);
   const ordinaryInbox=await inboxFor(0),ordinaryNotices=ordinaryInbox.notifications.filter((notice:any)=>!ordinaryBefore.notifications.some((previous:any)=>previous.id===notice.id));assert.equal(ordinaryInbox.unread,ordinaryBefore.unread+1);assert.equal(ordinaryNotices.length,1);assert.equal(ordinaryNotices[0].kind,'opportunity.now');assert.equal(ordinaryNotices[0].opportunityId,ordinary.id);
   for(const notice of ordinaryBefore.notifications)assert.deepEqual(ordinaryInbox.notifications.find((item:any)=>item.id===notice.id),notice);
+  const scope=`/api/v1/records/ownership/company-rule/${company.id}`;
+  const companyOwner=await call('/api/v1/records/ownership/review','POST',{kind:'company',ids:[company.id],ownerId:reps[0].id});
+  await call(`/api/v1/records/ownership/${companyOwner.id}/apply`,'POST',{});
+  const rule=await call(`${scope}/preview`,'POST',{mode:'fill'});
+  await call(scope,'PUT',{mode:'fill',review:rule.review});
+  const inherited=await submit({...values,name:'Primary company enquirer',email:'synthetic-orbit-primary@northstar.form.test'});
+  const inheritedId=await f.db.prepare('SELECT contact_id FROM marketing_form_submissions WHERE id=?').bind(inherited.result.submissionId).first<string>('contact_id');
+  const inheritedDetail=await call(`/api/v1/records/contact/${inheritedId}`);
+  assert.equal(inheritedDetail.ownership.ownerId,reps[0].id);
+  assert.equal(inheritedDetail.timeline.find((entry:any)=>entry.kind==='owner.changed')?.actor_type,'rule');
   await formsMappedCustody(f,app,cookie,{formId:saved.id,contactId:contact.id,email:values.email,submitted:campaign});
  }finally{await f.close();}
 }

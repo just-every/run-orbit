@@ -1,4 +1,4 @@
-import {selectedFoldTables} from '../../shared/archive-lineage';
+import {companyContactOwnerArchiveTables,selectedFoldTables} from '../../shared/archive-lineage';
 import {archiveSchemaObjects,type SchemaObjectTable} from './archive-schema-objects';
 import {storedLegacyLineage} from './archive-lineage';
 import {archiveHash,type ArchiveTable,type ArchiveColumn} from './archive-schema';
@@ -13,7 +13,7 @@ export async function foldArchiveCatalog(db:D1Database){const catalog=await fold
 export function foldInstalledCatalog(db:D1Database){return read(db);}
 async function read(db:D1Database):Promise<ArchiveTable[]>{
  const inventory=(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all<{name:string}>()).results.map(row=>row.name);
- for(const name of [...foldDomainTables,...foldKnownNativeAdditions,...foldAuthorityTables,'archive_fold_generation','archive_storage_reservations'])if(!inventory.includes(name))throw new RecordError(400,'The complete folded source generation is not installed.');
+ for(const name of [...foldDomainTables,...foldKnownNativeAdditions,...foldAuthorityTables,'archive_fold_generation','archive_storage_reservations'])if(!inventory.includes(name)&&!(companyContactOwnerArchiveTables as readonly string[]).includes(name))throw new RecordError(400,'The complete folded source generation is not installed.');
  const generation=await db.prepare('SELECT generation FROM archive_fold_generation WHERE singleton=1').first<{generation:string}>();if(generation?.generation!=='orbit-fold-1')throw new RecordError(400,'Unknown archive source generation.');
  const names=inventory.filter(name=>!foldExcludedTables.has(name)&&!['ik_', 'crm_import_', 'delegation_', 'identity_', 'oa_','sqlite_','_cf_','rer_','record_search','timeline_search','archive_'].some(prefix=>name.startsWith(prefix)));
  const additions=new Set<string>([...foldDomainTables,...foldKnownNativeAdditions]);if(names.filter(name=>!additions.has(name)).length>100||names.length>100+foldDomainTables.length+foldKnownNativeAdditions.length)throw new RecordError(400,'The base archive catalog exceeds its unchanged 100-table allowance.');

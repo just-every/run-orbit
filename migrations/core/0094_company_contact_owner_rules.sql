@@ -49,7 +49,7 @@ BEGIN
 END;
 
 CREATE TRIGGER company_contact_owner_insert AFTER INSERT ON record_ownership
-WHEN NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))
+WHEN NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import','company_contact_owner:'||NEW.record_id))
 BEGIN
  INSERT INTO company_contact_owner_changes SELECT * FROM company_contact_owner_changes
  WHERE company_id=iif(NEW.record_type='company',NEW.record_id,(SELECT company_id FROM contacts WHERE id=NEW.record_id))
@@ -57,7 +57,7 @@ BEGIN
 END;
 
 CREATE TRIGGER company_contact_owner_update AFTER UPDATE OF owner_id ON record_ownership
-WHEN OLD.owner_id IS NOT NEW.owner_id AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))
+WHEN OLD.owner_id IS NOT NEW.owner_id AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import','company_contact_owner:'||NEW.record_id))
 BEGIN
  INSERT INTO company_contact_owner_changes SELECT * FROM company_contact_owner_changes
  WHERE company_id=iif(NEW.record_type='company',NEW.record_id,(SELECT company_id FROM contacts WHERE id=NEW.record_id))
@@ -65,14 +65,14 @@ BEGIN
 END;
 
 CREATE TRIGGER company_contact_primary_insert AFTER INSERT ON contacts
-WHEN NEW.company_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))
+WHEN NEW.company_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import','company_contact_owner:'||NEW.id))
 BEGIN
  INSERT INTO company_contact_owner_changes SELECT * FROM company_contact_owner_changes
  WHERE company_id=NEW.company_id AND contact_id=NEW.id;
 END;
 
 CREATE TRIGGER company_contact_primary_update AFTER UPDATE OF company_id ON contacts
-WHEN OLD.company_id IS NOT NEW.company_id AND NEW.company_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))
+WHEN OLD.company_id IS NOT NEW.company_id AND NEW.company_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import','company_contact_owner:'||NEW.id))
 BEGIN
  INSERT INTO company_contact_owner_changes SELECT * FROM company_contact_owner_changes
  WHERE company_id=NEW.company_id AND contact_id=NEW.id;

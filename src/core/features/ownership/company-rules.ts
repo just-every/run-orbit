@@ -4,6 +4,20 @@ import {ownershipFence,requireOwnershipOperator} from './authority';
 import {reconcileLegacyOwnership} from './legacy';
 import type {CompanyOwnerMode,CompanyOwnerRulePreview} from './company-rule-types';
 
+/** A caller that writes a contact and its reviewed assignment in one transaction
+ * reconciles the rule after both writes, so intermediate owners never win. */
+export function deferCompanyContactOwner(db:D1Database,contactId:string,primaryAssociationChanged:boolean){
+ const key=`company_contact_owner:${contactId}`;
+ return {
+  begin:db.prepare("INSERT INTO runtime_controls(name,value) VALUES(?,'deferred')").bind(key),
+  finish:[
+   db.prepare('DELETE FROM runtime_controls WHERE name=?').bind(key),
+   db.prepare(`INSERT INTO company_contact_owner_changes SELECT * FROM company_contact_owner_changes
+    WHERE company_id=(SELECT company_id FROM contacts WHERE id=?) AND contact_id=? AND (mode='sync' OR ?=1)`).bind(contactId,contactId,primaryAssociationChanged?1:0),
+  ],
+ };
+}
+
 const previewLimit=20;
 const previewSql=`WITH company AS (
  SELECT c.id,c.name,COALESCE(r.mode,'off') AS mode,owner.id AS owner_id,owner.display_name AS owner_name,? AS proposed
@@ -25,7 +39,7 @@ const previewSql=`WITH company AS (
   owner_id
  FROM company
 )`;
-const reviewSql="json_array(id,mode,proposed,owner_id,owner_name,count,json(contacts))";
+const reviewSql="json_array(id,name,mode,proposed,owner_id,owner_name,count,json(contacts))";
 type PreviewRow={name:string;mode:CompanyOwnerMode;owner_name:string|null;count:number;contacts:string;review:string};
 
 export class CompanyContactOwnerRules {
@@ -33,6 +47,7 @@ export class CompanyContactOwnerRules {
 
  async preview(companyId:string,mode:CompanyOwnerMode,actor:string):Promise<CompanyOwnerRulePreview>{
   await requireOwnershipOperator(this.db,actor);
+  await reconcileLegacyOwnership(this.db);
   return this.read(companyId,mode);
  }
 
@@ -59,7 +74,7 @@ export class CompanyContactOwnerRules {
     this.db.prepare('DELETE FROM access_write_guards WHERE id=?').bind(guard),
    ]);
   }catch(error){
-   if(/access_write_guards|CHECK constraint failed: value\s*=\s*1/.test(String(error)))throw new RecordError(409,'The company or its contacts changed. Preview the rule again.');
+   if(/access_write_guards|CHECK constraint failed: allowed\s*=\s*1/.test(String(error)))throw new RecordError(409,'The company or its contacts changed. Preview the rule again.');
    throw error;
   }
   return this.read(companyId,'off');

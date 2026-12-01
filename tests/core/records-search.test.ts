@@ -12,7 +12,7 @@ import { RecordsRepository } from '../../src/core/features/records/repository';
 import { ManualRepository } from '../../src/core/features/records/manual';
 import { createId } from '../../src/core/shared/ids';
 
-test('RECORD-016 reviewed owners and guarded bulk undo; OPP-009 TEAM-003 RECORD-015 RECORD-002 RECORD-011 RECORD-006 relationships retain history and pipelines move safely and search matches record and timeline text, intersects every opportunity filter and caps the first page', async()=>{
+test('RECORD-016 reviewed owners and guarded bulk undo; RECORD-020 company-owner rule preview and write guard; OPP-009 TEAM-003 RECORD-015 RECORD-002 RECORD-011 RECORD-006 relationships retain history and pipelines move safely and search matches record and timeline text, intersects every opportunity filter and caps the first page', async()=>{
  const fixture=await isolatedDatabase(),db=fixture.db,actor=createId(),other=createId(),stage=createId(),otherStage=createId(),now=new Date().toISOString();
  try {
   const deps=createDependencies(db);await deps.workspace.ensureWorkspace({name:'Search workspace',timezone:'America/New_York',currency:'USD',workingHours:{days:[1,2,3,4,5],start:'09:00',end:'17:00'},staleIntervalDays:14,awaitingResponseWorkingDays:5,freeMailDomains:[]});
