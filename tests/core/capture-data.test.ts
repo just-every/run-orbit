@@ -8,6 +8,7 @@ import {connectSource} from '../../src/core/features/capture/sources';
 import {currentSalesData} from '../support/current-sales-data';
 import {proveCurrentArchive} from '../support/current-sales-archive';
 import {exported,captured} from '../support/capture-data-archive';
+import {testAuth} from '../support/test-auth';
 
 test('DATA-003 current sales capabilities round-trip without authority and erase across public reads', async context => {
   context.mock.timers.enable({apis:['Date'],now:nextWeeklyOccurrence('2030-01-07T10:00:00Z')});
@@ -51,7 +52,8 @@ test('DATA-003 current sales capabilities round-trip without authority and erase
       const sql=`SELECT * FROM ${table} WHERE ${column}=?`;
       assert.deepEqual(await target.db.prepare(sql).bind(draftId).first(),await f.db.prepare(sql).bind(draftId).first(),`${table} preserves the reply draft`);
     }
-    const after=await target.request(renderPath);
+    const restoredSession=await testAuth(target.db).createSession(target.actor);
+    const after=await target.request(renderPath,'GET',undefined,{Cookie:`__Host-orbit_session=${restoredSession.token}`});
     assert.equal(after.status,200,await after.clone().text());
     const restored=await after.json() as typeof review;
     assert.deepEqual(restored.reply,review.reply);

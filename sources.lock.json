@@ -10511,7 +10511,7 @@
       "executable": false
     },
     "tests/core/capture-data.test.ts": {
-      "sha256": "a9725b3079c36c52215eda86ba0a0278f5200c86a510160d031ef00428f1a7ae",
+      "sha256": "def6b1ed0c0d9e14b743690083934ef84a90ca3df0b720b8239c2849d41153a4",
       "executable": false
     },
     "tests/core/capture-erasure.test.ts": {
