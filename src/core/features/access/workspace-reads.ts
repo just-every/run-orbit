@@ -30,4 +30,4 @@ export function collaboratorWorkspaceReads(db:D1Database,actor:ActorContext,oper
 async function dealOwners(db:D1Database,ids:string[]){
  return (await db.prepare(`SELECT id,display_name,status FROM operators WHERE status='active' AND id IN(SELECT value FROM json_each(?)) AND NOT EXISTS(SELECT 1 FROM access_collaborators x WHERE x.operator_id=operators.id) AND ${operatorListingPredicate('operators')} ORDER BY created_at,id`).bind(JSON.stringify(ids)).all<{id:string;display_name:string;status:string}>()).results;
 }
-export const workspaceReadPath=(path:string)=>/^\/api\/v1\/(?:opportunities\/(?:now|[0-9A-HJKMNP-TV-Z]{26})|workspace\/presentation|settings|today\/?)$/.test(path);
+export const workspaceReadPath=(path:string)=>/^\/api\/v1\/(?:opportunities\/(?:now|[0-9A-HJKMNP-TV-Z]{26}(?:\/signals\/[A-Za-z0-9_-]{1,100})?)|workspace\/presentation|settings|today\/?)$/.test(path);

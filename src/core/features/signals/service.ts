@@ -24,4 +24,8 @@ export class SignalsService {
   async listOpportunitySignals(opportunityId: string) {
     return this.repository.listOpportunitySignals(opportunityId);
   }
+
+  async findOpportunitySignal(opportunityId: string, signalId: string) {
+    return this.repository.findOpportunitySignal(opportunityId, signalId);
+  }
 }

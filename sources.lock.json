@@ -5367,7 +5367,7 @@
       "executable": false
     },
     "src/core/features/access/workspace-reads.ts": {
-      "sha256": "0b3b00405292b78de98c42b015ae590c808336c86d037290deb07c651c2d2c0c",
+      "sha256": "efd692f287649653a9fce44a377a0ac416a485bb88644d1540a33d55f7581a22",
       "executable": false
     },
     "src/core/features/agent-door/assistance.ts": {
@@ -7031,7 +7031,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/operator-api.ts": {
-      "sha256": "eadfbd065c2ae1d159ed37c4a6ef11f5c91f297600316ede2645847415b71fe7",
+      "sha256": "d6f1392dd640f31a40d6af77cca1b25b83dfdaa84e159539bc52695f3f19b061",
       "executable": false
     },
     "src/core/features/operator/ui/operator-controls.css": {
@@ -7203,7 +7203,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/next-action.tsx": {
-      "sha256": "81923f3feb0bd5cd68cc7fe9a36eb46735ae8a61a6435c81397a56210aaa301d",
+      "sha256": "49ba1f433c0027d3e6da8bf4d0a00e278854e68175be7b1a1dce0488ab5de8f2",
       "executable": false
     },
     "src/core/features/operator/ui/record/obligation-panel.tsx": {
@@ -7251,7 +7251,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/record.css": {
-      "sha256": "19485d67134dd4ff4699ecd68d2cdc35cfb3613898575147de1751f63e400e93",
+      "sha256": "cb36cd4739106b21b1f3f826a8a00c0ccb73bfec2030de14e0120e1126bde4b6",
       "executable": false
     },
     "src/core/features/operator/ui/record/recorded-details.tsx": {
@@ -7555,11 +7555,11 @@
       "executable": false
     },
     "src/core/features/opportunities/routes.ts": {
-      "sha256": "481349f20dba3649b94b2f9735822c7e63bb87c1824c70a677162111021cfbce",
+      "sha256": "b80de2a45bef6e24509908cb3ed7ebab4621849199924db9584f238e60a63f02",
       "executable": false
     },
     "src/core/features/opportunities/service.ts": {
-      "sha256": "8da92b87d1356e03ca7532ae137169431b9a0e4c022ed31f24288abab46d4226",
+      "sha256": "692f5efdb8872471e37ddf357b8aa23c68ac95124b1282cf704c608dfe269b87",
       "executable": false
     },
     "src/core/features/outreach/approval-repository.ts": {
@@ -8491,11 +8491,11 @@
       "executable": false
     },
     "src/core/features/signals/repository.ts": {
-      "sha256": "61a0b9d47fc9a674ffa89f36c9d8df0570a1c4b6054d11f6f324301015a6b4c7",
+      "sha256": "dd0e20d8918ef14729373ea92553392ff8dea819ec8f484638cf2de6f58996b2",
       "executable": false
     },
     "src/core/features/signals/service.ts": {
-      "sha256": "a1a89a15ece32a2635fe2fc140d1abb041ba04e2670392c76165fd3007211030",
+      "sha256": "15f2eb1b0d95b3807a86270b018584ac77c6aecde02c37379b172ba6bc144df5",
       "executable": false
     },
     "src/core/features/signals/test-events.ts": {
@@ -10807,7 +10807,7 @@
       "executable": false
     },
     "tests/e2e/operator.spec.mjs": {
-      "sha256": "f1f2ad94eac9d8bf7aa1c25c618e5dcbf8ab3ea540d6140e271a9e707f49e158",
+      "sha256": "76ef799f0b159929867b0f66368b58f0622e0c011fa02933b1a75f4707cfb90a",
       "executable": false
     },
     "tests/e2e/opportunity-defaults.mjs": {
@@ -11191,7 +11191,7 @@
       "executable": false
     },
     "tests/fixtures/orbit-sample.v1.json": {
-      "sha256": "f12534cc3ff450793ae505e7c40122358c037457ea35374fa505c2d6de9baab9",
+      "sha256": "734dc8d458846d360b4a2b2686a5b43103751028a3e4c0311a00014ca1be364c",
       "executable": false
     },
     "tests/fixtures/prior-auth/answers.json": {

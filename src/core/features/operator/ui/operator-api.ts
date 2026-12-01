@@ -16,6 +16,17 @@ const nowOpportunitySchema = z.object({
   lastContributingSignalAt: z.string().nullable()
 });
 
+const opportunitySignalSchema = z.object({
+  id: z.string(),
+  type: z.string(),
+  subject: z.string().nullable(),
+  occurredAt: z.string(),
+  receivedAt: z.string(),
+  confidence: z.string(),
+  linkingBasis: z.string(),
+  source: z.string()
+});
+
 const opportunityDetailSchema = nowOpportunitySchema.extend({
   nextActionSignalId: z.string().nullable(),
   companyId: z.string().nullable(),
@@ -29,16 +40,7 @@ const opportunityDetailSchema = nowOpportunitySchema.extend({
     contactability: z.string(),
     isPrimary: z.boolean()
   })),
-  signals: z.array(z.object({
-    id: z.string(),
-    type: z.string(),
-    subject: z.string().nullable(),
-    occurredAt: z.string(),
-    receivedAt: z.string(),
-    confidence: z.string(),
-    linkingBasis: z.string(),
-    source: z.string()
-  })),
+  signals: z.array(opportunitySignalSchema),
   evaluation: z.object({
     id: z.string(),
     score: z.number(),
@@ -139,6 +141,10 @@ export const operatorApi = {
     return requestJson(`/api/v1/opportunities/now${suffix}`, z.object({ facets: nowFacetsSchema, opportunities: z.array(nowOpportunitySchema) }));
   },
   readOpportunity: (id: string) => requestJson(`/api/v1/opportunities/${id}`, z.object({ opportunity: opportunityDetailSchema })),
+  readOpportunitySignal: (opportunityId: string, signalId: string) => requestJson(
+    `/api/v1/opportunities/${opportunityId}/signals/${encodeURIComponent(signalId)}`,
+    z.object({ signal: opportunitySignalSchema })
+  ),
   listOpportunityDrafts: (opportunityId: string) => requestJson(
     `/api/v1/drafts?opportunityId=${encodeURIComponent(opportunityId)}`,
     z.object({ drafts: z.array(draftSchema) })

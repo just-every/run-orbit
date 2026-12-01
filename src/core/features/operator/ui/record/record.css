@@ -58,6 +58,11 @@
 .r-why-list b { color: var(--ob-tangerine-deep); text-align: right; font-variant-numeric: tabular-nums; }
 .r-why-what { display: grid; gap: 2px; min-width: 0; }
 .r-why-meta { color: var(--ob-muted); font-size: 14px; }
+.r-why-evidence-toggle { justify-self: start; text-align: left; overflow-wrap: anywhere; }
+.r-why-evidence { grid-column: 1 / -1; padding: 0 12px 12px; border: 1px solid var(--ob-line); border-radius: 12px; }
+.r-why-evidence dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 0; }
+.r-why-evidence dt { color: var(--ob-muted); }
+.r-why-evidence dd { margin: 0; }
 .r-why-list .r-none { color: var(--ob-muted); font-size: 14px; font-weight: 550; text-align: right; }
 .r-fold h3 { margin: 10px 0 2px; font-size: 15px; font-weight: 700; }
 .r-recorded { display: grid; gap: 4px; margin: 2px 0 12px 18px; padding: 0; list-style: none; color: var(--ob-body); font-size: 14.5px; overflow-wrap: anywhere; }

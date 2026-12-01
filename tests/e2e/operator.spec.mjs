@@ -2,6 +2,7 @@ import {taskActivityJourney} from './task-activity.mjs';
 import {readableMergeReview} from './readable-merge.mjs';
 import { expect, test } from "@playwright/test";
 import { createHmac, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { contract } from "../contract.mjs";
 import { authenticateOperator } from "./operator-session.mjs";
@@ -128,7 +129,7 @@ test.describe("authenticated operator UI", () => {
     expect(failures).toEqual([]);
   });
 
-  contract("OPP-004", "the mobile detail renders current score evidence and recommendation reason", async ({ page }, info) => {
+  contract("OPP-004", "each score contribution opens its saved signal on mobile and desktop", async ({ page, playwright }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const failures = watchFailures(page);
     await openOpportunity(page);
@@ -137,33 +138,63 @@ test.describe("authenticated operator UI", () => {
     await evidence.locator("summary").click();
     await expect(evidence).toContainText("Used for this recommendation");
     await expect(page.getByTestId("next-action")).toContainText("Write follow-up");
-    const id=new URL(page.url()).pathname.split('/').at(-1);
-    const {opportunity}=await(await page.request.get(`/api/v1/opportunities/${id}`)).json();
-    for(const item of opportunity.evaluation.contributions){
-      const signal=opportunity.signals.find(signal=>signal.id===item.signalId);
-      expect(signal?.subject).toBeTruthy();
-      const signalType=item.signalType.split(/[_.-]/).map(word=>word[0].toUpperCase()+word.slice(1)).join(' ');
-      const row=evidence.getByRole('listitem').filter({has:page.getByText(signal.subject,{exact:true})});
-      await expect(row).toHaveCount(1);
-      await expect(row.getByText(signalType,{exact:true})).toBeVisible();
-      await expect(row.locator('b')).toHaveText(`${item.contribution>0?'+':''}${item.contribution}`);
-      await expect(row.locator('b')).toBeVisible();
-      await expect(row).toContainText(item.source);
+    const sample = JSON.parse(readFileSync(new URL("../fixtures/orbit-sample.v1.json", import.meta.url), "utf8"));
+    const [deal, otherDeal] = sample.opportunities;
+    const { opportunity } = await (await page.request.get(`/api/v1/opportunities/${deal.id}`)).json();
+    const contributions = opportunity.evaluation.contributions;
+    expect(contributions.map(item => item.signalId).sort()).toEqual(sample.signals.map(signal => signal.id).sort());
+    expect(otherDeal.companyId).toBe(deal.companyId);
+    const sharedSubject = sample.signals[0].subject;
+    await expect(page.locator(".r-next-line")).toHaveText(opportunity.recommendation.explanation ?? sharedSubject);
+    await expect(evidence.getByRole("button", { name: sharedSubject, exact: true })).toHaveCount(2);
+
+    const panel = evidence.getByRole("region", { name: "Saved signal evidence" });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      for (const item of contributions) {
+        const signal = sample.signals.find(signal => signal.id === item.signalId);
+        const source = sample.signalSources.find(source => source.id === signal.sourceId).name;
+        const kind = signal.type.split(/[_.-]/).map(word => word[0].toUpperCase() + word.slice(1)).join(" ");
+        const row = evidence.getByRole("listitem").filter({ has: page.getByText(kind, { exact: true }) });
+        const toggle = row.getByRole("button", { name: sharedSubject, exact: true });
+        await expect(row).toContainText(source);
+        await expect(row.locator("b")).toHaveText(`${item.contribution > 0 ? "+" : ""}${item.contribution}`);
+        const path = `/api/v1/opportunities/${deal.id}/signals/${signal.id}`;
+        const response = page.waitForResponse(response => new URL(response.url()).pathname === path);
+        await toggle.click();
+        const saved = await response;
+        expect(saved.ok()).toBe(true);
+        expect((await saved.json()).signal).toMatchObject({
+          id: signal.id, subject: sharedSubject, source, occurredAt: signal.occurredAt,
+          confidence: signal.confidence, linkingBasis: signal.linkingBasis,
+        });
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        await expect(panel).toHaveCount(1);
+        await expect(row.getByRole("region", { name: "Saved signal evidence" })).toBeVisible();
+        await expect(panel.getByText(signal.id, { exact: true })).toBeVisible();
+        await expect(panel.getByText(source, { exact: true })).toBeVisible();
+        await expect(panel.getByText(signal.confidence, { exact: false })).toBeVisible();
+        const occurred = panel.locator("time");
+        await expect(occurred).toHaveAttribute("datetime", signal.occurredAt);
+        await expect(occurred).toHaveText(await row.locator(":scope > time").innerText());
+        await expect(panel.getByText("Exact Email", { exact: true })).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+      }
+      await page.screenshot({ path: info.outputPath(`evidence-${width}.png`), fullPage: true });
+      await evidence.getByRole("button", { expanded: true }).click();
+      await expect(panel).toHaveCount(0);
     }
-    await expectNoHorizontalOverflow(page);
-    await page.screenshot({path:info.outputPath('evidence-390.png'),fullPage:true});
-    await page.setViewportSize({width:1440,height:900});
-    await expectNoHorizontalOverflow(page);
-    await page.screenshot({path:info.outputPath('evidence-1440.png'),fullPage:true});
-    // Each contribution resolves by signal ID to its source evidence in the deal's recorded details: subject, kind, source and how it was linked.
-    const recorded=page.getByTestId("recorded-details");
-    await recorded.locator("summary").click();
-    for(const item of opportunity.evaluation.contributions){
-      const signal=opportunity.signals.find(signal=>signal.id===item.signalId);
-      expect(signal.linkingBasis).toBeTruthy();
-      const evidenceRow=recorded.getByRole('listitem').filter({hasText:signal.subject}).filter({hasText:'linked by'});
-      await expect(evidenceRow).toHaveCount(1);
-      await expect(evidenceRow).toContainText(item.source);
+
+    const signalId = sample.signals[0].id;
+    const foreign = await page.request.get(`/api/v1/opportunities/${otherDeal.id}/signals/${signalId}`);
+    expect(foreign.status()).toBe(404);
+    expect(await foreign.json()).toEqual({ error: "That signal is unavailable for this deal." });
+    const anonymous = await playwright.request.newContext({ baseURL: new URL(page.url()).origin });
+    try {
+      const refused = await anonymous.get(`/api/v1/opportunities/${deal.id}/signals/${signalId}`);
+      expect(refused.status()).toBe(401);
+    } finally {
+      await anonymous.dispose();
     }
     expect(failures).toEqual([]);
   });

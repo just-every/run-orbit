@@ -33,6 +33,10 @@ export class OpportunitiesService {
     return { facets, opportunities };
   }
 
+  async findSignalEvidence(opportunityId: string, signalId: string) {
+    return this.signals.findOpportunitySignal(opportunityId, signalId);
+  }
+
   async findDetail(id: string): Promise<OpportunityDetail | null> {
     const opportunity = await this.repository.findOpportunity(id);
     if (!opportunity) return null;

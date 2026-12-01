@@ -2,7 +2,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import {customerSignalSql} from './test-events';
 import { drizzle } from "drizzle-orm/d1";
 
-import { signalLinks, signalSources, signals } from "../../platform/schema";
+import { opportunities, signalLinks, signalSources, signals } from "../../platform/schema";
 
 export class SignalsRepository {
   constructor(private readonly binding: D1Database) {}
@@ -44,6 +44,20 @@ export class SignalsRepository {
   }
 
   async listOpportunitySignals(opportunityId: string) {
+    return this.linkedSignals()
+      .where(and(eq(signalLinks.recordType, "opportunity"), eq(signalLinks.recordId, opportunityId)))
+      .orderBy(desc(signals.occurredAt), asc(signals.id));
+  }
+
+  async findOpportunitySignal(opportunityId: string, signalId: string) {
+    const [signal] = await this.linkedSignals()
+      .innerJoin(opportunities, eq(signalLinks.recordId, opportunities.id))
+      .where(and(eq(signalLinks.recordType, "opportunity"), eq(opportunities.id, opportunityId), eq(signals.id, signalId)))
+      .limit(1);
+    return signal ?? null;
+  }
+
+  private linkedSignals() {
     return drizzle(this.binding)
       .select({
         id: signals.id,
@@ -57,8 +71,6 @@ export class SignalsRepository {
       })
       .from(signalLinks)
       .innerJoin(signals, eq(signalLinks.signalId, signals.id))
-      .innerJoin(signalSources, eq(signals.sourceId, signalSources.id))
-      .where(and(eq(signalLinks.recordType, "opportunity"), eq(signalLinks.recordId, opportunityId)))
-      .orderBy(desc(signals.occurredAt), asc(signals.id));
+      .innerJoin(signalSources, eq(signals.sourceId, signalSources.id));
   }
 }
