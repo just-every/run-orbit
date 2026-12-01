@@ -35,6 +35,12 @@ test('TEAM-001 signed-in peers use native and shared record actions while collab
 test('selected original nested-private and assembled-read assertions run against an accepted collaborator and native positive',async()=>{const f=await fixture();try{
  const native=await nativeRecord(f,'company',{name:'Public name',custom_fields:{margin:'nestedsecret',ordinary:'retained source'}}),record={result:native};await f.db.prepare("UPDATE schema_types SET fields_json=? WHERE name='company'").bind(JSON.stringify({'custom_fields_json.margin':{sensitivity:'private'}})).run();const viewer=await collaborator(f,'seller');f.operator=viewer.operator;const current=await f.context();
  assert.equal((await f.graph.getRecord(current,record.result.ref,[])).fields.custom_fields_json,undefined);assert.equal((await f.graph.searchRecords(current,{types:['company'],query:'nestedsecret',fields:[],filters:{},limit:5})).items.length,0);const scoped=legacyDatabase(f.db,current);assert.equal((await scoped.prepare('SELECT custom_fields_json FROM companies WHERE id=?').bind(record.result.ref.id).first<any>())?.custom_fields_json,null);await assert.rejects(scoped.prepare('UPDATE companies SET custom_fields_json=? WHERE id=?').bind('{}',record.result.ref.id).run());
+ const app=(await import('../../tests/support/app')).createApp({database:f.db,assets:{fetch:async()=>new Response('asset')}});
+ for(const [cookie,expected] of [[f.cookie,[native.ref.id]],[viewer.cookie,[]]] as const){
+  const response=await app.request('https://orbit.test/api/v1/records/company?q=nestedsecret',{headers:{cookie}});
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json() as {records:{id:string}[]}).records.map(row=>row.id),expected);
+ }
  assert.equal((await f.graph.getRecord(await f.nativeContext(),native.ref,['custom_fields_json'])).fields.custom_fields_json,'{"margin":"nestedsecret","ordinary":"retained source"}');
  let intercepted=false;const db=new Proxy(f.db,{get(target,key){if(key==='batch')return async(statements:D1PreparedStatement[])=>{if(!intercepted){intercepted=true;await target.prepare('UPDATE sessions SET revoked_at=? WHERE id=?').bind(new Date().toISOString(),f.operator.sessionId).run();}return target.batch(statements);};const member=Reflect.get(target,key);return typeof member==='function'?member.bind(target):member;}});const graph=new GraphRecords(db,new AccessService(db),domainEventStatements);await assert.rejects(graph.getRecord(current,record.result.ref,['name']));assert.equal(intercepted,true);
  }finally{await f.close();}});

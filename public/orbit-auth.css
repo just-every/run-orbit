@@ -3,8 +3,8 @@
 
 /* The native Base auth documents share Orbit's selected sign-in card. */
 html.rer-themed {
-  --rer-accent: var(--rer-brand-accent, #16171d);
-  --rer-accent-text: var(--rer-brand-accent-text, #fffdf9);
+  --rer-accent: var(--rer-brand-accent);
+  --rer-accent-text: var(--rer-brand-accent-text);
   --rer-link: #16171d;
 }
 html.rer-themed body { padding: 40px 24px; }

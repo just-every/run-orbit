@@ -4,9 +4,38 @@ import AxeBuilder from '@axe-core/playwright';
 import {mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 export async function typedFieldsJourney(page,contact){const evidence=resolve('.orbit-viewport-evidence/typed-fields');await mkdir(evidence,{recursive:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',message=>{if(/hydration|hydrated|did not match/i.test(message.text()))errors.push(message.text());});
- await page.goto('/app/settings/pipeline');const fields=page.getByRole('region',{name:'Fields',exact:true});await expect(fields.getByRole('combobox',{name:'Field record type'})).toBeVisible();await expect(fields.getByLabel('Field name',{exact:true})).toBeVisible();await fields.getByLabel('Field name',{exact:true}).fill('Synthetic required field');await fields.getByRole('checkbox',{name:'Required',exact:true}).check();
+ await page.goto('/app/settings/pipeline');
+ const fields=page.getByRole('region',{name:'Fields',exact:true}),kind=fields.getByRole('combobox',{name:'Field record type'});
+ await kind.selectOption('company');
+ await fields.getByLabel('Field name',{exact:true}).fill('Preferred site');
+ await fields.getByLabel('Field type',{exact:true}).selectOption('picklist');
+ await fields.getByLabel('Picklist options',{exact:true}).fill('Carlton\nRichmond');
+ const preview=fields.getByRole('region',{name:'Affected field records',exact:true});
+ await fields.getByRole('button',{name:'Preview affected records',exact:true}).click();
+ await preview.getByRole('button',{name:'Apply reviewed definition',exact:true}).click();
+ const companyField=fields.getByRole('button',{name:'Change Preferred site',exact:true});
+ await expect(companyField).toBeVisible();
+
+ // A slow Contacts response must never replace the selected Companies list.
+ const contactsPath='**/api/v1/settings/custom-fields?kind=contact';
+ let release,started;
+ const held=new Promise(resolve=>{release=resolve;}),requested=new Promise(resolve=>{started=resolve;});
+ await page.route(contactsPath,async route=>{started();await held;await route.continue();},{times:1});
+ try{
+  await kind.selectOption('contact');
+  await requested;
+  await expect(companyField).toHaveCount(0);
+  await kind.selectOption('company');
+  await expect(companyField).toBeVisible();
+  const returning=page.waitForResponse(response=>response.url().endsWith('/custom-fields?kind=contact'));
+  release();await (await returning).finished();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await expect(companyField).toBeVisible();
+ }finally{release();}
+ await kind.selectOption('contact');
+ await expect(fields.getByLabel('Field name',{exact:true})).toBeVisible();await fields.getByLabel('Field name',{exact:true}).fill('Synthetic required field');await fields.getByRole('checkbox',{name:'Required',exact:true}).check();
  for(const width of [1440,390]){await page.setViewportSize({width,height:900});await proof('field-settings',width,fields,'[aria-labelledby="typed-fields"]');}
- await fields.getByRole('button',{name:'Preview affected records',exact:true}).click();const preview=fields.getByRole('region',{name:'Affected field records',exact:true});await expect(preview).toContainText('Synthetic Calendar Contact: a value is required');
+ await fields.getByRole('button',{name:'Preview affected records',exact:true}).click();await expect(preview).toContainText('Synthetic Calendar Contact: a value is required');
  for(const width of [1440,390]){await page.setViewportSize({width,height:900});await proof('affected-record-preview',width,fields,'[aria-labelledby="typed-fields"]');}
  await page.route('**/api/v1/settings/custom-fields/confirm',route=>route.abort('failed'),{times:1});await preview.getByRole('button',{name:'Apply reviewed definition',exact:true}).click();const refused=preview.getByRole('alert');await expect(refused).toBeFocused();await expect(fields.getByLabel('Field name',{exact:true})).toHaveValue('Synthetic required field');await refused.getByRole('button',{name:'Retry',exact:true}).click();await expect(fields.getByRole('status')).toBeFocused();await expect(fields.getByRole('button',{name:'Change Synthetic required field',exact:true})).toBeVisible();expect((await definitions()).find(f=>f.label==='Synthetic required field')).toMatchObject({required:1,archived:0});
  await page.goto('/app/contacts');await page.getByRole('link',{name:'New contact',exact:true}).click();
@@ -17,6 +46,13 @@ export async function typedFieldsJourney(page,contact){const evidence=resolve('.
  await page.getByRole('button',{name:'Create contact',exact:true}).click();
  await page.waitForURL(/\/app\/contacts\/[0-9A-Z]{26}$/);
  await expect(page.getByTestId('record-details').getByLabel('Synthetic required field',{exact:true})).toHaveValue('Distinctive create value');
+ await page.goto('/app/companies');
+ await page.getByRole('link',{name:'New company',exact:true}).click();
+ await page.getByLabel('Name',{exact:true}).fill('Synthetic accounts by site');
+ await page.getByLabel('Preferred site',{exact:true}).selectOption('Richmond');
+ await page.getByRole('button',{name:'Create company',exact:true}).click();
+ await page.waitForURL(/\/app\/companies\/[0-9A-Z]{26}$/);
+ await expect(page.getByTestId('record-details').getByLabel('Preferred site',{exact:true})).toHaveValue('Richmond');
  // OR4: each value saves on its own; while a required field is empty the server refuses a change, in words, under it.
  const record=async()=>(await page.request.get(`/api/v1/records/contact/${contact}`)).json();
  await page.setViewportSize({width:1440,height:900});await page.goto(`/app/contacts/${contact}`);const details=page.getByTestId('record-details'),job=details.getByLabel('Job title',{exact:true});

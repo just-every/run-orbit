@@ -24,7 +24,7 @@ export function identityConfig(bindings: PlatformBindings, sender: MailSender | 
     origin: new URL(bindings.AUTH_ORIGIN).origin, local,
     OWNER_EMAIL: bindings.OWNER_EMAIL.trim().toLowerCase(), SESSION_SECRET: bindings.SESSION_SECRET, SETUP_TOKEN: bindings.SETUP_TOKEN,
     ...(sender && bindings.MAIL_FROM ? { MAIL_FROM: bindings.MAIL_FROM } : {}),
-    branding: { productName: publicProductConfig.name, accentColor: publicProductConfig.accentColor, signInPath: '/signin', theme: '/orbit-auth.css' },
+    branding: { productName: publicProductConfig.name, accentColor: publicProductConfig.accentColor ?? '#16171d', signInPath: '/signin', theme: '/orbit-auth.css' },
     linkSeconds: 15 * 60, dependencies: true,
   };
 }

@@ -51,6 +51,14 @@ export async function typedFieldsProof(){const f=await isolatedDatabase();try{co
  for(const kind of ['contact','company','opportunity']){
   const path=base+`/history?kind=${kind}&fieldKey=synthetic_number`;
   assert.deepEqual(await restored.json(path,{},200),await t.json(path,{},200),'a fresh native session reads the same archived definition meaning after local restore');
+  const table={contact:'contacts',company:'companies',opportunity:'opportunities'}[kind];
+  const values=`SELECT id,custom_fields_json FROM ${table} ORDER BY id`;
+  assert.deepEqual((await target.db.prepare(values).all()).results,(await db.prepare(values).all()).results,'archive restore retains all custom values, including native types');
+  const search=`/api/v1/records/${kind}?q=Standard`;
+  const restoredMatches=await restored.json<{records:{id:string}[]}>(search,{},200);
+  const sourceMatches=await t.json<{records:{id:string}[]}>(search,{},200);
+  assert.ok(sourceMatches.records.length);
+  assert.deepEqual(restoredMatches.records.map(r=>r.id),sourceMatches.records.map(r=>r.id),'custom values remain searchable after local restore');
  }
  }finally{await target.dispose();}
  }finally{await f.dispose();}}

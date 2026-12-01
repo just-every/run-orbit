@@ -43,8 +43,10 @@ when trying changes against fictional data.
 4. Stop dev and use `rer export --output exports/installation.rer` to export the
    installation. The archive carries definitions in `record_custom_fields`,
    and values in the record table's `custom_fields_json`. Treat both as private
-   installation data. See [data transfer](../README.md#verify-reset-and-move-data)
-   for the matching restore.
+   installation data. Restore into an empty installation with the matching
+   `rer import` command and verify the value on the record and in search.
+   Review the [archive exclusions and reauthorization steps](../OPERATIONS.md#moving-data)
+   before using the archive to move an installation.
 
 ## Change a workflow
 

@@ -30,15 +30,17 @@ export function createCustomValues(form:HTMLFormElement,{fields,timezone}:Create
  return values;
 }
 
-export function CreateCustomFields({fields,operators}:CreateFields){
+export function CreateCustomFields({fields,operators,timezone}:CreateFields){
  return fields.map(field=>{
-  const props={name:inputName(field),required:Boolean(field.required),'aria-label':field.label};
+  const timeHint=field.value_type==='datetime'?`custom-timezone-${field.field_key}`:undefined;
+  const props={name:inputName(field),required:Boolean(field.required),'aria-label':field.label,'aria-describedby':timeHint};
   const options=field.value_type==='picklist'?(JSON.parse(field.options_json??'[]') as string[]).map(value=>({value,label:value}))
    :field.value_type==='boolean'?[{value:'true',label:'Yes'},{value:'false',label:'No'}]
    :field.value_type==='user'?operators.map(person=>({value:person.id,label:person.display_name})):null;
   const type=field.value_type==='datetime'?'datetime-local':field.value_type==='date'||field.value_type==='number'?field.value_type:'text';
   return <label key={field.field_key}>{field.label}{options
    ?<select {...props}><option value="">Not set</option>{options.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>
-   :<input {...props} type={type} step={type==='number'?'any':undefined} maxLength={type==='text'?500:undefined}/>}</label>;
+   :<input {...props} type={type} step={type==='number'?'any':undefined} maxLength={type==='text'?500:undefined}/>}
+   {timeHint?<small id={timeHint}>Workspace time ({timezone})</small>:null}</label>;
  });
 }

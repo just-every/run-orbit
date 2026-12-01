@@ -21,7 +21,7 @@ export function RecordCreatePage({kind}:{kind:'contact'|'company'}){
  const fields=useOperatorResource(`new-${kind}-fields`,loadFields);
  async function create(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
-  if(!fields.data||fields.error)return;
+  if(busy||!fields.data||fields.error)return;
   setBusy(true);setError('');setExisting(null);
   try{
    const custom_fields=createCustomValues(event.currentTarget,fields.data);
@@ -45,6 +45,7 @@ export function RecordCreatePage({kind}:{kind:'contact'|'company'}){
     <div className="record-create__company"><span className="record-create__label">Company</span>{company?<p className="record-link-picker__chip"><span>{company.name}</span><button type="button" className="operator-text-button" onClick={()=>setCompany(null)}>Change</button></p>:<RecordSearchField kind="company" label="Company" placeholder="Search companies" onChoose={setCompany}/>}</div>
    </>:<>{field('primary_domain','Website')}{taken('primary_domain')}</>}
    {fields.data?<CreateCustomFields {...fields.data}/>:null}
+   {fields.loading?<OperatorState>Loading fields…</OperatorState>:null}
    {fields.error?<OperatorState kind="error">{fields.error.message} <button type="button" onClick={fields.reload}>Retry loading fields</button></OperatorState>:null}
    {error?<OperatorState kind="error">{error}</OperatorState>:null}
    <button className="operator-button" disabled={busy||!hydrated||!fields.data||Boolean(fields.error)}>{busy?'Creating…':words[kind].create}</button>
