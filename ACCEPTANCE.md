@@ -8,10 +8,10 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 42 | 112 | 24 | 178 |
+| Core | 42 | 113 | 23 | 178 |
 | Agent surface | 0 | 18 | 8 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 42 | 130 | 32 | 204 |
+| Full target | 42 | 131 | 31 | 204 |
 
 Judged from the code and tests at commit `6f772da4e344a4ed1402048626f69401756d1718` (1 November 2026). AI-001, CAPTURE-007, FORECAST-001, PUBLIC-003, RECORD-002 and SIGNAL-009 were restored to done, and the DATA-001, INTEGRATE-005, INTEGRATE-010 and OPP-009 rows rechecked, from the code and tests at commit `c5fef74276b106cc2660384644a851ed9100d831` (2 November 2026) by ct judge ct-judge-orbit-restore-20261102-0815 against push Verify 41398288087. CAPTURE-001, DATA-003, INTEGRATE-005, INTEGRATE-010, OPP-009, OUT-004, RECORD-011, SIGNAL-001 and SIGNAL-002 were restored to done, and the DATA-001, OPP-004 and OUT-012 rows rechecked, from the code and tests at commit `9ae202f6a3ac267dd595ae6de2415647e29cc990` (2 November 2026) by ct judge ct-judge-orbit-assert-20261102-1840 against push Verify 41491239750. BRIEF-003 and BRIEF-004 were proved through native HTTP journeys and the emitted browser journey from code and tests at commit `a4ada5e8ee73af1dd57154b1e11b03cc5ed5816e` (4 November 2026); the only subsequent changes are these status records and their generated counts and source lock. ACTION-004 was proved through native draft, sign-out and email-link routes and the emitted draft editor from code and tests at commit `df220b90772d27a546f0d58d739c90b1d550179d` (5 November 2026); subsequent changes for that proof are its status record, generated counts and source lock. Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1590,7 +1590,7 @@ Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-00
 
 #### OUT-027 — Reply and reply-all threads
 
-Core · target · **missing** · From OUT-019 · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1
+Core · target · **partial** · From OUT-019 · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1
 
 **Requirement.** Reply and reply all. Every captured (CAPTURE-010) or Orbit-sent thread offers Reply and Reply all. Reply addresses the latest message's sender, or its `Reply-To`. Reply all adds that message's other To and CC participants, removes every address of the replying user's own mailbox and its aliases, and de-duplicates. Earlier BCC recipients are never pre-filled. The pre-filled lists are editable and pass the same per-recipient checks. The reply stays in the thread: its subject takes `Re:`, its `In-Reply-To` and `References` point to the answered message, and it joins the provider's own thread or conversation (OUT-013). Who counts as a reply. A genuine reply from any external recipient of the message (To, CC or BCC) threads back under OUT-004 and CAPTURE-010 onto the replier's contact, their company and the linked deal. It closes OUT-017's awaiting-response obligation and, for a deal-linked message, applies OUT-005 and OUT-007 as a customer reply. A reply from an internal colleague is logged on the thread as internal and closes nothing. A reply from an address with no record follows CAPTURE-012. Sequence email steps (SEQUENCE-001) are addressed To the enrolled contact, with CC limited to the internal colleagues the step names. Under SEQUENCE-002, a genuine reply on a step's thread from any external participant, including a CC'd contact or a colleague the buyer added, exits that enrollment. Before multi-recipient sending ships, it must satisfy OUT-015’s exact-identity genuine-reply attribution for every external recipient; automatic, foreign and ambiguous replies never complete awaiting-response or stop follow-up. Before sequence steps with CC ship, a genuine reply from any external participant of a step's thread must exit that enrollment under SEQUENCE-002.
 
@@ -1599,8 +1599,8 @@ Core · target · **missing** · From OUT-019 · Cites BASE-MAIL-001, BASE-ROLE-
 2. Record the unknown participant’s inbound basis, keep the provider thread and message-reference chain, and repeat through Microsoft 365 and the shared sender.
 3. A genuine exact-identity external participant’s reply closes the contact obligation and the linked deal’s follow-up or sequence enrollment; internal, automatic, foreign and ambiguous replies close nothing.
 
-**Evidence.** None.
-**Gap.** No implementation found. Drafts and outbound messages hold a single `recipient_email` matched to one `contact_id`, and the dispatcher in `src/core/features/outreach/service.ts` joins on it; there are no CC or BCC lists, internal or one-off recipients, reply-all pre-fill or per-recipient landing.
+**Evidence.** `src/core/features/operator/ui/record/timeline-entries.tsx`, `src/core/features/outreach/record-mail-repository.ts`, `tests/core/capture-review.test.ts`
+**Gap.** A captured customer email on a record timeline opens standard draft review for the sender or the exact Reply-To contact on the same account. Approval retains the subject and original Message-ID and References chain and enforces Do not contact. Remaining work includes Reply all, Orbit-sent thread actions, one-off recipients, provider conversation joining, and multi-recipient reply attribution across obligations and sequences.
 
 #### OUT-028 — Multi-recipient delivery and disclosure
 

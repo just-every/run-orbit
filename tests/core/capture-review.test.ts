@@ -2,11 +2,13 @@ import {workflowJourney} from '../support/workflow-journey';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { captureFixture, fixtureMailbox, eml } from '../support/capture-fixture';
+import {createApp} from '../support/app';
+import {createOutboundMail} from '../../src/core/platform/outbound-mail';
 
 interface Proposal { revision?: string; id: string; kind: string; record_id: string; field: string | null; current_value: string | null; proposed_value: string | null; details: { evidence: { sender: string; date: string; subject: string; quote: string[] } } }
 const rfc = (minutes: number) => new Date(Date.now() - minutes * 60000).toUTCString().replace('GMT', '+0000');
 
-test('CAPTURE-004 CAPTURE-005 captured evidence only proposes changes; a person accepts, edits or declines each, and a declined change never returns for the same evidence; activated workflows use separate guarded write authority', async () => {
+test('CAPTURE-004 CAPTURE-005 OUT-027 captured evidence uses reviewed changes, guarded workflows and exact timeline replies', async context => {
   const f = await captureFixture();
   try {
     const mail = fixtureMailbox(f);
@@ -102,5 +104,71 @@ test('CAPTURE-004 CAPTURE-005 captured evidence only proposes changes; a person 
     assert.equal(await f.db.prepare("SELECT count(*) n FROM contacts WHERE email='cara@acme.example'").first('n'), 0);
     assert.ok(await f.db.prepare("SELECT 1 FROM audit_entries WHERE action='capture.declined' AND entity_id=?").bind(cara.id).first());
     await workflowJourney(f);
+    await exerciseTimelineReply(f,context.mock);
   } finally { await f.dispose(); }
 });
+
+async function exerciseTimelineReply(f:Awaited<ReturnType<typeof captureFixture>>,mock:import('node:test').MockTracker){
+ const requests:{subject:string;personalizations:{to:{email:string}[]}[];headers:Record<string,string>}[]=[];
+ const fetch=globalThis.fetch;
+ const transport=mock.method(globalThis,'fetch',async (url:Parameters<typeof fetch>[0],init?:RequestInit)=>{
+  if(String(url)!=='https://api.sendgrid.com/v3/mail/send')return fetch(url,init);
+  requests.push(JSON.parse(String(init?.body)));
+  return new Response(null,{status:202,headers:{'x-message-id':'timeline-reply-receipt'}});
+ });
+ try{
+  const app=createApp({database:f.platform.db,assets:{fetch:async()=>new Response('')},outboundMail:createOutboundMail({
+   MAIL_FROM:'orbit@customer-mail.example',MAIL_REPLY_TO:'orbit@customer-mail.example',SENDGRID_UNSUBSCRIBE_GROUP_ID:'1',SENDGRID_API_KEY:'test-only'
+  })});
+  const request=(path:string,method='GET',body?:unknown,accept='application/json')=>app.request(`https://orbit.test/api/v1/${path}`,{
+   method,headers:{cookie:f.cookie,origin:'https://orbit.test','content-type':'application/json',accept},body:body===undefined?undefined:JSON.stringify(body)
+  });
+  const read=async<T>(path:string,method='GET',body?:unknown,status=200):Promise<T>=>{
+   const response=await request(path,method,body);assert.equal(response.status,status,await response.clone().text());return response.json() as Promise<T>;
+  };
+  const subject='Re: Rollout conversation',parent='<timeline-reply@acme.example>',root='<root@acme.example>';
+  const mail=eml({
+   From:'Ana Ruiz <ana@acme.example>', 'Reply-To':'Bob Stone <bob@acme.example>',To:'seller@orbit.test',Subject:subject,Date:rfc(2),
+   'Message-ID':parent,References:`${root}\r\n ${f.anaThread}`,'In-Reply-To':f.anaThread
+  },'Bob is coordinating the rest of this conversation.');
+  const files=new FormData();files.append('files',new File([mail],'reply-address.eml'));
+  const capture=await app.request('https://orbit.test/api/v1/capture/imports',{method:'POST',headers:{cookie:f.cookie,origin:'https://orbit.test'},body:files});
+  assert.equal(capture.status,200,await capture.clone().text());
+  const timeline=async(kind:string,id:string,subject:string)=>{
+   const detail=await read<{timeline:{id:string;kind:string;payload_json:string}[]}>(`records/${kind}/${id}`);
+   const entry=detail.timeline.find(entry=>entry.kind==='signal.recorded'&&JSON.parse(entry.payload_json).subject===subject);
+   assert.ok(entry,`Expected ${subject} on the ${kind} timeline`);return entry.id;
+  };
+  const entryId=await timeline('contact',f.ana,subject),path=`workbench/records/contact/${f.ana}/entries/${entryId}/reply`;
+  const other=await read<{id:string}>('records/company','POST',{name:'A different company'},201);
+  await read(`workbench/records/company/${other.id}/entries/${entryId}/reply`,'POST',{},404);
+  const {id}=await read<{id:string}>(path,'POST',{},201);
+  const {draft}=await read<{draft:{recipientEmail:string;subject:string;body:string}}>(`drafts/${id}`);
+  assert.deepEqual([draft.recipientEmail,draft.subject,draft.body],['bob@acme.example',subject,'']);
+  const references=`${root} ${f.anaThread} ${parent}`;
+  const render=await read<{recipientEmail:string;reply:{inReplyTo:string;references:string}}>(`library/drafts/${id}/render`);
+  assert.deepEqual([render.recipientEmail,render.reply],['bob@acme.example',{inReplyTo:parent,references}]);
+  const preview=await read<{localTime:string}>(`workbench/drafts/${id}/approval-preview`);
+  const approval=`workbench/drafts/${id}/approve`;
+  assert.match((await read<{error:string}>(approval,'POST',{revision:1,quietHoursConfirmation:preview.localTime},409)).error,/Write and save the reply/);
+  assert.equal(requests.length,0);
+  await read(`drafts/${id}`,'PUT',{revision:1,recipientEmail:draft.recipientEmail,subject:draft.subject,body:'Hi Bob, thanks for picking this up.'});
+  const accepted=await read<{id:string;state:string}>(approval,'POST',{revision:2,quietHoursConfirmation:preview.localTime});
+  assert.equal(accepted.state,'accepted');
+  assert.equal(requests.length,1);
+  assert.equal(requests[0]!.subject,subject);
+  assert.deepEqual(requests[0]!.personalizations[0]!.to,[{email:'bob@acme.example'}]);
+  assert.equal(requests[0]!.headers['In-Reply-To'],parent);
+  assert.equal(requests[0]!.headers.References,references);
+
+  const fromEntry=await timeline('company',f.company,'Budget');
+  const native=await request(`workbench/records/company/${f.company}/entries/${fromEntry}/reply`,'POST',undefined,'text/html');
+  assert.equal(native.status,303);const [,fromId]=/^\/app\/drafts\/([A-Z0-9]+)$/.exec(native.headers.get('location')??'')!;
+  const from=await read<{draft:{recipientEmail:string;subject:string}}>(`drafts/${fromId}`);
+  assert.deepEqual([from.draft.recipientEmail,from.draft.subject],['ana@acme.example','Re: Budget']);
+  const contact=await read<{record:{name:string;email:string;company_id:string}}>(`records/contact/${f.bob}`);
+  await read(`records/contact/${f.bob}`,'PUT',{name:contact.record.name,email:contact.record.email,company_id:contact.record.company_id,contactability:'do_not_contact'});
+  assert.match((await read<{error:string}>(path,'POST',{},409)).error,/must not be contacted/);
+  assert.equal(requests.length,1);
+ }finally{transport.mock.restore();}
+}

@@ -39,6 +39,13 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
   app.get('/',async context=>context.json({...await repository.inventory(),mailConfigured:await mailReady(context.get('operator').operatorId)}));
   app.get('/records/:kind/:id/mail-context',async c=>{const kind=z.enum(['contact','company','opportunity']).safeParse(c.req.param('kind'));if(!kind.success||!id.safeParse(c.req.param('id')).success)return c.json({error:'Invalid record.'},400);return c.json(await new RecordMailRepository(database).context(kind.data,c.req.param('id')));});
   app.post('/records/:kind/:id/drafts',async c=>{const kind=z.enum(['contact','company','opportunity']).safeParse(c.req.param('kind')),input=z.object({contactId:id,opportunityId:id.nullable().optional(),obligationId:id.optional(),...manualDraftCreateContent(998)}).strict().safeParse(await c.req.json());if(!kind.success||!id.safeParse(c.req.param('id')).success||!input.success)return c.json({error:'Choose a recipient, deal link and message.'},400);return c.json(await new RecordMailRepository(database).create(kind.data,c.req.param('id'),input.data,c.get('operator').operatorId),201);});
+  app.post('/records/:kind/:id/entries/:entryId/reply',async c=>{
+    const kind=z.enum(['contact','company','opportunity']).safeParse(c.req.param('kind'));
+    const recordId=id.safeParse(c.req.param('id')),entryId=id.safeParse(c.req.param('entryId'));
+    if(!kind.success||!recordId.success||!entryId.success)return c.json({error:'Invalid record or timeline entry.'},400);
+    const draft=await new RecordMailRepository(database).reply(kind.data,recordId.data,entryId.data,c.get('operator').operatorId);
+    return c.req.header('accept')?.includes('text/html')?c.redirect(`/app/drafts/${draft.id}`,303):c.json(draft,201);
+  });
   app.get('/records/contact/:id/mail',async c=>{if(!id.safeParse(c.req.param('id')).success)return c.json({error:'Invalid contact.'},400);return c.json({...await new RecordMailRepository(database).history(c.req.param('id')),mailProvider:mail?.provider??'sendgrid'});});
   app.post('/record-mail/:id/complete',async c=>{if(!id.safeParse(c.req.param('id')).success)return c.json({error:'Invalid message.'},400);return c.json(await new RecordMailRepository(database).complete(c.req.param('id'),c.get('operator').operatorId));});
   app.post('/opportunities',async context=>{

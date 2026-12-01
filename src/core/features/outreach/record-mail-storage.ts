@@ -27,5 +27,8 @@ export function recordMailRecipientScope(db:D1Database,draft='d',contact='c'){
  return isRecordMailDatabase(db)?` AND EXISTS(SELECT 1 FROM record_mail_context x WHERE x.draft_id=${draft}.id AND (
  (x.origin_type='contact' AND x.origin_id=${contact}.id) OR
  (x.origin_type='company' AND (${contact}.company_id=x.origin_id OR EXISTS(SELECT 1 FROM contact_company_relationships r WHERE r.contact_id=${contact}.id AND r.company_id=x.origin_id))) OR
- (x.origin_type='opportunity' AND EXISTS(SELECT 1 FROM opportunity_contacts ocx WHERE ocx.opportunity_id=x.origin_id AND ocx.contact_id=${contact}.id))))`:'';
+ (x.origin_type='opportunity' AND EXISTS(SELECT 1 FROM opportunity_contacts ocx WHERE ocx.opportunity_id=x.origin_id AND ocx.contact_id=${contact}.id))))
+ AND NOT EXISTS(SELECT 1 FROM timeline_entries t WHERE t.id=${draft}.id AND t.kind='draft.created'
+  AND json_extract(t.payload_json,'$.replyCaptureItemId') IS NOT NULL
+  AND NOT EXISTS(SELECT 1 FROM capture_items WHERE id=json_extract(t.payload_json,'$.replyCaptureItemId')))`:'';
 }
