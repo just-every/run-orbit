@@ -62,5 +62,13 @@ export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;ag
    return c.json(await manual.remove(kind,c.req.param('id'),c.req.param('entryId'),c.get('operator')));
   });
  }
+ app.post('/opportunity/:id/put-in-now',async c=>{
+  const form=c.req.header('Content-Type')?.startsWith('application/x-www-form-urlencoded');
+  const input=z.object({reason:z.string().trim().min(1).max(2000)}).strict().safeParse(form?await c.req.parseBody({all:true}):await c.req.json().catch(()=>null));
+  if(!input.success)return c.json({error:'Enter a reason of up to 2,000 characters for putting this deal in NOW.'},400);
+  const id=c.req.param('id');
+  const result=await repo.putInNow(id,input.data.reason,c.get('operator').operatorId);
+  return form?c.redirect(`/app/opportunities/${id}`,303):c.json(result);
+ });
  app.post('/opportunity/:id/move',async c=>{const input=z.object({stageId:recordId,reviewedStageId:recordId}).strict().safeParse(await c.req.json());if(!input.success)return c.json({error:'Review the current stage and choose a destination stage.'},400);return c.json(await moveOpportunity(db,c.req.param('id'),input.data.stageId,input.data.reviewedStageId,c.get('operator').operatorId));});
  app.post('/opportunity/:id/lifecycle',async c=>{const input=z.object({state:z.enum(['open','won','lost']),reason:z.string().max(2000).default('')}).safeParse(await c.req.json());if(!input.success)return c.json({error:'Choose a lifecycle state and closing reason.'},400);return c.json(await repo.lifecycle(c.req.param('id'),input.data.state,input.data.reason,c.get('operator').operatorId));});return app;}

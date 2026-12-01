@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { redirect } from "@tanstack/react-router";
+import { notFound, redirect } from "@tanstack/react-router";
 export const requireOperator = createServerFn({ method: "GET" }).handler(async () => {
   const { operatorFromRequest } = await import("../platform/request.server");
   const operator = await operatorFromRequest();
@@ -29,6 +29,21 @@ export const loadNow = createServerFn({ method: "GET" }).handler(async () => {
   if (!presentation) throw new Error("Workspace is not configured. Run rer setup.");
   return { ...queue, presentation };
 });
+
+export const loadOpportunityQueueAction = createServerFn({ method: "GET" })
+  .inputValidator((id: string) => {
+    if (typeof id !== 'string' || !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id)) throw notFound();
+    return id;
+  })
+  .handler(async ({ data: id }) => {
+    if (!(await requireOperator()).access.full) return null;
+    const { archiveRestoring, requestScopedDatabase } = await import('../platform/request.server');
+    if (await archiveRestoring()) throw redirect({ href: '/app/settings/data', statusCode: 302 });
+    const { OpportunitiesRepository } = await import('../features/opportunities/repository');
+    const deal = await new OpportunitiesRepository(await requestScopedDatabase()).findOpportunity(id);
+    if (!deal) throw notFound();
+    return { title: deal.title, eligible: deal.lifecycle === 'open' && deal.queueState !== 'now' };
+  });
 
 /** Carry the browser's language preference into server and client date rendering. */
 export const loadWorkspaceDateLocale = createServerFn({ method: "GET" }).handler(async () => {

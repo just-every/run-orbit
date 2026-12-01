@@ -100,7 +100,7 @@ test.describe("authenticated operator UI", () => {
     expect(failures).toEqual([]);
   });
 
-  contract("OPP-007", "the mobile NOW queue exposes each persisted queue reason", async ({ page }) => {
+  contract("OPP-007", "the mobile NOW queue exposes persisted reasons and the deal form works before hydration", async ({ page, browser, context, baseURL }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const failures = watchFailures(page);
     await page.goto("/app", { waitUntil: "networkidle" });
@@ -109,6 +109,51 @@ test.describe("authenticated operator UI", () => {
     await expect(page.getByText("Why NOW").first()).toBeVisible();
     await expectNoHorizontalOverflow(page);
     expect(failures).toEqual([]);
+
+    const origin = new URL(page.url()).origin;
+    const {stages} = await (await page.request.get('/api/v1/settings')).json();
+    const title = 'Review the rollout deal';
+    const created = await page.request.post('/api/v1/records/opportunity', {headers:{Origin:origin},data:{title,stage_id:stages[0].id,owner_id:null,value_cents:0}});
+    expect(created.status()).toBe(201);
+    const {id} = await created.json();
+    const dealPath = `/app/opportunities/${id}`, reason = 'Confirm the buyer’s rollout dates';
+    const earlyContext = await browser.newContext({baseURL,storageState:await context.storageState(),javaScriptEnabled:false,viewport:{width:390,height:844}});
+    try {
+      const early = await earlyContext.newPage();
+      await early.goto(dealPath);
+      await early.getByText('Put in NOW',{exact:true}).click();
+      await early.getByLabel('Reason',{exact:true}).fill(reason);
+      const submission = early.waitForResponse(response=>new URL(response.url()).pathname===`/api/v1/records/opportunity/${id}/put-in-now`);
+      await early.getByRole('button',{name:'Put deal in NOW',exact:true}).click();
+      expect((await submission).status()).toBe(303);
+      await expect(early.getByText('Put in NOW',{exact:true})).toHaveCount(0);
+      await early.goto('/app');
+      await expect(early.getByRole('link',{name:`Open ${title}`,exact:true})).toContainText('Operator prioritized');
+    } finally { await earlyContext.close(); }
+
+    await page.setViewportSize({width:1440,height:900});
+    await page.goto(dealPath);
+    const transition = page.getByTestId('record-activity').getByRole('listitem').filter({hasText:'Put in NOW'});
+    await expect(transition).toHaveCount(1);
+    await expect(transition).toContainText(reason);
+    await expect(transition).toContainText('Recorded by');
+
+    const secondTitle = 'Review the signed offer';
+    const second = await page.request.post('/api/v1/records/opportunity', {headers:{Origin:origin},data:{title:secondTitle,stage_id:stages[0].id,owner_id:null,value_cents:0}});
+    expect(second.status()).toBe(201);
+    const {id:secondId} = await second.json();
+    const action = `/api/v1/records/opportunity/${secondId}/put-in-now`;
+    await page.goto(`/app/opportunities/${secondId}`);
+    await expect(page.getByTestId('next-action')).toBeVisible();
+    await page.getByText('Put in NOW',{exact:true}).click();
+    const form = page.locator(`form[action="${action}"]`);
+    const secondReason = 'The buyer needs an answer today';
+    await form.getByLabel('Reason',{exact:true}).fill(secondReason);
+    const submitted = page.waitForResponse(response=>new URL(response.url()).pathname===action);
+    await form.getByRole('button',{name:'Put deal in NOW',exact:true}).click();
+    expect((await submitted).status()).toBe(200);
+    await expect(transition).toHaveCount(1);
+    await expect(transition).toContainText(secondReason);
   });
 
   contract("OPP-002", "the desktop opportunity detail keeps independent fields visible", async ({ page }) => {

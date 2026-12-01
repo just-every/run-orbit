@@ -48,6 +48,36 @@ await exerciseManualMeeting({page,fixture,origin,directory,observations});
  await expect(activity).toContainText('Discovery');
  for(const width of [1440,390]){await page.setViewportSize({width,height:900});await page.screenshot({path:directory+`/clinic-move-owner-${width}.png`,fullPage:true});}
 
+ // OPP-007: a seller can put a deal from another owner into NOW with a visible reason and attribution.
+ const seller=await fixture.openFullOperator();
+ try{
+  const dealURL=origin+`/app/opportunities/${deal.id}`;
+  const queueItem=seller.page.getByRole('link',{name:'Open Clinic analytics rollout',exact:true});
+  await seller.page.goto(origin+'/app');
+  await expect(seller.page.getByTestId('now-queue').getByRole('status')).toContainText('highest score first');
+  await expect(queueItem).toHaveCount(0);
+  await seller.page.goto(dealURL);
+  const next=seller.page.getByTestId('next-action'),reason='Confirm the clinic rollout dates';
+  const form=seller.page.locator(`form[action="/api/v1/records/opportunity/${deal.id}/put-in-now"]`);
+  await seller.page.getByText('Put in NOW',{exact:true}).click();
+  await form.getByLabel('Reason',{exact:true}).fill(reason);
+  await form.getByRole('button',{name:'Put deal in NOW',exact:true}).click();
+  await expect(next).toContainText('Operator prioritized');
+  await seller.page.reload();
+  const transition=seller.page.getByTestId('record-activity').locator('li').filter({hasText:'Put in NOW'});
+  await expect(transition).toHaveCount(1);
+  await expect(transition).toContainText(reason);
+  await expect(transition).toContainText('Recorded by Dev seller');
+  await seller.page.goto(origin+'/app');
+  await expect(queueItem).toContainText('Operator prioritized');
+  await seller.page.reload();
+  await expect(queueItem).toContainText('Operator prioritized');
+  await request(seller.page,`/api/v1/records/opportunity/${deal.id}/lifecycle`,{state:'lost',reason:'Clinic deferred the rollout'});
+  await seller.page.goto(dealURL);
+  await expect(seller.page.getByRole('heading',{name:'Clinic analytics rollout',level:1})).toBeVisible();
+  await expect(next).toHaveCount(0);
+  await expect(seller.page.getByRole('button',{name:'Put deal in NOW',exact:true})).toHaveCount(0);
+ }finally{await seller.context.close();}
  }
 for(const width of widths){
  await page.setViewportSize({width,height:900});await page.goto(origin+'/app/opportunities/new');await expect(page.getByRole('button',{name:'Save opportunity'})).toBeEnabled();await page.getByRole('button',{name:'Save opportunity'}).click();await expect(page.getByLabel('Contact name',{exact:true})).toBeFocused();

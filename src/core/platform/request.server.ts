@@ -12,9 +12,11 @@ export function operatorFromRequest() {
 
 export async function archiveRestoring(){const {archiveImportActive}=await import('./archive-maintenance');return archiveImportActive((env as unknown as PlatformBindings).DB);}
 
-export async function requestScopedDependencies(){
+export async function requestScopedDatabase(){
  const operator=await operatorFromRequest();if(!operator)throw new Error('Native session required.');
  const {AccessService}=await import('../features/access/service'),{legacyDatabase}=await import('../features/access/legacy-database');
  const db=(env as unknown as PlatformBindings).DB,access=new AccessService(db),actor=await access.authorizeLegacy(operator,crypto.randomUUID());
- return createDependencies(legacyDatabase(db,actor));
+ return legacyDatabase(db,actor);
 }
+
+export async function requestScopedDependencies(){return createDependencies(await requestScopedDatabase());}
