@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "18196d5800bc795454abbbe57fe26d0e8640b3464ce8574b31eda9e8f122789d",
+      "sha256": "4af338f30ef0502abaa35fbf172239ed4a5d4666cff52e0fecade5a5596392bc",
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
@@ -3935,7 +3935,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "ce992312820359382c10f33d4c7d393440e595d03b9e8a2d30ab3e7d22607f3f",
+      "sha256": "ea82c16dbd60aa5bd95e9cb81b7fd3dbcad5db0b01040c80ed95350b8d0dd3f8",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -7171,7 +7171,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/create-custom-fields.tsx": {
-      "sha256": "1b12ea1172e3b6b37b31c0aab3bacb90d25041893c5b0f809acfab62390c81e1",
+      "sha256": "90f60b5fb51afdb4748b796e24e62b7e5405caffb6c84aa8334d76958823f69d",
       "executable": false
     },
     "src/core/features/operator/ui/record/custom-values.tsx": {

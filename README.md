@@ -94,7 +94,7 @@ including after opening a fresh terminal. Substitute `~/.local/bin/rer` if rer
 is outside your PATH.
 
 ```sh
-npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- bash
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- bash --noprofile --norc
 ```
 
 `rer setup` starts a temporary preview to claim the owner. In a Cloud container
@@ -102,6 +102,14 @@ it can report a final readiness failure after printing **First owner claimed**.
 Run `rer dev` in the same checkout and check its printed origin's `/health`.
 Use the private `RER_OPEN` link to finish first-run setup. If owner claim itself
 failed, inspect the redacted setup diagnostics and retry with the same address.
+
+If `rer dev --stop` fails in a Linux container, check the checkout and PID in
+the private launch diagnostics before stopping the process. If a later
+command still calls the stopped PID an active operation, use
+`ps -p PID -o pid=,stat=,comm=` to check it. When the PID recorded in
+`.wrangler/local-operation/active.json` is a zombie (status starts with `Z`)
+and no local app or operation is active for this checkout, move only that
+lock file aside privately and retry. Keep the database under `.wrangler/state`.
 
 Your first sign-in opens **first-run setup at `/setup`**: confirm the business name, time zone, currency and pipeline stages, then finish. Until you do, every app page returns you to `/setup`; afterwards `/setup` takes you into the app, and Settings holds later changes.
 

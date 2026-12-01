@@ -32,7 +32,7 @@ export function createCustomValues(form:HTMLFormElement,{fields,timezone}:Create
 
 export function CreateCustomFields({fields,operators}:CreateFields){
  return fields.map(field=>{
-  const props={name:inputName(field),required:Boolean(field.required)};
+  const props={name:inputName(field),required:Boolean(field.required),'aria-label':field.label};
   const options=field.value_type==='picklist'?(JSON.parse(field.options_json??'[]') as string[]).map(value=>({value,label:value}))
    :field.value_type==='boolean'?[{value:'true',label:'Yes'},{value:'false',label:'No'}]
    :field.value_type==='user'?operators.map(person=>({value:person.id,label:person.display_name})):null;

@@ -24,8 +24,9 @@ when trying changes against fictional data.
 ## Add and check a record field
 
 1. As the installation owner, open **Settings › Pipeline › Fields**. Select
-   Contact or Company, give the field a stable key such as `preferred_site`,
-   choose a type and options, then preview affected records and confirm. Leave
+   Contacts or Companies. Open **Define or change a field**, enter the field
+   name and check the generated key (for example `preferred_site`). Choose
+   a type and options, then preview affected records and confirm. Leave
    fields optional when old records can legitimately lack a value. These
    definitions live in the installation and need no code or migration.
 2. Use **New contact** or **New company** to enter a value on creation. Open the
