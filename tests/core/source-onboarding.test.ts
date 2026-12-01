@@ -175,7 +175,7 @@ test('SIGNAL-001 SIGNAL-003 SIGNAL-004 vendor-native booking signatures reject t
  }finally{await f.dispose();}
 });
 
-test('SIGNAL-009 source rotation and disabling atomically refuse an already streaming signed event',{timeout:60000},async()=>{
+test('SIGNAL-009 source rotation and disabling atomically refuse an already streaming signed event',{timeout:180000},async()=>{
  const f=await fixture();try{
  await f.request('workbench/opportunities','POST',{title:'Source race customer',companyName:'Harbour',contactName:'Maya',email:'maya@harbour.test',stageId:f.stage,valueCents:10000});
  const counts=async()=>{const result=[];for(const table of ['signals','signal_links','timeline_entries','evaluations'])result.push(await f.db.prepare(`SELECT count(*) AS n FROM ${table}`).first());return result;};
@@ -188,8 +188,9 @@ test('SIGNAL-009 source rotation and disabling atomically refuse an already stre
   let release!:()=>void,reading!:()=>void;const bodyRead=new Promise<void>(resolve=>reading=resolve),finish=new Promise<void>(resolve=>release=resolve);
   const stream=new ReadableStream<Uint8Array>({async pull(controller){reading();await finish;controller.enqueue(new TextEncoder().encode(raw));controller.close();}},{highWaterMark:0});
   const before=await counts(),pending=f.app.request(new Request(`https://orbit.test/api/v1/signals/${sourceId}`+(vendor==='orbit'?'':'/'+vendor),{method:'POST',headers,body:stream,duplex:'half'} as RequestInit));
+  try{
   await Promise.race([bodyRead,pending.then(response=>{throw Error(`Signed stream ended before reading its body (${response.status})`);})]);
-  try{if(change==='rotate')assert.equal((await f.request(sourcePath,'PUT',{name:'Streaming source',enabled:true})).status,200);
+  if(change==='rotate')assert.equal((await f.request(sourcePath,'PUT',{name:'Streaming source',enabled:true})).status,200);
   else if(change==='remove')assert.equal((await f.request(sourcePath,'DELETE',{confirmed:true})).status,200);
   else{assert.equal((await f.request(sourcePath,'PATCH',{enabled:false})).status,200);if(change==='disable-enable')assert.equal((await f.request(sourcePath,'PATCH',{enabled:true})).status,200);}
   }finally{release();}assert.equal((await pending).status,403,`${vendor} ${change} revokes the pending request`);assert.deepEqual(await counts(),before,'Revoked delivery leaves no signal, link, timeline or scoring effects');

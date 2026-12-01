@@ -5,11 +5,14 @@ import {randomBytes} from 'node:crypto';
 import {isolatedDatabase} from './isolated-database';
 import {createDependencies} from './dependencies';
 import {createApp} from './app';
+import {emailLinkSignIn} from './email-link';
 import {createId} from '../../src/core/shared/ids';
 import {createSourceSecurity} from '../../src/core/platform/source-security';
 import type {SlackFixture} from './slack-notices-proof';
 export async function proveSlackArchive(f:SlackFixture,{contact,secret,token,deletes,posts,call,signed}:any){
- const request=async(path:string,method='GET',body?:unknown)=>{const r=await f.request(path,method,body);assert.ok(r.ok,`${path}: ${r.status} ${await r.clone().text()}`);return r.json() as Promise<any>;};
+ const email=await f.db.prepare('SELECT email FROM operators WHERE id=?').bind(f.actor).first<string>('email');assert.ok(email);
+ const {cookie}=await emailLinkSignIn(f.db,email);
+ const request=async(path:string,method='GET',body?:unknown)=>{const r=await f.app.request('https://orbit.test/api/v1/'+path,{method,headers:{Cookie:cookie,Origin:'https://orbit.test','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});assert.ok(r.ok,`${path}: ${r.status} ${await r.clone().text()}`);return r.json() as Promise<any>;};
  let job=await request('records/archive/exports','POST',{});while(job.state==='preparing')job=await request(`records/archive/exports/${job.id}/advance`,'POST',{});const archive=await request(`records/archive/exports/${job.id}/download`);
  assert.ok(!JSON.stringify(archive).includes(secret)&&!JSON.stringify(archive).includes(token));for(const table of ['slack_credentials','slack_action_tokens'])assert.ok(!archive.manifest.tables.some((t:any)=>t.name===table));
  const target=await isolatedDatabase();try{

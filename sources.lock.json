@@ -10867,7 +10867,7 @@
       "executable": false
     },
     "tests/core/source-onboarding.test.ts": {
-      "sha256": "202a1d33640f946a4b868ab4c8cec1594aca9282f470ee4b5f0752cf62b420cc",
+      "sha256": "2afe8719121509c36ca038fc54bb85b8dbd1d090f77790a8ba78501034670241",
       "executable": false
     },
     "tests/core/today-brief.test.ts": {
@@ -12175,7 +12175,7 @@
       "executable": false
     },
     "tests/support/slack-archive-proof.ts": {
-      "sha256": "142d2d8000bf84852214eba805d40d49ea24481be2e58e8d503b0906e405b5eb",
+      "sha256": "f9575e1f92d58bdd11141f453122d195899094d26df2c39a5c3df154a1c2c9a7",
       "executable": false
     },
     "tests/support/slack-network.ts": {
