@@ -12,7 +12,7 @@ import {signalKind} from './next-action';
 /** A timeline line as both record reads give it. */
 export interface TimelineLine{id:string;kind:string;occurredAt:string;recordedAt:string;actorType:string;actorName:string|null;sourceName:string;signalType?:string|null;payload:Record<string,unknown>}
 
-const words:Record<string,string>={'action.completed':'Done','manual.note':'Note','manual.call':'Call','manual.meeting':'Meeting','stage.changed':'Moved','owner.changed':'Changed','record.updated':'Changed','record.created':'Created','lifecycle.changed':'Closed','message.accepted':'Sent','provider.delivered':'Delivered','provider.bounce':'Bounce','provider.open':'Opened','provider.click':'Clicked'};
+const words:Record<string,string>={'lead.created':'Lead','lead.note':'Lead note','lead.call':'Lead call','lead.meeting':'Lead meeting','lead.qualified':'Lead','lead.converted':'Lead','action.completed':'Done','manual.note':'Note','manual.call':'Call','manual.meeting':'Meeting','stage.changed':'Moved','owner.changed':'Changed','record.updated':'Changed','record.created':'Created','lifecycle.changed':'Closed','message.accepted':'Sent','provider.delivered':'Delivered','provider.bounce':'Bounce','provider.open':'Opened','provider.click':'Clicked'};
 const text=(value:unknown)=>typeof value==='string'?value:'';
 const firstLine=(value:string)=>value.split('\n')[0]??'';
 const restLines=(value:string)=>value.split('\n').slice(1).join('\n');
@@ -45,6 +45,9 @@ export function timelineEntry({line,kind,recordId,contactNames,reload,onChanged,
   rest=[payload.scope==='call'?'Logged call deleted':'',by].filter(Boolean).join(' · ');
  }
  else if(line.kind==='record.updated'||line.kind==='record.created'||line.kind.startsWith('relationship.')){title=firstLine(text(payload.text))||label(line.kind);rest=[restLines(text(payload.text)),line.actorName?`By ${line.actorName}`:''].filter(Boolean).join('\n');kindWord=words[line.kind]??'Changed';}
+ else if(line.kind.startsWith('lead.')){
+  rest=[restLines(text(payload.text)),text(payload.source),payload.contactability==='do_not_contact'?'Do not contact':'',by].filter(Boolean).join(' · ');
+ }
  else if(line.kind.startsWith('manual.')){
   const minutes=Number(payload.durationMinutes??0),people=(Array.isArray(payload.contactIds)?payload.contactIds:[]).map(id=>contactNames.get(String(id))).filter(Boolean);
   rest=[restLines(text(payload.text)),[minutes?`${minutes} minutes`:'',people.length?`with ${people.join(', ')}`:''].filter(Boolean).join(' · ')].filter(Boolean).join('\n')||null;

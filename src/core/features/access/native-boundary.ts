@@ -49,6 +49,7 @@ export function collaboratorNativeBoundary(db:D1Database):MiddlewareHandler<{Var
    if(reading&&!matchedRoutes(c).some(route=>route.method==='GET'))return c.notFound();
    deny('This native operation requires a full operator.');
   }
+  if(/^\/api\/v1\/records\/lead(?:\/|$)/.test(path))deny('Leads require a full operator.');
   const edit=/^\/api\/v1\/records\/(contact|company|opportunity)\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path);
   if(c.req.method==='PUT'&&edit)return c.json(await restrictedEdit(db,actor,edit[1] as keyof typeof nativeEditableFields,edit[2],await c.req.json()));
   if(!['GET','HEAD'].includes(c.req.method))deny('Only explicitly permitted record edits are available to collaborators.');

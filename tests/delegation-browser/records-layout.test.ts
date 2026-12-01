@@ -1,4 +1,5 @@
 import {dealAttachmentsJourney} from './deal-attachments-journey.mjs';
+import {leadConversionJourney} from './lead-conversion-journey.mjs';
 import {mailchimpLedgerEdge} from '../support/mailchimp-ledger-proof';
 import {typedFieldsJourney} from './typed-fields-journey.mjs';
 import {browserPrivateData} from '../support/browser-private-data';
@@ -24,7 +25,7 @@ import { nativeLongRecordLayoutJourney } from './records-layout-journey.mjs';
 import { identityVars } from '../support/worker-identity.mjs';
 import {recordsSearchHydrationJourney} from './records-search-hydration-journey.mjs';
 
-test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and scheduled erasure preserve stops alongside full long record names, sorted saved views and collaborator revocation at 1440 and 390', async () => {
+test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and scheduled erasure preserve stops alongside full long record names, sorted saved views, lead conversion and collaborator revocation at 1440 and 390', async () => {
   const fixture = await isolatedDatabase();
   const port = Number(process.env.ORBIT_RECORD_LAYOUT_PORT ?? 8728);
    const origin = `https://orbit.127.0.0.1.nip.io:${port}`;
@@ -53,6 +54,13 @@ test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and 
     if((await worker.fetch(origin+'/health')).status!==200)throw new Error('Emitted Worker did not become healthy.');
     browser = await chromium.launch({headless:true,executablePath:process.env.ORBIT_CHROMIUM_EXECUTABLE,args:['--no-proxy-server','--host-resolver-rules=MAP orbit.127.0.0.1.nip.io 127.0.0.1','--proxy-bypass-list=orbit.127.0.0.1.nip.io;127.0.0.1;localhost','--no-sandbox','--use-mock-keychain','--password-store=basic',...certificateTrust(certificate.cert)]});
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors:true, extraHTTPHeaders: { Cookie: `${sessionCookieName}=${session.token}` } });
+    const leadsContext = await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true});
+    try {
+      await leadsContext.addCookies([{name:sessionCookieName,value:session.token,url:origin,secure:true,httpOnly:true,sameSite:'Lax'}]);
+      await leadConversionJourney(await leadsContext.newPage(),origin);
+    } finally {
+      await leadsContext.close();
+    }
     // Emitted documents and HTTP routes share one Worker; only provider network edges are replaced.
     await callingJourney(await context.newPage(),{fetch:worker.fetch.bind(worker),origin,provider:callingProvider,mailchimp,scheduled:async()=>{const local=(runtime as any).runtimes.find((controller:any)=>controller.mf);const emitted=await local.mf.getWorker(worker.config.name);return emitted.scheduled({cron:'* * * * *',scheduledTime:new Date()});},accountSid:callingAccount,token:callingToken});
     await calendarJourney(await context.newPage(),calendarData);

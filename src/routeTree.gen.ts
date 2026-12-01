@@ -33,6 +33,8 @@ import { Route as AppContactsNewRouteImport } from './routes/app.contacts.new'
 import { Route as AppDashboardsIdRouteImport } from './routes/app.dashboards.$id'
 import { Route as AppDraftsIndexRouteImport } from './routes/app.drafts.index'
 import { Route as AppDraftsIdRouteImport } from './routes/app.drafts.$id'
+import { Route as AppLeadsIndexRouteImport } from './routes/app.leads.index'
+import { Route as AppLeadsIdRouteImport } from './routes/app.leads.$id'
 import { Route as AppMeetingsIndexRouteImport } from './routes/app.meetings.index'
 import { Route as AppMeetingsIdRouteImport } from './routes/app.meetings.$id'
 import { Route as AppOpportunitiesIndexRouteImport } from './routes/app.opportunities.index'
@@ -175,6 +177,16 @@ const AppDraftsIdRoute = AppDraftsIdRouteImport.update({
   path: '/drafts/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppLeadsIndexRoute = AppLeadsIndexRouteImport.update({
+  id: '/leads/',
+  path: '/leads/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLeadsIdRoute = AppLeadsIdRouteImport.update({
+  id: '/leads/$id',
+  path: '/leads/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMeetingsIndexRoute = AppMeetingsIndexRouteImport.update({
   id: '/meetings/',
   path: '/meetings/',
@@ -303,6 +315,7 @@ export interface FileRoutesByFullPath {
   '/app/contacts/new': typeof AppContactsNewRoute
   '/app/dashboards/$id': typeof AppDashboardsIdRoute
   '/app/drafts/$id': typeof AppDraftsIdRoute
+  '/app/leads/$id': typeof AppLeadsIdRoute
   '/app/meetings/$id': typeof AppMeetingsIdRoute
   '/app/opportunities/$id': typeof AppOpportunitiesIdRoute
   '/app/opportunities/new': typeof AppOpportunitiesNewRoute
@@ -318,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/app/companies/': typeof AppCompaniesIndexRoute
   '/app/contacts/': typeof AppContactsIndexRoute
   '/app/drafts/': typeof AppDraftsIndexRoute
+  '/app/leads/': typeof AppLeadsIndexRoute
   '/app/meetings/': typeof AppMeetingsIndexRoute
   '/app/opportunities/': typeof AppOpportunitiesIndexRoute
   '/app/reports/': typeof AppReportsIndexRoute
@@ -348,6 +362,7 @@ export interface FileRoutesByTo {
   '/app/contacts/new': typeof AppContactsNewRoute
   '/app/dashboards/$id': typeof AppDashboardsIdRoute
   '/app/drafts/$id': typeof AppDraftsIdRoute
+  '/app/leads/$id': typeof AppLeadsIdRoute
   '/app/meetings/$id': typeof AppMeetingsIdRoute
   '/app/opportunities/$id': typeof AppOpportunitiesIdRoute
   '/app/opportunities/new': typeof AppOpportunitiesNewRoute
@@ -363,6 +378,7 @@ export interface FileRoutesByTo {
   '/app/companies': typeof AppCompaniesIndexRoute
   '/app/contacts': typeof AppContactsIndexRoute
   '/app/drafts': typeof AppDraftsIndexRoute
+  '/app/leads': typeof AppLeadsIndexRoute
   '/app/meetings': typeof AppMeetingsIndexRoute
   '/app/opportunities': typeof AppOpportunitiesIndexRoute
   '/app/reports': typeof AppReportsIndexRoute
@@ -396,6 +412,7 @@ export interface FileRoutesById {
   '/app/contacts/new': typeof AppContactsNewRoute
   '/app/dashboards/$id': typeof AppDashboardsIdRoute
   '/app/drafts/$id': typeof AppDraftsIdRoute
+  '/app/leads/$id': typeof AppLeadsIdRoute
   '/app/meetings/$id': typeof AppMeetingsIdRoute
   '/app/opportunities/$id': typeof AppOpportunitiesIdRoute
   '/app/opportunities/new': typeof AppOpportunitiesNewRoute
@@ -411,6 +428,7 @@ export interface FileRoutesById {
   '/app/companies/': typeof AppCompaniesIndexRoute
   '/app/contacts/': typeof AppContactsIndexRoute
   '/app/drafts/': typeof AppDraftsIndexRoute
+  '/app/leads/': typeof AppLeadsIndexRoute
   '/app/meetings/': typeof AppMeetingsIndexRoute
   '/app/opportunities/': typeof AppOpportunitiesIndexRoute
   '/app/reports/': typeof AppReportsIndexRoute
@@ -445,6 +463,7 @@ export interface FileRouteTypes {
     | '/app/contacts/new'
     | '/app/dashboards/$id'
     | '/app/drafts/$id'
+    | '/app/leads/$id'
     | '/app/meetings/$id'
     | '/app/opportunities/$id'
     | '/app/opportunities/new'
@@ -460,6 +479,7 @@ export interface FileRouteTypes {
     | '/app/companies/'
     | '/app/contacts/'
     | '/app/drafts/'
+    | '/app/leads/'
     | '/app/meetings/'
     | '/app/opportunities/'
     | '/app/reports/'
@@ -490,6 +510,7 @@ export interface FileRouteTypes {
     | '/app/contacts/new'
     | '/app/dashboards/$id'
     | '/app/drafts/$id'
+    | '/app/leads/$id'
     | '/app/meetings/$id'
     | '/app/opportunities/$id'
     | '/app/opportunities/new'
@@ -505,6 +526,7 @@ export interface FileRouteTypes {
     | '/app/companies'
     | '/app/contacts'
     | '/app/drafts'
+    | '/app/leads'
     | '/app/meetings'
     | '/app/opportunities'
     | '/app/reports'
@@ -537,6 +559,7 @@ export interface FileRouteTypes {
     | '/app/contacts/new'
     | '/app/dashboards/$id'
     | '/app/drafts/$id'
+    | '/app/leads/$id'
     | '/app/meetings/$id'
     | '/app/opportunities/$id'
     | '/app/opportunities/new'
@@ -552,6 +575,7 @@ export interface FileRouteTypes {
     | '/app/companies/'
     | '/app/contacts/'
     | '/app/drafts/'
+    | '/app/leads/'
     | '/app/meetings/'
     | '/app/opportunities/'
     | '/app/reports/'
@@ -740,6 +764,20 @@ declare module '@tanstack/react-router' {
       path: '/drafts/$id'
       fullPath: '/app/drafts/$id'
       preLoaderRoute: typeof AppDraftsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/leads/': {
+      id: '/app/leads/'
+      path: '/leads'
+      fullPath: '/app/leads/'
+      preLoaderRoute: typeof AppLeadsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/leads/$id': {
+      id: '/app/leads/$id'
+      path: '/leads/$id'
+      fullPath: '/app/leads/$id'
+      preLoaderRoute: typeof AppLeadsIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/meetings/': {
@@ -954,6 +992,7 @@ interface AppRouteChildren {
   AppContactsNewRoute: typeof AppContactsNewRoute
   AppDashboardsIdRoute: typeof AppDashboardsIdRoute
   AppDraftsIdRoute: typeof AppDraftsIdRoute
+  AppLeadsIdRoute: typeof AppLeadsIdRoute
   AppMeetingsIdRoute: typeof AppMeetingsIdRoute
   AppOpportunitiesIdRoute: typeof AppOpportunitiesIdRoute
   AppOpportunitiesNewRoute: typeof AppOpportunitiesNewRoute
@@ -963,6 +1002,7 @@ interface AppRouteChildren {
   AppCompaniesIndexRoute: typeof AppCompaniesIndexRoute
   AppContactsIndexRoute: typeof AppContactsIndexRoute
   AppDraftsIndexRoute: typeof AppDraftsIndexRoute
+  AppLeadsIndexRoute: typeof AppLeadsIndexRoute
   AppMeetingsIndexRoute: typeof AppMeetingsIndexRoute
   AppOpportunitiesIndexRoute: typeof AppOpportunitiesIndexRoute
   AppReportsIndexRoute: typeof AppReportsIndexRoute
@@ -984,6 +1024,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppContactsNewRoute: AppContactsNewRoute,
   AppDashboardsIdRoute: AppDashboardsIdRoute,
   AppDraftsIdRoute: AppDraftsIdRoute,
+  AppLeadsIdRoute: AppLeadsIdRoute,
   AppMeetingsIdRoute: AppMeetingsIdRoute,
   AppOpportunitiesIdRoute: AppOpportunitiesIdRoute,
   AppOpportunitiesNewRoute: AppOpportunitiesNewRoute,
@@ -993,6 +1034,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCompaniesIndexRoute: AppCompaniesIndexRoute,
   AppContactsIndexRoute: AppContactsIndexRoute,
   AppDraftsIndexRoute: AppDraftsIndexRoute,
+  AppLeadsIndexRoute: AppLeadsIndexRoute,
   AppMeetingsIndexRoute: AppMeetingsIndexRoute,
   AppOpportunitiesIndexRoute: AppOpportunitiesIndexRoute,
   AppReportsIndexRoute: AppReportsIndexRoute,

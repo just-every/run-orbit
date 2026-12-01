@@ -41,7 +41,7 @@ function changedText(before:Record<string,any>,after:Record<string,any>,definiti
 }
 export class RecordsRepository extends RecordSeedRepository {
  constructor(readonly db:D1Database){super(db);}
- async prepareSave(kind:RecordKind,input:unknown,actor:string,id?:string, options:{ordinaryEdit?:boolean;createId?:string;workflowContactIds?:string[];undoOf?:string;expectedRecord?:Record<string,any>}={}){
+ async prepareSave(kind:RecordKind,input:unknown,actor:string,id?:string, options:{ordinaryEdit?:boolean;createId?:string;workflowContactIds?:string[];undoOf?:string;expectedRecord?:Record<string,any>;pendingRecords?:{companyId?:string;contactId?:string}}={}){
   const before=id?await requireRecord(this.db,kind,id):null;
   const links=kind==='opportunity'&&before?(await this.db.prepare('SELECT contact_id,is_primary FROM opportunity_contacts WHERE opportunity_id=?').bind(id).all<{contact_id:string;is_primary:number}>()).results:[];
   let source=input;
@@ -57,7 +57,7 @@ export class RecordsRepository extends RecordSeedRepository {
   const data:Record<string,any>={...parsed.data};id??=options.createId??createId();
   const policies:StagePolicy[]=[];let stageMovement:ReturnType<typeof movementPayload>|undefined;
   const now=new Date().toISOString();
-  if(data.company_id)await requireRecord(this.db,'company',data.company_id);
+  if(data.company_id&&data.company_id!==options.pendingRecords?.companyId)await requireRecord(this.db,'company',data.company_id);
   let key:string|null=null,keyColumn:string|null=null;
   if(kind==='contact'&&data.timezone){try{new Intl.DateTimeFormat('en',{timeZone:data.timezone});}catch{throw new RecordError(400,'Unknown contact timezone.');}}
   if(kind==='contact'){
@@ -84,7 +84,7 @@ export class RecordsRepository extends RecordSeedRepository {
    }
    assertRequiredFields(current,{...before,...data,contact_ids:contacts,primary_contact_id:primary??null});
    if(data.owner_id&&!await this.db.prepare("SELECT id FROM operators WHERE id=? AND status='active'").bind(data.owner_id).first())throw new RecordError(400,'Owner must be an active operator.');
-   for(const contact of contacts)await requireRecord(this.db,'contact',contact);
+   for(const contact of contacts)if(contact!==options.pendingRecords?.contactId)await requireRecord(this.db,'contact',contact);
   }
   const previousFields=JSON.parse(before?.custom_fields_json??'{}');
   const typedSave=await typedFieldSave(this.db,kind,id,data.custom_fields,previousFields);

@@ -1,3 +1,4 @@
+import {createLeadRoutes} from './leads/routes';
 import {savedViewRoutes,savedViewColumns,viewSort} from './saved-views';
 import {createOwnershipRoutes} from '../ownership/routes';
 import {moveOpportunity} from '../pipelines/movement';
@@ -32,7 +33,10 @@ export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;ag
  app.route('/opportunity/:id/files',dealAttachmentRoutes(db,options.attachments,options.ownership!==false));
  app.route('/views',savedViewRoutes(db,options));
  app.route('/archive',createArchiveRoutes(db));
- if(options.ownership!==false)app.route('/ownership',createOwnershipRoutes(db));
+ if(options.ownership!==false){
+  app.route('/ownership',createOwnershipRoutes(db));
+  app.route('/lead',createLeadRoutes(db));
+ }
  app.get('/mentionable',async c=>c.json({colleagues:await mentionable(db)}));
  app.get('/mentions',async c=>c.json({mentions:await mentionsOf(db,c.get('operator').operatorId)}));
  app.post('/contact/:id/clear-do-not-contact',async c=>{
