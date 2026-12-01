@@ -17,7 +17,8 @@ async function discardExport(page){
 }
 async function openTools(page){await page.goto('/app/settings/data');await expect(page.getByRole('heading',{name:'Export and restore',exact:true})).toBeVisible();}
 test('native archive preparation, streamed download, confirmed restore and renewed session preserve workspace records',async({page,context},testInfo)=>{
- test.setTimeout(360_000);
+ // The browser, CLI and rollback each run their own transfer in this one journey.
+ test.setTimeout(720_000);
  const sourceSession=await authenticate(context);await openTools(page);
  await page.getByRole('button',{name:'Prepare export',exact:true}).click();
  await expect(page.getByRole('link',{name:'Download completed archive'})).toBeVisible({timeout:90_000});

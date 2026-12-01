@@ -10667,7 +10667,7 @@
       "executable": false
     },
     "tests/archive/browser.spec.mjs": {
-      "sha256": "c4570f0a24d2aea5d8e4320e807e7dc54bb9c4cbc750def4cef22e7ef456d9ef",
+      "sha256": "3dc5510b068aaee7b962a7219b5941a543f7baf324a87d586c75cb3defccd4b5",
       "executable": false
     },
     "tests/archive/contact-permission.mjs": {
