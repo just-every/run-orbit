@@ -663,7 +663,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "6fdc131f06aa5b33bf78f0888474dfdeb77ba6d2369556ff71db452694bafcd9",
+      "sha256": "6b58837aa4de57702d34436eb2c10b1b64edd774026541d3fcbf049e84b30dad",
       "executable": false
     },
     "AUTHORING.md": {
@@ -3827,7 +3827,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "d33b2965728929c00926005e5e49905c660cf83864da779ce4b2d0fd448587d5",
+      "sha256": "f40be3be8b1835dedb017d030dbc73dbb6475c839cf5a46b95c371ea3668226a",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -3923,7 +3923,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "24f88c9b1aa6ea3193c99ce942e067d889cc1065f82d759074150ae1f1a687dc",
+      "sha256": "263958b42a823e00bc9440e55a38260be2939993fa1898d9cbb976fc247e3554",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -3979,7 +3979,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "6102e46e1ac37d216d2b22e3ce307c53e2fb0f464b0c534f8bec1cd9338c676d",
+      "sha256": "e5d2d5d9bde22aa72e725dd377e68b2c2114ee2cc440259f5fede54d3d97df9f",
       "executable": false
     },
     "schema/fold/0016_collaborator_access.sql": {

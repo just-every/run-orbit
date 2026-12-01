@@ -72,6 +72,34 @@ AI is optional. Set `OPENAI_API_KEY`, `AI_MODEL`, `AI_INPUT_COST_PER_MILLION`, a
 
 The Worker runs a minute Cron for bounded provider capture, scheduled dispatch, timed queue transitions, retryable failures, reconciliation and removal of transfer copies left by an interrupted erasure. Operator mutations evaluate pending changes within their request. An ambiguous submission is reconciled by its durable key, never blindly resent. Monitor visible message states, source diagnostics and stale evaluations in the operator app. `/health` checks the D1 schema; provider readiness and workflow outcome checks are separate.
 
+## Back up and restore locally
+
+From the source checkout, stop dev and preview and export to a new filename:
+
+```sh
+rer dev --stop
+rer preview --stop
+rer export --output exports/orbit-before-update.rer
+git rev-parse HEAD
+```
+
+Save the archive, its content hash and row counts, the source commit and its
+`sources.lock.json` in private backup storage. Keep a separate private record
+of provider configuration needed for recovery. The archive carries customer
+records, typed field definitions and values, saved views, and workspace
+settings. See [Moving data](#moving-data) for the exclusions. Code customisations
+are part of the saved source commit.
+
+Rehearse recovery in a separate checkout at the saved commit and install its
+pinned dependencies. Copy the archive into its ignored `exports/` directory as
+a mode-0600 file. Keep the source checkout and database intact. Restore into
+the empty destination, run setup with the same owner email, and open the private
+local sign-in link from dev. Re-export from the stopped destination to a new
+filename and compare the receipt's content hash and row counts. Check the
+records, views and search in the app before reconnecting providers or publishing
+forms. Use the local CLI format for local-to-local transfers. Use Records
+archives for browser or hosted transfers.
+
 ## Moving data
 
 Local package-mode archives: `rer export --output exports/FILE` and `rer import --input exports/FILE --yes` use Base portability over the local D1. Every Orbit table moves except installation-bound state: operator sessions and sign-in links, owner bootstrap records, rate limits, runtime controls, erasure signals, collaborator authority (`access_grants`, `access_invitations`, `access_form_authorities`, `access_write_guards`), mail and calendar capture credentials (`capture_credentials`, `capture_oauth`, `capture_locks`; reconnect a provider source after restore), delegation credentials (`delegation_*`), installation-bound agent door policy/approval/audit/event custody and Business person mappings (`agent_door_*`, `bs_*`, `orbit_agent_write_context`; reapply signed settings and policy at the destination; native record/timeline attribution remains in the archive), Records-archive bookkeeping (`archive_*`), private CSV originals, reviews, import jobs and undo custody (`ik_*`, `crm_import_*`). Signal source secrets are written as null; reconfigure them after restore. Full-text search is rebuilt from the restored rows. The receipt reports the content hash, row counts and exclusions; export, import and export again give the same content hash. Import needs an empty destination: run it after `reset --yes`, then `setup --owner-email` with the archive's owner.

@@ -23,14 +23,12 @@ rer dev
 
 ```sh
 rer verify
-rer reset --yes
-rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes
 rer deploy
 rer describe
 ```
 
 - `verify` runs the complete verification with its own temporary state.
+- Export before resetting. Follow the [local backup and restore procedure](OPERATIONS.md#back-up-and-restore-locally) to rehearse recovery in a second checkout.
 - `reset --yes` removes only `.wrangler/state`, `.rer/local`, `.seed/installer` and `.dev.vars`, and refuses while `dev` runs.
 - `export` writes a new private archive of every Orbit table; `import` restores one into an empty installation (after `reset --yes`), then run `setup` with the archive's owner email. Add `--target remote --origin HTTPS_ORIGIN --session-file FILE` to move a hosted installation's Records archive.
 - `deploy` deploys to the owner's Cloudflare account and needs `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `OWNER_EMAIL`; direct hosted deployment requires both `MAIL_FROM` and `SENDGRID_API_KEY`; RER-managed hosting selects `MAIL_PROVIDER=rer` with `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY`; `deploy --dry-run` makes no provider request. Never deploy without the owner's instruction.

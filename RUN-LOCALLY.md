@@ -175,7 +175,7 @@ commands; start with `RER_SERVERS_MIN_MEMORY_BYTES=N` (bytes; 0 turns it off) to
 start anyway. Reusing a checkout's running server is never refused for memory.
 
 Use the following operations as needed. Reset is destructive local cleanup;
-export any data you need to keep before resetting. Export saves under
+export any data you need to keep before resetting. Follow the [local backup and restore procedure](OPERATIONS.md#back-up-and-restore-locally) to rehearse recovery in a second checkout. Export saves under
 `exports/`: normalized relative paths such as `./exports/x.rer`, and absolute paths inside this checkout's `exports/`, are
 accepted. An absolute path outside the checkout is also accepted. Export
 refuses other paths in the checkout, `..` segments, unsafe symlinks and any
@@ -184,9 +184,6 @@ confirms the restore.
 
 ```sh
 rer verify
-rer reset --yes
-rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes
 rer deploy
 rer describe
 ```
