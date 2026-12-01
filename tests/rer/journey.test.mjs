@@ -10,6 +10,7 @@ import { freePort, freshCheckout, listening } from './checkout.mjs';
 import {privateFiles,assertPrivateRoutes,setupWithProbes} from './private-routes.mjs';
 import {devKey,localOwnerSignIn,openLink} from './sign-in.mjs';
 import {assertArchiveCarries,assertRestored,captureMail,readEvidence,seedSlack} from './archive-evidence.mjs';
+import {browserAPI} from './browser-api.mjs';
 
 // The README's "Run it on your computer" journey through the public rer
 // commands in a fresh checkout: setup, one-click sign-in, /setup, reset and
@@ -129,6 +130,20 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   assert.equal(await api('/api/v1/records/company', { name: 'Northwind Freight', primary_domain: 'northwind.example' }), 201);
   assert.equal(await api('/api/v1/records/contact', { name: 'Ada Lovelace', email: 'ada@northwind.example' }), 201);
   await captureMail(operator, origin);
+  const access='/api/v2/access/workspaces/workspace', collaboratorEmail='analyst@archive.example.test';
+  async function acceptInvitation(ownerPage,role){
+    const invitation=await browserAPI(ownerPage,`${access}/invitations`,'POST',{email:collaboratorEmail,role,expiresAt:new Date(Date.now()+86400000).toISOString()});
+    const invited=await (await browser.newContext()).newPage();
+    await invited.goto(`${origin}/app/access?${new URLSearchParams({invitation:invitation.token})}`);
+    await invited.getByRole('button',{name:`Accept invitation as ${collaboratorEmail}`,exact:true}).click();
+    await invited.waitForURL(`${origin}/app/shared-records`);
+    return invited;
+  }
+  const analyst=await acceptInvitation(operator,'analyst');
+  assert.deepEqual(await browserAPI(analyst,'/api/v2/access/pages'),{access_class:'collaborator',workspace:true,reports:true});
+  const beforeRestore=(await browserAPI(operator,`${access}/administration`)).members.find(member=>member.email===collaboratorEmail);
+  assert.equal(beforeRestore.status,'active');
+  await analyst.context().close();
   await exitOf(await checkout.stop('dev'), 143, 'dev stop');
   assert.equal((await dev.exited).code, 143);
   assert.equal(await listening(port), false, 'dev stop closes the port');
@@ -175,6 +190,12 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   const searcher = (await openOwner(origin, await browser.newContext())).page;
   const found = await searcher.evaluate(async () => (await fetch('/api/v1/records/contact?q=Lovelace')).text());
   assert.match(found, /Ada Lovelace/, 'restored contacts are searchable');
+  const afterRestore=(await browserAPI(searcher,`${access}/administration`)).members.find(member=>member.email===collaboratorEmail);
+  assert.equal(afterRestore.operator_id,beforeRestore.operator_id,'restore preserves collaborator attribution');
+  assert.equal(afterRestore.status,'removed','a workspace-wide role loses authority at restore');
+  const reinvited=await acceptInvitation(searcher,'guest');
+  assert.deepEqual(await browserAPI(reinvited,'/api/v2/access/pages'),{access_class:'collaborator',workspace:false,reports:false});
+  await reinvited.context().close();
   await exitOf(await checkout.stop('dev'), 143, 'dev stop');
   await restored.exited;
 

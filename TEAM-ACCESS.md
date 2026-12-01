@@ -28,6 +28,7 @@ when a person needs only a few records.
 
 A dev persona is useful for testing a profile. Use a real invitation and an
 independent browser session to rehearse onboarding a colleague. Archive restore
-preserves attribution while intentionally dropping collaborator access grants
-and invitations. Invite the person again and review each grant at the
+preserves identities and attribution. It removes collaborator memberships,
+including the workspace-wide Analyst and Seller roles, along with grants and
+invitations. Invite the person again and review their role and grants at the
 destination. [Backup and restore](OPERATIONS.md#moving-data)

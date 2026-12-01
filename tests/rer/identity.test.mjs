@@ -131,7 +131,7 @@ test('AUTH-5 rer dev opens signed in, personas switch role and field access', { 
   await visitor.getByRole('region',{name:'Shared record details'}).getByText('Stage:',{exact:true}).waitFor();
   const sharedDealPath=`/api/v2/workspaces/workspace/records/opportunity/${created.id}`;
   assert.deepEqual(Object.keys((await browserAPI(visitor,sharedDealPath)).fields).sort(),['stage_id','title']);
-  assert.equal((await visitor.request.put(origin+sharedDealPath,{headers:{Origin:origin},data:{title:'Refused change'}})).status(),403);
+  assert.equal(await visitor.evaluate(async path=>(await fetch(path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:'Refused change'})})).status,sharedDealPath),403);
   await visitor.goto(origin+'/app/settings/data');
   await visitor.waitForURL(url=>url.pathname==='/app/shared-records');
   await visitor.context().close();

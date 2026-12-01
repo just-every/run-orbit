@@ -14,6 +14,13 @@ export default {
  // approval in staging, after integrity validation and before atomic publication.
  async validateStaged({ db, tables }) {
   if(tables.signal_sources)await db.prepare(`UPDATE "${tables.signal_sources.replaceAll('"','""')}" SET enabled=0 WHERE id='zoom' OR type='fixed_form'`).run();
+  // Older archives can carry active workspace roles. Reset authorization in
+  // staging, retaining the collaborator's identity and membership history.
+  if(tables.access_memberships&&tables.access_collaborators){
+   const memberships='"'+tables.access_memberships.replaceAll('"','""')+'"';
+   const collaborators='"'+tables.access_collaborators.replaceAll('"','""')+'"';
+   await db.prepare(`UPDATE ${memberships} SET status='removed' WHERE operator_id IN (SELECT operator_id FROM ${collaborators})`).run();
+  }
   // Older archives retain publication history but never carry capture authority.
   if(tables.publication_operations)await db.prepare(`UPDATE "${tables.publication_operations.replaceAll('"','""')}" SET state='withdrawn' WHERE state='published'`).run();
   if(await db.prepare('SELECT 1 FROM crm_import_pipedrive_connections LIMIT 1').first())throw new Error('Disconnect Pipedrive before local archive restore; fresh connection and review authority are required afterwards.');
@@ -45,6 +52,7 @@ export default {
  requiredConfiguration: ['OWNER_EMAIL', 'SESSION_SECRET', 'SETUP_TOKEN'],
  // Dev personas are real operators in local dev only; an archive carries them suspended.
  exportRow: (table, row) => {
+  if(table==='access_memberships'&&['guest','analyst','seller'].includes(row.role))return {...row,status:'removed'};
   if(table==='signal_sources'&&(row.id==='zoom'||row.type==='fixed_form'))return {...row,enabled:0};
   if(table==='publication_operations'&&row.state==='published')return {...row,state:'withdrawn'};
   if(table==='follow_up_obligations'&&!row.closed_at)return {...row,paused:1};

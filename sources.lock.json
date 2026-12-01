@@ -3835,7 +3835,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "33f5c0d69dba8eab796784ca004a443ff3aab9dae19361240e69f85a913a768b",
+      "sha256": "a401f533e92a7eacb861d1fb92c9367439c58f754883d1510dbfc13641a3835b",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -4203,7 +4203,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "5d21109184ba0237a9b17286bf29102e6a35f3ea840fac3118e6d8f4571065d4",
+      "sha256": "5a18e9b7207c93c2a409b175c40340dbd41132051cd26b006a730ce0c24fd4a4",
       "executable": false
     },
     "scripts/installer/portability.mjs": {
@@ -10371,7 +10371,7 @@
       "executable": false
     },
     "TEAM-ACCESS.md": {
-      "sha256": "667df2d9d48fbb7da0dbecaf3ba64c49a31c02ad7815f4613373de7a9f135f8c",
+      "sha256": "bfedaa9c19948be73516ea8f81864d2cfa3cc46d460715a149c04af08d2a979a",
       "executable": false
     },
     "TESTING.md": {
@@ -11327,11 +11327,11 @@
       "executable": false
     },
     "tests/rer/identity.test.mjs": {
-      "sha256": "b90c21f4b032e3c1df18025da39df637db7acfe3a4e53f65bcb956bd5485f931",
+      "sha256": "af7ca7d1fd2917458227e58e675192044e5b02cbcbac8c4452361108d8b70eb0",
       "executable": false
     },
     "tests/rer/journey.test.mjs": {
-      "sha256": "2023b9cf9171cab7ad227adb565438bdbe3ffbbd1c3f6c1b277a4d315d27dacc",
+      "sha256": "22d707606f475309d78d245d7ca28646afae399e6d37c87dcbe4f7d564a987ed",
       "executable": false
     },
     "tests/rer/managed-mail.mjs": {
