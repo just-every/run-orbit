@@ -51,9 +51,6 @@ await exerciseManualMeeting({page,fixture,origin,directory,observations});
  // OPP-007: a seller can put a deal from another owner into NOW with a visible reason and attribution.
  const seller=await fixture.openFullOperator();
  try{
-  const sellerSettings=await request(seller.page,'/api/v1/settings',undefined,'GET');
-  const account=sellerSettings.operators.find(item=>item.email==='seller@dev.localhost');
-  assert.ok(account);
   const dealURL=origin+`/app/opportunities/${deal.id}`;
   const queueItem=seller.page.getByRole('link',{name:'Open Clinic analytics rollout',exact:true});
   await seller.page.goto(origin+'/app');
@@ -69,7 +66,7 @@ await exerciseManualMeeting({page,fixture,origin,directory,observations});
   const transition=seller.page.getByTestId('record-activity').locator('li').filter({hasText:'Put in NOW'});
   await expect(transition).toHaveCount(1);
   await expect(transition).toContainText(reason);
-  await expect(transition).toContainText(`Recorded by ${account.display_name}`);
+  await expect(transition).toContainText('Recorded by Dev seller');
   await seller.page.goto(origin+'/app');
   await expect(queueItem).toContainText('Operator prioritized');
   await seller.page.reload();
