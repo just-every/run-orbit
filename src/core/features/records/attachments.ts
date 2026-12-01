@@ -9,6 +9,7 @@ import { audit, RecordError, type RecordKind } from './shared';
 const callQuery = `SELECT t.id, t.occurred_at AS occurredAt
   FROM timeline_entry_records r JOIN timeline_entries t ON t.id=r.timeline_entry_id
   WHERE r.record_type='opportunity' AND r.record_id=? AND t.kind='manual.call'`;
+const editableCall = "t.source NOT IN ('twilio','calendar-writeback')";
 
 export interface DealAttachment {
   id: string;
@@ -42,30 +43,57 @@ function metadata(object: R2Object): AttachmentMetadata {
   return { name, actor, callId };
 }
 
+async function fullOperatorFence(db: D1Database, operator: AuthenticatedOperator) {
+  const person = await db.prepare(`SELECT ${version('o')} AS version FROM operators o WHERE id=?`)
+    .bind(operator.operatorId).first<{ version: number }>();
+  if (!person) throw new RecordError(403, 'Operator access ended.');
+  const fence = actorFence({ id: operator.sessionId, operator: { id: operator.operatorId, version: person.version } }, Date.now());
+  return {
+    sql: `singleton=1 AND ${fence.sql}
+      AND EXISTS(SELECT 1 FROM access_memberships m WHERE m.workspace_id=mapping.workspace_id
+        AND m.operator_id=? AND m.status='active' AND m.role='legacy_operator')
+      AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=?)
+      AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN ('restore','archive_import'))`,
+    args: [...fence.args, operator.operatorId, operator.operatorId],
+  };
+}
+
+export async function planCallFileCleanup(db: D1Database, kind: RecordKind, recordId: string, callId: string, operator: AuthenticatedOperator, at: string) {
+  if (!await db.prepare("SELECT 1 FROM timeline_entry_records WHERE timeline_entry_id=? AND record_type='opportunity'")
+      .bind(callId).first()) return;
+  const fence = await fullOperatorFence(db, operator);
+  const authority = `SELECT 1 FROM access_legacy_mapping mapping WHERE ${fence.sql}`;
+  const check = async () => {
+    if (!await db.prepare(authority).bind(...fence.args).first()) {
+      throw new RecordError(403, 'Deleting a call with attachments requires current full operator access.');
+    }
+  };
+  await check();
+  return { check, statements: [
+    guard(db, {
+      sql: `EXISTS(${authority})
+        AND EXISTS(SELECT 1 FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id
+          WHERE t.id=? AND t.kind='manual.call' AND ${editableCall}
+            AND r.record_type=? AND r.record_id=?)`,
+      args: [...fence.args, callId, kind, recordId],
+    }),
+    db.prepare(`INSERT OR IGNORE INTO deal_call_file_cleanup
+      SELECT r.timeline_entry_id,r.record_id,mapping.workspace_id,?,?,?
+      FROM timeline_entry_records r JOIN access_legacy_mapping mapping ON mapping.singleton=1
+      WHERE r.timeline_entry_id=? AND r.record_type='opportunity'`).bind(operator.operatorId, at, at, callId),
+    clearGuards(db),
+  ] };
+}
+
 export class DealAttachmentsRepository {
   constructor(private db: D1Database, private bucket: R2Bucket) {}
 
-  private async fullOperatorFence(operator: AuthenticatedOperator) {
-    const person = await this.db.prepare(`SELECT ${version('o')} AS version FROM operators o WHERE id=?`)
-      .bind(operator.operatorId).first<{ version: number }>();
-    if (!person) throw new RecordError(403, 'Operator access ended.');
-    const fence = actorFence({ id: operator.sessionId, operator: { id: operator.operatorId, version: person.version } }, Date.now());
-    return {
-      sql: `singleton=1 AND ${fence.sql}
-        AND EXISTS(SELECT 1 FROM access_memberships m WHERE m.workspace_id=mapping.workspace_id
-          AND m.operator_id=? AND m.status='active' AND m.role='legacy_operator')
-        AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=?)
-        AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN ('restore','archive_import'))`,
-      args: [...fence.args, operator.operatorId, operator.operatorId],
-    };
-  }
-
   /** Legacy Records owns the installation's original workspace. Recheck native authority after R2 reads. */
-  private async dealPrefix(dealId: string, operator: AuthenticatedOperator, callId?: string) {
-    const fence = await this.fullOperatorFence(operator);
+  private async dealPrefix(dealId: string, operator: AuthenticatedOperator, callId?: string, uploading = false) {
+    const fence = await fullOperatorFence(this.db, operator);
     const workspace = await this.db.prepare(`SELECT mapping.workspace_id AS id,
         EXISTS(SELECT 1 FROM opportunities WHERE id=?) AS deal,
-        EXISTS(${callQuery} AND t.id=?) AS call
+        EXISTS(${callQuery} AND t.id=? ${uploading ? `AND ${editableCall}` : ''}) AS call
       FROM access_legacy_mapping mapping WHERE ${fence.sql}`)
       .bind(dealId, dealId, callId || null, ...fence.args)
       .first<{ id: string; deal: number; call: number }>();
@@ -83,14 +111,27 @@ export class DealAttachmentsRepository {
     dealId: string, operator: AuthenticatedOperator, callId: string | undefined,
     body: ReadableStream<Uint8Array>, input: ReturnType<typeof attachmentInput>,
   ) {
-    const checkTarget = () => this.dealPrefix(dealId, operator, callId);
+    const checkTarget = () => this.dealPrefix(dealId, operator, callId, true);
     const prefix = await checkTarget();
     const fileId = createId(), key = prefix + fileId;
-    await storeAttachment(this.bucket, key, body, input, { name: input.name, actor: operator.operatorId, callId: callId ?? '' }, checkTarget);
+    const confirmTarget = async () => {
+      if (await checkTarget() !== prefix) throw new RecordError(409, 'The workspace changed during the upload.');
+    };
+    let publishing = false;
     try {
-      await checkTarget();
+      await storeAttachment(this.bucket, key, body, input, { name: input.name, actor: operator.operatorId, callId: callId ?? '' }, async () => {
+        await confirmTarget();
+        publishing = true;
+      });
+      await confirmTarget();
     } catch (error) {
-      await this.bucket.delete(key);
+      if (!publishing) throw error;
+      await this.db.prepare('INSERT OR IGNORE INTO deal_file_deletions(object_key,operation_id) VALUES(?,?)').bind(key, fileId).run();
+      try {
+        await this.eraseKeys([key]);
+      } catch (cleanupError) {
+        logUnexpected('rejected-file-upload-cleanup', cleanupError);
+      }
       throw error;
     }
     return fileId;
@@ -160,7 +201,7 @@ export class DealAttachmentsRepository {
         const candidate = metadata(file);
         return candidate.name === name && candidate.callId === callId;
       }).map(file => file.key);
-    const fence = await this.fullOperatorFence(operator);
+    const fence = await fullOperatorFence(this.db, operator);
     const plan = this.deletionPlan(dealId, operator.operatorId, name, callId, keys, scope, new Date().toISOString());
     try {
       await this.db.batch([
@@ -168,21 +209,30 @@ export class DealAttachmentsRepository {
           sql: `EXISTS(SELECT 1 FROM access_legacy_mapping mapping WHERE ${fence.sql}
               AND ('workspaces/' || mapping.workspace_id || '/deals/' || ? || '/')=?)
             AND EXISTS(SELECT 1 FROM opportunities WHERE id=?)
-            AND (?='' OR EXISTS(${callQuery} AND t.id=?))`,
-          args: [...fence.args, dealId, prefix, dealId, callId, dealId, callId],
+            AND (?='' OR EXISTS(${callQuery} AND t.id=?))
+            AND NOT EXISTS(SELECT 1 FROM deal_file_deletions WHERE object_key=?)`,
+          args: [...fence.args, dealId, prefix, dealId, callId, dealId, callId, object.key],
         }),
         ...plan.statements, clearGuards(this.db),
       ]);
     } catch (error) {
       if (!refused(error)) throw error;
       await this.dealPrefix(dealId, operator, callId);
+      if (await this.db.prepare('SELECT 1 FROM deal_file_deletions WHERE object_key=?').bind(object.key).first()) {
+        throw new RecordError(404, 'File not found.');
+      }
       throw error;
     }
     if (!await this.db.prepare('SELECT 1 FROM deal_file_deletions WHERE operation_id=?').bind(plan.id).first()) {
       throw new RecordError(404, 'File not found.');
     }
-    await this.eraseConfirmed(keys);
-    return { id: fileId };
+    try {
+      await this.eraseKeys(keys);
+      return { id: fileId, fileCleanupPending: false };
+    } catch (error) {
+      logUnexpected('deal-file-cleanup', error);
+      return { id: fileId, fileCleanupPending: true };
+    }
   }
 
   /** Claim each version once, with its timeline entry and audit in the same D1 batch. */
@@ -213,38 +263,14 @@ export class DealAttachmentsRepository {
     ] };
   }
 
-  async planCallCleanup(kind: RecordKind, recordId: string, callId: string, operator: AuthenticatedOperator, at: string) {
-    const fence = await this.fullOperatorFence(operator);
-    const authority = `SELECT 1 FROM access_legacy_mapping mapping WHERE ${fence.sql}`;
-    const check = async () => {
-      if (!await this.db.prepare(authority).bind(...fence.args).first()) {
-        throw new RecordError(403, 'Deleting a call with attachments requires current full operator access.');
-      }
-    };
-    await check();
-    return { check, statements: [
-      guard(this.db, {
-        sql: `EXISTS(${authority})
-          AND EXISTS(SELECT 1 FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id
-            WHERE t.id=? AND t.kind='manual.call' AND t.source NOT IN ('twilio','calendar-writeback')
-              AND r.record_type=? AND r.record_id=?)`,
-        args: [...fence.args, callId, kind, recordId],
-      }),
-      this.db.prepare(`INSERT OR IGNORE INTO deal_call_file_cleanup
-        SELECT r.timeline_entry_id,r.record_id,mapping.workspace_id,?,?,?
-        FROM timeline_entry_records r JOIN access_legacy_mapping mapping ON mapping.singleton=1
-        WHERE r.timeline_entry_id=? AND r.record_type='opportunity'`).bind(operator.operatorId, at, at, callId),
-      clearGuards(this.db),
-    ] };
-  }
-
   async finishCallCleanup(callId: string) {
-    const { results } = await this.db.prepare('SELECT * FROM deal_call_file_cleanup WHERE call_id=?').bind(callId).all<CallCleanup>();
     try {
+      const { results } = await this.db.prepare('SELECT * FROM deal_call_file_cleanup WHERE call_id=?').bind(callId).all<CallCleanup>();
       for (const row of results) await this.cleanCall(row);
+      return false;
     } catch (error) {
       logUnexpected('call-file-cleanup', error);
-      throw new RecordError(503, 'The call was deleted. File removal is pending and will retry automatically.');
+      return true;
     }
   }
 
@@ -263,8 +289,10 @@ export class DealAttachmentsRepository {
       groups.set(name, keys);
     }
     if (groups.size) {
-      await this.db.batch([...groups].flatMap(([name, keys]) =>
-        this.deletionPlan(job.deal_id, job.actor_id, name, job.call_id, keys, 'call', job.occurred_at).statements));
+      if (job.actor_id) {
+        await this.db.batch([...groups].flatMap(([name, keys]) =>
+          this.deletionPlan(job.deal_id, job.actor_id, name, job.call_id, keys, 'call', job.occurred_at).statements));
+      }
       await this.eraseKeys([...groups.values()].flat());
     }
     // An upload which was already publishing also checks the call after its R2 write.
@@ -287,15 +315,6 @@ export class DealAttachmentsRepository {
     }
   }
 
-  private async eraseConfirmed(keys: string[]) {
-    try {
-      await this.eraseKeys(keys);
-    } catch (error) {
-      logUnexpected('deal-file-cleanup', error);
-      throw new RecordError(503, 'File removal is pending and will retry automatically.');
-    }
-  }
-
   async retryCleanup() {
     if (await archiveImportActive(this.db)) return;
     const calls = await this.db.prepare('SELECT * FROM deal_call_file_cleanup WHERE next_attempt_at<=? ORDER BY next_attempt_at LIMIT 50')
@@ -305,6 +324,20 @@ export class DealAttachmentsRepository {
         await this.cleanCall(job);
       } catch (error) {
         logUnexpected('call-file-cleanup', error);
+      }
+    }
+    const deals = await this.db.prepare('SELECT * FROM deal_record_file_cleanup WHERE next_attempt_at<=? ORDER BY next_attempt_at LIMIT 50')
+      .bind(new Date().toISOString()).all<{ deal_id: string; workspace_id: string }>();
+    for (const job of deals.results) {
+      try {
+        const objects = await this.objects(dealKeyPrefix(job.workspace_id, job.deal_id));
+        if (!await this.db.prepare('SELECT 1 FROM opportunities WHERE id=?').bind(job.deal_id).first()) {
+          await this.eraseKeys(objects.map(object => object.key));
+        }
+        await this.db.prepare('DELETE FROM deal_record_file_cleanup WHERE deal_id=? AND workspace_id=?')
+          .bind(job.deal_id, job.workspace_id).run();
+      } catch (error) {
+        logUnexpected('deal-record-file-cleanup', error);
       }
     }
     const pending = await this.db.prepare('SELECT object_key FROM deal_file_deletions WHERE completed_at IS NULL LIMIT 1000')

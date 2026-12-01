@@ -45,7 +45,8 @@ export function dealAttachmentRoutes(db: D1Database, bucket: R2Bucket | undefine
     app.delete(scope === 'file' ? '/:fileId/all' : '/:fileId', async c => {
       const parsed = id.safeParse(c.req.param('fileId'));
       if (!parsed.success) throw new RecordError(400, 'Invalid file ID.');
-      return c.json(await repository.remove(c.req.param('id')!, parsed.data, c.get('operator'), scope));
+      const result = await repository.remove(c.req.param('id')!, parsed.data, c.get('operator'), scope);
+      return c.json(result, result.fileCleanupPending ? 202 : 200);
     });
   }
   return app;

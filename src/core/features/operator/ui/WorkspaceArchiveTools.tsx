@@ -45,7 +45,7 @@ export function WorkspaceArchiveTools(){
  },[]);
  return <section className="workspace-archive" aria-label="Workspace archives">
   {returnMessage&&<p role="status">{returnMessage}</p>}
-  <header><h2>Export and restore</h2><p>Your whole workspace as one private archive; restore only into an empty installation.</p></header>
+  <header><h2>Export and restore</h2><p>Move workspace records in a private archive and restore into an empty installation. Deal and call attachments need a separate backup of the installation’s file bucket to move with their records.</p></header>
   <section className="workspace-archive__panel" aria-labelledby="archive-export-title"><h3 id="archive-export-title">Export archive</h3><p>Prepare an immutable snapshot, then download its streamed JSON archive. If you leave, progress is saved and preparation resumes when you return to this panel.</p>
    <button disabled={!!busy} onClick={()=>void run('export',async()=>setUnfinishedExports(await unfinishedTransfers('exports')))}>Find unfinished exports</button>
    {unfinishedExports.map(status=><p key={status.id}><button disabled={!!busy} onClick={()=>updateExport(status)}>Use export {transferLabel(status)}</button> — {status.state==='ready'?'Finished — ready to download':status.state}</p>)}

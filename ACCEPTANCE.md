@@ -1203,7 +1203,7 @@ Core · target · **partial** · Cites BASE-INPUT-001, BASE-ROLE-001, BASE-INPUT
 1. Upload a PDF to a deal and a file to a logged call; see both on the deal's Files list with name, type, size, uploader and time; upload a new version of the PDF; and see an executable and a 150 MB file refused with the reason.
 
 **Evidence.** `src/core/features/records/attachments.ts`; `src/core/features/records/attachment-routes.ts`; `src/core/features/operator/ui/record/deal-files.tsx`; `tests/support/deal-attachments.ts`; `tests/delegation-browser/deal-attachments-journey.mjs`
-**Gap.** Deal and logged-call picker/drop uploads use installation-owned R2. The deal groups same-name versions and lists type, size, actor, time and call. The 100 MB and supported-format checks refuse invalid uploads. Other record and activity kinds, native app and camera capture, searchable file names, configurable limits, storage cost, file archive transfer and mail attachment selection remain open.
+**Gap.** Deal and manually logged call picker/drop uploads use installation-owned R2. The deal groups same-name versions and lists type, size, actor, time and call. The 100 MB and supported-format checks refuse invalid uploads. Other record and activity kinds, native app and camera capture, searchable file names, configurable limits, storage cost, file archive transfer and mail attachment selection remain open.
 
 #### RECORD-025 — File access, previews and deletion
 
@@ -1218,7 +1218,7 @@ Core · target · **partial** · From RECORD-018 · Cites BASE-INPUT-001, BASE-R
 4. Delete a version and an activity; remove its owned bytes within the erasure bound while retaining the attributed timeline.
 
 **Evidence.** `src/core/features/records/attachments.ts`; `src/core/features/records/attachment-routes.ts`; `src/core/features/operator/ui/record/deal-files.tsx`; `tests/support/deal-attachments.ts`; `tests/delegation-browser/deal-attachments-journey.mjs`
-**Gap.** Deal downloads check current full-operator access and deal or call linkage, use a private download response and record an audit entry. Full operators can delete a file or a single version from the deal, and deleting a logged call removes its files. The deal timeline records each file name, actor and time. Local R2 tests check physical removal, refusal of old download URLs, and continued access to other versions and same-named files on other targets. Interrupted R2 removals retry on the minute timer. Collaborator and sensitive-field grants, short-lived links, sandboxed previews, whole-record erasure, and attachments on other record and activity kinds remain open.
+**Gap.** Deal downloads check current full-operator access and deal or call linkage, use a private download response and record an audit entry. Full operators can delete a file or one version from a deal. Deleting a manually logged call also removes its files. The deal timeline records the file name, actor and time. Local R2 tests check physical removal, refusal of old download URLs, continued access to untouched versions and same-named files on other records, and cleanup after deal deletion or contact erasure removes a call. Failed or unavailable storage cleanup is queued for the minute timer. Restricted and sensitive-field grants, short-lived links, sandboxed previews, other activity kinds and the five-minute erasure bound under hosted load remain open.
 
 #### RECORD-026 — Captured and sent mail attachments
 
@@ -1246,7 +1246,7 @@ Core · target · **missing** · From RECORD-018 · Cites BASE-INPUT-001, BASE-R
 4. List, upload, download and delete files through the public API; observe files-added/deleted webhooks and keep AI file content inside the exact preview.
 
 **Evidence.** None.
-**Gap.** Migration presets and Records archives do not carry deal or call attachment bytes.
+**Gap.** Migration presets and Records archives omit deal and call attachment bytes and object metadata. The archive panel and local transfer receipt disclose the separate bucket backup.
 
 #### MIGRATE-001 — HubSpot Sales Hub migration
 

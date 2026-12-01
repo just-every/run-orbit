@@ -69,7 +69,7 @@ export function AttachmentPicker({ dealId, callId, onUploaded }: { dealId: strin
 }
 
 function DeleteAttachment({ dealId, file, version, onDeleted }: {
-  dealId: string; file: DealAttachment; version?: number; onDeleted: () => void;
+  dealId: string; file: DealAttachment; version?: number; onDeleted: (fileCleanupPending?: boolean) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
@@ -82,9 +82,9 @@ function DeleteAttachment({ dealId, file, version, onDeleted }: {
     setError('');
     try {
       const path = `${filesPath(dealId)}/${file.id}`;
-      await recordsRequest(version === undefined ? `${path}/all` : path, 'DELETE');
+      const result = await recordsRequest<{ fileCleanupPending: boolean }>(version === undefined ? `${path}/all` : path, 'DELETE');
       setAsking(false);
-      onDeleted();
+      onDeleted(result.fileCleanupPending);
     } catch (reason) {
       setError((reason as Error).message);
     } finally {
@@ -103,8 +103,8 @@ function DeleteAttachment({ dealId, file, version, onDeleted }: {
     : <button ref={trigger} type="button" className="operator-text-button" onClick={() => setAsking(true)}>{action}</button>;
 }
 
-export function DealFiles({ dealId, revision, onUploaded, onDeleted }: {
-  dealId: string; revision: number; onUploaded: () => void; onDeleted: () => void;
+export function DealFiles({ dealId, revision, onUploaded, onDeleted, cleanupQueued }: {
+  dealId: string; revision: number; onUploaded: () => void; onDeleted: (fileCleanupPending?: boolean) => void; cleanupQueued: boolean;
 }) {
   const load = useCallback(() => recordsRequest<{ files: DealAttachment[] }>(filesPath(dealId)), [dealId, revision]);
   const { data, error, loading, reload } = useOperatorResource(`deal-files:${dealId}`, load);
@@ -119,6 +119,7 @@ export function DealFiles({ dealId, revision, onUploaded, onDeleted }: {
 
   return <section className="r-file-panel" aria-labelledby="deal-files-heading">
     <h2 id="deal-files-heading">Files</h2>
+    {cleanupQueued && <p role="status">File removal from storage was queued. Orbit retries it automatically.</p>}
     {!error && <AttachmentPicker dealId={dealId} onUploaded={onUploaded}/>}
     {error ? <p role="alert">{error.message} <button className="operator-text-button" type="button" onClick={reload}>Retry</button></p>
       : loading ? <p role="status">Loading files…</p>

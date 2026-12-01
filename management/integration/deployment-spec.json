@@ -526,6 +526,12 @@
       "name": "0094_deal_file_deletions.sql",
       "sha256": "5b814ba98988978a26885af77b5890255b94d50341a502aa0a650f1655dcd2b3",
       "sql": "CREATE TABLE deal_file_deletions (\n  object_key TEXT PRIMARY KEY,\n  operation_id TEXT NOT NULL,\n  completed_at TEXT\n);\n\nCREATE INDEX deal_file_deletions_operation ON deal_file_deletions(operation_id);\nCREATE INDEX deal_file_deletions_pending\n  ON deal_file_deletions(object_key) WHERE completed_at IS NULL;\n\nCREATE TABLE deal_call_file_cleanup (\n  call_id TEXT NOT NULL,\n  deal_id TEXT NOT NULL,\n  workspace_id TEXT NOT NULL,\n  actor_id TEXT NOT NULL,\n  occurred_at TEXT NOT NULL,\n  next_attempt_at TEXT NOT NULL,\n  PRIMARY KEY (call_id, deal_id)\n);\n\nCREATE INDEX deal_call_file_cleanup_due ON deal_call_file_cleanup(next_attempt_at);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0095_file_parent_cleanup.sql",
+      "sha256": "f33432b15e860d84eb207f365ffe726affb4c3c1d9e396409c47cbc05632abcf",
+      "sql": "CREATE TABLE deal_record_file_cleanup (\n  deal_id TEXT NOT NULL,\n  workspace_id TEXT NOT NULL,\n  next_attempt_at TEXT NOT NULL,\n  PRIMARY KEY (deal_id, workspace_id)\n);\n\nCREATE INDEX deal_record_file_cleanup_due ON deal_record_file_cleanup(next_attempt_at);\n\nCREATE TRIGGER queue_deleted_deal_files BEFORE DELETE ON opportunities\nWHEN NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN ('restore','archive_import'))\nBEGIN\n  INSERT OR IGNORE INTO deal_record_file_cleanup\n  SELECT OLD.id, workspace_id, strftime('%Y-%m-%dT%H:%M:%fZ','now')\n  FROM access_legacy_mapping WHERE singleton=1;\nEND;\n\n-- A manual call deletion has already recorded the acting operator in the same batch.\n-- During privacy erasure, leave the actor empty so cleanup does not recreate file names in history.\nCREATE TRIGGER queue_erased_call_files BEFORE DELETE ON timeline_entries\nWHEN OLD.kind='manual.call'\n  AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN ('restore','archive_import'))\nBEGIN\n  INSERT OR IGNORE INTO deal_call_file_cleanup\n  SELECT OLD.id, r.record_id, mapping.workspace_id, '',\n    strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now')\n  FROM timeline_entry_records r JOIN access_legacy_mapping mapping ON mapping.singleton=1\n  WHERE r.timeline_entry_id=OLD.id AND r.record_type='opportunity';\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

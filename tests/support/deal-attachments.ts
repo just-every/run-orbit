@@ -20,7 +20,8 @@ export async function dealAttachmentsProof(db: D1Database, bucket: R2Bucket, act
   });
   const app = createApp({ database: db, attachments: storage, assets: { fetch: async () => new Response(null, { status: 404 }) } });
   const origin = 'https://orbit.test';
-  const request = (path: string, init: RequestInit = {}, token: string | null = session.token) => app.request(origin + '/api/v1/records' + path, {
+  const withoutStorage = createApp({ database: db, assets: { fetch: async () => new Response(null, { status: 404 }) } });
+  const request = (path: string, init: RequestInit = {}, token: string | null = session.token, runtime = app) => runtime.request(origin + '/api/v1/records' + path, {
     ...init, headers: { origin, ...(token ? { Cookie: '__Host-orbit_session=' + token } : {}), ...init.headers },
   });
   async function json<T>(response: Response, status: number): Promise<T> {
@@ -102,6 +103,12 @@ export async function dealAttachmentsProof(db: D1Database, bucket: R2Bucket, act
   assert.match((await json<{ error: string }>(await upload('program.pdf', encode('MZ')), 400)).error, /type/i);
   assert.match((await json<{ error: string }>(await upload('too-big.pdf', first, { size: 150_000_000 }), 413)).error, /100 MB/);
   assert.equal((await upload('wrong-deal.txt', callFile, { call: unrelated.id })).status, 404);
+  const providerCall = await json<{ id: string }>(await post(record + '/entries', {
+    kind: 'call', text: 'Provider receipt fixture', durationMinutes: 1, occurredAt,
+  }), 200);
+  await db.prepare("UPDATE timeline_entries SET source='twilio' WHERE id=?").bind(providerCall.id).run();
+  assert.equal((await upload('provider.txt', callFile, { call: providerCall.id })).status, 404);
+  assert.equal((await remove(record + '/entries/' + providerCall.id)).status, 409);
   assert.equal((await upload('interrupted.pdf', second, { size: second.byteLength + 1 })).status, 400);
   const prefix = `workspaces/workspace/deals/${deal.id}/`;
   const stored = await bucket.list({ prefix });
@@ -141,7 +148,12 @@ export async function dealAttachmentsProof(db: D1Database, bucket: R2Bucket, act
   await assertAvailable(otherFiles + '/' + sameNameOnOther.id, first);
 
   const survivor = await json<{ id: string }>(await upload('Deal only.txt', callFile), 201);
-  await json(await remove(record + '/entries/' + call.id), 200);
+  const reclassify = await request(record + '/entries/' + call.id, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'note', text: 'Reviewed terms', occurredAt }),
+  });
+  assert.equal(reclassify.status, 409);
+  await assertAvailable(filesPath + '/' + callUpload.id, callFile);
+  assert.deepEqual(await json(await remove(record + '/entries/' + call.id), 200), { id: call.id, fileCleanupPending: false });
   for (const { id } of [callUpload, callRevision, sameNameOnCall]) await assertGone(id);
   await assertAvailable(filesPath + '/' + survivor.id, callFile);
   await assertAvailable(otherFiles + '/' + sameNameOnUnrelatedCall.id, callFile);
@@ -165,13 +177,44 @@ export async function dealAttachmentsProof(db: D1Database, bucket: R2Bucket, act
 
   const retry = await json<{ id: string }>(await upload('Retry.txt', callFile), 201);
   failDeletion = true;
-  const pending = await json<{ error: string }>(await remove(filesPath + '/' + retry.id), 503);
-  assert.match(pending.error, /will retry/);
+  const pending = await json(await remove(filesPath + '/' + retry.id), 202);
+  assert.deepEqual(pending, { id: retry.id, fileCleanupPending: true });
   assert.ok(await bucket.head(prefix + retry.id), 'the simulated outage interrupted physical removal');
   assert.equal((await request(filesPath + '/' + retry.id)).status, 404, 'accepted deletion withdraws the link during an outage');
+  const replacement = await json<{ id: string }>(await upload('Retry.txt', callFile), 201);
+  assert.equal((await remove(filesPath + '/' + retry.id + '/all')).status, 404, 'a withdrawn version cannot erase a replacement');
+  const delayedCall = await json<{ id: string }>(await post(record + '/entries', { kind: 'call', text: 'Next call', durationMinutes: 5, occurredAt }), 200);
+  const delayed = await json<{ id: string }>(await upload('Delayed call.txt', callFile, { call: delayedCall.id }), 201);
+  assert.deepEqual(await json(await request(record + '/entries/' + delayedCall.id, { method: 'DELETE' }, session.token, withoutStorage), 200),
+    { id: delayedCall.id, fileCleanupPending: true });
+  assert.equal((await request(filesPath + '/' + delayed.id)).status, 404);
+  assert.ok(await bucket.head(prefix + delayed.id), 'the missing binding left a durable cleanup job');
   failDeletion = false;
-  await new DealAttachmentsRepository(db, bucket).retryCleanup();
+  const cleanup = new DealAttachmentsRepository(db, bucket);
+  await cleanup.retryCleanup();
   await assertGone(retry.id);
+  await assertGone(delayed.id);
+  await assertAvailable(filesPath + '/' + replacement.id, callFile);
   assert.equal(await db.prepare("SELECT count(*) FROM audit_entries WHERE action='file.deleted' AND entity_id=? AND actor_id=?")
-    .bind(deal.id, actor).first('count(*)'), 5, 'cleanup retries retain one attributed event');
+    .bind(deal.id, actor).first('count(*)'), 6, 'cleanup retries retain one attributed event per deletion');
+
+  const contact = await json<{ id: string }>(await post('/contact', { name: 'Call participant', email: 'call-attachment-erase@attachments.test' }), 201);
+  const erasedCall = await json<{ id: string }>(await post(record + '/entries', {
+    kind: 'call', text: 'Contact erasure removes this call', durationMinutes: 5, occurredAt, contactIds: [contact.id],
+  }), 200);
+  const erased = await json<{ id: string }>(await upload('Private customer file.txt', callFile, { call: erasedCall.id }), 201);
+  const eraseRecord = (target: string) => request(target, {
+    method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmed: true }),
+  });
+  await json(await eraseRecord('/contact/' + contact.id), 200);
+  await cleanup.retryCleanup();
+  await assertGone(erased.id);
+  const afterErasure = await json<unknown>(await request(record), 200);
+  assert.ok(!JSON.stringify(afterErasure).includes('Private customer file.txt'), 'privacy cleanup does not reintroduce an erased filename');
+
+  await json(await eraseRecord(record), 200);
+  await cleanup.retryCleanup();
+  assert.equal((await bucket.list({ prefix })).objects.length, 0, 'erasing the deal clears its remaining files');
+  await assertAvailable(otherFiles + '/' + sameNameOnOther.id, first);
+  await assertAvailable(otherFiles + '/' + sameNameOnUnrelatedCall.id, callFile);
 }

@@ -55,7 +55,13 @@ function EditableOpportunityRecordPage(){
   reread:async()=>dealContextValues(await readContext<OpportunityContext>('opportunity',id)),onSaved:reload});
  const [composing,setComposing]=useState(false);
  const [filesRevision,setFilesRevision]=useState(0);
+ const [cleanupQueuedFor,setCleanupQueuedFor]=useState<string>();
  const refreshFiles=()=>setFilesRevision(revision=>revision+1);
+ const filesDeleted=(fileCleanupPending?:boolean)=>{
+  setCleanupQueuedFor(fileCleanupPending?id:undefined);
+  refreshFiles();
+  reload();
+ };
  useRefresh(reload);
  if(!data)return <OperatorShell title="Opportunity">{resource.error?<OperatorState kind="error">{resource.error.message}</OperatorState>:<OperatorState>Loading opportunity…</OperatorState>}</OperatorShell>;
  const {detail,settings,opportunity,drafts,messages,handoffs}=data,workspace=settings.workspace,name=String(record.value('title')??opportunity.title);
@@ -67,8 +73,8 @@ function EditableOpportunityRecordPage(){
   <RecordFrame
    waiting={<WorkflowRecordApprovals kind="opportunity" id={id} workspace={workspace} onChanged={reload}/>}
    next={closed?null:<><NextAction opportunity={opportunity} presentation={workspace} aiConfigured={Boolean(data.configuration?.aiConfigured)} reload={reload} composing={composing} onCompose={()=>setComposing(!composing)}/>{composing?<div className="r-composer"><EvidenceActions opportunity={opportunity} reload={reload} mode="draft"/></div>:null}</>}
-   activity={<DealActivity opportunity={opportunity} drafts={drafts} messages={messages} handoffs={handoffs} reload={reload} onFilesChanged={refreshFiles}/>}
-   folds={<><DealFiles key={id} dealId={id} revision={filesRevision} onUploaded={refreshFiles} onDeleted={()=>{refreshFiles();reload();}}/><ObligationPanel opportunityId={id} presentation={workspace}/><FollowUpResults outcomes={messages?.outcomes} presentation={workspace}/><RecordedDetails opportunity={opportunity} presentation={workspace} reload={reload}/></>}
+   activity={<DealActivity opportunity={opportunity} drafts={drafts} messages={messages} handoffs={handoffs} reload={reload} onFilesChanged={refreshFiles} onFilesDeleted={filesDeleted}/>}
+   folds={<><DealFiles key={id} dealId={id} revision={filesRevision} onUploaded={refreshFiles} onDeleted={filesDeleted} cleanupQueued={cleanupQueuedFor===id}/><ObligationPanel opportunityId={id} presentation={workspace}/><FollowUpResults outcomes={messages?.outcomes} presentation={workspace}/><RecordedDetails opportunity={opportunity} presentation={workspace} reload={reload}/></>}
    details={<DetailsPanel>
     <DealValues id={id} record={record} settings={settings} scheduled={scheduled} definitions={definitions} context={context} onChanged={reload}/>
     <DealPeople dealId={id} form={context} titles={titles} closed={closed}/>
