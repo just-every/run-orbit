@@ -10363,7 +10363,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "94fabb825257f519d5aeb5572b6da8a0173875c1b6d51a6b8d11052500ee49c7",
+      "sha256": "83b1ebc88cf701bb0875fa2d0df23864bf68ac893b98509f53ca5069c69db7c6",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
@@ -10611,7 +10611,7 @@
       "executable": false
     },
     "tests/core/platform-boundaries.test.ts": {
-      "sha256": "9bd4cb74a78d7786d0e8d078412ada70c1f26937ccb3ab3f3842e00bc2839a81",
+      "sha256": "659a1f571e6d63cf9243cceabc08aa580d921bc8a22a0e7dcc7671e30660c66f",
       "executable": false
     },
     "tests/core/prior-auth-upgrade.test.ts": {
@@ -10819,7 +10819,7 @@
       "executable": false
     },
     "tests/e2e/records.spec.mjs": {
-      "sha256": "9813f4c75a56345c1252e4a546d76640323940b8b5a5e98a6b40e2e3d7e691a2",
+      "sha256": "a2f7fca1303ca2ae0f583949c19d1fd70f0266205e58464b4a5a9561303f555d",
       "executable": false
     },
     "tests/e2e/removal-handover.mjs": {
@@ -10839,7 +10839,7 @@
       "executable": false
     },
     "tests/e2e/worker-smoke.spec.mjs": {
-      "sha256": "c7d459a95d2ca4c5dfb4611e5a4d7e8605f7060b936c12ae85ea1037fb2ecf7a",
+      "sha256": "c3a0cf8e85d7e304cc51cb129b87e57cfed46c399f1c019bd9cce0e286b33849",
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {

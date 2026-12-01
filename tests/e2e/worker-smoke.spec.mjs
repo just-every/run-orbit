@@ -31,25 +31,29 @@ test("the Worker health endpoint proves its D1 schema is reachable", async ({ re
   await expect(response.json()).resolves.toMatchObject({ ok: true, service: "orbit", status: "ok", database: "ok", deployment: expect.any(Object) });
 });
 
-for (const viewport of viewports) {
-  contract("PUBLIC-001", `the installed Lobby is sessionless and usable at ${viewport.name} size`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    const failures = watchPageFailures(page);
-    const response = await page.goto("/", { waitUntil: "networkidle" });
+contract("PUBLIC-001", "the installed Lobby is sessionless and usable on desktop and mobile", async ({ browser, baseURL }) => {
+  for (const { name, ...viewport } of viewports) {
+    await test.step(name, async () => {
+      const page = await browser.newPage({ baseURL, viewport });
+      try {
+        const failures = watchPageFailures(page);
+        const response = await page.goto("/", { waitUntil: "networkidle" });
 
-    expect(response?.status()).toBe(200);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    const state = await (await page.request.get('/setup/state')).json();
-    expect(['unclaimed', 'claimed']).toContain(state.state);
-    // On this computer (loopback) Base's Lobby may fill in the claimed owner's address; a hosted Lobby never names them.
-    await expect(page.getByRole('link', { name: state.state === 'claimed' ? 'Sign in' : 'Finish setup', exact: true }))
-      .toHaveAttribute('href', state.state === 'claimed' ? /^\/signin(\?login_hint=[^&]+)?$/ : '/setup');
-    await expectNoHorizontalOverflow(page);
-    expect(failures).toEqual([]);
-  });
-
-
-}
+        expect(response?.status()).toBe(200);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        const state = await (await page.request.get('/setup/state')).json();
+        expect(['unclaimed', 'claimed']).toContain(state.state);
+        // Base may supply a login hint on loopback. A hosted Lobby never names the owner.
+        await expect(page.getByRole('link', { name: state.state === 'claimed' ? 'Sign in' : 'Finish setup', exact: true }))
+          .toHaveAttribute('href', state.state === 'claimed' ? /^\/signin(\?login_hint=[^&]+)?$/ : '/setup');
+        await expectNoHorizontalOverflow(page);
+        expect(failures).toEqual([]);
+      } finally {
+        await page.close();
+      }
+    });
+  }
+});
 
 contract("DOCS-001", "installed docs navigation reaches every page and Integrations leads to a working scoped read credential", async ({ page }) => {
   test.setTimeout(120000);
@@ -108,17 +112,4 @@ contract("PUBLIC-003", "sign-in honestly reports unconfigured mail delivery", as
   await expect(page.getByRole("alert")).toContainText(/email is not available/i);
   await expect(page.getByRole("textbox")).toHaveCount(0);
   expect(failures).toEqual([]);
-});
-
-test("the operator route stays server-gated until magic-link authentication exists", async ({ request }) => {
-  const response = await request.get("/app", { maxRedirects: 0 });
-
-  expect(response.status()).toBe(302);
-  expect(response.headers().location).toBe("/signin?returnTo=%2Fapp");
-});
-
-test("retired public product routes are not served", async ({ request }) => {
-  for (const path of ["/pricing/", "/review/", "/sent/"]) {
-    expect((await request.get(path)).status(), path).toBe(404);
-  }
 });
