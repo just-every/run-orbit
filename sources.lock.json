@@ -11655,7 +11655,7 @@
       "executable": false
     },
     "tests/support/current-sales-data.ts": {
-      "sha256": "6da0e985d3e3f7f7eebbc47e9f17c2e369aa081fa129b18dc92b29d4eec6cfca",
+      "sha256": "c5736035c647ec5e5dee207cad06d5b3614b7da1894414185d450f32b6591805",
       "executable": false
     },
     "tests/support/current-sales-local.ts": {

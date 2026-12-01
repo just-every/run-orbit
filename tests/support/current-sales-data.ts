@@ -61,10 +61,13 @@ export async function currentSalesData(f:CaptureFixture){
  const scheduledDraft=await new OutreachRepository(f.db).createDraft(f.opportunity,{contactId:f.ana,subject:'Freshly reviewed scheduled follow-up',body:'This needs new receiver authorization'},f.operator);
  const scheduled=await new ApprovalRepository(f.db).approve(scheduledDraft.id,1,f.operator,{scheduledAt:new Date(Date.now()+2*86400000).toISOString()});assert.equal(scheduled.state,'scheduled');
  const extraRecipients={to:['second@acme.example'],cc:['z-cc@acme.example','a-cc@acme.example'],bcc:['blind@acme.example','ana@acme.example']};
- const recipientDraftInput={contactId:f.bob,subject:'Review the rollout',body:'What dates should we discuss?',additionalRecipients:extraRecipients};
- const {id:dealDraft}=await call(`${native}/workbench/opportunities/${f.opportunity}/drafts`,recipientDraftInput);
- const {id:recordDraft}=await call(`${native}/workbench/records/contact/${f.bob}/drafts`,{...recipientDraftInput,opportunityId:null});
- const draftRecipients={dealDraft,recordDraft,lists:{...extraRecipients,to:['bob@acme.example',...extraRecipients.to]}};
+ const primaryEmail='recipient-review@acme.example';
+ const primary=await call(`${native}/records/contact`,{name:'Recipient Review',email:primaryEmail,company_id:f.company,contactability:'contactable'});
+ const recipientDeal=await call(`${native}/records/opportunity`,{title:'Draft recipient review',stage_id:stage.id,value_cents:0,company_id:f.company,contact_ids:[primary.id],primary_contact_id:primary.id});
+ const recipientDraftInput={contactId:primary.id,subject:'Review the rollout',body:'What dates should we discuss?',additionalRecipients:extraRecipients};
+ const {id:dealDraft}=await call(`${native}/workbench/opportunities/${recipientDeal.id}/drafts`,recipientDraftInput);
+ const {id:recordDraft}=await call(`${native}/workbench/records/contact/${primary.id}/drafts`,{...recipientDraftInput,opportunityId:null});
+ const draftRecipients={dealDraft,recordDraft,lists:{...extraRecipients,to:[primaryEmail,...extraRecipients.to]}};
  const ai=createApp({database:f.db,assets:{fetch:async()=>new Response(null,{status:404})},aiProvider:{provider:'paid-edge-fixture',model:'account-summary',inputCostPerMillion:2,outputCostPerMillion:4,generate:async(request:any)=>({output:{explanation:'Review the recorded rollout evidence.',subject:'',body:'',evidenceIds:[request.evidence[0].id]},inputTokens:100,outputTokens:50})}});
  const aiCall=async(path:string,body:unknown)=>{const response=await ai.request('https://orbit.test/api/v1/assistance/'+path,{method:'POST',headers:{Cookie:f.cookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:JSON.stringify(body)});assert.equal(response.status,200,await response.clone().text());return response.json() as Promise<any>;};
  const aiPreview=await aiCall('preview',{opportunityId:f.opportunity,contactId:f.ana,feature:'explanation'});await aiCall('generate',{previewId:aiPreview.id});
