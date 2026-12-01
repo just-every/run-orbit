@@ -8103,7 +8103,7 @@
       "executable": false
     },
     "src/core/features/quotes/pdf.ts": {
-      "sha256": "03e59de99b6cec0339b2ba3b364c60c494f0475ec06c0bea945df36587fa59fb",
+      "sha256": "2a090bb53913fb3d02986d9dcd01dd4e39185371e2424ef768345ee5ad26361b",
       "executable": false
     },
     "src/core/features/quotes/repository.ts": {
@@ -10819,7 +10819,7 @@
       "executable": false
     },
     "tests/e2e/deal-quotes.mjs": {
-      "sha256": "c30736b8ab16bd2c54c070b99cae760b79633dafa8ec1f3224c8c64428ea04bc",
+      "sha256": "7a2425f50df7b7ddd3bdad98469f1316d62c5bad7d8ebb871827b17441975e8e",
       "executable": false
     },
     "tests/e2e/imports-clinic.mjs": {

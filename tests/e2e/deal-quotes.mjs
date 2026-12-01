@@ -24,7 +24,7 @@ export async function dealQuoteJourney(page, { opportunity, recipient, otherOppo
   await page.goto(`/app/opportunities/${opportunity.id}`);
   const panel = page.getByRole('region', { name: 'Quotes', exact: true });
   await panel.getByText('Company price book', { exact: true }).click();
-  for (const [name, price] of [['Annual plan', '125.00'], ['Onboarding', '20.00']]) {
+  for (const [name, price] of [['Annual plan', '125.00'], ['Démarrage', '20.00']]) {
     await panel.getByLabel('Product name', { exact: true }).fill(name);
     await panel.getByLabel('Default unit price (USD)', { exact: true }).fill(price);
     await panel.getByRole('button', { name: 'Add product', exact: true }).click();
@@ -47,7 +47,7 @@ export async function dealQuoteJourney(page, { opportunity, recipient, otherOppo
   await first.getByLabel('Discount (%)').fill('10');
   await form.getByRole('button', { name: 'Add line', exact: true }).click();
   const second = form.getByRole('group', { name: 'Line 2', exact: true });
-  await second.getByRole('combobox', { name: 'Product', exact: true }).selectOption({ label: 'Onboarding' });
+  await second.getByRole('combobox', { name: 'Product', exact: true }).selectOption({ label: 'Démarrage' });
   await second.getByLabel('Quantity').fill('3');
   await second.getByLabel('Unit price (USD)').fill('19.99');
   await form.getByRole('combobox', { name: 'US sales tax treatment', exact: true }).selectOption('collect');
@@ -68,7 +68,7 @@ export async function dealQuoteJourney(page, { opportunity, recipient, otherOppo
     const { totalPages, text } = await extractText(document, { mergePages: true });
     expect(totalPages).toBe(1);
     for (const value of [
-      'Annual plan', 'Onboarding', recipient.name, recipient.email, expires,
+      'Annual plan', 'Démarrage', recipient.name, recipient.email, expires,
       '$225.00', '$59.97', 'Subtotal $309.97', 'Discount $25.00', 'Sales tax $23.51',
       'Total USD $308.48', 'US sales tax 8.25% on the discounted subtotal',
     ]) expect(text.replace(/\s+/g, ' ')).toContain(value);
@@ -101,6 +101,15 @@ export async function dealQuoteJourney(page, { opportunity, recipient, otherOppo
   const record = await page.request.get(`/api/v1/records/opportunity/${opportunity.id}`);
   const after = (await record.json()).record;
   expect([after.value_cents, after.stage_id, after.lifecycle]).toEqual([opportunity.value_cents, opportunity.stage_id, opportunity.lifecycle]);
+
+  await panel.getByRole('button', { name: 'Edit as new version', exact: true }).click();
+  await form.getByLabel('Tax explanation').fill('Resale certificate on file 雪');
+  await form.getByRole('button', { name: 'Save version for review' }).click();
+  await panel.getByRole('button', { name: 'Approve version 3 for PDF export' }).click();
+  await expect(panel.getByText(/PDF font cannot display/)).toBeVisible();
+  const version3 = (await preview()).current;
+  expect(version3.approvedAt).toBeNull();
+  expect((await page.request.get(pdf(version3.id))).status()).toBe(409);
 
   const erased = await page.request.delete(`/api/v1/records/contact/${recipient.id}`, {
     headers: { Origin: origin }, data: { confirmed: true },
