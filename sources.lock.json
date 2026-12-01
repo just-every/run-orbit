@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "305aa131616159829eebb52da8b4ceeb64e7a936fbd3935b539d76e1c748d912",
+      "sha256": "141ea85c17b0bee7f7f9f6480b762ee631bb817170595c73b5cd16c0cbb5e8a2",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c64cd5da99fc038d514f54f233c24d06f88178cf95f912e415a94c7280c3b196",
+      "sha256": "06d4b39cb30da3a3472fba557ab4eda200fa416780ec40e333ff70afa43d748a",
       "executable": false
     },
     "DEMO.md": {
@@ -10859,7 +10859,7 @@
       "executable": false
     },
     "tests/e2e/readable-merge.mjs": {
-      "sha256": "6db2f121813a7f298e1e03c03a7215deede8a87d71b1c22e95d4db1d881bc783",
+      "sha256": "6b5034bb6a6cad91a2cf56059ac55d4c768ab5d19b42823308ba1726ea543d02",
       "executable": false
     },
     "tests/e2e/records.spec.mjs": {
@@ -10870,8 +10870,8 @@
       "sha256": "da715e94fb4f50bb146978c800e05ef6aeec31fec4687a54527dfb9e9742e23f",
       "executable": false
     },
-    "tests/e2e/sequences.spec.mjs": {
-      "sha256": "e3edb235e31a80a22934d75c7bc813cec90aface13701855ee0ad627121de67c",
+    "tests/e2e/sequences.mjs": {
+      "sha256": "9b9f41530bbcfe953a8f5a9ec5ed508b0a4ce497193635f1f301699b80599c2d",
       "executable": false
     },
     "tests/e2e/stale-review.spec.mjs": {

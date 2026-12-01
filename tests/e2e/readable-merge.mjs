@@ -1,4 +1,5 @@
-import {expect} from '@playwright/test';
+import {sequenceLibraryJourney} from './sequences.mjs';
+import {expect,test} from '@playwright/test';
 import {authenticateOperator} from './operator-session.mjs';
 
 export async function readableMergeReview(browser,page,draft,info){
@@ -39,5 +40,6 @@ export async function readableMergeReview(browser,page,draft,info){
   const timelineDraft=page.locator(`a[href="/app/drafts/${draft.id}"]`).first();await expect(timelineDraft).toHaveText(render.subject);await expect(timelineDraft).not.toContainText('{{');
   for(const width of [1440,390]){await page.setViewportSize({width,height:900});await timelineDraft.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath(`rendered-draft-timeline-${width}.png`),fullPage:true});}
 
+  await test.step('SEQUENCE-001 save, reorder, reload and copy a five-step sequence', () => sequenceLibraryJourney(page,owner));
  }finally{await ownerContext.close();}
 }

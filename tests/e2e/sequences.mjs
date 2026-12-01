@@ -1,19 +1,7 @@
 import { expect } from '@playwright/test';
-import { contract } from '../contract.mjs';
-import { authenticateOperator } from './operator-session.mjs';
 
-contract('SEQUENCE-001', 'operators save, reorder, reload and copy a five-step sequence', async ({ browser, context, page, baseURL }) => {
-  await authenticateOperator(context);
-  const teammate = await browser.newContext({ baseURL, viewport: { width: 390, height: 900 } });
-  try {
-    await authenticateOperator(teammate, { owner: true });
-    await sequenceLibraryJourney(page, await teammate.newPage());
-  } finally {
-    await teammate.close();
-  }
-});
-
-async function sequenceLibraryJourney(seller, teammate) {
+export async function sequenceLibraryJourney(seller, teammate) {
+  await teammate.setViewportSize({ width: 390, height: 900 });
   const title = 'Discovery sequence';
   const savedButton = page => page.getByRole('button', { name: /^Discovery sequence (Private|Workspace)/ });
   const preview = page => page.getByRole('region', { name: 'Sequence preview' });
