@@ -10883,7 +10883,7 @@
       "executable": false
     },
     "tests/delegation-browser/deal-attachments-journey.mjs": {
-      "sha256": "5c5e006ea85c72bfdffa2d0f1971f9bf341e0b6a56a9b19fa2e68e33a7599d03",
+      "sha256": "872d281ccff5a0368f393d41384270ed0fe3c73dfeb2a5c2d44539559bdb31e0",
       "executable": false
     },
     "tests/delegation-browser/journey.mjs": {
@@ -10915,7 +10915,7 @@
       "executable": false
     },
     "tests/delegation-browser/records-layout.test.ts": {
-      "sha256": "022ab251b27366b8d0949410b6a9e06b32acc069d6d2e794bbf8eee0c9011ad8",
+      "sha256": "c9ed20a4f636589e8437901cf4b67220cae295a0d4b3df8025b55739fc50a2cc",
       "executable": false
     },
     "tests/delegation-browser/records-search-hydration-journey.mjs": {

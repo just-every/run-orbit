@@ -79,7 +79,7 @@ test('RECORD-022 seller owner views and grouped searches, OUT-013 send consent a
     await nativeLongRecordLayoutJourney(await context.newPage());
     await recordsSearchHydrationJourney(await context.newPage());
     await typedFieldsJourney(await context.newPage(),calendarData.contact);
-    await dealAttachmentsJourney(await context.newPage());
+    await dealAttachmentsJourney(await context.newPage(),{safety_review:true});
   } finally {
     await browser?.close();
     await runtime.teardown();

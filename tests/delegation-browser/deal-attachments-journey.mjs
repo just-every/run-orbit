@@ -1,15 +1,15 @@
 import { expect } from '@playwright/test';
 
 /** Native deal and call pickers, version links and deletion on the emitted Worker. */
-export async function dealAttachmentsJourney(page) {
+export async function dealAttachmentsJourney(page, customFields) {
   const origin = new URL((await page.request.get('/health')).url()).origin;
   const settings = await (await page.request.get('/api/v1/settings')).json();
   const records = '/api/v1/records/opportunity';
   const deal = await page.request.post(records, {
     headers: { Origin: origin },
-    data: { title: 'File versions browser proof', stage_id: settings.stages[0].id, value_cents: 0 },
+    data: { title: 'File versions browser proof', stage_id: settings.stages[0].id, value_cents: 0, custom_fields: customFields },
   });
-  expect(deal.status()).toBe(201);
+  expect(deal.status(), await deal.text()).toBe(201);
   const { id } = await deal.json();
   const call = await page.request.post(`${records}/${id}/entries`, {
     headers: { Origin: origin },
