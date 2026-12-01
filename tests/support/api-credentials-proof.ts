@@ -36,6 +36,8 @@ export async function proveApiCredentials(db:D1Database,actor:string,cookie:stri
  await db.prepare('UPDATE opportunities SET stage_id=? WHERE id=?').bind(apiStage,record).run();
  await db.prepare("INSERT INTO opportunities(id,title,lifecycle,stage_id,value_cents,score,band,queue_state,created_at,updated_at) VALUES(?,'synthetic-orbit-6','open',?,0,0,'low','none',?,?)").bind(outsideRecord,apiStage,now,now).run();
  assert.equal((await publicRequest()).status,200,'Standalone API credential authenticates without a native session');
+ assert.equal((await publicRequest('/contacts')).status,403,'A deal credential cannot list contacts');
+ assert.equal((await publicRequest('/contacts/'+record)).status,403,'A deal credential cannot read a contact');
  assert.equal((await publicRequest('/deals','GET',undefined,null)).status,401,'Missing credential is refused');
  assert.equal((await publicRequest('/deals','GET',undefined,null,{Cookie:cookie})).status,401,'An owner cookie never authenticates the public API');
  assert.equal((await publicRequest('/deals','GET',undefined,'synthetic-orbit-2')).status,401,'Other credential namespaces are refused');

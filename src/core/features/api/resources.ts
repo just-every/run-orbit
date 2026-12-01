@@ -4,8 +4,37 @@ import {audit,RecordError} from '../records/shared';
 import {guard,clearGuards} from '../identity/store';
 import type {Clock} from '../../platform/clock';
 import {ApiError,apiScope,apiTransaction,type ApiCredential} from './authority';
+import {contactReadFields} from './credentials';
 
 type Deal=Record<string,string|number|null>;
+type Contact=Record<'id'|typeof contactReadFields[number],string|null>;
+const readableContact=`c.id,${contactReadFields.filter(field=>field!=='owner_id').map(field=>`c.${field}`).join(',')},
+ (SELECT owner_id FROM record_ownership WHERE record_type='contact' AND record_id=c.id) AS owner_id`;
+const projectedContact=(row:Contact,fields:string[])=>Object.fromEntries(['id',...fields].map(field=>[field,row[field as keyof Contact]]));
+
+export class ApiContacts {
+ constructor(readonly db:D1Database,readonly clock:Clock){}
+ async list(credential:ApiCredential,input:{limit:number;cursor?:string},fields:string[]){
+  apiScope(credential,'contact.read',undefined,fields);
+  const result=await apiTransaction(this.db,credential,this.clock,[
+   this.db.prepare(`SELECT ${readableContact} FROM contacts c
+    WHERE c.id IN(SELECT value FROM json_each(?)) AND c.id>? ORDER BY c.id LIMIT ?`)
+    .bind(credential.records_json,input.cursor??'',input.limit+1),
+  ]);
+  const rows=result[1]!.results as Contact[],page=rows.slice(0,input.limit);
+  return {contacts:page.map(row=>projectedContact(row,fields)),nextCursor:rows.length>input.limit?page.at(-1)!.id:null};
+ }
+ async read(credential:ApiCredential,id:string,fields:string[]){
+  apiScope(credential,'contact.read',id,fields);
+  const result=await apiTransaction(this.db,credential,this.clock,[
+   this.db.prepare(`SELECT ${readableContact} FROM contacts c WHERE c.id=?`).bind(id),
+  ]);
+  const row=result[1]!.results[0] as Contact|undefined;
+  if(!row)throw new ApiError(404,'Contact not found.');
+  return {contact:projectedContact(row,fields)};
+ }
+}
+
 export const dealRevision=async(row:Deal)=>'"'+await hash(JSON.stringify(row))+'"';
 // Products are the saved buying-context names, without stakeholder or operator identities.
 const readableDeal="d.*,(SELECT products_json FROM opportunity_buying_context WHERE opportunity_id=d.id) AS api_products";

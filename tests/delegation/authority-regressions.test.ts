@@ -1,4 +1,5 @@
 import {proveApiCredentials} from '../support/api-credentials-proof';
+import {proveScopedContactReads} from '../support/scoped-contact-reads';
 import {createApp} from '../support/app';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -13,7 +14,10 @@ async function effect(db:D1Database,key:string){const s=await snapshot(db,target
 test('API-002 native credential lifecycle and delegation D1 reject ambient cookies, scope escalation, expiration, disable and revocation on every read and write',async()=>{
  const fixture=await isolatedDatabase(),db=fixture.db;
  try{
-  const f=await authorityFixture(db);await proveApiCredentials(db,'owner',f.cookie,'stage');const g=await f.grant(),read=await f.grant('crm.evidence.read');
+  const f=await authorityFixture(db);
+  await proveApiCredentials(db,'owner',f.cookie,'stage');
+  await proveScopedContactReads(db,f.cookie);
+  const g=await f.grant(),read=await f.grant('crm.evidence.read');
   const readState=async()=>Object.fromEntries(await Promise.all(['opportunities','contacts','opportunity_contacts','handoff_tasks','handoff_contacts','timeline_entries','drafts','outbound_messages','delegation_receipts'].map(async table=>[table,(await db.prepare(`SELECT * FROM ${table}`).all()).results.map(row=>JSON.stringify(row)).sort()])));
   const beforeReads=await readState();
   assert.deepEqual(await db.prepare("SELECT id,name FROM contacts WHERE id='contact'").first(),{id:'contact',name:'Customer'},'The unselected contact exists');
