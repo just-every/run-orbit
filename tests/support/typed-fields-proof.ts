@@ -51,6 +51,12 @@ export async function typedFieldsProof(){const f=await isolatedDatabase();try{co
  for(const kind of ['contact','company','opportunity']){
   const path=base+`/history?kind=${kind}&fieldKey=synthetic_number`;
   assert.deepEqual(await restored.json(path,{},200),await t.json(path,{},200),'a fresh native session reads the same archived definition meaning after local restore');
+  const query=`/api/v1/records/${kind}?q=synthetic%20concurrent`;
+  const sourceMatches=await t.json<{records:{id:string;custom_fields_json:string}[]}>(query,{},200);
+  assert.equal(sourceMatches.records.length,1,'search finds the value supplied when the record was created');
+  assert.equal(JSON.parse(sourceMatches.records[0].custom_fields_json).synthetic_code,'synthetic-concurrent-value');
+  const restoredMatches=await restored.json<typeof sourceMatches>(query,{},200);
+  assert.deepEqual(restoredMatches.records.map(row=>row.id),sourceMatches.records.map(row=>row.id),'restored custom values remain searchable');
  }
  }finally{await target.dispose();}
  }finally{await f.dispose();}}

@@ -4,6 +4,17 @@ Run `rer verify` after `rer install`, with Node 22.20.0 and pnpm 10.12.4.
 Stop `dev` and `preview` first. Verification uses temporary state and never
 reads or changes the owner's `.wrangler/state`.
 
+Install the pinned Chromium on a fresh machine with
+`pnpm exec playwright install chromium`. To run a core test file by itself,
+point `ORBIT_TEST_STATE` at a new directory and prepare it first. For example:
+
+```sh
+mkdir -p .rer
+export ORBIT_TEST_STATE="$(mktemp -d "$PWD/.rer/test-state.XXXXXX")"
+pnpm exec tsx tests/support/prepare-state.ts
+pnpm exec tsx --test --test-concurrency=1 tests/core/records-complete.test.ts
+```
+
 The suite has a hard budget of 200 test cases and qualification flows.
 `scripts/verification-inventory.mjs` discovers every `.test` and `.spec` file
 under `tests/` and `newtests/`, counts nested cases, the `contract()` wrapper and
@@ -16,18 +27,21 @@ current counts and files:
 node scripts/verification-inventory.mjs
 ```
 
-`scripts/verification-plan.mjs` is the one plan for local and CI verification.
-GitHub Actions runs its shards in parallel, each sized to about ten minutes from
-measured CI times, so a push Verify finishes within fifteen minutes; local
-`rer verify` runs them all in sequence:
+`scripts/verification-plan.mjs` is the plan for local and CI verification.
+GitHub Actions runs its shards in parallel as runners become available. Local
+`rer verify` runs them in sequence. Individual shards can take more than ten
+minutes, so use the source checks or a focused test when working within a
+short local window.
 
 - `source`: source lock, the first-party RER contract and Base provenance,
   boundaries, manifest, build, deployment-spec drift against the emitted
   Worker configuration, and typecheck.
-- `core-0` … `core-5`: isolated D1 product flows, including native identity, step-up,
+- `core-0` … `core-9`: isolated D1 product flows, including native identity, step-up,
   reviewed imports, erasure, capture, source setup, reviewed outreach,
   provider outcomes, suppression and delegated authority, balanced by file.
-- `runtime`: emitted mail ingress and source-stop flows and the browser journeys.
+- `runtime-launch`, `runtime-delegation` and `runtime-browser`: runtime
+  startup and mail flows, delegated browser journeys, and end-to-end and archive
+  browser checks.
 - `rer-operator-desktop`, `rer-operator-phone`, `rer-operator-small-phone`:
   the complete operator route journey at 1440, 390 and 320 pixels, with an
   independent native installation and fixture for each viewport.
@@ -38,7 +52,7 @@ measured CI times, so a push Verify finishes within fifteen minutes; local
 - `fold-archive-0` … `fold-archive-3`: current native archive, CLI streaming,
   interrupted job recovery and restore rollback.
 - `fold-accepted-main`: one immutable accepted-main archive upgrade journey.
-- `fold-domain-0` … `fold-domain-2`: first-run setup, collaborator authority
+- `fold-domain-0` … `fold-domain-3`: first-run setup, collaborator authority
   (including a Guest's See and edit grant at 1440 and 390), published forms,
   reports and dashboard composition, browser workflows and restart/upgrade preservation, balanced by file. REPORT-002 extends the existing report journey; its larger browser and archive path is weighted separately so it does not put a shard past the routine time budget.
 - `journeys`: the README install-and-lifecycle clone journey

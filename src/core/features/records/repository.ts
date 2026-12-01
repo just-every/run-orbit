@@ -162,7 +162,11 @@ export class RecordsRepository extends RecordSeedRepository {
   if(kind!=='opportunity'&&options.ownership!==false&&!legacyActorContext(this.db))await reconcileLegacyOwnership(this.db);
   const clauses=['1=1'],values:string[]=[];if(query.trim()){
    const match=query.trim().split(/\s+/).map(token=>`"${token.replaceAll('"','""')}"*`).join(' AND ');
-   clauses.push(`id IN (SELECT record_id FROM record_search WHERE record_search MATCH ? AND record_type=? UNION SELECT r.record_id FROM timeline_search s JOIN timeline_entry_records r ON r.timeline_entry_id=s.entry_id WHERE timeline_search MATCH ? AND r.record_type=?)`);values.push(match,kind,match,kind);
+   // Scoped callers keep the legacy projection, which applies their field grants.
+   const full=options.ownership!==false&&!legacyActorContext(this.db);
+   const custom=full?" UNION SELECT record_id FROM record_search_fields WHERE record_search_fields MATCH ? AND record_kind=? AND workspace_id='workspace' AND field_name='custom_fields_json'":"";
+   clauses.push(`id IN (SELECT record_id FROM record_search WHERE record_search MATCH ? AND record_type=? UNION SELECT r.record_id FROM timeline_search s JOIN timeline_entry_records r ON r.timeline_entry_id=s.entry_id WHERE timeline_search MATCH ? AND r.record_type=?${custom})`);
+   values.push(match,kind,match,kind,...(full?[match,kind]:[]));
   }
   if(kind!=='opportunity'&&filters.owner_id){clauses.push(filters.owner_id==='unassigned'?`NOT EXISTS(SELECT 1 FROM record_ownership x WHERE x.record_type=? AND x.record_id=${tables[kind]}.id AND x.owner_id IS NOT NULL)`:`EXISTS(SELECT 1 FROM record_ownership x WHERE x.record_type=? AND x.record_id=${tables[kind]}.id AND x.owner_id=?)`);values.push(kind,...(filters.owner_id==='unassigned'?[]:[filters.owner_id]));}
   if(kind==='opportunity'&&filters.owner_id==='unassigned'){clauses.push('owner_id IS NULL');delete filters.owner_id;}
