@@ -125,12 +125,10 @@ export async function companyContactOwnerJourney(page:Page,origin:string,directo
   await page.reload();
   await expect(page.getByTestId('record-details').getByLabel('Owner',{exact:true})).toHaveValue(ownerId);
   const {timeline}=await request(`records/contact/${id}`);
-  const entry=timeline.find((item:any)=>{
-   if(item.kind!=='owner.changed')return false;
-   const payload=JSON.parse(item.payload_json);
-   return payload.rule===rule&&payload.previous===previousOwnerId&&payload.current===(ownerId||null);
-  });
-  assert.ok(entry,`Expected ${rule} to record the old and new owners.`);
+  const entry=timeline.find((item:any)=>item.kind==='owner.changed');
+  assert.ok(entry);
+  const payload=JSON.parse(entry.payload_json);
+  assert.deepEqual({rule:payload.rule,previous:payload.previous,current:payload.current},{rule,previous:previousOwnerId,current:ownerId||null});
   await expect(page.locator(`li[id="entry-${entry.id}"] .r-entry-line`)).toHaveText(rule);
  }
 

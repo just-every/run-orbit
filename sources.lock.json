@@ -2379,7 +2379,7 @@
       "executable": false
     },
     "newtests/t096/browser-ownership.ts": {
-      "sha256": "1e64036ccac176cdc93360cebbd2dd8e43241c243dff0a03776ba52bc61efce4",
+      "sha256": "a53fd84cefd39bd4fcd7ab2c9fd233e5392b831d599c4db8a17d9dd951ab3892",
       "executable": false
     },
     "newtests/t096/browser-record-mail.ts": {
