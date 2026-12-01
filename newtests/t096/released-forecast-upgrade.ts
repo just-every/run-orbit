@@ -66,11 +66,12 @@ export async function proveReleasedForecastUpgrade(){
   await target.upgrade('0091_zoom_meetings.sql');db=target.db;
   const beforeFormNotice=await snapshot(db),beforeFormNoticeCatalog=await foldInstalledCatalog(db),beforeFormNoticeHash=await foldSchemaHash(beforeFormNoticeCatalog);
   await target.upgrade('0094_company_contact_owner_rules.sql');db=target.db;
-  await db.prepare("INSERT INTO company_contact_owner_rules VALUES(?,'sync')").bind(company.id).run();
+  await db.prepare("INSERT INTO company_contact_owner_rules VALUES(?,'fill')").bind(company.id).run();
   const beforeRuleReview=await snapshot(db),beforeRuleReviewCatalog=await foldInstalledCatalog(db);
   const priorRuleManifest=manifestFor(beforeRuleReviewCatalog,beforeRuleReview,await foldSchemaHash(beforeRuleReviewCatalog),now);
   await target.upgrade();db=target.db;
   await assertRetained(db,before);await assertRetained(db,preceding);
+  assert.equal(await db.prepare('SELECT mode FROM company_contact_owner_rules WHERE company_id=?').bind(company.id).first('mode'),'fill');
   const installed=await foldInstalledCatalog(db),preDirect=preDirectNotificationCatalog(installed),currentRows=await snapshot(db);
   assert.deepEqual((await validateFoldManifest(db,manifestFor(installed,currentRows,await foldSchemaHash(installed),now))).inputCatalog,installed);
   assert.ok(!installed.some(table=>table.name==='company_contact_owner_review_clocks'));

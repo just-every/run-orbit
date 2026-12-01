@@ -3783,7 +3783,7 @@
       "executable": false
     },
     "newtests/t096/released-forecast-upgrade.ts": {
-      "sha256": "1ef4cbfad9021048bd4b9b9067202465fe0a7e40019291691e88263f6692d4eb",
+      "sha256": "1564ffe082c2096194557cc1160fa7bbb0fafb4f57a4a400f2b773d8803405ec",
       "executable": false
     },
     "newtests/t096/renamed-tables.ts": {
