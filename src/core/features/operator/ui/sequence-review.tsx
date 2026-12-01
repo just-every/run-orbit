@@ -99,9 +99,9 @@ export function SequenceReview({contactIds}: {contactIds: string[]}) {
     }));
   }
 
-  if (!open) return <button type="button" className="operator-button secondary" onClick={() => void load()}>Sequence builder</button>;
+  if (!open) return <button type="button" className="operator-button" onClick={() => void load()}>Sequence builder</button>;
 
-  return <section className="sequence-review" aria-label="Sequence builder">
+  return <section className="operator-surface sequence-review" aria-label="Sequence builder" aria-busy={pending}>
     <div className="sequence-review-actions">
       <h2>Sequence builder</h2>
       <button type="button" disabled={pending} onClick={() => {setOpen(false); setEditor(undefined); clearReview();}}>Close builder</button>

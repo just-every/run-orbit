@@ -1,6 +1,4 @@
 .sequence-review {
-  border: 1px solid currentColor;
-  border-radius: .75rem;
   padding: 1rem;
   min-width: 0;
 }
@@ -16,3 +14,4 @@
 .sequence-review summary { cursor: pointer; }
 .sequence-review-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sequence-review select { max-width: 100%; }
+.sequence-review-fields input, .sequence-review-fields textarea { box-sizing: border-box; min-width: 0; width: 100%; }

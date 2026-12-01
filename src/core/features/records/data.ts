@@ -1,5 +1,6 @@
 import {zoomContactErasure,zoomEvidenceErasure} from '../zoom/privacy';
 import {obligationErasureStatements} from '../obligations/effects';
+import {sequenceContactErasure} from '../sequences/privacy';
 import {workflowContactErasure} from '../workflows/privacy';
 import {apiCredentialErasure} from '../api/privacy';
 import {payloadHash} from '../../platform/source-security';
@@ -59,7 +60,7 @@ export class DataRepository {
    statements.push(...await contactAgentErasureStatements(db,this.agentErasureSecret,id,[...identities,...retiredIds]));
    statements.push(...await workflowContactErasure(db,id,identities));
    statements.push(...apiCredentialErasure(db,kind,id,identities));
-   statements.push(...messageContactErasure(db,identities));
+   statements.push(...messageContactErasure(db,identities),...sequenceContactErasure(db,id,identities));
    statements.push(...formAbuseErasure(db,identities));
    statements.push(...taskContactErasure(db,id,identities));
    statements.push(...relationshipContactErasure(db,id,identities));

@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {expect} from '@playwright/test';
 
 export async function reviewSequence({page, contactable, blocked}) {
@@ -32,6 +33,7 @@ export async function reviewSequence({page, contactable, blocked}) {
 
   // Reload and reopen through Contacts to verify the persisted approval, not the editor state.
   await page.reload();
+  await expect(eligible).toBeVisible();
   await page.getByRole('button', {name: 'Sequence builder', exact: true}).click();
   await builder.getByLabel('Saved approvals').selectOption(id);
   const saved = builder.getByRole('region', {name: 'Saved sequence approval'});
@@ -39,6 +41,8 @@ export async function reviewSequence({page, contactable, blocked}) {
   await saved.getByText(`Email 1 · Checking in, ${contactable.name}`, {exact: true}).click();
   await expect(saved.getByText(edited)).toBeVisible();
   await expect(saved).not.toContainText(blocked.name);
+  await page.setViewportSize({width: 390, height: 844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   const persisted = await page.request.get(`/api/v1/sequences/approvals/${id}`);
   expect(persisted.ok()).toBe(true);
@@ -49,5 +53,8 @@ export async function reviewSequence({page, contactable, blocked}) {
     {step: 1, to: contactable.email, body: edited, hash: expect.stringMatching(/^[0-9a-f]{64}$/)},
     {step: 2, to: contactable.email, body: `You can reply from ${contactable.email}.`, hash: expect.stringMatching(/^[0-9a-f]{64}$/)},
   ]});
-  expect(approval.recipients[0].messages[0].hash).not.toBe(approval.recipients[0].messages[1].hash);
+  for (const {hash, ...content} of approval.recipients[0].messages) {
+    const bound = JSON.stringify({sequenceId: sequence.id, version: sequence.version, contactId: contactable.id, ...content});
+    expect(hash).toBe(createHash('sha256').update(bound).digest('hex'));
+  }
 }

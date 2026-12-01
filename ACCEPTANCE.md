@@ -8,10 +8,10 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 42 | 113 | 23 | 178 |
+| Core | 42 | 114 | 22 | 178 |
 | Agent surface | 0 | 18 | 8 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 42 | 131 | 31 | 204 |
+| Full target | 42 | 132 | 30 | 204 |
 
 Judged from the code and tests at commit `6f772da4e344a4ed1402048626f69401756d1718` (1 November 2026). AI-001, CAPTURE-007, FORECAST-001, PUBLIC-003, RECORD-002 and SIGNAL-009 were restored to done, and the DATA-001, INTEGRATE-005, INTEGRATE-010 and OPP-009 rows rechecked, from the code and tests at commit `c5fef74276b106cc2660384644a851ed9100d831` (2 November 2026) by ct judge ct-judge-orbit-restore-20261102-0815 against push Verify 41398288087. CAPTURE-001, DATA-003, INTEGRATE-005, INTEGRATE-010, OPP-009, OUT-004, RECORD-011, SIGNAL-001 and SIGNAL-002 were restored to done, and the DATA-001, OPP-004 and OUT-012 rows rechecked, from the code and tests at commit `9ae202f6a3ac267dd595ae6de2415647e29cc990` (2 November 2026) by ct judge ct-judge-orbit-assert-20261102-1840 against push Verify 41491239750. BRIEF-003 and BRIEF-004 were proved through native HTTP journeys and the emitted browser journey from code and tests at commit `a4ada5e8ee73af1dd57154b1e11b03cc5ed5816e` (4 November 2026); the only subsequent changes are these status records and their generated counts and source lock. ACTION-004 was proved through native draft, sign-out and email-link routes and the emitted draft editor from code and tests at commit `df220b90772d27a546f0d58d739c90b1d550179d` (5 November 2026); subsequent changes for that proof are its status record, generated counts and source lock. Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1729,8 +1729,8 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
 1. As a seller create/share a five-step email, wait, call-task, meeting and manual LinkedIn sequence, then refuse a read-only author.
 2. Copy a shared sequence to edit, lock one as manager and inspect versioned conditions, business-day delays, permitted team/workspace shares and internal-only CC.
 
-**Evidence.** `src/core/features/outreach/scheduler.ts`; `src/core/features/drafts/service.ts`; `tests/core/outreach-limits.test.ts`
-**Gap.** Reviewed single scheduled messages exist; multi-step definitions, rep authoring and sharing, deal-less enrollments, step threading, internal CC and manual step execution are missing.
+**Evidence.** `src/core/features/sequences/`; `tests/e2e/records.spec.mjs` — SEQUENCE-003 rendered batch review
+**Gap.** Full operators can author private, versioned sequences with ordered email steps. Team and workspace sharing, permissions under TEAM-005, non-email steps, conditions, pacing, per-step opt-out removal and internal CC remain pending.
 
 #### SEQUENCE-004 — Sequence enrollment and scheduled steps
 
@@ -1784,7 +1784,7 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
 
 #### SEQUENCE-006 — Batch dispatch and isolated review holds
 
-Core · target · **missing** · From SEQUENCE-003 · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
+Core · target · **partial** · From SEQUENCE-003 · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
 
 **Requirement.** One approval of that batch is the OUT-001 approval for every message it lists, bound to the sequence version and a content hash of each rendered message. After approval each due step sends on its own schedule with no further click whenever its re-render at dispatch equals the approved bytes. If merge data, the template, the step content or the recipient's permission changed since approval (OUT-014), only that recipient's step is held as `needs review` with the difference shown, and that enrollment pauses at that step while the rest of the batch continues. Each sender's OUT-018 sequence budget and pace, mailbox limits and the shared-transport rate spread due steps over the next permitted windows in enrollment order, drained fairly across users and never ahead of one-to-one mail, visibly, instead of refusing the batch, silently retrying or merging messages; quiet hours (OUT-008) delay scheduled steps to the next permitted minute. Before batch enrollment ships, each enrollment in a batch must satisfy SEQUENCE-002's exits, pauses with a reason and no-revival rules on its own, without stopping the rest of the batch. Before batch sending ships, it must satisfy OUT-018: each sender's sequence budget (500 a rolling day by default) and pace (3 a minute), at most 75% of the shared transport's rate, one-to-one mail claimed first, round-robin draining across users, and deferrals that name the sequence budget or pace and the time. Before batch sending ships, each recipient's email step must satisfy OUT-014's template/snippet/signature expansion, missing/stale merge-field approval blocks, exact rendered review, immutable rendered-byte snapshot and content-hash approval binding. A library revision cannot rewrite an approved batch item; changed inputs hold only that recipient's affected step for review under this clause's rules. Before batch sending ships, each recipient's message must satisfy OUT-020's setting, permitted removal, exact approval binding and installation-origin capability headers/link, with per-person atomic stops and no revival. If its transport cannot carry that approved state, the managed-relay refusal remains applicable.
 
@@ -1793,8 +1793,8 @@ Core · target · **missing** · From SEQUENCE-003 · Cites BASE-MAIL-001, BASE-
 2. With at most 100 selected contacts, persist every rendered message hash and sequence version; dispatch one effect per approved step and hold only a changed recipient while the rest progresses.
 3. Observe exits, pauses, template/signature/attachment snapshots, opt-out state, per-user pacing, one-to-one priority and quiet hours through every batch item.
 
-**Evidence.** None.
-**Gap.** No implementation found. Reviewed single scheduled messages exist under OUT-009; sequences, batch rendering and batch approval do not.
+**Evidence.** `src/core/features/sequences/`; `tests/core/records-complete.test.ts` — SEQUENCE-003 approval at 100 contacts
+**Gap.** One approval stores each approved message and its SHA-256 hash with the sequence version. Scheduled dispatch, isolated review holds, pacing and exit paths remain pending.
 
 #### SEQUENCE-007 — Workflow-triggered enrollment review
 
@@ -1807,7 +1807,7 @@ Core · target · **missing** · From SEQUENCE-003 · Cites BASE-MAIL-001, BASE-
 2. Read the batch, approver, listed hashes and later holds in enrollment history and audit.
 
 **Evidence.** None.
-**Gap.** No implementation found. Reviewed single scheduled messages exist under OUT-009; sequences, batch rendering and batch approval do not.
+**Gap.** Workflow-triggered enrollment and the owner’s approval queue remain pending. Manual batch review and saved approvals are available under SEQUENCE-003.
 
 #### AUTO-001 — Configurable sales workflows and visible execution
 

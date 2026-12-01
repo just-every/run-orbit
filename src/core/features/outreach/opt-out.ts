@@ -8,7 +8,7 @@ export type OptOutChoice='relationship'|'transactional'|'added';
 export const messageTypes:MessageType[]=['one_to_one','sequence','workflow'];
 /** Defaults for a type with no stored row: one-to-one off on a new installation, sequence and workflow email on. The migration stores one-to-one on for an installation upgraded with users present. */
 const defaults:Record<MessageType,{carries:number;basis:string}>={one_to_one:{carries:0,basis:'default for a new installation'},sequence:{carries:1,basis:'default'},workflow:{carries:1,basis:'default'}};
-const settingSql=(type:string)=>`SELECT COALESCE((SELECT carries FROM opt_out_settings WHERE message_type='${type}'),${defaults[type as MessageType].carries}) AS carries,COALESCE((SELECT removal_allowed FROM opt_out_settings WHERE message_type='${type}'),1) AS removal_allowed`;
+export const optOutSettingSql=(type:MessageType)=>`SELECT COALESCE((SELECT carries FROM opt_out_settings WHERE message_type='${type}'),${defaults[type].carries}) AS carries,COALESCE((SELECT removal_allowed FROM opt_out_settings WHERE message_type='${type}'),1) AS removal_allowed`;
 /** Kept for transports without the supported installation-origin capability path. */
 export const relayRefusal='This relay cannot carry your opt-out link yet (OUT-013)';
 /** A one-to-one message replies in an existing thread when its recipient has a genuine email reply (never an automatic one) recorded on the deal. */
@@ -28,7 +28,7 @@ export async function optOutSettings(db:D1Database){
 }
 export async function setOptOut(db:D1Database,actor:string,type:MessageType,input:{carries:boolean;removalAllowed:boolean}){
  if(!await db.prepare("SELECT 1 FROM operators WHERE id=? AND setup_owner=1 AND status='active'").bind(actor).first())throw new RecordError(403,'Only the installation owner changes opt-out settings until TEAM-005 adds the administrator role.');
- const before=(await db.prepare(settingSql(type)).first<{carries:number;removal_allowed:number}>())!;
+ const before=(await db.prepare(optOutSettingSql(type)).first<{carries:number;removal_allowed:number}>())!;
  const now=new Date().toISOString();
  await db.batch([db.prepare("INSERT INTO opt_out_settings(message_type,carries,removal_allowed,basis,updated_by,updated_at) VALUES(?,?,?,'set by the owner',?,?) ON CONFLICT(message_type) DO UPDATE SET carries=excluded.carries,removal_allowed=excluded.removal_allowed,basis=excluded.basis,updated_by=excluded.updated_by,updated_at=excluded.updated_at").bind(type,input.carries?1:0,input.removalAllowed?1:0,actor,now),
   // ACTION-005: drafts not yet approved at their current revision show a changed opt-out state, so they need review again.
@@ -38,7 +38,7 @@ export async function setOptOut(db:D1Database,actor:string,type:MessageType,inpu
 }
 /** The opt-out state a one-to-one draft would be approved with now, and why. `transport` is false where the transport cannot carry Orbit's opt-out; there `refusal` names why approval is refused. */
 export async function draftOptOut(db:D1Database,draftId:string,transport=true){
- const row=await db.prepare(`SELECT s.carries,s.removal_allowed,c.choice,${replySql(db,'d.opportunity_id','d.recipient_contact_id','d.id')} AS reply FROM drafts d CROSS JOIN (${settingSql('one_to_one')}) s LEFT JOIN draft_opt_out c ON c.draft_id=d.id WHERE d.id=?`).bind(draftId).first<{carries:number;removal_allowed:number;choice:OptOutChoice|null;reply:number}>();
+ const row=await db.prepare(`SELECT s.carries,s.removal_allowed,c.choice,${replySql(db,'d.opportunity_id','d.recipient_contact_id','d.id')} AS reply FROM drafts d CROSS JOIN (${optOutSettingSql('one_to_one')}) s LEFT JOIN draft_opt_out c ON c.draft_id=d.id WHERE d.id=?`).bind(draftId).first<{carries:number;removal_allowed:number;choice:OptOutChoice|null;reply:number}>();
  if(!row)throw new WorkbenchError(404,'Draft not found.');
  const setting=row.carries===1,removalAllowed=row.removal_allowed===1,choice=row.choice,reply=row.reply===1;
  const wanted=setting?!(choice&&choice!=='added'&&removalAllowed):choice==='added';
@@ -65,7 +65,7 @@ export async function markDraftOptOut(db:D1Database,draftId:string,actor:string,
 }
 /** Statements that bind the reviewed opt-out state to the approved message, aborting the approval if the setting or marking moved since it was read. */
 export function bindOptOut(db:D1Database,messageId:string,draftId:string,state:Awaited<ReturnType<typeof draftOptOut>>){
- return [db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'opt_out_changed',NULL WHERE NOT EXISTS(SELECT 1 FROM (${settingSql('one_to_one')}) WHERE carries=? AND removal_allowed=?) OR COALESCE((SELECT choice FROM draft_opt_out WHERE draft_id=?),'')<>?`).bind(state.setting?1:0,state.removalAllowed?1:0,draftId,state.choice??''),
+ return [db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'opt_out_changed',NULL WHERE NOT EXISTS(SELECT 1 FROM (${optOutSettingSql('one_to_one')}) WHERE carries=? AND removal_allowed=?) OR COALESCE((SELECT choice FROM draft_opt_out WHERE draft_id=?),'')<>?`).bind(state.setting?1:0,state.removalAllowed?1:0,draftId,state.choice??''),
   db.prepare('INSERT INTO outbound_message_opt_out(message_id,carries,marking) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM outbound_messages WHERE id=?)').bind(messageId,state.carries?1:0,state.marking,messageId)];
 }
 /** Delivery reads the bound state; undefined for a message approved before OUT-020, which keeps its original transport behaviour. */

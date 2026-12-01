@@ -1,3 +1,4 @@
+import {approveAtCapacity} from '../support/sequence-capacity';
 import {savedViewsProof} from '../support/saved-views-proof';
 import {typedFieldsProof} from '../support/typed-fields-proof';
 import { testState } from '../support/test-state';
@@ -14,7 +15,7 @@ test('RECORD-014 typed fields and saved filtered views retain current access, st
  await typedFieldsProof();
  await savedViewsProof();
 });
-test('RECORD-013 DATA-002 customer history survives one deal deletion, then contact erasure removes mail and linked signals and recomputes the surviving deal',async()=>{
+test('RECORD-013 DATA-002 SEQUENCE-003 contact erasure removes linked mail, signals and a sequence approval after a 100-contact batch',async()=>{
  const {actor,stage}=await fixture(),email=`${createId()}@history.test`;
  const contact=await records.save('contact',{name:'Mail history contact',email},actor);
  const opp=await records.save('opportunity',{title:'Mail history',stage_id:stage,value_cents:0,contact_ids:[contact.id],primary_contact_id:contact.id},actor);
@@ -26,7 +27,9 @@ test('RECORD-013 DATA-002 customer history survives one deal deletion, then cont
  await data.remove('opportunity',opp.id,actor);
  const timeline=(await records.detail('contact',contact.id)).timeline;
  assert.ok(timeline.some((t:any)=>t.payload_json.includes('Retained customer body')));
+ const verifySequenceErasure=await approveAtCapacity(db,actor,contact.id);
  await data.remove('contact',contact.id,actor);
+ await verifySequenceErasure();
  assert.ok(!JSON.stringify(await data.export()).includes('Retained customer body'));
  assert.ok(!JSON.stringify(await data.export()).includes(email));
  assert.equal(await db.prepare('SELECT id FROM signals WHERE id=?').bind(signal.id).first(),null);

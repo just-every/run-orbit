@@ -1,7 +1,9 @@
 import {createId} from '../../shared/ids';
 import {payloadHash} from '../../platform/source-security';
-import {LibraryRepository, validateFields} from '../drafts/library-repository';
+import {fullOperatorSql, isFullOperator} from '../access/identity-class';
+import {validateFields} from '../drafts/library-repository';
 import {WorkbenchError} from '../workbench/repository';
+import {optOutSettingSql} from '../outreach/opt-out';
 import {audit} from '../records/shared';
 import {activeSuppressionTokens, privacyMatcher, suppressionContextFence, suppressionPredicate} from '../records/suppression';
 import {renderContact, type ContactContext} from './review';
@@ -12,16 +14,16 @@ interface StoredVersion extends SequenceChoice {
 }
 
 const latest = 'v.version=(SELECT max(version) FROM sequence_versions WHERE sequence_id=v.sequence_id)';
-const sequenceOptOut = "COALESCE((SELECT carries FROM opt_out_settings WHERE message_type='sequence'),1)";
+const sequenceOptOut = `(SELECT carries FROM (${optOutSettingSql('sequence')}))`;
 // A single ordered read supplies both the rendered view and its approval-time fence.
 const contactsSql = `SELECT json_group_array(json_object(
-  'id', selected.value, 'name', c.name, 'email', c.email, 'jobTitle', c.job_title,
+  'id', selected.value, 'available', c.id IS NOT NULL, 'name', c.name, 'email', c.email, 'jobTitle', c.job_title,
   'companyName', co.name, 'ownerId', ro.owner_id, 'ownerName', owner.display_name, 'ownerEmail', owner.email,
   'contactability', c.contactability, 'approved', EXISTS(
     SELECT 1 FROM sequence_batch_recipients r JOIN sequence_batch_approvals a ON a.id=r.approval_id
     WHERE r.contact_id=c.id AND a.sequence_id=?2 AND a.version=?3
   )
-)) AS value
+) ORDER BY selected.key) AS value
 FROM json_each(?1) selected
 LEFT JOIN contacts c ON c.id=selected.value
 LEFT JOIN companies co ON co.id=c.company_id
@@ -29,14 +31,42 @@ LEFT JOIN record_ownership ro ON ro.record_type='contact' AND ro.record_id=c.id
 LEFT JOIN operators owner ON owner.id=ro.owner_id`;
 
 export class SequenceRepository {
-  private readonly access: LibraryRepository;
+  constructor(private readonly db: D1Database) {}
 
-  constructor(private readonly db: D1Database) {
-    this.access = new LibraryRepository(db);
+  private async requireOperator(actor: string) {
+    if (!await isFullOperator(this.db, actor)) throw new WorkbenchError(403, 'Sequence review requires an active full operator.');
+  }
+
+  private permissionFence(actor: string) {
+    return this.db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'sequence_permission_changed',NULL
+      WHERE NOT EXISTS(${fullOperatorSql})`).bind(actor);
+  }
+
+  private recipientWrites(id: string, recipients: Recipient<ApprovedEmail>[]) {
+    // Group writes below D1's per-value byte limit while committing the entire approval atomically.
+    const sizeLimit = 1536 * 1024;
+    const encoder = new TextEncoder();
+    const groups: string[][] = [[]];
+    let bytes = 2;
+    for (const {contactId, name, messages} of recipients) {
+      const recipient = JSON.stringify({contactId, name, messages});
+      const size = encoder.encode(recipient).length + 1;
+      if (bytes + size > sizeLimit) {
+        groups.push([]);
+        bytes = 2;
+      }
+      groups.at(-1)!.push(recipient);
+      bytes += size;
+    }
+    return groups.map(group => this.db.prepare(`
+      INSERT INTO sequence_batch_recipients(approval_id,contact_id,contact_name,messages_json)
+      SELECT ?,json_extract(value,'$.contactId'),json_extract(value,'$.name'),json_extract(value,'$.messages')
+      FROM json_each(?) ORDER BY key
+    `).bind(id, '[' + group.join(',') + ']'));
   }
 
   async list(actor: string) {
-    await this.access.access(actor);
+    await this.requireOperator(actor);
     const sequences = (await this.db.prepare(`
       SELECT sequence_id AS id,version,name,steps_json AS steps FROM sequence_versions v
       WHERE author_id=? AND ${latest} ORDER BY name,id
@@ -53,7 +83,7 @@ export class SequenceRepository {
   }
 
   async save(actor: string, input: SequenceInput, existing?: {id: string; version: number}): Promise<SequenceVersion> {
-    await this.access.access(actor);
+    await this.requireOperator(actor);
     for (const step of input.steps) validateFields(step.subject + '\n' + step.body);
     const id = existing?.id ?? createId();
     const version = (existing?.version ?? 0) + 1;
@@ -64,7 +94,7 @@ export class SequenceRepository {
           WHERE sequence_id=? AND version=? AND author_id=? AND ${latest}`)
           .bind(input.name, steps, id, existing.version, actor)
       : this.db.prepare('INSERT INTO sequence_versions VALUES(?,?,?,?,?)').bind(id, version, actor, input.name, steps);
-    const [, result] = await this.db.batch([this.access.permissionFence(actor), write]);
+    const [, result] = await this.db.batch([this.permissionFence(actor), write]);
     if (!result.meta.changes) throw new WorkbenchError(409, 'The sequence changed or is unavailable. Reload the builder.');
     return {id, version, ...input};
   }
@@ -100,12 +130,12 @@ export class SequenceRepository {
   }
 
   async preview(actor: string, input: ReviewInput) {
-    await this.access.access(actor);
+    await this.requireOperator(actor);
     return (await this.render(actor, input, createId())).review;
   }
 
   async approval(actor: string, id: string): Promise<Approval> {
-    await this.access.access(actor);
+    await this.requireOperator(actor);
     const row = await this.db.prepare(`
       SELECT a.id,a.sequence_id AS sequenceId,a.version,v.name,a.approved_at AS approvedAt
       FROM sequence_batch_approvals a JOIN sequence_versions v USING(sequence_id,version)
@@ -125,7 +155,7 @@ export class SequenceRepository {
   }
 
   async approve(actor: string, input: ApprovalInput, approvedAt: string): Promise<ApprovalSummary> {
-    await this.access.access(actor);
+    await this.requireOperator(actor);
     const {id, sequenceId, version} = input;
     const requestHash = await payloadHash(JSON.stringify(input));
     const retry = async () => {
@@ -166,7 +196,7 @@ export class SequenceRepository {
 
     try {
       await this.db.batch([
-        this.access.permissionFence(actor),
+        this.permissionFence(actor),
         ...suppressionContextFence(this.db, tokens),
         this.db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'sequence_review_changed',NULL
           WHERE (${contactsSql})<>?4 OR ${sequenceOptOut}<>?5 OR ${suppressionPredicate(tokens)}
@@ -174,8 +204,7 @@ export class SequenceRepository {
             WHERE sequence_id=?2 AND version=?3 AND author_id=?6 AND name=?7 AND steps_json=?8 AND ${latest})`)
           .bind(...rendered.args, rendered.contacts, rendered.setting, actor, review.sequence.name, rendered.steps),
         this.db.prepare('INSERT INTO sequence_batch_approvals VALUES(?,?,?,?,?,?)').bind(id, sequenceId, version, actor, approvedAt, requestHash),
-        ...approved.map(item => this.db.prepare('INSERT INTO sequence_batch_recipients VALUES(?,?,?,?)')
-          .bind(id, item.contactId, item.name, JSON.stringify(item.messages))),
+        ...this.recipientWrites(id, approved),
         audit(this.db, actor, 'sequence.batch_approved', 'sequence_batch', id, {sequenceId, version, recipients: approved.length}, approvedAt),
       ]);
     } catch (error) {

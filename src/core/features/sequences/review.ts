@@ -4,6 +4,7 @@ import {bodyLimit, subjectLimit, type EmailStep, type SequenceVersion} from './c
 
 export interface ContactContext {
   id: string;
+  available: number;
   name: string | null;
   email: string | null;
   jobTitle: string | null;
@@ -21,9 +22,9 @@ export function validEmailContent({subject, body}: EmailStep) {
 }
 
 export function renderContact(contact: ContactContext, sequence: SequenceVersion, actor: string, suppressed: boolean, optOut: boolean) {
-  const name = contact.name ?? 'Unavailable contact';
+  const name = contact.available ? contact.name ?? contact.email ?? 'Unnamed contact' : 'Unavailable contact';
   const exclude = (reason: string) => ({excluded: {contactId: contact.id, name, reason}});
-  if (contact.name === null) return exclude('No permission or contact unavailable');
+  if (!contact.available) return exclude('No permission or contact unavailable');
   if (contact.contactability !== 'contactable' || suppressed) return exclude('Do not contact');
   if (!contact.email) return exclude('Missing email');
   if (contact.ownerId && contact.ownerId !== actor) return exclude('Assigned to another rep');
