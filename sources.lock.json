@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "511be2520cd24f6f42e820ea0b3c923f86836353de694ca4fef942c1e2a9b8cb",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "16a2e408ffd5a699697b7e3a27ebe2798dfc887b0020c648af2ca6c8eb9a56b6",
       "executable": false
     },
     "DEMO.md": {
@@ -10839,7 +10839,7 @@
       "executable": false
     },
     "tests/e2e/worker-smoke.spec.mjs": {
-      "sha256": "c3a0cf8e85d7e304cc51cb129b87e57cfed46c399f1c019bd9cce0e286b33849",
+      "sha256": "38e1db8cd3612d2a89db5be83140870c808dded18b3b5809492d0bc21ce448f5",
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {
@@ -11375,7 +11375,7 @@
       "executable": false
     },
     "tests/rer/operator-routes.mjs": {
-      "sha256": "f62f32f078d122654e77aa235f4aa87eda7612695cd9e12243f36268645598f3",
+      "sha256": "c05c55620aa32f664ed5d4e1871fc9afda3d7100cd24286808695b39b114402c",
       "executable": false
     },
     "tests/rer/operator-small-phone.test.mjs": {

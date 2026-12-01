@@ -89,7 +89,11 @@ export function operatorRoutes(f){return [
  {name:'sources-disabled',path:'/app/settings/capture',ready:async page=>{await page.getByText('Advanced',{exact:true}).click();await page.getByRole('button',{name:'Disable source',exact:true}).click();await page.getByRole('button',{name:'Enable source',exact:true}).waitFor();await page.getByRole('button',{name:'Open recipes',exact:true}).click();await expect(page.getByRole('button',{name:'Send test event',exact:true})).toBeDisabled();},after:async page=>{await page.getByRole('button',{name:'Enable source',exact:true}).click();await page.getByRole('button',{name:'Disable source',exact:true}).waitFor();await exerciseSourceRemoval(page,f);}},
  {name:'settings',path:'/app/settings/workspace',ready:page=>page.getByLabel('Name',{exact:true}).waitFor()},
  {name:'settings-mail',path:'/app/settings#mail-sender',ready:async page=>{await expect(page).toHaveURL(/\/app\/settings\/mail$/);await page.getByRole('heading',{name:'Sender',exact:true}).waitFor();}},
- ...['team','pipeline','integrations'].map(area=>({name:`settings-${area}`,path:`/app/settings/${area}`,ready:page=>page.getByRole('heading',{name:area[0].toUpperCase()+area.slice(1),exact:true,level:1}).waitFor()})),
+ {name:'settings-team',path:'/app/settings/team',ready:async page=>{
+  await expect(page.getByRole('heading',{name:'Team',exact:true,level:1})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Invite',exact:true})).toBeVisible();
+ }},
+ ...['pipeline','integrations'].map(area=>({name:`settings-${area}`,path:`/app/settings/${area}`,ready:page=>page.getByRole('heading',{name:area[0].toUpperCase()+area.slice(1),exact:true,level:1}).waitFor()})),
  {name:'notifications',path:'/app/notifications',ready:page=>page.getByRole('link',{name:'Operator review opportunity',exact:true}).first().waitFor()},
  {name:'notification-target',path:'/app/notifications',ready:async page=>{
   const before=await(await page.request.get('/api/v1/notifications')).json(),notification=before.notifications.find(item=>item.opportunityId===f.opportunityId);

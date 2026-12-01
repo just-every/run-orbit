@@ -105,10 +105,15 @@ contract("DOCS-001", "installed docs navigation reaches every page and Integrati
   await proveIntegrationsApiGuide(page,test.info());
 });
 
-contract("PUBLIC-003", "sign-in honestly reports unconfigured mail delivery", async ({ page }) => {
-  const failures = watchPageFailures(page);
-  await page.goto("/signin", { waitUntil: "networkidle" });
+contract("PUBLIC-003", "sign-in honestly reports unconfigured mail delivery", async ({ page, request }) => {
+  const protectedPage = await request.get("/app", { maxRedirects: 0 });
+  expect(protectedPage.status()).toBe(302);
+  expect(protectedPage.headers().location).toBe("/signin?returnTo=%2Fapp");
 
+  const failures = watchPageFailures(page);
+  const signIn = await page.goto(protectedPage.headers().location, { waitUntil: "networkidle" });
+
+  expect(signIn?.status()).toBe(200);
   await expect(page.getByRole("alert")).toContainText(/email is not available/i);
   await expect(page.getByRole("textbox")).toHaveCount(0);
   expect(failures).toEqual([]);
