@@ -27,7 +27,7 @@ export type Outcome =
 /** A held or attached signal's event, carrying every participant so contact erasure can find it. */
 function signalEvent(fact:Fact,type:string,itemId:string,sender:string|undefined):SignalEvent{
  return {eventId:fact.eventId,type,subject:fact.subject,occurredAt:fact.occurredAt,...(sender?{email:sender}:{}),
-  data:{captureItemId:itemId,participants:fact.participants.map(p=>p.email),quote:fact.quote,...(fact.kind==='event'?{start:fact.start,end:fact.end}:{messageId:fact.messageId})}};
+  data:{captureItemId:itemId,participants:fact.participants.map(p=>p.email),quote:fact.quote,...(fact.kind==='event'?{start:fact.start,end:fact.end}:{messageId:fact.messageId,attachmentHash:fact.attachmentHash})}};
 }
 export function evidenceSummary(fact:Fact,sourceName:string){
  const sender=fact.kind==='message'?fact.sender?.email??null:fact.participants.find(p=>p.role==='organizer')?.email??null;
@@ -77,17 +77,28 @@ async function unknownReason(db:D1Database,participants:Participant[],operators:
  }
  return 'No known contact or company domain';
 }
+function previousCapture(db:D1Database,source:CaptureSource,fact:Fact){
+ return db.prepare("SELECT id,payload_hash,json_extract(payload_json,'$.data.attachmentHash') AS attachment_hash FROM signals WHERE source_id=? AND source_event_id=?")
+  .bind(source.id,fact.eventId).first<{id:string;payload_hash:string;attachment_hash:string|null}>();
+}
+async function replay(db:D1Database,source:CaptureSource,fact:Fact,existing:NonNullable<Awaited<ReturnType<typeof previousCapture>>>):Promise<Outcome>{
+ const attachmentHash=fact.kind==='message'?fact.attachmentHash:undefined;
+ // Older capture rows have only the transport-normalized message hash.
+ if(existing.payload_hash===fact.hash&&(existing.attachment_hash===null||existing.attachment_hash===attachmentHash)){
+  if(fact.kind==='event'&&fact.providerKeys)await rememberProviderKeys(db,source,existing.id,fact.providerKeys);
+  return {result:'replayed'};
+ }
+ await new IngestionRepository(db).reject(source.id,fact.eventId,'Captured item identity already carries different content',captureFences(db,source));
+ return {result:'conflict'};
+}
 /**
  * One captured message or calendar event, committed atomically: its signal and
  * evidence, any effect Orbit's own threading or delivery report makes certain,
  * the immediate stop for a reply or booking, and proposals for everything else.
  */
 export async function intake(db:D1Database,source:CaptureSource,fact:Fact,options:{includeUnknown:boolean}):Promise<Outcome>{
- const ingestion=new IngestionRepository(db),existing=await db.prepare('SELECT id,payload_hash FROM signals WHERE source_id=? AND source_event_id=?').bind(source.id,fact.eventId).first<{id:string;payload_hash:string}>();
- if(existing){
-  if(existing.payload_hash===fact.hash){if(fact.kind==='event'&&fact.providerKeys)await rememberProviderKeys(db,source,existing.id,fact.providerKeys);return {result:'replayed'};}
-  await ingestion.reject(source.id,fact.eventId,'Captured item identity already carries different content',captureFences(db,source));return {result:'conflict'};
- }
+ const ingestion=new IngestionRepository(db),existing=await previousCapture(db,source,fact);
+ if(existing)return replay(db,source,fact,existing);
  // Orbit's own inbound reply route may already have attached this exact message.
  // Only that route's receipt counts: a signal alone under its source ID is not proof.
  if(fact.kind==='message'&&await db.prepare("SELECT 1 FROM signals s JOIN unlinked_replies u ON u.provider_event_id=s.source_event_id AND u.opportunity_id IS NOT NULL WHERE s.source_id='sendgrid-replies' AND s.type='email.replied' AND s.source_event_id=?").bind(fact.messageId).first())return {result:'replayed'};
@@ -158,8 +169,8 @@ async function commit(db:D1Database,statements:D1PreparedStatement[],source:Capt
    const privacy=await capturePrivacy(db,fact);if(await privacy.blocked())return privacy.skipped;
    throw new CaptureError(409,'Capture authority or customer data changed; retry the item from the saved cursor.');
   }
-  const raced=await db.prepare('SELECT payload_hash FROM signals WHERE source_id=? AND source_event_id=?').bind(source.id,fact.eventId).first<{payload_hash:string}>();
-  if(raced)return raced.payload_hash===fact.hash?{result:'replayed'}:{result:'conflict'};
+  const raced=await previousCapture(db,source,fact);
+  if(raced)return replay(db,source,fact,raced);
   throw error;
  }
 }

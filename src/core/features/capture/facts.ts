@@ -10,6 +10,7 @@ export interface MessageFact extends FactBase {
  kind:'message';messageId:string;sender:Mailbox|null;references:string;autoReply:boolean;
  bounce:Bounce|null;forwarded:Mailbox|null;unsubscribe:string|null;phone:{value:string;line:string}|null;senderLine:string;
  attachments:MimeAttachment[];
+ attachmentHash?:string;
 }
 export interface EventFact extends FactBase {kind:'event';providerKeys?:string[];uid:string;recurrenceId:string|null;originalAt:string|null;sequence:number;phase:'booked'|'completed'|'cancelled';start:string|null;end:string|null}
 export type Fact = MessageFact | EventFact;
@@ -80,8 +81,11 @@ export async function readMessage(raw:string,now=Date.now(),options:{attachments
  const unsubscribe=unsubscribeQuote([message.header('subject')??'',...fresh]);
  const phoneLine=fresh.find(line=>/^(tel|phone|mobile|cell|direct)\s*[:.]\s*\+?\d[\d ().-]{6,}\d$/i.test(line.trim()));
  const headers=limit(message.headers.map(([name,value])=>`${name}: ${value}`).join('\n'),32768);
+ // Transport normalization is appropriate for message text, but a CR or a space can change file bytes.
+ const attachmentHash=message.attachments.length?await payloadHash(JSON.stringify(await Promise.all(
+  message.attachments.map(file=>file.bytes?payloadHash(file.bytes):null)))):undefined;
  return {fact:{kind:'message',eventId:await hashed('message',messageId),hash:await payloadHash(canonical(raw)),occurredAt:new Date(date).toISOString(),subject,participants,headers,body:limit(text,100000),
-  quote:fresh.slice(0,3).map(line=>limit(line.trim(),300)),messageId,sender,references:[...message.headerAll('in-reply-to'),...message.headerAll('references')].join(' '),autoReply,bounce,forwarded,attachments:message.attachments,
+  quote:fresh.slice(0,3).map(line=>limit(line.trim(),300)),messageId,sender,references:[...message.headerAll('in-reply-to'),...message.headerAll('references')].join(' '),autoReply,bounce,forwarded,attachments:message.attachments,attachmentHash,
   unsubscribe,phone:phoneLine?{value:phoneLine.replace(/^[^:.]+[:.]\s*/,'').replace(/\s+/g,' ').trim(),line:phoneLine}:null,senderLine:limit(`From: ${message.header('from')??''}`,500)}};
 }
 

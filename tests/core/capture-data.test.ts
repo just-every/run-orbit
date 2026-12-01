@@ -22,7 +22,7 @@ test('DATA-003 current sales capabilities round-trip without authority and erase
     const config=mailboxConfig('orbit@capture.example.test')!;
     const address=await createForwardAddress(f.db,security,config,f.operator,[]);
     const pdf=replyWithPdf({From:'Ana Ruiz <ana@acme.example>',To:'seller@orbit.test',Date:new Date().toUTCString(),
-      'Message-ID':'<archive-pdf@acme.example>','In-Reply-To':f.anaThread});
+      'Message-ID':'<archive-pdf@acme.example>','In-Reply-To':f.anaThread},600*1024);
     const received=await receiveForwarded(f.db,security,config,{recipients:[address],raw:pdf.raw});
     assert.equal(received.result,'captured');
     assert.equal(received.summary.attached,1);
@@ -45,7 +45,7 @@ test('DATA-003 current sales capabilities round-trip without authority and erase
     const restoredPdf=await target.request(`${dealPath}/files/${files[0]!.id}`);
     assert.equal(restoredPdf.status,200);
     assert.deepEqual(Buffer.from(await restoredPdf.arrayBuffer()),pdf.bytes);
-    for (const table of ['capture_sources', 'capture_items', 'capture_proposals', 'signals', 'signal_links', 'unlinked_signals'])
+    for (const table of ['capture_sources', 'capture_items', 'capture_proposals', 'captured_mail_files', 'signals', 'signal_links', 'unlinked_signals'])
       assert.deepEqual((await target.db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results, (await f.db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results, `${table} restores equivalently`);
     assert.equal(await target.db.prepare('SELECT count(*) n FROM capture_credentials').first('n'), 0, 'a restored provider source has no credential and must be reconnected');
     await proveCurrentArchive(f,target,current,archive,at=>context.mock.timers.setTime(at));

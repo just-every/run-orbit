@@ -5,6 +5,7 @@ import {captureFixture,eml} from '../support/capture-fixture';
 import {createApp} from '../support/app';
 import {createSourceSecurity} from '../../src/core/platform/source-security';
 import {receiveRoutedEmail} from '../../src/core/features/capture/forward/inbound';
+import {MAX_FORWARDED_BYTES} from '../../src/core/features/capture/forward/receive';
 import {capturedPdfName,replyWithPdf} from '../support/capture-mail';
 import {createId} from '../../src/core/shared/ids';
 import type {CapturedMailFile} from '../../src/core/features/capture/file-repository';
@@ -22,10 +23,12 @@ test('CAPTURE-008 CAPTURE-009 RECORD-026 the Orbit address captures replies and 
    mailEventKeys:{parseKey:keys.publicKey.export({type:'spki',format:'der'}).toString('base64')},
    captureFetch:async()=>new Response(feed.body,{status:feed.status,headers:{'content-type':'text/calendar'}})});
   const api=(path:string,body?:unknown)=>app.request(`https://orbit.test/api/v1/capture${path}`,{method:body===undefined?'GET':'POST',headers:{cookie:f.cookie,origin:'https://orbit.test','content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
-  const parse=async(to:string[],raw:string,signed=true)=>{
-   const form=new FormData();form.set('email',raw);form.set('envelope',JSON.stringify({to,from:'seller@orbit.test'}));form.set('to',to.join(','));
-   const request=new Request('https://orbit.test/api/v1/mail/capture',{method:'POST',body:form}),body=Buffer.from(await request.arrayBuffer()),timestamp=String(Math.floor(Date.now()/1000));
-   return app.request(request.url,{method:'POST',headers:{'Content-Type':request.headers.get('Content-Type')!,'X-Twilio-Email-Event-Webhook-Timestamp':timestamp,'X-Twilio-Email-Event-Webhook-Signature':signed?sign('sha256',Buffer.concat([Buffer.from(timestamp),body]),keys.privateKey).toString('base64'):'MEUCIQ'},body});
+  const parse=async(to:string[],raw:string|Buffer,signed=true)=>{
+   const boundary='orbit-signed-mime-test';
+   const body=Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="email"\r\n\r\n`),Buffer.from(raw),
+    Buffer.from(`\r\n--${boundary}\r\nContent-Disposition: form-data; name="envelope"\r\n\r\n${JSON.stringify({to,from:'seller@orbit.test'})}\r\n--${boundary}--\r\n`)]);
+   const timestamp=String(Math.floor(Date.now()/1000));
+   return app.request('https://orbit.test/api/v1/mail/capture',{method:'POST',headers:{'Content-Type':`multipart/form-data; boundary=${boundary}`,'X-Twilio-Email-Event-Webhook-Timestamp':timestamp,'X-Twilio-Email-Event-Webhook-Signature':signed?sign('sha256',Buffer.concat([Buffer.from(timestamp),body]),keys.privateKey).toString('base64'):'MEUCIQ'},body});
   };
   const routed=async(to:string,raw:string)=>{let rejected:string|null=null;await receiveRoutedEmail({from:'seller@orbit.test',to,raw:new Response(raw).body!,rawSize:raw.length,headers:new Headers(),setReject:(reason:string)=>{rejected=reason;}} as unknown as ForwardableEmailMessage,f.db,{security,address:'orbit@capture.orbit.test'});return rejected;};
   const forwardSignals=()=>f.db.prepare("SELECT type FROM signals WHERE source_id='capture-forward' ORDER BY occurred_at").all<{type:string}>().then(r=>r.results.map(row=>row.type));
@@ -68,7 +71,8 @@ test('CAPTURE-008 CAPTURE-009 RECORD-026 the Orbit address captures replies and 
    const url=`${records}${path}/files/${file.id}`,download=await f.request(url);
    assert.equal(download.status,200);
    assert.equal(download.headers.get('content-disposition'),"attachment; filename*=UTF-8''Signed%20proposal.pdf");
-   assert.equal(download.headers.get('content-type'),'application/octet-stream');
+   assert.equal(download.headers.get('content-type'),'application/pdf');
+   assert.equal(download.headers.get('content-security-policy'),"sandbox; default-src 'none'");
    assert.equal(download.headers.get('x-content-type-options'),'nosniff');
    assert.deepEqual(Buffer.from(await download.arrayBuffer()),pdf.bytes);
    assert.equal((await app.request('https://orbit.test'+url)).status,401);
@@ -118,6 +122,33 @@ test('CAPTURE-008 CAPTURE-009 RECORD-026 the Orbit address captures replies and 
   assert.equal((await (await api(`/sources/${id}/sync`,{})).json() as {summary:{halted:string}}).summary.halted,'revoked');
   const stopped=(await (await api('/sources')).json() as {sources:any[]}).sources.find(item=>item.id===id);
   assert.equal(stopped.state,'error');assert.match(stopped.last_error,/calendar refused this link \(HTTP 404\)/);
+
+  // SendGrid's raw MIME field can contain arbitrary octets even without a multipart filename.
+  const binary=replyWithPdf({From:'Ana Ruiz <ana@acme.example>',To:'seller@orbit.test',Date:rfc(1),
+   'Message-ID':'<binary-reply@acme.example>','In-Reply-To':f.anaThread});
+  const encoded=binary.bytes.toString('base64').match(/.{1,76}/g)!.join('\r\n');
+  const [beforePdf,afterPdf]=binary.raw.replace('Content-Transfer-Encoding: base64\r\n\r\n'+encoded,
+   'Content-Transfer-Encoding: binary\r\n\r\n!pdf-bytes!').split('!pdf-bytes!');
+  assert.ok(beforePdf&&afterPdf);
+  const binaryMessage=(bytes:Buffer)=>Buffer.concat([Buffer.from(beforePdf),bytes,Buffer.from(afterPdf)]);
+  assert.deepEqual(await (await parse([replaced],binaryMessage(binary.bytes))).json(),{accepted:true});
+  const stored=(await detail(paths[2]!)).files.find(file=>file.id!==linkedFile.id)!;
+  const binaryDownload=await f.request(`${records}${paths[2]}/files/${stored.id}`);
+  assert.equal(binaryDownload.status,200);
+  assert.deepEqual(Buffer.from(await binaryDownload.arrayBuffer()),binary.bytes);
+  assert.deepEqual(await (await parse([replaced],binaryMessage(binary.bytes))).json(),{accepted:true});
+  const changed=Buffer.concat([binary.bytes.subarray(0,8),Buffer.from(' '),binary.bytes.subarray(8)]);
+  assert.deepEqual(await (await parse([replaced],binaryMessage(changed))).json(),{accepted:true});
+  const captureStatus=()=>f.db.prepare("SELECT skipped_count,last_error FROM capture_sources WHERE id='capture-forward'").first<{skipped_count:number;last_error:string}>();
+  const beforeOversize=(await captureStatus())!;
+  assert.match(beforeOversize.last_error,/already carries different content/);
+  const oversized=Buffer.concat([binary.bytes,Buffer.alloc(MAX_FORWARDED_BYTES,0x20)]);
+  assert.deepEqual(await (await parse([replaced],binaryMessage(oversized))).json(),{accepted:true});
+  const afterOversize=(await captureStatus())!;
+  assert.equal(afterOversize.skipped_count,beforeOversize.skipped_count+1);
+  assert.match(afterOversize.last_error,/larger than 10 MB/);
+  assert.equal(await f.db.prepare('SELECT count(*) AS n FROM captured_mail_files').first('n'),2);
+
   const erased=await f.request(`${records}/contact/${f.ana}`,{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({confirmed:true})});
   assert.equal(erased.status,200);
   assert.deepEqual((await detail(`/company/${f.company}`)).files,[]);

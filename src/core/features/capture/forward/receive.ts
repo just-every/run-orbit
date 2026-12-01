@@ -22,7 +22,7 @@ export async function receiveForwarded(db:D1Database,security:SourceSecurity|und
  if(confirmation){await rememberConfirmation(db,security,live,confirmation);return {result:'confirmation'};}
  const summary=await captureItems(db,live.source,[{kind:'message',raw:input.raw,attachments:true,binary:input.binary}],{includeUnknown:false});
  // The owner sent this message on purpose: say on the source why it was not stored.
- const reason=Object.keys(summary.skipReasons)[0];
+ const reason=Object.keys(summary.skipReasons)[0]??(summary.conflicts?'this message identity already carries different content':null);
  await db.prepare("UPDATE capture_sources SET last_error=?,last_error_at=?,updated_at=? WHERE id=? AND connection_id IS ? AND state<>'disconnected'")
   .bind(reason?`Last message not stored: ${reason}.`:null,reason?new Date().toISOString():null,new Date().toISOString(),live.source.id,live.source.connection_id).run();
  return {result:'captured',summary};

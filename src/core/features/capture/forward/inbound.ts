@@ -5,7 +5,7 @@ import {verifyMailWebhook} from '../../../platform/mail-webhook-security';
 import type {SourceSecurity} from '../../../platform/source-security';
 import {mailboxConfig} from './address';
 import {MAX_FORWARDED_BYTES,receiveForwarded,recordOversized} from './receive';
-import {mimeInput} from '../mime';
+import {inboundMimeFields,mimeInput} from '../mime';
 
 export interface ForwardInbound {security?:SourceSecurity;address?:string}
 
@@ -33,12 +33,17 @@ export function createForwardInboundRoutes(db:D1Database,inbound:ForwardInbound&
   catch(error){if(error instanceof RequestBodyTooLarge)return reject(413,'Forwarded mail exceeds the size limit.');throw error;}
   if(!await verifyMailWebhook(inbound.parseKey,raw,c.req.header('X-Twilio-Email-Event-Webhook-Timestamp')??'',c.req.header('X-Twilio-Email-Event-Webhook-Signature')??''))return reject(401,'Mail signature is invalid or expired.');
   const limited=await signedMailRateLimit(db);if(limited)return limited;
-  const form=await new Request(c.req.url,{method:'POST',headers:{'content-type':c.req.header('content-type')??''},body:raw}).formData();
-  const email=form.get('email');let envelope:{to?:unknown};
-  try{envelope=JSON.parse(String(form.get('envelope')??''));}catch{return c.json({error:'The envelope is missing.'},400);}
-  const recipients=Array.isArray(envelope.to)?envelope.to.filter((value):value is string=>typeof value==='string'):[];
-  if(typeof email!=='string'||!recipients.length)return c.json({error:'Turn on raw MIME in Inbound Parse for this address.'},400);
-  const outcome=await receiveForwarded(db,inbound.security,mailboxConfig(inbound.address),{recipients,raw:email});
+  const {email,envelope}=inboundMimeFields(raw,c.req.header('content-type')??'');
+  let parsed:{to?:unknown}|null;
+  try{parsed=JSON.parse(envelope??'');}catch{return c.json({error:'The envelope is missing.'},400);}
+  const recipients=Array.isArray(parsed?.to)?parsed.to.filter((value):value is string=>typeof value==='string'):[];
+  if(!email?.raw||!recipients.length)return c.json({error:'Turn on raw MIME in Inbound Parse for this address.'},400);
+  const mailbox=mailboxConfig(inbound.address);
+  if(raw.byteLength>MAX_FORWARDED_BYTES){
+   const size=email.binary?email.raw.length:new TextEncoder().encode(email.raw).byteLength;
+   if(size>MAX_FORWARDED_BYTES)return c.json({accepted:await recordOversized(db,inbound.security,mailbox,recipients)});
+  }
+  const outcome=await receiveForwarded(db,inbound.security,mailbox,{recipients,...email});
   // A message for another address is acknowledged so SendGrid does not retry it.
   return c.json({accepted:outcome.result!=='refused'});
  });

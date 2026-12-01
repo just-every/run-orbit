@@ -2,9 +2,26 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { captureFixture, fixtureMailbox, eml } from '../support/capture-fixture';
 import { MAX_ITEMS_PER_IMPORT } from '../../src/core/features/capture/contracts';
+import { parseMessage } from '../../src/core/features/capture/mime';
 import {signedReplies} from '../support/signed-reply';
 
 const count = async (db: D1Database, sql: string, ...bindings: unknown[]) => Number(await db.prepare(sql).bind(...bindings).first('n'));
+
+test('RECORD-026 retains named MIME parts and explicit attachments alongside CID images', () => {
+  const raw = eml({'Content-Type':'multipart/related; boundary=related'}, [
+    '--related','Content-Type: text/html','','<p>Proposal</p><img src="cid:logo"><a href="cid:signed">PDF</a>',
+    '--related','Content-Type: image/gif; name=logo.gif','Content-ID: <logo>','','logo',
+    '--related',"Content-Type: text/plain; name*0*=utf-8''R%C3;",' name*1*=%A9sum%C3%A9.txt',
+    'Content-Transfer-Encoding: quoted-printable','','line=0Asecond',
+    '--related','Content-Type: application/pdf','Content-Disposition: attachment; filename="Signed; final.pdf"',
+    'Content-ID: <signed>','','document',
+    '--related--',
+  ].join('\n'));
+  const message = parseMessage(raw,{attachments:true});
+  assert.deepEqual(message.attachments.map(file=>[file.name,file.mediaType,Buffer.from(file.bytes!).toString()]),[
+    ['Résumé.txt','text/plain','line\nsecond'],['Signed; final.pdf','application/pdf','document'],
+  ]);
+});
 
 test('CAPTURE-001 CAPTURE-002 CAPTURE-003 SIGNAL-003 OUT-004 RECORD-012 an mbox and calendar files become signals with their evidence; replay, threading, delivery reports and private mail behave as the contract says', async () => {
   const f = await captureFixture();

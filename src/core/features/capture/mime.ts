@@ -29,7 +29,8 @@ function latin1(text:string){
  return bytes;
 }
 /** Keep raw octets representable even when the complete message is not UTF-8. */
-export function mimeInput(buffer:ArrayBuffer):{raw:string;binary?:true}{
+export interface MimeInput {raw:string;binary?:true}
+export function mimeInput(buffer:ArrayBuffer):MimeInput{
  try{return {raw:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(buffer)};}
  catch{
   const bytes=new Uint8Array(buffer);
@@ -116,18 +117,43 @@ function* multipart(body:string,boundary:string){
  }
  if(start!==null)yield splitEntity(body.slice(start));
 }
+/** Read signed Inbound Parse fields without the UTF-8 conversion of Request.formData(). */
+export function inboundMimeFields(buffer:ArrayBuffer,contentType:string){
+ const {value,params}=parameters(contentType),boundary=params.boundary;
+ if(value!=='multipart/form-data'||!boundary||boundary.length>70)return {};
+ const {raw,binary}=mimeInput(buffer);
+ let email:MimeInput|undefined,envelope:string|undefined;
+ for(const entity of multipart(raw,boundary)){
+  const disposition=parameters(first(entity.headers,'content-disposition'));
+  if(disposition.value!=='form-data')continue;
+  if(disposition.params.name==='email')email??={raw:entity.body,binary};
+  if(disposition.params.name==='envelope')envelope??=binary?decodeBytes(latin1(entity.body)):entity.body;
+  if(email&&envelope!==undefined)break;
+ }
+ return {email,envelope};
+}
 function fileName(params:Record<string,string>,key:string){
- const extended=params[key+'*'];
- if(extended){
-  const value=/^([^']*)'[^']*'(.*)$/.exec(extended);
-  if(value){
-   const escaped=value[2]!.replace(/%([a-f\d]{2})/gi,(_encoded,byte:string)=>String.fromCharCode(parseInt(byte,16)));
-   return decodeBytes(latin1(escaped),value[1]);
+ const unescape=(value:string)=>value.replace(/%([a-f\d]{2})/gi,(_encoded,byte:string)=>String.fromCharCode(parseInt(byte,16)));
+ const extended=params[key+'*']??params[key+'*0*'];
+ const firstSegment=extended&&/^([^']*)'[^']*'(.*)$/.exec(extended);
+ if(firstSegment){
+  let filename=unescape(firstSegment[2]!);
+  if(params[key+'*']===undefined)for(let index=1;;index++){
+   const segment=`${key}*${index}`;
+   if(params[segment+'*']!==undefined)filename+=unescape(params[segment+'*']!);
+   else if(params[segment]!==undefined)filename+=params[segment];
+   else break;
   }
+  return decodeBytes(latin1(filename),firstSegment[1]);
+ }
+ if(params[key+'*0']!==undefined){
+  let filename='';
+  for(let index=0;params[`${key}*${index}`]!==undefined;index++)filename+=params[`${key}*${index}`];
+  return decodeHeader(filename);
  }
  return params[key]?decodeHeader(params[key]):undefined;
 }
-interface AttachmentPart {entity:MimeEntity;name:string;mediaType:string;cid:string}
+interface AttachmentPart {entity:MimeEntity;name:string;mediaType:string;cid:string;explicit:boolean}
 interface Walk {plain?:string;html?:string;deliveryStatus?:string;returnedHeaders?:[string,string][];parts?:AttachmentPart[];inlineIds:Set<string>;binary:boolean}
 function attachmentBytes(body:string,encoding:string,binary:boolean){
  if(encoding==='base64'){
@@ -144,7 +170,7 @@ function walk(entity:MimeEntity,found:Walk,depth=0,inReport=false){
  const name=fileName(disposition.params,'filename')??fileName(type.params,'name');
  const reportPart=inReport&&['message/delivery-status','text/rfc822-headers','message/rfc822'].includes(type.value);
  if(!reportPart&&(disposition.value==='attachment'||name)){
-  found.parts?.push({entity,name:name??'Attachment',mediaType:type.value,cid:contentId(first(entity.headers,'content-id')??'')});
+  found.parts?.push({entity,name:name??'Attachment',mediaType:type.value,cid:contentId(first(entity.headers,'content-id')??''),explicit:disposition.value==='attachment'});
   return;
  }
  if(type.value.startsWith('multipart/')&&type.params.boundary&&type.params.boundary.length<=70){
@@ -170,7 +196,7 @@ const addressHeaders=new Set(['from','sender','reply-to','to','cc','bcc']);
 const all=(headers:[string,string][],name:string)=>headers.filter(([key])=>key===name.toLowerCase()).map(([,value])=>value);
 export function parseMessage(raw:string,options:{attachments?:boolean;binary?:boolean}={}):ParsedMessage{
  const entity=splitEntity(raw),found:Walk={parts:options.attachments?[]:undefined,inlineIds:new Set(),binary:options.binary??false};walk(entity,found);
- const attachments=(found.parts??[]).filter(part=>!found.inlineIds.has(part.cid)).map(({entity,name,mediaType})=>({
+ const attachments=(found.parts??[]).filter(part=>part.explicit||!found.inlineIds.has(part.cid)).map(({entity,name,mediaType})=>({
   name,mediaType,bytes:attachmentBytes(entity.body,(first(entity.headers,'content-transfer-encoding')??'').toLowerCase(),found.binary)
  }));
  const headers=entity.headers.map(([name,value])=>[name,addressHeaders.has(name)?decodeAddressList(value):decodeHeader(value)] as [string,string]);

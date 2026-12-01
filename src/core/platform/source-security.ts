@@ -17,4 +17,4 @@ export function createSourceSecurity(env:{ORBIT_ENCRYPTION_KEY?:string}):SourceS
     }
   };
 }
-export async function payloadHash(raw:string){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes(raw))),b=>b.toString(16).padStart(2,'0')).join('');}
+export async function payloadHash(raw:string|Uint8Array<ArrayBuffer>){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof raw==='string'?bytes(raw):raw)),b=>b.toString(16).padStart(2,'0')).join('');}

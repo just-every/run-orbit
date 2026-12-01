@@ -39,7 +39,7 @@ export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;ag
   }
   app.get(`/${kind}/:id`,async c=>{
    const id=c.req.param('id'),detail=await repo.detail(kind,id,options);
-   return c.json(options.ownership===false?detail:{...detail,files:await files.list(kind,id)});
+   return c.json(options.ownership===false?detail:{...detail,files:await files.list(kind,id,c.get('operator').operatorId)});
   });
   app.get(`/${kind}/:id/files/:fileId`,async c=>{
    if(options.ownership===false)return c.json({error:'Captured mail files require a full operator.'},403);
@@ -48,9 +48,9 @@ export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;ag
    const file=await files.read(kind,c.req.param('id'),fileId,c.get('operator').operatorId);
    if(!file)return c.json({error:'Captured mail file is unavailable on this record.'},404);
    const name=encodeURIComponent(file.name).replace(/['()*]/g,character=>'%'+character.charCodeAt(0).toString(16).toUpperCase());
-   return new Response(file.bytes,{headers:{'Content-Type':'application/octet-stream',
+   return new Response(file.bytes,{headers:{'Content-Type':file.mediaType,
     'Content-Disposition':`attachment; filename*=UTF-8''${name}`,
-    'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+    'Cache-Control':'private, no-store','Content-Security-Policy':"sandbox; default-src 'none'",'X-Content-Type-Options':'nosniff'}});
   });
   app.put(`/${kind}/:id`,async c=>c.json(await repo.save(kind,await c.req.json(),c.get('operator').operatorId,c.req.param('id'),{ordinaryEdit:true})));
   // A record page saves each value as it changes; the whole-record PUT stays for imports and workflows.
