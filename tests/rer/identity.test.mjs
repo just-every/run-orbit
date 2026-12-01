@@ -115,12 +115,12 @@ test('AUTH-5 rer dev opens signed in, personas switch role and field access', { 
   await shot(visitor, 'invitation-accepted');
 
   await grantee.selectOption({label:'invited@persona.example'});
-  await collaborators.getByLabel('Record type',{exact:true}).selectOption('opportunity');
+  await collaborators.getByRole('combobox',{name:'Record type',exact:true}).selectOption('opportunity');
   await collaborators.getByLabel('Find by name').fill('Persona renewal');
-  await collaborators.getByLabel('Record',{exact:true}).selectOption({label:'Persona renewal'});
+  await collaborators.getByRole('combobox',{name:'Record',exact:true}).selectOption({label:'Persona renewal'});
   await collaborators.getByRole('checkbox',{name:'Title',exact:true}).check();
   await collaborators.getByRole('checkbox',{name:'Stage',exact:true}).check();
-  await collaborators.getByLabel('They may').selectOption('see');
+  await collaborators.getByRole('combobox',{name:'They may',exact:true}).selectOption('see');
   await collaborators.getByLabel('Why (kept with the grant)',{exact:true}).fill('Check the renewal handoff');
   await collaborators.getByRole('button',{name:'Share these fields',exact:true}).click();
   await collaborators.getByText(/Shared Persona renewal\./).waitFor();

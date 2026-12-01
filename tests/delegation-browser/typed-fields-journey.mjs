@@ -4,7 +4,12 @@ import AxeBuilder from '@axe-core/playwright';
 import {mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 export async function typedFieldsJourney(page,contact){const evidence=resolve('.orbit-viewport-evidence/typed-fields');await mkdir(evidence,{recursive:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',message=>{if(/hydration|hydrated|did not match/i.test(message.text()))errors.push(message.text());});
- await page.goto('/app/settings/pipeline');const fields=page.getByRole('region',{name:'Fields',exact:true});await expect(fields.getByRole('combobox',{name:'Field record type'})).toBeVisible();await expect(fields.getByLabel('Field name',{exact:true})).toBeVisible();await fields.getByLabel('Field name',{exact:true}).fill('Synthetic required field');await fields.getByRole('checkbox',{name:'Required',exact:true}).check();
+ await page.goto('/app/settings/pipeline');const fields=page.getByRole('region',{name:'Fields',exact:true}),recordType=fields.getByRole('combobox',{name:'Field record type'});
+ await recordType.selectOption('opportunity');
+ await expect(fields.getByLabel('Field name',{exact:true})).toBeVisible();
+ await expect(recordType).toHaveValue('opportunity');
+ await recordType.selectOption('contact');
+ await expect(fields.getByLabel('Field name',{exact:true})).toBeVisible();await fields.getByLabel('Field name',{exact:true}).fill('Synthetic required field');await fields.getByRole('checkbox',{name:'Required',exact:true}).check();
  for(const width of [1440,390]){await page.setViewportSize({width,height:900});await proof('field-settings',width,fields,'[aria-labelledby="typed-fields"]');}
  await fields.getByRole('button',{name:'Preview affected records',exact:true}).click();const preview=fields.getByRole('region',{name:'Affected field records',exact:true});await expect(preview).toContainText('Synthetic Calendar Contact: a value is required');
  for(const width of [1440,390]){await page.setViewportSize({width,height:900});await proof('affected-record-preview',width,fields,'[aria-labelledby="typed-fields"]');}

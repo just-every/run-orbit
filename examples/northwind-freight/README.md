@@ -25,8 +25,9 @@ the business copy and save that copy's commit and source lock with its archive.
    In first-run setup enter Morgan Reed, Northwind Freight, **America/New_York**,
    and USD. Keep the starter pipeline for the exercise.
    [Local setup](../../RUN-LOCALLY.md#install-for-a-real-owner)
-2. In **Settings › Pipeline › Fields**, select **Deals**, then **Define or change
-   a field**. Add a Text field called **Service lane**, key `service_lane`.
+2. In **Settings › Pipeline › Fields**, select **Deals**. If the editor is
+   closed, open **Define or change a field**. Add a Text field called
+   **Service lane**. Confirm the generated key is `service_lane`.
    Leave it optional. Choose **Preview affected records** and **Apply reviewed
    definition**.
 3. In **Settings › Forms**, choose **New form** and set the page title to “Northwind Freight | Request a
@@ -37,8 +38,8 @@ the business copy and save that copy's commit and source lock with its archive.
    the built-in quote enquiry disclosure for one-to-one follow-up.
 4. Keep the required **Name** and **Email** fields. Choose **Add visitor field** and add a required **Text** field
    called **Pickup and delivery cities**. Set **Save to** to **New deal**,
-   **Property** to **Custom property**, property key to `service_lane`, and type
-   to **Text**. Keep **Create an opportunity in NOW** selected and choose your
+   **Property** to **Custom property**, **Custom property key** to `service_lane`,
+   and **Custom property type** to **Text**. Keep **Create an opportunity in NOW** selected and choose your
    first stage. Under **Contact owner**, change **Assignment** from **Unassigned
    queue** to **One fixed operator** and select Morgan. New quote contacts go
    to the quote desk. Existing contact ownership is preserved.
