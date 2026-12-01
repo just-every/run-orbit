@@ -1,7 +1,7 @@
 import {createId} from '../../shared/ids';
 import {audit,mutationJob,RecordError,timeline} from '../records/shared';
 import {openTaskInventory,taskHandoverStatements,TaskError} from '../tasks';
-import {ownedRecordInventory,recordHandoverStatements} from '../ownership/removal';
+import {ownedRecordInventory,recordHandoverStatements,syncedContactHandoverGuards} from '../ownership/removal';
 export interface RemovalChoices {review:string;opportunities:string|null;tasks:string|null;handoffs:string|null;recordMailObligations?:string|null;contacts?:string|null;companies?:string|null}
 const digest=async(value:unknown)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),b=>b.toString(16).padStart(2,'0')).join('');
 export async function removalReview(db:D1Database,id:string){
@@ -29,7 +29,12 @@ export async function removeWithHandover(db:D1Database,id:string,actor:string,ch
  if(sessionId)statements.push(guard("EXISTS(SELECT 1 FROM sessions WHERE id=? AND operator_id=? AND revoked_at IS NULL AND expires_at>?)",sessionId,actor,now));
  if(inventory.operator.setup_owner)statements.push(guard("EXISTS(SELECT 1 FROM operators WHERE status='active' AND id<>? AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id))",id));
  for(const target of Object.values(destinations))if(target)statements.push(guard("EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id))",target));
+ statements.push(...syncedContactHandoverGuards(inventory.syncedContacts,id,guard));
  for(const [kind,key]of [['contact','contacts'],['company','companies']] as const)statements.push(...await recordHandoverStatements(db,{kind,records:inventory[key],previous:id,previousOwnerName:inventory.operator.display_name,current:destinations[key],actor,operation,now,guard}));
+ // Company handover normally reconciles these contacts. A restored before-image
+ // can still name the departing owner even when the company has a different one.
+ statements.push(db.prepare(`INSERT INTO company_contact_owner_changes SELECT * FROM company_contact_owner_changes
+  WHERE mode='sync' AND previous_owner_id=?`).bind(id));
  statements.push(guard("(SELECT count(*) FROM opportunities WHERE owner_id=? AND lifecycle='open')=?",id,inventory.opportunities.length),guard("(SELECT count(*) FROM handoff_tasks WHERE assignee_id=? AND status='open')=?",id,inventory.handoffs.length),guard("(SELECT count(*) FROM record_mail_obligations WHERE owner_id=? AND closed_at IS NULL)=?",id,inventory.recordMailObligations.length));
  statements.push(guard("(SELECT count(*) FROM (SELECT id FROM outbound_messages WHERE operator_id=? AND state='scheduled' UNION ALL SELECT id FROM record_mail_outbound_messages WHERE operator_id=? AND state='scheduled'))=?",id,id,inventory.scheduledMessages.length));
  for(const message of inventory.scheduledMessages)statements.push(guard("EXISTS(SELECT 1 FROM outbound_messages WHERE id=? AND operator_id=? AND state='scheduled' AND subject=? UNION ALL SELECT 1 FROM record_mail_outbound_messages WHERE id=? AND operator_id=? AND state='scheduled' AND subject=?)",message.id,id,message.subject,message.id,id,message.subject));

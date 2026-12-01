@@ -20,8 +20,10 @@ export function deferCompanyContactOwner(db:D1Database,contactId:string,primaryA
 
 const previewLimit=20;
 const previewSql=`WITH company AS (
- SELECT c.id,c.name,COALESCE(r.mode,'off') AS mode,owner.id AS owner_id,owner.display_name AS owner_name,? AS proposed
+ SELECT c.id,c.name,COALESCE(r.mode,'off') AS mode,owner.id AS owner_id,owner.display_name AS owner_name,
+  clock.revision AS review_revision,? AS proposed
  FROM companies c LEFT JOIN company_contact_owner_rules r ON r.company_id=c.id
+ LEFT JOIN company_contact_owner_review_clocks clock ON clock.company_id=c.id
  LEFT JOIN record_ownership co ON co.record_type='company' AND co.record_id=c.id
  LEFT JOIN operators owner ON owner.id=co.owner_id AND owner.status='active'
  WHERE c.id=?
@@ -36,10 +38,10 @@ const previewSql=`WITH company AS (
  SELECT id,name,mode,proposed,owner_name,(SELECT count(*) FROM changes) AS count,
   (SELECT json_group_array(json_object('id',id,'name',name,'ownerName',ownerName,'ownerId',owner_id,'revision',revision))
    FROM (SELECT * FROM changes ORDER BY name,id LIMIT ${previewLimit})) AS contacts,
-  owner_id
+  owner_id,review_revision
  FROM company
 )`;
-const reviewSql="json_array(id,name,mode,proposed,owner_id,owner_name,count,json(contacts))";
+const reviewSql="json_array(id,name,mode,proposed,owner_id,owner_name,count,json(contacts),review_revision)";
 type PreviewRow={name:string;mode:CompanyOwnerMode;owner_name:string|null;count:number;contacts:string;review:string};
 
 export class CompanyContactOwnerRules {

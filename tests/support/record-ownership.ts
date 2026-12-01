@@ -88,4 +88,43 @@ export async function exerciseRecordOwnership(request:(path:string,method?:strin
  const blocked=await apply(attempted.id);
  assert.match(blocked.items[0].failure,/follows the primary company/);
  assert.equal((await detail(member)).ownership.ownerId,other);
+
+ const outside=(await call('records/company','POST',{name:'Independent review company'},201)).id;
+ const firstTwenty=await Promise.all(Array.from({length:20},(_,index)=>
+  call('records/contact','POST',{name:`Contact ${String(index).padStart(2,'0')}`,company_id:ruleCompany},201)));
+ const hidden=await call('records/contact','POST',{name:'Zebra contact',company_id:ruleCompany},201);
+ const replacement=await call('records/contact','POST',{name:'Zebra replacement',company_id:outside},201);
+ // Turn sync off while preserving the existing owners, then change the company
+ // owner so the next sync preview has more candidates than it can display.
+ const off=await call(`${rule}/preview`,'POST',{mode:'off'});
+ await call(rule,'PUT',{mode:'off',review:off.review});
+ await apply((await call('records/ownership/review','POST',{kind:'company',ids:[ruleCompany],ownerId:actor})).id);
+ const beforeMove=await call(`${rule}/preview`,'POST',{mode:'sync'});
+ assert.equal(beforeMove.count,22);
+ assert.deepEqual(beforeMove.contacts.map((item:any)=>item.id),firstTwenty.map(item=>item.id));
+ await call(`records/contact/${hidden.id}`,'PUT',{name:'Zebra contact',company_id:outside});
+ await call(`records/contact/${replacement.id}`,'PUT',{name:'Zebra replacement',company_id:ruleCompany});
+ // Keep the replacement in the affected set with the same previous owner.
+ await apply((await review([replacement.id],other)).id);
+ const afterMove=await call(`${rule}/preview`,'POST',{mode:'sync'});
+ assert.equal(afterMove.count,beforeMove.count);
+ assert.deepEqual(afterMove.contacts,beforeMove.contacts);
+ await call(rule,'PUT',{mode:'sync',review:beforeMove.review},409);
+ assert.equal((await detail(replacement.id)).ownership.ownerId,other);
+ await call(`records/contact/${hidden.id}`,'PUT',{name:'Renamed in another company',company_id:outside});
+ await call(rule,'PUT',{mode:'sync',review:afterMove.review});
+ assert.equal((await detail(replacement.id)).ownership.ownerId,actor);
+ assert.equal((await detail(hidden.id)).ownership.ownerId,other);
+
+ const departing=await call('settings/operators','POST',{email:'synthetic-orbit-departing@ownership.test',displayName:'Departing rep'},201);
+ await apply((await call('records/ownership/review','POST',{kind:'company',ids:[ruleCompany],ownerId:departing.id})).id);
+ const removal=await call(`settings/operators/${departing.id}/removal-review`);
+ assert.deepEqual(removal.contacts,[]);
+ assert.equal(removal.syncedContacts.length,22);
+ await call(`settings/operators/${departing.id}`,'DELETE',{confirmed:true,handover:{review:removal.review,companies:other}});
+ const handedOver=await detail(replacement.id);
+ assert.equal(handedOver.ownership.ownerId,other);
+ const handoverChanges=handedOver.timeline.filter((entry:any)=>entry.kind==='owner.changed'&&JSON.parse(entry.payload_json).previous===departing.id);
+ assert.equal(handoverChanges.length,1);
+ assert.equal(JSON.parse(handoverChanges[0].payload_json).rule,'Always sync primary contact owners');
 }

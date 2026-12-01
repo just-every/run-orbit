@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f0788720c5334ef76c8c825c851fc9a2807623d303874c00d48eff2b6bb33da9",
+      "sha256": "51bbe82fbbb44b4fad0d59e727a0a9504ac5a97b8f133aa12b38e8cf3bdd562a",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0b178468e3e8fc3cd2581df42e76e6c68db3543d038807af225f5048d5408f78",
+      "sha256": "b17fca9f48c089beac4123f3f988aa397f55a5eb8a65532deb68667ab74e8cf8",
       "executable": false
     },
     "DEMO.md": {
@@ -1911,7 +1911,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "65072e7725cc39c0e842edeec483f53d952a361c246ef5e1357dd7db97faf500",
+      "sha256": "1cfc16191c60672587bed9a16cf6a3cde75be019873adba6ac5ae1057f810a1d",
       "executable": false
     },
     "management/integration/profile.json": {
@@ -2268,6 +2268,10 @@
     },
     "migrations/core/0094_company_contact_owner_rules.sql": {
       "sha256": "8f07a2a07b6b3331ce6319f4cd00bf20228d71d6fe10ed36d02f5a348c8c877a",
+      "executable": false
+    },
+    "migrations/core/0095_company_contact_owner_reviews.sql": {
+      "sha256": "1e5e0f1f13eb5ccbc92d30f22d2a1c43b42d0b28c584b8da496df1fe73bdb67a",
       "executable": false
     },
     "migrations/rewrites.json": {
@@ -3755,7 +3759,7 @@
       "executable": false
     },
     "newtests/t096/ownership-upgrade.ts": {
-      "sha256": "c6bb814934bd42363ec80d72e9d72aa111edd131256c0ed83d6a0eadfcf94ba0",
+      "sha256": "fbea3738244373e3e0d21d7ae30d6579d7b127326f17ca38b613c1bebb500276",
       "executable": false
     },
     "newtests/t096/personal-slack-fixture.ts": {
@@ -3779,7 +3783,7 @@
       "executable": false
     },
     "newtests/t096/released-forecast-upgrade.ts": {
-      "sha256": "6c310c153c77fb0e4379138363aef608f89b575539ab2919125c6e7e7b42ac3b",
+      "sha256": "1ef4cbfad9021048bd4b9b9067202465fe0a7e40019291691e88263f6692d4eb",
       "executable": false
     },
     "newtests/t096/renamed-tables.ts": {
@@ -7055,7 +7059,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/operator-removal-review.tsx": {
-      "sha256": "a0f1b20c4413eabc19850f7cafcc89a4ecb740216188578a48feac65316c3aa8",
+      "sha256": "fdcca1dda9cd0a32583af863eb10e6abb5be4d4dcd4c5f1145977519901cdb26",
       "executable": false
     },
     "src/core/features/operator/ui/operator-settings.tsx": {
@@ -7751,7 +7755,7 @@
       "executable": false
     },
     "src/core/features/ownership/company-rules.ts": {
-      "sha256": "89e92bd5551e618beb489c162639c26891dc92d23f46bf16f9624bdb393e571f",
+      "sha256": "0c52ff915b379779c5cae2dc44811ed1f21ad29bb0a94f588bf8cd15b643a062",
       "executable": false
     },
     "src/core/features/ownership/legacy-schema.ts": {
@@ -7771,7 +7775,7 @@
       "executable": false
     },
     "src/core/features/ownership/removal.ts": {
-      "sha256": "60a3ba9a0807f286a6df25b3e80904dbb3c2e26e11b6e20a0543bb804b45b001",
+      "sha256": "3d942715fbd619df315dd2e8bcae756f5449d0b56845c9dbd5788dcc6d358142",
       "executable": false
     },
     "src/core/features/ownership/repository.ts": {
@@ -8127,7 +8131,7 @@
       "executable": false
     },
     "src/core/features/records/archive-fold-catalog.ts": {
-      "sha256": "b9dde29ab3df475fca4e28a346dbaf02ce0c886bc77f8fe4f5ad1194052293c4",
+      "sha256": "0f8310feae457810d3e0a1b3a09cbf028415b3b48000e2972c2af2b5ef013444",
       "executable": false
     },
     "src/core/features/records/archive-fold-profile.ts": {
@@ -8139,7 +8143,7 @@
       "executable": false
     },
     "src/core/features/records/archive-generations.ts": {
-      "sha256": "63d3399fdb81d4a1e397bfefa937784da3d67cc94d76fc3aa16bdcc2767d058a",
+      "sha256": "4d87869c9a13369b331b300ac7e8d297e59d918a5197ed83c08b8e4a1ed49992",
       "executable": false
     },
     "src/core/features/records/archive-import-context.ts": {
@@ -8475,7 +8479,7 @@
       "executable": false
     },
     "src/core/features/settings/removal-handover.ts": {
-      "sha256": "fbb465430f931792a278e61aeff975b50d7fb67c584c4c06d48698d4183c70bd",
+      "sha256": "dc8be263851d9b431a56a22224d85cc108d52a99f6f32be57567c8eb2330fa13",
       "executable": false
     },
     "src/core/features/settings/repository.ts": {
@@ -11879,7 +11883,7 @@
       "executable": false
     },
     "tests/support/record-ownership.ts": {
-      "sha256": "c9460d4ada9b9bdc968441c6c00aa03e355233b3f288182155543dcb4ad6feea",
+      "sha256": "4995e1063cd77afa893dfa4c59723fb0e8cc56260d14ae8bca4be006738923b3",
       "executable": false
     },
     "tests/support/removed-source-proof.ts": {

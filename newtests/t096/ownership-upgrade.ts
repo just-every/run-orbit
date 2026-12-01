@@ -40,6 +40,11 @@ export async function assertUpgradedOwnership(db:D1Database,cookie:string,contac
    const response=await restored.request(`https://orbit.test/api/v1/records/${kind}/${id}`,{headers:{Cookie:restoredCookie}});
    assert.equal(response.status,200);const record=await response.json() as any;
    assert.equal(record.ownership.ownerId,owner);assert.equal(record.timeline.filter((entry:any)=>entry.kind==='owner.changed').length,1);
+   if(id===primary.id){
+    const entry=record.timeline.find((entry:any)=>entry.kind==='owner.changed');
+    assert.equal(entry.actor_type,'rule');
+    assert.equal(JSON.parse(entry.payload_json).rule,'Fill unassigned contact owners');
+   }
   }
   const restoredRule=await restored.request(`https://orbit.test/api/v1/${rulePath}`,{headers:{Cookie:restoredCookie}});
   assert.equal(restoredRule.status,200);
