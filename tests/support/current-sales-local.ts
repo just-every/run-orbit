@@ -3,9 +3,11 @@ import type {CaptureFixture} from './capture-fixture';
 import {isolatedDatabase} from './isolated-database';
 import {localArchiveRoundTrip} from './capture-privacy-archive';
 import {proveOptOutArchive,type OptOutArchive} from './opt-out-archive';
+import type {currentSalesData} from './current-sales-data';
+import {DraftsRepository} from '../../src/core/features/drafts/repository';
 
 /** The local CLI's real transfer engine must strip approval just like Records HTTP. */
-export async function proveLocalSalesArchive(source:CaptureFixture,optOut:OptOutArchive,setTime:(at:number)=>void){
+export async function proveLocalSalesArchive(source:CaptureFixture,optOut:OptOutArchive,recipients:Awaited<ReturnType<typeof currentSalesData>>['draftRecipients'],setTime:(at:number)=>void){
  const target=await isolatedDatabase();
  try{
   const messages=async(db:D1Database)=>(await db.prepare('SELECT * FROM outbound_messages ORDER BY id').all<Record<string,unknown>>()).results;
@@ -18,6 +20,9 @@ export async function proveLocalSalesArchive(source:CaptureFixture,optOut:OptOut
   });
   const workflowBefore=await workflows(source.db);
   await localArchiveRoundTrip(source.db,target.db);
+  for(const id of [recipients.dealDraft,recipients.recordDraft]){
+   assert.deepEqual((await new DraftsRepository(target.db).findDraft(id))?.recipients,recipients.lists,'CLI archive preserves all draft recipient lists in order');
+  }
   await proveOptOutArchive(source.db,target.db,optOut,setTime,'one-click');
   const after=await messages(target.db);assert.equal(after.length,before.length);
   for(const row of before){const restored=after.find(candidate=>candidate.id===row.id);assert.ok(restored);if(row.state==='scheduled'){assert.equal(restored.state,'cancelled');assert.ok(String(restored.failure).includes('review'));assert.deepEqual(restored,{...row,state:'cancelled',failure:restored.failure});}else assert.deepEqual(restored,row);}

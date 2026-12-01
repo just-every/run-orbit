@@ -1,5 +1,7 @@
 import type { ArchivePart, ArchiveTable } from '../records/archive-schema';
 import type { FoldArchiveTable } from '../records/archive-fold-catalog';
+import { RecordError } from '../records/shared';
+import { validStoredAdditionalRecipients } from './recipients';
 
 const draftTables = new Set(['drafts', 'record_mail_drafts']);
 const column = 'additional_recipients_json';
@@ -19,5 +21,10 @@ export function preDraftRecipientsCatalog(catalog: ArchiveTable[]): ArchiveTable
 }
 
 export function upgradeDraftRecipientsArchiveRecord(record: ArchivePart['records'][number]) {
-  return draftTables.has(record.table) ? { ...record, row: { [column]: null, ...record.row } } : record;
+  if (!draftTables.has(record.table)) return record;
+  const row = { [column]: null, ...record.row };
+  if (!validStoredAdditionalRecipients(row[column])) {
+    throw new RecordError(400, 'Archive contains an invalid draft recipient list.');
+  }
+  return { ...record, row };
 }

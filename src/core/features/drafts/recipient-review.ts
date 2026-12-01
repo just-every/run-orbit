@@ -1,7 +1,8 @@
 import { isRecordMailDatabase } from '../outreach/record-mail-storage';
 import { privacyMatcher, suppressionTokenQuery } from '../records/suppression';
+import { WorkbenchError } from '../workbench/repository';
 import {
-  additionalRecipientDeliveryBlock, draftRecipients, recipientFields,
+  additionalRecipientDeliveryBlock, draftRecipients, recipientFields, recipientLabels,
   type RecipientIssue
 } from './recipients';
 
@@ -24,10 +25,12 @@ export async function savedDraftRecipientReview(db: D1Database, id: string) {
   const recipients = draftRecipients(draft.recipient_email, draft.additional_recipients_json);
   const primary = draft.recipient_email.trim().toLowerCase();
   const issues: RecipientIssue[] = [];
-  if (draft.contactability === 'do_not_contact') {
-    issues.push({ field: 'to', address: draft.recipient_email, reason: 'This contact is marked Do not contact.' });
-  } else if (draft.contactability !== 'contactable' || draft.current_email?.trim().toLowerCase() !== primary) {
-    issues.push({ field: 'to', address: draft.recipient_email, reason: 'This address no longer matches a contactable recipient.' });
+  const primaryMatches = draft.current_email?.trim().toLowerCase() === primary;
+  if (!primaryMatches || draft.contactability !== 'contactable') {
+    const reason = primaryMatches && draft.contactability === 'do_not_contact'
+      ? 'This contact is marked Do not contact.'
+      : 'This address no longer matches a contactable recipient.';
+    issues.push({ field: 'to', address: draft.recipient_email, reason });
   }
 
   const additional = recipientFields.flatMap(field =>
@@ -62,4 +65,15 @@ export async function savedDraftRecipientReview(db: D1Database, id: string) {
     issues,
     deliveryBlock: additional.length ? additionalRecipientDeliveryBlock : null
   };
+}
+
+export async function requireDraftRecipientApproval(db: D1Database, id: string, revision: number) {
+  const review = await savedDraftRecipientReview(db, id);
+  if (review && review.revision !== revision) {
+    throw new WorkbenchError(409, 'Revision already approved, changed, or is no longer permitted.');
+  }
+  if (review?.deliveryBlock) {
+    const issues = review.issues.map(({field, address, reason}) => `${recipientLabels[field]} ${address}: ${reason}`);
+    throw new WorkbenchError(409, [...issues, review.deliveryBlock].join(' '));
+  }
 }

@@ -5,7 +5,7 @@ import {draftMailDatabase,messageMailDatabase} from '../outreach/record-mail-sto
 import {RecordMailRepository} from '../outreach/record-mail-repository';
 import {manualDraftCreateContent} from '../drafts/input';
 import {additionalRecipientsSchema} from '../drafts/recipients';
-import {savedDraftRecipientReview} from '../drafts/recipient-review';
+import {requireDraftRecipientApproval,savedDraftRecipientReview} from '../drafts/recipient-review';
 import { followUpOutcomes } from '../outreach/follow-up-outcomes';
 import { draftOptOut, markDraftOptOut } from '../outreach/opt-out';
 import {senderTestRoutes} from './sender-test';
@@ -78,8 +78,9 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
   app.post('/drafts/:id/opt-out',async c=>{const input=z.object({choice:z.enum(['relationship','transactional','added']).nullable()}).strict().safeParse(await c.req.json());if(!input.success)return c.json({error:'Choose relationship or transactional mail, add opt-out, or clear the marking.'},400);await markDraftOptOut(await draftMailDatabase(database,c.req.param('id')),c.req.param('id'),c.get('operator').operatorId,input.data.choice);return c.json(await optOutState(c.req.param('id'),c.get('operator').operatorId,c.req.query('mailboxSourceId')));});
   app.post('/messages/:id/cancel',async context=>{await new ApprovalRepository(await messageMailDatabase(database,context.req.param('id'))).cancel(context.req.param('id'),context.get('operator').operatorId);return context.json({cancelled:true});});
   app.post('/drafts/:id/approve',async context=>{const database=await draftMailDatabase(rootDatabase,context.req.param('id')),outreach=new OutreachRepository(database);
-    if(!mail)return context.json({error:'Configure mail delivery before approving customer mail.'},503);
     const input=z.object({mailboxSourceId:z.string().min(1).max(100).optional(),mailboxReviewHash:z.string().regex(/^[a-f0-9]{64}$/).optional(),revision:z.number().int().positive(),idempotencyKey:z.string().min(1).max(128).optional(),scheduledAt:z.iso.datetime().optional(),scheduledAtConfirmation:z.iso.datetime().optional(),quietHoursConfirmation:z.string().max(200).optional()}).safeParse(await context.req.json());if(!input.success)return context.json({error:'An exact draft revision and valid approval options are required.'},400);
+    await requireDraftRecipientApproval(database,context.req.param('id'),input.data.revision);
+    if(!mail)return context.json({error:'Configure mail delivery before approving customer mail.'},503);
     const allowed=await database.prepare(`SELECT d.id FROM drafts d WHERE d.id=?${openDraftFence()}`).bind(context.req.param('id')).first();if(!allowed)return context.json({error:'This follow-up is closed or paused. No approval was created.'},409);
     const actor=context.get('operator').operatorId,review=await mailboxReview(database,context.req.param('id'),actor,input.data.mailboxSourceId);
     if(review&&review.hash!==input.data.mailboxReviewHash)return context.json({error:'The sending mailbox or rendered content changed. Review the exact send-as message again.'},409);

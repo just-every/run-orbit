@@ -22,6 +22,9 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  const session=await testAuth(target.db).createSession(target.actor),cookie=`__Host-orbit_session=${session.token}`,app=createApp({database:target.db,assets:{fetch:async()=>new Response(null,{status:404})}});
  const request=(path:string,body?:unknown,method=body===undefined?'GET':'POST',override?:string)=>app.request('https://orbit.test'+path,{method,headers:{Cookie:override??cookie,Origin:'https://orbit.test','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
  const call=async(path:string,body?:unknown,method?:string)=>{const response=await request(path,body,method);assert.ok(response.ok,`${path}: ${response.status} ${await response.clone().text()}`);return response.json() as Promise<any>;};
+ for(const id of [data.draftRecipients.dealDraft,data.draftRecipients.recordDraft]){
+  assert.deepEqual((await call(`/api/v1/drafts/${id}`)).draft.recipients,data.draftRecipients.lists,'Records archive preserves all draft recipient lists in order');
+ }
  await proveWorkflowCustody(source,target,data.workflow,request);
  let job=await call('/api/v1/records/archive/exports',{});
  while(job.state==='preparing')job=await call(`/api/v1/records/archive/exports/${job.id}/advance`,{});
@@ -65,6 +68,9 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  const absent=(value:unknown)=>{const serialized=JSON.stringify(value);for(const privateValue of data.privateValues)assert.ok(!serialized.includes(privateValue),`erased ${privateValue} absent`);};
  for(const kind of ['contact','company','opportunity'])absent(await call(`/api/v1/records/${kind}?q=${encodeURIComponent('ana@acme.example')}`));
  assert.equal((await request(`/api/v1/records/contact/${source.ana}`)).status,404);
+ for(const id of [data.draftRecipients.dealDraft,data.draftRecipients.recordDraft]){
+  assert.equal((await request(`/api/v1/drafts/${id}`)).status,404,'erasure removes drafts that contain the address only in BCC');
+ }
  absent(await call(`/api/v1/records/company/${source.company}`));absent(await call(`/api/v1/records/opportunity/${source.opportunity}`));
  absent(await call('/api/v1/tasks?view=all'));absent(await call('/api/v1/capture/proposals'));absent(await call('/api/v1/today'));
  const report=await request(`/api/v2/workspaces/workspace/operations/snapshots/${data.report.id}/export`);assert.ok(report.status>=400,'erased report sources cannot be read');
@@ -76,6 +82,6 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  let erased=await call('/api/v1/records/archive/exports',{});while(erased.state==='preparing')erased=await call(`/api/v1/records/archive/exports/${erased.id}/advance`,{});
  absent(await call(`/api/v1/records/archive/exports/${erased.id}/download`));
  assert.equal((await request(`/api/v1/records/archive/exports/${job.id}/download`)).status,404,'pre-erasure materialized export is withdrawn');
- await proveLocalSalesArchive(source,data.optOut,setTime);
+ await proveLocalSalesArchive(source,data.optOut,data.draftRecipients,setTime);
  const audit=(await target.db.prepare("SELECT entity_id,details_json FROM audit_entries WHERE action='record.deleted' AND entity_type='contact'").all()).results;assert.ok(audit.length);assert.ok(audit.every(row=>row.entity_id==='erased'));absent(audit);
 }

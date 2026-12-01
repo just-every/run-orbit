@@ -8,6 +8,7 @@ import {connectSource} from '../../src/core/features/capture/sources';
 import {currentSalesData} from '../support/current-sales-data';
 import {proveCurrentArchive} from '../support/current-sales-archive';
 import {exported,captured} from '../support/capture-data-archive';
+import {archiveHash,type ArchivePart} from '../../src/core/features/records/archive-schema';
 
 test('DATA-003 current sales capabilities round-trip without authority and erase across public reads', async context => {
   context.mock.timers.enable({apis:['Date'],now:nextWeeklyOccurrence('2030-01-07T10:00:00Z')});
@@ -25,7 +26,17 @@ test('DATA-003 current sales capabilities round-trip without authority and erase
     assert.ok(text.includes('Can we talk on Tuesday?'), 'the captured original travels');
 
     let imported = (await (await target.request('records/archive/imports', 'POST', { confirmed: true, manifest: archive.manifest })).json()) as any;
-    for (const part of archive.parts) assert.ok((await target.request(`records/archive/imports/${imported.id}/parts/${part.index}`, 'PUT', part)).ok);
+    for (const part of archive.parts as ArchivePart[]) {
+      if (part.records.some(record => record.row.id === current.draftRecipients.recordDraft && record.table === 'record_mail_drafts')) {
+        const invalid = part.records.map(record => record.table === 'record_mail_drafts' && record.row.id === current.draftRecipients.recordDraft
+          ? {...record,row:{...record.row,additional_recipients_json:'{"bcc":"ana@acme.example"}'}}
+          : record);
+        const refused = await target.request(`records/archive/imports/${imported.id}/parts/${part.index}`, 'PUT', { ...part, records: invalid, sha256: await archiveHash(invalid) });
+        assert.equal(refused.status, 400);
+        assert.match((await refused.json() as {error:string}).error, /invalid draft recipient list/);
+      }
+      assert.ok((await target.request(`records/archive/imports/${imported.id}/parts/${part.index}`, 'PUT', part)).ok);
+    }
     for (let n = 0; n < 700 && imported.state !== 'complete'; n++) imported = await (await target.request(`records/archive/imports/${imported.id}/finalize`, 'POST', {})).json();
     assert.equal(imported.state, 'complete');
     for (const table of ['capture_sources', 'capture_items', 'capture_proposals', 'signals', 'signal_links', 'unlinked_signals'])

@@ -6,10 +6,17 @@ export async function exerciseDraftRecipientReview() {
   const f = await fixture();
   try {
     let sends = 0;
+    let senderLookups = 0;
     const app = createApp({
       database: f.db,
       assets: { fetch: async () => new Response(null, { status: 404 }) },
-      outboundMail: { send: async () => { sends++; return { providerMessageId: 'recipient-test' }; } }
+      outboundMail: {
+        send: async () => { sends++; return { providerMessageId: 'recipient-test' }; },
+        resolve: async () => {
+          senderLookups++;
+          return { send: async () => { sends++; return { providerMessageId: 'recipient-test' }; } };
+        }
+      }
     });
     async function api<T = any>(path: string, method = 'GET', body?: unknown, status = 200): Promise<T> {
       const response = await app.request(`https://orbit.test/api/v1/${path}`, {
@@ -50,7 +57,9 @@ export async function exerciseDraftRecipientReview() {
     const reviewed = await preview();
     assert.deepEqual(reviewed.recipients, expected);
     assert.deepEqual(reviewed.issues, [{ field: 'bcc', address: stopped.email, reason: 'This contact is marked Do not contact.' }]);
+    const lookupsBeforeApproval = senderLookups;
     assert.ok((await approve(reviewed.revision, 409)).error.includes(`BCC ${stopped.email}: This contact is marked Do not contact.`));
+    assert.equal(senderLookups, lookupsBeforeApproval, 'recipient refusal precedes sender resolution');
 
     const write = (revision: number, recipients: typeof additionalRecipients) =>
       api(draftPath, 'PUT', { ...content, revision, recipientEmail: primary.email, additionalRecipients: recipients });
@@ -62,7 +71,11 @@ export async function exerciseDraftRecipientReview() {
     assert.match((await approve(reviewed.revision, 409)).error, /Revision already approved, changed/);
     assert.match((await approve(revised.revision, 409)).error, /Sending supports one To address/);
 
+    const erasedDraft = await api(`workbench/records/company/${company.id}/drafts`, 'POST', {
+      ...content, contactId: primary.id, additionalRecipients: { to: [], cc: [], bcc: [stopped.email] }
+    }, 201);
     await api(`records/contact/${stopped.id}`, 'DELETE', { confirmed: true });
+    await api(`drafts/${erasedDraft.id}`, 'GET', undefined, 404);
     await write(revised.revision, { to: [], cc: [outside.email], bcc: [stopped.email] });
     const scoped = await preview();
     assert.deepEqual(scoped.issues, [

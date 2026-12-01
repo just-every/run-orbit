@@ -2,8 +2,7 @@ import {mailboxApprovalFence,type MailboxBinding} from './mailbox/binding';
 import {draftRecordLinks} from './record-mail-links';
 import {isRecordMailDatabase,recordMailRecipientScope} from './record-mail-storage';
 import {renderDraft,requireRendered} from '../drafts/render';
-import {savedDraftRecipientReview} from '../drafts/recipient-review';
-import {recipientLabels} from '../drafts/recipients';
+import {requireDraftRecipientApproval} from '../drafts/recipient-review';
 import { createId } from '../../shared/ids';
 import { WorkbenchError } from '../workbench/repository';
 import { permitted, localTime, nextPermitted, recentLocalTime } from './time';
@@ -25,12 +24,7 @@ export class ApprovalRepository {
   return {...current,requestedAt:requested.toISOString(),scheduledAt:actual.toISOString(),scheduledLocalTime:localTime(actual,row.timezone).label,scheduleReason};
  }
  async approve(draftId:string,revision:number,actor:string,input:ApprovalInput={}) {
-  const recipientReview=await savedDraftRecipientReview(this.db,draftId);
-  if(recipientReview&&recipientReview.revision!==revision)throw new WorkbenchError(409,'Revision already approved, changed, or is no longer permitted.');
-  if(recipientReview?.deliveryBlock){
-   const issues=recipientReview.issues.map(({field,address,reason})=>`${recipientLabels[field]} ${address}: ${reason}`);
-   throw new WorkbenchError(409,[...issues,recipientReview.deliveryBlock].join(' '));
-  }
+  await requireDraftRecipientApproval(this.db,draftId,revision);
   const now=input.now??new Date(),at=now.toISOString(),preview=await this.preview(draftId,now);
   if(!input.scheduledAt&&preview.quietHours&&!recentLocalTime(input.quietHoursConfirmation,now,preview.timezone))throw new WorkbenchError(409,`Outside recipient sending hours (${preview.localTime}, ${preview.timezone}). Review the recipient time again; confirmation stays valid for ten minutes.`);
   if(input.scheduledAt&&(!Number.isFinite(Date.parse(input.scheduledAt))||Date.parse(input.scheduledAt)<=now.getTime()))throw new WorkbenchError(400,'Schedule a future time.');

@@ -16,8 +16,22 @@ export function encodeAdditionalRecipients(lists: RecipientLists | undefined): s
   return lists && recipientFields.some(field => lists[field].length) ? JSON.stringify(lists) : null;
 }
 
+export function decodeAdditionalRecipients(extra: string | null): RecipientLists {
+  return extra === null ? { to: [], cc: [], bcc: [] } : additionalRecipientsSchema.parse(JSON.parse(extra));
+}
+
+export function validStoredAdditionalRecipients(extra: unknown): boolean {
+  if (extra === null) return true;
+  if (typeof extra !== 'string') return false;
+  try {
+    return encodeAdditionalRecipients(decodeAdditionalRecipients(extra)) === extra;
+  } catch {
+    return false;
+  }
+}
+
 export function draftRecipients(primary: string, extra: string | null): RecipientLists {
-  const lists = extra ? additionalRecipientsSchema.parse(JSON.parse(extra)) : { to: [], cc: [], bcc: [] };
+  const lists = decodeAdditionalRecipients(extra);
   return { ...lists, to: [primary, ...lists.to] };
 }
 

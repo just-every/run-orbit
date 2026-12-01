@@ -1,6 +1,10 @@
 import {recordMailDatabase} from '../outreach/record-mail-storage';
 import {identityMatch,identityPatterns} from '../records/erasure-identity';
 import {redactJsonText} from '../settings/erasure-redaction';
+import {decodeAdditionalRecipients,encodeAdditionalRecipients,recipientFields} from './recipients';
+
+const additionalRecipientMatch = `EXISTS(SELECT 1 FROM json_each(additional_recipients_json) list,
+ json_each(list.value) address WHERE address.value=lower(trim(?)))`;
 
 /** Literal customer mailboxes follow the same whole-identity erasure as other saved text. */
 export function messageContactErasure(db:D1Database,identities:string[]){
@@ -8,8 +12,7 @@ export function messageContactErasure(db:D1Database,identities:string[]){
  for(const identity of identities){
   const patterns=identityPatterns(identity);
   const draftColumns=['subject','body','merge_review_json'];
-  const draftMatch=[...draftColumns.map(identityMatch),
-   "EXISTS(SELECT 1 FROM json_each(additional_recipients_json) list, json_each(list.value) address WHERE address.value=lower(trim(?)))"].join(' OR ');
+  const draftMatch=[...draftColumns.map(identityMatch),additionalRecipientMatch].join(' OR ');
   const draftBindings=[...draftColumns.flatMap(()=>patterns),identity];
   statements.push(
    db.prepare(`DELETE FROM message_library WHERE ${['name','subject','body'].map(identityMatch).join(' OR ')}`).bind(...patterns,...patterns,...patterns),
@@ -44,6 +47,20 @@ export async function messageReviewOperatorErasure(db:D1Database,id:string,name:
     db.prepare(`UPDATE ${table} SET ${column}=? WHERE rowid=?`).bind(next,row.row)
    );
   }
+ }
+ for(const table of ['drafts','record_mail_drafts']){
+  const address=mailbox.trim().toLowerCase();
+  const rows=(await db.prepare(`SELECT id,additional_recipients_json AS recipients FROM ${table} WHERE ${additionalRecipientMatch}`)
+   .bind(address).all<{id:string;recipients:string}>()).results;
+  for(const row of rows){
+   const lists=decodeAdditionalRecipients(row.recipients);
+   for(const field of recipientFields)lists[field]=lists[field].filter(value=>value!==address);
+   statements.push(db.prepare(`UPDATE ${table} SET additional_recipients_json=?,revision=revision+1,is_stale=1,
+    stale_reason='Recipient removed during operator erasure',merge_review_json=NULL,updated_at=?
+    WHERE id=? AND additional_recipients_json=?`).bind(encodeAdditionalRecipients(lists),new Date().toISOString(),row.id,row.recipients));
+  }
+  statements.push(db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'operator_erasure_fence',NULL
+   WHERE EXISTS(SELECT 1 FROM ${table} WHERE ${additionalRecipientMatch})`).bind(address));
  }
  return statements;
 }

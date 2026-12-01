@@ -100,6 +100,11 @@ test('a real account, attributed event and durable reviewed draft can be created
   await page.getByTestId('save-draft').click();
   await expect(page.getByText('Saved revision 2. Your changes are saved.')).toBeVisible();
   await expect(bcc).toHaveText([contactEmails.bcc[0]]);
+  const previousApproval=await page.request.post(`/api/v1/workbench/drafts/${draftId}/approve`,{
+    headers:{Origin:origin},data:{revision:availability.recipientReview.revision}
+  });
+  expect(previousApproval.status()).toBe(409);
+  expect((await previousApproval.json()).error).toMatch(/Revision already approved, changed/);
   await expect(page.getByRole('button',{name:'Approve and send exact revision'})).toHaveCount(0);
   const senderSetup=page.getByRole('link',{name:'Set up mail sender',exact:true});
   await expect(senderSetup).toHaveAttribute('href',availability.settingsUrl);

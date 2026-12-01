@@ -1,3 +1,5 @@
+import { validStoredAdditionalRecipients } from '../../src/core/features/drafts/recipients.ts';
+
 // Orbit's local archive uses Base portability with Orbit's own data policy:
 // operator sessions, sign-in proofs and provider bindings (identity_*), rate
 // limits, collaborator authority, delegation and mail-capture credentials stay
@@ -12,7 +14,20 @@ export default {
  secretColumns: { signal_sources: ['secret_ciphertext'] },
  // Older valid archives may still contain schedules. Strip that installation-local
  // approval in staging, after integrity validation and before atomic publication.
- async validateStaged({ db, tables }) {
+ async validateStaged({ db, tables, manifest }) {
+  for (const table of ['drafts', 'record_mail_drafts']) {
+   if (!tables[table] || !manifest.tables.find(value => value.name === table)?.columns.some(column => column.name === 'additional_recipients_json')) continue;
+   const stage = '"' + tables[table].replaceAll('"', '""') + '"';
+   let cursor = 0;
+   for (;;) {
+    const { results } = await db.prepare(`SELECT rowid, CASE WHEN length(additional_recipients_json) <= 16384
+      THEN additional_recipients_json ELSE '' END AS recipients FROM ${stage}
+      WHERE rowid > ? AND additional_recipients_json IS NOT NULL ORDER BY rowid LIMIT 100`).bind(cursor).all();
+    if (results.some(row => !validStoredAdditionalRecipients(row.recipients))) throw new Error('Archive contains an invalid draft recipient list.');
+    if (results.length < 100) break;
+    cursor = results.at(-1).rowid;
+   }
+  }
   if(tables.signal_sources)await db.prepare(`UPDATE "${tables.signal_sources.replaceAll('"','""')}" SET enabled=0 WHERE id='zoom' OR type='fixed_form'`).run();
   // Older archives retain publication history but never carry capture authority.
   if(tables.publication_operations)await db.prepare(`UPDATE "${tables.publication_operations.replaceAll('"','""')}" SET state='withdrawn' WHERE state='published'`).run();
