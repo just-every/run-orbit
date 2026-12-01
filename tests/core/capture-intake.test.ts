@@ -7,7 +7,7 @@ import {signedReplies} from '../support/signed-reply';
 
 const count = async (db: D1Database, sql: string, ...bindings: unknown[]) => Number(await db.prepare(sql).bind(...bindings).first('n'));
 
-test('RECORD-026 retains named MIME parts and explicit attachments alongside CID images', () => {
+function assertAttachmentClassification() {
   const raw = eml({'Content-Type':'multipart/related; boundary=related'}, [
     '--related','Content-Type: text/html','','<p>Proposal</p><img src="cid:logo"><a href="cid:signed">PDF</a>',
     '--related','Content-Type: image/gif; name=logo.gif','Content-ID: <logo>','','logo',
@@ -21,9 +21,10 @@ test('RECORD-026 retains named MIME parts and explicit attachments alongside CID
   assert.deepEqual(message.attachments.map(file=>[file.name,file.mediaType,Buffer.from(file.bytes!).toString()]),[
     ['Résumé.txt','text/plain','line\nsecond'],['Signed; final.pdf','application/pdf','document'],
   ]);
-});
+}
 
 test('CAPTURE-001 CAPTURE-002 CAPTURE-003 SIGNAL-003 OUT-004 RECORD-012 an mbox and calendar files become signals with their evidence; replay, threading, delivery reports and private mail behave as the contract says', async () => {
+  assertAttachmentClassification();
   const f = await captureFixture();
   try {
     const mail = fixtureMailbox(f), files = [{ name: 'export.mbox', text: mail.mbox }, { name: 'invite.ics', text: mail.invite }, { name: 'cancel.ics', text: mail.cancellation }];

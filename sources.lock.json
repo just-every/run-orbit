@@ -10523,7 +10523,7 @@
       "executable": false
     },
     "tests/core/capture-intake.test.ts": {
-      "sha256": "60522d1cd1928c5b97af940fbdbeeed84e92c4db60f5dc7f46b287bc151f1859",
+      "sha256": "10708911e0ec48836ecf85ded40802e8742b3a20f3e37c4acbe319b88a49cdbe",
       "executable": false
     },
     "tests/core/capture-mail-rules.test.ts": {
