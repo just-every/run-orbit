@@ -5,12 +5,15 @@ import {captureFixture,eml} from '../support/capture-fixture';
 import {createApp} from '../support/app';
 import {createSourceSecurity} from '../../src/core/platform/source-security';
 import {receiveRoutedEmail} from '../../src/core/features/capture/forward/inbound';
+import {capturedPdfName,replyWithPdf} from '../support/capture-mail';
+import {createId} from '../../src/core/shared/ids';
+import type {CapturedMailFile} from '../../src/core/features/capture/file-repository';
 
 const security=createSourceSecurity({ORBIT_ENCRYPTION_KEY:'5c'.repeat(32)})!;
 const rfc=(minutes:number)=>new Date(Date.now()-minutes*60000).toUTCString().replace('GMT','+0000');
 const stamp=(date:Date)=>date.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
 
-test('CAPTURE-008 CAPTURE-009 the Orbit address and a calendar link capture customer evidence with no provider console',async()=>{
+test('CAPTURE-008 CAPTURE-009 RECORD-026 the Orbit address captures replies and their downloadable files, and a calendar link captures bookings',async()=>{
  const f=await captureFixture();
  try{
   // Only the network edges are fakes: SendGrid's signed parse post and the calendar's web server.
@@ -33,7 +36,8 @@ test('CAPTURE-008 CAPTURE-009 the Orbit address and a calendar link capture cust
   const address=(await created.json() as {address:string}).address;assert.match(address,/^orbit\+[a-z2-9]{16}@capture\.orbit\.test$/);
 
   // A BCC copy of Ana's reply arrives through SendGrid Inbound Parse: it never names the address in its headers.
-  const reply=eml({From:'Ana Ruiz <ana@acme.example>',To:'Sam Seller <seller@orbit.test>',Subject:'Re: Proposal for Acme',Date:rfc(20),'Message-ID':'<bcc-reply@acme.example>'},'Yes, let us talk on Tuesday.');
+  const pdf=replyWithPdf({From:'Ana Ruiz <ana@acme.example>',To:'Sam Seller <seller@orbit.test>',Date:rfc(20),'Message-ID':'<bcc-reply@acme.example>'},600*1024);
+  const reply=pdf.raw;
   assert.equal((await parse([address],reply,false)).status,401);
   assert.deepEqual(await (await parse(['orbit@capture.orbit.test','orbit+guess@capture.orbit.test'],reply)).json(),{accepted:false});
   assert.deepEqual(await forwardSignals(),[]);
@@ -41,7 +45,45 @@ test('CAPTURE-008 CAPTURE-009 the Orbit address and a calendar link capture cust
   assert.deepEqual(await forwardSignals(),['email.replied']);
   // A reply stops scheduled outreach to that person at once (CAPTURE-003); every other change waits for review.
   assert.equal(await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(f.scheduled).first('state'),'cancelled');
-  assert.ok(((await (await api('/proposals')).json()) as {proposals:unknown[]}).proposals.length>0);
+  const records='/api/v1/records';
+  const detail=async(path:string)=>{
+   const response=await f.request(records+path);assert.equal(response.status,200);
+   return await response.json() as {files:CapturedMailFile[];timeline:{id:string}[]};
+  };
+  assert.deepEqual((await detail(`/contact/${f.ana}`)).files,[],'held mail files do not appear on the customer record');
+  const {proposals}=await (await api('/proposals')).json() as {proposals:{id:string;kind:string}[]};
+  const link=proposals.find(proposal=>proposal.kind==='link_signal');
+  assert.ok(link);assert.equal((await api(`/proposals/${link.id}/accept`,{})).status,200);
+  const wrongCompany=(await (await f.request(records+'/company',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'Unrelated company'})})).json() as {id:string}).id;
+  const paths=[`/contact/${f.ana}`,`/company/${f.company}`,`/opportunity/${f.opportunity}`];
+  let linkedFile:CapturedMailFile|undefined;
+  for(const path of paths){
+   const record=await detail(path);
+   assert.equal(record.files.length,1,'only the PDF is listed');
+   const file=record.files[0]!;
+   assert.equal(file.name,capturedPdfName);assert.equal(file.mediaType,'application/pdf');assert.equal(file.sizeBytes,pdf.bytes.length);
+   assert.ok(record.timeline.some(entry=>entry.id===file.entryId));
+   if(linkedFile)assert.deepEqual(file,linkedFile,'all links refer to the same file');
+   linkedFile=file;
+   const url=`${records}${path}/files/${file.id}`,download=await f.request(url);
+   assert.equal(download.status,200);
+   assert.equal(download.headers.get('content-disposition'),"attachment; filename*=UTF-8''Signed%20proposal.pdf");
+   assert.equal(download.headers.get('content-type'),'application/octet-stream');
+   assert.equal(download.headers.get('x-content-type-options'),'nosniff');
+   assert.deepEqual(Buffer.from(await download.arrayBuffer()),pdf.bytes);
+   assert.equal((await app.request('https://orbit.test'+url)).status,401);
+  }
+  assert.ok(linkedFile);
+  assert.deepEqual((await detail(`/company/${wrongCompany}`)).files,[]);
+  assert.equal((await f.request(`${records}/company/${wrongCompany}/files/${linkedFile.id}`)).status,404);
+  const collaborator=createId();
+  await f.db.prepare('INSERT INTO access_collaborators(operator_id,invited_at) VALUES(?,?)').bind(collaborator,new Date().toISOString()).run();
+  await f.deps.auth.ensureOperator({id:collaborator,email:'guest@orbit.test',displayName:'Guest'});
+  const guestSession=await f.deps.auth.createSession(collaborator);
+  assert.equal((await f.request(`${records}${paths[0]}/files/${linkedFile.id}`,{headers:{cookie:`__Host-orbit_session=${guestSession.token}`}})).status,403);
+  assert.deepEqual(await (await parse([address],reply)).json(),{accepted:true});
+  assert.deepEqual((await detail(paths[0]!)).files,[linkedFile]);
+  assert.equal(await f.db.prepare('SELECT count(*) AS n FROM captured_mail_files').first('n'),1);
 
   // Cloudflare Email Routing: a forwarded thread credits the original sender; a Gmail confirmation is shown, not stored.
   const forwarded=eml({From:'Sam Seller <seller@orbit.test>',To:address,Subject:'Fwd: Rollout plan',Date:rfc(10),'Message-ID':'<fwd-routed@orbit.test>'},'FYI\n\n---------- Forwarded message ---------\nFrom: Bob Stone <bob@acme.example>\nSubject: Rollout plan\n\nCan we start in May?');
@@ -76,5 +118,10 @@ test('CAPTURE-008 CAPTURE-009 the Orbit address and a calendar link capture cust
   assert.equal((await (await api(`/sources/${id}/sync`,{})).json() as {summary:{halted:string}}).summary.halted,'revoked');
   const stopped=(await (await api('/sources')).json() as {sources:any[]}).sources.find(item=>item.id===id);
   assert.equal(stopped.state,'error');assert.match(stopped.last_error,/calendar refused this link \(HTTP 404\)/);
+  const erased=await f.request(`${records}/contact/${f.ana}`,{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({confirmed:true})});
+  assert.equal(erased.status,200);
+  assert.deepEqual((await detail(`/company/${f.company}`)).files,[]);
+  assert.equal((await f.request(`${records}/opportunity/${f.opportunity}/files/${linkedFile.id}`)).status,404);
+  assert.equal(await f.db.prepare('SELECT count(*) AS n FROM captured_mail_file_chunks').first('n'),0,'erasure removes the stored bytes');
  }finally{await f.dispose();}
 });

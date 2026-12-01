@@ -13,6 +13,7 @@ import {proposalStatements,type ProposalDraft} from './proposals';
 import {capturePrivacy} from './privacy';
 import {CaptureError} from './contracts';
 import {automaticMailAssociation} from './mail-association';
+import {captureFileStatements} from './file-repository';
 
 export interface CaptureSource {id:string;name:string;connection_id:string|null;lease?:string}
 export interface Known {email:string;name:string;role:Participant['role'];contact:{id:string;name:string|null;phone:string|null;company_id:string|null}|null;company:{id:string;name:string}|null}
@@ -104,10 +105,11 @@ export async function intake(db:D1Database,source:CaptureSource,fact:Fact,option
  const signal=(basis:string)=>db.prepare('INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,payload_hash,confidence,linking_basis,created_at,payload_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
   .bind(signalId,source.id,fact.eventId,type,fact.subject,fact.occurredAt,at,fact.hash,confidence(type),basis,at,JSON.stringify(event));
  const item=db.prepare('INSERT INTO capture_items(id,source_id,signal_id,kind,headers,body,captured_at) VALUES(?,?,?,?,?,?,?)').bind(itemId,source.id,signalId,fact.kind,fact.headers,fact.body,at);
+ const files=fact.kind==='message'?captureFileStatements(db,itemId,fact.attachments):[];
  const counted=db.prepare('UPDATE capture_sources SET captured_count=captured_count+1,last_success_at=?,updated_at=? WHERE id=?').bind(at,at,source.id);
  if(!known.length){
   if(!options.includeUnknown)return {result:'skipped',reason:await unknownReason(db,participants,operators)};
-  statements.push(signal('Unlinked'),item,db.prepare('INSERT INTO unlinked_signals(signal_id,reason) VALUES(?,?)').bind(signalId,'Captured from a sender with no known contact or company'),counted);
+  statements.push(signal('Unlinked'),item,...files,db.prepare('INSERT INTO unlinked_signals(signal_id,reason) VALUES(?,?)').bind(signalId,'Captured from a sender with no known contact or company'),counted);
   return commit(db,statements,source,fact,{result:'unlinked',signalId,type});
  }
 
@@ -133,10 +135,10 @@ export async function intake(db:D1Database,source:CaptureSource,fact:Fact,option
  let stopped:string[]=[];
  if(attached){
   if(!automatic)attached=[...attached,...await companyTargets(db,attached)];
-  statements.push(signal(attached[0]!.basis),item,...await ingestion.linkStatements(signalId,automatic?{...event,email:automatic.email}:event,attached,source.id,at,'source',source.id,evidence),counted);
+  statements.push(signal(attached[0]!.basis),item,...files,...await ingestion.linkStatements(signalId,automatic?{...event,email:automatic.email}:event,attached,source.id,at,'source',source.id,evidence),counted);
   stopped=type==='email.replied'?attached.filter(t=>t.type==='contact').map(t=>t.id):[];
  }else{
-  statements.push(signal('Held for review'),item,counted);
+  statements.push(signal('Held for review'),item,...files,counted);
   const senderContact=fact.kind==='message'&&fact.sender?known.find(p=>p.email===fact.sender!.email)?.contact:null;
   if(type==='email.replied'&&senderContact)stopped=[senderContact.id];
   if(type==='meeting.booked')stopped=known.filter(p=>p.contact).map(p=>p.contact!.id);

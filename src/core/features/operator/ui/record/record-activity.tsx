@@ -7,6 +7,8 @@ import {UnlinkedReplies} from '../unlinked-replies';
 import {Activity,type ActivityEntry} from './activity';
 import {CallPanel,MeetingPanel,NotePanel} from './activity-panels';
 import {timelineEntry} from './timeline-entries';
+import {filesByEntry} from './captured-files';
+import type {CapturedMailFile} from '../../../capture/file-repository';
 
 /** A record read's timeline row (payload as JSON text). */
 export interface TimelineRow{id:string;kind:string;occurred_at:string;recorded_at:string;actor_type:string;actor_name:string|null;source:string;source_name:string|null;signal_type:string|null;payload_json:string}
@@ -20,7 +22,8 @@ function CompanyMeeting({contacts,onChanged}:{contacts:CustomerRecord[];onChange
 
 /** A contact's or a company's activity: its timeline (manual entries editable in place), and a contact's mail and the
  * replies that still need a thread, with Log a call, Plan a meeting and Add a note. */
-export function RecordActivity({kind,id,record,timeline,contacts,mail,reloadMail,reload,readOnly=false}:{kind:'contact'|'company';id:string;record:CustomerRecord;timeline:TimelineRow[];contacts:CustomerRecord[];mail?:MailHistory;reloadMail:()=>Promise<void>;reload:()=>void;readOnly?:boolean}){
+export function RecordActivity({kind,id,record,timeline,contacts,mail,reloadMail,reload,files,readOnly=false}:{kind:'contact'|'company';id:string;record:CustomerRecord;timeline:TimelineRow[];contacts:CustomerRecord[];mail?:MailHistory;reloadMail:()=>Promise<void>;reload:()=>void;files?:CapturedMailFile[];readOnly?:boolean}){
+ const attachments=filesByEntry(files);
  const names=new Map([...contacts,record].flatMap(contact=>{const name=contact.name??contact.email??'A contact';return [[contact.id,name],...(contact.email?[[String(contact.email).toLowerCase(),name]]:[])] as [string,string][];}));
  // A message the timeline holds (its acceptance) is one line: the timeline's, with the message's own actions.
  const messages=new Map((mail?.messages??[]).map(message=>[message.id,message])),merged=new Set<string>();
@@ -28,7 +31,7 @@ export function RecordActivity({kind,id,record,timeline,contacts,mail,reloadMail
   ...timeline.map((row):ActivityEntry|null=>{
    const payload=JSON.parse(row.payload_json??'{}') as Record<string,unknown>,message=row.kind==='message.accepted'?messages.get(String(payload.messageId)):undefined;
    if(message)merged.add(message.id);
-   const entry=timelineEntry({line:{id:row.id,kind:row.kind,occurredAt:row.occurred_at,recordedAt:row.recorded_at,actorType:row.actor_type,actorName:row.actor_name,sourceName:row.source_name??row.source,signalType:row.signal_type,payload},kind,recordId:id,contactNames:names,reload,onChanged:reload});
+   const entry=timelineEntry({line:{id:row.id,kind:row.kind,occurredAt:row.occurred_at,recordedAt:row.recorded_at,actorType:row.actor_type,actorName:row.actor_name,sourceName:row.source_name??row.source,signalType:row.signal_type,payload},kind,recordId:id,contactNames:names,reload,onChanged:reload,files:attachments.get(row.id)});
    return entry?{...entry,tools:<>{entry.tools}{message?<MailTools message={message} reload={reloadMail}/>:null}<CapturedMailLinks payload={payload} onChanged={reload}/></>}:null;
   }).filter((entry):entry is ActivityEntry=>Boolean(entry)),
  ];

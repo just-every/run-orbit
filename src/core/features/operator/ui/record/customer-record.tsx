@@ -18,6 +18,7 @@ import {useFieldDefinitions} from './custom-values';
 import {DetailsPanel} from './details-panel';
 import {contactContextValues,patchRecord,readContext,readRecord,recordValues,saveContactContext,type ContactContextValues} from './record-api';
 import {RecordActivity} from './record-activity';
+import {CapturedFiles} from './captured-files';
 import {RecordFoot} from './record-foot';
 import {dealInNow,RecordNextAction} from './record-next-action';
 import {RecordFrame,RecordTitle} from './record-page';
@@ -57,7 +58,8 @@ function EditableCustomerRecordPage({kind}:{kind:'contact'|'company'}){
    next={<><RecordNextAction name={kind==='contact'?String(row.name??row.email??'them').split(/\s+/)[0]!:name} deal={deal} workspace={settings.workspace} writing={writing} onWrite={()=>setWriting(!writing)} email={kind==='contact'?`Email ${String(row.name??row.email??'them').split(/\s+/)[0]}`:'Write an email'} newDeal={kind==='contact'?{contact:id}:{company:id}}
      blocked={blocked?<div className="r-blocked"><p className="r-note r-note--danger">{name} is marked do not contact</p><DoNotContactReason record={row}/></div>:undefined}/>
     {writing&&!blocked?<div className="r-composer"><RecordMailComposer kind={kind} id={id} context={mail.context} deal={deal?.id}/></div>:null}</>}
-   activity={<RecordActivity kind={kind} id={id} record={row} timeline={detail.timeline} contacts={detail.contacts} mail={mail.history} reloadMail={mail.reload} reload={()=>{reload();void mail.reload();}}/>}
+   activity={<RecordActivity kind={kind} id={id} record={row} timeline={detail.timeline} contacts={detail.contacts} mail={mail.history} reloadMail={mail.reload} reload={()=>{reload();void mail.reload();}} files={detail.files}/>}
+   folds={<CapturedFiles kind={kind} id={id} files={detail.files??[]}/>}
    details={<DetailsPanel>
     {kind==='contact'?<ContactDetails id={id} record={record} detail={detail} settings={settings} definitions={definitions} context={context} onSaved={reload}/>:<CompanyDetails id={id} record={record} detail={detail} settings={settings} definitions={definitions} onSaved={reload}/>}
     <RecordFoot kind={kind} id={id} name={name} record={row} onChanged={reload} deleteSentence={kind==='contact'?`Delete ${name} and permanently erase their personal history? This also clears notifications and AI error details for their linked opportunities, including shared opportunities. AI usage totals remain.`:`Delete ${name}?`}/>

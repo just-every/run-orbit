@@ -1,7 +1,7 @@
 import {payloadHash} from '../../platform/source-security';
 import type {CaptureItem} from './contracts';
 import {parseCalendar} from './ics';
-import {mailboxes,parameters,parseMessage,type Mailbox} from './mime';
+import {mailboxes,parameters,parseMessage,type Mailbox,type MimeAttachment} from './mime';
 
 export interface Participant extends Mailbox {role:'from'|'to'|'cc'|'attendee'|'organizer'|'forwarded'}
 export interface Bounce {permanent:boolean;status:string;recipient:string|null;originalMessageId:string|null;diagnostic:string}
@@ -9,6 +9,7 @@ interface FactBase {eventId:string;hash:string;occurredAt:string;subject:string;
 export interface MessageFact extends FactBase {
  kind:'message';messageId:string;sender:Mailbox|null;references:string;autoReply:boolean;
  bounce:Bounce|null;forwarded:Mailbox|null;unsubscribe:string|null;phone:{value:string;line:string}|null;senderLine:string;
+ attachments:MimeAttachment[];
 }
 export interface EventFact extends FactBase {kind:'event';providerKeys?:string[];uid:string;recurrenceId:string|null;originalAt:string|null;sequence:number;phase:'booked'|'completed'|'cancelled';start:string|null;end:string|null}
 export type Fact = MessageFact | EventFact;
@@ -64,8 +65,8 @@ function unsubscribeQuote(lines:string[]){
  return null;
 }
 
-export async function readMessage(raw:string,now=Date.now()):Promise<Read>{
- const message=parseMessage(raw),messageId=message.header('message-id')?.trim()??'';
+export async function readMessage(raw:string,now=Date.now(),options:{attachments?:boolean;binary?:boolean}={}):Promise<Read>{
+ const message=parseMessage(raw,options),messageId=message.header('message-id')?.trim()??'';
  if(!/^<[^<>\s]+>$/.test(messageId))return {skip:'No Message-ID, so it has no replay identity'};
  const date=Date.parse(message.header('date')??'');
  if(!Number.isFinite(date))return {skip:'No valid Date header'};
@@ -80,7 +81,7 @@ export async function readMessage(raw:string,now=Date.now()):Promise<Read>{
  const phoneLine=fresh.find(line=>/^(tel|phone|mobile|cell|direct)\s*[:.]\s*\+?\d[\d ().-]{6,}\d$/i.test(line.trim()));
  const headers=limit(message.headers.map(([name,value])=>`${name}: ${value}`).join('\n'),32768);
  return {fact:{kind:'message',eventId:await hashed('message',messageId),hash:await payloadHash(canonical(raw)),occurredAt:new Date(date).toISOString(),subject,participants,headers,body:limit(text,100000),
-  quote:fresh.slice(0,3).map(line=>limit(line.trim(),300)),messageId,sender,references:[...message.headerAll('in-reply-to'),...message.headerAll('references')].join(' '),autoReply,bounce,forwarded,
+  quote:fresh.slice(0,3).map(line=>limit(line.trim(),300)),messageId,sender,references:[...message.headerAll('in-reply-to'),...message.headerAll('references')].join(' '),autoReply,bounce,forwarded,attachments:message.attachments,
   unsubscribe,phone:phoneLine?{value:phoneLine.replace(/^[^:.]+[:.]\s*/,'').replace(/\s+/g,' ').trim(),line:phoneLine}:null,senderLine:limit(`From: ${message.header('from')??''}`,500)}};
 }
 
@@ -103,5 +104,5 @@ export async function readCalendar(raw:string,now=Date.now()):Promise<Read[]>{
 }
 
 export async function readItem(item:CaptureItem,now=Date.now()):Promise<Read[]>{
- return item.kind==='skip'?[{skip:item.reason}]:item.kind==='message'?[await readMessage(item.raw,now)]:readCalendar(item.raw,now);
+ return item.kind==='skip'?[{skip:item.reason}]:item.kind==='message'?[await readMessage(item.raw,now,item)]:readCalendar(item.raw,now);
 }

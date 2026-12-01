@@ -52,6 +52,8 @@
 .r-fold[open] > summary::before { transform: rotate(45deg); }
 .r-fold > p, .r-fold > .r-fold-body { margin: 2px 0 10px 18px; }
 .r-fold--foot { margin-top: 0; }
+.r-captured-files { display: grid; gap: 6px; padding-left: 1.25em; margin: 4px 0; overflow-wrap: anywhere; }
+.r-captured-files li > span.r-muted { display: block; }
 .r-muted { color: var(--ob-muted); font-size: 14.5px; }
 .r-why-list { display: grid; margin: 0 0 6px; padding: 0; list-style: none; }
 .r-why-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 14px; align-items: baseline; padding: 8px 0; border-top: 1.5px solid var(--ob-line); font-size: 15px; overflow-wrap: anywhere; }

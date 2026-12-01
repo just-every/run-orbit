@@ -11,7 +11,7 @@ import {mailboxConfig} from '../../src/core/features/capture/forward/address';
 import {heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {identityVars} from './worker-identity.mjs';
 import type {PlatformBindings} from '../../src/core/platform/assets';
-import {eml} from './capture-fixture';
+import {replyWithPdf} from './capture-mail';
 import { testState } from './test-state';
 
 if (await requestOfflineFixture('tests/support/capture-browser-source.ts', process.argv.slice(2))) process.exit(0);
@@ -82,7 +82,9 @@ try {
   const addressConfig=mailboxConfig(['synthetic-orbit','capture.example.test'].join('@'))!;
   const address=await createForwardAddress(db,security,addressConfig,actor,[]);
   const buyer=sampleData.contacts[0]!;
-  await receiveForwarded(db,security,addressConfig,{recipients:[address],raw:eml({From:buyer.email!,To:['Synthetic seller','example.test'].join('@'),Subject:'Synthetic Capture browser evidence',Date:new Date().toUTCString(),'Message-ID':['<synthetic-orbit-capture-browser','example.test>'].join('@')},'Retain this buyer evidence through the reviewed address rotation.')});
+  const {raw}=replyWithPdf({From:buyer.email!,To:'seller@example.test',Date:new Date().toUTCString(),
+    'Message-ID':'<synthetic-orbit-capture-browser@example.test>'});
+  await receiveForwarded(db,security,addressConfig,{recipients:[address],raw});
   const policy=heldPolicy();policy.rules.find((rule:{do:string})=>rule.do==='approval')!.approver=['sponsor'];
   await db.prepare('INSERT INTO agent_door_state(id,local_document,local_revision) VALUES(1,?,1) ON CONFLICT(id) DO UPDATE SET local_document=excluded.local_document,local_revision=agent_door_state.local_revision+1').bind(JSON.stringify(policy)).run();
   const origin=`http://127.0.0.1:${process.env.PORT??8722}`;

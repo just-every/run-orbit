@@ -1,10 +1,11 @@
 import {capturedContactConsent} from './contact-consent.mjs';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {authenticateOperator} from './operator-session.mjs';
-import {fixtureMailbox} from '../support/capture-mail.ts';
+import {capturedPdfName,capturedPdfSubject,fixtureMailbox,replyWithPdf} from '../support/capture-mail.ts';
+import sample from '../fixtures/orbit-sample.v1.json' with {type:'json'};
 import {graphProposalScreens} from '../agent-door/graph-browser-journey.mjs';
 import {captureRotationApprovalScreens} from '../agent-door/capture-browser-journey.mjs';
 import {requestOfflineFixture} from '../../scripts/browser-runtime.mjs';
@@ -90,7 +91,7 @@ test('CAPTURE-001 CAPTURE-004 an operator adds a mailbox and calendar files, rev
  expect(errors).toEqual([]);
 });
 
-test('CAPTURE provider status keeps revoked access clear, reconnects through the guided setup and disconnect preserves captured history',async({page,context})=>{
+test('CAPTURE RECORD-026 provider setup preserves captured history and record pages open the captured PDF',async({page,context})=>{
  test.setTimeout(120_000);
  await authenticateOperator(context);
  await requestOfflineFixture('tests/support/capture-browser-source.ts');
@@ -204,5 +205,28 @@ test('CAPTURE provider status keeps revoked access clear, reconnects through the
  expect(await overflow(page)).toEqual([]);
  expect(await serious(page)).toEqual([]);
  await captureRotationApprovalScreens({page,screenshots});
+ const contact=sample.contacts[0],contactPage=`/app/contacts/${contact.id}`;
+ await page.goto(contactPage);
+ const pendingReply=page.getByRole('article',{name:`Link this reply to ${contact.name}`}).filter({hasText:'Here is the signed proposal.'});
+ await pendingReply.getByRole('button',{name:'Accept',exact:true}).click();
+ const records=await (await page.request.get(`/api/v1/records/contact/${contact.id}`)).json();
+ expect(records.company).toBeTruthy();expect(records.opportunities.length).toBeGreaterThan(0);
+ for(const path of [contactPage,`/app/companies/${records.company.id}`,`/app/opportunities/${records.opportunities[0].id}`]){
+  await page.goto(path);
+  const entry=page.getByTestId('record-activity').locator('li[id^="entry-"]').filter({hasText:capturedPdfSubject});
+  const inTimeline=entry.getByRole('link',{name:capturedPdfName,exact:true});
+  await expect(inTimeline).toBeVisible();
+  await page.getByText('Files',{exact:true,selector:'summary'}).click();
+  const files=page.locator('details').filter({has:page.getByText('Files',{exact:true,selector:'summary'})});
+  await expect(files.getByRole('listitem')).toHaveCount(1);
+  const inFiles=files.getByRole('link',{name:capturedPdfName,exact:true});
+  await expect(inFiles).toHaveAttribute('href',await inTimeline.getAttribute('href'));
+  const downloading=page.waitForEvent('download');
+  await inTimeline.click();
+  const download=await downloading;
+  expect(download.suggestedFilename()).toBe(capturedPdfName);
+  expect(readFileSync(await download.path())).toEqual(replyWithPdf({}).bytes);
+  expect(await overflow(page)).toEqual([]);
+ }
  await graphProposalScreens({page,screenshots});
 });

@@ -2,6 +2,11 @@ import {stripHtml} from './html';
 /** A small RFC 5322 / MIME reader for captured mail. It keeps what it read and never guesses. */
 export interface Mailbox {name:string;email:string}
 export interface MimeEntity {headers:[string,string][];body:string}
+export interface MimeAttachment {
+ name:string;
+ mediaType:string;
+ bytes:Uint8Array<ArrayBuffer>|null;
+}
 export interface ParsedMessage {
  headers:[string,string][];
  header(name:string):string|undefined;
@@ -11,24 +16,30 @@ export interface ParsedMessage {
  rawHeaderAll(name:string):string[];
  /** The readable text of the message: the first text/plain part, else stripped text/html. */
  text:string;
+ attachments:MimeAttachment[];
  /** A delivery-status report's machine-readable part, when the message is one. */
  deliveryStatus?:string;
  /** The returned original message's headers inside a delivery report. */
  returnedHeaders?:[string,string][];
 }
 
-const latin1=(text:string)=>Uint8Array.from(text,character=>character.charCodeAt(0)&255);
+function latin1(text:string){
+ const bytes=new Uint8Array(text.length);
+ for(let index=0;index<text.length;index++)bytes[index]=text.charCodeAt(index);
+ return bytes;
+}
 function decodeBytes(bytes:Uint8Array,charset='utf-8'){
  try{return new TextDecoder(charset.trim().toLowerCase()||'utf-8').decode(bytes);}catch{return new TextDecoder('utf-8').decode(bytes);}
 }
 function quotedPrintable(text:string,header=false){
  const source=header?text.replaceAll('_',' '):text.replace(/=\r?\n/g,'');
- const bytes:number[]=[];
+ const bytes=new Uint8Array(source.length);
+ let length=0;
  for(let index=0;index<source.length;index++){
   const hex=source[index]==='='?source.slice(index+1,index+3):'';
-  if(/^[0-9A-Fa-f]{2}$/.test(hex)){bytes.push(parseInt(hex,16));index+=2;}else bytes.push(source.charCodeAt(index)&255);
+  if(/^[0-9A-Fa-f]{2}$/.test(hex)){bytes[length++]=parseInt(hex,16);index+=2;}else bytes[length++]=source.charCodeAt(index);
  }
- return Uint8Array.from(bytes);
+ return bytes.subarray(0,length);
 }
 function base64(text:string){try{return latin1(atob(text.replace(/[^A-Za-z0-9+/=]/g,'')));}catch{return new Uint8Array();}}
 
@@ -41,10 +52,10 @@ export function decodeHeader(value:string){
 }
 
 function splitEntity(raw:string):MimeEntity{
- const text=raw.replace(/\r\n?/g,'\n'),end=text.startsWith('\n')?-1:text.search(/\n\n/);
- const head=text.startsWith('\n')?'':end<0?text:text.slice(0,end),body=text.startsWith('\n')?text.slice(1):end<0?'':text.slice(end+2);
+ const separator=/^\r\n?|^\n|(?:\r\n|\n){2}|\r\r/.exec(raw);
+ const head=separator?raw.slice(0,separator.index):raw,body=separator?raw.slice(separator.index+separator[0].length):'';
  const headers:[string,string][]=[];
- for(const line of head.split('\n')){
+ for(const line of head.split(/\r\n?|\n/)){
   if(/^[ \t]/.test(line)&&headers.length){headers[headers.length-1]![1]+=' '+line.trim();continue;}
   const match=/^([!-9;-~]+):/.exec(line);
   if(match){
@@ -58,48 +69,89 @@ function splitEntity(raw:string):MimeEntity{
 const first=(headers:[string,string][],name:string)=>headers.find(([key])=>key===name)?.[1];
 /** Split a structured header value into its main value and lowercased parameters. */
 export function parameters(value:string|undefined){
- const [main='',...rest]=(value??'').split(';'),result:Record<string,string>={};
- for(const part of rest){
-  const match=/^\s*([^=\s]+)\s*=/.exec(part);if(!match)continue;
-  // Retain optional quotes and unquoted trailing whitespace with one scan of the value.
-  let content=part.slice(match[0].length).trimStart();if(content.startsWith('"'))content=content.slice(1);
-  const quote=content.indexOf('"');
-  if(quote>=0&&content.slice(quote+1).trim())continue;
-  result[match[1]!.toLowerCase()]=quote<0?content:content.slice(0,quote);
+ const header=value??'',end=header.indexOf(';'),result:Record<string,string>=Object.create(null);
+ if(end<0)return {value:header.trim().toLowerCase(),params:result};
+ for(const match of header.slice(end).matchAll(/;\s*([^=;\s]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;"]*))(?=\s*(?:;|$))/g)){
+  result[match[1]!.toLowerCase()]=match[2]?.replace(/\\(.)/g,'$1')??match[3]!.trim();
  }
- return {value:main.trim().toLowerCase(),params:result};
+ return {value:header.slice(0,end).trim().toLowerCase(),params:result};
 }
-function bodyText(entity:MimeEntity){
+function bodyText(entity:MimeEntity,binary:boolean){
  const type=parameters(first(entity.headers,'content-type')??'text/plain'),encoding=(first(entity.headers,'content-transfer-encoding')??'').toLowerCase();
- // Unencoded bodies are already UTF-8 text; do not allocate a byte array for them.
- if(encoding!=='base64'&&encoding!=='quoted-printable')return entity.body;
- return decodeBytes(encoding==='base64'?base64(entity.body):quotedPrintable(entity.body),type.params.charset);
+ if(encoding==='base64')return decodeBytes(base64(entity.body),type.params.charset);
+ if(encoding==='quoted-printable')return decodeBytes(quotedPrintable(entity.body),type.params.charset);
+ return binary?decodeBytes(latin1(entity.body),type.params.charset):entity.body;
 }
-interface Walk {plain?:string;html?:string;deliveryStatus?:string;returnedHeaders?:[string,string][]}
-function walk(entity:MimeEntity,found:Walk,depth=0){
+function* multipart(body:string,boundary:string){
+ const escaped=boundary.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g,'\\$&');
+ const delimiters=new RegExp('(?:^|\\r\\n|\\r|\\n)--'+escaped+'(--)?[ \\t]*(?=\\r|\\n|$)','g');
+ let start:number|null=null;
+ for(const match of body.matchAll(delimiters)){
+  if(start!==null)yield splitEntity(body.slice(start,match.index));
+  if(match[1])return;
+  const end=match.index+match[0].length;
+  start=end+(body.startsWith('\r\n',end)?2:end<body.length?1:0);
+ }
+ if(start!==null)yield splitEntity(body.slice(start));
+}
+function fileName(params:Record<string,string>,key:string){
+ const extended=params[key+'*'];
+ if(extended){
+  const value=/^([^']*)'[^']*'(.*)$/.exec(extended);
+  if(value){
+   const escaped=value[2]!.replace(/%([a-f\d]{2})/gi,(_encoded,byte:string)=>String.fromCharCode(parseInt(byte,16)));
+   return decodeBytes(latin1(escaped),value[1]);
+  }
+ }
+ return params[key]?decodeHeader(params[key]):undefined;
+}
+interface AttachmentPart {entity:MimeEntity;name:string;mediaType:string;cid:string}
+interface Walk {plain?:string;html?:string;deliveryStatus?:string;returnedHeaders?:[string,string][];parts?:AttachmentPart[];inlineIds:Set<string>;binary:boolean}
+function attachmentBytes(body:string,encoding:string,binary:boolean){
+ if(encoding==='base64'){
+  try{return latin1(atob(body.replace(/[ \t\r\n]/g,'')));}catch{return null;}
+ }
+ if(encoding==='quoted-printable')return quotedPrintable(body);
+ if(encoding===''||['7bit','8bit','binary'].includes(encoding))return binary?latin1(body):new TextEncoder().encode(body);
+ return null;
+}
+const contentId=(value:string)=>value.trim().replace(/^<|>$/g,'').toLowerCase();
+function walk(entity:MimeEntity,found:Walk,depth=0,inReport=false){
  if(depth>8)return;
- const type=parameters(first(entity.headers,'content-type')??'text/plain');
- if(type.value.startsWith('multipart/')&&type.params.boundary){
-  // The preamble before the first delimiter and the epilogue after the closing one are not content.
-  const parts=('\n'+entity.body.replace(/\r\n?/g,'\n')).split('\n--'+type.params.boundary).slice(1);
-  for(const part of parts){if(part.startsWith('--'))break;walk(splitEntity(part.replace(/^[^\n]*\n/,'')),found,depth+1);}
+ const type=parameters(first(entity.headers,'content-type')??'text/plain'),disposition=parameters(first(entity.headers,'content-disposition'));
+ const name=fileName(disposition.params,'filename')??fileName(type.params,'name');
+ const reportPart=inReport&&['message/delivery-status','text/rfc822-headers','message/rfc822'].includes(type.value);
+ if(!reportPart&&(disposition.value==='attachment'||name)){
+  found.parts?.push({entity,name:name??'Attachment',mediaType:type.value,cid:contentId(first(entity.headers,'content-id')??'')});
   return;
  }
- if(type.value==='message/delivery-status'){found.deliveryStatus??=bodyText(entity);return;}
- if(type.value==='text/rfc822-headers'){found.returnedHeaders??=splitEntity(bodyText(entity)+'\n\n').headers;return;}
- if(type.value==='message/rfc822'){const inner=splitEntity(bodyText(entity));found.returnedHeaders??=inner.headers;return;}
- if(/attachment/i.test(first(entity.headers,'content-disposition')??''))return;
- if(type.value==='text/plain')found.plain??=bodyText(entity);
- else if(type.value==='text/html')found.html??=stripHtml(bodyText(entity));
+ if(type.value.startsWith('multipart/')&&type.params.boundary){
+  for(const part of multipart(entity.body,type.params.boundary))walk(part,found,depth+1,inReport||type.value==='multipart/report');
+  return;
+ }
+ if(type.value==='message/delivery-status'){found.deliveryStatus??=bodyText(entity,found.binary);return;}
+ if(type.value==='text/rfc822-headers'){found.returnedHeaders??=splitEntity(bodyText(entity,found.binary)+'\n\n').headers;return;}
+ if(type.value==='message/rfc822'){const inner=splitEntity(bodyText(entity,found.binary));found.returnedHeaders??=inner.headers;return;}
+ if(type.value==='text/plain')found.plain??=bodyText(entity,found.binary);
+ else if(type.value==='text/html'){
+  const html=bodyText(entity,found.binary);
+  if(found.parts)for(const match of html.matchAll(/\bcid:([^\s"'<>),]+)/gi)){
+   try{found.inlineIds.add(contentId(decodeURIComponent(match[1]!)));}catch{found.inlineIds.add(contentId(match[1]!));}
+  }
+  found.html??=stripHtml(html);
+ }
 }
 
 const addressHeaders=new Set(['from','sender','reply-to','to','cc','bcc']);
 const all=(headers:[string,string][],name:string)=>headers.filter(([key])=>key===name.toLowerCase()).map(([,value])=>value);
-export function parseMessage(raw:string):ParsedMessage{
- const entity=splitEntity(raw),found:Walk={};walk(entity,found);
+export function parseMessage(raw:string,options:{attachments?:boolean;binary?:boolean}={}):ParsedMessage{
+ const entity=splitEntity(raw),found:Walk={parts:options.attachments?[]:undefined,inlineIds:new Set(),binary:options.binary??false};walk(entity,found);
+ const attachments=(found.parts??[]).filter(part=>!found.inlineIds.has(part.cid)).map(({entity,name,mediaType})=>({
+  name,mediaType,bytes:attachmentBytes(entity.body,(first(entity.headers,'content-transfer-encoding')??'').toLowerCase(),found.binary)
+ }));
  const headers=entity.headers.map(([name,value])=>[name,addressHeaders.has(name)?decodeAddressList(value):decodeHeader(value)] as [string,string]);
  return {headers,header:name=>first(headers,name.toLowerCase()),headerAll:name=>all(headers,name),rawHeader:name=>first(entity.headers,name.toLowerCase()),rawHeaderAll:name=>all(entity.headers,name),
-  text:(found.plain??found.html??'').replace(/\r\n?/g,'\n'),deliveryStatus:found.deliveryStatus,returnedHeaders:found.returnedHeaders};
+  text:(found.plain??found.html??'').replace(/\r\n?/g,'\n'),attachments,deliveryStatus:found.deliveryStatus,returnedHeaders:found.returnedHeaders};
 }
 
 /** Split an address list on its own commas; quoted strings, comments and angle addresses keep theirs. */

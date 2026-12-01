@@ -28,6 +28,8 @@ import {RecordFrame,RecordTitle} from './record-page';
 import {useRefresh} from './use-refresh';
 import {RecordedDetails} from './recorded-details';
 import {useFieldDefinitions} from './custom-values';
+import {CapturedFiles} from './captured-files';
+import type {CapturedMailFile} from '../../../capture/file-repository';
 
 /** An opportunity at /app/opportunities/<id>: one page, its next action first, its details beside the work, every
  * value saving as it changes. Its reads go out together; the secondary ones (mail, hand-offs, setup) never block it. */
@@ -36,7 +38,7 @@ function EditableOpportunityRecordPage(){
  const {id}=useParams({from:'/app/opportunities/$id'});
  const load=useCallback(async()=>{
   const [detail,settings,{opportunity},{drafts},context,configuration,messages,handoffs]=await readOperatorResource([
-   readRecord<{record:Values;company:{id:string;name:string}|null;contacts:Values[]}>('opportunity',id),recordsRequest<any>('settings'),operatorApi.readOpportunity(id),operatorApi.listOpportunityDrafts(id),readContext<OpportunityContext>('opportunity',id),
+   readRecord<{record:Values;company:{id:string;name:string}|null;contacts:Values[];files:CapturedMailFile[]}>('opportunity',id),recordsRequest<any>('settings'),operatorApi.readOpportunity(id),operatorApi.listOpportunityDrafts(id),readContext<OpportunityContext>('opportunity',id),
    readOnboarding().catch(()=>null),workbenchRequest<DealMessages&{outcomes:Outcomes}>(`/opportunities/${id}/messages`).catch(()=>null),
    fetch(`/delegation/handoffs/${id}`,{credentials:'same-origin'}).then(response=>response.ok?response.json() as Promise<{tasks:HandoffEntry[]}>:{tasks:[]}).catch(()=>({tasks:[] as HandoffEntry[]})),
   ]);
@@ -64,8 +66,8 @@ function EditableOpportunityRecordPage(){
   <RecordFrame
    waiting={<WorkflowRecordApprovals kind="opportunity" id={id} workspace={workspace} onChanged={reload}/>}
    next={closed?null:<><NextAction opportunity={opportunity} presentation={workspace} aiConfigured={Boolean(data.configuration?.aiConfigured)} reload={reload} composing={composing} onCompose={()=>setComposing(!composing)}/>{composing?<div className="r-composer"><EvidenceActions opportunity={opportunity} reload={reload} mode="draft"/></div>:null}</>}
-   activity={<DealActivity opportunity={opportunity} drafts={drafts} messages={messages} handoffs={handoffs} reload={reload}/>}
-   folds={<><ObligationPanel opportunityId={id} presentation={workspace}/><FollowUpResults outcomes={messages?.outcomes} presentation={workspace}/><RecordedDetails opportunity={opportunity} presentation={workspace} reload={reload}/></>}
+   activity={<DealActivity opportunity={opportunity} drafts={drafts} messages={messages} handoffs={handoffs} reload={reload} files={detail.files}/>}
+   folds={<><CapturedFiles kind="opportunity" id={id} files={detail.files??[]}/><ObligationPanel opportunityId={id} presentation={workspace}/><FollowUpResults outcomes={messages?.outcomes} presentation={workspace}/><RecordedDetails opportunity={opportunity} presentation={workspace} reload={reload}/></>}
    details={<DetailsPanel>
     <DealValues id={id} record={record} settings={settings} scheduled={scheduled} definitions={definitions} context={context} onChanged={reload}/>
     <DealPeople dealId={id} form={context} titles={titles} closed={closed}/>

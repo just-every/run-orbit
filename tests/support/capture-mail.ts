@@ -4,6 +4,32 @@ const rfc = (date: Date) => date.toUTCString().replace('GMT', '+0000');
 export function eml(headers: Record<string, string>, body: string) {
   return Object.entries(headers).map(([name, value]) => `${name}: ${value}`).join('\r\n') + '\r\n\r\n' + body.replace(/\n/g, '\r\n');
 }
+
+export const capturedPdfName = 'Signed proposal.pdf';
+export const capturedPdfSubject = 'Re: Signed proposal';
+export function replyWithPdf(headers: Record<string, string>, padding = 0) {
+  // A one-page PDF with a binary marker and an optionally padded content stream.
+  const stream = `${' '.repeat(padding)}q\nQ\n`;
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 72] /Contents 4 0 R >>', `<< /Length ${stream.length} >>\nstream\n${stream}endstream`];
+  let pdf = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
+  const offsets = objects.map((object, index) => {
+    const offset = pdf.length;
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset.toString().padStart(10, '0');
+  });
+  pdf += `xref\n0 5\n0000000000 65535 f \n${offsets.map(offset => `${offset} 00000 n \n`).join('')}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF\n`;
+  const bytes = Buffer.from(pdf, 'latin1');
+  const raw = eml({Subject:capturedPdfSubject,'MIME-Version':'1.0','Content-Type':'multipart/mixed; boundary="outer"',...headers}, [
+    '--outer', 'Content-Type: multipart/related; boundary="related"', '',
+    '--related', 'Content-Type: text/html; charset=utf-8', '', '<p>Here is the signed proposal.</p><img src="cid:logo%40acme">',
+    '--related', 'Content-Type: image/gif; name="logo.gif"', 'Content-Disposition: inline; filename="logo.gif"',
+    'Content-ID: <logo@acme>', 'Content-Transfer-Encoding: base64', '', 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', '--related--',
+    '--outer', 'Content-Type: application/pdf', "Content-Disposition: attachment; filename*=utf-8''Signed%20proposal.pdf",
+    'Content-Transfer-Encoding: base64', '', ...bytes.toString('base64').match(/.{1,76}/g)!, '--outer--',
+  ].join('\n'));
+  return {raw,bytes};
+}
 const ics = (lines: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fixture//EN', ...lines, 'END:VCALENDAR'].join('\r\n');
 const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 const zoned = (date: Date) => stamp(date).replace('Z', '');

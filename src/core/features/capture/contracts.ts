@@ -17,7 +17,7 @@ interface ProviderCalendarEvent {
  /** A deletion may still resolve stored occurrences, but cannot stand alone. */
  outsideWindow?:boolean;
 }
-export type CaptureItem = {kind:'message';raw:string;providerMessageId?:string} | {kind:'calendar';raw:string;providerEvent?:ProviderCalendarEvent} | {kind:'skip';providerMessageId:string;reason:string};
+export type CaptureItem = {kind:'message';raw:string;providerMessageId?:string;attachments?:true;binary?:true} | {kind:'calendar';raw:string;providerEvent?:ProviderCalendarEvent} | {kind:'skip';providerMessageId:string;reason:string};
 export interface CapturePage {items:CaptureItem[];cursor:string|null;more:boolean}
 export interface CaptureSourceAdapter {
  readonly adapter:string;

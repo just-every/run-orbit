@@ -14,9 +14,11 @@ import { createArchiveRoutes } from './archive-routes';
 import { RecordError, type RecordKind } from './shared';
 import { MentionAccessError, mentionable, mentionsOf } from './mentions';
 import {logUnexpected} from '../../platform/unexpected-error';
+import {CapturedMailFileRepository} from '../capture/file-repository';
 export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;agentErasureSecret?:string}={}){const app=new Hono<{Variables:{operator:AuthenticatedOperator}}>(),repo=new RecordsRepository(db),imports=new ImportMergeRepository(db),manual=new ManualRepository(db),data=new DataRepository(db,options.agentErasureSecret);
  app.onError((e,c)=>{if(e instanceof RecordError)return c.json({error:e.message,recordId:e.recordId,...(e instanceof MentionAccessError?{withoutAccess:e.colleagues}:{})},e.status);logUnexpected('records',e);return c.json({error:'Record operation failed; no success was confirmed.'},500);});
  const recordId=z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+ const files=new CapturedMailFileRepository(db);
  app.use('*',async(c,next)=>{const match=/\/(contact|company|opportunity)\/([^/]+)(?:\/entries\/([^/]+))?/.exec(c.req.path);if(match&&!['duplicates','merge'].includes(match[2])){for(const value of [match[2],match[3]].filter(Boolean)){if(!recordId.safeParse(value).success)return c.json({error:'Invalid record ID.'},400);}}await next();});
  app.route('/views',savedViewRoutes(db,options));
  app.route('/archive',createArchiveRoutes(db));
@@ -35,7 +37,21 @@ export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;ag
    app.get(`/${kind}/duplicates`,async c=>c.json({groups:await imports.candidates(kind)}));
    app.post(`/${kind}/merge`,async c=>{const token=z.string().regex(/^[a-f0-9]{64}$/);const input=z.object({survivorId:recordId,retiredId:recordId,choices:z.record(z.string(),z.enum(['survivor','retired'])),reviewed:z.object({survivor:token,retired:token}).strict(),confirmed:z.literal(true)}).strict().safeParse(await c.req.json());if(!input.success)return c.json({error:'Choose both records, review their current values, resolve conflicts and confirm merge.'},400);return c.json(await imports.merge(kind,input.data.survivorId,input.data.retiredId,input.data.choices,c.get('operator').operatorId,input.data.reviewed));});
   }
-  app.get(`/${kind}/:id`,async c=>c.json(await repo.detail(kind,c.req.param('id'),options)));
+  app.get(`/${kind}/:id`,async c=>{
+   const id=c.req.param('id'),detail=await repo.detail(kind,id,options);
+   return c.json(options.ownership===false?detail:{...detail,files:await files.list(kind,id)});
+  });
+  app.get(`/${kind}/:id/files/:fileId`,async c=>{
+   if(options.ownership===false)return c.json({error:'Captured mail files require a full operator.'},403);
+   const fileId=c.req.param('fileId');
+   if(!recordId.safeParse(fileId).success)return c.json({error:'Invalid file ID.'},400);
+   const file=await files.read(kind,c.req.param('id'),fileId,c.get('operator').operatorId);
+   if(!file)return c.json({error:'Captured mail file is unavailable on this record.'},404);
+   const name=encodeURIComponent(file.name).replace(/['()*]/g,character=>'%'+character.charCodeAt(0).toString(16).toUpperCase());
+   return new Response(file.bytes,{headers:{'Content-Type':'application/octet-stream',
+    'Content-Disposition':`attachment; filename*=UTF-8''${name}`,
+    'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+  });
   app.put(`/${kind}/:id`,async c=>c.json(await repo.save(kind,await c.req.json(),c.get('operator').operatorId,c.req.param('id'),{ordinaryEdit:true})));
   // A record page saves each value as it changes; the whole-record PUT stays for imports and workflows.
   app.patch(`/${kind}/:id`,async c=>{

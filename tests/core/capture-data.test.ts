@@ -8,6 +8,10 @@ import {connectSource} from '../../src/core/features/capture/sources';
 import {currentSalesData} from '../support/current-sales-data';
 import {proveCurrentArchive} from '../support/current-sales-archive';
 import {exported,captured} from '../support/capture-data-archive';
+import {replyWithPdf} from '../support/capture-mail';
+import {receiveForwarded} from '../../src/core/features/capture/forward/receive';
+import {mailboxConfig} from '../../src/core/features/capture/forward/address';
+import {createForwardAddress} from '../../src/core/features/capture/forward/source';
 
 test('DATA-003 current sales capabilities round-trip without authority and erase across public reads', async context => {
   context.mock.timers.enable({apis:['Date'],now:nextWeeklyOccurrence('2030-01-07T10:00:00Z')});
@@ -15,6 +19,13 @@ test('DATA-003 current sales capabilities round-trip without authority and erase
   try {
     await captured(f);
     const security = createSourceSecurity({ ORBIT_ENCRYPTION_KEY: '44'.repeat(32) })!;
+    const config=mailboxConfig('orbit@capture.example.test')!;
+    const address=await createForwardAddress(f.db,security,config,f.operator,[]);
+    const pdf=replyWithPdf({From:'Ana Ruiz <ana@acme.example>',To:'seller@orbit.test',Date:new Date().toUTCString(),
+      'Message-ID':'<archive-pdf@acme.example>','In-Reply-To':f.anaThread});
+    const received=await receiveForwarded(f.db,security,config,{recipients:[address],raw:pdf.raw});
+    assert.equal(received.result,'captured');
+    assert.equal(received.summary.attached,1);
     await connectSource(f.db, { id: 'capture-provider', adapter: 'fake-mail', name: 'Provider mailbox', scope: { mail: { folders: ['INBOX'] } }, credential: 'provider-grant-never-exported' }, security, f.operator);
     const sealed = await f.db.prepare("SELECT ciphertext FROM capture_credentials WHERE source_id='capture-provider'").first<{ ciphertext: string }>();
     const current=await currentSalesData(f);
@@ -28,6 +39,12 @@ test('DATA-003 current sales capabilities round-trip without authority and erase
     for (const part of archive.parts) assert.ok((await target.request(`records/archive/imports/${imported.id}/parts/${part.index}`, 'PUT', part)).ok);
     for (let n = 0; n < 700 && imported.state !== 'complete'; n++) imported = await (await target.request(`records/archive/imports/${imported.id}/finalize`, 'POST', {})).json();
     assert.equal(imported.state, 'complete');
+    const dealPath=`records/opportunity/${f.opportunity}`;
+    const {files}=await (await target.request(dealPath)).json() as {files:{id:string}[]};
+    assert.equal(files.length,1);
+    const restoredPdf=await target.request(`${dealPath}/files/${files[0]!.id}`);
+    assert.equal(restoredPdf.status,200);
+    assert.deepEqual(Buffer.from(await restoredPdf.arrayBuffer()),pdf.bytes);
     for (const table of ['capture_sources', 'capture_items', 'capture_proposals', 'signals', 'signal_links', 'unlinked_signals'])
       assert.deepEqual((await target.db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results, (await f.db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results, `${table} restores equivalently`);
     assert.equal(await target.db.prepare('SELECT count(*) n FROM capture_credentials').first('n'), 0, 'a restored provider source has no credential and must be reconnected');

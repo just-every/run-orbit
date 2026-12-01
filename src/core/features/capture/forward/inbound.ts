@@ -7,13 +7,21 @@ import {mailboxConfig} from './address';
 import {MAX_FORWARDED_BYTES,receiveForwarded,recordOversized} from './receive';
 
 export interface ForwardInbound {security?:SourceSecurity;address?:string}
-const decode=(bytes:ArrayBuffer)=>new TextDecoder('utf-8').decode(bytes);
+function rawMessage(buffer:ArrayBuffer):{raw:string;binary?:true}{
+ try{return {raw:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(buffer)};}
+ catch{
+  const bytes=new Uint8Array(buffer);
+  let raw='';
+  for(let offset=0;offset<bytes.length;offset+=16384)raw+=String.fromCharCode(...bytes.subarray(offset,offset+16384));
+  return {raw,binary:true};
+ }
+}
 
 /** Cloudflare Email Routing: the Worker's email handler receives the envelope and raw message. */
 export async function receiveRoutedEmail(message:ForwardableEmailMessage,db:D1Database,inbound:ForwardInbound){
  const config=mailboxConfig(inbound.address),recipients=[message.to];
  if(message.rawSize>MAX_FORWARDED_BYTES){if(!await recordOversized(db,inbound.security,config,recipients))message.setReject('Unknown address');return;}
- const outcome=await receiveForwarded(db,inbound.security,config,{recipients,raw:decode(await new Response(message.raw).arrayBuffer())});
+ const outcome=await receiveForwarded(db,inbound.security,config,{recipients,...rawMessage(await new Response(message.raw).arrayBuffer())});
  if(outcome.result==='refused')message.setReject(outcome.reason);
 }
 
