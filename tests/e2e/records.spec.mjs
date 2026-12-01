@@ -62,3 +62,5 @@ test('record summaries show saved fields and QUOTE-001 approves exact deal PDF v
  const otherOpportunity=await create('opportunity',{title:`Other opportunity ${unique}`,company_id:noDomain.id,stage_id:stage.id,value_cents:0});
  await dealQuoteJourney(page,{opportunity:quoteDeal,company:withDomain,recipient:buyer,otherOpportunity,otherContact:blocked,create});
 });
+
+test('record editor and workspace settings remain usable at mobile width',async({page,context})=>{await authenticateOperator(context);await page.setViewportSize({width:375,height:812});await page.goto('/app/contacts');await page.getByRole('link',{name:'New contact',exact:true}).click();await expect(page.getByLabel('Name',{exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await page.goto('/app/settings/team');await expect(page.getByRole('button',{name:'Invite',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);if(process.env.RECORDS_MOBILE_SCREENSHOT)await page.screenshot({path:process.env.RECORDS_MOBILE_SCREENSHOT,fullPage:true});});

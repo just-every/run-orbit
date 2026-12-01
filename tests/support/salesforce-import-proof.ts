@@ -103,7 +103,7 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   assert.notEqual(closed.record.company_id, account.id);
   assert.equal(closed.contacts[0].company_id, closed.record.company_id);
   assert.equal(closed.contacts[0].email, 'sf-jo@example.test');
-  assert.equal(closed.contacts[0].is_primary, 1);
+  assert.equal(closed.contacts[0].is_primary, 0);
   assert.equal(closed.contacts.length, 1);
 
   const directDeal = deals.find((row: any) => row.title === 'Salesforce Alder expansion');

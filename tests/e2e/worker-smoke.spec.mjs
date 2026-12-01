@@ -118,3 +118,9 @@ contract("PUBLIC-003", "sign-in honestly reports unconfigured mail delivery", as
   await expect(page.getByRole("textbox")).toHaveCount(0);
   expect(failures).toEqual([]);
 });
+
+test("retired public product routes are not served", async ({ request }) => {
+  for (const path of ["/pricing/", "/review/", "/sent/"]) {
+    expect((await request.get(path)).status(), path).toBe(404);
+  }
+});

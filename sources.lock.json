@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0e44ca4eaa253c1d74c4afd96cce63f428ee9b9cafa107835fc7ce4ea44990b8",
+      "sha256": "b8beaf10ed63c71069ea2f7896a47847ac9ed93fe36ce9fffd9549e2eeb838d1",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e8215832b2a96034883b8d3b42465c0d040cbf5ea1de546533bbbe6ca185d2a8",
+      "sha256": "2e821f05d8b9b04f5240b233be6aefd56a35081c4cd90415c0ee41c001f82774",
       "executable": false
     },
     "DEMO.md": {
@@ -2539,7 +2539,7 @@
       "executable": false
     },
     "newtests/t096/forms-native.test.ts": {
-      "sha256": "a05d73910ea33b5afe5ff37c8ae9b9e0f204416ea66ea505d1ec62fd53fca432",
+      "sha256": "bf9cc3d84aa7a36cd178a6be0e6b085dab779862cb105ee59382e4829d443263",
       "executable": false
     },
     "newtests/t096/forms-origin-race.ts": {
@@ -6263,7 +6263,7 @@
       "executable": false
     },
     "src/core/features/forms/console.tsx": {
-      "sha256": "be14207e83c2e04503a8efa1ee93e5544628fb1e51dc0354261478851c72c50d",
+      "sha256": "d243ab758b8d56d020568ab2cd5187cd1cd23d28f3735555890dc78272082cb9",
       "executable": false
     },
     "src/core/features/forms/contact-basis.ts": {
@@ -6271,7 +6271,7 @@
       "executable": false
     },
     "src/core/features/forms/definition.ts": {
-      "sha256": "be30d47603af9877d41c7eca9c6696a27ab8ceb2b390b32479116e6e86490887",
+      "sha256": "7697addb54558d373bfd41d44a045ccb6c4ed166fe4154a623a97c8db7c3b478",
       "executable": false
     },
     "src/core/features/forms/embed-code.ts": {
@@ -6299,11 +6299,11 @@
       "executable": false
     },
     "src/core/features/forms/native-capture.ts": {
-      "sha256": "21dbffe5b4612aa4b8dbe381914c6cdbafccc86a044318ebfa5f69ce1846aafd",
+      "sha256": "a1ee84c950591120b40d3f5a9719df824588fe1e87c378d4ad4443cbb29c722f",
       "executable": false
     },
     "src/core/features/forms/opportunity-intake.ts": {
-      "sha256": "a057a35241dab7b0cc0886c44f5c3385bb84bc2903e8344edb2c65964e4e860e",
+      "sha256": "585cc91ddf497a0bc03389680067d561ea01d3d5e260e7af483fa8435d46607d",
       "executable": false
     },
     "src/core/features/forms/public-routes.ts": {
@@ -6327,7 +6327,7 @@
       "executable": false
     },
     "src/core/features/forms/service.ts": {
-      "sha256": "2b8af00d9361cf8db8ad50fdbfbc78dfdccfcbb5bd6ab1a0bcf8afe657303ba9",
+      "sha256": "b32e1aa45081b01951df9c1d7887edf338c7e441b51f954a70791af166a53939",
       "executable": false
     },
     "src/core/features/forms/spam-panel.tsx": {
@@ -6543,7 +6543,7 @@
       "executable": false
     },
     "src/core/features/imports/salesforce/csv.ts": {
-      "sha256": "81caee8228c2da4076aeda74372e0a0b6ab4825fb57359c720b787107830507c",
+      "sha256": "3b062db5100d72c124f896203317c9fb57028343dd41cda28c1c848750f4d41b",
       "executable": false
     },
     "src/core/features/imports/source.ts": {
@@ -10575,7 +10575,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "e1d440f109b786c32b5ccaed12ef9dab481ddbb1b3a4738f38e096b56c257080",
+      "sha256": "222ca673aca855d1877b657837a38495fa4ef5d12d6ac2e3c300e661c637ea59",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
@@ -10823,7 +10823,7 @@
       "executable": false
     },
     "tests/core/platform-boundaries.test.ts": {
-      "sha256": "659a1f571e6d63cf9243cceabc08aa580d921bc8a22a0e7dcc7671e30660c66f",
+      "sha256": "a2d7c4f12aea1bbe78f2f4b3840aa5893714dd9ea1b9c28a9abc9262160aaaaf",
       "executable": false
     },
     "tests/core/prior-auth-upgrade.test.ts": {
@@ -11051,7 +11051,7 @@
       "executable": false
     },
     "tests/e2e/records.spec.mjs": {
-      "sha256": "50dfaac048ec22a9e2dc59c4db0ed99ce9a8e1cce548eb4b4a493820796195c9",
+      "sha256": "d0e4c02f495184573999594b03f217f79ba77671d19e9456ecdef359228e4586",
       "executable": false
     },
     "tests/e2e/removal-handover.mjs": {
@@ -11075,7 +11075,7 @@
       "executable": false
     },
     "tests/e2e/worker-smoke.spec.mjs": {
-      "sha256": "38e1db8cd3612d2a89db5be83140870c808dded18b3b5809492d0bc21ce448f5",
+      "sha256": "45993c0625cba2fad2504e25ef41e3b49a5b1188d51fdf4448e67966fe57bde1",
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {
@@ -12139,7 +12139,7 @@
       "executable": false
     },
     "tests/support/salesforce-import-proof.ts": {
-      "sha256": "6d9cee44965bfd4648b2b84a94071639e3d69048663b88196a9c2c7fbb0502dc",
+      "sha256": "5d4f1c9337e45a38ca1fe170856c21b5b3b3b4a62c6f1f6d06cdccfa69ba6d2b",
       "executable": false
     },
     "tests/support/saved-views-proof.ts": {

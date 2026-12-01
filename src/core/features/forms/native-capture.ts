@@ -1,6 +1,6 @@
 import {reconcileLegacyOwnership} from '../ownership/legacy';
 import {IngestionRepository} from '../ingestion/repository';
-import {targetsFor,type SignalTarget} from '../ingestion/linking-repository';
+import type {SignalTarget} from '../ingestion/linking-repository';
 import {RecordsRepository} from '../records/repository';
 import {suppressionContextFence,suppressionHashes} from '../records/suppression';
 import {linkTargetFence} from '../ingestion/linking-fence';
@@ -33,10 +33,27 @@ export async function nativeCapture(db:D1Database,input:{form:FormDefinition;int
  const assignment=await formAssignment(db,form,input.formId,contactId,Boolean(existing),at),companyRule=(existing?.company_id||company.id)?deferCompanyContactOwner(db,contactId,!existing?.company_id&&Boolean(company.id)):null;
  if(companyRule)statements.unshift(companyRule.begin);
  statements.push(...assignment.statements,...formAssignmentTimeline(db,contactId,submissionId,assignment.ownerId,assignment.reason,source,at),...(companyRule?.finish??[]));
- const opportunity=await formOpportunity(db,form,values.opportunity,{newContact:!existing,contactId,companyId:existing?.company_id??company.id,ownerId:assignment.ownerId,email,name:submitted.name,at}),opportunityId=opportunity.id;statements.push(...opportunity.statements);
- statements.push(...suppressionContextFence(db,await suppressionHashes(db,email)),...linkTargetFence(db,{...event,record:undefined} as any,[{type:'contact',id:contactId,basis:'Published form exact email'}],false));
- const contactTarget:SignalTarget={type:'contact',id:contactId,basis:'Published form exact email'},targets=existing?await targetsFor(db,contactTarget):[contactTarget,...(company.id?[{type:'company' as const,id:company.id,basis:'Exact submitted company domain'}]:[]),...(opportunityId?[{type:'opportunity' as const,id:opportunityId,basis:'Created from this enquiry'}]:[])];
- if(existing){statements.push(db.prepare("INSERT INTO runtime_controls(name,value) SELECT 'form_opportunity_fence',NULL WHERE (SELECT json_group_array(opportunity_id) FROM(SELECT opportunity_id FROM opportunity_contacts WHERE contact_id=? ORDER BY opportunity_id))<>?").bind(contactId,JSON.stringify(targets.filter(t=>t.type==='opportunity').map(t=>t.id).sort())));if(company.id&&!existing.company_id&&!targets.some(target=>target.type==='company'&&target.id===company.id))targets.push({type:'company',id:company.id,basis:'Exact submitted company domain'});}
+ const contactTarget:SignalTarget={type:'contact',id:contactId,basis:'Published form exact email'};
+ const targets=[contactTarget];
+ const returning=Boolean(form.createReturningOpportunity);
+ if(existing){
+  const linkedDeals=`SELECT o.id FROM opportunities o JOIN opportunity_contacts link ON link.opportunity_id=o.id
+   WHERE link.contact_id=? AND (?=0 OR o.lifecycle='open') ORDER BY o.id`;
+  const bindings=[contactId,Number(returning)] as const;
+  const linked=await db.prepare(linkedDeals).bind(...bindings).all<{id:string}>();
+  for(const {id} of linked.results)targets.push({type:'opportunity',id,basis:contactTarget.basis});
+  statements.push(db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'form_opportunity_fence',NULL
+   WHERE (SELECT json_group_array(id) FROM (${linkedDeals}))<>?`).bind(...bindings,JSON.stringify(linked.results.map(({id})=>id))));
+ }
+ const createDeal=existing?returning&&targets.length===1:form.createOpportunity!==false;
+ const companyId=existing?.company_id??company.id;
+ const opportunity=createDeal?await formOpportunity(db,form,values.opportunity,{contactId,companyId,ownerId:assignment.ownerId,email,name:submitted.name,at}):null;
+ const opportunityId=opportunity?.id;
+ if(opportunity)statements.push(...opportunity.statements);
+ statements.push(...suppressionContextFence(db,await suppressionHashes(db,email)),...linkTargetFence(db,{...event,record:undefined} as any,[contactTarget],false));
+ if(company.id&&!existing?.company_id)targets.push({type:'company',id:company.id,basis:'Exact submitted company domain'});
+ if(returning&&existing?.company_id)targets.push({type:'company',id:existing.company_id,basis:'Primary company of the matched contact'});
+ if(opportunityId)targets.push({type:'opportunity',id:opportunityId,basis:'Created from this enquiry'});
  statements.push(db.prepare("INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,payload_hash,confidence,linking_basis,created_at,payload_json) VALUES(?,?,?,'form.submitted',?,?,?,?,'observed','Published form exact email',?,?)").bind(signalId,source,submissionId,form.title,at,at,input.payloadHash,at,JSON.stringify({formId:input.formId,operationId:input.operationId,values:submitted,contactBasis:basis})),db.prepare('UPDATE signal_sources SET last_accepted_at=?,updated_at=? WHERE id=?').bind(at,at,source),...await new IngestionRepository(db).linkStatements(signalId,event,targets,source,at,'source',source,{text:submitted.message??''}),...await formFieldProposals(db,source,signalId,submissionId,input.formId,submitted,proposals,at),db.prepare('INSERT INTO marketing_form_submissions VALUES(?,?,?,?,?,?,?,?,?,?)').bind(submissionId,input.formId,input.operationId,intake.idempotencyKey,input.payloadHash,contactId,signalId,JSON.stringify(submitted),Number(Boolean(proposals.length||existing)),at),...formSubmissionNotice(db,submissionId,assignment.ownerId,opportunityId??targets.find(target=>target.type==='opportunity')?.id??null,at));
  // The submission trigger journals its contact. A newly created deal has its own
  // event identity, in the same transaction, so deal workflows see it exactly once.

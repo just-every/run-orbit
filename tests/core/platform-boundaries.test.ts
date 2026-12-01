@@ -1,3 +1,5 @@
+import {createAIProvider} from '../../src/core/features/assistance/provider';
+import {createSourceSecurity} from '../../src/core/platform/source-security';
 import assert from 'node:assert/strict';
 import {after,test} from 'node:test';
 import {getPlatformProxy} from 'wrangler';
@@ -32,4 +34,8 @@ test('PUBLIC-003 BASE-SECRET-002 an installed origin reports unconfigured sign-i
 test('BASE-INPUT-001 SIGNAL-004 malformed held-reply and signal review identities return400 before persistence',async()=>{
  const deps=createDependencies(db),actor=createId();await deps.auth.ensureOperator({id:actor,email:`${actor}@test.invalid`,displayName:'Review boundary'});const session=await deps.auth.createSession(actor),app=createApp({database:db,assets:{fetch:async()=>new Response('test')}}),headers={cookie:`__Host-orbit_session=${session.token}`,origin:'https://orbit.test','content-type':'application/json'};
  for(const [path,input] of [[`replies/${createId()}/link`,{}],['replies/not-an-id/link',{opportunityId:createId()}],[`unlinked/${createId()}/link`,{type:'contact',id:'invalid'}]])assert.equal((await app.request(`https://orbit.test/api/v1/sources/${path}`,{method:'POST',headers,body:JSON.stringify(input)})).status,400);assert.equal((await app.request('https://orbit.test/api/v1/signals/invalid%20source',{method:'POST',body:'{}'})).status,400);
+});
+
+test('BASE-SECRET-002 explicit provider configuration rejects partial inputs by variable name',()=>{
+ assert.equal(createAIProvider({}),undefined);assert.throws(()=>createAIProvider({OPENAI_API_KEY:'test-secret'}),/AI_MODEL/);assert.throws(()=>createAIProvider({OPENAI_API_KEY:'test-secret',AI_MODEL:'configured'}),/AI_INPUT_COST_PER_MILLION/);assert.throws(()=>createSourceSecurity({ORBIT_ENCRYPTION_KEY:'invalid'}),/ORBIT_ENCRYPTION_KEY/);
 });

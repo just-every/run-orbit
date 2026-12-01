@@ -3,9 +3,7 @@ import {assertRequiredFields,stagePolicy,stagePolicyFence} from '../pipelines/st
 import {createId} from '../../shared/ids';
 import {RecordError} from '../records/shared';
 import type {FormDefinition} from './definition';
-export async function formOpportunity(db:D1Database,form:FormDefinition,values:Record<string,any>,input:{newContact:boolean;contactId:string;companyId:string|null;ownerId:string|null;email:string;name?:string;at:string}){
- // Existing deals are never overwritten or multiplied by another enquiry.
- if(form.createOpportunity===false||!input.newContact)return {id:null,statements:[]};
+export async function formOpportunity(db:D1Database,form:FormDefinition,values:Record<string,any>,input:{contactId:string;companyId:string|null;ownerId:string|null;email:string;name?:string;at:string}){
  const stageId=form.opportunity?.stageId??await db.prepare('SELECT id FROM pipeline_stages ORDER BY position LIMIT 1').first<string>('id');
  if(!stageId)throw new RecordError(409,'Select a pipeline stage before capturing a deal.');
  const policy=await stagePolicy(db,stageId);if(form.opportunity?.pipelineId&&policy.pipeline_id!==form.opportunity.pipelineId)throw new RecordError(409,'The selected form stage no longer belongs to its reviewed pipeline.');

@@ -15,7 +15,7 @@ pnpm exec tsx tests/support/prepare-state.ts
 pnpm exec tsx --test --test-concurrency=1 tests/core/records-complete.test.ts
 ```
 
-The suite has 195 counted tests (193 registered cases and two qualification
+The suite has 198 counted tests (196 registered cases and two qualification
 flows), with a hard cap of 200.
 `scripts/verification-inventory.mjs` discovers every `.test` and `.spec` file
 under `tests/` and `newtests/`, counts nested cases, the `contract()` wrapper and

@@ -70,23 +70,28 @@ export function salesforceContactRoles(rows: Row[], duplicates: Set<string>) {
 export function salesforceOpportunityContacts(roles: Row[], directContacts: string[], resolve: (row: Row) => string[]) {
   const contacts = new Set(directContacts);
   const primary = new Set<string>();
+  const explicitlyNotPrimary = new Set<string>();
   const associations = [];
   for (const row of roles) {
     try {
       const [contact, extra] = resolve(row);
       if (!contact || extra) throw new Error('A contact role must link to one contact.');
-      const isPrimary = exportBoolean(row.data.is_primary) ?? false;
+      const isPrimary = exportBoolean(row.data.is_primary);
       if (isPrimary) primary.add(contact);
+      if (isPrimary === false) explicitlyNotPrimary.add(contact);
       contacts.add(contact);
-      associations.push({ sourceId: row.id, contactId: row.data.contact_id, isPrimary });
+      associations.push({ sourceId: row.id, contactId: row.data.contact_id, isPrimary: isPrimary ?? false });
     } catch (error) {
       row.error = (error as Error).message;
     }
   }
   if (primary.size > 1) throw new Error('Salesforce has more than one primary contact for this opportunity. Correct its contact roles.');
+  if ([...primary].some(contact => explicitlyNotPrimary.has(contact))) {
+    throw new Error('Salesforce marks the same contact as both primary and non-primary. Correct its contact roles.');
+  }
   return {
     contacts: [...contacts],
-    primary: [...primary][0] ?? directContacts[0] ?? [...contacts].sort()[0],
+    primary: [...primary][0] ?? directContacts.find(contact => !explicitlyNotPrimary.has(contact)),
     associations: associations.sort((a, b) => a.sourceId.localeCompare(b.sourceId)),
   };
 }
