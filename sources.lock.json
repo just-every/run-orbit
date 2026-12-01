@@ -2419,7 +2419,7 @@
       "executable": false
     },
     "newtests/t096/browser-record-mail.ts": {
-      "sha256": "d11c16ed19c1942ce0fa1c67a7d2417ade5d6534b3db4b0f9a7bcb5562b09e65",
+      "sha256": "81cbb4c7e9ab2239e355b2bc079e1d27532b850eeac1dd39e6017e75cb689dc4",
       "executable": false
     },
     "newtests/t096/browser-report-authoring.ts": {

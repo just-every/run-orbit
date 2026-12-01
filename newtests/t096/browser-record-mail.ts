@@ -1,15 +1,25 @@
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-import {expect,type Browser} from '@playwright/test';
+import {expect,type Browser,type Locator,type Page} from '@playwright/test';
 import {accessible,watchBrowser} from './browser-observations';
+
+async function reviewSavedDraft(page:Page,composer:Locator,subject:string){
+ const loaded=page.waitForResponse(response=>response.request().method()==='GET'&&/^\/api\/v1\/drafts\/[^/]+$/.test(new URL(response.url()).pathname));
+ await composer.getByRole('button',{name:'Save draft for review',exact:true}).click();
+ await expect(page).toHaveURL(/\/app\/drafts\//);
+ assert.equal((await loaded).status(),200);
+ // The editor also reads the live recipient context and saved message history.
+ await expect(page.getByLabel('Subject',{exact:true})).toHaveValue(subject,{timeout:15_000});
+}
+
 export async function recordMailBrowserJourney(browser:Browser,origin:string,directory:string,cookie:string,seed:{mailboxSource?:string;mailboxDraft?:string;mailboxAddress?:string;companyId:string;contactId:string;subject:string;aiDraftId?:string;aiSubject?:string;aiBody?:string;senderId?:string;receiverId?:string;handoverContactId?:string;promiseId?:string;unassignedSenderId?:string;unassignedContactId?:string;unassignedPromiseId?:string}){
  for(const width of [1440,390]){
   const context=await browser.newContext({baseURL:origin,viewport:{width,height:1000},ignoreHTTPSErrors:true,extraHTTPHeaders:{Cookie:cookie}}),errors=watchBrowser(context),page=await context.newPage();try{
    // OR3: the composer opens from the contact's next action, in place.
    await page.goto(`/app/contacts/${seed.contactId}`);await expect(page.getByRole('heading',{name:'Morgan Chen',exact:true,level:1})).toBeVisible();await page.getByTestId('next-action').getByRole('button',{name:/^(Email Morgan|Write follow-up)$/}).click();const mail=page.getByRole('region',{name:'Write an email'});await expect(mail.getByLabel('To',{exact:true})).toHaveValue(seed.contactId);await mail.getByLabel('Subject',{exact:true}).fill('Consultation next steps');await mail.getByLabel('Body',{exact:true}).fill('Hi Morgan, here are the next steps for the production rollout.');await expect(mail.getByRole('button',{name:'Save draft for review',exact:true})).toBeEnabled();await accessible(page,`record-mail-contact-composer-${width}`,directory);
    const activity=page.locator('li[id^="entry-"]').filter({hasText:seed.subject});await expect(activity).toHaveCount(1);await activity.getByText('Recorded details',{exact:true}).click();await accessible(page,`record-mail-contact-timeline-${width}`,directory);
-   await mail.getByRole('button',{name:'Save draft for review',exact:true}).click();await expect(page).toHaveURL(/\/app\/drafts\//);await expect(page.getByLabel('Subject',{exact:true})).toHaveValue('Consultation next steps');await accessible(page,`record-mail-draft-review-${width}`,directory);
-   await page.goto(`/app/companies/${seed.companyId}`);await expect(page.getByRole('heading',{name:'Northstar Manufacturing',exact:true,level:1})).toBeVisible();await page.getByTestId('next-action').getByRole('button',{name:/^(Write an email|Write follow-up)$/}).click();const company=page.getByRole('region',{name:'Write an email'});await company.getByLabel('To',{exact:true}).selectOption(seed.contactId);await company.getByLabel('Subject',{exact:true}).fill('Northstar rollout consultation');await company.getByLabel('Body',{exact:true}).fill('Hi Morgan, let us review the rollout plan together.');await expect(company.getByRole('button',{name:'Save draft for review',exact:true})).toBeEnabled();await accessible(page,`record-mail-company-composer-${width}`,directory);await company.getByRole('button',{name:'Save draft for review',exact:true}).click();await expect(page).toHaveURL(/\/app\/drafts\//);await expect(page.getByLabel('Subject',{exact:true})).toHaveValue('Northstar rollout consultation');
+   await reviewSavedDraft(page,mail,'Consultation next steps');await accessible(page,`record-mail-draft-review-${width}`,directory);
+   await page.goto(`/app/companies/${seed.companyId}`);await expect(page.getByRole('heading',{name:'Northstar Manufacturing',exact:true,level:1})).toBeVisible();await page.getByTestId('next-action').getByRole('button',{name:/^(Write an email|Write follow-up)$/}).click();const company=page.getByRole('region',{name:'Write an email'});await company.getByLabel('To',{exact:true}).selectOption(seed.contactId);await company.getByLabel('Subject',{exact:true}).fill('Northstar rollout consultation');await company.getByLabel('Body',{exact:true}).fill('Hi Morgan, let us review the rollout plan together.');await expect(company.getByRole('button',{name:'Save draft for review',exact:true})).toBeEnabled();await accessible(page,`record-mail-company-composer-${width}`,directory);await reviewSavedDraft(page,company,'Northstar rollout consultation');
    await page.goto('/app/brief');const promise=page.locator('[data-line^="record-mail-due:"]');await expect(promise).toHaveCount(1);await expect(promise).toContainText(seed.subject);await expect(promise.getByRole('link')).toHaveAttribute('href',`/app/contacts/${seed.contactId}#record-mail`);await expect(promise.getByText('Awaiting customer response beyond the workspace working-day interval',{exact:true})).toBeVisible();await accessible(page,`record-mail-today-${width}`,directory);await page.goto('/app/notifications');
    const notification=page.locator('.notification-list--inbox li').filter({has:page.locator(`a[href="/app/contacts/${seed.contactId}"]`)}).first();
    await expect(notification.getByRole('link')).toHaveText('Morgan Chen');await accessible(page,`record-mail-notification-${width}`,directory);
