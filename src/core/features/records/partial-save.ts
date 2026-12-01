@@ -1,4 +1,5 @@
 import type {RecordsRepository} from './repository';
+import {dealAssignmentEventKey} from '../notifications/deal-assignment';
 import {RecordError, requireRecord, type RecordKind} from './shared';
 
 /** The values a record page saves one at a time (custom:<key> names a custom field). The stage moves through its own
@@ -26,7 +27,7 @@ export type PartialSave = {conflict: false; id: string; changed: boolean; record
 /** PATCH /records/<kind>/<id>: saves the changed values on the record as it stands, through the ordinary save, so
  * validation, identity keys, one Timeline line per field, re-scoring and stale drafts are those of any edit. A value
  * that no longer holds the base it was changed from is a conflict, unless it already holds the change itself. */
-export async function partialSave(repo: RecordsRepository, kind: RecordKind, id: string, changes: Record<string, unknown>, base: Record<string, unknown>, actor: string): Promise<PartialSave> {
+export async function partialSave(repo: RecordsRepository, kind: RecordKind, id: string, changes: Record<string, unknown>, base: Record<string, unknown>, actor: string, assignmentId?:string): Promise<PartialSave> {
  const fields = Object.keys(changes);
  if (!fields.length) throw new RecordError(400, 'Send at least one changed value.');
  for (const field of fields) {
@@ -35,6 +36,11 @@ export async function partialSave(repo: RecordsRepository, kind: RecordKind, id:
   if (field.startsWith('custom:') && !field.slice(7).trim()) throw new RecordError(400, 'Name the custom field.');
  }
  const row = await requireRecord(repo.db, kind, id), custom = JSON.parse(row.custom_fields_json ?? '{}') as Record<string, unknown>;
+ // A request can arrive again after the owner has changed back to its original value.
+ if(kind==='opportunity'&&assignmentId&&typeof changes.owner_id==='string'&&await repo.db.prepare("SELECT 1 FROM notifications WHERE operator_id=? AND event_key=?").bind(changes.owner_id,dealAssignmentEventKey(id,actor,assignmentId)).first()){
+  fields.splice(fields.indexOf('owner_id'),1);
+  if(!fields.length)return {conflict:false,id,changed:false,record:row};
+ }
  const current = (field: string) => field.startsWith('custom:') ? custom[field.slice(7)] : row[field];
  const conflicts = fields.filter(field => Object.hasOwn(base, field) && !same(current(field), base[field]) && !same(current(field), changes[field]));
  if (conflicts.length) return {conflict: true, record: row, changedBy: await lastEditor(repo.db, kind, id), fields: conflicts};
@@ -45,7 +51,7 @@ export async function partialSave(repo: RecordsRepository, kind: RecordKind, id:
   else input[field] = changes[field];
  }
  input.custom_fields = customFields;
- const saved = await repo.save(kind, input, actor, id, {ordinaryEdit: true, expectedRecord: row});
+ const saved = await repo.save(kind, input, actor, id, {ordinaryEdit: true, expectedRecord: row, assignmentId});
  return {conflict: false, id, changed: saved.changed, record: await requireRecord(repo.db, kind, id)};
 }
 

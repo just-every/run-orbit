@@ -47,7 +47,7 @@ function EditableOpportunityRecordPage(){
  const recordCopy=useMemo(()=>data?recordValues(data.detail.record):null,[data?.detail]);
  const contextCopy=useMemo(()=>data?dealContextValues(data.context):null,[data?.context]);
  const record=useAutosave<Values>({key:`opportunity.${id}`,copy:recordCopy,version:copy=>copy.updated_at,
-  send:(changes,base,_copy,init)=>patchRecord('opportunity',id,changes,base,init),
+  send:(changes,base,copy,init)=>patchRecord('opportunity',id,changes,base,init,copy),
   reread:async()=>recordValues((await readRecord<{record:Values}>('opportunity',id)).record),onSaved:reload});
  const context=useAutosave<DealContextValues>({key:`deal-context.${id}`,copy:contextCopy,
   send:(changes,_base,copy,init)=>saveDealContext(id,changes,copy,init),

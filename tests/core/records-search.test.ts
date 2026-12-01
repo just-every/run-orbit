@@ -52,10 +52,12 @@ test('RECORD-016 reviewed owners and guarded bulk undo; RECORD-021 deal assignme
  await deps.auth.ensureOperator({id:assignee,email:'assignee@search.test',displayName:'Search assignee'});
  const assigneeSession=await deps.auth.createSession(assignee);
  const dealPath=`/api/v1/records/opportunity/${opportunity.id}`;
- const assign=()=>app.request('https://orbit.test'+dealPath,{
+ const assignmentId=crypto.randomUUID();
+ const saveOwner=(owner:string|null,base:string|null,requestId=crypto.randomUUID())=>app.request('https://orbit.test'+dealPath,{
   method:'PATCH',headers:{Cookie:`__Host-orbit_session=${receiverSession.token}`,Origin:'https://orbit.test','Content-Type':'application/json'},
-  body:JSON.stringify({changes:{owner_id:assignee},base:{owner_id:actor}})
+  body:JSON.stringify({changes:{owner_id:owner},base:{owner_id:base},assignmentId:requestId})
  });
+ const assign=()=>saveOwner(assignee,actor,assignmentId);
  const concurrent=await Promise.all([assign(),assign()]);
  assert.ok(concurrent.some(response=>response.status===200));
  assert.ok(concurrent.every(response=>[200,409].includes(response.status)));
@@ -76,5 +78,23 @@ test('RECORD-016 reviewed owners and guarded bulk undo; RECORD-021 deal assignme
  assert.equal(notice.readAt,null);
  assert.deepEqual(await notices(session.token),[]);
  assert.deepEqual(await notices(receiverSession.token),[]);
+ const collaborator=createId();
+ await deps.auth.ensureOperator({id:collaborator,email:'collaborator@search.test',displayName:'Search collaborator'});
+ await db.prepare('INSERT INTO access_collaborators(operator_id,invited_at) VALUES(?,?)').bind(collaborator,now).run();
+ assert.equal((await saveOwner(collaborator,assignee)).status,400);
+ const collaboratorSession=await deps.auth.createSession(collaborator);
+ assert.deepEqual(await notices(collaboratorSession.token),[]);
+ assert.equal((await records.detail('opportunity',opportunity.id)).record.owner_id,assignee);
+
+ // A retry of the old request stays a no-op even after the owner returns to the old base.
+ const restoreOwner=await saveOwner(actor,assignee);
+ assert.equal(restoreOwner.status,200);
+ const lateReplay=await assign();
+ assert.equal(lateReplay.status,200);
+ assert.equal((await lateReplay.json() as {changed:boolean}).changed,false);
+ assert.equal((await records.detail('opportunity',opportunity.id)).record.owner_id,actor);
+ assert.deepEqual((await notices(assigneeSession.token)).map(row=>row.id),[notice.id]);
+ assert.equal((await saveOwner(assignee,actor)).status,200);
+ assert.equal((await notices(assigneeSession.token)).length,2,'A new explicit assignment can notify the same rep again');
  } finally {await fixture.dispose();}
 });

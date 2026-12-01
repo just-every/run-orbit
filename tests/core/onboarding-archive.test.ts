@@ -41,6 +41,14 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
  await source.db.prepare("UPDATE operators SET email='owner@orbit.test',setup_owner=1 WHERE id=?").bind(source.actor).run();
  await target.db.prepare("UPDATE operators SET email='hosted-owner@example.test',setup_owner=1 WHERE id=?").bind(target.actor).run();
  const teammate=createId();await createDependencies(source.db).auth.ensureOperator({id:teammate,email:'teammate@example.test',displayName:'Teammate'});
+ const assigned=await request(source,'records/opportunity','POST',{title:'Archive assignment',stage_id:source.stage,owner_id:teammate,value_cents:0});
+ const assignment=await source.db.prepare("SELECT * FROM notifications WHERE opportunity_id=? AND kind='record.assigned'").bind(assigned.id).first<{id:string;message:string}>();
+ assert.ok(assignment);
+ const recipient=await createDependencies(source.db).auth.createSession(teammate);
+ await request(source,`notifications/${assignment.id}/read`,'POST',undefined,{Cookie:`__Host-orbit_session=${recipient.token}`});
+ const assignmentRow=(db:D1Database)=>db.prepare('SELECT * FROM notifications WHERE id=?').bind(assignment.id).first();
+ const storedAssignment=await assignmentRow(source.db);
+ assert.ok(storedAssignment?.read_at);
  const sourceSession=await createDependencies(source.db).auth.createSession(source.actor),connected=sourceRequests(source.db,`__Host-orbit_session=${sourceSession.token}`);
  const connection=await connected.request('/website','PUT',{name:'Website',enabled:true});assert.equal(connection.status,200);
  const {secret}=await connection.json() as {secret:string};
@@ -70,6 +78,8 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
  for(let n=0;n<300&&exported.state!=='ready';n++)exported=await request(source,`records/archive/exports/${exported.id}/advance`,'POST',{});
  assert.equal(exported.state,'ready');
  const archive=await request(source,`records/archive/exports/${exported.id}/download`);
+ const exportedAssignment=archive.parts.flatMap((part:ArchivePart)=>part.records).find((record:ArchivePart['records'][number])=>record.table==='notifications'&&record.row.id===assignment.id);
+ assert.deepEqual(exportedAssignment?.row,storedAssignment);
  assert.ok(!JSON.stringify(archive).includes(apiCredential.secret));assert.ok(!archive.manifest.tables.some((table:{name:string})=>table.name==='api_credentials'));
  const exportedLibrary=archive.parts.flatMap((part:ArchivePart)=>part.records).filter((record:ArchivePart['records'][number])=>record.table==='message_library').map((record:ArchivePart['records'][number])=>record.row);
  assert.deepEqual(exportedLibrary.sort((a:any,b:any)=>a.id.localeCompare(b.id)),libraryRows.sort((a,b)=>a.id.localeCompare(b.id)));
@@ -117,6 +127,7 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
  const local=await isolatedDatabase();
  try{
   await localArchiveRoundTrip(source.db,local.db);
+  assert.deepEqual(await assignmentRow(local.db),storedAssignment,'The local CLI preserves every assignment notice field');
   assert.deepEqual((await local.db.prepare('SELECT * FROM call_dial_attempts ORDER BY id').all()).results,callAttempts,'The local archive preserves definite failure separately from uncertainty');
   assert.equal(await local.db.prepare('SELECT count(*) FROM api_credentials').first('count(*)'),0,'CLI restore creates no API credential authority');
   assert.deepEqual((await local.db.prepare('SELECT * FROM message_library ORDER BY id').all()).results,libraryRows,'The local CLI preserves library content, permissions, ownership and revision');
@@ -127,6 +138,7 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
   assert.deepEqual(await local.db.prepare('SELECT * FROM signals WHERE id=?').bind(removedSource.signalId).first(),removedSource.signal);
  }finally{await local.dispose();}
  await restore(target,archive);
+ assert.deepEqual(await assignmentRow(target.db),storedAssignment,'Records restore preserves every assignment notice field');
  assert.deepEqual((await target.db.prepare('SELECT * FROM call_dial_attempts ORDER BY id').all()).results,callAttempts,'Records restore preserves failed outcomes, uncertainty and historical attribution');
  assert.equal(await target.db.prepare('SELECT count(*) FROM api_credentials').first('count(*)'),0,'Records restore creates no API credential authority');
  assert.deepEqual((await target.db.prepare('SELECT * FROM message_library ORDER BY id').all()).results,libraryRows,'Records restore preserves library content, permissions, ownership and revision');

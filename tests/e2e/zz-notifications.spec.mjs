@@ -40,10 +40,15 @@ test('NOTIFY-002 direct actions stay silent while another person updates the bad
   const editor=await colleague.newPage();
   await editor.goto(origin+href);
   const owner=editor.getByRole('combobox',{name:'Owner',exact:true});
+  const saving=editor.waitForResponse(response=>response.url()===api&&response.request().method()==='PATCH');
   await owner.selectOption(person.operatorId);
+  const save=await saving;
+  expect(save.ok()).toBe(true);
+  const replay=save.request().postDataJSON();
+  expect(replay.assignmentId).toBeTruthy();
   await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBe(person.operatorId);
 
-  const assignmentNotices=async request=>(await(await request.get(origin+'/api/v1/notifications')).json()).notifications.filter(row=>row.kind==='record.assigned'&&row.opportunityId===assigned.id);
+  const assignmentNotices=async(request,dealId=assigned.id)=>(await(await request.get(origin+'/api/v1/notifications')).json()).notifications.filter(row=>row.kind==='record.assigned'&&row.opportunityId===dealId);
   const assignment=(await assignmentNotices(page.request))[0];
   expect(assignment).toMatchObject({href,readAt:null,message:`Deal: ${assignedTitle}. Previous owner: Unassigned. Assigned by Notification colleague.`});
   await page.goto('/app/notifications');
@@ -55,16 +60,30 @@ test('NOTIFY-002 direct actions stay silent while another person updates the bad
   await expect(page.getByRole('heading',{name:assignedTitle,exact:true,level:1})).toBeVisible();
   await expect.poll(async()=>(await assignmentNotices(page.request))[0].readAt).toBeTruthy();
 
-  const replay={changes:{owner_id:person.operatorId},base:{owner_id:null}};
   const repeated=await colleague.request.patch(api,{headers,data:replay});
   expect(repeated.status()).toBe(200);
   expect((await repeated.json()).changed).toBe(false);
   await owner.selectOption(assigner.operatorId);
   await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBe(assigner.operatorId);
-  expect((await colleague.request.patch(api,{headers,data:replay})).status()).toBe(409);
   await owner.selectOption('');
   await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBeNull();
+  const delayedReplay=await colleague.request.patch(api,{headers,data:replay});
+  expect(delayedReplay.status()).toBe(200);
+  expect(await delayedReplay.json()).toMatchObject({changed:false,record:{owner_id:null}});
   expect((await assignmentNotices(page.request)).map(row=>row.id)).toEqual([assignment.id]);
   expect(await assignmentNotices(colleague.request)).toEqual([]);
+
+  const newTitle=`New assigned deal ${Date.now()}`;
+  await editor.goto(origin+'/app/opportunities/new');
+  await editor.getByLabel('Contact name',{exact:true}).fill('Assigned buyer');
+  await editor.getByLabel('Contact email',{exact:true}).fill(`assigned-${Date.now()}@example.test`);
+  await editor.getByLabel('Opportunity title',{exact:true}).fill(newTitle);
+  await editor.getByRole('combobox',{name:'Owner',exact:true}).selectOption(person.operatorId);
+  await editor.getByRole('button',{name:'Save opportunity',exact:true}).click();
+  await expect(editor.getByRole('heading',{name:newTitle,exact:true,level:1})).toBeVisible();
+  const newHref=new URL(editor.url()).pathname;
+  expect(await assignmentNotices(page.request,newHref.split('/').pop())).toEqual([
+   expect.objectContaining({href:newHref,readAt:null,message:`Deal: ${newTitle}. Previous owner: Unassigned. Assigned by Notification colleague.`})
+  ]);
  }finally{await colleague.close();}
 });

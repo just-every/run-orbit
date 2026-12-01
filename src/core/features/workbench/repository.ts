@@ -11,6 +11,7 @@ import { eligibleOpportunityOwners } from '../ownership/writes';
 import { assertCommercialRelationship } from '../../../family/sales/relationships';
 import { staleDraftReason, stopReason } from '../outreach/stop-reason';
 import {replyNotificationStatements} from '../notifications/reply-events';
+import {dealAssignmentStatements} from '../notifications/deal-assignment';
 
 
 export class WorkbenchError extends Error { constructor(readonly status: 400 | 403 | 404 | 409, message: string, readonly recordId?:string) { super(message); } }
@@ -52,6 +53,7 @@ export class WorkbenchRepository {
       ...(contactId?[this.db.prepare(`INSERT INTO contacts(id,company_id,name,email,email_key,contactability,created_at,updated_at) VALUES(?,?,?,?,?,CASE WHEN ${suppressionPredicate(emailTokens,true)} THEN 'do_not_contact' ELSE 'contactable' END,?,?)`).bind(contactId,companyId,input.contactName!,email,emailKey,now,now)]:[]),
       this.db.prepare("INSERT INTO opportunities(id,title,lifecycle,stage_id,owner_id,company_id,value_cents,score,band,queue_state,queue_reason,created_at,updated_at) VALUES(?,?,'open',?,?,?,?,0,'low','now','Operator created opportunity',?,?)").bind(id,input.title,input.stageId,ownerId,companyId,input.valueCents,now,now),
       ...contactIds.map(linkedId=>this.db.prepare('INSERT INTO opportunity_contacts(opportunity_id,contact_id,is_primary,created_at) VALUES(?,?,?,?)').bind(id,linkedId,linkedId===primaryContactId?1:0,now)),
+      ...(input.ownerId?dealAssignmentStatements(this.db,id,input.ownerId,null,actor,now):[]),
       ...this.timeline(id,actor,'opportunity.created',{title:input.title},now)
     ]);}catch(error){if(/runtime_controls.value/.test(String(error)))throw new WorkbenchError(409,'The pipeline rules changed. Reload before creating an opportunity.');const duplicate=await this.db.prepare("SELECT id FROM contacts WHERE email_key=? UNION SELECT survivor_id AS id FROM record_aliases WHERE record_type='contact' AND identity_key=?").bind(emailKey,emailKey).first<{id:string}>();if(duplicate)throw new WorkbenchError(409,`A contact already uses that identity: ${duplicate.id}.`,duplicate.id);throw error;}
     return { id };

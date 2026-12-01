@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7014bd9460283d92873e9bb363849caab8d169c9ee13c82422192cf3a3cc0466",
+      "sha256": "4d0348dcb0e09877f18d715706d92c0c6c7fcdeb422f958ca4ee11b7e055256f",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "963fa377141401a074e2145483de4afaa14a8d5cc8674b7a9c954c80a19a1787",
+      "sha256": "d778e212655d8d646f44508501b168a283371c5fb1ee7ba3d83c96ad0b8dd435",
       "executable": false
     },
     "DEMO.md": {
@@ -6602,6 +6602,10 @@
       "sha256": "b09ad0cfbca65086b714c597a2341fd454fca6e5f617eae6c9516eadb4765b1c",
       "executable": false
     },
+    "src/core/features/notifications/deal-assignment.ts": {
+      "sha256": "d5676d6774b3342674cf641ed86da694a459eb78560a61fbd8a81acd8b7a87c8",
+      "executable": false
+    },
     "src/core/features/notifications/direct-action.ts": {
       "sha256": "c04d0e26aed28b4e19787d0cc8914e80bc6a1773aabf8e44b42cc423e6b7ae21",
       "executable": false
@@ -7215,7 +7219,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/opportunity-record.tsx": {
-      "sha256": "f9d57d916be0095d5f8c1987959250a7f3b3094f5b42a6b089c0ff061835a048",
+      "sha256": "cceeb9165a967d5fa851971bc11458fb09841d9462df300518a3fd2e43bb46b4",
       "executable": false
     },
     "src/core/features/operator/ui/record/owner-field.tsx": {
@@ -7235,7 +7239,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/record-api.ts": {
-      "sha256": "9dfb267f8f7d057a5f4b19051369a78878963f545bceeb7f82f2cede6621d35e",
+      "sha256": "f6c7764d00e4c814a553a3c073df60b190a51c4a720a5d8d395da842b9f2f376",
       "executable": false
     },
     "src/core/features/operator/ui/record/record-foot.tsx": {
@@ -8259,15 +8263,15 @@
       "executable": false
     },
     "src/core/features/records/partial-save.ts": {
-      "sha256": "f5791b669f9716086b8362ae0f223b86aa14d0a2bccf99218ef84276a2f27eb8",
+      "sha256": "08bc044638dceab9b9a8575ebf5b53a998d38f677e9dccee331d11f97844bf21",
       "executable": false
     },
     "src/core/features/records/repository.ts": {
-      "sha256": "059611013487e4270eaaebc619a4ea8f5c5f8822756e43d35b70b12850287662",
+      "sha256": "d56e1124d8641c47c71b53fdf02fa54ad7d7b1dffa315863eae8049e1eddcdf7",
       "executable": false
     },
     "src/core/features/records/routes.ts": {
-      "sha256": "85727e4c4716c3ff6183e3b50fa18bff93363f7b2729084b032ef32b8e91b79f",
+      "sha256": "3ddcc798f03621e989d3dcef8804ebfa1b969313dbe5dd12457ceaaefbfb9263",
       "executable": false
     },
     "src/core/features/records/saved-views.ts": {
@@ -8731,7 +8735,7 @@
       "executable": false
     },
     "src/core/features/workbench/repository.ts": {
-      "sha256": "5ab4c644aeeac942bc8b507b6f4e5eb566d6968b21c199d748bdbbf07c1bec47",
+      "sha256": "cff218d2a6100f718629882d5c3699916dd8cf82c6e15c57dcce6a33020d9af6",
       "executable": false
     },
     "src/core/features/workbench/routes.ts": {
@@ -10595,7 +10599,7 @@
       "executable": false
     },
     "tests/core/onboarding-archive.test.ts": {
-      "sha256": "1d4d214271a572a624befa87cbae0d641787ee45b0f7401c69153c8f8a246dc9",
+      "sha256": "594312736632c893c96268518afacffe9e1d00941d7010d1f4f7c68d02c85869",
       "executable": false
     },
     "tests/core/operator-erasure.test.ts": {
@@ -10635,7 +10639,7 @@
       "executable": false
     },
     "tests/core/records-search.test.ts": {
-      "sha256": "370142931466d3722daef63559f1e3c58a809baad36f95a9c12eeb7c5ab86ccc",
+      "sha256": "3c8ac272a7d1379db4925e9d24cb85e9451ed41a98a66e223c553a87c09c681a",
       "executable": false
     },
     "tests/core/request-scheduling.test.ts": {
@@ -10843,7 +10847,7 @@
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {
-      "sha256": "69cf513dbf49e56563286426d5f63852ba9e0384121545f474e55507ffa164c9",
+      "sha256": "d49fe9178d85349766c33d36bfaf0556c8139c15df7b024d66cdc1473f649133",
       "executable": false
     },
     "tests/evidence/contract/AGENT-002/deal-risks-open-1440.png": {
