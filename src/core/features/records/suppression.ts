@@ -36,7 +36,11 @@ export const erasedMailboxAction='capture.erased_mailbox';
 const activeProof="proof.action='contact.suppressed' AND NOT EXISTS(SELECT 1 FROM audit_entries cleared,json_each(cleared.details_json,'$.proofs') item WHERE cleared.action='contact.suppression_cleared' AND cleared.entity_id=proof.entity_id AND item.value=proof.id)";
 export function suppressionPredicate(tokens:readonly string[],includeErased=false){
  if(tokens.some(token=>! /^[a-f0-9]{32}:[a-f0-9]{64}$/.test(token)))throw new Error('Invalid privacy matching token.');
- return `EXISTS(SELECT 1 FROM audit_entries proof WHERE ((${activeProof})${includeErased?` OR proof.action='${erasedMailboxAction}'`:''}) AND proof.entity_id IN(${(tokens.length?tokens:['']).map(token=>`'${token}'`).join(',')}))`;
+ return suppressionTokenQuery((tokens.length?tokens:['']).map(token=>`'${token}'`).join(','),includeErased);
+}
+/** tokenQuery is application SQL. Bind the tokens as data when using a subquery. */
+export function suppressionTokenQuery(tokenQuery:string,includeErased=false){
+ return `EXISTS(SELECT 1 FROM audit_entries proof WHERE ((${activeProof})${includeErased?` OR proof.action='${erasedMailboxAction}'`:''}) AND proof.entity_id IN(${tokenQuery}))`;
 }
 /** Fail closed if a concurrent first stop added a context after mailbox hashing. */
 export function suppressionContextFence(db:D1Database,tokens:readonly string[]){

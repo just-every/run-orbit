@@ -5,10 +5,12 @@ import type { AuthenticatedOperator } from "../identity";
 
 import { DraftRevisionConflict, DraftsService } from "./service";
 import {manualDraftEditContent} from './input';
+import {additionalRecipientsSchema} from './recipients';
 
 const updateDraftSchema = z.object({
   revision: z.number().int().positive(),
   recipientEmail: z.string().email(),
+  additionalRecipients: additionalRecipientsSchema.optional(),
   ...manualDraftEditContent
 });
 const draftIdSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
@@ -45,13 +47,14 @@ export function createDraftRoutes(service: DraftsService) {
       return context.json({ error: "Invalid draft update." }, 400);
     }
     const payload = updateDraftSchema.safeParse(body);
-    if (!payload.success) return context.json({ error: "Invalid draft update." }, 400);
+    if (!payload.success) return context.json({ error: "Enter a valid address for each recipient, with no duplicates in the additional fields." }, 400);
 
     try {
       const draft = await service.updateDraft({
         id: id.data,
         expectedRevision: payload.data.revision,
         recipientEmail: payload.data.recipientEmail,
+        additionalRecipients: payload.data.additionalRecipients,
         subject: payload.data.subject,
         body: payload.data.body,
         actorId: context.get("operator").operatorId

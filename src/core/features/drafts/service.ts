@@ -3,6 +3,7 @@ import { createId } from "../../shared/ids";
 import { toIsoString } from "../../shared/time";
 
 import { DraftsRepository } from "./repository";
+import type { RecipientLists } from './recipients';
 
 export class DraftRevisionConflict extends Error {
   constructor() {
@@ -36,6 +37,7 @@ export class DraftsService {
     id: string;
     expectedRevision: number;
     recipientEmail: string;
+    additionalRecipients?: RecipientLists;
     subject: string;
     body: string;
     actorId: string;

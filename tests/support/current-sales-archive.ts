@@ -29,6 +29,9 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  const sourceOperator=await testAuth(target.db).createSession(source.operator);
  const historicalSequence=await call(historicalPath,undefined,'GET',`__Host-orbit_session=${sourceOperator.token}`);
  assert.match(historicalSequence.steps[0].body,/ana@acme\.example/);
+ for(const id of [data.draftRecipients.dealDraft,data.draftRecipients.recordDraft]){
+  assert.deepEqual((await call(`/api/v1/drafts/${id}`)).draft.recipients,data.draftRecipients.lists,'Records archive preserves all draft recipient lists in order');
+ }
  await proveWorkflowCustody(source,target,data.workflow,request);
  let job=await call('/api/v1/records/archive/exports',{});
  while(job.state==='preparing')job=await call(`/api/v1/records/archive/exports/${job.id}/advance`,{});
@@ -73,6 +76,9 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  for(const kind of ['contact','company','opportunity'])absent(await call(`/api/v1/records/${kind}?q=${encodeURIComponent('ana@acme.example')}`));
  assert.equal((await request(`/api/v1/records/contact/${source.ana}`)).status,404);
  assert.equal((await request(data.sequencePath)).status,404,'Erasure removes the entire sequence when only a historical revision contains the mailbox');
+ for(const id of [data.draftRecipients.dealDraft,data.draftRecipients.recordDraft]){
+  assert.equal((await request(`/api/v1/drafts/${id}`)).status,404,'erasure removes drafts that contain the address only in BCC');
+ }
  absent(await call(`/api/v1/records/company/${source.company}`));absent(await call(`/api/v1/records/opportunity/${source.opportunity}`));
  absent(await call('/api/v1/tasks?view=all'));absent(await call('/api/v1/capture/proposals'));absent(await call('/api/v1/today'));
  const report=await request(`/api/v2/workspaces/workspace/operations/snapshots/${data.report.id}/export`);assert.ok(report.status>=400,'erased report sources cannot be read');
@@ -84,6 +90,6 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  let erased=await call('/api/v1/records/archive/exports',{});while(erased.state==='preparing')erased=await call(`/api/v1/records/archive/exports/${erased.id}/advance`,{});
  absent(await call(`/api/v1/records/archive/exports/${erased.id}/download`));
  assert.equal((await request(`/api/v1/records/archive/exports/${job.id}/download`)).status,404,'pre-erasure materialized export is withdrawn');
- await proveLocalSalesArchive(source,data.optOut,setTime);
+ await proveLocalSalesArchive(source,data.optOut,data.draftRecipients,setTime);
  const audit=(await target.db.prepare("SELECT entity_id,details_json FROM audit_entries WHERE action='record.deleted' AND entity_type='contact'").all()).results;assert.ok(audit.length);assert.ok(audit.every(row=>row.entity_id==='erased'));absent(audit);
 }

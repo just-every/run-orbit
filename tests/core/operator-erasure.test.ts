@@ -9,6 +9,8 @@ import { ManualRepository } from '../../src/core/features/records/manual';
 import { SettingsRepository } from '../../src/core/features/settings/repository';
 import { SequenceRepository } from '../../src/core/features/sequences/repository';
 import { createId } from '../../src/core/shared/ids';
+import { OutreachRepository } from '../../src/core/features/workbench/outreach-repository';
+import { RecordMailRepository } from '../../src/core/features/outreach/record-mail-repository';
 
 test('OUT-017 BASE-DATA-003 operator erasure redacts only the erased operator\'s own whole name and mailbox; another person\'s text never changes',async()=>{
  const fixture=await isolatedDatabase(),db=fixture.db,now=new Date().toISOString();
@@ -32,7 +34,7 @@ test('OUT-017 BASE-DATA-003 operator erasure redacts only the erased operator\'s
     db.prepare("INSERT INTO outbound_messages(id,draft_id,revision,opportunity_id,operator_id,contact_id,recipient_email,subject,body,state,created_at,updated_at,idempotency_key,message_id,approved_at,render_snapshot_json) VALUES(?,?,1,?,?,?,'customer@example.test',?,?,'accepted',?,?,?,?,?,?)").bind(message,draft,opportunity.id,id,contact.id,text,text,now,now,message,`<${message}@orbit.test>`,now,review)
    ]);
    await db.batch([db.prepare('INSERT INTO record_mail_drafts(id,author_id,recipient_contact_id,recipient_email,subject,body,revision,is_stale,created_at,updated_at,merge_review_json) VALUES(?,?,?,?,?,?,1,0,?,?,?)').bind(recordDraft,id,contact.id,'customer@example.test',text,text,now,now,review),db.prepare("INSERT INTO record_mail_context VALUES(?,'contact',?,NULL)").bind(recordDraft,contact.id),db.prepare("INSERT INTO record_mail_outbound_messages(id,draft_id,revision,operator_id,contact_id,recipient_email,subject,body,state,created_at,updated_at,idempotency_key,message_id,approved_at,render_snapshot_json) VALUES(?,?,1,?,?,'customer@example.test',?,?,'accepted',?,?,?,?,?,?)").bind(recordMessage,recordDraft,id,contact.id,text,text,now,now,recordMessage,`<${recordMessage}@orbit.test>`,now,review)]);
-   const scheduledDraft=createId(),scheduledMessage=createId();await db.batch([db.prepare('INSERT INTO record_mail_drafts SELECT ?,opportunity_id,recommendation_id,author_id,recipient_contact_id,recipient_email,subject,body,revision,is_stale,stale_reason,created_at,updated_at,library_selection_json,merge_review_json FROM record_mail_drafts WHERE id=?').bind(scheduledDraft,recordDraft),db.prepare("INSERT INTO record_mail_context VALUES(?,'contact',?,NULL)").bind(scheduledDraft,contact.id),db.prepare("INSERT INTO record_mail_outbound_messages(id,draft_id,revision,operator_id,contact_id,recipient_email,subject,body,state,created_at,updated_at,idempotency_key,message_id,approved_at) VALUES(?,?,1,?,?,'customer@example.test',?,?,'scheduled',?,?,?,?,?)").bind(scheduledMessage,scheduledDraft,id,contact.id,text,text,now,now,scheduledMessage,`<${scheduledMessage}@orbit.test>`,now)]);
+   const scheduledDraft=createId(),scheduledMessage=createId();await db.batch([db.prepare('INSERT INTO record_mail_drafts SELECT ?,opportunity_id,recommendation_id,author_id,recipient_contact_id,recipient_email,subject,body,revision,is_stale,stale_reason,created_at,updated_at,library_selection_json,merge_review_json,additional_recipients_json FROM record_mail_drafts WHERE id=?').bind(scheduledDraft,recordDraft),db.prepare("INSERT INTO record_mail_context VALUES(?,'contact',?,NULL)").bind(scheduledDraft,contact.id),db.prepare("INSERT INTO record_mail_outbound_messages(id,draft_id,revision,operator_id,contact_id,recipient_email,subject,body,state,created_at,updated_at,idempotency_key,message_id,approved_at) VALUES(?,?,1,?,?,'customer@example.test',?,?,'scheduled',?,?,?,?,?)").bind(scheduledMessage,scheduledDraft,id,contact.id,text,text,now,now,scheduledMessage,`<${scheduledMessage}@orbit.test>`,now)]);
    return {id,call,entry:entry.id,library,draft,message,recordDraft,recordMessage,scheduledMessage};
   };
   await db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(admin).run();
@@ -54,6 +56,9 @@ test('OUT-017 BASE-DATA-003 operator erasure redacts only the erased operator\'s
   const otherBefore=await snapshot(other);
   const content=async(row:{library:string;draft:string;message:string;recordDraft:string;recordMessage:string})=>({library:await db.prepare('SELECT * FROM message_library WHERE id=?').bind(row.library).first(),draft:await db.prepare('SELECT * FROM drafts WHERE id=?').bind(row.draft).first(),message:await db.prepare('SELECT * FROM outbound_messages WHERE id=?').bind(row.message).first(),recordDraft:await db.prepare('SELECT * FROM record_mail_drafts WHERE id=?').bind(row.recordDraft).first(),recordMessage:await db.prepare('SELECT * FROM record_mail_outbound_messages WHERE id=?').bind(row.recordMessage).first()});
   const otherContentBefore=await content(other);
+  const extraDraftInput={contactId:contact.id,subject:'Reviewed launch',body:'Confirm the launch date.',additionalRecipients:{to:[],cc:['jomark@example.test'],bcc:['mark@example.test']}};
+  const extraDraft=await new OutreachRepository(db).createDraft(opportunity.id,extraDraftInput,other.id);
+  const extraRecordDraft=await new RecordMailRepository(db).create('contact',contact.id,{...extraDraftInput,additionalRecipients:{to:[],cc:[],bcc:['mark@example.test']}},other.id);
   const aiPreview=await app.request('https://orbit.test/api/v1/assistance/record-mail/preview',{method:'POST',headers:{cookie:`__Host-orbit_session=${session.token}`,origin:'https://orbit.test','content-type':'application/json'},body:JSON.stringify({kind:'contact',recordId:contact.id,contactId:contact.id,opportunityId:null})});assert.equal(aiPreview.status,200);const pendingAI=await aiPreview.json() as any;
   const removal=await app.request(`https://orbit.test/api/v1/settings/operators/${mark.id}/removal-review`,{headers:{cookie:`__Host-orbit_session=${session.token}`}});assert.equal(removal.status,200);assert.ok((await removal.json() as any).scheduledMessages.some((row:any)=>row.id===mark.scheduledMessage));await new SettingsRepository(db).remove(mark.id,admin);assert.equal(await db.prepare('SELECT state FROM record_mail_outbound_messages WHERE id=?').bind(mark.scheduledMessage).first('state'),'cancelled');assert.equal((await erase(mark.id)).status,200);
   const erasedPreview=await app.request('https://orbit.test/api/v1/assistance/record-mail/generate',{method:'POST',headers:{cookie:`__Host-orbit_session=${session.token}`,origin:'https://orbit.test','content-type':'application/json'},body:JSON.stringify({previewId:pendingAI.id})});assert.equal(erasedPreview.status,503);assert.equal(await db.prepare("SELECT count(*) n FROM runtime_controls WHERE name LIKE 'record_ai_preview:%'").first('n'),0,'Removed or erased operator content cannot remain in a pending record preview');
@@ -72,6 +77,13 @@ test('OUT-017 BASE-DATA-003 operator erasure redacts only the erased operator\'s
   assert.equal((await sequences.readRevision(admin,sequence.id,1)).name,'Erased operator follow-up');
   assert.deepEqual((await sequences.detail(admin,teammateCopy.id)).current.steps,[sequence.steps[0],erasedSequence,sequence.steps[2]],
    'Redact the mailbox globally, but keep a display name in a teammate’s independently owned copy');
+  for(const [table,draftId,recipients] of [
+   ['drafts',extraDraft.id,JSON.stringify({to:[],cc:['jomark@example.test'],bcc:[]})],
+   ['record_mail_drafts',extraRecordDraft.id,null]
+  ] as const){
+   const row=await db.prepare(`SELECT additional_recipients_json AS recipients,revision,is_stale,stale_reason FROM ${table} WHERE id=?`).bind(draftId).first();
+   assert.deepEqual(row,{recipients,revision:2,is_stale:1,stale_reason:'Recipient removed during operator erasure'});
+  }
   const erasedContent=await content(mark);
   assert.equal((erasedContent.library as {owner_id:string}).owner_id,mark.id);
   for(const table of ['library','draft','message','recordDraft','recordMessage'] as const){const row=erasedContent[table] as Record<string,string>;assert.equal(row.body,'Marketing plan drafted by Erased operator at Erased operator. Also jomark@example.test.');}

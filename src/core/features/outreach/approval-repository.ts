@@ -2,6 +2,7 @@ import {mailboxApprovalFence,type MailboxBinding} from './mailbox/binding';
 import {draftRecordLinks} from './record-mail-links';
 import {isRecordMailDatabase,recordMailRecipientScope} from './record-mail-storage';
 import {renderDraft,requireRendered} from '../drafts/render';
+import {requireDraftRecipientApproval} from '../drafts/recipient-review';
 import { createId } from '../../shared/ids';
 import { WorkbenchError } from '../workbench/repository';
 import { permitted, localTime, nextPermitted, recentLocalTime } from './time';
@@ -23,6 +24,7 @@ export class ApprovalRepository {
   return {...current,requestedAt:requested.toISOString(),scheduledAt:actual.toISOString(),scheduledLocalTime:localTime(actual,row.timezone).label,scheduleReason};
  }
  async approve(draftId:string,revision:number,actor:string,input:ApprovalInput={}) {
+  await requireDraftRecipientApproval(this.db,draftId,revision);
   const now=input.now??new Date(),at=now.toISOString(),preview=await this.preview(draftId,now);
   if(!input.scheduledAt&&preview.quietHours&&!recentLocalTime(input.quietHoursConfirmation,now,preview.timezone))throw new WorkbenchError(409,`Outside recipient sending hours (${preview.localTime}, ${preview.timezone}). Review the recipient time again; confirmation stays valid for ten minutes.`);
   if(input.scheduledAt&&(!Number.isFinite(Date.parse(input.scheduledAt))||Date.parse(input.scheduledAt)<=now.getTime()))throw new WorkbenchError(400,'Schedule a future time.');
@@ -36,7 +38,7 @@ export class ApprovalRepository {
   const insertion=this.db.prepare(`INSERT INTO outbound_messages(id,draft_id,revision,opportunity_id,operator_id,contact_id,recipient_email,subject,body,state,created_at,updated_at,idempotency_key,message_id,reference_ids,scheduled_at,approved_at,claimed_at,first_attempt_at,attempt_count,render_snapshot_json,mailbox_source_id,mailbox_connection_id,mailbox_address,mailbox_provider)
    SELECT ?,d.id,d.revision,d.opportunity_id,?,c.id,d.recipient_email,?,?, ?,?,?, ?,?,COALESCE((SELECT p.message_id FROM outbound_messages p WHERE p.opportunity_id IS d.opportunity_id AND p.contact_id=d.recipient_contact_id AND p.state IN('accepted','delivered') ${isRecordMailDatabase(this.db)?'AND (SELECT history_opportunity_id FROM record_mail_context WHERE draft_id=p.draft_id) IS (SELECT history_opportunity_id FROM record_mail_context WHERE draft_id=d.id)':''} ORDER BY p.created_at DESC LIMIT 1),''),?,?,?,?,?,?,?,?,?,?
    FROM drafts d LEFT JOIN opportunities o ON o.id=d.opportunity_id JOIN contacts c ON c.id=d.recipient_contact_id LEFT JOIN opportunity_contacts oc ON oc.opportunity_id=o.id AND oc.contact_id=c.id
-   WHERE d.id=? AND d.revision=? AND d.is_stale=0 AND (d.opportunity_id IS NULL OR (o.lifecycle='open' AND oc.contact_id IS NOT NULL)) AND c.contactability='contactable' AND lower(trim(c.email))=lower(trim(d.recipient_email))
+   WHERE d.id=? AND d.revision=? AND d.is_stale=0 AND d.additional_recipients_json IS NULL AND (d.opportunity_id IS NULL OR (o.lifecycle='open' AND oc.contact_id IS NOT NULL)) AND c.contactability='contactable' AND lower(trim(c.email))=lower(trim(d.recipient_email))
    ${recordMailRecipientScope(this.db)}
    AND EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active')
    AND(d.recommendation_id IS NULL OR EXISTS(SELECT 1 FROM recommendations WHERE id=d.recommendation_id AND is_current=1))

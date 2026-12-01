@@ -1,4 +1,5 @@
 import { z } from "zod";
+import {recipientListsSchema,type RecipientLists} from '../../drafts/recipients';
 
 const nowOpportunitySchema = z.object({
   id: z.string(),
@@ -84,6 +85,7 @@ const draftSchema = z.object({
   authorLabel: z.string().optional(),
   recipientContactId: z.string().nullable(),
   recipientEmail: z.string().email(),
+  recipients: recipientListsSchema,
   subject: z.string(),
   body: z.string(),
   revision: z.number().int().positive(),
@@ -148,7 +150,7 @@ export const operatorApi = {
     z.object({ presentation: workspacePresentationSchema })
   ),
   readDraft: (id: string) => requestJson(`/api/v1/drafts/${id}`, z.object({ draft: draftSchema })),
-  updateDraft: (draft: OperatorDraft) => requestJson(
+  updateDraft: (draft: OperatorDraft, additionalRecipients?: RecipientLists) => requestJson(
     `/api/v1/drafts/${draft.id}`,
     z.object({ draft: draftSchema }),
     {
@@ -156,6 +158,7 @@ export const operatorApi = {
       body: JSON.stringify({
         revision: draft.revision,
         recipientEmail: draft.recipientEmail,
+        additionalRecipients,
         subject: draft.subject,
         body: draft.body
       })

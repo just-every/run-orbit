@@ -201,6 +201,7 @@ export const drafts = sqliteTable("drafts", {
   authorId: text("author_id").notNull(),
   recipientContactId: text("recipient_contact_id"),
   recipientEmail: text("recipient_email").notNull(),
+  additionalRecipientsJson: text("additional_recipients_json"),
   subject: text("subject").notNull(),
   body: text("body").notNull(),
   revision: integer("revision").notNull(),

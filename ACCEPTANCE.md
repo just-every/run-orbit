@@ -8,10 +8,10 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 41 | 118 | 19 | 178 |
+| Core | 41 | 119 | 18 | 178 |
 | Agent surface | 0 | 18 | 8 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 41 | 136 | 27 | 204 |
+| Full target | 41 | 137 | 26 | 204 |
 
 Judged from the code and tests at commit `6f772da4e344a4ed1402048626f69401756d1718` (1 November 2026). AI-001, CAPTURE-007, FORECAST-001, PUBLIC-003, RECORD-002 and SIGNAL-009 were restored to done, and the DATA-001, INTEGRATE-005, INTEGRATE-010 and OPP-009 rows rechecked, from the code and tests at commit `c5fef74276b106cc2660384644a851ed9100d831` (2 November 2026) by ct judge ct-judge-orbit-restore-20261102-0815 against push Verify 41398288087. CAPTURE-001, DATA-003, INTEGRATE-005, INTEGRATE-010, OPP-009, OUT-004, RECORD-011, SIGNAL-001 and SIGNAL-002 were restored to done, and the DATA-001, OPP-004 and OUT-012 rows rechecked, from the code and tests at commit `9ae202f6a3ac267dd595ae6de2415647e29cc990` (2 November 2026) by ct judge ct-judge-orbit-assert-20261102-1840 against push Verify 41491239750. BRIEF-003 and BRIEF-004 were proved through native HTTP journeys and the emitted browser journey from code and tests at commit `a4ada5e8ee73af1dd57154b1e11b03cc5ed5816e` (4 November 2026); the only subsequent changes are these status records and their generated counts and source lock. ACTION-004 was proved through native draft, sign-out and email-link routes and the emitted draft editor from code and tests at commit `df220b90772d27a546f0d58d739c90b1d550179d` (5 November 2026); subsequent changes for that proof are its status record, generated counts and source lock. Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1577,7 +1577,7 @@ Core · target · **partial** · From OUT-018 · Cites BASE-MAIL-001, BASE-ROLE-
 
 #### OUT-019 — To, CC and BCC recipient review
 
-Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1
+Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1
 
 **Requirement.** Fields. Every one-to-one composer and every reply has To, CC and BCC fields. That covers OUT-017 composes from any record, ACTION-003 drafts, OUT-013 mailbox sends and the reply after a CAPTURE-012 acceptance. Autocomplete offers active users and the contacts the user may see under TEAM-005. The draft (ACTION-004) stores the three ordered lists, and changing any of them marks a reviewed draft stale (ACTION-005). Who can be a recipient. A contact is checked against RECORD-012 at approval and again at dispatch (OUT-009). A do-not-contact recipient in any field blocks the send. The refusal names that recipient and the reason and offers to remove them, which re-renders the message for a fresh review; Orbit never drops a recipient silently. An address that belongs to a contact the user cannot see is checked the same way without revealing that record. An internal colleague, meaning an active user's address or an address at a configured internal domain (TEAM-003), can always be added. Internal colleagues are never subject to contactability, unsubscribe or tracking, and never become customer contacts. An external address with no record is allowed when the user types it. The review requires one explicit choice for each such address: create a contact (RECORD-001) with its contactability basis recorded (`rep-initiated conversation`, or `inbound conversation` when the address is already a participant in the thread being answered); accept that address's pending CAPTURE-012 proposal; or send to it as a one-off recipient. A one-off recipient's address and the user's stated basis are recorded on the message, no contact is created, and a later reply from that address becomes a CAPTURE-012 proposal. An address matching a retained suppression proof (RECORD-012, DATA-002) is refused in every case, without naming the erased person.
 
@@ -1586,8 +1586,8 @@ Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-00
 2. A do-not-contact address in any list refuses the whole message, naming a visible contact but revealing no hidden/erased identity; removing it re-renders for fresh review.
 3. For unknown external addresses explicitly create with recorded relationship basis, accept a pending proposal or retain as one-off with basis on the message; internal colleagues remain outside contactability, tracking and customer contacts.
 
-**Evidence.** None.
-**Gap.** No implementation found. Drafts and outbound messages hold a single `recipient_email` matched to one `contact_id`, and the dispatcher in `src/core/features/outreach/service.ts` joins on it; there are no CC or BCC lists, internal or one-off recipients, reply-all pre-fill or per-recipient landing.
+**Evidence.** `src/core/features/drafts/recipient-review.ts`; `tests/core/signals-outreach.test.ts` with `tests/support/draft-recipient-review.ts` and `tests/support/record-mail-ai.ts`; `tests/e2e/workbench.spec.mjs`; `tests/core/capture-data.test.ts`; `tests/core/operator-erasure.test.ts`
+**Gap.** Manual and AI-assisted record compose and saved draft review retain the three ordered lists. Additional addresses stay local during AI generation. The review names a suppressed BCC address and the reason before sender resolution. Removing it and saving invalidates the previous revision. Same-company contact checks and retained address suppression proofs apply to additional addresses. Records and local CLI archives retain the ordered lists, and contact and operator erasure remove their saved addresses from the draft lists. Sending remains limited to one To address while OUT-027 and OUT-028 are pending. Autocomplete, capture and reply composition, internal and unknown-recipient choices, and multi-recipient mailbox and dispatch qualification remain open.
 
 #### OUT-027 — Reply and reply-all threads
 
@@ -1601,7 +1601,7 @@ Core · target · **missing** · From OUT-019 · Cites BASE-MAIL-001, BASE-ROLE-
 3. A genuine exact-identity external participant’s reply closes the contact obligation and the linked deal’s follow-up or sequence enrollment; internal, automatic, foreign and ambiguous replies close nothing.
 
 **Evidence.** None.
-**Gap.** No implementation found. Drafts and outbound messages hold a single `recipient_email` matched to one `contact_id`, and the dispatcher in `src/core/features/outreach/service.ts` joins on it; there are no CC or BCC lists, internal or one-off recipients, reply-all pre-fill or per-recipient landing.
+**Gap.** Reply-all recipient pre-fill, mailbox self-address and alias exclusion, provider threading for several recipients, and exact-identity reply handling for additional recipients remain required.
 
 #### OUT-028 — Multi-recipient delivery and disclosure
 
@@ -1615,7 +1615,7 @@ Core · target · **missing** · From OUT-019 · Cites BASE-MAIL-001, BASE-ROLE-
 3. With several external recipients inspect message-level tracking, untracked behavior when any recipient forbids it, and per-person opt-out without a one-click header; a message counts once against the sender’s budget.
 
 **Evidence.** None.
-**Gap.** No implementation found. Drafts and outbound messages hold a single `recipient_email` matched to one `contact_id`, and the dispatcher in `src/core/features/outreach/service.ts` joins on it; there are no CC or BCC lists, internal or one-off recipients, reply-all pre-fill or per-recipient landing.
+**Gap.** OUT-019 saves and reviews the ordered draft lists. Approval and dispatch only support a single To address. Multi-recipient provider submission, per-recipient activity and BCC disclosure, tracking and opt-out remain required.
 
 #### OUT-020 — Opt-out settings and exact message state
 

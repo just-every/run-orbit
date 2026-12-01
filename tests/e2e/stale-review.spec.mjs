@@ -18,7 +18,7 @@ contract('ACTION-005','an operator sees new evidence and confirms a stale draft 
  await page.goto(`/app/drafts/${fixture.id}`);
  await expect(page.getByTestId('stale-review')).toBeVisible();await expect(page.getByTestId('stale-review')).toContainText('Customer booked a new meeting');
  const confirm=page.getByRole('button',{name:'Confirm reviewed draft'});await expect(confirm).toBeDisabled();
- await page.getByLabel('I reviewed the changed evidence, current recipient, subject and body above.').check();await confirm.click();
+ await page.getByLabel('I reviewed the changed evidence, current recipients, subject and body above.').check();await confirm.click();
  await expect(page.getByTestId('stale-review')).toHaveCount(0);
  const persisted=await page.evaluate(async id=>(await (await fetch(`/api/v1/drafts/${id}`)).json()).draft,fixture.id);
  expect(persisted.isStale).toBe(false);expect(persisted.revision).toBe(2);expect(persisted.subject).toBe('Reviewed subject');expect(persisted.body).toBe('The operator reviewed this exact body.');expect(approvals).toEqual([]);
