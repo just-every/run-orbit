@@ -1,4 +1,12 @@
-const vendors:Record<string,string>={csv:'spreadsheet',hubspot:'HubSpot export',pipedrive:'Pipedrive export'};
+import type { ImportInput, ImportKind } from '../../imports/contracts';
+
+const vendors:Record<string,string>={csv:'spreadsheet',hubspot:'HubSpot export',pipedrive:'Pipedrive export',salesforce:'Salesforce export'};
+const kindNames:Record<ImportKind,string>={contact:'Contacts',company:'Companies',deal:'Deals',note:'Notes',suppression:'Do not contact list',call:'Calls',meeting:'Meetings',task:'Tasks',contact_role:'Opportunity Contact Roles'};
+export function importKindLabel(kind:ImportKind,vendor:ImportInput['vendor']){
+ if(vendor==='salesforce'&&kind==='company')return 'Accounts';
+ if(vendor==='salesforce'&&kind==='deal')return 'Opportunities';
+ return kindNames[kind];
+}
 /** An import's name with its kind, unless the name already says it: "HubSpot 72407 (HubSpot export)", "Spreadsheet". */
 export function importLabel(account:string,vendor:string){const kind=vendors[vendor];if(!kind)return account;return account.trim().toLowerCase()===kind.toLowerCase()||!account.trim()?account.trim()||kind[0]!.toUpperCase()+kind.slice(1):`${account} (${kind})`;}
 /** Decode only the importer-owned custom field's structured format, never customer prose. */
@@ -8,7 +16,7 @@ export function importProvenance(name:string,value:unknown,operators:readonly {i
  let parsed:unknown=value;if(typeof value==='string'){try{parsed=JSON.parse(value);}catch{return null;}}
  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return null;
  const source=parsed as Record<string,unknown>;
- if(!['csv','hubspot','pipedrive'].includes(String(source.vendor))||typeof source.account!=='string'||typeof source.sourceId!=='string')return null;
+ if(!Object.hasOwn(vendors,String(source.vendor))||typeof source.account!=='string'||typeof source.sourceId!=='string')return null;
  if(!['owner','stage','description'].every(key=>Object.hasOwn(source,key)&&(source[key]===null||typeof source[key]==='string')))return null;
  // Read as the person sees their old system. A contact matched by email carries a hashed
  // identity, which means nothing to them; a real ID from the old system is shown.
@@ -21,6 +29,7 @@ export function importProvenance(name:string,value:unknown,operators:readonly {i
   .../^(email:|company-name:)/.test(String(sourceId))?{}:{id_in_old_system:sourceId},
   ...assigned?{assigned_to:assigned}:{},
   ...owner?{owner_in_old_system:owner}:{},...stage?{stage_in_old_system:stage}:{},
+  ...typeof source.currency==='string'?{source_currency:source.currency}:{},
   ...description?{description}:{},...typeof source.file==='string'?{file:source.file}:{},
   ...typeof source.row==='number'?{row:source.row}:{},...additional?{additional}:{}};
 }

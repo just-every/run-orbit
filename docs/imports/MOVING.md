@@ -40,6 +40,19 @@ Map the primary email's Marketing status to permission and custom do-not-contact
 
 Official references: [export data](https://support.pipedrive.com/en/article/exporting-data-from-pipedrive), [system IDs](https://support.pipedrive.com/en/article/updating-pipedrive-data-with-a-spreadsheet), [marketing contacts](https://support.pipedrive.com/en/article/campaigns-marketing-contacts).
 
+## Salesforce
+
+Choose **Salesforce CSV** and upload object exports from the same Salesforce org.
+
+- **Accounts** with `Id`, `Name` and optionally `Website`.
+- **Contacts** with `Id`, `AccountId`, names, email, and any `HasOptedOutOfEmail` or `EmailBouncedDate` values. A missing opt-out does not establish consent.
+- **Opportunities** with `Id`, `AccountId`, `Name`, `StageName`, and optionally `Amount`, `CloseDate`, `CurrencyIsoCode`, `IsClosed` and `IsWon`. Use amounts in the Orbit workspace currency. Rows with a different currency code are held for review.
+- **Opportunity Contact Roles** with `Id`, `OpportunityId`, `ContactId`, and optionally `IsPrimary` and `Role`. Orbit links the contacts and keeps the primary designation. If an Opportunities file includes `ContactId`, that column also supplies a contact link.
+
+Keep the ID columns as text and include the records they link to in the upload. Review the column choices and map each Salesforce stage to an existing Orbit stage. Use the same import name for the same Salesforce org on replay. Imported records show their original Salesforce IDs under **Import source**.
+
+This CSV workflow covers those objects and relationships. Live connections, converted leads, activity history, files and Salesforce automation remain outside this workflow.
+
 ## Suppression, review and undo
 
 The separate suppression CSV needs an Email column; map its header if different. Any malformed suppression address blocks application of the whole import until corrected. Positive do-not-contact, bounce and quarantine values win over permission. New contacts are held as do-not-contact by default. An explicitly mapped permission value `subscribed`, or an explicit per-import contactability choice with your attestation that you may contact these people, makes a new imported contact eligible for later operator review. Review this choice before the dry run. The attestation applies only where no permission value is supplied. Missing permission never grants contactability on its own; explicit pending, unknown and no-consent values remain held. Existing do-not-contact stops, unsubscribes, bounces and quarantine always win.

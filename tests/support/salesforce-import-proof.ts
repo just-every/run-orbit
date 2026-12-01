@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import {createId} from '../../src/core/shared/ids';
+import type {launchFixture} from './launch-fixture';
+import {createDependencies} from './dependencies';
+import {finish,json} from './crm-import-flow';
+import {salesforceExport,salesforceIds as ids} from './salesforce-export';
+
+export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFixture>>) {
+  const wonStage = createId();
+  await createDependencies(f.db).workspace.ensurePipelineStage({id:wonStage,name:'Won',position:1});
+  const source = salesforceExport(f.stage, wonStage);
+  const preview = (input = source) => f.request('imports/dry-run', 'POST', input).then(json);
+  const list = async (kind: string, query: string) =>
+    (await json(await f.request(`records/${kind}?q=${encodeURIComponent(query)}`))).records;
+  const detail = async (kind: string, id: string) => json(await f.request(`records/${kind}/${id}`));
+  const snapshot = async () => Promise.all([
+    list('company', 'Salesforce'), list('contact', 'sf-'), list('opportunity', 'Salesforce'),
+  ]);
+  const before = await snapshot();
+  assert.deepEqual(before, [[], [], []]);
+
+  const invalid = structuredClone(source);
+  invalid.files[1].csv = invalid.files[1].csv.replace(ids.otherAccount, '001900000000999AAA');
+  invalid.files[2].csv = invalid.files[2].csv.replace('200,USD', '200,EUR');
+  invalid.files[3].csv += `\r\n00K900000000103AAA,${ids.deal},003900000000999AAA,false,Reviewer`;
+  const rejected = await preview(invalid);
+  const reasons = rejected.rows.filter((row: any) => row.status === 'rejected').map((row: any) => row.reason);
+  assert.equal(reasons.length, 3);
+  assert.ok(reasons.some((reason: string) => /companies file/.test(reason)));
+  assert.ok(reasons.some((reason: string) => /currency differs/.test(reason)));
+  assert.ok(reasons.some((reason: string) => /contacts file/.test(reason)));
+
+  const review = await preview();
+  assert.equal(review.vendor, 'salesforce');
+  assert.equal(review.counts.input, 9);
+  assert.equal(review.counts.rejected, 0);
+  assert.equal(review.rows.find((row: any) => row.sourceId === ids.deal).destinationStageId, f.stage);
+  assert.equal(review.rows.find((row: any) => row.sourceId === ids.otherDeal).destinationStageId, wonStage);
+  const role = review.rows.find((row: any) => row.sourceId === ids.primaryRole);
+  assert.equal(role.status, 'ready');
+  assert.equal(role.details.contact_id, ids.adviser);
+  const saved = await json(await f.request(`imports/${review.id}`));
+  assert.deepEqual(saved.rows, review.rows);
+  assert.equal(saved.job, null);
+  assert.equal((await f.request(`imports/${review.id}`, 'GET', undefined, {Cookie:''})).status, 401);
+  assert.deepEqual(await snapshot(), before);
+  await finish(f, review);
+
+  const [accounts, contacts, deals] = await snapshot();
+  assert.deepEqual([accounts.length, contacts.length, deals.length], [2, 3, 2]);
+  const account = accounts.find((row: any) => row.name === 'Salesforce Alder');
+  const buyer = contacts.find((row: any) => row.email === 'sf-maya@example.test');
+  const adviser = contacts.find((row: any) => row.email === 'sf-ari@example.test');
+  const deal = deals.find((row: any) => row.title === 'Salesforce Alder renewal');
+  const otherDeal = deals.find((row: any) => row.title === 'Salesforce Birch rollout');
+  for (const [kind, id, sourceId] of [
+    ['company', account.id, ids.account], ['contact', buyer.id, ids.buyer], ['opportunity', deal.id, ids.deal],
+  ]) {
+    const {record} = await detail(kind, id);
+    const provenance = JSON.parse(JSON.parse(record.custom_fields_json).import_source);
+    assert.equal(provenance.sourceId, sourceId);
+    assert.equal(provenance.vendor, 'salesforce');
+  }
+  assert.equal((await detail('company', account.id)).record.primary_domain, 'alder.example.test');
+  assert.equal(buyer.company_id, account.id);
+  assert.equal(adviser.company_id, account.id);
+  assert.equal(buyer.contactability, 'do_not_contact');
+  assert.equal(adviser.contactability, 'do_not_contact');
+  const linked = await detail('opportunity', deal.id);
+  assert.equal(linked.record.company_id, account.id);
+  assert.equal(linked.record.stage_id, f.stage);
+  assert.equal(linked.record.value_cents, 125025);
+  assert.deepEqual(new Map(linked.contacts.map((contact: any) => [contact.id, contact.is_primary])),
+    new Map([[buyer.id, 0], [adviser.id, 1]]));
+  assert.equal((await detail('opportunity', otherDeal.id)).record.stage_id, wonStage);
+  assert.equal((await detail('opportunity', otherDeal.id)).record.lifecycle, 'won');
+
+  const replay = await preview();
+  await finish(f, replay);
+  assert.deepEqual(await snapshot(), [accounts, contacts, deals]);
+  assert.deepEqual((await detail('opportunity', deal.id)).contacts, linked.contacts);
+  await finish(f, replay, 'undo');
+
+  await json(await f.request(`records/opportunity/${deal.id}`, 'PATCH', {
+    changes: {title:'Alder renewal, revised in Orbit'}, base:{title:deal.title},
+  }));
+  const undone = await finish(f, review, 'undo');
+  assert.ok(undone.undo.dispositions.some((item: any) =>
+    item.targetId === deal.id && item.disposition === 'retained' && item.reason === 'edited'));
+  const kept = await detail('opportunity', deal.id);
+  assert.equal(kept.record.title, 'Alder renewal, revised in Orbit');
+  assert.equal(kept.record.company_id, account.id);
+  assert.deepEqual(kept.contacts, linked.contacts);
+  assert.equal((await f.request(`records/opportunity/${otherDeal.id}`)).status, 404);
+  assert.equal((await list('company', 'Salesforce Birch')).length, 0);
+  assert.equal((await list('contact', 'sf-jo@example.test')).length, 0);
+}

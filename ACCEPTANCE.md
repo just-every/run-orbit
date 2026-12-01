@@ -8,10 +8,10 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 42 | 112 | 24 | 178 |
+| Core | 42 | 113 | 23 | 178 |
 | Agent surface | 0 | 18 | 8 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 42 | 130 | 32 | 204 |
+| Full target | 42 | 131 | 31 | 204 |
 
 Judged from the code and tests at commit `6f772da4e344a4ed1402048626f69401756d1718` (1 November 2026). AI-001, CAPTURE-007, FORECAST-001, PUBLIC-003, RECORD-002 and SIGNAL-009 were restored to done, and the DATA-001, INTEGRATE-005, INTEGRATE-010 and OPP-009 rows rechecked, from the code and tests at commit `c5fef74276b106cc2660384644a851ed9100d831` (2 November 2026) by ct judge ct-judge-orbit-restore-20261102-0815 against push Verify 41398288087. CAPTURE-001, DATA-003, INTEGRATE-005, INTEGRATE-010, OPP-009, OUT-004, RECORD-011, SIGNAL-001 and SIGNAL-002 were restored to done, and the DATA-001, OPP-004 and OUT-012 rows rechecked, from the code and tests at commit `9ae202f6a3ac267dd595ae6de2415647e29cc990` (2 November 2026) by ct judge ct-judge-orbit-assert-20261102-1840 against push Verify 41491239750. BRIEF-003 and BRIEF-004 were proved through native HTTP journeys and the emitted browser journey from code and tests at commit `a4ada5e8ee73af1dd57154b1e11b03cc5ed5816e` (4 November 2026); the only subsequent changes are these status records and their generated counts and source lock. ACTION-004 was proved through native draft, sign-out and email-link routes and the emitted draft editor from code and tests at commit `df220b90772d27a546f0d58d739c90b1d550179d` (5 November 2026); subsequent changes for that proof are its status record, generated counts and source lock. Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1276,7 +1276,7 @@ Core · target · **partial** · Cites BASE-DATA-001, BASE-INPUT-001 · Rules D-
 
 #### MIGRATE-003 — Salesforce Sales Cloud migration
 
-Core · target · **missing** · Cites BASE-DATA-001, BASE-INPUT-001 · Rules D-1
+Core · target · **partial** · Cites BASE-DATA-001, BASE-INPUT-001 · Rules D-1
 
 **Requirement.** A guided Salesforce OAuth migration maps Leads and conversions, Accounts, Contacts, Opportunities, record types, stages, users, custom fields/objects, products, Notes, Tasks, Events, EmailMessage history, Files (`ContentDocument`, `ContentVersion` and `ContentDocumentLink`) and legacy Attachments (RECORD-018) and associations into the reviewed Orbit model. It previews mapping choices, owner/role translation (Lead, Account, Contact and Opportunity `OwnerId` mapped separately under RECORD-016 and RECORD-007), field permissions and unsupported metadata, preserves original IDs and source currency, and uses incremental checkpoints, repeat-safe application, reconciliation and safe undo. Orbit does not claim to execute Salesforce Apex or rebuild the buyer's Salesforce apps; Flow, Process Builder and workflow-rule field updates and record creations are listed against AUTO-002 actions as in MIGRATE-001, and other unresolved automation is listed for explicit Orbit workflow mapping.
 
@@ -1284,8 +1284,8 @@ Core · target · **missing** · Cites BASE-DATA-001, BASE-INPUT-001 · Rules D-
 1. Connect a Salesforce sandbox with converted leads, two record types, linked activity/custom-object data and Files on an Opportunity; dry-run, map, apply, interrupt/resume and rerun, reconcile record/association totals and file counts and bytes, and demonstrate conflict-preserving undo.
 2. Repeat with an authorized real export.
 
-**Evidence.** None.
-**Gap.** No implementation found. No implementation of this complete target flow was found.
+**Evidence.** `src/core/features/imports/salesforce/csv.ts`; `tests/support/salesforce-import-proof.ts`; `tests/e2e/imports-salesforce.mjs`
+**Gap.** Reviewed Accounts, Contacts, Opportunities and Opportunity Contact Roles CSVs retain source IDs and link records through mapped stages. Synthetic exports cover write-free customer preview, apply, replay and undo around native edits. OAuth and sandbox qualification, authorized customer export, Leads and conversions, record types, broader owner and role translation, activity, custom objects, products, files and automation mapping remain pending.
 
 ### Connected selling, follow-up and automation
 
