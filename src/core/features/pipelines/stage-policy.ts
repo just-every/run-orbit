@@ -19,10 +19,15 @@ export function assertRequiredFields(policy:StagePolicy,deal:Record<string,unkno
  if(missing.length)throw new RecordError(409,`${policy.stage_name} needs ${listed(missing.map(field=>field.startsWith('custom:')?field.slice(7).replaceAll('_',' '):requiredWords[field]??field.replaceAll('_',' ')))}.`);
 }
 /** Bind the rules and labels reviewed by the request to the transaction that writes. */
-export function stagePolicyFence(db:D1Database,policies:StagePolicy[],deal?:{id:string;stage_id:string;updated_at:string}){
+export function stagePolicyFence(db:D1Database,policies:StagePolicy[],deal?:{id:string;stage_id:string;updated_at:string;owner_id?:string|null}){
  const guard=`pipeline_policy_${crypto.randomUUID()}`;
  const conditions=policies.map(()=>`EXISTS(SELECT 1 FROM pipeline_stages s JOIN pipeline_stage_rules r ON r.stage_id=s.id JOIN pipelines p ON p.id=r.pipeline_id WHERE s.id=? AND s.name=? AND r.pipeline_id=? AND p.name=? AND p.revision=? AND r.probability=? AND r.required_fields_json=? AND r.stale_interval_days IS ?)`);
  const values:unknown[]=policies.flatMap(p=>[p.stage_id,p.stage_name,p.pipeline_id,p.pipeline_name,p.revision,p.probability,p.required_fields_json,p.stale_interval_days]);
- if(deal){conditions.push('EXISTS(SELECT 1 FROM opportunities WHERE id=? AND stage_id=? AND updated_at=?)');values.push(deal.id,deal.stage_id,deal.updated_at);}
+ if(deal){
+  const ownerCheck=deal.owner_id===undefined?'':' AND owner_id IS ?';
+  conditions.push(`EXISTS(SELECT 1 FROM opportunities WHERE id=? AND stage_id=? AND updated_at=?${ownerCheck})`);
+  values.push(deal.id,deal.stage_id,deal.updated_at);
+  if(deal.owner_id!==undefined)values.push(deal.owner_id);
+ }
  return [db.prepare(`INSERT INTO runtime_controls(name,value) SELECT ?,CASE WHEN ${conditions.join(' AND ')} THEN 'valid' ELSE NULL END`).bind(guard,...values),db.prepare('DELETE FROM runtime_controls WHERE name=?').bind(guard)];
 }

@@ -41,7 +41,7 @@ function changedText(before:Record<string,any>,after:Record<string,any>,definiti
 }
 export class RecordsRepository extends RecordSeedRepository {
  constructor(readonly db:D1Database){super(db);}
- async prepareSave(kind:RecordKind,input:unknown,actor:string,id?:string, options:{ordinaryEdit?:boolean;createId?:string;workflowContactIds?:string[];undoOf?:string;expectedRecord?:Record<string,any>}={}){
+ async prepareSave(kind:RecordKind,input:unknown,actor:string,id?:string, options:{ordinaryEdit?:boolean;createId?:string;workflowContactIds?:string[];undoOf?:string;expectedRecord?:Record<string,any>;notifyAssignment?:boolean}={}){
   const before=id?await requireRecord(this.db,kind,id):null;
   const links=kind==='opportunity'&&before?(await this.db.prepare('SELECT contact_id,is_primary FROM opportunity_contacts WHERE opportunity_id=?').bind(id).all<{contact_id:string;is_primary:number}>()).results:[];
   let source=input;
@@ -92,7 +92,7 @@ export class RecordsRepository extends RecordSeedRepository {
   const changes=before?changedText(before,data,typedSave.fields):{};
   const associationsChanged=kind==='opportunity'&&before&&(links.length!==contacts.length||links.some(link=>!contacts.includes(link.contact_id)||Boolean(link.is_primary)!==(link.contact_id===primary)));
   const columns=Object.keys(data),values=columns.map(k=>data[k]??null);
-  const statements:D1PreparedStatement[]=policies.length?stagePolicyFence(this.db,policies,before?{id,stage_id:before.stage_id,updated_at:before.updated_at}:undefined):[];
+  const statements:D1PreparedStatement[]=policies.length?stagePolicyFence(this.db,policies,before?{id,stage_id:before.stage_id,updated_at:before.updated_at,owner_id:before.owner_id}:undefined):[];
   // PATCH merged its changed fields into this exact row. Refuse atomically if
   // another control saved meanwhile; autosave rereads and retries disjoint edits.
   // Compare the values too: two writes can share the same millisecond timestamp.
@@ -126,6 +126,17 @@ export class RecordsRepository extends RecordSeedRepository {
    statements.push(...evaluationStatements(this.db,id,actor,'Opportunity fields or associations changed'),this.db.prepare("UPDATE drafts SET is_stale=1,stale_reason='Opportunity fields or associations changed',updated_at=? WHERE opportunity_id=?").bind(now,id));
    const ownerNames=before&&before.owner_id!==data.owner_id?new Map((await this.db.prepare('SELECT id,display_name FROM operators WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify([before.owner_id,data.owner_id].filter(Boolean))).all<{id:string;display_name:string}>()).results.map(person=>[person.id,person.display_name])):new Map<string,string>();
    for(const field of ['stage_id','owner_id'])if(before&&before[field]!==data[field])statements.push(...timeline(this.db,actor,kind,id,field==='stage_id'?'stage.changed':'owner.changed',field==='stage_id'?{...stageMovement,...(options.undoOf?{undoOf:options.undoOf}:{})}:{previous:before[field],current:data[field],previousOwnerName:ownerNames.get(before[field])??null,currentOwnerName:ownerNames.get(data[field])??null}));
+   if(options.notifyAssignment&&before&&data.owner_id&&data.owner_id!==before.owner_id&&data.owner_id!==actor){
+    const noticeId=createId();
+    statements.push(this.db.prepare(`INSERT INTO notifications(id,operator_id,opportunity_id,event_key,kind,message,created_at)
+     SELECT ?,recipient.id,deal.id,?,'record.assigned',
+      'Deal: '||deal.title||'. Previous owner: '||COALESCE(previous.display_name,'Unassigned')||'. Assigned by '||assigner.display_name||'.',?
+     FROM opportunities deal JOIN operators recipient ON recipient.id=deal.owner_id
+     JOIN operators assigner ON assigner.id=? LEFT JOIN operators previous ON previous.id=?
+     WHERE deal.id=? AND recipient.id=? AND recipient.status='active'
+      AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=recipient.id)`)
+     .bind(noticeId,`deal-assignment:${noticeId}`,now,actor,before.owner_id,id,data.owner_id));
+   }
    if(before&&before.stage_id!==data.stage_id&&!options.undoOf)statements.push(...advanceObligationsStatements(this.db,id,data.stage_id,actor,now));
    if(before&&before.stage_id!==data.stage_id&&!options.undoOf)statements.push(this.db.prepare("UPDATE outbound_messages SET state='cancelled',failure=?,updated_at=? WHERE opportunity_id=? AND state='scheduled'").bind(stageChangedReason,now,id));
   }
@@ -143,7 +154,8 @@ export class RecordsRepository extends RecordSeedRepository {
   return {id,statements,key,keyColumn,kind,changed:true};
  }
  async save(kind:RecordKind,input:unknown,actor:string,id?:string,options:{ordinaryEdit?:boolean;createId?:string;workflowContactIds?:string[];expectedRecord?:Record<string,any>}={}){
-  const prepared=await this.prepareSave(kind,input,actor,id,options);id=prepared.id;const {statements,key,keyColumn}=prepared;
+  // Native saves use person-to-person notices. Other prepared writers own their attribution and replay rules.
+  const prepared=await this.prepareSave(kind,input,actor,id,{...options,notifyAssignment:true});id=prepared.id;const {statements,key,keyColumn}=prepared;
   try{await this.db.batch(statements);}catch(error){if(/identity_guards|CHECK constraint failed: value\s*=\s*1/.test(String(error))){const current=await requireRecord(this.db,kind,id).catch(()=>null);await typedFieldFences(this.db,kind,id,(input as any)?.custom_fields??{},JSON.parse(current?.custom_fields_json??'{}'));throw new RecordError(409,'Custom fields changed concurrently. Review their definitions and values before saving.');}if(/runtime_controls.value/.test(String(error)))throw new RecordError(409,options.expectedRecord?'This record changed while you were editing. Reload before saving.':'The opportunity or pipeline rules changed. Reload before saving.');if(String(error).includes('UNIQUE')||String(error).includes('RECORD_IDENTITY_CONFLICT')){const duplicate=key&&keyColumn?await this.db.prepare(`SELECT id FROM ${tables[kind]} WHERE ${keyColumn}=? AND id<>? UNION SELECT survivor_id AS id FROM record_aliases WHERE record_type=? AND identity_key=? AND survivor_id<>?`).bind(key,id,kind,key,id).first<{id:string}>():null;throw new RecordError(409,'Identity or association changed concurrently; reload records.',duplicate?.id);}throw error;}
   return {id,changed:prepared.changed};
  }

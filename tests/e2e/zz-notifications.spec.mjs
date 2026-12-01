@@ -1,11 +1,11 @@
 import {test,expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {authenticateOperator} from './operator-session.mjs';
-test('NOTIFY-002 direct actions stay silent while another person updates the badge within five seconds and opening persists one read',async({page,context,browser})=>{
+test('NOTIFY-002 direct actions stay silent while another person updates the badge within five seconds and opening persists one read; RECORD-021 a reassigned rep opens the assigned deal once',async({page,context,browser})=>{
  test.setTimeout(90_000);
  const person=await authenticateOperator(context),colleague=await browser.newContext();
  try{
-  await authenticateOperator(colleague,{colleague:true});
+  const assigner=await authenticateOperator(colleague,{colleague:true});
   const origin=`http://127.0.0.1:${process.env.ORBIT_BROWSER_PORT ?? 8722}`,headers={Origin:origin};
   await page.goto('/app/notifications',{waitUntil:'networkidle'});
   const before=await(await page.request.get('/api/v1/notifications')).json(),inventory=await(await page.request.get('/api/v1/workbench')).json(),name=`Notification journey ${Date.now()}`;
@@ -32,5 +32,39 @@ test('NOTIFY-002 direct actions stay silent while another person updates the bad
   await expect.poll(async()=>(await readNotification()).readAt).toBeTruthy();
   const notification=await readNotification();expect((await(await page.request.get('/api/v1/notifications')).json()).unread).toBe(before.unread);
   await page.request.post(`/api/v1/notifications/${notification.id}/read`,{headers});expect((await(await page.request.get('/api/v1/notifications')).json()).unread).toBe(before.unread);
+
+  const assignedTitle=`Assigned deal ${Date.now()}`;
+  const createDeal=await colleague.request.post(origin+'/api/v1/records/opportunity',{headers,data:{title:assignedTitle,stage_id:inventory.stages[0].id,owner_id:null,value_cents:0}});
+  expect(createDeal.status()).toBe(201);
+  const assigned=await createDeal.json(),href=`/app/opportunities/${assigned.id}`,api=origin+`/api/v1/records/opportunity/${assigned.id}`;
+  const editor=await colleague.newPage();
+  await editor.goto(origin+href);
+  const owner=editor.getByRole('combobox',{name:'Owner',exact:true});
+  await owner.selectOption(person.operatorId);
+  await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBe(person.operatorId);
+
+  const assignmentNotices=async request=>(await(await request.get(origin+'/api/v1/notifications')).json()).notifications.filter(row=>row.kind==='record.assigned'&&row.opportunityId===assigned.id);
+  const assignment=(await assignmentNotices(page.request))[0];
+  expect(assignment).toMatchObject({href,readAt:null,message:`Deal: ${assignedTitle}. Previous owner: Unassigned. Assigned by Notification colleague.`});
+  await page.goto('/app/notifications');
+  await page.getByRole('combobox',{name:'Notification type'}).selectOption('assignment');
+  const assignedLink=page.getByRole('link',{name:assignedTitle,exact:true});
+  await expect(assignedLink.locator('../..')).toContainText(assignment.message);
+  await assignedLink.click();
+  await expect(page).toHaveURL(origin+href);
+  await expect(page.getByRole('heading',{name:assignedTitle,exact:true,level:1})).toBeVisible();
+  await expect.poll(async()=>(await assignmentNotices(page.request))[0].readAt).toBeTruthy();
+
+  const replay={changes:{owner_id:person.operatorId},base:{owner_id:null}};
+  const repeated=await colleague.request.patch(api,{headers,data:replay});
+  expect(repeated.status()).toBe(200);
+  expect((await repeated.json()).changed).toBe(false);
+  await owner.selectOption(assigner.operatorId);
+  await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBe(assigner.operatorId);
+  expect((await colleague.request.patch(api,{headers,data:replay})).status()).toBe(409);
+  await owner.selectOption('');
+  await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBeNull();
+  expect((await assignmentNotices(page.request)).map(row=>row.id)).toEqual([assignment.id]);
+  expect(await assignmentNotices(colleague.request)).toEqual([]);
  }finally{await colleague.close();}
 });

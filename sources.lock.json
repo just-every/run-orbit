@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "7014bd9460283d92873e9bb363849caab8d169c9ee13c82422192cf3a3cc0466",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "963fa377141401a074e2145483de4afaa14a8d5cc8674b7a9c954c80a19a1787",
       "executable": false
     },
     "DEMO.md": {
@@ -6623,7 +6623,7 @@
       "executable": false
     },
     "src/core/features/notifications/routes.ts": {
-      "sha256": "5bdbad8d121982a3b5d8455bb4f7f8e9af1d9ecc6da2f8df1e735abeb95fa4a6",
+      "sha256": "66297a7d555900a92e2ca9f52bc1bd16cca73e7a6e14657130df45db7d8d677a",
       "executable": false
     },
     "src/core/features/obligations/archive.ts": {
@@ -7791,7 +7791,7 @@
       "executable": false
     },
     "src/core/features/pipelines/stage-policy.ts": {
-      "sha256": "cd1db6997e6fd1ac94fbff94b14e186d8e371a91d4461bad2f90f8340e8ac998",
+      "sha256": "0c4bac8147b873e776d15719ea693046f0debc3ba95b8ba0fd98d229c16c2614",
       "executable": false
     },
     "src/core/features/public/demo-story.ts": {
@@ -8263,7 +8263,7 @@
       "executable": false
     },
     "src/core/features/records/repository.ts": {
-      "sha256": "ab7f67f2788dde1a8fdd722567b1274c4355b987f88b428894518999ce59cc82",
+      "sha256": "059611013487e4270eaaebc619a4ea8f5c5f8822756e43d35b70b12850287662",
       "executable": false
     },
     "src/core/features/records/routes.ts": {
@@ -10635,7 +10635,7 @@
       "executable": false
     },
     "tests/core/records-search.test.ts": {
-      "sha256": "94e2dc1d126a2c902ec95170d222cc9ca48b1670044733611d2ff36f91194ea1",
+      "sha256": "370142931466d3722daef63559f1e3c58a809baad36f95a9c12eeb7c5ab86ccc",
       "executable": false
     },
     "tests/core/request-scheduling.test.ts": {
@@ -10843,7 +10843,7 @@
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {
-      "sha256": "36aec5d4e164fb5d6e1cf6821f43ad610d7abcc0a1df38ebc3cd49b9c2f208be",
+      "sha256": "69cf513dbf49e56563286426d5f63852ba9e0384121545f474e55507ffa164c9",
       "executable": false
     },
     "tests/evidence/contract/AGENT-002/deal-risks-open-1440.png": {
