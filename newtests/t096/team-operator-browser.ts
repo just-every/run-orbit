@@ -39,7 +39,9 @@ export async function equalOperatorBrowser(){
     assert.equal((await other.request.get('/api/v1/settings/sign-in-policy')).status(),403);
     for(const [operator,screen] of [['Alex',page],['Jordan',other]] as const){
      for(const record of records){
-      await screen.goto(`/app/${plural[record.kind]}`);
+      // This comparison includes unassigned records, outside the default My records view.
+      const ownerFilter=record.kind==='opportunity'?'':'?owner=all';
+      await screen.goto(`/app/${plural[record.kind]}${ownerFilter}`);
       await screen.locator(`a[href="/app/${plural[record.kind]}/${record.id}"]`).first().click();
       await expect(screen.getByLabel(titleLabel[record.kind],{exact:true})).toHaveValue(record.name);
       if(record.kind==='company')await expect(screen.getByLabel('Website',{exact:true})).toHaveValue(record.secret);

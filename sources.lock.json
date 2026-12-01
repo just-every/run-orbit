@@ -3847,7 +3847,7 @@
       "executable": false
     },
     "newtests/t096/team-operator-browser.ts": {
-      "sha256": "63955118170524d5c38daa006361a7ab9305314d5596dbf5b7df890475f4f1e4",
+      "sha256": "541337c829ec43e91751c1ddf9f42e7e1fdb20796ead9525c5edff4110f78887",
       "executable": false
     },
     "newtests/t096/team-operator-doors.ts": {
