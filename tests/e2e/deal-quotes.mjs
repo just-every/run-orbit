@@ -124,16 +124,21 @@ export async function dealQuoteJourney(page, { opportunity, company, recipient, 
   expect(version3.approvedAt).toBeNull();
   expect((await page.request.get(pdf(version3.id))).status()).toBe(409);
 
-  const patchCompany = async (from, to) => {
-    const saved = await page.request.patch(`/api/v1/records/opportunity/${opportunity.id}`, {
-      headers: { Origin: origin }, data: { changes: { company_id: to }, base: { company_id: from } },
-    });
+  const assignCompany = async companyId => {
+    const path = `/api/v1/relationships/opportunity/${opportunity.id}`;
+    const response = await page.request.get(path);
+    expect(response.status(), await response.text()).toBe(200);
+    const { revision, stakeholders, products, nextStep, mutualCommitments } = await response.json();
+    const data = { revision, companyId, products, nextStep, mutualCommitments,
+      primaryContactId: stakeholders.find(person => person.isPrimary)?.contactId ?? null,
+      stakeholders: stakeholders.map(({ contactId, roles, verified }) => ({ contactId, roles, verified })) };
+    const saved = await page.request.put(path, { headers: { Origin: origin }, data });
     expect(saved.status(), await saved.text()).toBe(200);
   };
-  await patchCompany(company.id, otherOpportunity.company_id);
+  await assignCompany(otherOpportunity.company_id);
   expect(await preview()).toMatchObject({ products: [], current: null, history: [] });
   expect((await page.request.get(pdf(version1.id))).status()).toBe(404);
-  await patchCompany(otherOpportunity.company_id, company.id);
+  await assignCompany(company.id);
 
   const buyer = await create('contact', { name: recipient.name, email: `merged-${recipient.email}`, company_id: company.id });
   await merge('contact', buyer.id, recipient.id, { email: 'survivor' });

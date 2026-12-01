@@ -10819,7 +10819,7 @@
       "executable": false
     },
     "tests/e2e/deal-quotes.mjs": {
-      "sha256": "a202871aa5aebd1a1e908554f48d294465fcf04351994a719d4bebec12161e7a",
+      "sha256": "31058d54246587b8e0b77b66dd1b885646eca85d1b65a52e58aa022ca630635a",
       "executable": false
     },
     "tests/e2e/imports-clinic.mjs": {
