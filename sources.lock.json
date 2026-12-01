@@ -2331,7 +2331,7 @@
       "executable": false
     },
     "newtests/t096/archive-lineage-proof.ts": {
-      "sha256": "2d482ff5de462839627ec6f5ba9417a9e3cfe3c2f84826fde0e94fd4a2e0baed",
+      "sha256": "86a0514aebdcca3a44f070a3af2db60fe55eb7b0d0c449308cc0cdf731838aca",
       "executable": false
     },
     "newtests/t096/archive-native.test.ts": {
@@ -9147,7 +9147,7 @@
       "executable": false
     },
     "src/core/shared/archive-lineage.ts": {
-      "sha256": "345f836335a44f2f43e40a49a8ccb250a0249bf17ce5a287a7988d593163d63d",
+      "sha256": "a256f0a3b2c559265c14f52b3c7bee8d7ce3d1cd41c3577ad66d09617ad98b5c",
       "executable": false
     },
     "src/core/shared/archive-lines.ts": {
