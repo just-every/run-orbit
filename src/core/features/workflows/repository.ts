@@ -1,6 +1,7 @@
 import {guard,version} from '../identity/store';
 import {audit,tables,type RecordKind} from '../records/shared';
 import {WorkflowError,type Version,type Run,type Event,type Definition} from './contracts';
+import {capturedMeetingLink} from './events';
 export async function owner(db:D1Database,actor:string){const row=await db.prepare(`SELECT ${version('o')} AS version FROM operators o WHERE id=? AND setup_owner=1 AND status='active'`).bind(actor).first<{version:number}>();if(!row)throw new WorkflowError(403,'Only the installation owner manages workflows until sales roles are available.');return row;}
 export const authorityFence=(db:D1Database,actor:string,authority:number)=>guard(db,{sql:`EXISTS(SELECT 1 FROM operators o WHERE id=? AND setup_owner=1 AND status='active' AND ${version('o')}=?) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name='archive_import')`,args:[actor,authority]});
 export const versionFence=(db:D1Database,id:string,expected:number)=>guard(db,{sql:'(SELECT max(version) FROM workflow_versions WHERE workflow_id=?)=?',args:[id,expected]});
@@ -17,6 +18,7 @@ export async function sourceAvailable(db:D1Database,event:Event,actor:string,def
  const entry=await db.prepare("SELECT kind FROM timeline_entries t WHERE t.id=? AND NOT EXISTS(SELECT 1 FROM entry_privacy p WHERE p.source='entry' AND p.entry_id=t.id AND p.author_id<>?)").bind(event.id.split(':')[0],actor).first<{kind:string}>();
  if(!entry)return false;
  const kind=definition?.trigger.activityKind;
+ if(entry.kind==='signal.recorded')return event.record_type==='opportunity'&&(!kind||kind==='meeting')&&Boolean(await db.prepare(`SELECT 1 FROM timeline_entries t WHERE t.id=? AND ${capturedMeetingLink}`).bind(event.id.split(':')[0],event.record_id).first());
  return !kind||entry.kind===`manual.${kind}`||entry.kind===(kind==='note'?'note.created':`${kind}.logged`);
 }
 export function rateFence(db:D1Database,id:string,at:string,limit:number){return guard(db,{sql:'(SELECT count(*) FROM workflow_record_writes WHERE workflow_id=? AND occurred_at>=?)<?',args:[id,new Date(Date.parse(at)-3600000).toISOString(),limit]});}

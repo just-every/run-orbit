@@ -1,4 +1,5 @@
 import {workflowJourney} from '../support/workflow-journey';
+import {workflowCapturedMeetingJourney} from '../support/workflow-captured-meeting-journey';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { captureFixture, fixtureMailbox, eml } from '../support/capture-fixture';
@@ -103,4 +104,5 @@ test('CAPTURE-004 CAPTURE-005 captured evidence only proposes changes; a person 
     assert.ok(await f.db.prepare("SELECT 1 FROM audit_entries WHERE action='capture.declined' AND entity_id=?").bind(cara.id).first());
     await workflowJourney(f);
   } finally { await f.dispose(); }
+  await workflowCapturedMeetingJourney();
 });
