@@ -2403,7 +2403,7 @@
       "executable": false
     },
     "newtests/t096/browser-journeys.test.ts": {
-      "sha256": "87843ec51c8628f18e1549fa0742823e9318d1a0b5c14017bbeb500b10f3ef43",
+      "sha256": "2b9a5cb288c557b79cb11b5b5e8949b3848ede98ee43db90b4b2c762bc7c1f20",
       "executable": false
     },
     "newtests/t096/browser-observations.ts": {
