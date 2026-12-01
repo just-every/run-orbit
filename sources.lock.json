@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "bf493592f2bc9ab63b9b0694e73556c7c3cea1ab4d16bd48b223b469c688b5be",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "ff721ec736eb720fe2fc19e4b61be80d451c402c4003feecb00c5ae2af18b1fe",
       "executable": false
     },
     "DEMO.md": {
@@ -2499,7 +2499,7 @@
       "executable": false
     },
     "newtests/t096/forms-native.test.ts": {
-      "sha256": "a05d73910ea33b5afe5ff37c8ae9b9e0f204416ea66ea505d1ec62fd53fca432",
+      "sha256": "5a4bebd3da4dde4b4a6674752cc300704f43ba694c357386ebcec09987046e63",
       "executable": false
     },
     "newtests/t096/forms-origin-race.ts": {
@@ -6203,7 +6203,7 @@
       "executable": false
     },
     "src/core/features/forms/console.tsx": {
-      "sha256": "be14207e83c2e04503a8efa1ee93e5544628fb1e51dc0354261478851c72c50d",
+      "sha256": "d243ab758b8d56d020568ab2cd5187cd1cd23d28f3735555890dc78272082cb9",
       "executable": false
     },
     "src/core/features/forms/contact-basis.ts": {
@@ -6211,7 +6211,7 @@
       "executable": false
     },
     "src/core/features/forms/definition.ts": {
-      "sha256": "be30d47603af9877d41c7eca9c6696a27ab8ceb2b390b32479116e6e86490887",
+      "sha256": "7697addb54558d373bfd41d44a045ccb6c4ed166fe4154a623a97c8db7c3b478",
       "executable": false
     },
     "src/core/features/forms/embed-code.ts": {
@@ -6239,11 +6239,11 @@
       "executable": false
     },
     "src/core/features/forms/native-capture.ts": {
-      "sha256": "e1ac86d52f09c24a3a6a61ea66a7eb55dadb36a5baf35ea81c4e98861a7244ca",
+      "sha256": "f0e900dc8faf3906d675578239e89e0b0e2e2479536c1c075314dfd0553011b8",
       "executable": false
     },
     "src/core/features/forms/opportunity-intake.ts": {
-      "sha256": "a057a35241dab7b0cc0886c44f5c3385bb84bc2903e8344edb2c65964e4e860e",
+      "sha256": "43a8a3b8887debb7b0e5d3bc4a7cd2dd26d8a43ed99a5a43db25a003357d12dd",
       "executable": false
     },
     "src/core/features/forms/public-routes.ts": {
@@ -6267,7 +6267,7 @@
       "executable": false
     },
     "src/core/features/forms/service.ts": {
-      "sha256": "2b8af00d9361cf8db8ad50fdbfbc78dfdccfcbb5bd6ab1a0bcf8afe657303ba9",
+      "sha256": "b32e1aa45081b01951df9c1d7887edf338c7e441b51f954a70791af166a53939",
       "executable": false
     },
     "src/core/features/forms/spam-panel.tsx": {
