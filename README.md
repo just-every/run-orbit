@@ -237,10 +237,10 @@ follow-up cadence. Apply the example in a checkout dedicated to trying it.
   walkthrough.
 - **Add a record field.** As owner, go to Settings › Pipeline › Fields, pick a
   record type, define the field, preview affected records and apply. Active
-  definitions appear at creation for companies and contacts and on record
-  details. The deal workbench currently accepts custom values on the saved
-  deal's detail page, and the native Records API accepts them at deal
-  creation. Use **View options › Visible columns** to show the field on a list
+  definitions appear on the company, contact and deal creation forms and on
+  record details. If a company or contact needs required custom values, create
+  it in Records first, then select it when creating the deal. Use
+  **View options › Visible columns** to show the field on a list
   and save your view. Full operators can search for words in field values in
   that record list. The Records archive carries field definitions, history
   and the records' values. Typed fields use the existing schema.

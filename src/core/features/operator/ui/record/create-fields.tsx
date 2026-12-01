@@ -3,14 +3,15 @@ import {recordsRequest,type RecordKind} from '../records-api';
 import type {FieldDefinition} from './custom-values';
 
 type Operator={id:string;display_name:string;status:string;collaborator:number};
+export type CreateFieldSettings={operators:Operator[];workspace:{timezone:string}};
 type FieldInputs={fields:FieldDefinition[];operators:Operator[];timezone?:string};
 
-export async function loadCreateFields(kind:RecordKind):Promise<FieldInputs>{
+export async function loadCreateFields(kind:RecordKind,settings?:Promise<CreateFieldSettings>):Promise<FieldInputs>{
  const {fields}=await recordsRequest<{fields:FieldDefinition[]}>(`settings/custom-fields?kind=${kind}`);
  const active=fields.filter(field=>!field.archived);
  if(!active.some(field=>field.value_type==='user'||field.value_type==='datetime'))return {fields:active,operators:[]};
- const settings=await recordsRequest<{operators:Operator[];workspace:{timezone:string}}>('settings');
- return {fields:active,operators:settings.operators.filter(person=>person.status==='active'&&!person.collaborator),timezone:settings.workspace.timezone};
+ const {operators,workspace}=await (settings??recordsRequest<CreateFieldSettings>('settings'));
+ return {fields:active,operators:operators.filter(person=>person.status==='active'&&!person.collaborator),timezone:workspace.timezone};
 }
 
 function fieldInput(field:FieldDefinition,operators:Operator[]){

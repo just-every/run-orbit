@@ -20,7 +20,7 @@ export function RecordCreatePage({kind}:{kind:'contact'|'company'}){
  const load=useCallback(()=>loadCreateFields(kind),[kind]);
  const fields=useOperatorResource(kind,load);
  async function create(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(!fields.data||fields.error)return;
+  event.preventDefault();if(!fields.data||fields.error||busy)return;
   setBusy(true);setError('');setExisting(null);
   const input=kind==='contact'?{name:values.name.trim()||null,email:values.email.trim()||null,company_id:company?.id??null}:{name:values.name.trim(),primary_domain:values.primary_domain.trim()||null};
   try{

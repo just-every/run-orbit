@@ -54,7 +54,55 @@ export async function typedFieldsJourney(page,contact){const evidence=resolve('.
  const currentHeaders={Origin:new URL(page.url()).origin},addedResponse=await page.request.post('/api/v1/records/contact',{headers:currentHeaders,data:{name:'Synthetic Calendar Contact added after opening'}});expect(addedResponse.status()).toBe(201);const added=await addedResponse.json();await savedViews.getByRole('button',{name:'Reopen saved view',exact:true}).click();await expect(page.locator('.records-list>li')).toHaveCount(2);const removed=await page.request.delete(`/api/v1/records/contact/${added.id}`,{headers:currentHeaders,data:{confirmed:true}});expect(removed.status()).toBe(200);await savedViews.getByRole('button',{name:'Reopen saved view',exact:true}).click();await expect(page.locator('.records-list>li')).toHaveCount(1);
  for(const width of [1440,390]){await page.setViewportSize({width,height:900});await proof('saved-filtered-view',width,page.getByRole('main'),'main');}
  await page.setViewportSize({width:1440,height:900});await page.goto('/app/settings/pipeline');
- await fields.getByRole('button',{name:'Restore Synthetic renamed field',exact:true}).click();await preview.getByRole('button',{name:'Apply reviewed definition',exact:true}).click();await expect(fields.getByRole('button',{name:'Change Synthetic renamed field',exact:true})).toBeVisible();expect((await definitions()).find(f=>f.label==='Synthetic renamed field')).toMatchObject({archived:0});await savedDealValueJourney(page);expect(errors).toEqual([]);
+ await fields.getByRole('button',{name:'Restore Synthetic renamed field',exact:true}).click();await preview.getByRole('button',{name:'Apply reviewed definition',exact:true}).click();await expect(fields.getByRole('button',{name:'Change Synthetic renamed field',exact:true})).toBeVisible();expect((await definitions()).find(f=>f.label==='Synthetic renamed field')).toMatchObject({archived:0});await savedDealValueJourney(page);
+ await createWithTypedFields(page,contact);
+ expect(errors).toEqual([]);
  async function definitions(){return (await (await page.request.get('/api/v1/settings/custom-fields?kind=contact')).json()).fields;}
  async function proof(name,width,region,selector){expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);const axe=await new AxeBuilder({page}).include(selector).analyze();expect(axe.violations.filter(v=>['serious','critical'].includes(v.impact))).toEqual([]);await region.screenshot({path:`${evidence}/${name}-${width}.png`});}
+}
+
+async function createWithTypedFields(page,contact){
+ await page.goto('/app/settings/pipeline');
+ const fields=page.getByRole('region',{name:'Fields',exact:true});
+ const recordType=fields.getByRole('combobox',{name:'Field record type'});
+ await recordType.selectOption('company');
+ await expect(fields.getByRole('button',{name:'Change Synthetic renamed field'})).toHaveCount(0);
+ await fields.getByLabel('Field name',{exact:true}).fill('Deployment environment');
+ await fields.getByLabel('Field type',{exact:true}).selectOption('picklist');
+ await fields.getByLabel('Picklist options').fill('Ambient warehouse\nCold storage');
+ await fields.getByRole('button',{name:'Preview affected records'}).click();
+ await fields.getByRole('button',{name:'Apply reviewed definition'}).click();
+ await expect(fields.getByRole('button',{name:'Change Deployment environment'})).toBeVisible();
+
+ await page.goto('/app/companies/new');
+ await page.getByLabel('Name',{exact:true}).fill('Synthetic warehouse operator');
+ await page.getByLabel('Deployment environment',{exact:true}).selectOption('Cold storage');
+ await page.getByRole('button',{name:'Create company',exact:true}).click();
+ await expect(page).toHaveURL(/\/app\/companies\/[0-9A-HJKMNP-TV-Z]{26}$/);
+ await expect(page.getByLabel('Deployment environment',{exact:true})).toHaveValue('Cold storage');
+ await page.goto('/app/companies?q=Cold%20storage');
+ await expect(page.locator('.records-list>li')).toHaveCount(1);
+ await expect(page.getByRole('heading',{name:'Synthetic warehouse operator'})).toBeVisible();
+
+ await page.goto('/app/contacts/new');
+ await page.getByLabel('Name',{exact:true}).fill('Synthetic site engineer');
+ await page.getByLabel('Synthetic renamed field',{exact:true}).fill('Site safety lead');
+ await page.getByRole('button',{name:'Create contact',exact:true}).click();
+ await expect(page).toHaveURL(/\/app\/contacts\/[0-9A-HJKMNP-TV-Z]{26}$/);
+ await expect(page.getByLabel('Synthetic renamed field',{exact:true})).toHaveValue('Site safety lead');
+
+ const headers={Origin:new URL(page.url()).origin};
+ const settings='/api/v1/settings/custom-fields';
+ const input={kind:'opportunity',fieldKey:'safety_review',label:'Safety review complete',valueType:'boolean',options:[],required:true,unique:false,archived:false};
+ const preview=await page.request.post(settings+'/preview',{headers,data:input});
+ expect(preview.status()).toBe(200);
+ const {reviewHash}=await preview.json();
+ const applied=await page.request.post(settings+'/confirm',{headers,data:{input,reviewHash,confirmed:true}});
+ expect(applied.status()).toBe(200);
+ await page.goto(`/app/opportunities/new?contact=${contact}`);
+ await page.getByLabel('Opportunity title',{exact:true}).fill('Synthetic warehouse pilot');
+ await page.getByLabel('Safety review complete',{exact:true}).selectOption('false');
+ await page.getByRole('button',{name:'Save opportunity',exact:true}).click();
+ await expect(page).toHaveURL(/\/app\/opportunities\/[0-9A-HJKMNP-TV-Z]{26}$/);
+ await expect(page.getByLabel('Safety review complete',{exact:true})).toHaveValue('false');
 }

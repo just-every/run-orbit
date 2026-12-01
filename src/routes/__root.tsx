@@ -5,10 +5,11 @@ import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-r
 import styles from "../core/app/styles.css?url";
 import { NotFoundPage } from "../core/features/public/ui/not-found-page";
 import { publicProductConfig } from "../core/app/mounts/public-config";
+import { ink } from "../base/theme-frame";
 
 const { name, accentColor } = publicProductConfig;
 const installationTheme = accentColor
-  ? `:root{--orbit-installation-accent:${accentColor};--orbit-installation-accent-deep:color-mix(in srgb,${accentColor} 83%,black);--orbit-installation-accent-soft:color-mix(in srgb,${accentColor} 17%,white)}`
+  ? `.ob-app{--orbit-installation-accent:${accentColor};--orbit-installation-accent-text:${ink(accentColor)};--orbit-installation-accent-deep:color-mix(in srgb,${accentColor} 45%,black);--orbit-installation-accent-soft:color-mix(in srgb,${accentColor} 17%,white)}`
   : null;
 
 export const Route = createRootRoute({
