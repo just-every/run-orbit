@@ -9,7 +9,7 @@ const tables={contact:'contacts',company:'companies',opportunity:'opportunities'
 interface ReplyDraft {
  captureItemId:string;
  companyId:string|null;
- record:{kind:MailRecordKind;id:string};
+ opportunityId:string|null;
  recipient:string;
  fence:D1PreparedStatement;
 }
@@ -48,7 +48,7 @@ export class RecordMailRepository {
    .bind(kind,recordId,entryId,source.id,source.headers,source.subject,sender,from.id,from.companyId,sender,to.id,to.companyId,recipient,sender,recipient);
   return this.create(fromCompany?'company':kind,fromCompany||recordId,
    {contactId:to.id,opportunityId:null,subject:capturedReplySubject(source.subject),body:''},actor,undefined,
-   {captureItemId:source.id,companyId:from.companyId,record:{kind,id:recordId},recipient,fence});
+   {captureItemId:source.id,companyId:from.companyId,opportunityId:kind==='opportunity'?recordId:null,recipient,fence});
  }
  async create(kind:MailRecordKind,originId:string,input:{contactId:string;opportunityId?:string|null;subject:string;body:string;obligationId?:string},actor:string,generation?:{callId:string;evidenceIds:string[];explanation:string},reply?:ReplyDraft){
   await reconcileLegacyOwnership(this.db);
@@ -71,7 +71,7 @@ export class RecordMailRepository {
    mailDb.prepare('INSERT INTO drafts(id,opportunity_id,recommendation_id,author_id,recipient_contact_id,recipient_email,subject,body,revision,is_stale,created_at,updated_at) VALUES(?,?,(SELECT id FROM recommendations WHERE opportunity_id=? AND is_current=1),?,?,?,?,?,1,0,?,?)').bind(id,linked,linked,actor,contact.id,contact.email.trim().toLowerCase(),input.subject,input.body,at,at),
    mailDb.prepare('INSERT INTO record_mail_context VALUES(?,?,?,?)').bind(id,kind,originId,history),
    ...recordMailTimeline(mailDb,id,actor,'draft.created',{draftId:id,manual:!generation,...generation,dealLink:linked??'Unlinked',...(reply?{
-    replyCaptureItemId:reply.captureItemId,replyCompanyId:reply.companyId,replyRecord:reply.record
+    replyCaptureItemId:reply.captureItemId,replyCompanyId:reply.companyId,...(reply.opportunityId?{replyOpportunityId:reply.opportunityId}:{})
    }:{})},at,undefined,reply?id:undefined)
   ]);
   return {id};

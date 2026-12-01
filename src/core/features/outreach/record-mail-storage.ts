@@ -39,10 +39,9 @@ export function recordMailRecipientScope(db:D1Database,draft='d',contact='c'){
     AND sender.contactability='contactable' AND sender.company_id IS ${contact}.company_id
     AND (sender.id=${contact}.id OR sender.company_id IS NOT NULL)
     AND (json_type(t.payload_json,'$.replyCompanyId') IS NULL OR sender.company_id IS json_extract(t.payload_json,'$.replyCompanyId'))
-    AND (json_type(t.payload_json,'$.replyRecord') IS NULL OR EXISTS(
-     SELECT 1 FROM timeline_entry_records r WHERE r.timeline_entry_id=s.id
-      AND r.record_type=json_extract(t.payload_json,'$.replyRecord.kind')
-      AND r.record_id=json_extract(t.payload_json,'$.replyRecord.id')))
+    AND (json_extract(t.payload_json,'$.replyOpportunityId') IS NULL OR EXISTS(
+     SELECT 1 FROM timeline_entry_records r WHERE r.timeline_entry_id=s.id AND r.record_type='opportunity'
+      AND r.record_id=json_extract(t.payload_json,'$.replyOpportunityId')))
     AND NOT EXISTS(SELECT 1 FROM operators a WHERE lower(trim(a.email)) IN (sender.email_key,${contact}.email_key))
   ))`:'';
 }
