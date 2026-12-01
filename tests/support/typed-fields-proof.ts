@@ -40,7 +40,8 @@ export async function typedFieldsProof(){const f=await isolatedDatabase();try{co
   await configure({...definition,fieldKey:'synthetic_number',label:'Recorded amount',valueType:'number',required:false,unique:false});
   await t.json(`/api/v1/records/${kind}/${first.id}`,{method:'PUT',body:{...content(1),custom_fields:{...values,synthetic_number:43}}},200);
  }
- const buyer=(await t.json<{records:{id:string}[]}>('/api/v1/records/contact?q=Changed%20reviewed%20record',{},200)).records[0];
+ const buyer=(await t.json<{records:{id:string}[]}>('/api/v1/records/contact?q=Synthetic%20typed%20contact%201',{},200)).records[0];
+ assert.ok(buyer,'the existing contact remains available to the workbench');
  const workbench='/api/v1/workbench/opportunities';
  const deal={title:'Workbench typed deal',stageId:stage,valueCents:0,contactIds:[buyer.id]};
  const missing=await t.call(workbench,{body:deal});

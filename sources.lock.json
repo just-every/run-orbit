@@ -1903,7 +1903,7 @@
       "executable": false
     },
     "examples/atlas-robotics/README.md": {
-      "sha256": "7f5e16de2d029fa0a0c181d20e595f18e25c1ab11bbf0ffc8c4f3858bca7e072",
+      "sha256": "c845a576983250b2cc3d44465c21dc6add20bfa1af768fe5be7cd0900b80c7cc",
       "executable": false
     },
     "fold-generation.json": {
@@ -2411,7 +2411,7 @@
       "executable": false
     },
     "newtests/t096/collaborator-lifecycle.test.ts": {
-      "sha256": "c858302692c516599b74abc64d774b38dc399bbcdb2ffa966bb7d3f9f4d88ab4",
+      "sha256": "1e56e13fdfe0e2efa1b895416b8fd084476d5b084a59ceed67b8ab725077dd1f",
       "executable": false
     },
     "newtests/t096/collaborator-links.test.ts": {
@@ -11971,7 +11971,7 @@
       "executable": false
     },
     "tests/support/typed-fields-proof.ts": {
-      "sha256": "a3abd47cf10e838d7f43566095e5ff93afcb5860c2d01d065a0cd6fd8b413673",
+      "sha256": "1485433b3a0a96e4c64ee53523416a3aa43652843c12ba2290bcc7070258c350",
       "executable": false
     },
     "tests/support/upload-close-fixture.ts": {

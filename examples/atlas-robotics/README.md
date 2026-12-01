@@ -18,7 +18,7 @@ rer dev --detach
 
 Open the private `RER_OPEN` link. On the first-run form enter **Mara Vogel**,
 **Atlas Robotics**, **Europe/Berlin** and **EUR**. Keep the offered pipeline
-stages and finish setup.
+stages and finish setup. The local app labels its brand **Atlas Robotics Dev**.
 
 ## Brand the customer enquiry page
 
@@ -64,7 +64,7 @@ In Settings › Workspace › Deal timing (`/app/settings/workspace`), change
 and wait for **Saved**. This gives warehouse procurement and safety teams two
 working weeks before Orbit raises an awaiting-response follow-up.
 
-## Export the Records archive
+## Export and restore the Records archive
 
 ```sh
 rer dev --stop
@@ -75,3 +75,11 @@ rer export --output exports/atlas-robotics.rer
 The archive contains the definition under `record_custom_fields`,
 `"deployment_environment":"Cold storage"` in the company's custom field
 data, and the timing rule in `workspace_settings`. Keep the archive private.
+
+In an empty receiving checkout, apply the same example config, then follow the
+[restore instructions](../../README.md#verify-reset-and-move-data). Set up the
+restored installation with the same owner email. Search Companies for **Cold
+storage** and check that **SpreeFulfil Logistics** appears. In Settings, confirm
+the picklist options and the ten-working-day reply window. To take enquiries
+again, reopen the restored form publication, review and approve a fresh contact
+limit and expiry, then publish.
