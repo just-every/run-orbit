@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "7da533489075463c1952e67d53a6f8a75c3d2b0292af6e9f636c70f028272437",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "1aeaad7b82925af9871874ac5c4e4e7bb5a683ae265942ab87242cc78ac712df",
       "executable": false
     },
     "DEMO.md": {
@@ -1911,7 +1911,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "74c7491f538261927d331c872641742eca9af46fc8e97e0659cc3d35c0436d87",
+      "sha256": "bda10cf0ee10c5ac1edbbf521aee2e4474c692ea24e62faa6b889fafff87067f",
       "executable": false
     },
     "management/integration/profile.json": {
@@ -2375,7 +2375,7 @@
       "executable": false
     },
     "newtests/t096/browser-ownership.ts": {
-      "sha256": "aee5aa3dce923743ca06823a3c0c5820397ebdb6270df18ba8cef83477255930",
+      "sha256": "05f6b7949bd7e16b4be37257fd68eeacab994b7c40147f88b11658560dfd8648",
       "executable": false
     },
     "newtests/t096/browser-record-mail.ts": {
@@ -7259,7 +7259,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/timeline-entries.tsx": {
-      "sha256": "b80866db9e359c1d99bd9dfd844865ef76a3bdbf9524c5225d68f878d7e747e3",
+      "sha256": "777eef21fdc761cdb95ca6baa13f8c5b83a401edfa898073b44deb38242e988b",
       "executable": false
     },
     "src/core/features/operator/ui/record/use-refresh.ts": {
@@ -7375,7 +7375,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/settings/workspace.tsx": {
-      "sha256": "daa9fb4190cf95b1a5ceb88e65267a82746d65ca44b04415a3b26f03ddece8dc",
+      "sha256": "306c2fea87171c3375803a753eef8b45301977cbdbcbbec2ae4afa8df2f32f47",
       "executable": false
     },
     "src/core/features/operator/ui/setup-help.css": {
@@ -7763,7 +7763,7 @@
       "executable": false
     },
     "src/core/features/ownership/routes.ts": {
-      "sha256": "73f8408e4394af973d3d761f37258b229d9c59c20ecbe1438637d392e69c17c7",
+      "sha256": "3d7d67b3f2a568b0ae548e27bd0c75bd6c3caa0b9d3d5d630c84dee4c5d99e6f",
       "executable": false
     },
     "src/core/features/ownership/types.ts": {
@@ -7771,7 +7771,7 @@
       "executable": false
     },
     "src/core/features/ownership/writes.ts": {
-      "sha256": "d3985f7af46d06e4399626349fd8a06d0205af51e33f1aad4550b91a4aed6f0b",
+      "sha256": "db13199faef921a70ce299ba0f03e0458d3e874b627edc2080e74fb21ce0dacf",
       "executable": false
     },
     "src/core/features/pipelines/archive-compatibility.ts": {
@@ -8123,7 +8123,7 @@
       "executable": false
     },
     "src/core/features/records/archive-generations.ts": {
-      "sha256": "4fb516d92b1e1e119b47394fe74696093bc02a33e19e621ba5868b9ebc639c81",
+      "sha256": "8ae044ab88823da2573034ace143ff1b397176c8c573f78cd704ba7b6f68a7a4",
       "executable": false
     },
     "src/core/features/records/archive-import-context.ts": {
@@ -8947,7 +8947,7 @@
       "executable": false
     },
     "src/core/shared/archive-lineage.ts": {
-      "sha256": "f04f737e6de364a39b5ac5a53bda947b569e433664948570d8b0318ea9c2c7f3",
+      "sha256": "055ac49069a4c0832624aabf67893632b9049f3609fec1ad5e2cbe35a7e02827",
       "executable": false
     },
     "src/core/shared/archive-lines.ts": {
@@ -8967,7 +8967,7 @@
       "executable": false
     },
     "src/core/shared/archive-transfer-profile.ts": {
-      "sha256": "fe13bd89fa8df2267ca9dcd60c4231bd8869852ef451dbffe6381585ba7b8549",
+      "sha256": "09ac32063db5b8102f3cb5a7d7a7bd95a1723241118ee67cbd2f6b62697d618d",
       "executable": false
     },
     "src/core/shared/csv.ts": {

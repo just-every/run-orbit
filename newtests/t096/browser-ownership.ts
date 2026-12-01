@@ -1,6 +1,6 @@
 import {importOwnersBrowserJourney} from './browser-import-owners';
 import assert from 'node:assert/strict';
-import type {Browser} from '@playwright/test';
+import type {Browser,Page} from '@playwright/test';
 import {expect} from '@playwright/test';
 import {accessible,watchBrowser} from './browser-observations';
 
@@ -53,8 +53,119 @@ export async function ownershipBrowserJourney(browser:Browser,origin:string,dire
     await expect.poll(async()=>(await(await recipient.request.get('/api/v1/notifications')).json()).notifications.find((item:any)=>item.id===notification.id)?.readAt).toBeTruthy();
     await accessible(inbox,`ownership-notifications-${width}`,directory);
    } finally {await recipient.close();}
+   await companyContactOwnerJourney(page,origin,directory,width,owner.id);
    await errors.check(directory,`ownership-${width}`);
   } finally {await context.close();}
  }
  await importOwnersBrowserJourney(browser,origin,directory,cookie,receiver);
+}
+
+async function companyContactOwnerJourney(page:Page,origin:string,directory:string,width:number,jordan:string){
+ async function request(path:string,method='GET',body?:unknown):Promise<any>{
+  const response=await page.request.fetch(`/api/v1/${path}`,{method,data:body,headers:{Origin:origin}});
+  assert.ok(response.ok(),await response.text());
+  return response.json();
+ }
+ const settings=await request('settings'),actor=settings.operators.find((operator:any)=>operator.setup_owner===1)?.id??settings.owner.id;
+ assert.ok(actor&&actor!==jordan);
+ const company=async(name:string)=>({name,id:(await request('records/company','POST',{name})).id as string});
+ const source=await company(`Ownership source ${width}`),destination=await company(`Ownership destination ${width}`),outside=await company(`Ownership outside ${width}`);
+ const contact=async(name:string,companyId:string)=>({name,id:(await request('records/contact','POST',{name,company_id:companyId})).id as string});
+ const filling=await contact(`Unassigned primary ${width}`,source.id),assigned=await contact(`Assigned primary ${width}`,source.id);
+ const moving=await contact(`Moving primary ${width}`,outside.id),secondary=await contact(`Secondary only ${width}`,outside.id);
+ const relations=await request(`relationships/contact/${secondary.id}`);
+ await request(`relationships/contact/${secondary.id}`,'PUT',{revision:relations.revision,secondaryCompanies:[{companyId:source.id,verified:false}]});
+ async function assign(kind:'contact'|'company',id:string,ownerId:string){
+  const review=await request('records/ownership/review','POST',{kind,ids:[id],ownerId});
+  const result=await request(`records/ownership/${review.id}/apply`,'POST',{});
+  assert.equal(result.items[0].applied,true);
+ }
+ await assign('company',source.id,actor);
+ await assign('company',destination.id,jordan);
+ await assign('contact',assigned.id,jordan);
+ async function ownerOf(id:string){return (await request(`records/contact/${id}`)).ownership.ownerId;}
+ assert.equal(await ownerOf(filling.id),null,'owner rules start off');
+
+ const section=page.getByRole('region',{name:'Assign contacts from their company'});
+ const modeField=section.getByLabel('Company-to-contact ownership');
+ async function openRule(target:{name:string;id:string},mode:'off'|'fill'|'sync'){
+  await page.goto('/app/settings/workspace');
+  await section.getByLabel('Find a company for owner rules').fill(target.name);
+  await section.getByRole('button',{name:target.name,exact:true}).click();
+  await expect(modeField).toHaveValue(mode);
+ }
+ const fillRule='Fill unassigned contact owners',syncRule='Always sync primary contact owners';
+ async function preview(mode:'fill'|'sync',affected:string[]){
+  await modeField.selectOption(mode);
+  await section.getByRole('button',{name:'Preview rule',exact:true}).click();
+  await expect(section.getByRole('button',{name:'Apply rule',exact:true})).toBeVisible();
+  for(const name of affected)await expect(section.getByText(name,{exact:true})).toBeVisible();
+  await expect(section.getByText(secondary.name,{exact:true})).toHaveCount(0);
+ }
+ async function apply(){
+  await section.getByRole('button',{name:'Apply rule',exact:true}).click();
+  await expect(section.getByRole('status')).toHaveText('Assignment rule saved.');
+ }
+ async function changeCompanyOwner(id:string,ownerId:string){
+  await page.goto(`/app/companies/${id}`);
+  const details=page.getByTestId('record-details');
+  await details.getByLabel('Owner',{exact:true}).selectOption(ownerId);
+  await expect(details.getByRole('status').filter({hasText:'Saved'})).toBeVisible();
+ }
+ async function move(id:string,company:{name:string;id:string}){
+  await page.goto(`/app/contacts/${id}`);
+  const details=page.getByTestId('record-details');
+  await details.getByLabel('Company',{exact:true}).fill(company.name);
+  await details.getByRole('button',{name:company.name,exact:true}).click();
+  await expect(details.getByRole('status').filter({hasText:'Saved'})).toBeVisible();
+  assert.equal((await request(`relationships/contact/${id}`)).primaryCompany.id,company.id);
+ }
+ async function readAfterReload(id:string,ownerId:string,rule:string){
+  await page.goto(`/app/contacts/${id}`);
+  await page.reload();
+  await expect(page.getByTestId('record-details').getByLabel('Owner',{exact:true})).toHaveValue(ownerId);
+  const timeline=page.locator('li[id^="entry-"]');
+  await expect(timeline.filter({hasText:rule}).filter({hasText:'Owner:'}).first()).toBeVisible();
+ }
+
+ await openRule(source,'off');
+ await preview('fill',[filling.name]);
+ await expect(section.getByText(assigned.name,{exact:true})).toHaveCount(0);
+ assert.equal(await ownerOf(filling.id),null,'the preview does not save owners');
+ await accessible(page,`company-contact-owner-fill-${width}`,directory);
+ await apply();
+ assert.equal(await ownerOf(filling.id),actor);
+ assert.equal(await ownerOf(assigned.id),jordan);
+
+ await changeCompanyOwner(source.id,'');
+ const late=await contact(`Late primary ${width}`,source.id);
+ assert.equal(await ownerOf(late.id),null);
+ await changeCompanyOwner(source.id,jordan);
+ assert.equal(await ownerOf(filling.id),actor,'fill preserves existing owners');
+ await readAfterReload(late.id,jordan,fillRule);
+ await move(moving.id,source);
+ await readAfterReload(moving.id,jordan,fillRule);
+ assert.equal(await ownerOf(secondary.id),null,'secondary companies do not assign owners');
+
+ await openRule(source,'fill');
+ await preview('sync',[filling.name]);
+ await accessible(page,`company-contact-owner-sync-${width}`,directory);
+ await apply();
+ await readAfterReload(filling.id,jordan,syncRule);
+ await changeCompanyOwner(source.id,actor);
+ await readAfterReload(assigned.id,actor,syncRule);
+ assert.equal(await ownerOf(moving.id),actor);
+
+ await openRule(destination,'off');
+ await preview('sync',[]);
+ await apply();
+ await move(filling.id,destination);
+ await readAfterReload(filling.id,jordan,syncRule);
+ assert.equal(await ownerOf(assigned.id),actor,'moving a contact does not touch other primary contacts');
+
+ await changeCompanyOwner(source.id,'');
+ await readAfterReload(assigned.id,'',syncRule);
+ assert.equal(await ownerOf(filling.id),jordan,'clearing a company owner does not touch a different company');
+ assert.equal(await ownerOf(secondary.id),null);
+ await openRule(source,'sync');
 }
