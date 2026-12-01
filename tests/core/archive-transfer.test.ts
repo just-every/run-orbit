@@ -75,11 +75,16 @@ test('API-002 credential custody and DATA-002 contact erasure invalidate exports
         await fixture.db.prepare("INSERT INTO opportunities(id,title,lifecycle,stage_id,value_cents,score,band,queue_state,created_at,updated_at) VALUES(?,'synthetic-orbit-1','open',?,0,0,'low','none',?,?)").bind(deal,stage,now,now).run();
         await fixture.db.prepare('INSERT INTO opportunity_contacts(opportunity_id,contact_id,is_primary,created_at) VALUES(?,?,1,?)').bind(deal,contact,now).run();
         const credential=await issueNativeCredential(fixture.db,actor,deal);
+        const contactCredential=await issueNativeCredential(fixture.db,actor,contact,actor,'Scoped contacts','contact');
         const app=createApp({database:fixture.db,clock:{now:()=>new Date('2026-10-27T00:00:00.000Z')},assets:{fetch:async()=>new Response(null,{status:404})}});
         const api=()=>app.request('https://orbit.test/api/rest/v1/deals/'+deal,{headers:{Authorization:'Bearer '+credential.secret}});
+        const contactApi=()=>app.request('https://orbit.test/api/rest/v1/contacts/'+contact,{headers:{Authorization:'Bearer '+contactCredential.secret}});
         const visible=await api();assert.equal(visible.status,200,await visible.clone().text());assert.equal((await visible.json() as any).deal.id,deal,'The scoped deal is readable before erasure');
+        const visibleContact=await contactApi();assert.equal(visibleContact.status,200);assert.deepEqual(await visibleContact.json(),{contact:{id:contact,name:'Private archive contact'}});
         const document = await archive(fixture.db), exports = new ArchiveExportRepository(fixture.db, foldExportProfile);
-        assert.ok(!document.manifest.tables.some(table=>table.name==='api_credentials'));assert.ok(!JSON.stringify(document).includes(credential.secret));
+        assert.ok(!document.manifest.tables.some(table=>table.name==='api_credentials'));
+        const archiveContents=JSON.stringify(document);
+        assert.ok(!archiveContents.includes(credential.secret)&&!archiveContents.includes(contactCredential.secret));
         const exportId = (await fixture.db.prepare("SELECT id FROM archive_jobs WHERE kind='export'").first<{id:string}>())!.id;
         const response = await exports.download(exportId, actor), reader = response.body!.getReader();
         await reader.read(); // Header consumed; no customer data has been read.
@@ -91,6 +96,7 @@ test('API-002 credential custody and DATA-002 contact erasure invalidate exports
         const erased=await app.request('https://orbit.test/api/v1/records/contact/'+contact,{method:'DELETE',headers:{Cookie:'__Host-orbit_session='+session.token,Origin:'https://orbit.test','Content-Type':Response.json(null).headers.get('Content-Type')!},body:JSON.stringify({confirmed:true})});
         assert.equal(erased.status,200,await erased.clone().text());
         const hidden=await api();assert.equal(hidden.status,401,'Contact erasure withdraws API access on the next HTTP request');assert.ok(!(await hidden.text()).includes(deal));
+        assert.equal((await contactApi()).status,401,'Erasure removes the sole-contact verifier');
         assert.equal(await fixture.db.prepare('SELECT count(*) FROM api_credentials').first('count(*)'),0,'Erasure withdraws scoped API credentials before removing contact edges');
         assert.equal((await fixture.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'archive_snapshot_%' OR name LIKE 'archive_stage_%')").all()).results.length, 0);
         for (const table of ['archive_jobs', 'archive_parts', 'archive_part_segments']) assert.equal((await fixture.db.prepare(`SELECT count(*) AS n FROM ${table}`).first<{n:number}>())!.n, 0);

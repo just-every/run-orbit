@@ -7,6 +7,7 @@ import {systemClock} from '../../platform/clock';
 import {createId} from '../../shared/ids';
 import {hash,random} from '../delegation/protocol';
 import {audit,RecordError} from '../records/shared';
+import {apiPrincipalPredicate} from './authority';
 
 export const dealReadFields=['title','stage_id','value_cents','company_id','expected_close_at','owner_id','products'] as const;
 export const contactReadFields=['name','email','phone','job_title','timezone','contactability','company_id','owner_id'] as const;
@@ -16,7 +17,7 @@ export const credentialDefinition=z.object({
  principalId:recordId,
  operations:z.array(z.enum(['deal.read','deal.create','deal.update','contact.read'])).min(1).max(3),
  recordIds:z.array(recordId).min(1).max(100),
- fields:z.array(z.enum([...new Set([...dealReadFields,...contactReadFields])])).min(1),
+ fields:z.array(z.enum([...new Set([...dealReadFields,...contactReadFields])])).min(1).max(contactReadFields.length),
  expiresAt:z.iso.datetime(),
 }).strict().superRefine(({operations,fields},context)=>{
  const contacts=operations.includes('contact.read');
@@ -29,7 +30,7 @@ export const credentialDefinition=z.object({
 type Definition=z.infer<typeof credentialDefinition>;
 type Credential={id:string;installation_id:string;name:string;principal_id:string;operations_json:string;records_json:string;fields_json:string;verifier:string;created_at:string;expires_at:string;revoked_at:string|null;revision:number};
 const administrator="EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND o.status='active' AND o.setup_owner=1 AND NOT EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=o.id))";
-const principal="EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND o.status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=o.id))";
+const principal=`EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND ${apiPrincipalPredicate})`;
 const available="NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name='archive_import')";
 const fullScope=(contacts:boolean)=>`NOT EXISTS(SELECT 1 FROM json_each(?) r WHERE NOT EXISTS(SELECT 1 FROM ${contacts?'contacts':'opportunities'} WHERE id=r.value))`;
 const projection=(row:Credential)=>({id:row.id,name:row.name,principalId:row.principal_id,operations:JSON.parse(row.operations_json) as string[],recordIds:JSON.parse(row.records_json) as string[],fields:JSON.parse(row.fields_json) as string[],createdAt:row.created_at,expiresAt:row.expires_at,revokedAt:row.revoked_at,revision:row.revision});

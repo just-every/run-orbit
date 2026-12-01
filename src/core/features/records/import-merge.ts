@@ -6,6 +6,7 @@ import {invalidateSuppressedWork} from './suppression-effects';
 import { audit, RecordError, requireRecord, tables, timeline } from './shared';
 import {mergeReviewToken,mergeReviewFence,type MergeReview} from './merge-review';
 import {prepareRelationshipMerge} from '../relationships/merge';
+import {contactCredentialWithdrawal} from '../api/privacy';
 export class ImportMergeRepository {
  constructor(readonly db:D1Database){}
  async candidates(kind:'contact'|'company'):Promise<Record<string,any>[][]>{
@@ -47,6 +48,7 @@ export class ImportMergeRepository {
    );
   }
   else {
+   statements.push(...contactCredentialWithdrawal(retiredId).map(({sql,params})=>this.db.prepare(sql).bind(...params)));
    statements.push(...await marketingContactMerge(this.db,survivorId,retiredId,actor));
    statements.push(...obligationContactMergeStatements(this.db,retiredId,survivorId),...recordMailContactMerge(this.db,retiredId,survivorId,values.updated_at));
    // Use the surviving contact for future erasure while leaving the reviewed

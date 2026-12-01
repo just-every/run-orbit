@@ -1,4 +1,5 @@
 import {ownerKinds,readOwnerTarget,matchesOwnerTarget,writeOwnerTarget,removeOwnerTarget} from './owner-targets';
+import {contactCredentialWithdrawal} from '../api/privacy';
 import {erasedAddressPredicate,suppressionPredicate} from '../records/suppression';
 import { canonicalJson,sha256,type D1TargetAdapter,type D1Sql,type TargetRow,type D1Database } from '../../../modules/import-kit/d1/index';
 import { stopRead,stopWrite,stopRemove,stopMatches } from './targets-stop';
@@ -43,7 +44,15 @@ export const targets:D1TargetAdapter={
   statements.push(sql('INSERT INTO crm_import_targets(kind,id,revision,original_json) VALUES(?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,original_json=excluded.original_json',target.targetKind,target.targetId,target.revision,canonicalJson(target.value)));
   return statements;
  },
- remove(_destination,kind,id){if(ownerKinds.includes(kind))return removeOwnerTarget(kind,id);if(kind==='suppression')return stopRemove(id);return[sql(`DELETE FROM ${tables[kind]} WHERE id=?`,id),sql('DELETE FROM crm_import_targets WHERE kind=? AND id=?',kind,id)];},
+ remove(_destination,kind,id){
+  if(ownerKinds.includes(kind))return removeOwnerTarget(kind,id);
+  if(kind==='suppression')return stopRemove(id);
+  return [
+   ...(kind==='contact'?contactCredentialWithdrawal(id):[]),
+   sql(`DELETE FROM ${tables[kind]} WHERE id=?`,id),
+   sql('DELETE FROM crm_import_targets WHERE kind=? AND id=?',kind,id),
+  ];
+ },
  async list(db,destination){const list:TargetRow[]=[];for(const kind of Object.keys(tables)){const rows=await db.prepare(`SELECT id FROM ${tables[kind]}`).all();for(const row of rows.results)list.push((await this.read(db,destination,kind,row.id))!);}for(const owner of (await db.prepare('SELECT record_type,record_id FROM record_ownership').all()).results)list.push((await this.read(db,destination,`${owner.record_type}-owner`,owner.record_id))!);for(const row of (await db.prepare('SELECT id FROM crm_import_stops').all()).results)list.push((await this.read(db,destination,'suppression',row.id))!);return list;},
  matchesCount(count){return sql(`(${Object.values(tables).map(table=>`(SELECT count(*) FROM ${table})`).join('+')}+(SELECT count(*) FROM crm_import_stops)+(SELECT count(*) FROM record_ownership))=?`,count);},
 };

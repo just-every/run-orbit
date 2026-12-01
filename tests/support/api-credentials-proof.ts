@@ -144,9 +144,9 @@ export async function proveApiCredentials(db:D1Database,actor:string,cookie:stri
  await proveScopedDealFields();
 }
 
-export async function issueNativeCredential(db:D1Database,actor:string,recordId:string,principalId=actor,name='synthetic-orbit-1'){
+export async function issueNativeCredential(db:D1Database,actor:string,recordId:string,principalId=actor,name='synthetic-orbit-1',kind:'deal'|'contact'='deal'){
  const session=await createDependencies(db).auth.createSession(actor),app=createApp({database:db,clock:{now:()=>new Date('2026-10-27T00:00:00.000Z')},assets:{fetch:async()=>new Response(null,{status:404})}});
- const response=await app.request('https://orbit.test/api/v1/settings/api-credentials',{method:'POST',headers:{Cookie:'__Host-orbit_session='+session.token,Origin:'https://orbit.test','Content-Type':jsonType},body:JSON.stringify({name,principalId,operations:['deal.read'],recordIds:[recordId],fields:['title'],expiresAt:'2026-11-26T00:00:00.000Z'})});
+ const response=await app.request('https://orbit.test/api/v1/settings/api-credentials',{method:'POST',headers:{Cookie:'__Host-orbit_session='+session.token,Origin:'https://orbit.test','Content-Type':jsonType},body:JSON.stringify({name,principalId,operations:[kind+'.read'],recordIds:[recordId],fields:[kind==='contact'?'name':'title'],expiresAt:'2026-11-26T00:00:00.000Z'})});
  assert.equal(response.status,201,await response.clone().text());return response.json() as Promise<{credential:{id:string;revision:number};secret:string}>;
 }
 
@@ -181,8 +181,9 @@ async function proveScopedDealFields(){
    const definition={name:`synthetic-orbit-${index}`,principalId:principal.id,operations:['deal.read'],recordIds:[record],fields,expiresAt:'2026-11-26T00:00:00.000Z'};
    const issue=async(change:Record<string,unknown>={})=>payload(await native('/settings/api-credentials','POST',{...definition,...change}),201) as Promise<{credential:{id:string;revision:number};secret:string}>;
    const credential=await issue();
+   const contactCredential=await issue({operations:['contact.read'],recordIds:[contact.id],fields:['name']});
    const api=(path:string,secret=credential.secret,method='GET',body?:unknown)=>app().request('https://orbit.test/api/rest/v1'+path,{method,headers:{Authorization:'Bearer '+secret,'Content-Type':jsonType},body:body===undefined?undefined:JSON.stringify(body)});
-   return {fixture,owner,principal:principal.id,record,outside,input,products,close,contact:contact.id,contactName,contactEmail,credential,native,context,issue,api,expected:{id:record,title:input.title,stage_id:stage,value_cents:input.value_cents,company_id:null,expected_close_at:close,owner_id:principal.id,products}};
+   return {fixture,owner,principal:principal.id,record,outside,input,products,close,contact:contact.id,contactName,contactEmail,credential,contactCredential,native,context,issue,api,expected:{id:record,title:input.title,stage_id:stage,value_cents:input.value_cents,company_id:null,expected_close_at:close,owner_id:principal.id,products}};
   }
   const first=await installation(1),second=await installation(2),workspaces=[first,second];
   assert.notEqual(first.fixture.directory,second.fixture.directory,'The workspaces use separate persistent D1 databases');
@@ -210,6 +211,10 @@ async function proveScopedDealFields(){
    await denied(()=>own.api('/deals',other.credential.secret),401,'The other installation credential cannot list this workspace');
    await denied(()=>own.api('/deals/'+own.record,other.credential.secret),401,'The other installation credential cannot read this workspace');
    await denied(()=>own.api('/deals/'+other.record),403,'A local credential cannot read the other workspace record');
+   assert.deepEqual(await payload(await own.api('/contacts',own.contactCredential.secret)),{contacts:[{id:own.contact,name:own.contactName}],nextCursor:null});
+   await denied(()=>own.api('/contacts',other.contactCredential.secret),401,'The other installation credential cannot list contacts');
+   await denied(()=>own.api('/contacts/'+own.contact,other.contactCredential.secret),401,'The other installation credential cannot read a local contact');
+   await denied(()=>own.api('/contacts/'+other.contact,own.contactCredential.secret),403,'A local credential cannot read the other workspace contact');
   }
   // A persisted verifier with the wrong installation binding must also be refused.
   const mismatched=await first.issue(),otherInstallation=await second.fixture.db.prepare('SELECT id FROM delegation_installation').first('id');

@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b8beaf10ed63c71069ea2f7896a47847ac9ed93fe36ce9fffd9549e2eeb838d1",
+      "sha256": "ed7f7ede89261f490fe3f57e29a737b884c348de7de757a9541d946f22868839",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2e821f05d8b9b04f5240b233be6aefd56a35081c4cd90415c0ee41c001f82774",
+      "sha256": "8e703d018994e8650e8d9c11db2a0dfc77a4aaef49b16577e06d80efea45e6cf",
       "executable": false
     },
     "DEMO.md": {
@@ -735,7 +735,7 @@
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
-      "sha256": "31ddd62895c351ab98d6fb48b6d6bc2e664640ebf1aa429927de6f898c675124",
+      "sha256": "ca0d960f58a0a3122b87e95a1b4612e02869a2b87f3982f0d03b357bfc7929b0",
       "executable": false
     },
     "docs/artifact/CONTRACT.md": {
@@ -5631,15 +5631,15 @@
       "executable": false
     },
     "src/core/features/api/authority.ts": {
-      "sha256": "88ba13b268443a03636375a3f38927be85dab22f703d8a27b27c44d1646c681a",
+      "sha256": "346995e7cf7cb603cc331b25d25741902a6a3e2b04a3fb7150f272f3c3634d28",
       "executable": false
     },
     "src/core/features/api/credentials.ts": {
-      "sha256": "967f5526f72ec02acce1d11a7cc2674965f87291974554d53a6f38fafe8a9794",
+      "sha256": "cb7704f726b156ada8b1fe60a426b1fd3de09c2b18c3b53f554f7cacf66006a4",
       "executable": false
     },
     "src/core/features/api/privacy.ts": {
-      "sha256": "f6d170a45abaf55db850245b9cf06682ec7ace66915b8b2705d16b5df8b73ddf",
+      "sha256": "be5f1fc551b8114400a26ece22b44a5739575dc861f339f497b605b1c308407c",
       "executable": false
     },
     "src/core/features/api/public-routes.ts": {
@@ -6555,7 +6555,7 @@
       "executable": false
     },
     "src/core/features/imports/targets.ts": {
-      "sha256": "a919f184c30d14047a9ff9def642082976a765e31e8a70927f2f5968e1739593",
+      "sha256": "d25d20662928f7ce6aa56c1e0a4fd50210d4c7d48e85ebc692ccd6c3aa300cda",
       "executable": false
     },
     "src/core/features/imports/timeline-actor.ts": {
@@ -8371,7 +8371,7 @@
       "executable": false
     },
     "src/core/features/records/import-merge.ts": {
-      "sha256": "dd7d2489b92d913722a97624eef535765ffc914a49406073a292b7a0fef9b727",
+      "sha256": "4a9ec0057a9e5eee57e5456646ea0b05001e20568a80aac29758d6f5bac0e9b2",
       "executable": false
     },
     "src/core/features/records/index.ts": {
@@ -10699,7 +10699,7 @@
       "executable": false
     },
     "tests/core/archive-transfer.test.ts": {
-      "sha256": "67d541ad838fc49b8dd9827244ec83bcf99db70e82f8aef09c745fc50e3268a4",
+      "sha256": "1c1d29a5255bbc3af257066556d4d04c4e354dab89eb013148bf117d625e5962",
       "executable": false
     },
     "tests/core/assistance.test.ts": {
@@ -10759,7 +10759,7 @@
       "executable": false
     },
     "tests/core/crm-import.test.ts": {
-      "sha256": "2800794949980b05e871991428cac9bfff56ca971477cf264b655daa39b519fa",
+      "sha256": "2058379d52d59c8393d519f9c40f8bfcf25dd7bbbf96b33f01a6663614121026",
       "executable": false
     },
     "tests/core/identity.test.ts": {
@@ -10963,7 +10963,7 @@
       "executable": false
     },
     "tests/delegation/authority-regressions.test.ts": {
-      "sha256": "6f9f6f3b7e05df3f9d064281d825b46a76629cc118d3077e4986e107f67407ee",
+      "sha256": "41b3f4abaf53ce3fd507e6f3b0cea8960200ab716269f27273fccac255f32456",
       "executable": false
     },
     "tests/delegation/brief-handoff.test.ts": {
@@ -11743,7 +11743,7 @@
       "executable": false
     },
     "tests/support/api-credentials-proof.ts": {
-      "sha256": "d901f9bb2077875035e9771d55136fda913a3695fdd525630ae00cded1c0b6b7",
+      "sha256": "a99bcaf39bbd458fb398cbc92f764a02eb9fc5ed9d6b8210bd794791a6eb2454",
       "executable": false
     },
     "tests/support/app.ts": {
@@ -12147,7 +12147,7 @@
       "executable": false
     },
     "tests/support/scoped-contact-reads.ts": {
-      "sha256": "c04efc5d5c9e68a1ecbea5635b05faa234c2d25b537ee261f191f6726218ce33",
+      "sha256": "215527cd9766e815fff52ed18585d6b9497d679161098a7ba36585374fe0c159",
       "executable": false
     },
     "tests/support/sdk-worker-fixture.ts": {
