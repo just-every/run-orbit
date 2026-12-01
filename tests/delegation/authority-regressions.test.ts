@@ -1,3 +1,4 @@
+import {proveDealWebhooks} from '../support/deal-webhooks-proof';
 import {proveApiCredentials} from '../support/api-credentials-proof';
 import {createApp} from '../support/app';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import {bearer} from '../../src/core/features/delegation/authority';
 
 const target='opportunities/opp/handoffs/task';
 async function effect(db:D1Database,key:string){const s=await snapshot(db,target,true);return {operationKey:key,operation:'orbit.handoff.upsert' as const,target,expectedRevision:s.revision,expectedAudienceRevision:s.audience.audienceRevision,content:{title:'Follow up internally',description:'Arrange customer onboarding',assigneeId:'peer',dueAt:'2026-10-10T00:00:00.000Z',status:'open' as const}};}
-test('API-002 native credential lifecycle and delegation D1 reject ambient cookies, scope escalation, expiration, disable and revocation on every read and write',async()=>{
+test('API-003 signed deal webhooks and safe replay; API-002 native credential lifecycle and delegation D1 reject ambient cookies, scope escalation, expiration, disable and revocation on every read and write',async()=>{
  const fixture=await isolatedDatabase(),db=fixture.db;
  try{
   const f=await authorityFixture(db);await proveApiCredentials(db,'owner',f.cookie,'stage');const g=await f.grant(),read=await f.grant('crm.evidence.read');
@@ -60,6 +61,7 @@ test('API-002 native credential lifecycle and delegation D1 reject ambient cooki
    for(const path of ['/identity','/check?target='+target,'/evidence?target='+target,'/audience?target='+target,'/effects/committed'])assert.equal((await h.request(path)).status,401,mode+' '+path);
    assert.equal((await h.request('/effects',await effect(db,mode))).status,401);
   }
+  await proveDealWebhooks(db,f.cookie);
  }finally{await fixture.dispose();}
 });
 test('delegation D1 transaction rolls back task, timeline, provenance and receipt together; concurrent exact replay has one effect',async()=>{

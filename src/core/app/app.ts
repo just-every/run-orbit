@@ -7,6 +7,9 @@ import {workflowRoutes} from '../features/workflows/routes';
 import {directNotificationAction,notificationDatabase} from '../features/notifications/direct-action';
 import {collectWorkflowRuns} from '../features/workflows/engine';
 import {apiCredentialRoutes} from '../features/api/routes';
+import {dealWebhookRoutes} from '../features/api/webhooks/routes';
+import {WebhookDelivery} from '../features/api/webhooks/delivery';
+import type {WebhookNetwork} from '../features/api/webhooks/destination';
 import {publicApiRoutes} from '../features/api/public-routes';
 import {entryPrivacyRoutes} from '../features/records/entry-privacy';
 import {callEventRoutes,callRoutes} from '../features/calls/routes';
@@ -67,10 +70,24 @@ type AppEnvironment = {
   Variables: { operator: AuthenticatedOperator };
 };
 
-export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: AssetStore; database: D1Database; authenticate: (request: Request) => Promise<AuthenticatedOperator | undefined>; stepUp: (request: Request, action: StepUpAction, returnTo?: string) => Promise<Response | null>; outboundMail?: OutboundMail; mailSettings?: CustomerMailStatus; hosted?:boolean; aiProvider?: AIProvider; sourceSecurity?: SourceSecurity; captureOrigin?:string; captureFetch?:ProviderFetch; pipedriveFetch?:ProviderFetch; pipedriveNow?:()=>number; formAbuse?:FormAbuseOptions; captureMailAddress?:string; mailEventKeys?: {eventKey?:string;parseKey?:string;relaySecret?:string}; publicDemoEnabled?: boolean; agentErasureSecret?: string; deployment?: { sourceSha?: string; fingerprint?: string; versionId?: string } }) {
+export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: AssetStore; database: D1Database; authenticate: (request: Request) => Promise<AuthenticatedOperator | undefined>; stepUp: (request: Request, action: StepUpAction, returnTo?: string) => Promise<Response | null>; outboundMail?: OutboundMail; mailSettings?: CustomerMailStatus; hosted?:boolean; aiProvider?: AIProvider; sourceSecurity?: SourceSecurity; webhookNetwork?: WebhookNetwork; captureOrigin?:string; captureFetch?:ProviderFetch; pipedriveFetch?:ProviderFetch; pipedriveNow?:()=>number; formAbuse?:FormAbuseOptions; captureMailAddress?:string; mailEventKeys?: {eventKey?:string;parseKey?:string;relaySecret?:string}; publicDemoEnabled?: boolean; agentErasureSecret?: string; deployment?: { sourceSha?: string; fingerprint?: string; versionId?: string } }) {
   input={...input,database:notificationDatabase(input.database)};
   const mail=mailboxTransportResolver(input.database,input.outboundMail,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch});
   const app = new Hono<AppEnvironment>();
+  const webhooks={security:input.sourceSecurity,clock:input.clock,network:input.webhookNetwork};
+  // Authorized moves and edits already wrote their outbox entries atomically with the journal.
+  app.use('*',async(c,next)=>{
+    await next();
+    if(!webhooks.security||!c.res.ok||!['POST','PUT','PATCH'].includes(c.req.method)||
+       !/^\/api\/(?:rest\/v1|v1\/(?:records|workbench|workflows)|workflows)(?:\/|$)/.test(c.req.path)||
+       c.req.path.startsWith('/api/v1/records/archive/'))return;
+    const drain=new WebhookDelivery(input.database,webhooks).drain(1);
+    // The Worker continues in the background. The in-process app used by route tests has no context.
+    let execution:typeof c.executionCtx|undefined;
+    try{execution=c.executionCtx;}catch{}
+    if(execution)execution.waitUntil(drain);
+    else await drain;
+  });
   const dependencies = createDependencies(input.database);
   app.all('/unsubscribe/:token',c=>optOutResponse(c.req.raw,input.database));
   const requireApiOperator: MiddlewareHandler<AppEnvironment> = async (context, next) => {
@@ -174,6 +191,7 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
     }
   });
   app.route('/api/v1/settings/api-credentials',apiCredentialRoutes(input.database,input.clock));
+  app.route('/api/v1/settings/deal-webhooks',dealWebhookRoutes(input.database,webhooks));
   app.route('/api/v1/settings/zoom',zoomSettingsRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
   app.route('/api/v1/zoom/meetings',zoomMeetingRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
   app.route('/api/v1/settings/mailchimp',mailchimpSettingsRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
