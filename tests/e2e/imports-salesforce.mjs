@@ -3,7 +3,7 @@ import {salesforceExport,salesforceIds as ids} from '../support/salesforce-expor
 
 export async function salesforceBrowserFlow(page, settings) {
   const stage = settings.stages[0];
-  const input = salesforceExport(stage.id);
+  const input = salesforceExport(stage.id, {currency:settings.workspace.currency});
   const filenames = {company:'Accounts', contact:'Contacts', deal:'Opportunities', contact_role:'Opportunity Contact Roles'};
   const origin = new URL(page.url()).origin;
   const list = async (kind, query) => {
@@ -32,6 +32,7 @@ export async function salesforceBrowserFlow(page, settings) {
     }
     await page.getByRole('button',{name:'Run dry run',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Review your dry run',exact:true})).toBeVisible();
+    await expect(page.getByRole('region',{name:'Import review'})).toContainText('0 will not import');
   }
   async function apply() {
     await page.getByRole('checkbox',{name:/I checked these rows/}).check();

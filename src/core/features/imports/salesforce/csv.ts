@@ -20,7 +20,7 @@ function exportBoolean(value: string | undefined) {
 export function salesforceLifecycle(data: Row['data']) {
   const closed = exportBoolean(data.is_closed);
   const won = exportBoolean(data.is_won);
-  if (closed === false && won === true || closed === true && won === undefined) {
+  if ((closed === false && won === true) || (closed === true && won === undefined)) {
     throw new Error('Map the Salesforce IsClosed and IsWon columns to import this opportunity’s status.');
   }
   return won ? 'won' : closed ? 'lost' : 'open';
@@ -60,7 +60,7 @@ export function salesforceOpportunityContacts(roles: Row[], directContacts: stri
   if (primary.size > 1) throw new Error('Salesforce has more than one primary contact for this opportunity. Correct its contact roles.');
   return {
     contacts: [...contacts],
-    primary: [...primary][0] ?? directContacts[0],
+    primary: [...primary][0] ?? directContacts[0] ?? [...contacts].sort()[0],
     associations: associations.sort((a, b) => a.sourceId.localeCompare(b.sourceId)),
   };
 }
