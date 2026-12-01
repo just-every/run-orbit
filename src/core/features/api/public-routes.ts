@@ -6,7 +6,7 @@ import {consumeRateLimit,publicIdentity} from '../../platform/public-rate-limit'
 import {RecordError} from '../records/shared';
 import {authenticateApi,ApiError,type ApiCredential} from './authority';
 import {ApiDeals} from './resources';
-import {dealReadFields} from './credentials';
+import {dealReadFields} from './deal-fields';
 
 const id=z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 const fields=z.object({title:z.string().trim().min(1).max(500),stage_id:id,value_cents:z.number().int().min(0).max(100000000000),company_id:id.nullable()}).partial().strict();

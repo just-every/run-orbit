@@ -5591,7 +5591,7 @@
       "executable": false
     },
     "src/core/features/api/credentials.ts": {
-      "sha256": "87067935dd244d4c6120f9d30d64f558172e024baa6aae888d047d22b34ef98b",
+      "sha256": "9dcbb61942a276e059161a4a511665d7b5a135b6aa3a4e47b6f8bf4cbf70efb8",
       "executable": false
     },
     "src/core/features/api/privacy.ts": {
@@ -5599,7 +5599,7 @@
       "executable": false
     },
     "src/core/features/api/public-routes.ts": {
-      "sha256": "067d695629bfe4a94b6cd2c7fa765385f146562265dd9949b0d64688844de34f",
+      "sha256": "804e059aff888cac32a797d69b48addaae450a4387a3d36acb93f005f2a49e03",
       "executable": false
     },
     "src/core/features/api/resources.ts": {
@@ -7347,7 +7347,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/settings/integrations.tsx": {
-      "sha256": "6b5cd5261d9d12d2af3063ceb9c946616c6554d337a6de68f1b30ce17ec7bba3",
+      "sha256": "96e158daf521f1c2ec65b10173366774d4e362cc535be3e572f9f32da9d26f9c",
       "executable": false
     },
     "src/core/features/operator/ui/settings/link-card.tsx": {
@@ -7363,7 +7363,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/settings/settings.css": {
-      "sha256": "ac426625594325d3eeada68f59a764c117ae66cb64146e981f9b2144092829b3",
+      "sha256": "f0af8f960b7ce969fe9a681d57a660dcfd29f9cec0358a2ed75f11761b8b859f",
       "executable": false
     },
     "src/core/features/operator/ui/settings/team.tsx": {

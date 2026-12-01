@@ -8,7 +8,7 @@ import {createId} from '../../shared/ids';
 import {hash,random} from '../delegation/protocol';
 import {audit,RecordError} from '../records/shared';
 
-export const dealReadFields=['title','stage_id','value_cents','company_id','expected_close_at','owner_id','products'] as const;
+import {dealReadFields} from './deal-fields';
 const recordId=z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 export const credentialDefinition=z.object({
  name:z.string().trim().min(1).max(100),

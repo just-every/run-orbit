@@ -86,3 +86,18 @@
 .settings-check .r-saved { margin-left: 4px; }
 @media (max-width: 700px) { .settings-check label { min-height: 44px; } }
 .sending-capacity__rate input { max-width: 220px; }
+
+/* API access keeps the scope and one-time value in the same card. */
+.api-credential-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.api-credential-deals { overflow-wrap: anywhere; }
+.api-credential-issue .workbench-form { padding: 12px 0; }
+.api-credential-issue .workbench-form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.api-credential-options { min-width: 0; margin: 0; display: grid; gap: 4px; }
+.api-credential-options legend { font-weight: 650; }
+.api-credential-options p { margin: 4px 0; }
+.api-credential-issue .api-credential-options label { display: flex; align-items: center; min-height: 32px; overflow-wrap: anywhere; }
+.api-credential-expiry { max-width: 160px; }
+@media (max-width: 700px) {
+  .api-credential-issue .workbench-form-row { grid-template-columns: minmax(0, 1fr); }
+  .api-credential-issue .api-credential-options label { min-height: 44px; }
+}
