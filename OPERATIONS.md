@@ -105,7 +105,11 @@ rer setup --owner-email EMAIL
 rer dev
 ```
 
-Compare the two export receipts' content hashes and row counts. Use the same
+Compare the two export receipts' content hashes and table row counts before
+setup changes the destination. If a hash or count differs, run
+`rer archive diff exports/orbit-before-update.rer exports/orbit-restored.rer`
+in the recovery checkout. Reconcile the reported differences against the
+restore changes under [Moving data](#moving-data) before using the workspace. Use the same
 owner email as the source and open the private dev sign-in link. Check the
 records, views and search in the app before reconnecting providers or publishing
 forms. Recreate collaborator invitations and grants using the
@@ -114,7 +118,9 @@ local-to-local transfers. Use Records archives for browser or hosted transfers.
 
 ## Moving data
 
-Local package-mode archives: `rer export --output exports/FILE` and `rer import --input exports/FILE --yes` use Base portability over the local D1. Every Orbit table moves except installation-bound state: operator sessions and sign-in links, owner bootstrap records, rate limits, runtime controls, erasure signals, collaborator authority (`access_grants`, `access_invitations`, `access_form_authorities`, `access_write_guards`), mail and calendar capture credentials (`capture_credentials`, `capture_oauth`, `capture_locks`; reconnect a provider source after restore), delegation credentials (`delegation_*`), installation-bound agent door policy/approval/audit/event custody and Business person mappings (`agent_door_*`, `bs_*`, `orbit_agent_write_context`; reapply signed settings and policy at the destination; native record/timeline attribution remains in the archive), Records-archive bookkeeping (`archive_*`), private CSV originals, reviews, import jobs and undo custody (`ik_*`, `crm_import_*`). Signal source secrets are written as null; reconfigure them after restore. Full-text search is rebuilt from the restored rows. The receipt reports the content hash, row counts and exclusions; export, import and export again give the same content hash. Import needs an empty destination: run it after `reset --yes`, then `setup --owner-email` with the archive's owner.
+Local package-mode archives use Base portability over the local D1. The export receipt lists excluded tables and columns alongside the content hash and row counts. Exclusions include operator sessions and identity proofs, owner bootstrap, runtime state, collaborator and public-form authority, provider and API credentials, delegation and agent authority, private import custody and transfer bookkeeping. Signal source secrets are written as null. Full-text search is rebuilt from restored rows. See the [local archive policy](scripts/installer/portability-policy.mjs) for the complete list.
+
+Portable records and history retain their fields. The local archive policy changes authority and work state so that the destination cannot resume external work automatically. Imported publications are withdrawn, outbound schedules are cancelled, and restored workflows, follow-up obligations and dashboard schedules need fresh activation or review. Slack definitions and history travel with their authorization reset: channels are disabled, mappings revoked, and pending notices and deletions held. These changes can affect the second export's hash. Compare the rows behind any difference and account for each changed value before trusting the backup. Import needs an empty destination. Run `setup --owner-email` with the archive's owner afterwards.
 
 Local restore withdraws published contact forms because their capture authorization does not travel. In Settings › Forms, choose **Reopen latest publication**, review a new contact limit and expiry, then **Approve reviewed page** and **Publish approved page**. The form text, reviewed page and existing submissions remain available.
 

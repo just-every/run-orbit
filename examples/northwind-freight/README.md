@@ -20,20 +20,22 @@ the business copy and save that copy's commit and source lock with its archive.
 
 ## Set up the quote desk
 
-1. Use a trial owner such as `dispatch-owner@northwind-freight.test` for a local
-   rehearsal. In first-run setup enter Morgan Reed, Northwind Freight,
-   **America/New_York**, and USD. Keep the starter pipeline for the exercise.
+1. Run `rer install`, then `rer setup --owner-email dispatch-owner@northwind-freight.test`
+   and `rer dev` in the adapted checkout. Open the private local sign-in link.
+   In first-run setup enter Morgan Reed, Northwind Freight, **America/New_York**,
+   and USD. Keep the starter pipeline for the exercise.
+   [Local setup](../../RUN-LOCALLY.md#install-for-a-real-owner)
 2. In **Settings › Pipeline › Fields**, select **Deals**, then **Define or change
    a field**. Add a Text field called **Service lane**, key `service_lane`.
    Leave it optional. Choose **Preview affected records** and **Apply reviewed
    definition**.
-3. In **Settings › Forms**, set the page title to “Northwind Freight | Request a
+3. In **Settings › Forms**, choose **New form** and set the page title to “Northwind Freight | Request a
    quote”, the heading to “Request a Northwind Freight quote” and the form title
    to “Request a freight quote”. For page text use “Our 60-truck Columbus fleet
    handles dry-van freight across Ohio and nearby states. Tell us the lane and
-   when the load will be ready.” Use “Northwind Freight may email me about this
-   quote request.” as optional consent wording.
-4. Keep required name and business email fields. Add a required Text field
+   when the load will be ready.” Leave optional consent wording blank to use
+   the built-in quote enquiry disclosure for one-to-one follow-up.
+4. Keep the required **Name** and **Email** fields. Choose **Add visitor field** and add a required **Text** field
    called **Pickup and delivery cities**. Set **Save to** to **New deal**,
    **Property** to **Custom property**, property key to `service_lane`, and type
    to **Text**. Keep **Create an opportunity in NOW** selected and choose your
@@ -57,8 +59,9 @@ the business copy and save that copy's commit and source lock with its archive.
 - Invite `dispatch-assistant@northwind-freight.test` as a Guest. Share the quote
   deal's **Title** and **Stage** with **See these fields** so the assistant can
   check the quote desk handoff. Leave **Value**, **Custom fields** and activity
-  clear. Verify they can find the deal by title and that Settings › Data returns
-  them to Shared records. [Teammate guide](../../TEAM-ACCESS.md)
+  clear. In the Guest session, find the deal by title. Verify that a search for
+  “Marysville” alone returns no deal and that Settings › Data returns them to
+  Shared records. [Teammate guide](../../TEAM-ACCESS.md)
 - Use the local CLI to back up the workspace and restore into a fresh checkout
   of the same adapted commit. Compare the saved view, field definition, lane
   value, contact owner and archive hashes. Check that the restored quote

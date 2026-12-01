@@ -663,7 +663,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "64682316f3fabefddc609cfca87f14871d07df95f568affe5224a964e2f9274f",
+      "sha256": "f5afc58b1a7c036dfce3abec9205e8a1aff2d6d98192af5fbccd283b71b2135b",
       "executable": false
     },
     "AUTHORING.md": {
@@ -1903,7 +1903,7 @@
       "executable": false
     },
     "examples/northwind-freight/README.md": {
-      "sha256": "dc320fb9e4dbb51758de44c59306b04801c0e7d7fd4da1921d84f829d071f576",
+      "sha256": "539ae429303ae5c7980ab35bd2a9de54881e63953017e5bc20d63474b13274b6",
       "executable": false
     },
     "fold-generation.json": {
@@ -3835,7 +3835,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "e897bb2c36d9a57892e52f048a5f572e6f943bae43c4eade51eba25253072b3a",
+      "sha256": "33f5c0d69dba8eab796784ca004a443ff3aab9dae19361240e69f85a913a768b",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -3931,7 +3931,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "47c7aaf2211fbf75d1aa7ed7847eef22277a9f517732f2b40640da731c65d7eb",
+      "sha256": "c02338c750f039ee4e9e1bc7660b6b7a175031bafed5fc9f379aa4169e8a2269",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -3987,7 +3987,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "e5d2d5d9bde22aa72e725dd377e68b2c2114ee2cc440259f5fede54d3d97df9f",
+      "sha256": "bb893aabfc082fd0b9173410e402db36376ff1ff316f26f8ce32e2338b20d383",
       "executable": false
     },
     "schema/fold/0016_collaborator_access.sql": {
@@ -5275,7 +5275,7 @@
       "executable": false
     },
     "src/core/features/access/collaborator-console.tsx": {
-      "sha256": "bde473bf9e4d2a71ad1e3f841f5d9d74a31772a513a0a3915e8926e592a120c4",
+      "sha256": "afcf9c9eb794aa38d6ff28f7e609ba366ec9cd1e41e58dc5aead2ceea448e5ef",
       "executable": false
     },
     "src/core/features/access/collaborator-grants.tsx": {
@@ -11327,7 +11327,7 @@
       "executable": false
     },
     "tests/rer/identity.test.mjs": {
-      "sha256": "cbbd79833a30c9c0bd4d4f97665f0caf6523b73a0672ff642cc43a4ed1b7c1b7",
+      "sha256": "b90c21f4b032e3c1df18025da39df637db7acfe3a4e53f65bcb956bd5485f931",
       "executable": false
     },
     "tests/rer/journey.test.mjs": {

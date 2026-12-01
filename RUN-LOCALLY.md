@@ -76,6 +76,27 @@ this computer set differently (each distinct pin keeps its own copy), and about
 a checkout on another volume than your home folder, where pnpm cannot clone
 packages from its store.
 
+If automatic downloads are unavailable and npm can reach its registry, install
+the exact pins in a user-owned directory and keep that directory on PATH for
+install, setup, dev and verification. Install `rer` first, or use the same npm
+command to install the edition's pinned `@runeditrun/rer` version as well.
+
+```sh
+orbit_tools="$HOME/.local/share/orbit-toolchain"
+npm install --prefix "$orbit_tools" --no-audit --no-fund node@22.20.0 pnpm@10.12.4 @runeditrun/rer@0.2.113
+export PATH="$orbit_tools/node_modules/.bin:$PATH"
+rer install
+```
+
+Some Linux containers report a setup failure after **First owner claimed**
+when the temporary server has exited and the container leaves an orphaned
+child process unreaped. Run `rer dev` in the same checkout and confirm it
+reaches `/health` and opens first-run setup or the existing workspace. If it
+cannot, inspect the private setup diagnostics and retry with the same owner
+email. A container init that reaps children avoids this failure. If Tini is
+available inside the container, use `tini -s -- rer setup --owner-email EMAIL`
+and `tini -s -- rer dev --foreground`.
+
 After `RER_READY`, Orbit prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that private URL on this computer: the app opens signed in as the owner,
 at `/setup` until first-run is finished. Local sign-in mail is suppressed;

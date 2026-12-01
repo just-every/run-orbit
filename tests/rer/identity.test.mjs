@@ -87,22 +87,53 @@ test('AUTH-5 rer dev opens signed in, personas switch role and field access', { 
 
   // A fresh browser can accept only the person named by the local invitation, once.
   await enter(page,origin,'owner');
-  const invitation=await browserAPI(page,'/api/v2/access/workspaces/workspace/invitations','POST',{email:'invited@persona.example',role:'guest',expiresAt:new Date(Date.now()+86400000).toISOString()});
   await page.goto(origin+'/app/settings/team');
-  const refresh=page.getByRole('button',{name:'Refresh invitations and collaborators',exact:true});
+  const collaborators=page.getByRole('region',{name:'Collaborators',exact:true});
+  const refresh=collaborators.getByRole('button',{name:'Refresh invitations and collaborators',exact:true});
   await refresh.waitFor();
+  await collaborators.getByLabel('Collaborator email').fill('invited@persona.example');
+  await collaborators.getByLabel('Starts as').selectOption('guest');
+  await collaborators.getByRole('button',{name:'Create invitation',exact:true}).click();
+  const invitationLink=await collaborators.getByRole('textbox',{name:'Invitation link',exact:true}).textContent();
   const visitor=await (await browser.newContext()).newPage();
-  await visitor.goto(`${origin}/app/access?invitation=${invitation.token}`);
+  await visitor.goto(invitationLink);
   await visitor.getByRole('button',{name:'Accept invitation as invited@persona.example',exact:true}).click();
   await visitor.waitForURL(origin+'/app/shared-records');await visitor.getByText('No records match your current access.').waitFor();
+  await page.route('**/api/v2/access/workspaces/workspace/administration',route=>route.fulfill({status:503,json:{error:'Collaborators temporarily unavailable.'}}),{times:1});
   await refresh.click();
-  await page.getByRole('combobox',{name:'Collaborator',exact:true}).getByRole('option',{name:'invited@persona.example',exact:true}).waitFor({state:'attached'});
+  await collaborators.getByRole('alert').getByText('Collaborators temporarily unavailable.',{exact:true}).waitFor();
+  assert.equal(await collaborators.getByText('Collaborator list refreshed.',{exact:true}).count(),0);
+  await refresh.click();
+  const grantee=collaborators.getByRole('combobox',{name:'Collaborator',exact:true});
+  await grantee.getByRole('option',{name:'invited@persona.example',exact:true}).waitFor({state:'attached'});
+  await collaborators.getByText('Collaborator list refreshed.',{exact:true}).waitFor();
   assert.equal((await browserAPI(visitor,'/auth/session')).operator.email,'invited@persona.example');
   assert.equal(await visitor.evaluate(async () => (await fetch('/api/v1/opportunities/now')).status),403,'a Guest gains no workspace read access');
   assert.equal((await visitor.request.get(origin+'/__dev/personas')).status(),404);
   assert.equal((await visitor.request.get(origin+'/auth/dev/enter?as=owner')).status(),404);
-  assert.equal((await visitor.request.post(origin+'/auth/local/invitation',{headers:{Origin:origin},form:{invitation:invitation.token}})).status(),410);
+  assert.equal((await visitor.request.post(origin+'/auth/local/invitation',{headers:{Origin:origin},form:{invitation:new URL(invitationLink).searchParams.get('invitation')}})).status(),410);
   await shot(visitor, 'invitation-accepted');
+
+  await grantee.selectOption({label:'invited@persona.example'});
+  await collaborators.getByLabel('Record type',{exact:true}).selectOption('opportunity');
+  await collaborators.getByLabel('Find by name').fill('Persona renewal');
+  await collaborators.getByLabel('Record',{exact:true}).selectOption({label:'Persona renewal'});
+  await collaborators.getByRole('checkbox',{name:'Title',exact:true}).check();
+  await collaborators.getByRole('checkbox',{name:'Stage',exact:true}).check();
+  await collaborators.getByLabel('They may').selectOption('see');
+  await collaborators.getByLabel('Why (kept with the grant)',{exact:true}).fill('Check the renewal handoff');
+  await collaborators.getByRole('button',{name:'Share these fields',exact:true}).click();
+  await collaborators.getByText(/Shared Persona renewal\./).waitFor();
+
+  await visitor.getByLabel('Record type').selectOption('opportunity');
+  await visitor.getByLabel('Search permitted fields').fill('Persona renewal');
+  await visitor.getByRole('button',{name:'Persona renewal',exact:true}).click();
+  await visitor.getByRole('region',{name:'Shared record details'}).getByText('Stage:',{exact:true}).waitFor();
+  const sharedDealPath=`/api/v2/workspaces/workspace/records/opportunity/${created.id}`;
+  assert.deepEqual(Object.keys((await browserAPI(visitor,sharedDealPath)).fields).sort(),['stage_id','title']);
+  assert.equal((await visitor.request.put(origin+sharedDealPath,{headers:{Origin:origin},data:{title:'Refused change'}})).status(),403);
+  await visitor.goto(origin+'/app/settings/data');
+  await visitor.waitForURL(url=>url.pathname==='/app/shared-records');
   await visitor.context().close();
 
   // The checkout-authorized chooser still admits a pending Guest without an invitation link.
