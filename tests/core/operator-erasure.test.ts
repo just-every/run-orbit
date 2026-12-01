@@ -7,6 +7,7 @@ import { createApp } from '../support/app';
 import { RecordsRepository } from '../../src/core/features/records/repository';
 import { ManualRepository } from '../../src/core/features/records/manual';
 import { SettingsRepository } from '../../src/core/features/settings/repository';
+import { SequenceRepository } from '../../src/core/features/sequences/repository';
 import { createId } from '../../src/core/shared/ids';
 
 test('OUT-017 BASE-DATA-003 operator erasure redacts only the erased operator\'s own whole name and mailbox; another person\'s text never changes',async()=>{
@@ -36,6 +37,15 @@ test('OUT-017 BASE-DATA-003 operator erasure redacts only the erased operator\'s
   };
   await db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(admin).run();
   const mark=await operator('mark@example.test','Mark','Marketing plan drafted by Mark at MARK@example.test. Also jomark@example.test.');
+  const sequences=new SequenceRepository(db);
+  const sequenceInput={name:'Mark follow-up',visibility:'workspace' as const,steps:[
+   {kind:'call' as const,delayBusinessDays:1,instructions:'mark'},
+   {kind:'email' as const,delayBusinessDays:2,subject:'Marketing plan',body:'Send via MARK@example.test. Copy jomark@example.test.'},
+   {kind:'wait' as const,delayBusinessDays:3},
+  ]};
+  const sequence=(await sequences.create(mark.id,sequenceInput)).current;
+  await sequences.revise(mark.id,sequence.id,sequence.revision,{...sequenceInput,name:'Follow-up'});
+  const teammateCopy=(await sequences.copy(admin,sequence.id,2)).current;
   const sendingAddress=['synthetic-orbit-sender','example.test'].join(String.fromCharCode(64));
   await db.prepare('UPDATE outbound_messages SET mailbox_address=? WHERE id=?').bind(sendingAddress,mark.message).run();await db.prepare('UPDATE record_mail_outbound_messages SET mailbox_address=? WHERE id=?').bind(sendingAddress,mark.recordMessage).run();
   const markCredential=await issueNativeCredential(db,admin,opportunity.id,mark.id);
@@ -55,6 +65,13 @@ test('OUT-017 BASE-DATA-003 operator erasure redacts only the erased operator\'s
   assert.equal(note,'Marketing plan drafted by Erased operator at Erased operator. Also jomark@example.test.','Inside structured content only whole-word string values change; a longer word or another mailbox never does');
   assert.deepEqual(await snapshot(other),otherBefore,'Another operator, their text and their notes are unchanged');
   assert.deepEqual(await content(other),otherContentBefore,'Another operator’s library and reviewed messages retain their content');
+  const sequenceDetail=await sequences.detail(admin,sequence.id);
+  assert.deepEqual(sequenceDetail.revisions,[2,1]);
+  const erasedSequence={...sequence.steps[1],body:'Send via Erased operator. Copy jomark@example.test.'};
+  assert.deepEqual(sequenceDetail.current.steps,[{...sequence.steps[0],instructions:'Erased operator'},erasedSequence,sequence.steps[2]]);
+  assert.equal((await sequences.readRevision(admin,sequence.id,1)).name,'Erased operator follow-up');
+  assert.deepEqual((await sequences.detail(admin,teammateCopy.id)).current.steps,[sequence.steps[0],erasedSequence,sequence.steps[2]],
+   'Redact the mailbox globally, but keep a display name in a teammate’s independently owned copy');
   const erasedContent=await content(mark);
   assert.equal((erasedContent.library as {owner_id:string}).owner_id,mark.id);
   for(const table of ['library','draft','message','recordDraft','recordMessage'] as const){const row=erasedContent[table] as Record<string,string>;assert.equal(row.body,'Marketing plan drafted by Erased operator at Erased operator. Also jomark@example.test.');}
