@@ -10,6 +10,7 @@ import {RecordError} from '../records/shared';
 import {WorkbenchError} from '../workbench/repository';
 import {outputSchema,type AIProvider} from './provider';
 import {recordDraftPreview,readRecordPreview,saveRecordPreview,recordPreviewKey} from './record-preview';
+import {additionalRecipientsSchema} from '../drafts/recipients';
 const id=z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 export function recordAssistanceRoutes(db:D1Database,provider?:AIProvider){
  const app=new Hono<{Variables:{operator:AuthenticatedOperator}}>();
@@ -22,7 +23,7 @@ export function recordAssistanceRoutes(db:D1Database,provider?:AIProvider){
  });
  app.post('/generate',async c=>{
   if(!provider)return c.json({error:'AI is not configured. No draft was created.'},503);
-  const input=z.object({previewId:id}).strict().safeParse(await c.req.json().catch(()=>null));if(!input.success)return c.json({error:'Review a request preview first.'},400);
+  const input=z.object({previewId:id,additionalRecipients:additionalRecipientsSchema.optional()}).strict().safeParse(await c.req.json().catch(()=>null));if(!input.success)return c.json({error:'Review a request preview and enter valid, distinct additional email addresses.'},400);
   const actor=c.get('operator').operatorId,saved=await readRecordPreview(db,input.data.previewId,actor),current=await recordDraftPreview(db,saved.input);
   if(JSON.stringify(current)!==JSON.stringify(saved.preview))return c.json({error:'The record changed. Review a fresh preview.'},409);
   const claimed=await db.prepare('DELETE FROM runtime_controls WHERE name=? AND value=? RETURNING name').bind(recordPreviewKey(input.data.previewId),saved.value).first<string>('name');if(!claimed)return c.json({error:'The preview was already used.'},409);
@@ -32,7 +33,7 @@ export function recordAssistanceRoutes(db:D1Database,provider?:AIProvider){
    const output=outputSchema.parse(result.output),allowed=new Set(current.evidence.map(item=>item.id));
    if(!output.subject.trim()||!output.body.trim()||output.body.trim().split(/\s+/).length>150||output.evidenceIds.some(citation=>!allowed.has(citation)))throw new Error('Invalid draft evidence or content.');
    if(JSON.stringify(await recordDraftPreview(db,saved.input))!==JSON.stringify(saved.preview))throw new Error('The record changed during generation.');
-   const draft=await new RecordMailRepository(db).create(saved.input.kind,saved.input.recordId,{contactId:saved.input.contactId,opportunityId:saved.input.opportunityId,subject:output.subject,body:output.body},actor,{callId,evidenceIds:output.evidenceIds,explanation:output.explanation});
+   const draft=await new RecordMailRepository(db).create(saved.input.kind,saved.input.recordId,{contactId:saved.input.contactId,opportunityId:saved.input.opportunityId,subject:output.subject,body:output.body,additionalRecipients:input.data.additionalRecipients},actor,{callId,evidenceIds:output.evidenceIds,explanation:output.explanation});
    await record('success');return c.json({draftId:draft.id,output});
   }catch{await record('failed');return c.json({error:'AI generation failed. No usable draft was confirmed. Review a fresh preview to try again.'},502);}
   async function record(status:string){await db.prepare('INSERT INTO ai_calls(id,operator_id,provider,model,feature,input_tokens,output_tokens,cached_input_tokens,estimated_cost,duration_ms,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(callId,actor,provider!.provider,provider!.model,'record-draft',tokens.inputTokens,tokens.outputTokens,tokens.cachedInputTokens,((tokens.inputTokens-tokens.cachedInputTokens)*provider!.inputCostPerMillion+tokens.cachedInputTokens*(provider!.cachedInputCostPerMillion??provider!.inputCostPerMillion)+tokens.outputTokens*provider!.outputCostPerMillion)/1e6,Date.now()-started,status,at).run();}

@@ -62,9 +62,13 @@ export async function exerciseDraftRecipientReview() {
     assert.match((await approve(reviewed.revision, 409)).error, /Revision already approved, changed/);
     assert.match((await approve(revised.revision, 409)).error, /Sending supports one To address/);
 
-    await write(revised.revision, { to: [], cc: [outside.email], bcc: [] });
+    await api(`records/contact/${stopped.id}`, 'DELETE', { confirmed: true });
+    await write(revised.revision, { to: [], cc: [outside.email], bcc: [stopped.email] });
     const scoped = await preview();
-    assert.deepEqual(scoped.issues, [{ field: 'cc', address: outside.email, reason: 'This address is unavailable for this company.' }]);
+    assert.deepEqual(scoped.issues, [
+      { field: 'cc', address: outside.email, reason: 'This address is unavailable for this company.' },
+      { field: 'bcc', address: stopped.email, reason: 'This address is suppressed.' }
+    ]);
     const history = `workbench/records/contact/${primary.id}/mail`;
     assert.deepEqual((await api(history)).messages, []);
     assert.equal(sends, 0);

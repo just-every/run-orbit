@@ -1585,8 +1585,8 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-00
 2. A do-not-contact address in any list refuses the whole message, naming a visible contact but revealing no hidden/erased identity; removing it re-renders for fresh review.
 3. For unknown external addresses explicitly create with recorded relationship basis, accept a pending proposal or retain as one-off with basis on the message; internal colleagues remain outside contactability, tracking and customer contacts.
 
-**Evidence.** `src/core/features/drafts/recipient-review.ts`; `tests/core/signals-outreach.test.ts` with `tests/support/draft-recipient-review.ts`; `tests/e2e/workbench.spec.mjs`
-**Gap.** Manual record compose and saved draft review retain the three ordered lists. The review names a suppressed BCC address and the reason, and removing it and saving invalidates the previous revision. Same-company contact checks and the retained address suppression proof apply to additional addresses. Sending remains limited to one To address while OUT-027 and OUT-028 are pending. Autocomplete, capture and reply composition, internal and unknown-recipient choices, and multi-recipient mailbox and dispatch qualification remain open.
+**Evidence.** `src/core/features/drafts/recipient-review.ts`; `tests/core/signals-outreach.test.ts` with `tests/support/draft-recipient-review.ts` and `tests/support/record-mail-ai.ts`; `tests/e2e/workbench.spec.mjs`
+**Gap.** Manual and AI-assisted record compose and saved draft review retain the three ordered lists. Additional addresses stay local during AI generation. The review names a suppressed BCC address and the reason, and removing it and saving invalidates the previous revision. Same-company contact checks and the retained address suppression proof apply to additional addresses. Sending remains limited to one To address while OUT-027 and OUT-028 are pending. Autocomplete, capture and reply composition, internal and unknown-recipient choices, and multi-recipient mailbox and dispatch qualification remain open.
 
 #### OUT-027 — Reply and reply-all threads
 
@@ -1600,7 +1600,7 @@ Core · target · **missing** · From OUT-019 · Cites BASE-MAIL-001, BASE-ROLE-
 3. A genuine exact-identity external participant’s reply closes the contact obligation and the linked deal’s follow-up or sequence enrollment; internal, automatic, foreign and ambiguous replies close nothing.
 
 **Evidence.** None.
-**Gap.** No implementation found. Drafts and outbound messages hold a single `recipient_email` matched to one `contact_id`, and the dispatcher in `src/core/features/outreach/service.ts` joins on it; there are no CC or BCC lists, internal or one-off recipients, reply-all pre-fill or per-recipient landing.
+**Gap.** Reply-all recipient pre-fill, mailbox self-address and alias exclusion, provider threading for several recipients, and exact-identity reply handling for additional recipients remain required.
 
 #### OUT-028 — Multi-recipient delivery and disclosure
 

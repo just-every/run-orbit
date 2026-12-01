@@ -96,7 +96,7 @@ test('a real account, attributed event and durable reviewed draft can be created
   await expect(approval).toContainText(availability.reason);
   await expect(approval).toContainText('Sending supports one To address.');
   await approval.getByRole('link',{name:'Edit recipients'}).click();
-  await page.getByLabel('BCC',{exact:true}).fill(contactEmails.bcc[0]);
+  await page.getByTestId('draft-editor').getByRole('textbox',{name:'BCC',exact:true}).fill(contactEmails.bcc[0]);
   await page.getByTestId('save-draft').click();
   await expect(page.getByText('Saved revision 2. Your changes are saved.')).toBeVisible();
   await expect(bcc).toHaveText([contactEmails.bcc[0]]);
