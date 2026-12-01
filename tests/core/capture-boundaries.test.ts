@@ -32,36 +32,40 @@ async function scheduleCaptureFollowUps(f: CaptureFixture) {
   };
   const due = nextPermitted(new Date(Date.now() + 300000), 'UTC');
   const otherDue = nextPermitted(new Date(due.getTime() + 86400000), 'UTC');
-  const schedule = async (path: string, contactId: string, time: Date, unlinked = false) => {
+  const approve = async (path: string, contactId: string, time?: Date, unlinked = false) => {
     const { id: draft } = await api<{ id: string }>(path, {
       contactId, subject: 'Reviewed follow-up', body: 'Can we set a time to talk?', ...(unlinked ? { opportunityId: null } : {})
     }, 201);
     const { reviewHash } = await api<{ reviewHash: string }>(`library/drafts/${draft}/render`);
     await api(`library/drafts/${draft}/render`, { revision: 1, reviewHash });
-    const scheduledAt = time.toISOString();
-    const message = await api<{ id: string; state: string; scheduledAt: string }>(`workbench/drafts/${draft}/approve`, {
-      revision: 1, scheduledAt, scheduledAtConfirmation: scheduledAt
-    });
-    assert.equal(message.state, 'scheduled');
-    assert.equal(message.scheduledAt, scheduledAt);
-    return message.id;
+    const scheduledAt = time?.toISOString();
+    const timing = scheduledAt
+      ? { scheduledAt, scheduledAtConfirmation: scheduledAt }
+      : { quietHoursConfirmation: (await api<{ localTime: string }>(`workbench/drafts/${draft}/approval-preview`)).localTime };
+    const message = await api<{ id: string; state: string; scheduledAt: string }>(`workbench/drafts/${draft}/approve`, { revision: 1, ...timing });
+    assert.equal(message.state, time ? 'scheduled' : 'accepted');
+    if (time) assert.equal(message.scheduledAt, scheduledAt);
+    return { id: message.id, draft };
   };
-  const deal = await schedule(`workbench/opportunities/${f.opportunity}/drafts`, f.ana, due);
-  const contact = await schedule(`workbench/records/contact/${f.ana}/drafts`, f.ana, due, true);
-  const other = await schedule(`workbench/records/contact/${f.bob}/drafts`, f.bob, otherDue, true);
+  const contactComposer = `workbench/records/contact/${f.ana}/drafts`;
+  const sentContact = await approve(contactComposer, f.ana, undefined, true);
+  assert.deepEqual(submissions.splice(0), [sentContact.id]);
+  const deal = await approve(`workbench/opportunities/${f.opportunity}/drafts`, f.ana, due);
+  const contact = await approve(contactComposer, f.ana, due, true);
+  const other = await approve(`workbench/records/contact/${f.bob}/drafts`, f.bob, otherDue, true);
   type Message = { id: string; draftId: string; state: string; failure: string | null };
   const read = async () => {
     const paths = [`workbench/opportunities/${f.opportunity}/messages`, `workbench/records/contact/${f.ana}/mail`, `workbench/records/contact/${f.bob}/mail`];
     return Promise.all(paths.map(async (path, index) => {
       const { messages } = await api<{ messages: Message[] }>(path);
-      const matches = messages.filter(message => message.id === [deal, contact, other][index]);
+      const matches = messages.filter(message => message.id === [deal, contact, other][index]!.id);
       assert.equal(matches.length, 1);
       return matches[0]!;
     }));
   };
   const before = await read();
   assert.deepEqual(before.map(message => message.state), ['scheduled', 'scheduled', 'scheduled']);
-  return { api, before, read, dispatch: () => runOrbitTimers(f.db, mail, due), submissions };
+  return { api, before, read, sentContact, dispatch: () => runOrbitTimers(f.db, mail, due), submissions };
 }
 
 test('CAPTURE-003 CAPTURE-005 OUT-001 OUT-007 ACTION-005 RECORD-012 SIGNAL-009 a captured reply stops outreach at once while its proposals wait; capture never drafts, sends or makes anyone contactable, and only an operator session may capture', async () => {
@@ -94,6 +98,14 @@ test('CAPTURE-003 CAPTURE-005 OUT-001 OUT-007 ACTION-005 RECORD-012 SIGNAL-009 a
     assert.equal(await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(f.scheduled).first('state'), 'scheduled');
     assert.equal(await count(f.db, 'SELECT count(*) n FROM capture_proposals WHERE record_id=?', f.ana), 0);
     const followUps = await scheduleCaptureFollowUps(f);
+    const sentDeal = await f.db.prepare("SELECT draft_id AS id FROM outbound_messages WHERE message_id=? AND state='accepted'").bind(f.anaThread).first<{ id: string }>();
+    assert.ok(sentDeal);
+    const readSentDrafts = () => Promise.all([sentDeal.id, followUps.sentContact.draft].map(id => followUps.api<{ draft: { isStale: boolean } }>(`drafts/${id}`)));
+    const sentDrafts = await readSentDrafts();
+    assert.deepEqual(sentDrafts.map(({ draft }) => draft.isStale), [false, false]);
+    const automatic = eml({ From: 'Ana Ruiz <ana@acme.example>', To: 'seller@orbit.test', Subject: 'Away this week', Date: rfc(16), 'Message-ID': '<away@acme.example>', 'Auto-Submitted': 'auto-replied' }, 'I am out of the office.');
+    assert.equal((await f.upload([{ name: 'away.eml', text: automatic }])).status, 201);
+    assert.deepEqual(await followUps.read(), followUps.before, 'An automatic reply stops neither composer');
     const sends = f.sent.length, drafts = await count(f.db, 'SELECT count(*) n FROM drafts'), outbound = await count(f.db, 'SELECT count(*) n FROM outbound_messages');
     const uploadReply = async () => {
       const response = await f.upload([{ name: 'reply.eml', text: reply }]);
@@ -113,7 +125,8 @@ test('CAPTURE-003 CAPTURE-005 OUT-001 OUT-007 ACTION-005 RECORD-012 SIGNAL-009 a
       assert.equal(draft.isStale, true);
       assert.equal(draft.staleReason, 'Customer reply');
     }
-    const pendingLinks = async () => (await followUps.api<{ proposals: { kind: string; record_id: string }[] }>('capture/proposals')).proposals.filter(proposal => proposal.kind === 'link_signal' && proposal.record_id === f.ana);
+    assert.deepEqual(await readSentDrafts(), sentDrafts, 'Capture preserves the drafts behind already accepted messages');
+    const pendingLinks = async () => (await followUps.api<{ proposals: { kind: string; record_id: string; signal_type: string }[] }>('capture/proposals')).proposals.filter(proposal => proposal.kind === 'link_signal' && proposal.record_id === f.ana && proposal.signal_type === 'email.replied');
     const links = await pendingLinks();
     assert.equal(links.length, 1);
     assert.equal((await uploadReply()).replayed, 1);

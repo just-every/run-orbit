@@ -371,8 +371,8 @@ Core · published · **partial** · Cites BASE-INPUT-001, BASE-DATA-004, BASE-SE
 **Acceptance.**
 1. Capture a threaded reply, booked meeting, permanent bounce and automatic reply; inspect atomic linking/stale/cancellation effects and verify automatic reply stops nothing.
 
-**Evidence.** `src/core/features/capture/intake.ts`; `src/core/features/capture/proposals.ts`; `tests/core/capture-intake.test.ts`; `tests/core/capture-boundaries.test.ts` — file import cancels both composers' schedules and stales their drafts while the reply's link proposal is pending
-**Gap.** Unasserted in the carried evidence: booked meeting cancels scheduled work; atomic rollback of draft staling; automatic reply stops no scheduled work. Asserted: threaded reply linked; permanent bounce stops contact.
+**Evidence.** `src/core/features/capture/intake.ts`; `src/core/features/capture/proposals.ts`; `tests/core/capture-intake.test.ts`; `tests/core/capture-boundaries.test.ts` — file import cancels both composers' schedules and stales their unsent drafts while the reply's link proposal is pending, preserves drafts behind already accepted messages, and leaves both schedules intact on an automatic reply
+**Gap.** Unasserted in the carried evidence: booked meeting cancels scheduled work; atomic rollback of draft staling. Asserted: threaded reply linked; permanent bounce stops contact.
 
 #### CAPTURE-004 — Reviewed proposals
 
