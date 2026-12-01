@@ -14,15 +14,16 @@ export type Subscription={
  endpoint:string; fields_json:string; secret_ciphertext:string|null;
  state:'unverified'|'active'|'disabled'; revision:number; created_at:string;
 };
+export type DeliveryClaim={subscription_id:string;event_id:string;lease_id:string;attempts:number};
 
-export const maintenanceClear="NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))";
+const maintenanceClear="NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))";
 const currentAdministrator=`EXISTS(
  SELECT 1 FROM operators o
  JOIN access_legacy_mapping w ON w.singleton=1
  JOIN access_memberships m ON m.workspace_id=w.workspace_id AND m.operator_id=o.id AND m.status='active'
  WHERE o.id=s.administrator_id AND o.setup_owner=1 AND ${nativeFullPredicate}
 )`;
-export const currentSubscription=`${maintenanceClear} AND ${currentAdministrator}
+const currentSubscription=`${maintenanceClear} AND ${currentAdministrator}
  AND EXISTS(SELECT 1 FROM delegation_installation i WHERE i.id=s.installation_id)`;
 
 export class WebhookRepository {
@@ -137,7 +138,52 @@ export class WebhookRepository {
   ]);
  }
 
- replayAudit(actor:AuthenticatedOperator,subscriptionId:string,eventId:string,lease:string){
+ async failInterruptedDeliveries(now:string,maximumAttempts:number){
+  await this.db.prepare(`UPDATE deal_webhook_deliveries SET state='failed',lease_id=NULL,
+   failure='The final attempt was interrupted. The receiver may have accepted it.'
+   WHERE state='sending' AND due_at<=? AND attempts>=? AND ${maintenanceClear}`).bind(now,maximumAttempts).run();
+ }
+
+ claimDelivery(now:string,lease:string,expires:string,maximumAttempts:number){
+  return this.db.prepare(`UPDATE deal_webhook_deliveries SET state='sending',lease_id=?,due_at=?,
+    attempts=attempts+1,total_attempts=total_attempts+1,last_attempt_at=?
+   WHERE (subscription_id,event_id)=(SELECT subscription_id,event_id FROM deal_webhook_deliveries
+    WHERE state IN('pending','sending') AND due_at<=? AND attempts<? ORDER BY due_at,event_id LIMIT 1)
+    AND ${maintenanceClear} RETURNING subscription_id,event_id,lease_id,attempts`)
+   .bind(lease,expires,now,now,maximumAttempts).first<DeliveryClaim>();
+ }
+
+ async claimReplay(actor:AuthenticatedOperator,subscriptionId:string,eventId:string,lease:string,now:string,expires:string){
+  const [result]=await this.administer(actor,[
+   this.db.prepare(`UPDATE deal_webhook_deliveries SET state='sending',lease_id=?,due_at=?,
+    attempts=1,total_attempts=total_attempts+1,last_attempt_at=?
+    WHERE subscription_id=? AND event_id=? AND state='failed'
+    AND EXISTS(SELECT 1 FROM deal_webhook_subscriptions WHERE id=? AND state='active'
+     AND installation_id IN(SELECT id FROM delegation_installation))
+    RETURNING subscription_id,event_id,lease_id,attempts`).bind(lease,expires,now,subscriptionId,eventId,subscriptionId),
+   this.replayAudit(actor,subscriptionId,eventId,lease),
+  ]);
+  return result.results[0] as DeliveryClaim|undefined;
+ }
+
+ loadDelivery(claim:DeliveryClaim,now:string,revision?:number){
+  return this.db.prepare(`SELECT s.*,d.deal_id, t.occurred_at,
+    json_extract(t.payload_json,'$.previous') AS previous_stage, json_extract(t.payload_json,'$.current') AS current_stage
+   FROM deal_webhook_deliveries d JOIN deal_webhook_subscriptions s ON s.id=d.subscription_id
+   JOIN opportunities odeal ON odeal.id=d.deal_id AND odeal.company_id=s.company_id
+   JOIN timeline_entries t ON t.id=d.event_id AND t.kind='stage.changed'
+   WHERE s.id=? AND d.event_id=? AND d.lease_id=? AND d.due_at>? AND s.state='active' AND s.secret_ciphertext IS NOT NULL
+   AND (? IS NULL OR s.revision=?) AND ${currentSubscription}`)
+   .bind(claim.subscription_id,claim.event_id,claim.lease_id,now,revision??null,revision??null)
+   .first<Subscription&{deal_id:string;occurred_at:string;previous_stage:string;current_stage:string}>();
+ }
+
+ finishDelivery(claim:DeliveryClaim,state:'delivered'|'failed'|'pending',failure:string|null,due:string){
+  return this.db.prepare(`UPDATE deal_webhook_deliveries SET state=?,failure=?,lease_id=NULL,due_at=?
+   WHERE subscription_id=? AND event_id=? AND lease_id=?`).bind(state,failure,due,claim.subscription_id,claim.event_id,claim.lease_id).run();
+ }
+
+ private replayAudit(actor:AuthenticatedOperator,subscriptionId:string,eventId:string,lease:string){
   return this.db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at)
    SELECT ?,?,'api.webhook_replayed','deal_webhook_subscription',subscription_id,json_object('eventId',event_id),?
    FROM deal_webhook_deliveries WHERE subscription_id=? AND event_id=? AND lease_id=?`)
