@@ -1,0 +1,17 @@
+.sequence-editor :is(h2, h3, p) { overflow-wrap: anywhere; }
+.sequence-editor h3 { margin: 16px 0 8px; }
+.sequence-editor-actions, .sequence-step-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.sequence-editor-actions { margin-bottom: 16px; }
+.sequence-steps { display: grid; gap: 12px; margin: 16px 0; padding: 0; list-style: none; }
+.sequence-step, .sequence-preview { padding: 16px; border: 1px solid var(--ob-line); border-radius: 8px; }
+.sequence-step legend { padding: 0; font-weight: 700; }
+.sequence-step-actions { margin: 4px 0 12px; }
+.sequence-step :last-child { margin-bottom: 0; }
+.sequence-add { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin: 16px 0 24px; }
+.sequence-add label { flex: 1 1 10rem; margin: 0; }
+.sequence-preview { background: var(--ob-wash); margin-bottom: 16px; }
+.sequence-preview h3 { margin-top: 0; }
+.sequence-preview ol { margin-bottom: 0; padding-left: 24px; }
+.sequence-preview li + li { margin-top: 12px; }
+.sequence-preview li span { display: block; color: var(--ob-muted); }
+.sequence-preview li p { margin: 6px 0 0; white-space: pre-wrap; }

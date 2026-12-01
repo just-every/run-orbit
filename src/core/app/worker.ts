@@ -105,7 +105,9 @@ async function handle(request: Request, bindings: PlatformBindings, executionCon
       if (!setupPath && (request.method === "GET" || request.method === "HEAD")) { const moved = await movedPage(bindings.DB, url, operator.operatorId); if (moved) return moved; }
       // While an archive is restored every page waits on Settings › Data, which shows the restore's progress.
       if(path!=="/app/settings/data"&&await archiveImportActive(bindings.DB))return new Response(null,{status:302,headers:{Location:"/app/settings/data"}});
-      if(bindings.AUTH_LOCAL!=="true"&&request.method==='GET')executionContext.waitUntil(runRequestTimers(bindings.DB,mailboxTransportResolver(bindings.DB,createOutboundMail(bindings),{security:createSourceSecurity(bindings),origin:bindings.AUTH_ORIGIN})));
+      // Browsing a sequence definition must not advance the outbound scheduler.
+      const sequenceLibrary = /^\/app\/settings\/mail\/sequences\/*$/.test(path);
+      if(bindings.AUTH_LOCAL!=="true"&&request.method==='GET'&&!sequenceLibrary)executionContext.waitUntil(runRequestTimers(bindings.DB,mailboxTransportResolver(bindings.DB,createOutboundMail(bindings),{security:createSourceSecurity(bindings),origin:bindings.AUTH_ORIGIN})));
     }
     return start.fetch(request);
 }

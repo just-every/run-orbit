@@ -5,14 +5,14 @@ import {formatDateTime} from './formatters';
 import {useAccessPages} from '../../fold-ui/workspace';
 import './notifications.css';
 interface Notification {id:string;href:string|null;opportunityId:string|null;opportunityTitle:string|null;recordTitle?:string|null;kind:string;message:string;createdAt:string;readAt:string|null}
-export function useNotifications(){
+export function useNotifications(poll = true){
  const [data,setData]=useState<{notifications:Notification[];unread:number}>({notifications:[],unread:0}),[error,setError]=useState('');
- useEffect(()=>{let active=true;async function load(){try{const response=await fetch('/api/v1/notifications');if(!response.ok)throw new Error('Notifications could not load.');const next=await response.json() as typeof data;if(active){setData(next);setError('');}}catch(e){if(active)setError(e instanceof Error?e.message:'Notifications unavailable.');}}void load();const timer=setInterval(()=>void load(),4000);return()=>{active=false;clearInterval(timer);};},[]);
+ useEffect(()=>{if(!poll)return;let active=true;async function load(){try{const response=await fetch('/api/v1/notifications');if(!response.ok)throw new Error('Notifications could not load.');const next=await response.json() as typeof data;if(active){setData(next);setError('');}}catch(e){if(active)setError(e instanceof Error?e.message:'Notifications unavailable.');}}void load();const timer=setInterval(()=>void load(),4000);return()=>{active=false;clearInterval(timer);};},[poll]);
  async function read(id:string){try{const response=await fetch(`/api/v1/notifications/${id}/read`,{method:'POST',keepalive:true});if(!response.ok)throw new Error('Could not mark the notification read.');setData(old=>({notifications:old.notifications.map(item=>item.id===id?{...item,readAt:new Date().toISOString()}:item),unread:Math.max(0,old.unread-(old.notifications.find(item=>item.id===id)?.readAt?0:1))}));}catch(e){setError(e instanceof Error?e.message:'Could not mark the notification read.');}}
  return {data,error,read};
 }
 /** The unread count the menu shows beside Notifications. A failed read keeps the last count, so the menu never flashes. */
-export function useUnreadCount(){return useNotifications().data.unread;}
+export function useUnreadCount(poll = true){return useNotifications(poll).data.unread;}
 /** Ink line icons, one per category: a flag for NOW, a speech bubble for a reply, an envelope with a mark for delivery. */
 const notificationIconPaths={
  assignment:<><circle cx="16" cy="10" r="5"/><path d="M6 28v-4a10 10 0 0 1 20 0v4"/></>,

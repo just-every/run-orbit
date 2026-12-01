@@ -13,7 +13,7 @@ import {proveOptOutArchive} from './opt-out-archive';
 export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<ReturnType<typeof launchFixture>>,data:Awaited<ReturnType<typeof currentSalesData>>,archive:{manifest:any;parts:ArchivePart[]},setTime:(at:number)=>void){
  for(const part of archive.parts)assert.equal(await archiveHash(part.records),part.sha256,'all exported part digests validate');
  const rows=(document:typeof archive,table:string)=>document.parts.flatMap(part=>part.records.filter(row=>row.table===table).map(row=>row.row));
- const categories=['workspace_settings','pipeline_stages','signal_sources','signal_links','timeline_entry_records','evaluations','evaluation_contributions','recommendations','recommendation_evidence','notifications','outbound_opt_out_capabilities','outbound_messages','drafts','schema_types','ai_calls','ai_previews','contacts','companies','opportunities','record_aliases','pipelines','pipeline_stage_rules','sales_tasks','sales_task_series','sales_task_timeline','opportunity_stakeholder_roles','opportunity_buying_context','contact_company_relationships','analytics_definitions','analytics_snapshots','analytics_snapshot_sources','content_entities','content_revisions','publication_operations','form_spam','marketing_form_submissions','consent_events','capture_sources','capture_items','capture_proposals','handoff_tasks','timeline_entries','signals','audit_entries',...workflowArchiveTables];
+ const categories=['workspace_settings','pipeline_stages','signal_sources','signal_links','timeline_entry_records','evaluations','evaluation_contributions','recommendations','recommendation_evidence','notifications','outbound_opt_out_capabilities','outbound_messages','drafts','schema_types','ai_calls','ai_previews','contacts','companies','opportunities','record_aliases','pipelines','pipeline_stage_rules','sales_tasks','sales_task_series','sales_task_timeline','opportunity_stakeholder_roles','opportunity_buying_context','contact_company_relationships','analytics_definitions','analytics_snapshots','analytics_snapshot_sources','content_entities','content_revisions','sales_sequence_versions','publication_operations','form_spam','marketing_form_submissions','consent_events','capture_sources','capture_items','capture_proposals','handoff_tasks','timeline_entries','signals','audit_entries',...workflowArchiveTables];
  const emptyWorkflowTables=['workflow_field_policies','workflow_rotation'];
  for(const table of categories.filter(name=>name!=='record_aliases'&&!emptyWorkflowTables.includes(name)))assert.ok(rows(archive,table).length>0,`${table} has populated current data`);
  const text=JSON.stringify(archive);assert.ok(!text.includes('anonymous-before-export@example.test'));
@@ -21,7 +21,14 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  for(const table of ['capture_credentials','sessions','access_grants','access_invitations','access_form_authorities','delegation_grants','delegation_codes'])assert.ok(!archive.manifest.tables.some((entry:any)=>entry.name===table),`${table} never travels`);
  const session=await testAuth(target.db).createSession(target.actor),cookie=`__Host-orbit_session=${session.token}`,app=createApp({database:target.db,assets:{fetch:async()=>new Response(null,{status:404})}});
  const request=(path:string,body?:unknown,method=body===undefined?'GET':'POST',override?:string)=>app.request('https://orbit.test'+path,{method,headers:{Cookie:override??cookie,Origin:'https://orbit.test','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
- const call=async(path:string,body?:unknown,method?:string)=>{const response=await request(path,body,method);assert.ok(response.ok,`${path}: ${response.status} ${await response.clone().text()}`);return response.json() as Promise<any>;};
+ const call=async(path:string,body?:unknown,method?:string,override?:string)=>{const response=await request(path,body,method,override);assert.ok(response.ok,`${path}: ${response.status} ${await response.clone().text()}`);return response.json() as Promise<any>;};
+ const restoredSequence=await call(data.sequencePath);
+ assert.deepEqual(restoredSequence,{current:{...data.savedSequence.current,owned:false},revisions:[2]});
+ const historicalPath=data.sequencePath+'/revisions/1';
+ assert.equal((await request(historicalPath)).status,404,'A private revision stays private after restore');
+ const sourceOperator=await testAuth(target.db).createSession(source.operator);
+ const historicalSequence=await call(historicalPath,undefined,'GET',`__Host-orbit_session=${sourceOperator.token}`);
+ assert.match(historicalSequence.steps[0].body,/ana@acme\.example/);
  await proveWorkflowCustody(source,target,data.workflow,request);
  let job=await call('/api/v1/records/archive/exports',{});
  while(job.state==='preparing')job=await call(`/api/v1/records/archive/exports/${job.id}/advance`,{});
@@ -48,7 +55,7 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
   const stable=(entries:typeof original)=>entries.map(row=>JSON.stringify(row)).sort();
   assert.equal(await lineageHash(stable(restored)),await lineageHash(stable(original)),`${table} complete content digest survives`);
  }
- const otherSession=await testAuth(target.db).createSession(source.operator);assert.equal((await request(`/api/v1/records/archive/exports/${job.id}/download`,undefined,'GET',`__Host-orbit_session=${otherSession.token}`)).status,404,'one full operator cannot download another operator export job');
+ assert.equal((await request(`/api/v1/records/archive/exports/${job.id}/download`,undefined,'GET',`__Host-orbit_session=${sourceOperator.token}`)).status,404,'one full operator cannot download another operator export job');
  assert.equal(await target.db.prepare('SELECT count(*) n FROM access_form_authorities').first('n'),0);
  assert.equal(await target.db.prepare('SELECT count(*) n FROM publication_targets').first('n'),0);
  assert.equal(await target.db.prepare('SELECT count(*) n FROM delegation_grants').first('n'),0);
@@ -65,6 +72,7 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  const absent=(value:unknown)=>{const serialized=JSON.stringify(value);for(const privateValue of data.privateValues)assert.ok(!serialized.includes(privateValue),`erased ${privateValue} absent`);};
  for(const kind of ['contact','company','opportunity'])absent(await call(`/api/v1/records/${kind}?q=${encodeURIComponent('ana@acme.example')}`));
  assert.equal((await request(`/api/v1/records/contact/${source.ana}`)).status,404);
+ assert.equal((await request(data.sequencePath)).status,404,'Erasure removes the entire sequence when only a historical revision contains the mailbox');
  absent(await call(`/api/v1/records/company/${source.company}`));absent(await call(`/api/v1/records/opportunity/${source.opportunity}`));
  absent(await call('/api/v1/tasks?view=all'));absent(await call('/api/v1/capture/proposals'));absent(await call('/api/v1/today'));
  const report=await request(`/api/v2/workspaces/workspace/operations/snapshots/${data.report.id}/export`);assert.ok(report.status>=400,'erased report sources cannot be read');

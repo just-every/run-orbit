@@ -18,6 +18,9 @@ test('DATA-003 current sales capabilities round-trip without authority and erase
     await connectSource(f.db, { id: 'capture-provider', adapter: 'fake-mail', name: 'Provider mailbox', scope: { mail: { folders: ['INBOX'] } }, credential: 'provider-grant-never-exported' }, security, f.operator);
     const sealed = await f.db.prepare("SELECT ciphertext FROM capture_credentials WHERE source_id='capture-provider'").first<{ ciphertext: string }>();
     const current=await currentSalesData(f);
+    const sequencePath=current.sequencePath.replace('/api/v1/', '');
+    assert.equal((await target.request(sequencePath)).status,404,'A different installation cannot read the shared sequence by ID');
+    assert.equal((await target.request(sequencePath,'GET',undefined,{Cookie:f.cookie})).status,401,'A source session grants no access in another installation');
     const archive = await exported(f), names = archive.manifest.tables.map((table: { name: string }) => table.name), text = JSON.stringify(archive);
     for (const table of ['capture_sources', 'capture_items', 'capture_proposals']) assert.ok(names.includes(table), `${table} is exported`);
     assert.ok(!names.includes('capture_credentials'));

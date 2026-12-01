@@ -18,6 +18,15 @@ export async function currentSalesData(f:CaptureFixture){
   assert.ok(response.ok,`${method} ${path}: ${response.status} ${await response.clone().text()}`);return response.json() as Promise<any>;
  };
  const native='/api/v1',fold='/api/v2/workspaces/workspace',operations=fold+'/operations';
+ const sequenceInput={name:'Rollout sequence',visibility:'private',steps:[
+  {kind:'email',delayBusinessDays:0,subject:'Rollout',body:'Send the proposal to ana@acme.example.'},
+  {kind:'wait',delayBusinessDays:2},
+ ]};
+ const initialSequence=await call(native+'/sequences',sequenceInput);
+ const sequencePath=native+'/sequences/'+initialSequence.current.id;
+ const savedSequence=await call(sequencePath,{...sequenceInput,visibility:'workspace',revision:1,steps:[
+  {kind:'call',delayBusinessDays:3,instructions:'Confirm the rollout.'},
+ ]},'PUT');
  const record=await call(`${native}/records/contact/${f.ana}`);
  await call(`${native}/records/contact/${f.ana}`,{...record.record,custom_fields:{Budget:'USD 40,000',Territory:'West'},company_id:f.company},'PUT');
  const pipeline=await call(`${native}/settings/pipelines`,{name:'Renewals',stages:[{name:'Review',probability:70,requiredFields:[],staleIntervalDays:7}]});
@@ -71,5 +80,5 @@ export async function currentSalesData(f:CaptureFixture){
  const accepted=await f.app.request('https://orbit.test/api/v2/access/invitations/accept',{method:'POST',headers:{Cookie:reader.cookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:JSON.stringify({token:invitation.token})});assert.equal(accepted.status,200);
  const denied=await f.app.request('https://orbit.test/api/v1/records/archive/exports',{method:'POST',headers:{Cookie:reader.cookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:'{}'});assert.equal(denied.status,403,'report access never grants complete export');
  const workflow=await seedWorkflowCustody(f,call),optOut=await seedOptOutArchive(f);
- return {reader,call,report,forms:forms+'/'+saved.id,operation:compiled.operationId,token,workflow,optOut,privateValues:['ana@acme.example','Private reviewed form enquiry','Private rollout task','Private account planning']};
+ return {reader,call,report,sequencePath,savedSequence,forms:forms+'/'+saved.id,operation:compiled.operationId,token,workflow,optOut,privateValues:['ana@acme.example','Private reviewed form enquiry','Private rollout task','Private account planning']};
 }

@@ -64,11 +64,14 @@ export async function proveReleasedForecastUpgrade(){
   await target.upgrade('0049_opt_out_capabilities.sql');db=target.db;await assertRetained(db,before);
   const preceding=await snapshot(db),precedingCatalog=await releasedCatalog(db),precedingHash=await foldSchemaHash(precedingCatalog);
   await target.upgrade('0091_zoom_meetings.sql');db=target.db;
-  const beforeFormNotice=await snapshot(db),beforeFormNoticeCatalog=await foldInstalledCatalog(db),beforeFormNoticeHash=await foldSchemaHash(beforeFormNoticeCatalog);
+  const beforeFormNotice=await snapshot(db),beforeFormNoticeCatalog=await foldInstalledCatalog(db,'before-sequences'),beforeFormNoticeHash=await foldSchemaHash(beforeFormNoticeCatalog);
+  await target.upgrade('0093_owner_signin_rer.sql');db=target.db;
+  const beforeSequences=await snapshot(db),beforeSequencesCatalog=await foldInstalledCatalog(db,'before-sequences'),beforeSequencesHash=await foldSchemaHash(beforeSequencesCatalog);
   await target.upgrade();db=target.db;
   await assertRetained(db,before);await assertRetained(db,preceding);
   const installed=await foldInstalledCatalog(db),preDirect=preDirectNotificationCatalog(installed),currentRows=await snapshot(db);
   assert.deepEqual((await validateFoldManifest(db,manifestFor(installed,currentRows,await foldSchemaHash(installed),now))).inputCatalog,installed);
+  assert.deepEqual((await validateFoldManifest(db,manifestFor(beforeSequencesCatalog,beforeSequences,beforeSequencesHash,now))).inputCatalog,beforeSequencesCatalog);
   assert.deepEqual(preFormSubmissionNotificationCatalog(installed),beforeFormNoticeCatalog,'A notification-only migration preserves the preceding archive schema exactly');
   assert.deepEqual((await validateFoldManifest(db,manifestFor(beforeFormNoticeCatalog,beforeFormNotice,beforeFormNoticeHash,now))).inputCatalog,beforeFormNoticeCatalog);
   assert.deepEqual((await validateFoldManifest(db,manifestFor(preDirect,currentRows,await foldSchemaHash(preDirect),now))).inputCatalog,preDirect,'An archive before direct-person suppression still restores when only its notification trigger inventory differs');

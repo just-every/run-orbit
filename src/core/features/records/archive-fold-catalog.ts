@@ -1,4 +1,4 @@
-import {leadArchiveTables,selectedFoldTables} from '../../shared/archive-lineage';
+import {leadArchiveTables,sequenceArchiveTables,selectedFoldTables} from '../../shared/archive-lineage';
 import {archiveSchemaObjects,type SchemaObjectTable} from './archive-schema-objects';
 import {storedLegacyLineage} from './archive-lineage';
 import {archiveHash,type ArchiveTable,type ArchiveColumn} from './archive-schema';
@@ -10,17 +10,18 @@ export const foldDomainTables=selectedFoldTables;
 export const foldAuthorityTables=['access_invitations','access_grants','access_form_authorities'] as const;
 export const foldExcludedTables=new Set(['agent_door_state','agent_door_agents','agent_door_audit','agent_door_calls','agent_door_approvals','agent_door_reviews','agent_door_events','agent_door_usage','agent_door_replay_aliases','agent_door_relay','agent_door_retired_refs','bs_settings','bs_overrides','bs_logo','bs_team','bs_audit','bs_retired','bs_assert','orbit_agent_write_context','api_credentials', 'call_credentials','sessions','magic_links','owner_bootstrap','sample_seed_runs','first_run_setup','d1_migrations','public_rate_limits','auth_rate_limits','runtime_controls','record_erasure_signals','access_write_guards','mailbox_send_authorizations','capture_credentials','capture_oauth','capture_locks','slack_credentials','slack_action_tokens','deal_file_deletions','deal_call_file_cleanup','deal_record_file_cleanup','record_owner_reviews',...foldAuthorityTables]);
 export async function foldArchiveCatalog(db:D1Database){const catalog=await foldInstalledCatalog(db);if(catalog.filter(t=>!(foldDomainTables as readonly string[]).includes(t.name)).length>100&&!await storedLegacyLineage(db,catalog))throw new RecordError(400,'Current archives retain the 100-table base allowance; complete legacy evidence is required for its exact known additions.');return catalog;}
-export function foldInstalledCatalog(db:D1Database){return read(db);}
-async function read(db:D1Database):Promise<ArchiveTable[]>{
+export async function foldInstalledCatalog(db:D1Database, profile:'current'|'before-sequences'='current'):Promise<ArchiveTable[]>{
+ const domainTables=profile==='before-sequences'?foldDomainTables.filter(name=>!(sequenceArchiveTables as readonly string[]).includes(name)):foldDomainTables;
  const inventory=(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all<{name:string}>()).results.map(row=>row.name);
  const leadTables=(leadArchiveTables as readonly string[]);
- const requiredDomain=foldDomainTables.filter(name=>!leadTables.includes(name));
+ const requiredDomain=domainTables.filter(name=>!leadTables.includes(name));
  // An older installation has neither lead table, while an incomplete lead migration is invalid.
  if(leadTables.some(name=>inventory.includes(name))&&!leadTables.every(name=>inventory.includes(name)))throw new RecordError(400,'The complete lead archive schema is not installed.');
  for(const name of [...requiredDomain,...foldKnownNativeAdditions,...foldAuthorityTables,'archive_fold_generation','archive_storage_reservations'])if(!inventory.includes(name))throw new RecordError(400,'The complete folded source generation is not installed.');
+ if(profile==='before-sequences'&&sequenceArchiveTables.some(name=>inventory.includes(name)))throw new RecordError(400,'The database already has sequence definitions.');
  const generation=await db.prepare('SELECT generation FROM archive_fold_generation WHERE singleton=1').first<{generation:string}>();if(generation?.generation!=='orbit-fold-1')throw new RecordError(400,'Unknown archive source generation.');
  const names=inventory.filter(name=>!foldExcludedTables.has(name)&&!['ik_', 'crm_import_', 'delegation_', 'identity_', 'oa_','sqlite_','_cf_','rer_','record_search','timeline_search','archive_'].some(prefix=>name.startsWith(prefix)));
- const additions=new Set<string>([...foldDomainTables,...foldKnownNativeAdditions]);if(names.filter(name=>!additions.has(name)).length>100||names.length>100+foldDomainTables.length+foldKnownNativeAdditions.length)throw new RecordError(400,'The base archive catalog exceeds its unchanged 100-table allowance.');
+ const additions=new Set<string>([...domainTables,...foldKnownNativeAdditions]);if(names.filter(name=>!additions.has(name)).length>100||names.length>100+domainTables.length+foldKnownNativeAdditions.length)throw new RecordError(400,'The base archive catalog exceeds its unchanged 100-table allowance.');
  if(names.some(name=>!/^[a-z_][a-z0-9_]*$/.test(name)))throw new RecordError(400,'Archive table uses an unsupported identifier.');
  const objects=(await db.prepare('SELECT tbl_name,type,name,sql FROM sqlite_master WHERE tbl_name IN(SELECT value FROM json_each(?)) ORDER BY tbl_name,type,name').bind(JSON.stringify(names)).all<{tbl_name:string;type:string;name:string;sql:string|null}>()).results;
  const columns=(await db.prepare('SELECT n.value AS table_name,c.cid,c.name,c.type,c."notnull",c.dflt_value,c.pk FROM json_each(?) n CROSS JOIN pragma_table_info(n.value) c ORDER BY n.value,c.cid').bind(JSON.stringify(names)).all<ArchiveColumn&{table_name:string}>()).results;

@@ -24,6 +24,7 @@ import { evaluationStatements } from '../workbench/evaluation-repository';
 import { createId } from '../../shared/ids';
 import { audit, RecordError, requireRecord, type RecordKind } from './shared';
 import {relationshipContactErasure} from '../relationships/erasure';
+import {sequenceMailboxErasure} from '../sequences/privacy';
 import {messageContactErasure} from '../drafts/privacy';
 import {mailchimpErasure} from '../marketing/deletions';
 import {contactAgentErasureStatements} from '../agent-door/contact-erasure';
@@ -61,7 +62,7 @@ export class DataRepository {
    statements.push(...await contactAgentErasureStatements(db,this.agentErasureSecret,id,[...identities,...retiredIds]));
    statements.push(...await workflowContactErasure(db,id,identities));
    statements.push(...apiCredentialErasure(db,kind,id,identities));
-   statements.push(...messageContactErasure(db,identities));
+   statements.push(...messageContactErasure(db,identities),...sequenceMailboxErasure(db,identities));
    statements.push(...formAbuseErasure(db,identities));
    statements.push(...taskContactErasure(db,id,identities));
    statements.push(...relationshipContactErasure(db,id,identities));

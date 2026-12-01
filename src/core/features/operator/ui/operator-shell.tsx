@@ -20,14 +20,16 @@ interface OperatorShellProps extends PropsWithChildren {
   restricted?: boolean;
   /** For a restricted (collaborator) shell: whether their profile reads Reports. */
   reports?: boolean;
+  /** Read-only authoring surfaces can opt out of the notification poll and its hosted timers. */
+  pollNotifications?: boolean;
 }
 
 /** The console's frame in Orbit's brand: the lockup, the daily jobs (or, on Settings pages, the Settings areas), Settings
  * and Sign out apart at the right end; at phone width the lockup and Menu, which opens the same menu as a sheet. */
-export function OperatorShell({ action, children, eyebrow, title, heading, restricted=false, reports=true }: OperatorShellProps) {
+export function OperatorShell({ action, children, eyebrow, title, heading, restricted=false, reports=true, pollNotifications=true }: OperatorShellProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const access=useAppAccess();
-  const menu = operatorMenu(pathname, restricted||!access.full, reports&&access.reports, access.workspace), unread = useUnreadCount();
+  const menu = operatorMenu(pathname, restricted||!access.full, reports&&access.reports, access.workspace), unread = useUnreadCount(pollNotifications);
   // Leaving a page waits for its saves; a refused one keeps the page with a note at its top.
   useLeaveGuard();
   return (

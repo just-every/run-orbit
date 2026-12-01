@@ -19,6 +19,7 @@ import {mailchimpHandoffRoutes,mailchimpSettingsRoutes} from '../features/market
 import {mailchimpWebhookRoutes} from '../features/marketing/webhook';
 import {mailchimpDeletionProcessing} from '../features/marketing/deletions';
 import {createLibraryRoutes} from '../features/drafts/library-routes';
+import {createSequenceRoutes} from '../features/sequences/routes';
 import {createSalesTaskRoutes} from '../features/tasks';
 import {createRelationshipRoutes} from '../features/relationships';
 import type {ProviderFetch} from '../features/capture/providers/config';
@@ -122,6 +123,8 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
     if (!["GET","HEAD","OPTIONS"].includes(context.req.method) && context.req.header("Origin") !== new URL(context.req.url).origin) return context.json({error:"Request origin is not allowed."},403);
     await next();
   });
+  // Sequence authoring does not run the request timers or collect workflow runs.
+  app.route('/api/v1/sequences',createSequenceRoutes(input.database));
   app.use('/api/v1/*',async(context,next)=>{
     await next();
     if(input.hosted&&context.req.method==='GET'&&context.res.status<400)
