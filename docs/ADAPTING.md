@@ -55,5 +55,13 @@ decision needs source code, see [record policies](../RECORD-POLICIES.md) for the
 policy functions and the entry points that actually consult them.
 
 Record the business settings alongside any source profile. Verify the journey
-in the local app, then stop the server and run the relevant tests and
-`rer verify` as described in [TESTING.md](../TESTING.md).
+in the local app. If you are keeping source changes in your fork, stage any
+new files and regenerate and check the source lock:
+
+```sh
+node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+node node_modules/@runeditrun/rer/edition-authoring/cli.mjs check
+```
+
+Stop the server before the relevant tests and `rer verify`. See
+[TESTING.md](../TESTING.md) for the verification commands.

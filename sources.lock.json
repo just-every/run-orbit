@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "4af338f30ef0502abaa35fbf172239ed4a5d4666cff52e0fecade5a5596392bc",
+      "sha256": "2dec7e67c65007acceeb1f304caec01a3ab4ec14cca30cf8c5b30910bacd60b4",
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
@@ -7467,7 +7467,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/typed-field-settings.tsx": {
-      "sha256": "197fe85023637864651f9bb6572594619a2c76ca3e9efa0c90110a2efd7ed511",
+      "sha256": "e24a772857e3079587f2a7c1193f43fcf81e9b3e262729c98d1646279ef62692",
       "executable": false
     },
     "src/core/features/operator/ui/typed-field-words.ts": {
