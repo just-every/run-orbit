@@ -1731,7 +1731,7 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
 3. Preview the ordered steps and business-day delays, reopen the saved revision after reload, and prove that saving and previewing create no outbound work. Editing a copy leaves the shared original intact.
 
 **Evidence.** `src/core/features/sequences/`, `src/routes/app.settings.mail.sequences.tsx`, `tests/support/sequence-authoring.ts`, `tests/e2e/sequences.mjs`
-**Gap.** Full operators can author, reorder and preview the five step types, save immutable revisions with business-day delays, share within the workspace and copy a shared definition to edit privately. Team-scoped sharing, manager locks, conditions, step CC and opt-out settings are pending. Reviewed enrollment and execution remain under SEQUENCE-004.
+**Gap.** Full operators can author, reorder and preview the five step types, save immutable revisions with business-day delays, share within the workspace and copy a shared definition to edit privately. Saving and previewing leave outbound work untouched. Team-scoped sharing, role-specific authoring, manager locks, conditions, step CC and opt-out settings are pending. Reviewed enrollment and execution remain under SEQUENCE-004.
 
 #### SEQUENCE-004 — Sequence enrollment and scheduled steps
 

@@ -12,6 +12,12 @@ export async function sequenceLibraryJourney(seller, teammate) {
     ['linkedin', 'Manual LinkedIn', '1', 'Follow up manually.'],
   ];
   await seller.goto('/app/settings/mail/library');
+  const notificationPolls = [];
+  const observePoll = request => {
+    if (new URL(request.url()).pathname === '/api/v1/notifications' &&
+      new URL(request.frame().url()).pathname === '/app/settings/mail/sequences') notificationPolls.push(request.method());
+  };
+  seller.on('request', observePoll);
   await seller.getByRole('link', { name: 'Sequences', exact: true }).click();
   await expect(seller.getByRole('heading', { name: 'Sequences', exact: true })).toBeVisible();
   await seller.getByLabel('Sequence name').fill(title);
@@ -73,4 +79,6 @@ export async function sequenceLibraryJourney(seller, teammate) {
   await expect(preview(teammate)).toContainText('Agree on next steps');
   await expect(preview(teammate).locator('li strong')).toHaveText(ordered);
   expect(await teammate.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  seller.off('request', observePoll);
+  expect(notificationPolls).toEqual([]);
 }
