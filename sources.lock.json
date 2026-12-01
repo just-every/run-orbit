@@ -10847,7 +10847,7 @@
       "executable": false
     },
     "tests/e2e/worker-smoke.spec.mjs": {
-      "sha256": "123e5a5ee7f643b9f93d916c965ad128c75ecd31ac1c2fbd5f19b35e64015613",
+      "sha256": "2b56e88f4f50924d32738ecfb1fae2a5984462dc5b808aa56ae4f5f0cd7c221c",
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {
@@ -11715,7 +11715,7 @@
       "executable": false
     },
     "tests/support/integrations-api-guide.mjs": {
-      "sha256": "56eeb50cff4a777239996e8623e086631cf9851d3b9bb9cf097cfe97a331d220",
+      "sha256": "58fd29d29fced71c7656ea2417a41fa35cfd53c749b348b0e127e15f5de407dd",
       "executable": false
     },
     "tests/support/isolated-database.ts": {

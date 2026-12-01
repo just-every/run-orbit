@@ -98,7 +98,12 @@ async function proveDocsAndCredentialSetup({page}) {
   await expect(menu.locator('[aria-current="page"]')).toHaveAttribute('href', links[1]);
   await expectNoHorizontalOverflow(page);
   expect(failures).toEqual([]);
-  await proveIntegrationsApiGuide(page,test.info());
+  try {
+    await proveIntegrationsApiGuide(page,test.info());
+  } finally {
+    // Close the credential page before Playwright can retain a failure snapshot of it.
+    await page.close();
+  }
 }
 
 // Keep the one-time secrets out of Playwright's automatic traces and screenshots.

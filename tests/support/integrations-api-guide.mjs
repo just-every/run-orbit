@@ -93,11 +93,10 @@ export async function proveIntegrationsApiGuide(page,info){
  const revoke=row.getByRole('button',{name:'Revoke '+name,exact:true});
  let releaseRefresh;
  const refreshHeld=new Promise(resolve=>{releaseRefresh=resolve;});
- const holdRefresh=async route=>{
-  if(route.request().method()==='GET')await refreshHeld;
+ await page.route('**'+nativePath,async route=>{
+  await refreshHeld;
   await route.continue();
- };
- await page.route('**'+nativePath,holdRefresh);
+ },{times:1});
  try{
   await row.getByRole('button',{name:'Rotate '+name,exact:true}).click();
   await row.getByRole('button',{name:'Confirm rotation',exact:true}).click();
@@ -107,7 +106,6 @@ export async function proveIntegrationsApiGuide(page,info){
   await expect(revoke).toBeDisabled();
  }finally{
   releaseRefresh();
-  await page.unroute('**'+nativePath,holdRefresh);
  }
  await expect(revoke).toBeEnabled();
  expect((await bearerRead('originalCredentialSecret',deal.id)).status).toBe(401);
