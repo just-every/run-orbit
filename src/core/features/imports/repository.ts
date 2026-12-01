@@ -14,6 +14,7 @@ import {reviewStatements,reviewPlan} from './reviews';
 import {importOwnerSummary} from './owners';
 import {importReviewRows} from './review-labels';
 import type { ImportInput } from './contracts';
+import {salesforceReviewCurrency} from './salesforce/csv';
 export const importAuthority=(actor:AuthenticatedOperator)=>sql("EXISTS(SELECT 1 FROM sessions s JOIN operators o ON o.id=s.operator_id JOIN access_memberships m ON m.operator_id=o.id WHERE s.id=? AND s.operator_id=? AND s.revoked_at IS NULL AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND o.status='active' AND m.workspace_id='workspace' AND m.status='active' AND m.role='legacy_operator' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=o.id)) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))",actor.sessionId,actor.operatorId);
 export class ImportRepository {
  constructor(readonly db:D1Database,readonly actor:AuthenticatedOperator){}
@@ -28,8 +29,21 @@ export class ImportRepository {
  async status(id:string){const row=await this.review(id),context=this.context(row.namespace);return{id,...row.plan_json==='null'?{sourceWithdrawn:true,sourceWithdrawalReason:row.sourceWithdrawalReason}:summary(JSON.parse(row.plan_json)),job:row.job_id?await readD1ImportJob(row.job_id,context):null,undo:row.job_id?await this.undoReport(row.job_id,context):null};}
  async apply(id:string,fingerprint:string){let review=await this.review(id);if(review.plan_json==='null')throw new RecordError(409,'Source review or connection authority was withdrawn. Start a new import from current source data.');if(review.fingerprint!==fingerprint)throw new RecordError(409,'The dry run changed. Review it again.');const context=this.context(review.namespace,{id,fingerprint}),plan=JSON.parse(review.plan_json) as ImportPlan;
  if(plan.entries.some(e=>e.source.kind==='suppression'&&e.rejection))throw new RecordError(409,'Resolve all rejected suppression rows before applying any records.');
- if(!review.job_id){const p=importAuthority(this.actor);await this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=1 WHERE id=? AND actor_id=? AND ${p.sql}`).bind(id,this.actor.operatorId,...p.params!).run();const job=await createD1ImportJob(plan,{...context,reviewedFingerprint:fingerprint,operationKey:id});await this.db.prepare(`UPDATE crm_import_reviews SET job_id=? WHERE id=? AND actor_id=? AND ${p.sql}`).bind(job.id,id,this.actor.operatorId,...p.params!).run();review=await this.review(id);}
- let job=await readD1ImportJob(review.job_id!,context);
+ let job=review.job_id?await readD1ImportJob(review.job_id,context):undefined;
+ const currency=(!job||['queued','applying','failed'].includes(job.state))?salesforceReviewCurrency(plan):undefined;
+ if(currency===null)throw new RecordError(409,'This Salesforce review did not record the workspace currency. Run a new dry run before applying its amounts.');
+ if(currency){
+  const currentCurrency=sql("EXISTS(SELECT 1 FROM workspace_settings WHERE id='workspace' AND currency=?)",currency);
+  const current=await this.db.prepare(`SELECT ${currentCurrency.sql} AS matches`).bind(currency).first<{matches:number}>();
+  if(!current?.matches)throw new RecordError(409,'The Orbit workspace currency changed after this Salesforce review. Restore that currency or run a new dry run.');
+  const authority=context.authorization.predicate;
+  context.authorization.predicate=(action,destination)=>{
+   const check=authority(action,destination);
+   if(action!=='apply')return check;
+   return sql(`(${check.sql}) AND (${currentCurrency.sql})`,...check.params??[],currency);
+  };
+ }
+ if(!job){const p=importAuthority(this.actor);await this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=1 WHERE id=? AND actor_id=? AND ${p.sql}`).bind(id,this.actor.operatorId,...p.params!).run();const created=await createD1ImportJob(plan,{...context,reviewedFingerprint:fingerprint,operationKey:id});await this.db.prepare(`UPDATE crm_import_reviews SET job_id=? WHERE id=? AND actor_id=? AND ${p.sql}`).bind(created.id,id,this.actor.operatorId,...p.params!).run();review=await this.review(id);job=await readD1ImportJob(review.job_id!,context);}
  if(job.checkpoint===0)job=await applyD1ImportBatches(job.id,{...context,batchSize:1});
  // The first entry is the whole suppression set, committed atomically. Contact and send fences stay shut on failure.
  if(job.checkpoint>0){const p=importAuthority(this.actor);await this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=0 WHERE id=? AND job_id=? AND EXISTS(SELECT 1 FROM ik_jobs WHERE id=? AND checkpoint>0) AND ${p.sql}`).bind(id,job.id,job.id,...p.params!).run();}
@@ -43,4 +57,34 @@ export class ImportRepository {
  return{id,job,undo:await this.undoReport(row.job_id,context)};
  }
 }
-export function summary(plan:ImportPlan){const reviewRow=importReviewRows(plan);return{fingerprint:plan.fingerprint,owners:importOwnerSummary(plan),counts:{...plan.counts,input:plan.counts.input-1-plan.entries.filter(e=>e.source.kind.endsWith('-owner')||e.source.kind==='owner-mapping'||['task-series','task-entry'].includes(e.source.kind)).length},rows:plan.entries.filter(e=>e.source.kind!=='safety'&&e.source.kind!=='owner-mapping'&&!['task-series','task-entry'].includes(e.source.kind)&&!e.source.kind.endsWith('-owner')).map(e=>{const kind=e.source.kind.replace(/-reference$/,''),reference=e.effects.find(effect=>effect.targetKind==='reference'),record=(reference?.value as any)?.row,company=e.effects.find(effect=>effect.targetKind==='company'),review=reviewRow({...e.source,kind}),displayName=review.displayName??(kind==='company'&&e.source.sourceId.startsWith('company-name:')?(company?.value as any)?.row?.name:undefined);const owner=plan.entries.find(item=>item.source.kind===`${kind}-owner`&&(item.source.payload as any).sourceRowId===e.source.sourceId)?.effects[0],ownerChange=(owner?.value as any)?.history;return{...ownerChange?{ownerChange}:{},kind,sourceId:e.source.sourceId,...displayName?{displayName}:{},...review.details?{details:review.details}:{},location:e.source.location,status:e.rejection?'rejected':reference&&record?.record_kind!=='suppression'?'linked':e.effects.length?'ready':'linked',reason:e.rejection??e.unmapped.map(m=>m.reason).join(' '),...record&&['contact','company','deal'].includes(record.record_kind)?{recordKind:record.record_kind==='deal'?'opportunity':record.record_kind,recordId:record.record_id}:{}};}),diagnostics:plan.diagnostics,suppressed:(plan.entries[0].source.payload as any).emails.length};}
+export function summary(plan:ImportPlan){
+ const reviewRow=importReviewRows(plan),salesforce=plan.namespace.startsWith('orbit:salesforce:');
+ const internalEntry=(kind:string)=>kind.endsWith('-owner')||['owner-mapping','task-series','task-entry'].includes(kind);
+ const rows=plan.entries.filter(entry=>entry.source.kind!=='safety'&&!internalEntry(entry.source.kind)).map(entry=>{
+  const kind=entry.source.kind.replace(/-reference$/,'');
+  const reference=entry.effects.find(effect=>effect.targetKind==='reference');
+  const record=(reference?.value as any)?.row;
+  const company=entry.effects.find(effect=>effect.targetKind==='company');
+  const review=reviewRow({...entry.source,kind});
+  const derivedName=kind==='company'&&entry.source.sourceId.startsWith('company-name:')?(company?.value as any)?.row?.name:undefined;
+  const displayName=review.displayName??derivedName;
+  const {destinationStageId}=entry.source.payload as {destinationStageId?:string};
+  const owner=plan.entries.find(item=>item.source.kind===`${kind}-owner`&&(item.source.payload as any).sourceRowId===entry.source.sourceId)?.effects[0];
+  const ownerChange=(owner?.value as any)?.history;
+  const status=entry.rejection?'rejected':reference&&record?.record_kind!=='suppression'?'linked':entry.effects.length||kind==='contact_role'?'ready':'linked';
+  const details=review.details&&{...review.details,...salesforce&&!entry.rejection?{id_in_old_system:entry.source.sourceId}:{}};
+  return {
+   kind,sourceId:entry.source.sourceId,location:entry.source.location,status,
+   reason:entry.rejection??entry.unmapped.map(item=>item.reason).join(' '),
+   ...displayName?{displayName}:{},...details?{details}:{},...ownerChange?{ownerChange}:{},...destinationStageId?{destinationStageId}:{},
+   ...record&&['contact','company','deal'].includes(record.record_kind)?{
+    recordKind:record.record_kind==='deal'?'opportunity':record.record_kind,recordId:record.record_id,
+   }:{},
+  };
+ });
+ return {
+  ...salesforce?{vendor:'salesforce'}:{},fingerprint:plan.fingerprint,owners:importOwnerSummary(plan),
+  counts:{...plan.counts,input:rows.length},rows,diagnostics:plan.diagnostics,
+  suppressed:(plan.entries[0].source.payload as {emails:string[]}).emails.length,
+ };
+}
