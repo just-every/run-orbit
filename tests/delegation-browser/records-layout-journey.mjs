@@ -134,9 +134,10 @@ export async function nativeLongRecordLayoutJourney(page) {
 }
 
 const listPath = { company: '/app/companies', contact: '/app/contacts', opportunity: '/app/opportunities' };
+const allRecordsPath = kind => kind === 'opportunity' ? listPath[kind] : `${listPath[kind]}?owner=all`;
 
 async function editRecordThroughKeyboard(page, kind, title, fieldLabel, editedTitle, afterTitle) {
-  await awaitRecordReload(page, kind, '', () => page.goto(listPath[kind], { waitUntil: 'networkidle' }));
+  await awaitRecordReload(page, kind, '', () => page.goto(allRecordsPath(kind), { waitUntil: 'networkidle' }));
   const search = page.getByRole('searchbox', { name: 'Search records and timeline', exact: true });
   await awaitRecordReload(page, kind, title, () => search.fill(title));
   const card = page.locator('.operator-queue-card').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
@@ -158,7 +159,7 @@ async function editRecordThroughKeyboard(page, kind, title, fieldLabel, editedTi
   await page.reload({ waitUntil: 'commit' });
   await awaitRecordDetail(page, kind, () => page.waitForLoadState('networkidle'));
   await expect(page.getByRole('heading', { name: editedTitle, exact: true, level: 1 })).toBeVisible();
-  await awaitRecordReload(page, kind, '', () => page.goto(listPath[kind], { waitUntil: 'networkidle' }));
+  await awaitRecordReload(page, kind, '', () => page.goto(allRecordsPath(kind), { waitUntil: 'networkidle' }));
   await awaitRecordReload(page, kind, editedTitle, () => page.getByRole('searchbox', { name: 'Search records and timeline', exact: true }).fill(editedTitle));
   await expect(page.getByRole('heading', { name: editedTitle, exact: true })).toBeVisible();
 }
@@ -166,7 +167,7 @@ async function editRecordThroughKeyboard(page, kind, title, fieldLabel, editedTi
 async function expectRecordList(page, kind, title, evidenceName, diagnostics) {
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await awaitRecordReload(page, kind, '', () => page.goto(listPath[kind], { waitUntil: 'networkidle' }));
+    await awaitRecordReload(page, kind, '', () => page.goto(allRecordsPath(kind), { waitUntil: 'networkidle' }));
     await awaitRecordReload(page, kind, title, () => page.getByRole('searchbox', { name: 'Search records and timeline', exact: true }).fill(title));
     const heading = page.getByRole('heading', { name: title, exact: true });
     await expect(heading).toBeVisible();
