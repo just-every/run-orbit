@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AuthenticatedOperator } from '../identity';
-import { attachmentInput, attachmentLimit, tooLarge } from './attachment-upload';
+import { attachmentContentType, attachmentInput, attachmentLimit, tooLarge } from './attachment-upload';
 import { DealAttachmentsRepository } from './attachments';
 import { RecordError } from './shared';
 
@@ -33,7 +33,7 @@ export function dealAttachmentRoutes(db: D1Database, bucket: R2Bucket | undefine
     const encoded = encodeURIComponent(name).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16).toUpperCase());
     return new Response(object.body, {
       headers: {
-        'Content-Type': 'application/octet-stream',
+        'Content-Type': attachmentContentType(name),
         'Content-Length': String(object.size),
         'Content-Disposition': `attachment; filename*=UTF-8''${encoded}`,
         'Cache-Control': 'private, no-store',

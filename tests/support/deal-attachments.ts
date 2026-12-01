@@ -71,6 +71,7 @@ export async function dealAttachmentsProof(db: D1Database, bucket: R2Bucket, act
     });
     const response = await request(filesPath + '/' + saved.id);
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Content-Type'), type);
     assert.equal(response.headers.get('Content-Disposition'), "attachment; filename*=UTF-8''" + encodeURIComponent(name));
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');

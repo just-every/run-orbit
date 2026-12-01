@@ -4207,7 +4207,7 @@
       "executable": false
     },
     "scripts/installer/portability.mjs": {
-      "sha256": "b49d6ba35c28fee193515355432679a12784a44b27f6b1087d9b3ce80eff3416",
+      "sha256": "4599be9da746637860e27f50a56052a3d83bc6a6aeba93cbad1339d92f124f2d",
       "executable": false
     },
     "scripts/installer/remote-transfer.mjs": {
@@ -8215,11 +8215,11 @@
       "executable": false
     },
     "src/core/features/records/attachment-routes.ts": {
-      "sha256": "6a8531004faa5964e28c6068e3f8f81546daaa03594dd94aeabd240491c9c0e2",
+      "sha256": "66e89fec660dd6a1bd190b23acebdf4b0bd757ee2a164b97c281b5957cad07c3",
       "executable": false
     },
     "src/core/features/records/attachment-upload.ts": {
-      "sha256": "cac998050b17a21fc5d0c7144e22c7637316e86f8c9afcc22e6fa95adf015e05",
+      "sha256": "fb98bee168c3169dcc561f71e15eaef62d48355a36c102c909bd4cc6e5b0b897",
       "executable": false
     },
     "src/core/features/records/attachments.ts": {
@@ -11683,7 +11683,7 @@
       "executable": false
     },
     "tests/support/deal-attachments.ts": {
-      "sha256": "ca8286cc43153f84d73ddb40dd142da8e09325652af85102a47412f773799d89",
+      "sha256": "994cc45e5c99999a6efc41b8226574b115de0c059e315d2737e3f8f29f2e818c",
       "executable": false
     },
     "tests/support/delayed-mail-socket.ts": {
