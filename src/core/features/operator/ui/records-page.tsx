@@ -2,6 +2,7 @@ import {SavedRecordViews} from './saved-record-views';
 import {useAppAccess} from '../../access/app-access';
 import {RecordsFilters} from './records-filters';
 import {RecordsList} from './records-list';
+import {SequenceReview} from './sequence-review';
 import {RecordOwner} from './record-owner';
 import {PipelineBoard} from './pipeline-board';
 import './records.css';
@@ -50,6 +51,7 @@ export function RecordsPage({kind}:{kind:RecordKind}){
   {full?<SavedRecordViews kind={kind} search={search} query={query} onSearch={go} onColumns={setColumns} onOpen={()=>setRefreshed(value=>value+1)}/>:null}
   {kind==='opportunity'?<div className="records-tabs" aria-label="Records display">{(['list','board'] as const).map(type=><Link key={type} to={listPath[kind]} search={previous=>({...previous,view:type==='board'?'board':undefined})} replace aria-current={view===type?'page':undefined}>{type==='list'?'List':'Board'}</Link>)}</div>:null}
   {full&&kind!=='opportunity'&&!loading&&!error&&records.length?<label className="record-selection"><input type="checkbox" checked={selected.length===records.length} onChange={e=>setSelected(e.target.checked?records.map(record=>record.id):[])}/>Select visible records</label>:null}
+  {full&&kind==='contact'?<SequenceReview contactIds={loading||error?[]:selected}/>:null}
   {full&&kind!=='opportunity'&&selected.length?<RecordOwner key={`bulk-${kind}-${selected.join('-')}`} kind={kind} ids={selected} operators={settings?.operators??[]} onChanged={reload}/>:null}
   {kind==='opportunity'&&view==='board'&&settings?<PipelineBoard records={!loading&&!error?records:[]} settings={settings} pipelineId={filters.pipeline_id??''}/>:<RecordsList kind={kind} records={!loading&&!error?records:[]} settings={settings} selected={selected} onSelected={setSelected} readOnly={!full} columns={search.columns?search.columns.split(',').map(key=>columns.find(c=>c.key===key)).filter((c):c is {key:string;label:string;archived:boolean}=>Boolean(c)):undefined}/>}
   {kind==='contact'&&records.some(r=>r.contactability==='do_not_contact')?<p className="records-contactability-note">Orbit never emails a contact marked Do not contact. Imported contacts get this mark unless the file said they agreed to email. Open a contact to see why it is marked and how to change it.</p>:null}

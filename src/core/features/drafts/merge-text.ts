@@ -1,0 +1,1 @@
+export const mergeText=(source:string,values:Record<string,string|null>,field:(name:string,value:string|null)=>void=()=>{})=>source.replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(_,name:string)=>{const value=values[name]??null;field(name,value);return value??`{{${name}}}`;});

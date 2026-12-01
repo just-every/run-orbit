@@ -1,0 +1,18 @@
+.sequence-review {
+  border: 1px solid currentColor;
+  border-radius: .75rem;
+  padding: 1rem;
+  min-width: 0;
+}
+.sequence-review fieldset { min-width: 0; }
+.sequence-review > fieldset { border: 0; padding: 0; margin: 0; }
+.sequence-review-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-block: .5rem; }
+.sequence-review-actions h2 { margin: 0; }
+.sequence-review-fields { display: grid; gap: .75rem; margin-block: .75rem; }
+.sequence-review-fields label { display: grid; gap: .25rem; }
+.sequence-review-fields textarea { resize: vertical; }
+.sequence-review-list { display: grid; gap: .75rem; padding-inline-start: 1.5rem; }
+.sequence-review details { margin-block: .5rem; overflow-wrap: anywhere; }
+.sequence-review summary { cursor: pointer; }
+.sequence-review-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sequence-review select { max-width: 100%; }

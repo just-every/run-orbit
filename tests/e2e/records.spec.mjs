@@ -1,3 +1,4 @@
+import {reviewSequence} from './sequence-review.mjs';
 import {erasedContactConsent} from './contact-consent.mjs';
 import { test,expect } from '@playwright/test';
 import {exerciseRemovalHandover} from './removal-handover.mjs';
@@ -28,7 +29,7 @@ test('record creation, edits, manual entries and workspace operator management p
  await page.getByText(/^Removed \(\d+\)$/).click();await expect(operator).toContainText('Removed');await operator.getByRole('button',{name:'Erase personal details',exact:true}).click();await page.getByRole('dialog',{name:'Erase personal details',exact:true}).getByRole('button',{name:'Erase personal details',exact:true}).click();await expect(page.getByText(`Invited ${unique}`,{exact:true})).toHaveCount(0);await expect(page.getByText(`operator-${unique}@example.test`,{exact:false})).toHaveCount(0);await expect(page.locator('.settings-rows strong').filter({hasText:/^Erased operator$/}).first()).toBeVisible();expect(errors).toEqual([]);
 });
 test('record editor and workspace settings remain usable at mobile width',async({page,context})=>{await authenticateOperator(context);await page.setViewportSize({width:375,height:812});await page.goto('/app/contacts');await page.getByRole('link',{name:'New contact',exact:true}).click();await expect(page.getByLabel('Name',{exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await page.goto('/app/settings/team');await expect(page.getByRole('button',{name:'Invite',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);if(process.env.RECORDS_MOBILE_SCREENSHOT)await page.screenshot({path:process.env.RECORDS_MOBILE_SCREENSHOT,fullPage:true});});
-test('record list summaries use company, contact and opportunity fields without missing-value text',async({page,context})=>{
+test('record list summaries use record fields and SEQUENCE-003 saves reviewed email from Contacts',async({page,context})=>{
  await authenticateOperator(context);await page.goto('/app/opportunities');const unique=Date.now(),origin=new URL(page.url()).origin;
  async function create(kind,body){
   const response=await page.request.post(`/api/v1/records/${kind}`,{headers:{Origin:origin},data:body});expect(response.status()).toBe(201);
@@ -52,4 +53,6 @@ test('record list summaries use company, contact and opportunity fields without 
  await expect(opportunityMeta).toContainText(withDomain.name);await expect(opportunityMeta).toContainText(stage.name);await expect(opportunityMeta).toContainText(new Intl.NumberFormat('en-AU',{maximumFractionDigits:0}).format(opportunity.value_cents/100));
  for(const state of [opportunity.lifecycle,opportunity.band,opportunity.queue_state])await expect(opportunityMeta).not.toContainText(new RegExp(`\\b${state}\\b`));
  await expect(page.locator('.operator-queue__list')).not.toContainText(/undefined|null/);
+ await page.getByRole('link',{name:'Contacts',exact:true}).click();
+ await reviewSequence({page,contactable,blocked});
 });

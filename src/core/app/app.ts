@@ -3,6 +3,7 @@ import {zoomWebhookRoutes} from '../features/zoom/webhook';
 import {createPipedriveRoutes} from '../features/imports/pipedrive/routes';
 import {obligationRoutes} from '../features/obligations/routes';
 import type {AgentDoor} from '../../base/modules/agent-door/index.ts';
+import {createSequenceRoutes} from '../features/sequences/routes';
 import {workflowRoutes} from '../features/workflows/routes';
 import {directNotificationAction,notificationDatabase} from '../features/notifications/direct-action';
 import {collectWorkflowRuns} from '../features/workflows/engine';
@@ -186,6 +187,7 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   app.route('/api/v1/imports/pipedrive',createPipedriveRoutes(input.database,{security:input.sourceSecurity,fetcher:input.pipedriveFetch,now:input.pipedriveNow}));
   app.route('/api/v1/imports',createImportRoutes(input.database,{security:input.sourceSecurity,fetcher:input.captureFetch}));
   app.route('/api/v1/capture',createCaptureRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch,mailAddress:input.captureMailAddress,local:input.hosted===false}));
+  app.route('/api/v1/sequences',createSequenceRoutes(input.database,input.clock?()=>input.clock!.now().toISOString():undefined));
   app.route("/api/v1/records", createRecordsRoutes(input.database,{agentErasureSecret:input.agentErasureSecret}));
   app.route('/api/v1/obligations',obligationRoutes(input.database));
   app.route('/api/v1/tasks',createSalesTaskRoutes(input.database));

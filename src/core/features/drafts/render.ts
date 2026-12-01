@@ -1,6 +1,7 @@
 import {isRecordMailDatabase} from '../outreach/record-mail-storage';
 import {LibraryRepository,type LibraryKind} from './library-repository';
 import {WorkbenchError} from '../workbench/repository';
+import {mergeText} from './merge-text';
 import {mergeFieldLabel} from './merge-field-labels';
 import {payloadHash} from '../../platform/source-security';
 export type LibrarySelection=Partial<Record<LibraryKind,{id:string;revision:number}>>;
@@ -9,7 +10,6 @@ export interface RenderReview {revision:number;sourceSubject:string;sourceBody:s
 const nativeContextSql=`SELECT json_object('contact.name',c.name,'contact.email',c.email,'contact.job_title',c.job_title,'company.name',co.name,'deal.title',o.title,'owner.name',a.display_name,'owner.email',a.email) AS value FROM drafts d JOIN contacts c ON c.id=d.recipient_contact_id JOIN opportunities o ON o.id=d.opportunity_id LEFT JOIN companies co ON co.id=COALESCE(c.company_id,o.company_id) LEFT JOIN operators a ON a.id=o.owner_id WHERE d.id=?`;
 const recordContextSql=`SELECT json_object('contact.name',c.name,'contact.email',c.email,'contact.job_title',c.job_title,'company.name',co.name,'deal.title',o.title,'owner.name',a.display_name,'owner.email',a.email) AS value FROM drafts d JOIN contacts c ON c.id=d.recipient_contact_id LEFT JOIN opportunities o ON o.id=d.opportunity_id LEFT JOIN companies co ON co.id=c.company_id LEFT JOIN record_ownership ro ON ro.record_type='contact' AND ro.record_id=c.id LEFT JOIN operators a ON a.id=CASE WHEN d.opportunity_id IS NOT NULL THEN o.owner_id ELSE ro.owner_id END WHERE d.id=?`;
 const contextSql=(db:D1Database)=>isRecordMailDatabase(db)?recordContextSql:nativeContextSql;
-const mergeText=(source:string,values:Record<string,string|null>,field:(name:string,value:string|null)=>void=()=>{})=>source.replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(_,name:string)=>{const value=values[name]??null;field(name,value);return value??`{{${name}}}`;});
 
 /** A list or citation reads the same current merge values as exact-content review. */
 export async function draftDisplaySubject(db:D1Database,id:string):Promise<string>{

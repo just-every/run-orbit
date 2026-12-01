@@ -8,10 +8,10 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 42 | 112 | 24 | 178 |
+| Core | 42 | 113 | 23 | 178 |
 | Agent surface | 0 | 18 | 8 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 42 | 130 | 32 | 204 |
+| Full target | 42 | 131 | 31 | 204 |
 
 Judged from the code and tests at commit `6f772da4e344a4ed1402048626f69401756d1718` (1 November 2026). AI-001, CAPTURE-007, FORECAST-001, PUBLIC-003, RECORD-002 and SIGNAL-009 were restored to done, and the DATA-001, INTEGRATE-005, INTEGRATE-010 and OPP-009 rows rechecked, from the code and tests at commit `c5fef74276b106cc2660384644a851ed9100d831` (2 November 2026) by ct judge ct-judge-orbit-restore-20261102-0815 against push Verify 41398288087. CAPTURE-001, DATA-003, INTEGRATE-005, INTEGRATE-010, OPP-009, OUT-004, RECORD-011, SIGNAL-001 and SIGNAL-002 were restored to done, and the DATA-001, OPP-004 and OUT-012 rows rechecked, from the code and tests at commit `9ae202f6a3ac267dd595ae6de2415647e29cc990` (2 November 2026) by ct judge ct-judge-orbit-assert-20261102-1840 against push Verify 41491239750. BRIEF-003 and BRIEF-004 were proved through native HTTP journeys and the emitted browser journey from code and tests at commit `a4ada5e8ee73af1dd57154b1e11b03cc5ed5816e` (4 November 2026); the only subsequent changes are these status records and their generated counts and source lock. ACTION-004 was proved through native draft, sign-out and email-link routes and the emitted draft editor from code and tests at commit `df220b90772d27a546f0d58d739c90b1d550179d` (5 November 2026); subsequent changes for that proof are its status record, generated counts and source lock. Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1772,15 +1772,15 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
 
 #### SEQUENCE-003 — Bulk enrollment and rendered batch review
 
-Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
+Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
 
 **Requirement.** A rep or SDR with the sequence-enrollment permission (TEAM-005) selects up to 100 contacts or leads from a saved list, search result or report drill-through (RECORD-014), with or without deals (OUT-017), and enrolls them into one sequence version in a single action. Before anything sends, Orbit renders every email step for every selected recipient with current merge data and shows one batch review. It lists each recipient's eligibility (do-not-contact, missing email, already enrolled, owner mismatch, missing variable, permission), with excluded recipients and their reasons. It gives a navigable list of every rendered message, each opening to its exact recipient, subject, body, signature, attachments, tracking state (OUT-016) and send window, and it shows the schedule each step will follow. The rep may remove recipients or edit any message before approving; an edit re-renders only that item.
 
 **Acceptance.**
 1. From a saved list of 50 eligible contacts (ten of them on no deal) and 3 ineligible contacts, enroll all of them in a five-step sequence with four email steps in one action; inspect the excluded reasons, open any rendered message, edit one and remove one, then approve once.
 
-**Evidence.** None.
-**Gap.** No implementation found. Reviewed single scheduled messages exist under OUT-009; sequences, batch rendering and batch approval do not.
+**Evidence.** `src/core/features/sequences/`; `src/core/features/operator/ui/records-page.tsx`; `tests/e2e/records.spec.mjs` — SEQUENCE-003 rendered batch review
+**Gap.** Contacts and saved contact views can open a private multi-email sequence, review up to 100 contacts, inspect exclusions, edit individual rendered messages, remove recipients and save one exact-content approval bound to its version. The browser journey reopens the saved edit and verifies that the suppressed contact was excluded. Lead and report drill-through entry points, full sequence step and schedule options, template and attachment integration, and actual enrollment and dispatch remain pending.
 
 #### SEQUENCE-006 — Batch dispatch and isolated review holds
 
