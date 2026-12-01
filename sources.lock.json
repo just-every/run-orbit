@@ -10547,7 +10547,7 @@
       "executable": false
     },
     "tests/core/crm-import.test.ts": {
-      "sha256": "8c637099055bae46bbbe9ddf8a28f55acebc6df2b536b123399aab1ac42e8f07",
+      "sha256": "f5e99128c80d29e6f2f5dd610adde205971bc0a458151cceddff7a7c26507953",
       "executable": false
     },
     "tests/core/identity.test.ts": {
