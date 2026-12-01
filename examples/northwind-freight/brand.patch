@@ -18,7 +18,7 @@
    deployment: publicProductConfig.name,
 -  purpose: '{deployment}’s customer records, signals and next actions, in one private workspace.',
 -  tagline: 'Your next deal finds you.',
-+  purpose: 'Regional truckload and dedicated lanes from Columbus, Ohio.',
++  purpose: '{deployment} handles regional truckload and dedicated lanes from Columbus, Ohio.',
 +  tagline: 'Ohio freight, on a schedule you can plan around.',
    signInPath: '/signin',
 --- a/public/rer-theme.css

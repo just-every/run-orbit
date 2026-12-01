@@ -10,7 +10,9 @@ equipment while the quote desk handles customer rates and communication.
 From the edition root, use `git apply --check examples/northwind-freight/brand.patch`
 and then `git apply examples/northwind-freight/brand.patch`. The patch uses
 `src/ext/config.ts` for display name and description, `src/identity.ts` for
-Lobby copy and `public/rer-theme.css` for blue (#234876). The public form compiled
+Lobby copy and `public/rer-theme.css` for blue (#234876). Keep the
+`{deployment}` placeholder in the Lobby purpose. The run-site build checks it
+and substitutes the configured deployment name. The public form compiled
 its colour directly into the reviewed artifact, so the example makes a small
 edit to `src/core/features/publication/fixed-compiler.ts`. The published page
 gets that colour when compiled and approved. Keep the patch applied only in
