@@ -6,6 +6,69 @@ import {createDependencies} from '../support/dependencies';
 import {WorkbenchRepository} from '../../src/core/features/workbench/repository';
 import {runHostedTimers,schedulerStatus} from '../../src/core/features/outreach/scheduler';
 import {createId} from '../../src/core/shared/ids';
+import type {NowOpportunity, OpportunityDetail} from '../../src/core/features/opportunities/contracts';
+
+async function proveScoreDecay(
+ request: (path: string, body?: unknown, method?: string) => Promise<Response>,
+ tick: (days: number) => Promise<void>,
+ stageId: string
+) {
+ const day = 86400000, start = Date.now();
+ const date = (days: number) => new Date(start + days * day).toISOString();
+ const json = async <T>(path: string, body?: unknown, status = 200, method?: string): Promise<T> => {
+  const response = await request(path,body,method);
+  assert.equal(response.status,status,await response.clone().text());
+  return response.json() as Promise<T>;
+ };
+ const deal = async (title: string) => (await json<{id:string}>('/workbench/opportunities',{
+  title,stageId,companyName:title,contactName:'Buyer',email:`${createId()}@decay.example`,valueCents:10000
+ },201)).id;
+ const event = async (id: string, type: string, age: number) => (await json<{id:string}>(`/workbench/opportunities/${id}/events`,{
+  type,subject:`Customer evidence for ${type}`,occurredAt:date(-age),eventId:createId()
+ },201)).id;
+ const detail = async (id: string) => (await json<{opportunity:OpportunityDetail}>(`/opportunities/${id}`)).opportunity;
+ const older = await deal('Older evidence'), newer = await deal('Newer evidence'), closed = await deal('Closed evidence');
+ const reply = await event(older,'email.replied',2), meeting = await event(older,'meeting.booked',2);
+ const newerMeeting = await event(newer,'meeting.booked',0);
+ const originalEvaluation = (await detail(older)).evaluation?.id;
+ await json(`/records/opportunity/${older}`,{changes:{value_cents:11000},base:{value_cents:10000}},200,'PATCH');
+ await event(closed,'email.replied',2);
+ await json(`/records/opportunity/${closed}/lifecycle`,{state:'won',reason:'Signed'});
+ const closedBefore = await detail(closed);
+ const rank = async () => (await json<{opportunities:NowOpportunity[]}>('/opportunities/now')).opportunities
+  .filter(({id})=>[older,newer,closed].includes(id)).map(({id,score,band})=>({id,score,band}));
+ const before = await detail(older);
+ assert.equal(before.valueCents,11000);
+ assert.ok(originalEvaluation);
+ assert.notEqual(before.evaluation?.id,originalEvaluation,'Editing an open deal evaluates its weighted evidence');
+ assert.deepEqual(await rank(),[{id:older,score:79,band:'high'},{id:newer,score:45,band:'medium'}]);
+ assert.equal(before.evaluation?.policyVersion,'opportunity.scoring.v1');
+ assert.deepEqual(before.evaluation.contributions.map(({signalId,contribution})=>[signalId,contribution]),[[meeting,42],[reply,37]]);
+
+ await tick(15);
+ const aged = await detail(older);
+ assert.equal(aged.evaluation?.evaluatedAt,date(15));
+ assert.deepEqual(aged.evaluation.contributions.map(({signalId,contribution})=>[signalId,contribution]),[[meeting,20],[reply,17]]);
+ assert.deepEqual(await rank(),[{id:older,score:37,band:'low'},{id:newer,score:23,band:'low'}]);
+
+ await tick(13);
+ const expired = await detail(older), remaining = await detail(newer);
+ assert.equal(expired.evaluation?.evaluatedAt,date(28));
+ assert.deepEqual(expired.evaluation.contributions,[]);
+ assert.equal(expired.lastContributingSignalAt,null);
+ assert.deepEqual(expired.signals,before.signals,'Expired evidence stays in the record');
+ assert.deepEqual(remaining.evaluation?.contributions.map(({signalId,contribution})=>[signalId,contribution]),[[newerMeeting,3]]);
+ assert.deepEqual(await rank(),[{id:newer,score:3,band:'low'},{id:older,score:0,band:'low'}]);
+ for (const field of ['lifecycle','stageId','ownerId','queueState','queueReason'] as const)
+  assert.equal(expired[field],before[field],`Score decay preserves ${field}`);
+ const closedAfter = await detail(closed);
+ assert.equal(closedAfter.lifecycle,'won');
+ assert.deepEqual(closedAfter.evaluation,closedBefore.evaluation,'Closed deals keep their last evaluation');
+
+ await tick(0);
+ assert.deepEqual((await detail(older)).evaluation,expired.evaluation);
+ assert.deepEqual((await detail(newer)).evaluation,remaining.evaluation,'Repeated and racing Cron ticks are idempotent');
+}
 
 test('a fresh hosted schedule sends once through ordinary requests racing Cron, and due follow-ups return to NOW',async context=>{
  const platform=await isolatedDatabase(),db=platform.db;
@@ -14,7 +77,7 @@ test('a fresh hosted schedule sends once through ordinary requests racing Cron, 
  let release!:()=>void;
  const submitted=new Promise<void>(resolve=>{release=resolve;});
  try{
-  const deps=createDependencies(db),actor='request-timer-operator';
+  const deps=createDependencies(db),actor=createId();
   await deps.auth.ensureOperator({id:actor,email:'owner@request-timer.test',displayName:'Avery Patel'});
   await deps.workspace.ensureWorkspace({name:'Northstar Studio',timezone:'UTC',currency:'USD',workingHours:{},staleIntervalDays:14,awaitingResponseWorkingDays:5,freeMailDomains:[]});
   await deps.workspace.ensurePipelineStage({id:'request-timer-stage',name:'Proposal',position:1});
@@ -24,8 +87,8 @@ test('a fresh hosted schedule sends once through ordinary requests racing Cron, 
   const started=new Promise<void>(resolve=>{start=resolve;});
   const mail={send:async()=>{calls++;start();await submitted;return{providerMessageId:'synthetic-provider-receipt'};}};
   const app=createApp({database:db,assets:{fetch:async()=>new Response(null,{status:404})},outboundMail:mail,hosted:true});
-  const session=await deps.auth.createSession(actor);
-  const api=(path:string,body?:unknown)=>app.request(`https://orbit.test/api/v1${path}`,{method:body?'POST':'GET',headers:{Cookie:`__Host-orbit_session=${session.token}`,Origin:'https://orbit.test','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined},undefined,{waitUntil(promise:Promise<unknown>){background.push(promise);void promise.catch(()=>{});},passThroughOnException(){}} as ExecutionContext);
+  let session=await deps.auth.createSession(actor);
+  const api=(path:string,body?:unknown,method=body?'POST':'GET')=>app.request(`https://orbit.test/api/v1${path}`,{method,headers:{Cookie:`__Host-orbit_session=${session.token}`,Origin:'https://orbit.test','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined},undefined,{waitUntil(promise:Promise<unknown>){background.push(promise);void promise.catch(()=>{});},passThroughOnException(){}} as ExecutionContext);
   const request=(path:string,body?:unknown)=>api(`/workbench/${path}`,body);
   const draft=await (await request(`opportunities/${opportunity.id}/drafts`,{contactId:contact!.contact_id,subject:'Renewal details',body:'Here is the exact reviewed renewal.'})).json() as {id:string};
   const approval=await request(`drafts/${draft.id}/approve`,{revision:1,scheduledAt:'2030-01-07T10:02:00Z'});
@@ -92,5 +155,11 @@ test('a fresh hosted schedule sends once through ordinary requests racing Cron, 
   assert.equal(transitions[0].actor_id,null);assert.equal(transitions[0].actor_name,null);
   assert.equal(transitions[0].occurred_at,new Date().toISOString());
   await Promise.all(background);
+  await proveScoreDecay(api,async days=>{
+   await Promise.all(background.splice(0));
+   context.mock.timers.tick(days*86400000);
+   if(days)session=await deps.auth.createSession(actor);
+   await Promise.all([runHostedTimers(db,mail),runHostedTimers(db,mail)]);
+  },closeStage);
  }finally{release();await Promise.allSettled(background);context.mock.timers.reset();await platform.dispose();}
 });

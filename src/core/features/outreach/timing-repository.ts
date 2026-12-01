@@ -2,10 +2,44 @@ import {dispatchObligationReminders} from '../obligations/effects';
 import {recordMailDatabase} from './record-mail-storage';
 import {archiveImportActive} from '../../platform/archive-maintenance';
 import { createId } from '../../shared/ids';
-import { processEvaluationJobs } from '../workbench/evaluation-repository';
+import { decayedContributionSql, processEvaluationJobs, refreshAgedEvaluation } from '../workbench/evaluation-repository';
 import { OutreachService } from './service';
 import type { OutboundMail } from '../../platform/outbound-mail';
-export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Date(),limits={mail:50,evaluations:100,transitions:-1}){
+
+const decayScanLimit = 1000;
+
+async function refreshAgedScores(db: D1Database, at: string, limit: number) {
+ const cursor = await db.prepare("SELECT value FROM runtime_controls WHERE name='evaluation_decay_cursor'").first<string>('value') ?? '';
+ // Page through the current evaluation index. An unchanged score breakdown requires no new evaluation.
+ const {results} = await db.prepare(`WITH candidates AS MATERIALIZED (
+   SELECT opportunity_id,id,evaluated_at FROM evaluations
+   WHERE status='current' AND opportunity_id>? ORDER BY opportunity_id LIMIT ?
+ )
+ SELECT e.opportunity_id,e.id,CASE WHEN e.evaluated_at<? AND o.lifecycle='open' THEN EXISTS(
+   SELECT 1 FROM evaluation_contributions c JOIN signals s ON s.id=c.signal_id
+   WHERE c.evaluation_id=e.id AND c.contribution<>${decayedContributionSql}
+ ) ELSE 0 END AS changed
+ FROM candidates e JOIN opportunities o ON o.id=e.opportunity_id ORDER BY e.opportunity_id`)
+   .bind(cursor,decayScanLimit,at,at).all<{opportunity_id:string;id:string;changed:number}>();
+ let scanned = 0, refreshed = 0;
+ try {
+  for (const candidate of results) {
+   if (refreshed >= limit) break;
+   scanned++;
+   if (!candidate.changed) continue;
+   await refreshAgedEvaluation(db,candidate.opportunity_id,candidate.id,at);
+   refreshed++;
+  }
+ } finally {
+  // Resume after the last checked deal. A failed deal is retried on the next sweep.
+  const finished = scanned === results.length && results.length < decayScanLimit;
+  const next = finished ? '' : (results[scanned - 1]?.opportunity_id ?? cursor);
+  if (next !== cursor) await db.prepare(`INSERT INTO runtime_controls(name,value) VALUES('evaluation_decay_cursor',?)
+    ON CONFLICT(name) DO UPDATE SET value=excluded.value WHERE runtime_controls.value=?`).bind(next,cursor).run();
+ }
+}
+
+export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Date(),limits={mail:50,evaluations:100,transitions:-1,scoreRefreshes:25}){
  if(await archiveImportActive(db))return;
  await processEvaluationJobs(db,limits.evaluations);
  await dispatchObligationReminders(db,now.toISOString());
@@ -27,4 +61,5 @@ export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Da
    .bind(prefix,at,prefix)
  ]);
  if(mail){const service=new OutreachService(db,mail);await service.dispatchDue(now,limits.mail);await service.reconcile(now,limits.mail);const recordService=new OutreachService(recordMailDatabase(db),mail);await recordService.dispatchDue(now,limits.mail);await recordService.reconcile(now,limits.mail);}
+ if(limits.scoreRefreshes>0)await refreshAgedScores(db,at,limits.scoreRefreshes);
 }
