@@ -1,0 +1,40 @@
+.deal-quotes {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 16px;
+  padding: clamp(14px, 3vw, 24px);
+  overflow-wrap: anywhere;
+}
+.deal-quotes :is(h2, h3, p, ul, dl) { margin: 0; }
+.deal-quote-book summary { cursor: pointer; font-weight: 650; padding-block: 10px; }
+.deal-quote-book[open] { border-bottom: 1px solid var(--ob-line); padding-bottom: 12px; }
+.deal-quote-form, .deal-quote-review { display: grid; gap: 10px; }
+.deal-quote-form :is(input, select) {
+  min-height: 44px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--ob-ink);
+  border-radius: 8px;
+  background: var(--ob-paper);
+  color: var(--ob-ink);
+  font: inherit;
+}
+.deal-quote-line {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 8px 12px;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--ob-line);
+  border-radius: 8px;
+}
+.deal-quote-line label:first-of-type { grid-column: 1 / -1; }
+.deal-quote-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.deal-quotes .deal-quote-lines { display: grid; gap: 8px; list-style: none; padding: 4px 0; }
+.deal-quote-lines li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.deal-quote-lines li > span:first-of-type { flex: 1 1 12rem; }
+.deal-quote-totals { padding-block: 8px; border-block: 1px solid var(--ob-line); }
+.deal-quote-totals div { display: flex; justify-content: space-between; gap: 12px; }
+.deal-quote-totals div:last-child { font-weight: 700; }
+.deal-quote-totals dd { margin: 0; }

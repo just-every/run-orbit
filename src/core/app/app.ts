@@ -1,3 +1,4 @@
+import { createQuoteRoutes } from '../features/quotes/routes';
 import {zoomSettingsRoutes,zoomMeetingRoutes} from '../features/zoom/routes';
 import {zoomWebhookRoutes} from '../features/zoom/webhook';
 import {createPipedriveRoutes} from '../features/imports/pipedrive/routes';
@@ -200,6 +201,7 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   app.route("/api/v1/risks", createRiskRoutes(input.database,input.aiProvider,input.agentDoor));
   app.route("/api/v1/workbench", createWorkbenchRoutes(input.database, mail,Boolean(input.aiProvider),input.hosted,input.mailEventKeys??{},input.captureOrigin,input.mailSettings));
   app.route("/api/v1/opportunities", dependencies.opportunityRoutes);
+  app.route('/api/v1/quotes', createQuoteRoutes(input.database, input.clock));
   app.route('/api/v1/library',createLibraryRoutes(input.database));
   app.route("/api/v1/drafts", createDraftRoutes(dependencies.drafts));
   app.route("/api/v1/workspace", dependencies.workspaceRoutes);

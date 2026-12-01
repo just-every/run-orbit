@@ -54,6 +54,7 @@
     "@tanstack/react-start": "1.168.60",
     "drizzle-orm": "0.45.2",
     "hono": "4.13.16",
+    "pdfmake": "0.2.20",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "ulidx": "2.4.1",
@@ -67,6 +68,7 @@
     "@runeditrun/rer": "0.2.113",
     "@tailwindcss/vite": "4.3.3",
     "@types/node": "22.19.17",
+    "@types/pdfmake": "0.2.12",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.5",
     "@vitejs/plugin-react": "6.1.1",
@@ -77,6 +79,7 @@
     "tailwindcss": "4.3.3",
     "tsx": "4.23.0",
     "typescript": "5.9.3",
+    "unpdf": "1.4.0",
     "vite": "8.2.4",
     "wrangler": "4.129.1"
   },
