@@ -1,4 +1,4 @@
-import {preCallingCatalog,preDirectNotificationCatalog,preFormSubmissionNotificationCatalog} from '../../src/core/features/records/archive-generations';
+import {preCallingCatalog,preDirectNotificationCatalog,preFormSubmissionNotificationCatalog,preQuoteCatalog} from '../../src/core/features/records/archive-generations';
 import {preCaptureMailRuleCatalog} from '../../src/core/features/capture/archive';
 import {preRecordMailCatalog} from '../../src/core/features/outreach/record-mail-archive';
 import {preFormAssignmentCatalog} from '../../src/core/features/forms/archive';
@@ -64,12 +64,17 @@ export async function proveReleasedForecastUpgrade(){
   const before=await snapshot(db);
   await target.upgrade('0049_opt_out_capabilities.sql');db=target.db;await assertRetained(db,before);
   const preceding=await snapshot(db),precedingCatalog=await releasedCatalog(db),precedingHash=await foldSchemaHash(precedingCatalog);
+  const beforeQuoteTables=foldDomainTables.filter(name=>!(quoteArchiveTables as readonly string[]).includes(name));
   await target.upgrade('0091_zoom_meetings.sql');db=target.db;
-  const beforeFormNotice=await snapshot(db),beforeFormNoticeCatalog=await foldInstalledCatalog(db,foldDomainTables.filter(name=>!(quoteArchiveTables as readonly string[]).includes(name))),beforeFormNoticeHash=await foldSchemaHash(beforeFormNoticeCatalog);
+  const beforeFormNotice=await snapshot(db),beforeFormNoticeCatalog=await foldInstalledCatalog(db,beforeQuoteTables),beforeFormNoticeHash=await foldSchemaHash(beforeFormNoticeCatalog);
+  await target.upgrade('0093_owner_signin_rer.sql');db=target.db;
+  const beforeQuotes=await snapshot(db),beforeQuoteSchema=await foldInstalledCatalog(db,beforeQuoteTables);
   await target.upgrade();db=target.db;
   await assertRetained(db,before);await assertRetained(db,preceding);
   const installed=await foldInstalledCatalog(db),preDirect=preDirectNotificationCatalog(installed),currentRows=await snapshot(db);
   assert.deepEqual((await validateFoldManifest(db,manifestFor(installed,currentRows,await foldSchemaHash(installed),now))).inputCatalog,installed);
+  assert.deepEqual(preQuoteCatalog(installed),beforeQuoteSchema,'Quote migration keeps every preceding archive field and schema object');
+  assert.deepEqual((await validateFoldManifest(db,manifestFor(beforeQuoteSchema,beforeQuotes,await foldSchemaHash(beforeQuoteSchema),now))).inputCatalog,beforeQuoteSchema);
   assert.deepEqual(preFormSubmissionNotificationCatalog(installed),beforeFormNoticeCatalog,'A notification-only migration preserves the preceding archive schema exactly');
   assert.deepEqual((await validateFoldManifest(db,manifestFor(beforeFormNoticeCatalog,beforeFormNotice,beforeFormNoticeHash,now))).inputCatalog,beforeFormNoticeCatalog);
   assert.deepEqual((await validateFoldManifest(db,manifestFor(preDirect,currentRows,await foldSchemaHash(preDirect),now))).inputCatalog,preDirect,'An archive before direct-person suppression still restores when only its notification trigger inventory differs');

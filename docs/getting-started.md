@@ -19,4 +19,6 @@ If a later terminal says `rer: command not found`, run `~/.local/bin/rer cli pat
 3. Choose **Save version for review**. Check the recipient, lines, tax disclosure and total, then approve that version for PDF export. Orbit saves the PDF for you to download.
 4. Use **Edit as new version** for changes. The new version needs approval, and earlier approved PDFs are available under **Previous versions**. If the saved recipient changes or the quote expires before approval, save and review a fresh version.
 
+An approved PDF keeps the reviewed text and recipient after a record merge. Orbit stops a company merge when both price books contain a product with the same name, or both companies have quote history for the same opportunity. Both sets of records stay available.
+
 Next: the [Overview](overview.md) explains NOW, scores and approvals, [Run it locally](../RUN-LOCALLY.md) lists every command, and [Operations](../OPERATIONS.md) covers deploying Orbit to your own Cloudflare account.

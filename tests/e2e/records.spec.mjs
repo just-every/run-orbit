@@ -38,7 +38,7 @@ test('record summaries show saved fields and QUOTE-001 approves exact deal PDF v
   const {id}=await response.json(),read=await page.request.get(`/api/v1/records/${kind}/${id}`);expect(read.ok()).toBe(true);return(await read.json()).record;
  }
  const noDomain=await create('company',{name:`No domain ${unique}`}),withDomain=await create('company',{name:`With domain ${unique}`,primary_domain:`summary-${unique}.example`});
- const blocked=await create('contact',{name:`Do not contact ${unique}`,email:`summary-${unique}@example.test`,contactability:'do_not_contact'}),contactable=await create('contact',{name:`Contact ${unique}`,email:`summary-contactable-${unique}@example.test`,company_id:withDomain.id,contactability:'contactable'});
+ const blocked=await create('contact',{name:`Do not contact ${unique}`,email:`summary-${unique}@example.test`,contactability:'do_not_contact'}),contactable=await create('contact',{name:`Contact ${unique}`,email:`summary-contactable-${unique}@example.test`,contactability:'contactable'});
  const settingsResponse=await page.request.get('/api/v1/settings');expect(settingsResponse.ok()).toBe(true);const settings=await settingsResponse.json(),stage=settings.stages[0];
  const opportunity=await create('opportunity',{title:`Summary opportunity ${unique}`,company_id:withDomain.id,contact_ids:[contactable.id],primary_contact_id:contactable.id,stage_id:stage.id,value_cents:123400});
  expect(noDomain.primary_domain).toBeNull();expect(withDomain.primary_domain).toBe(`summary-${unique}.example`);expect(blocked.contactability).toBe('do_not_contact');expect(contactable.contactability).toBe('contactable');
@@ -55,6 +55,8 @@ test('record summaries show saved fields and QUOTE-001 approves exact deal PDF v
  await expect(opportunityMeta).toContainText(withDomain.name);await expect(opportunityMeta).toContainText(stage.name);await expect(opportunityMeta).toContainText(new Intl.NumberFormat('en-AU',{maximumFractionDigits:0}).format(opportunity.value_cents/100));
  for(const state of [opportunity.lifecycle,opportunity.band,opportunity.queue_state])await expect(opportunityMeta).not.toContainText(new RegExp(`\\b${state}\\b`));
  await expect(page.locator('.operator-queue__list')).not.toContainText(/undefined|null/);
+ const buyer=await create('contact',{name:`Quote buyer ${unique}`,email:`quote-${unique}@example.test`,company_id:withDomain.id,contactability:'contactable'});
+ const quoteDeal=await create('opportunity',{title:`Quote opportunity ${unique}`,company_id:withDomain.id,contact_ids:[buyer.id],primary_contact_id:buyer.id,stage_id:stage.id,value_cents:123400});
  const otherOpportunity=await create('opportunity',{title:`Other opportunity ${unique}`,company_id:noDomain.id,stage_id:stage.id,value_cents:0});
- await dealQuoteJourney(page,{opportunity,recipient:contactable,otherOpportunity,otherContact:blocked});
+ await dealQuoteJourney(page,{opportunity:quoteDeal,company:withDomain,recipient:buyer,otherOpportunity,otherContact:blocked,create});
 });

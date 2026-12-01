@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "520f512a9412ce2e8714d26e4b7a9d8760d1b084c4a2ec92226da630724eb3ac",
+      "sha256": "fa0c4273eee7006585d370393e823c0b0b7e70a4fd98d4ddf181783d04855a2f",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4545f6b6943d20dbd9c3bce1fe7374cd49e23599289bbe6b1d2ca37e0a4f133f",
+      "sha256": "adc8be5a4ef092c9a894fb6b7ef431f8f945116ab808876b8934247a256155c5",
       "executable": false
     },
     "DEMO.md": {
@@ -811,7 +811,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "1f37c7851f154582961d3c5c3afa65a977284377479dfcdd7e5385167e6003b5",
+      "sha256": "bf8471dd49d61f3c44dd1ea553d22bd3ef46a6f3771394306709e67260c2e1bb",
       "executable": false
     },
     "docs/imports/MOVING.md": {
@@ -2275,7 +2275,7 @@
       "executable": false
     },
     "newtests/t096/archive-cli-native.test.ts": {
-      "sha256": "533dc22a785362a1aa2d6678e0087bc6a88aad8ccf7a05154f5497bf37cb421b",
+      "sha256": "d24f16a128351bdf6985928c17d9e7ebcdc5f4482977e49de70579d302a09c0e",
       "executable": false
     },
     "newtests/t096/archive-export-recovery.test.ts": {
@@ -3779,7 +3779,7 @@
       "executable": false
     },
     "newtests/t096/released-forecast-upgrade.ts": {
-      "sha256": "7b5f0b16d4ee43e3c9922835ebecf5965b9354e826d0f92852fb0b40dfbae572",
+      "sha256": "544f8fb63485e19bab06b165e5616c55164ed9b496a371698a469017293b78e7",
       "executable": false
     },
     "newtests/t096/renamed-tables.ts": {
@@ -8159,7 +8159,7 @@
       "executable": false
     },
     "src/core/features/records/archive-generations.ts": {
-      "sha256": "9b435d3ea403b70b7029bbaaf849ca2f1406fdbceeefab6bc6ff497ef385e147",
+      "sha256": "9553469d536f259358caad52da12e31baffb8918bed057da6ef10bf6c8bace77",
       "executable": false
     },
     "src/core/features/records/archive-import-context.ts": {
@@ -8271,7 +8271,7 @@
       "executable": false
     },
     "src/core/features/records/import-merge.ts": {
-      "sha256": "cea0723f1b300e9978f84f9fe8cf227378f028bdf584ed0b4150e3535132137e",
+      "sha256": "8306f53a188162f99c39978300f5c532bffecef1490dd897b5ac53106ad1ce73",
       "executable": false
     },
     "src/core/features/records/index.ts": {
@@ -10819,7 +10819,7 @@
       "executable": false
     },
     "tests/e2e/deal-quotes.mjs": {
-      "sha256": "7a2425f50df7b7ddd3bdad98469f1316d62c5bad7d8ebb871827b17441975e8e",
+      "sha256": "a202871aa5aebd1a1e908554f48d294465fcf04351994a719d4bebec12161e7a",
       "executable": false
     },
     "tests/e2e/imports-clinic.mjs": {
@@ -10859,7 +10859,7 @@
       "executable": false
     },
     "tests/e2e/records.spec.mjs": {
-      "sha256": "bdc56d53179ed244ccd0c6b827896f36fe84acf5d7dbf6a7f70d6a72a309a345",
+      "sha256": "32e8cb498ccf42806781b56c06669fd5deb814f60c67db81f2bde80e7bf8d91a",
       "executable": false
     },
     "tests/e2e/removal-handover.mjs": {
@@ -11331,7 +11331,7 @@
       "executable": false
     },
     "tests/rer/archive-evidence.mjs": {
-      "sha256": "3b731d02b94e156acc55c6a1ebf1d85a9ced49fdc69e45e90e1ab3e5b8c1fbb0",
+      "sha256": "4852d9852860ca6383e117f4717fcbcb20fee258b5b55cf33708c2e4bb3d2026",
       "executable": false
     },
     "tests/rer/browser-api.mjs": {
@@ -11359,7 +11359,7 @@
       "executable": false
     },
     "tests/rer/journey.test.mjs": {
-      "sha256": "2023b9cf9171cab7ad227adb565438bdbe3ffbbd1c3f6c1b277a4d315d27dacc",
+      "sha256": "c28704aebd3efa361b295b136d0a04b92b67c97168c106c97baf4d6e98b217ec",
       "executable": false
     },
     "tests/rer/managed-mail.mjs": {
@@ -11692,6 +11692,10 @@
     },
     "tests/support/dashboard-slack-proof.ts": {
       "sha256": "391035bab19a543061f1a22805666cd88e2bbd82328a7d800d079d34ba79f2ba",
+      "executable": false
+    },
+    "tests/support/deal-quote-archive.mjs": {
+      "sha256": "168cbf242ae27bf55270ccc784d34aca744d6ab4b822f411972bb553e0ac0ca6",
       "executable": false
     },
     "tests/support/delayed-mail-socket.ts": {

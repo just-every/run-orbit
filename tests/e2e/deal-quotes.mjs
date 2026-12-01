@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { extractText, getDocumentProxy } from 'unpdf';
 
-export async function dealQuoteJourney(page, { opportunity, recipient, otherOpportunity, otherContact }) {
+export async function dealQuoteJourney(page, { opportunity, company, recipient, otherOpportunity, otherContact, create }) {
   const path = `/api/v1/quotes/opportunities/${opportunity.id}`;
   const otherPath = `/api/v1/quotes/opportunities/${otherOpportunity.id}`;
   const preview = async (url = path) => {
@@ -15,6 +15,19 @@ export async function dealQuoteJourney(page, { opportunity, recipient, otherOppo
     headers: { Origin: origin, Accept: 'application/json' }, form: { recipientId },
   });
   const pdf = id => `${path}/versions/${id}/pdf`;
+  async function merge(kind, survivorId, retiredId, choices, status = 200) {
+    const response = await page.request.get(`/api/v1/records/${kind}/duplicates`);
+    expect(response.status()).toBe(200);
+    const { groups } = await response.json();
+    const matches = groups.find(group => [survivorId, retiredId].every(id => group.some(record => record.id === id)));
+    const token = id => matches.find(record => record.id === id).mergeReviewToken;
+    const merged = await page.request.post(`/api/v1/records/${kind}/merge`, {
+      headers: { Origin: origin }, data: { survivorId, retiredId, choices, confirmed: true,
+        reviewed: { survivor: token(survivorId), retired: token(retiredId) } },
+    });
+    expect(merged.status(), await merged.text()).toBe(status);
+    return merged.json();
+  }
   async function download(link) {
     const [file] = await Promise.all([page.waitForEvent('download'), link.click()]);
     expect(file.suggestedFilename()).toMatch(/^quote-[0-9A-Z]+-v1\.pdf$/);
@@ -111,7 +124,41 @@ export async function dealQuoteJourney(page, { opportunity, recipient, otherOppo
   expect(version3.approvedAt).toBeNull();
   expect((await page.request.get(pdf(version3.id))).status()).toBe(409);
 
-  const erased = await page.request.delete(`/api/v1/records/contact/${recipient.id}`, {
+  const patchCompany = async (from, to) => {
+    const saved = await page.request.patch(`/api/v1/records/opportunity/${opportunity.id}`, {
+      headers: { Origin: origin }, data: { changes: { company_id: to }, base: { company_id: from } },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+  };
+  await patchCompany(company.id, otherOpportunity.company_id);
+  expect(await preview()).toMatchObject({ products: [], current: null, history: [] });
+  expect((await page.request.get(pdf(version1.id))).status()).toBe(404);
+  await patchCompany(otherOpportunity.company_id, company.id);
+
+  const buyer = await create('contact', { name: recipient.name, email: `merged-${recipient.email}`, company_id: company.id });
+  await merge('contact', buyer.id, recipient.id, { email: 'survivor' });
+  expect((await approve(version3.id, recipient.id)).status()).toBe(409);
+
+  const collision = await create('company', { name: company.name });
+  const collisionDeal = await create('opportunity', { title: 'Duplicate price book', company_id: collision.id, stage_id: opportunity.stage_id, value_cents: 0 });
+  const duplicateProduct = await page.request.post(`/api/v1/quotes/opportunities/${collisionDeal.id}/products`, {
+    headers: { Origin: origin, Accept: 'application/json' }, form: { companyId: collision.id, name: 'Annual plan', unitCents: '150' },
+  });
+  expect(duplicateProduct.status(), await duplicateProduct.text()).toBe(201);
+  expect(await merge('company', collision.id, company.id, { primary_domain: 'retired' }, 409))
+    .toMatchObject({ error: expect.stringContaining('same name') });
+  expect((await preview()).companyId).toBe(company.id);
+  expect(await (await page.request.get(pdf(version1.id))).body()).toEqual(approved);
+
+  const mergedCompany = await create('company', { name: company.name });
+  await merge('company', mergedCompany.id, company.id, { primary_domain: 'retired' });
+  const merged = await preview();
+  expect(merged.companyId).toBe(mergedCompany.id);
+  expect(merged.products).toHaveLength(2);
+  expect(merged.history.map(item => item.version)).toEqual([3, 2, 1]);
+  expect(await (await page.request.get(pdf(version1.id))).body()).toEqual(approved);
+
+  const erased = await page.request.delete(`/api/v1/records/contact/${buyer.id}`, {
     headers: { Origin: origin }, data: { confirmed: true },
   });
   expect(erased.status(), await erased.text()).toBe(200);
