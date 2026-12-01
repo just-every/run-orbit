@@ -3,7 +3,8 @@ import {salesforceExport,salesforceIds as ids} from '../support/salesforce-expor
 
 export async function salesforceBrowserFlow(page, settings) {
   const stage = settings.stages[0];
-  const input = salesforceExport(stage.id);
+  const otherStage = settings.stages[1] ?? stage;
+  const input = salesforceExport(stage.id, otherStage.id, settings.workspace.currency);
   const filenames = {company:'Accounts', contact:'Contacts', deal:'Opportunities', contact_role:'Opportunity Contact Roles'};
   const origin = new URL(page.url()).origin;
   const list = async (kind, query) => {
@@ -27,11 +28,12 @@ export async function salesforceBrowserFlow(page, settings) {
     await expect(mappings.filter({hasText:'Contacts: Contact.csv'}).getByLabel('Account ID (from Accounts)')).toHaveValue('AccountId');
     await expect(mappings.filter({hasText:'Opportunities: Opportunity.csv'}).getByLabel('Stage in Salesforce')).toHaveValue('StageName');
     await expect(mappings.filter({hasText:'Opportunity Contact Roles: OpportunityContactRole.csv'}).getByLabel('Opportunity ID',{exact:true})).toHaveValue('OpportunityId');
-    for (const label of Object.keys(input.stages)) {
-      await page.getByRole('combobox',{name:label,exact:true}).selectOption(stage.id);
+    for (const [label, stageId] of Object.entries(input.stages)) {
+      await page.getByRole('combobox',{name:label,exact:true}).selectOption(stageId);
     }
     await page.getByRole('button',{name:'Run dry run',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Review your dry run',exact:true})).toBeVisible();
+    await expect(page.getByRole('region',{name:'Import review'})).toContainText('9 rows to check · 0 will not import');
   }
   async function apply() {
     await page.getByRole('checkbox',{name:/I checked these rows/}).check();

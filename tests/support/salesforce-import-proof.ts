@@ -44,6 +44,15 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   assert.equal(saved.job, null);
   assert.equal((await f.request(`imports/${review.id}`, 'GET', undefined, {Cookie:''})).status, 401);
   assert.deepEqual(await snapshot(), before);
+
+  const settings = {name:'Launch checks',timezone:'UTC',workingHours:{days:[1,2,3,4,5],start:'09:00',end:'17:00'},
+    staleIntervalDays:14,awaitingResponseWorkingDays:5,freeMailDomains:[]};
+  await json(await f.request('settings', 'PUT', {...settings,currency:'EUR'}));
+  const staleCurrency = await f.request(`imports/${review.id}/apply`, 'POST', {fingerprint:review.fingerprint,confirmed:true});
+  assert.equal(staleCurrency.status, 409);
+  assert.match((await staleCurrency.json() as {error:string}).error, /currency changed/);
+  assert.deepEqual(await snapshot(), before);
+  await json(await f.request('settings', 'PUT', {...settings,currency:'USD'}));
   await finish(f, review);
 
   const [accounts, contacts, deals] = await snapshot();
@@ -51,6 +60,7 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   const account = accounts.find((row: any) => row.name === 'Salesforce Alder');
   const buyer = contacts.find((row: any) => row.email === 'sf-maya@example.test');
   const adviser = contacts.find((row: any) => row.email === 'sf-ari@example.test');
+  const otherContact = contacts.find((row: any) => row.email === 'sf-jo@example.test');
   const deal = deals.find((row: any) => row.title === 'Salesforce Alder renewal');
   const otherDeal = deals.find((row: any) => row.title === 'Salesforce Birch rollout');
   for (const [kind, id, sourceId] of [
@@ -72,8 +82,10 @@ export async function salesforceImportFlow(f: Awaited<ReturnType<typeof launchFi
   assert.equal(linked.record.value_cents, 125025);
   assert.deepEqual(new Map(linked.contacts.map((contact: any) => [contact.id, contact.is_primary])),
     new Map([[buyer.id, 0], [adviser.id, 1]]));
-  assert.equal((await detail('opportunity', otherDeal.id)).record.stage_id, wonStage);
-  assert.equal((await detail('opportunity', otherDeal.id)).record.lifecycle, 'won');
+  const directlyLinked = await detail('opportunity', otherDeal.id);
+  assert.equal(directlyLinked.record.stage_id, wonStage);
+  assert.equal(directlyLinked.record.lifecycle, 'won');
+  assert.deepEqual(directlyLinked.contacts.map((contact: any) => [contact.id, contact.is_primary]), [[otherContact.id, 1]]);
 
   const replay = await preview();
   await finish(f, replay);

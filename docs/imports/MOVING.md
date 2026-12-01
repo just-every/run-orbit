@@ -46,7 +46,7 @@ Choose **Salesforce CSV** and upload object exports from the same Salesforce org
 
 - **Accounts** with `Id`, `Name` and optionally `Website`.
 - **Contacts** with `Id`, `AccountId`, names, email, and any `HasOptedOutOfEmail` or `EmailBouncedDate` values. A missing opt-out does not establish consent.
-- **Opportunities** with `Id`, `AccountId`, `Name`, `StageName`, and optionally `Amount`, `CloseDate`, `CurrencyIsoCode`, `IsClosed` and `IsWon`. Use amounts in the Orbit workspace currency. Rows with a different currency code are held for review.
+- **Opportunities** with `Id`, `AccountId`, `Name`, `StageName`, and optionally `Amount`, `CloseDate`, `CurrencyIsoCode`, `IsClosed` and `IsWon`. Use amounts in the Orbit workspace currency. Rows with a different currency code are held for review. A saved review with currency codes requires the same workspace currency when you apply it.
 - **Opportunity Contact Roles** with `Id`, `OpportunityId`, `ContactId`, and optionally `IsPrimary` and `Role`. Orbit links the contacts and keeps the primary designation. If an Opportunities file includes `ContactId`, that column also supplies a contact link.
 
 Keep the ID columns as text and include the records they link to in the upload. Review the column choices and map each Salesforce stage to an existing Orbit stage. Use the same import name for the same Salesforce org on replay. Imported records show their original Salesforce IDs under **Import source**.

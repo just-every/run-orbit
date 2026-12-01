@@ -1,4 +1,15 @@
 import type { Row } from '../source';
+import type { ImportPlan } from '../../../../modules/import-kit/d1/index';
+
+export function salesforceReviewCurrency(plan: ImportPlan) {
+  if (!plan.namespace.startsWith('orbit:salesforce:')) return undefined;
+  for (const entry of plan.entries) {
+    if (entry.source.kind !== 'deal' || entry.rejection) continue;
+    const payload = entry.source.payload as { data?: { currency?: string } };
+    const currency = payload.data?.currency?.toUpperCase();
+    if (currency) return currency;
+  }
+}
 
 export function salesforceDomain(website: string) {
   try {
