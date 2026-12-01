@@ -3,6 +3,8 @@ import {AccessError,deny} from './errors';
 import {matches,roleAllows} from './policy';
 import {privatePaths,coversPrivatePath,grantCovers} from './field-policy';
 import {isFullOperator,fullOperatorFence} from './identity-class';
+import {assignedSeller,sellerEditableFields} from './seller-policy';
+import {revisionGuard} from './mutations';
 interface GrantRow{id:string;expires_at:string|null;resource_type:string;resource_id:string;actions_json:string;fields_json:string}
 /** Native full operators and explicitly accepted collaborators share session verification, never class. */
 export class AccessService implements AccessPort{
@@ -25,15 +27,26 @@ export class AccessService implements AccessPort{
   if(c.principal.kind!=='operator')deny();
   if(await isFullOperator(this.db,c.principal.operatorId)){this.addDependencyFences(c,fullOperatorFence(c),'native-class');return{allowedFields:[...fields],policyEpoch:c.policyEpoch,dependencies:[]};}
   const member=await this.db.prepare("SELECT role FROM access_memberships WHERE workspace_id=? AND operator_id=? AND status='active'").bind(c.workspaceId,c.principal.operatorId).first<{role:string}>();
-  const bundle=await this.db.prepare('SELECT actions_json,fields_json FROM access_role_bundles WHERE workspace_id=? AND role=?').bind(c.workspaceId,member?.role??'guest').first<{actions_json:string;fields_json:string}>();
+  const seller=member?.role===assignedSeller;
+  if(seller){
+   if(resource.type==='legacy'&&['legacy.read','legacy.write'].includes(operation))return{allowedFields:[],policyEpoch:c.policyEpoch,dependencies:[]};
+   if(resource.type!=='opportunity'||!['graph.read','graph.search','graph.update'].includes(operation))deny();
+   if(operation==='graph.update'&&fields.some(field=>!sellerEditableFields.includes(field)))deny('This field requires full operator access.');
+  }
+  const bundle=seller?null:await this.db.prepare('SELECT actions_json,fields_json FROM access_role_bundles WHERE workspace_id=? AND role=?').bind(c.workspaceId,member?.role??'guest').first<{actions_json:string;fields_json:string}>();
   let role=bundle?JSON.parse(bundle.actions_json).includes(operation):roleAllows(member?.role??'guest',operation);
-  const record=await this.db.prepare('SELECT visibility,owner_id,retired_into_id,fields_json FROM graph_records WHERE workspace_id=? AND id=? AND kind=?').bind(c.workspaceId,resource.id,resource.type).first<{visibility:string;owner_id:string|null;retired_into_id:string|null;fields_json:string}>();
+  const record=await this.db.prepare('SELECT visibility,owner_id,retired_into_id,fields_json,revision FROM graph_records WHERE workspace_id=? AND tenant_id=? AND id=? AND kind=?').bind(c.workspaceId,c.tenantId,resource.id,resource.type).first<{visibility:string;owner_id:string|null;retired_into_id:string|null;fields_json:string;revision:number}>();
   if(record?.retired_into_id)deny('Record is retired.');if(record?.visibility==='restricted'&&record.owner_id!==c.principal.operatorId)role=false;
-  const relevant=(await this.grants(c)).filter(g=>matches(g.resource_type,resource.type)&&matches(g.resource_id,resource.id)&&JSON.parse(g.actions_json).includes(operation));
+  if(seller){
+   if(!record)deny('Record is unavailable.');
+   role=JSON.parse(record.fields_json).owner_id===c.principal.operatorId;
+   this.addDependencyFences(c,revisionGuard('graph_records',resource.id,c.workspaceId,record.revision,resource.type),`seller-deal:${resource.id}`);
+  }
+  const relevant=(await this.grants(c)).filter(g=>(seller?g.resource_type===resource.type&&g.resource_id===resource.id:matches(g.resource_type,resource.type)&&matches(g.resource_id,resource.id))&&JSON.parse(g.actions_json).includes(operation));
   if(!role&&!relevant.length)deny();
   const schema=await this.db.prepare('SELECT fields_json FROM schema_types WHERE workspace_id=? AND name=?').bind(c.workspaceId,resource.type).first<{fields_json:string}>();const definitions:Record<string,{sensitivity?:string}>=JSON.parse(schema?.fields_json??'{}');
   const grantFields:string[]=relevant.flatMap(g=>JSON.parse(g.fields_json)),recordFields:Record<string,unknown>=JSON.parse(record?.fields_json??'{}');
-  const allowedFields=fields.filter(field=>(role&&(!bundle||JSON.parse(bundle.fields_json).some((p:string)=>matches(p,field)))||grantFields.includes('*')||grantFields.some(granted=>grantCovers(granted,field)))&&privatePaths(field,definitions,recordFields).every(path=>grantFields.some(pattern=>coversPrivatePath(pattern,path))));
+  const allowedFields=fields.filter(field=>(role&&(!bundle||JSON.parse(bundle.fields_json).some((p:string)=>matches(p,field)))||grantFields.includes('*')||grantFields.some(granted=>grantCovers(granted,field)))&&privatePaths(field,definitions,recordFields).every(path=>!seller&&grantFields.some(pattern=>coversPrivatePath(pattern,path))));
   if(allowedFields.length!==fields.length)deny('One or more requested fields are restricted.');
   const used=this.grantFences.get(c)??new Set<string>();for(const grant of relevant)used.add(grant.id);this.grantFences.set(c,used);
   return{allowedFields,policyEpoch:c.policyEpoch,dependencies:[]};

@@ -3,6 +3,7 @@ import {equalOperatorDoors} from './team-operator-doors';
 import {privateEntriesProof} from './private-entries-proof';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {assignedSellerJourney} from './assigned-seller-journey';
 import {fixture,collaborator,nativeRecord,signIn} from './fixture';
 import {createDependencies} from '../../tests/support/dependencies';
 import {createId} from '../../src/core/shared/ids';
@@ -12,7 +13,7 @@ import {AccessService} from '../../src/core/features/access/service';
 import {domainEventStatements} from '../../src/core/features/effects/event-statements';
 import {isFullOperator} from '../../src/core/features/access/identity-class';
 
-test('TEAM-001 signed-in peers use native and shared record actions while collaborators obey fields, grants and lifecycle fences',async()=>{const f=await fixture();try{
+test('TEAM-001 TEAM-005 signed-in peers use native and shared record actions while collaborators obey fields, grants and lifecycle fences',async()=>{const f=await fixture();try{
  const peerId=createId();await createDependencies(f.db).auth.ensureOperator({id:peerId,email:'peer@fold.test',displayName:'Native peer'});const peer=await signIn(f.db,'peer@fold.test');assert.equal(await isFullOperator(f.db,peerId),true);assert.equal((await f.access.listWorkspaces(peer.operator)).length,1);{const operator=peer.operator;assert.equal((await f.access.listWorkspaces(operator)).length,1);}
  const record=await nativeRecord(f,'company',{name:'Visible original',primary_domain:'secretneedle.test'}),hidden={result:await nativeRecord(f,'company',{name:'Forbidden original'})};
  await f.db.prepare("UPDATE graph_records SET visibility='restricted',owner_id=? WHERE id=? AND kind='company'").bind(f.nativeOperator.operatorId,hidden.result.ref.id).run();await f.db.prepare("UPDATE schema_types SET fields_json=? WHERE name='company'").bind(JSON.stringify({primary_domain:{sensitivity:'private'}})).run();
@@ -29,6 +30,7 @@ test('TEAM-001 signed-in peers use native and shared record actions while collab
  const newSession=await createDependencies(f.db).auth.createSession(viewer.operator.operatorId),operator=(await createDependencies(f.db).auth.authenticate(`__Host-orbit_session=${newSession.token}`))!;await assert.rejects(f.access.resolveOperatorContext(operator,'workspace','removed'));const invitation=await f.admin.invite(await f.nativeContext(),{email:operator.email,role:'guest',expiresAt:new Date(Date.now()+86400000).toISOString()});await f.admin.accept(operator,invitation.token);const renewed=await f.access.resolveOperatorContext(operator,'workspace','reauthorized');assert.equal((await f.graph.searchRecords(renewed,{types:['company'],query:'',fields:[],filters:{},limit:10})).items.length,0);assert.equal(await isFullOperator(f.db,operator.operatorId),false);
  await privateEntriesProof(f);
  await equalOperatorDoors();
+ await assignedSellerJourney();
  await equalOperatorBrowser();
  }finally{await f.close();}});
 

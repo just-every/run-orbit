@@ -1,3 +1,4 @@
+import {assignedSeller,fullTeammate} from '../access/seller-policy';
 import {withdrawPipedriveAfterRestore} from '../imports/pipedrive/restore';
 import {restoreObligationStatements} from '../obligations/effects';
 import {restoreRecordMailStatements} from '../outreach/record-mail-archive';
@@ -11,9 +12,29 @@ import {restoreNativeProjectionSql} from '../graph/restore-projection';
 import {foldRestoreCatalog} from './archive-fold-catalog';
 import {archiveStorageFence,archiveRestoreCoverage,releaseArchiveStorage} from './archive-storage-budget';
 import {stageName} from './archive-storage';
+import {stageCell,stageLayouts} from './archive-stage-layout';
 import type {ArchiveTable} from './archive-schema';
 import type {ImportJob} from './archive-import-progress';
 export interface ImportContext{catalog:ArchiveTable[];begin?(job:ImportJob):Promise<D1PreparedStatement[]>;fence(job:ImportJob):Promise<D1PreparedStatement[]>;prepareRollback?(job:ImportJob):Promise<{before:D1PreparedStatement[];statements:D1PreparedStatement[]}>;finish(job:ImportJob,rollback:boolean):Promise<D1PreparedStatement[]>;cleanup(job:ImportJob):Promise<void>}
+/** An older archive cannot replace a current teammate's restriction with full access. */
+async function retainSellerProfiles(db:D1Database,backupId:string,catalog:ArchiveTable[]){
+ const tables=catalog.filter(table=>['operators','access_memberships'].includes(table.name));
+ if(tables.length!==2)return [];
+ const layouts=await stageLayouts(db,tables),operators=layouts.get('operators')!,memberships=layouts.get('access_memberships')!;
+ return [db.prepare(`UPDATE access_memberships AS restored SET role=?
+  WHERE restored.workspace_id=(SELECT workspace_id FROM access_legacy_mapping WHERE singleton=1)
+    AND restored.role<>?
+    AND EXISTS(
+      SELECT 1 FROM operators current
+      JOIN ${stageName(backupId,'operators')} old ON ${stageCell(operators,'id','old')}=current.id
+        OR lower(${stageCell(operators,'email','old')})=lower(current.email)
+      JOIN ${stageName(backupId,'access_memberships')} profile ON ${stageCell(memberships,'operator_id','profile')}=${stageCell(operators,'id','old')}
+      WHERE current.id=restored.operator_id AND current.setup_owner=0
+        AND ${stageCell(memberships,'workspace_id','profile')}=restored.workspace_id
+        AND ${stageCell(memberships,'role','profile')}=?
+        AND NOT EXISTS(SELECT 1 FROM access_collaborators x WHERE x.operator_id=current.id)
+    )`).bind(assignedSeller,assignedSeller,assignedSeller)];
+}
 export async function foldedImportContext(db:D1Database,job:ImportJob):Promise<ImportContext|undefined>{
  if(!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='archive_job_profiles'").first())return;
  const profile=await db.prepare("SELECT catalog_json,catalog_hash FROM archive_job_profiles WHERE job_id=? AND generation='orbit-fold-1'").bind(job.id).first<{catalog_json:string;catalog_hash:string}>();if(!profile)return;
@@ -28,7 +49,11 @@ export async function foldedImportContext(db:D1Database,job:ImportJob):Promise<I
  db.prepare("INSERT INTO access_workspaces SELECT 'workspace','orbit',name,1 FROM workspace_settings WHERE NOT EXISTS(SELECT 1 FROM access_workspaces)"),
  db.prepare("INSERT INTO access_legacy_mapping SELECT 1,'orbit','workspace' FROM access_workspaces WHERE NOT EXISTS(SELECT 1 FROM access_legacy_mapping)"),
  db.prepare("INSERT INTO original_operator_provisions SELECT id,created_at FROM operators WHERE NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id) AND id NOT IN(SELECT operator_id FROM original_operator_provisions)"),
- db.prepare("INSERT INTO access_memberships SELECT 'workspace',id,'legacy_operator',status,created_at FROM operators WHERE NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id) AND EXISTS(SELECT 1 FROM access_workspaces) ON CONFLICT(workspace_id,operator_id) DO UPDATE SET status=excluded.status,role='legacy_operator' WHERE access_memberships.status<>excluded.status OR access_memberships.role<>'legacy_operator'"),
+ db.prepare(`INSERT INTO access_memberships SELECT 'workspace',id,'${fullTeammate}',status,created_at FROM operators
+  WHERE NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id) AND EXISTS(SELECT 1 FROM access_workspaces)
+  ON CONFLICT(workspace_id,operator_id) DO UPDATE SET status=excluded.status,
+  role=CASE WHEN access_memberships.role='${assignedSeller}' AND NOT EXISTS(SELECT 1 FROM operators WHERE id=excluded.operator_id AND setup_owner=1) THEN '${assignedSeller}' ELSE '${fullTeammate}' END`),
+ ...await retainSellerProfiles(db,JSON.parse(job.progress_json).backupId,catalog),
  db.prepare("INSERT OR IGNORE INTO graph_workspace_epochs VALUES('workspace',1)"),
  ...['contact','company','opportunity'].map(kind=>db.prepare("INSERT OR IGNORE INTO schema_types VALUES('workspace',?,'{}',1)").bind(kind)),
  ...restoreNativeProjectionSql.map(sql=>db.prepare(sql)),

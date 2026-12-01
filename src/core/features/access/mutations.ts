@@ -1,5 +1,5 @@
 import type { ActorContext, DomainEventStatementBuilder, ResourceRef, SqlStatement } from '../../shared/expansion-contracts';
-import { AccessService } from './service';
+import type { AccessService } from './service';
 import { AccessError } from './errors';
 export class ScopedMutations {
   constructor(readonly db:D1Database,readonly access:AccessService,readonly events:DomainEventStatementBuilder) {}

@@ -73,7 +73,7 @@ export function Product() {
 const tryItSteps = [
   ["Install it.", "Codex or Claude can help."],
   ["Bring your contacts.", "Import a CSV from the tool you use now."],
-  ["Invite your team.", "Everyone sees every customer."]
+  ["Invite your team.", "Choose full access or limit sellers to their own and shared deals."]
 ];
 
 /** How a team that is happy with its current CRM tries Orbit beside it. */

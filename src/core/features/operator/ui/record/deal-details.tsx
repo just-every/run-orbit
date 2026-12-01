@@ -13,14 +13,21 @@ const money=(workspace:any):Parse=>text=>{const amount=Number(text.replace(/[^0-
 const day=(value:unknown)=>typeof value==='string'&&value?formatDateInput(workspaceLocalInput(value).slice(0,10)):'';
 const dayParse:Parse=text=>{try{return {value:text.trim()?workspaceInstant(`${parseDateInput(text)}T00:00`):null};}catch(error){return {error:(error as Error).message};}};
 
+export function DealAmountField({record,workspace}:{record:AutosaveForm;workspace:any}){
+ return <AutosaveField form={record} field="value_cents" label="Value" quiet describe={value=>formatCurrency(Number(value??0),workspace)}><input inputMode="decimal" {...textProps(record,'value_cents',{show:value=>formatCurrency(Number(value??0),workspace),editText:value=>String(Number(value??0)/100),parse:money(workspace)})}/></AutosaveField>;
+}
+export function DealCloseField({record}:{record:AutosaveForm}){
+ return <AutosaveField form={record} field="expected_close_at" label="Expected close" quiet describe={value=>typeof value==='string'&&value?formatDay(value):'nothing'}><input type="text" placeholder={dateInputPlaceholder()} {...textProps(record,'expected_close_at',{show:day,parse:dayParse})}/></AutosaveField>;
+}
+
 /** Details › Deal: Stage, Value, Owner, Expected close and Company, then the deal's own fields. */
 export function DealValues({id,record,settings,scheduled,definitions,context,onChanged}:{id:string;record:AutosaveForm;settings:any;scheduled:number;definitions:FieldDefinition[];context:AutosaveForm;onChanged:()=>void}){
  const workspace=settings.workspace,owners=(settings.operators??[]).filter((operator:any)=>operator.status==='active'&&!operator.collaborator);
  return <DetailsGroup label="Deal">
   <StageField id={id} record={record} settings={settings} scheduled={scheduled} onChanged={onChanged}/>
-  <AutosaveField form={record} field="value_cents" label="Value" quiet describe={value=>formatCurrency(Number(value??0),workspace)}><input inputMode="decimal" {...textProps(record,'value_cents',{show:value=>formatCurrency(Number(value??0),workspace),editText:value=>String(Number(value??0)/100),parse:money(workspace)})}/></AutosaveField>
+  <DealAmountField record={record} workspace={workspace}/>
   <AutosaveField form={record} field="owner_id" label="Owner" quiet describe={value=>owners.find((operator:any)=>operator.id===value)?.display_name??'Unassigned'}><select {...choiceProps(record,'owner_id',value=>value||null)}><option value="">Unassigned</option>{owners.map((operator:any)=><option key={operator.id} value={operator.id}>{operator.display_name}</option>)}</select></AutosaveField>
-  <AutosaveField form={record} field="expected_close_at" label="Expected close" quiet describe={value=>typeof value==='string'&&value?formatDay(value):'nothing'}><input type="text" placeholder={dateInputPlaceholder()} {...textProps(record,'expected_close_at',{show:day,parse:dayParse})}/></AutosaveField>
+  <DealCloseField record={record}/>
   <CompanyField form={context} field="company" name={String(context.copy?.companyName??'')}/>
   <CustomValues form={record} definitions={definitions} operators={settings.operators??[]}/>
  </DetailsGroup>;

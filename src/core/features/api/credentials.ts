@@ -1,3 +1,4 @@
+import {nativeFullPredicate} from '../access/identity-class';
 import type {AuthenticatedOperator} from '../identity';
 import {AccessService} from '../access/service';
 import {AccessError} from '../access/errors';
@@ -21,7 +22,7 @@ export const credentialDefinition=z.object({
 type Definition=z.infer<typeof credentialDefinition>;
 type Credential={id:string;installation_id:string;name:string;principal_id:string;operations_json:string;records_json:string;fields_json:string;verifier:string;created_at:string;expires_at:string;revoked_at:string|null;revision:number};
 const administrator="EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND o.status='active' AND o.setup_owner=1 AND NOT EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=o.id))";
-const principal="EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND o.status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=o.id))";
+const principal=`EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND ${nativeFullPredicate})`;
 const available="NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name='archive_import')";
 const fullScope="NOT EXISTS(SELECT 1 FROM json_each(?) r WHERE NOT EXISTS(SELECT 1 FROM opportunities d WHERE d.id=r.value))";
 const projection=(row:Credential)=>({id:row.id,name:row.name,principalId:row.principal_id,operations:JSON.parse(row.operations_json) as string[],recordIds:JSON.parse(row.records_json) as string[],fields:JSON.parse(row.fields_json) as string[],createdAt:row.created_at,expiresAt:row.expires_at,revokedAt:row.revoked_at,revision:row.revision});

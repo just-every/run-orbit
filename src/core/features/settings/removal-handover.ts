@@ -1,3 +1,4 @@
+import {nativeFullPredicate} from '../access/identity-class';
 import {createId} from '../../shared/ids';
 import {audit,mutationJob,RecordError,timeline} from '../records/shared';
 import {openTaskInventory,taskHandoverStatements,TaskError} from '../tasks';
@@ -19,7 +20,7 @@ export async function removalReview(db:D1Database,id:string){
 export async function removeWithHandover(db:D1Database,id:string,actor:string,choices?:RemovalChoices,sessionId?:string){
  const inventory=await removalReview(db,id);if(inventory.operator.status!=='active')throw new RecordError(409,'This operator is already removed.');
  if(inventory.operator.setup_owner&&id!==actor)throw new RecordError(409,'Only the setup operator can remove themselves.');
- if(inventory.operator.setup_owner&&!await db.prepare("SELECT id FROM operators WHERE status='active' AND id<>? AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id) LIMIT 1").bind(id).first())throw new RecordError(409,'Establish another active administrator before removing the setup owner.');
+ if(inventory.operator.setup_owner&&!await db.prepare(`SELECT id FROM operators o WHERE o.id<>? AND ${nativeFullPredicate} LIMIT 1`).bind(id).first())throw new RecordError(409,'Establish another active administrator before removing the setup owner.');
  if((['contacts','companies','opportunities','tasks','handoffs','recordMailObligations'] as const).some(key=>inventory[key].length&&(!choices||!Object.hasOwn(choices,key)||choices[key]===undefined)))throw new RecordError(409,'Review owned work and choose a receiving operator or explicit unassignment for each set before removal.');
  if(choices&&choices.review!==inventory.review)throw new RecordError(409,'Owned work changed. Reload the removal review.');
  const destinations={contacts:choices?.contacts??null,companies:choices?.companies??null,opportunities:choices?.opportunities??null,tasks:choices?.tasks??null,handoffs:choices?.handoffs??null,recordMailObligations:choices?.recordMailObligations??null};
@@ -27,7 +28,7 @@ export async function removeWithHandover(db:D1Database,id:string,actor:string,ch
  const now=new Date().toISOString(),operation=createId(),guard=(condition:string,...values:unknown[])=>db.prepare(`INSERT INTO runtime_controls(name,value) SELECT ?,CASE WHEN ${condition} THEN 'valid' ELSE NULL END`).bind(`handover_${createId()}`,...values);
  const statements=[guard("EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id)) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))",actor),guard("EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active')",id)];
  if(sessionId)statements.push(guard("EXISTS(SELECT 1 FROM sessions WHERE id=? AND operator_id=? AND revoked_at IS NULL AND expires_at>?)",sessionId,actor,now));
- if(inventory.operator.setup_owner)statements.push(guard("EXISTS(SELECT 1 FROM operators WHERE status='active' AND id<>? AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id))",id));
+ if(inventory.operator.setup_owner)statements.push(guard(`EXISTS(SELECT 1 FROM operators o WHERE o.id<>? AND ${nativeFullPredicate})`,id));
  for(const target of Object.values(destinations))if(target)statements.push(guard("EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id))",target));
  for(const [kind,key]of [['contact','contacts'],['company','companies']] as const)statements.push(...await recordHandoverStatements(db,{kind,records:inventory[key],previous:id,previousOwnerName:inventory.operator.display_name,current:destinations[key],actor,operation,now,guard}));
  statements.push(guard("(SELECT count(*) FROM opportunities WHERE owner_id=? AND lifecycle='open')=?",id,inventory.opportunities.length),guard("(SELECT count(*) FROM handoff_tasks WHERE assignee_id=? AND status='open')=?",id,inventory.handoffs.length),guard("(SELECT count(*) FROM record_mail_obligations WHERE owner_id=? AND closed_at IS NULL)=?",id,inventory.recordMailObligations.length));

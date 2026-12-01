@@ -29,7 +29,7 @@ function countLine(shown: number, total: number | null, filtered: boolean) {
 /** NOW: the deals that need the operator, highest score first, with one Filter; a line above the queue only while
  * something waits for review or setup steps remain. */
 export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<typeof import("../../../app/loaders").loadNow>> }) {
-  const {full}=useAppAccess();
+  const {full,assignedDeals}=useAppAccess();
   const [filters, setFilters] = useState<Record<string, string>>({});
   const owner = filters.owner ?? "", stage = filters.stage ?? "", band = filters.band ?? "";
   const filtersKey = `${owner}:${stage}:${band}`;
@@ -47,14 +47,14 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
   useHashMap(storedTaskLink);
   const currentResults = resource.data?.filtersKey === filtersKey;
   // While a new filter loads, the rows already shown stay in place rather than blanking.
-  const opportunities = resource.data?.opportunities ?? [];
+  const opportunities = assignedDeals&&resource.error ? [] : resource.data?.opportunities ?? [];
   const loading = !resource.error && (resource.loading || !currentResults);
   const filtered = Boolean(owner || stage || band);
   // The unfiltered count, kept from the last unfiltered read, so a filtered row can say "3 of 8 deals".
   const total = useRef<number | null>(null);
   if (resource.data?.filtersKey === "::") total.current = resource.data.opportunities.length;
 
-  const facets = resource.data?.facets;
+  const facets = assignedDeals&&resource.error ? undefined : resource.data?.facets;
   const showOwners = new Set(opportunities.map(opportunity => opportunity.ownerId)).size > 1;
   const fields: FilterField[] = [
     // Owner only when the queue's deals have more than one owner, so the choice is never a single option.
@@ -68,7 +68,7 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
     <OperatorShell title="NOW">
       <section className="operator-queue now-queue" aria-label="NOW" data-testid="now-queue">
         <div className="now-queue__head">
-          <p role="status">{resource.data ? `${countLine(opportunities.length, total.current, resource.data.filtersKey !== "::")} · highest score first` : null}</p>
+          <p role="status">{resource.data&&(!assignedDeals||!resource.error) ? `${countLine(opportunities.length, total.current, resource.data.filtersKey !== "::")} · highest score first` : null}</p>
           <FilterButton panel={panel} applied={Object.values(filters).filter(Boolean).length} />
         </div>
         <FilterPanel panel={panel} fields={fields} values={filters} onChange={change} className="now-queue__filters" />

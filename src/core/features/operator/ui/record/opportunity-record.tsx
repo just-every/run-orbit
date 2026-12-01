@@ -31,7 +31,10 @@ import {useFieldDefinitions} from './custom-values';
 
 /** An opportunity at /app/opportunities/<id>: one page, its next action first, its details beside the work, every
  * value saving as it changes. Its reads go out together; the secondary ones (mail, hand-offs, setup) never block it. */
-export function OpportunityRecordPage(){const {full}=useAppAccess();return full?<EditableOpportunityRecordPage/>:<ReadOnlyRecord kind="opportunity"/>;}
+export function OpportunityRecordPage(){
+ const {full,assignedDeals}=useAppAccess(),{id}=useParams({from:'/app/opportunities/$id'});
+ return full?<EditableOpportunityRecordPage/>:<ReadOnlyRecord key={assignedDeals?id:undefined} kind="opportunity"/>;
+}
 function EditableOpportunityRecordPage(){
  const {id}=useParams({from:'/app/opportunities/$id'});
  const load=useCallback(async()=>{

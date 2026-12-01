@@ -1,3 +1,4 @@
+import {isAssignedSeller} from '../features/access/seller-policy';
 import {zoomSettingsRoutes,zoomMeetingRoutes} from '../features/zoom/routes';
 import {zoomWebhookRoutes} from '../features/zoom/webhook';
 import {createPipedriveRoutes} from '../features/imports/pipedrive/routes';
@@ -149,6 +150,10 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   app.use("/api/*", async (context, next) => {
     const guarded = context.req.method === "POST" ? stepUps.find(([path]) => path.test(context.req.path)) : undefined;
     if (guarded) { const refused = await input.stepUp(context.req.raw, guarded[1], guarded[2]); if (refused) return refused; }
+    await next();
+  });
+  app.use('/api/workflows/*',async(c,next)=>{
+    if(await isAssignedSeller(input.database,c.get('operator').operatorId))return c.json({error:'Workflow access requires a full operator.'},403);
     await next();
   });
   app.route('/api/workflows',workflowRoutes(input.database,{fetcher:input.captureFetch,now:input.clock?()=>input.clock!.now():undefined}));

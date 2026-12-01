@@ -27,7 +27,7 @@ interface OperatorShellProps extends PropsWithChildren {
 export function OperatorShell({ action, children, eyebrow, title, heading, restricted=false, reports=true }: OperatorShellProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const access=useAppAccess();
-  const menu = operatorMenu(pathname, restricted||!access.full, reports&&access.reports, access.workspace), unread = useUnreadCount();
+  const menu = operatorMenu(pathname, restricted||!access.full, reports&&access.reports, access.workspace, access.assignedDeals), unread = useUnreadCount(!access.assignedDeals);
   // Leaving a page waits for its saves; a refused one keeps the page with a note at its top.
   useLeaveGuard();
   return (

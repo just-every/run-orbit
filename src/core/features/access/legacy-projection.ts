@@ -4,6 +4,7 @@ import {graphReadPolicy} from './query-policy';
 import {deny} from './errors';
 import {entriesGrantSql} from './grant-entries';
 import {privatePathsSql} from './field-policy';
+import {isAssignedSeller} from './seller-policy';
 const policyCache=new WeakMap<ActorContext,ReturnType<typeof graphReadPolicy>>();
 const columnCache=new WeakMap<ActorContext,Map<string,Promise<Array<{name:string}>>>>();
 /** Fixed original-workspace tables only. Expansion backup belongs to operations' explicit scope. */
@@ -47,15 +48,17 @@ export async function legacyProjection(db:D1Database,c:ActorContext,sql:string):
  }
  // Discover hidden paths once per candidate field. Keeping this relation at the
  // top level avoids repeating correlated JSON traversal through native joins.
+ const seller=c.principal.kind==='operator'&&await isAssignedSeller(db,c.principal.operatorId);
  const scopedRecords=`r.workspace_id=${literal(c.workspaceId)} AND r.tenant_id=${literal(c.tenantId)} AND r.retired_into_id IS NULL`,scopedRows=`(${scopedRecords}) AND ${inline(policy.row)}`;
+ const fieldCandidates=seller?scopedRows:scopedRecords;
  // Relationship visibility depends on rows, so it must not recursively expand
  // projected native columns and their private-field subqueries.
  if(nativeTables.length)ctes.push(`_legacy_rows AS MATERIALIZED(${nativeTables.map(table=>`SELECT b.id,'${nativeKinds[table]}' AS kind FROM main.${table} b JOIN main.graph_records r ON r.id=b.id AND r.kind='${nativeKinds[table]}' WHERE ${scopedRows}`).join(' UNION ALL ')})`);
- ctes.push(`_legacy_candidates AS MATERIALIZED(SELECT r.id,r.kind,source.key AS field FROM main.graph_records r,json_each(r.fields_json) source WHERE ${scopedRecords}${projectionTables.length?` UNION SELECT r.id,r.kind,column_name.value AS field FROM main.graph_records r,json_each(CASE r.kind ${columnCases.join(' ')} ELSE '[]' END) column_name WHERE ${scopedRecords}`:''})`);
+ ctes.push(`_legacy_candidates AS MATERIALIZED(SELECT r.id,r.kind,source.key AS field FROM main.graph_records r,json_each(r.fields_json) source WHERE ${fieldCandidates}${projectionTables.length?` UNION SELECT r.id,r.kind,column_name.value AS field FROM main.graph_records r,json_each(CASE r.kind ${columnCases.join(' ')} ELSE '[]' END) column_name WHERE ${fieldCandidates}`:''})`);
  ctes.push(`_legacy_privacy AS MATERIALIZED(SELECT candidate.id,candidate.kind,candidate.field,(SELECT json_group_array(hidden.path) FROM (${privatePathsSql('r','candidate.field')}) hidden) AS hidden_json FROM _legacy_candidates candidate JOIN main.graph_records r ON r.id=candidate.id AND r.kind=candidate.kind WHERE r.workspace_id=${literal(c.workspaceId)} AND r.tenant_id=${literal(c.tenantId)})`);
  const derivedTables=new Set(['signals','timeline_entries','evaluations','recommendations','drafts','outbound_messages','ai_previews','ai_calls','notifications','audit_entries']);
  if([...tables].some(table=>derivedTables.has(table))){
-  const grants=(await access.grants(c)).filter(grant=>JSON.parse(grant.actions_json).some((action:string)=>action==='*'||action==='graph.*'||action==='graph.read')).map(grant=>literal(grant.id));
+  const grants=seller?[]:(await access.grants(c)).filter(grant=>JSON.parse(grant.actions_json).some((action:string)=>action==='*'||action==='graph.*'||action==='graph.read')).map(grant=>literal(grant.id));
   const granted=grants.length?`EXISTS(SELECT 1 FROM main.access_grants grant,json_each(grant.fields_json) permission WHERE grant.id IN(${grants.join(',')}) AND grant.resource_type IN('*',r.kind) AND grant.resource_id IN('*',r.id) AND (permission.value='*' OR permission.value=hidden.value) AND grant.revoked_at IS NULL AND (grant.expires_at IS NULL OR grant.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')))`: '0';
   ctes.push(`_legacy_derivable AS MATERIALIZED(SELECT r.id,r.kind FROM main.graph_records r WHERE ${scopedRows} AND NOT EXISTS(SELECT 1 FROM _legacy_privacy privacy,json_each(privacy.hidden_json) hidden WHERE privacy.id=r.id AND privacy.kind=r.kind AND privacy.field IN(SELECT key FROM json_each(r.fields_json)) AND NOT ${granted}))`);
   ctes.push(`_legacy_derived_opportunities AS MATERIALIZED(SELECT o.id FROM main.opportunities o WHERE EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=o.id AND visible.kind='opportunity') AND (o.company_id IS NULL OR EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=o.company_id AND visible.kind='company')) AND NOT EXISTS(SELECT 1 FROM main.opportunity_contacts participant WHERE participant.opportunity_id=o.id AND NOT EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=participant.contact_id AND visible.kind='contact')) AND NOT EXISTS(SELECT 1 FROM main.signal_links own JOIN main.signal_links dependency ON dependency.signal_id=own.signal_id WHERE own.record_type='opportunity' AND own.record_id=o.id AND NOT EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=dependency.record_id AND visible.kind=dependency.record_type)))`);
