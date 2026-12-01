@@ -90,10 +90,11 @@ records, typed field definitions and values, saved views, and workspace
 settings. See [Moving data](#moving-data) for the exclusions. Code customisations
 are part of the saved source commit.
 
-Rehearse recovery in a separate checkout at the saved commit and install its
-pinned dependencies. Copy the archive into its ignored `exports/` directory as
-a mode-0600 file. Keep the source checkout and database intact. Run the following in that destination. Import comes before setup so the
-destination still has no owner or customer data.
+Rehearse recovery in a separate checkout at the saved commit. Copy the
+archive into its ignored `exports/` directory as a mode-0600 file. Keep the
+source checkout and database intact. Run the following in the destination.
+Import comes before setup so the destination still has no owner or customer
+data.
 
 ```sh
 rer install
@@ -105,8 +106,7 @@ rer dev
 Use the same owner email as the source and open the private dev sign-in link.
 Stop dev and preview in the destination and re-export to a new filename with
 `rer export --output exports/orbit-restored.rer`. Compare the receipt's content
-hash and row counts. Check the
-records, views and search in the app before reconnecting providers or publishing
+hash and row counts. Check the records, views and search in the app before reconnecting providers or publishing
 forms. Recreate collaborator invitations and grants using the
 [limited-access guide](TEAM-ACCESS.md). Use the local CLI format for
 local-to-local transfers. Use Records archives for browser or hosted transfers.

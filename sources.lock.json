@@ -1879,7 +1879,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "a3b6afce9c26d3f0b930d85ea8a6e51f0f6ecae4b44f8b61192db2da7dcd77e4",
+      "sha256": "e58223ca6a18ffd65058c76dd44038f56aa87a1546330d5a935d7e8bf488587d",
       "executable": false
     },
     "docs/SLACK-MENTIONS.md": {
@@ -3835,7 +3835,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "f00f173c84c65870b6c5fae4e59ee6694ba4ef637aeff14dec9ae0f29f23a1eb",
+      "sha256": "3a757a2e4fe854de0bc5351e442c0efd3ead3481424c0a66da5b1327cc3607fa",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -5275,7 +5275,7 @@
       "executable": false
     },
     "src/core/features/access/collaborator-console.tsx": {
-      "sha256": "95661e2dd888d4fa5f58b6c40d66d3640ba900ce4e6ed759de5490400a531006",
+      "sha256": "bde473bf9e4d2a71ad1e3f841f5d9d74a31772a513a0a3915e8926e592a120c4",
       "executable": false
     },
     "src/core/features/access/collaborator-grants.tsx": {
@@ -10371,7 +10371,7 @@
       "executable": false
     },
     "TEAM-ACCESS.md": {
-      "sha256": "31f73cfd8e81425d90509de0b856c2a4c32087d27f1cc5e8339c70812a37fc1d",
+      "sha256": "667df2d9d48fbb7da0dbecaf3ba64c49a31c02ad7815f4613373de7a9f135f8c",
       "executable": false
     },
     "TESTING.md": {

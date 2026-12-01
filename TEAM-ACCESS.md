@@ -1,7 +1,7 @@
 # Give a teammate limited access
 
 In **Settings › Team**, use **Collaborators** for teammates who need a limited
-view. The **Operators** section adds people with full workspace access. Use
+view. The **People** section adds people with full workspace access. Use
 **Guest** for record-by-record access, **Analyst** for workspace-wide reading
 and reports, or **Seller** for workspace-wide record work. Start with Guest
 when a person needs only a few records.

@@ -94,6 +94,14 @@
   ],
   "githubOnly": [
     {
+      "source": "TEAM-ACCESS.md",
+      "reason": "Limited-access rehearsal and handover steps for an adapted copy"
+    },
+    {
+      "source": "examples/northwind-freight/README.md",
+      "reason": "A working adaptation recipe referencing source files and a local patch"
+    },
+    {
       "source": "README.md",
       "reason": "The repository front page for people reading the source: commands, authoring and release, with links to the maintainer files; /docs opens with docs/overview.md instead"
     },
