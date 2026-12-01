@@ -55,9 +55,9 @@ export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;ag
   app.put(`/${kind}/:id`,async c=>c.json(await repo.save(kind,await c.req.json(),c.get('operator').operatorId,c.req.param('id'),{ordinaryEdit:true})));
   // A record page saves each value as it changes; the whole-record PUT stays for imports and workflows.
   app.patch(`/${kind}/:id`,async c=>{
-   const input=z.object({changes:z.record(z.string(),z.unknown()),base:z.record(z.string(),z.unknown()).default({})}).strict().safeParse(await c.req.json());
+   const input=z.object({changes:z.record(z.string(),z.unknown()),base:z.record(z.string(),z.unknown()).default({}),assignmentId:z.uuid().optional()}).strict().safeParse(await c.req.json());
    if(!input.success)return c.json({error:'Send the changed values and the values they replace.'},400);
-   const result=await partialSave(repo,kind,c.req.param('id'),input.data.changes,input.data.base,c.get('operator').operatorId);
+   const result=await partialSave(repo,kind,c.req.param('id'),input.data.changes,input.data.base,c.get('operator').operatorId,input.data.assignmentId);
    return result.conflict?c.json({error:`${result.changedBy??'Someone'} changed this while you were editing.`,current:result.record,changedBy:result.changedBy,fields:result.fields},409):c.json({id:result.id,changed:result.changed,record:result.record});
   });
   app.delete(`/${kind}/:id`,async c=>{if((await c.req.json()).confirmed!==true)return c.json({error:'Confirm record deletion.'},400);return c.json(await data.remove(kind,c.req.param('id'),c.get('operator').operatorId,c.get('operator').sessionId));});

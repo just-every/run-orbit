@@ -12,8 +12,16 @@ export async function saveRequest<T>(path:string,method:string,body:unknown,init
 }
 
 /** A record's own values, saved one change at a time (PATCH, with the values each change replaces). */
-export async function patchRecord(kind:RecordKind,id:string,changes:Values,base:Values,init:{keepalive?:boolean}):Promise<SaveAnswer<Values>>{
- const result=await saveRequest<{changed:boolean;record:Values}>(`records/${kind}/${id}`,'PATCH',{changes,base},init,recordValues);
+const assignmentIds=new WeakMap<Values,Map<string,string>>();
+export async function patchRecord(kind:RecordKind,id:string,changes:Values,base:Values,init:{keepalive?:boolean},copy?:Values):Promise<SaveAnswer<Values>>{
+ let assignmentId:string|undefined;
+ if(copy&&typeof changes.owner_id==='string'){
+  const ids=assignmentIds.get(copy)??new Map<string,string>();
+  assignmentId=ids.get(changes.owner_id)??crypto.randomUUID();
+  ids.set(changes.owner_id,assignmentId);
+  assignmentIds.set(copy,ids);
+ }
+ const result=await saveRequest<{changed:boolean;record:Values}>(`records/${kind}/${id}`,'PATCH',{changes,base,assignmentId},init,recordValues);
  return {copy:recordValues(result.record),changed:result.changed};
 }
 export async function readRecord<T=any>(kind:RecordKind,id:string):Promise<T>{
