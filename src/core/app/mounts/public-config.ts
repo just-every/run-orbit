@@ -1,4 +1,4 @@
-import branding from '../../../branding.json';
+import branding from '../../../branding.json' with { type: 'json' };
 import { orbitConfig } from "../../../ext/config";
 import { parseProductConfig } from "../../shared/public-config";
 

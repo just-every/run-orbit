@@ -5235,7 +5235,7 @@
       "executable": false
     },
     "src/core/app/mounts/public-config.ts": {
-      "sha256": "6cfb67320728e009ab50c305914ac8b32e53dff7c1988819092b0b45a5f564f2",
+      "sha256": "2c0f8e4ba225426c3f4a8a4c5d17b2d69068ebabc127bd697cad1192074269f5",
       "executable": false
     },
     "src/core/app/moved-pages.ts": {
@@ -10587,7 +10587,7 @@
       "executable": false
     },
     "tests/core/local-owner.test.ts": {
-      "sha256": "42272135bdebb6f1be591da4af0479c6cfd612e844bf2bf3ede698f45e48eca2",
+      "sha256": "cf45f3cee34f1f6df2a32067f4f7ccec46c6b3fd034203ab8f3adadb63658e36",
       "executable": false
     },
     "tests/core/managed-owner.test.ts": {
