@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c8f2de24e20041619c70fc3e9b6d85d298c176f9694627618e36a6b7f87c4757",
+      "sha256": "eb25dfd0de24e8c5d0dab2563e59d4822a4f5ab3e94aa955220212b58e155262",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b9cd15bb8893eac15430e65ead6027f35a6bf9934982c0fcba319cfc5ad181e4",
+      "sha256": "5a5975844ad0eb8a3e49d8228a26b94a3bd5e9981e933efa1a6357406efd19d9",
       "executable": false
     },
     "DEMO.md": {
@@ -8779,7 +8779,7 @@
       "executable": false
     },
     "src/core/features/workflows/ownership-undo.ts": {
-      "sha256": "7b62f606a7892c9c2e6357ab8193478c01cf65e39db78a83998de4ac46c105d8",
+      "sha256": "c1230fdb8254e5512c601868c1386bf391b8a824a290a6a6dec41ae4c4c5f91f",
       "executable": false
     },
     "src/core/features/workflows/planning.ts": {
@@ -8827,7 +8827,7 @@
       "executable": false
     },
     "src/core/features/workflows/run-presentation.ts": {
-      "sha256": "db4d5db4cd0578bd9933238b75ea417bfba8252330b907770cbbad494dcced44",
+      "sha256": "0a4743544f42411f1460647c889266c5ea52fdad29fc77fd369c1e0c999f4782",
       "executable": false
     },
     "src/core/features/workspace/index.ts": {
@@ -11635,7 +11635,7 @@
       "executable": false
     },
     "tests/support/current-sales-archive.ts": {
-      "sha256": "cfbfacce3e98bf7a6c7b3f18f7b3912447673e17930b9c4f641e0be2c61df144",
+      "sha256": "7cd2334c084b7e4aa5cf6f47e85549a788def6c96c3cbd25642d3f909ba6e8b1",
       "executable": false
     },
     "tests/support/current-sales-data.ts": {
@@ -11971,7 +11971,7 @@
       "executable": false
     },
     "tests/support/workflow-archive-proof.ts": {
-      "sha256": "fd859e8fcd2371384151ab5215c038adbe5d94f20f7b6351662de5a9bc714187",
+      "sha256": "b2c103174f6844b1df841808f022ee73740c559f7bbf272ab5a0c4f99c376339",
       "executable": false
     },
     "tests/support/workflow-copy-erasure-journey.ts": {
@@ -11987,7 +11987,7 @@
       "executable": false
     },
     "tests/support/workflow-ownership-undo-journey.ts": {
-      "sha256": "5d9adfea819c9156c12c1edfd1f28a3a9dd3d54d715566b35250e0df5bf7dacf",
+      "sha256": "a836e9e0d32a206dbbdaed815956e213a45692d8813b4be5585cde4610d6faf7",
       "executable": false
     },
     "tests/support/workflow-record-journey.ts": {

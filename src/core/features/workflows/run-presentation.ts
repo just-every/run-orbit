@@ -30,7 +30,8 @@ export async function presentRun(db:D1Database,run:Run,event:Event|null,steps:Ro
    if(result.undone)return {text:'Restored previous owner',...ref,detail:await person(result.previousOwnerId)};
    const item={text:'Skipped owner restoration',...ref};
    if(!result.changedAt)return {...item,detail:result.reason??undefined};
-   return {...item,changedBy:result.changedBy?await person(result.changedBy):'another source',changedAt:result.changedAt};
+   return {...item,detail:result.reason==='Owner changed since assignment'?undefined:result.reason??undefined,
+    changedBy:result.changedBy?await person(result.changedBy):'another source',changedAt:result.changedAt};
   }
   const stored=result.writeId?await db.prepare('SELECT record_type,record_id,field,before_json,after_json FROM workflow_record_writes WHERE id=?').bind(result.writeId).first<Row>():null;
   const kind=stored?.record_type??result.recordType??run.record_type,id=stored?.record_id??result.recordId??run.record_id;

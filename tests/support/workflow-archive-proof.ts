@@ -7,6 +7,7 @@ type WorkflowData={
  delayed:{id:string;previewId:string;runId:string;recordId:string;before:string|null};
  written:{id:string;previewId:string;runId:string;writeId:string;recordId:string;initialBefore:string|null;before:string;after:string};
  approval:{id:string;previewId:string;runId:string;approvalId:string;recordId:string;before:number;after:number};
+ assignment:{recordId:string;runId:string;batchId:string;ownerId:string};
 };
 type Call=(path:string,body?:unknown,method?:string)=>Promise<any>;
 
@@ -52,10 +53,25 @@ export async function seedWorkflowCustody(f:CaptureFixture,call:Call):Promise<Wo
  assert.equal((await call(`/api/v1/records/opportunity/${f.opportunity}`)).record.value_cents,beforeAmount,'approval does not apply the material amount change');
  const writtenRun=await f.db.prepare('SELECT status FROM workflow_runs WHERE id=?').bind(write.run_id).first<string>('status');
  assert.equal(writtenRun,'completed','immediate contact workflow completes after its durable write');
+ const assigned=await call('/api/v1/records/contact',{name:'Archive workflow assignment'});
+ const ownership=await call('/api/workflows',{name:'Archive owner assignment',definition:{
+  trigger:{kind:'record_changed',recordType:'contact'},conditions:[{field:'id',operator:'equals',value:assigned.id}],
+  actions:[{kind:'assign_owner',mode:'fixed',operatorIds:[f.operator]}],delayMinutes:0
+ }});
+ const ownershipPreview=await call(`/api/workflows/${ownership.workflow.id}/preview`,{});
+ await call(`/api/workflows/${ownership.workflow.id}/activate`,{previewId:ownershipPreview.previewId});
+ await call(`/api/v1/records/contact/${assigned.id}`,{changes:{job_title:'Archive routing'}},'PATCH');
+ await call('/api/workflows/process',{},'POST');
+ const assignment=(await call('/api/workflows')).runs.find((run:any)=>run.workflowId===ownership.workflow.id&&run.recordId===assigned.id);
+ assert.equal(assignment.status,'completed');
+ assert.equal((await call(`/api/v1/records/contact/${assigned.id}`)).ownership.ownerId,f.operator);
+ const batchId=assignment.outcome[0].results[0].batchId;
+ assert.ok(batchId,'the assignment run retains its applied batch ID');
  return{
   delayed:{...delayed,runId:delayedRun,recordId:f.ana,before:beforeAna},
   written:{...written,runId:write.run_id,writeId:write.id,recordId:f.bob,initialBefore:beforeBob,before:'Workflow write target',after:'Workflow write result'},
-  approval:{...approval,runId:pending.run_id,approvalId:pending.id,recordId:f.opportunity,before:beforeAmount,after:beforeAmount+1000000}
+  approval:{...approval,runId:pending.run_id,approvalId:pending.id,recordId:f.opportunity,before:beforeAmount,after:beforeAmount+1000000},
+  assignment:{recordId:assigned.id,runId:assignment.id,batchId,ownerId:f.operator}
  };
 }
 
@@ -96,4 +112,25 @@ export async function proveWorkflowCustody(source:CaptureFixture,target:Awaited<
  assert.equal(activation.status,409,'source preview cannot reactivate a restored workflow');
  const stillPaused=(await target.db.prepare('SELECT workflow_id,status,preview_id FROM workflow_versions WHERE workflow_id IN(?,?,?)').bind(data.delayed.id,data.written.id,data.approval.id).all<any>()).results;
  assert.ok(stillPaused.every(row=>row.status==='paused'&&row.preview_id===null),'processing and source preview do not resume source authority');
+
+ const {batchId,recordId,runId,ownerId:assignedOwner}=data.assignment;
+ const ownershipHistory=(db:D1Database)=>db.prepare("SELECT * FROM record_ownership_history WHERE record_type='contact' AND record_id=? ORDER BY revision").bind(recordId).all();
+ const history=(await ownershipHistory(source.db)).results;
+ assert.equal(history.length,1);
+ assert.deepEqual((await ownershipHistory(target.db)).results,history);
+ const batch=(db:D1Database)=>db.prepare('SELECT * FROM ownership_batches WHERE id=?').bind(batchId).first();
+ assert.deepEqual(await batch(target.db),{...await batch(source.db),state:'held'});
+ const items=(db:D1Database)=>db.prepare('SELECT * FROM ownership_batch_items WHERE batch_id=?').bind(batchId).all();
+ assert.deepEqual((await items(target.db)).results,(await items(source.db)).results);
+ const undoPath=`/api/workflows/runs/${runId}/undo`;
+ const undone=await asOwner(undoPath,{});
+ assert.equal(undone.status,200,await undone.clone().text());
+ const result=await undone.json() as any;
+ assert.equal(result.results[0].skipped,true);
+ assert.equal(result.results[0].reason,'Restored ownership history requires a fresh review.');
+ assert.deepEqual(await (await asOwner(undoPath,{})).json(),result);
+ const activity=await request(`/api/workflows/runs/${runId}`,undefined,'GET',ownerCookie);
+ assert.equal((await activity.json() as any).presentation.undo[0].detail,result.results[0].reason);
+ assert.equal(await target.db.prepare("SELECT owner_id FROM record_ownership WHERE record_type='contact' AND record_id=?").bind(recordId).first('owner_id'),assignedOwner);
+ assert.deepEqual((await ownershipHistory(target.db)).results,history);
 }

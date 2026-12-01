@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {finish} from './crm-import-flow';
 
 type Request=(path:string,body?:unknown,method?:string,cookie?:string)=>Promise<Response>;
 
@@ -11,8 +12,10 @@ export async function workflowOwnershipUndoJourney({operator,other,request,other
  const notify=()=>Promise.all([call('/api/v1/notifications'),call('/api/v1/notifications',undefined,'GET',otherCookie)]);
  for(const kind of ['contact','company'] as const){
   const base=`/api/v1/records/${kind}`,field=kind==='contact'?'job_title':'primary_domain';
-  const create=async(suffix:string)=>await call(base,{name:`Ownership undo ${kind} ${suffix}`});
-  const [untouched,changed,noOp,outside]=await Promise.all(['restore','preserve','no-op','unrelated'].map(create));
+  const create=(suffix:string,details={})=>call(base,{name:`Ownership undo ${kind} ${suffix}`,...details});
+  const [untouched,changed,noOp,outside]=await Promise.all(['restore','preserve','no-op','unrelated'].map(suffix=>create(suffix)));
+  const importedEmail='workflow-owner-import@example.test';
+  const imported=kind==='contact'?await create('CSV reassignment',{email:importedEmail}):null;
   const assign=async(id:string,ownerId:string|null,cookie?:string)=>{
    const review=await call('/api/v1/records/ownership/review',{kind,ids:[id],ownerId},'POST',cookie);
    const applied=await call(`/api/v1/records/ownership/${review.id}/apply`,{},'POST',cookie);
@@ -28,7 +31,7 @@ export async function workflowOwnershipUndoJourney({operator,other,request,other
   }});
   const preview=await call(`/api/workflows/${workflow.id}/preview`,{});
   await call(`/api/workflows/${workflow.id}/activate`,{previewId:preview.previewId});
-  for(const [index,item] of [untouched,changed,noOp].entries()){
+  for(const [index,item] of [untouched,changed,noOp,...imported?[imported]:[]].entries()){
    await call(`${base}/${item.id}`,{changes:{[field]:`workflow-undo-${index}.example.test`}},'PATCH');
   }
   await call('/api/workflows/process',{});
@@ -52,6 +55,13 @@ export async function workflowOwnershipUndoJourney({operator,other,request,other
   const later=await read(changed.id),latest=later.timeline.find((entry:any)=>entry.kind==='owner.changed'&&
    entry.actor_id===other&&JSON.parse(entry.payload_json).current===later.ownership.ownerId);
   assert.ok(latest);
+  if(imported){
+   const review=await call('/api/v1/imports/dry-run',{vendor:'csv',account:'Workflow reassignment',owners:{Administrator:operator},
+    files:[{kind:'contact',name:'contacts.csv',csv:`email,name,owner\n${importedEmail},Ownership undo contact CSV reassignment,Administrator`,
+     mapping:{email:'email',name:'name',owner:'owner'}}]});
+   await finish({request:(path:string,method:string,body:unknown)=>request(`/api/v1/${path}`,body,method)},review);
+   assert.equal((await read(imported.id)).ownership.ownerId,operator);
+  }
   const notificationInventory=await notify();
   const undo=(id:string)=>call(`/api/workflows/runs/${id}/undo`,{});
   assert.equal((await request(`/api/workflows/runs/${restoreRun.id}/undo`,{},'POST',otherCookie)).status,403);
@@ -90,6 +100,20 @@ export async function workflowOwnershipUndoJourney({operator,other,request,other
   assert.equal(item.text,'Skipped owner restoration');
   assert.equal(item.changedBy,'Morgan Sales');
   assert.equal(item.changedAt,latest.occurred_at);
+  if(imported){
+   const run=runFor(imported.id),before=await read(imported.id);
+   const importedChange=before.timeline.find((entry:any)=>entry.kind==='owner.changed'&&entry.source==='import');
+   assert.ok(importedChange);
+   const result=await undo(run.id);
+   assert.equal(result.results[0].skipped,true);
+   assert.equal(result.results[0].changedBy,operator);
+   assert.equal(result.results[0].changedAt,importedChange.occurred_at);
+   const skip=(await detail(run.id)).presentation.undo[0];
+   assert.equal(skip.changedBy,importedChange.actor_name);
+   assert.equal(skip.changedAt,importedChange.occurred_at);
+   assert.deepEqual(await undo(run.id),result);
+   assert.deepEqual(await read(imported.id),before);
+  }
   assert.deepEqual(await undo(restoreRun.id),restored);
   assert.deepEqual(await undo(skipRun.id),skipped);
   assert.deepEqual(await read(untouched.id),updated);
