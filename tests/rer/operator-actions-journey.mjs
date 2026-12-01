@@ -61,9 +61,9 @@ await exerciseManualMeeting({page,fixture,origin,directory,observations});
   await expect(queueItem).toHaveCount(0);
   await seller.page.goto(dealURL);
   const next=seller.page.getByTestId('next-action'),reason='Confirm the clinic rollout dates';
-  await next.getByText('Put in NOW',{exact:true}).click();
-  await next.getByLabel('Reason',{exact:true}).fill(reason);
-  await next.getByRole('button',{name:'Put deal in NOW',exact:true}).click();
+  await seller.page.getByText('Put in NOW',{exact:true}).click();
+  await seller.page.getByLabel('Reason',{exact:true}).fill(reason);
+  await seller.page.getByRole('button',{name:'Put deal in NOW',exact:true}).click();
   await expect(next).toContainText('Operator prioritized');
   await seller.page.reload();
   const transition=seller.page.getByTestId('record-activity').locator('li').filter({hasText:'Put in NOW'});
@@ -78,6 +78,7 @@ await exerciseManualMeeting({page,fixture,origin,directory,observations});
   await seller.page.goto(dealURL);
   await expect(seller.page.getByRole('heading',{name:'Clinic analytics rollout',level:1})).toBeVisible();
   await expect(next).toHaveCount(0);
+  await expect(seller.page.getByRole('button',{name:'Put deal in NOW',exact:true})).toHaveCount(0);
  }finally{await seller.context.close();}
  }
 for(const width of widths){

@@ -31,9 +31,13 @@ import {useFieldDefinitions} from './custom-values';
 
 /** An opportunity at /app/opportunities/<id>: one page, its next action first, its details beside the work, every
  * value saving as it changes. Its reads go out together; the secondary ones (mail, hand-offs, setup) never block it. */
-export function OpportunityRecordPage(){const {full}=useAppAccess();return full?<EditableOpportunityRecordPage/>:<ReadOnlyRecord kind="opportunity"/>;}
-function EditableOpportunityRecordPage(){
+type InitialQueueAction={title:string;eligible:boolean}|null;
+export function OpportunityRecordPage({initialQueueAction}:{initialQueueAction:InitialQueueAction}){
+ const {full}=useAppAccess();
  const {id}=useParams({from:'/app/opportunities/$id'});
+ return full?<EditableOpportunityRecordPage key={id} id={id} initialQueueAction={initialQueueAction}/>:<ReadOnlyRecord kind="opportunity"/>;
+}
+function EditableOpportunityRecordPage({id,initialQueueAction}:{id:string;initialQueueAction:InitialQueueAction}){
  const load=useCallback(async()=>{
   const [detail,settings,{opportunity},{drafts},context,configuration,messages,handoffs]=await readOperatorResource([
    readRecord<{record:Values;company:{id:string;name:string}|null;contacts:Values[]}>('opportunity',id),recordsRequest<any>('settings'),operatorApi.readOpportunity(id),operatorApi.listOpportunityDrafts(id),readContext<OpportunityContext>('opportunity',id),
@@ -54,7 +58,14 @@ function EditableOpportunityRecordPage(){
   reread:async()=>dealContextValues(await readContext<OpportunityContext>('opportunity',id)),onSaved:reload});
  const [composing,setComposing]=useState(false);
  useRefresh(reload);
- if(!data)return <OperatorShell title="Opportunity">{resource.error?<OperatorState kind="error">{resource.error.message}</OperatorState>:<OperatorState>Loading opportunity…</OperatorState>}</OperatorShell>;
+ const open=data?.opportunity.lifecycle==='open';
+ const eligible=data?open&&data.opportunity.queueState!=='now':initialQueueAction?.eligible&&!resource.error;
+ const next=<>
+  {data&&open?<NextAction opportunity={data.opportunity} presentation={data.settings.workspace} aiConfigured={Boolean(data.configuration?.aiConfigured)} reload={reload} composing={composing} onCompose={()=>setComposing(!composing)}/>:null}
+  {eligible?<PutInNow id={id} reload={reload}/>:null}
+  {data&&open&&composing?<div className="r-composer"><EvidenceActions opportunity={data.opportunity} reload={reload} mode="draft"/></div>:null}
+ </>;
+ if(!data)return <OperatorShell title={initialQueueAction?.title??'Opportunity'}><RecordFrame next={next} details={null} activity={resource.error?<OperatorState kind="error">{resource.error.message}</OperatorState>:<OperatorState>Loading opportunity…</OperatorState>}/></OperatorShell>;
  const {detail,settings,opportunity,drafts,messages,handoffs}=data,workspace=settings.workspace,name=String(record.value('title')??opportunity.title);
  const closed=opportunity.lifecycle!=='open';
  const titles=new Map(opportunity.contacts.map(contact=>[contact.id,contact.jobTitle]));
@@ -63,7 +74,7 @@ function EditableOpportunityRecordPage(){
  return <OperatorShell title={name} eyebrow={<span className="r-eyebrow">{company}<SavedLabel show={record.saved('title')}/></span>} heading={<><RecordTitle form={record} field="title" label="Opportunity title" required="An opportunity needs a title."/>{closed?<DealOutcome record={detail.record}/>:null}</>}>
   <RecordFrame
    waiting={<WorkflowRecordApprovals kind="opportunity" id={id} workspace={workspace} onChanged={reload}/>}
-   next={closed?null:<><NextAction opportunity={opportunity} presentation={workspace} aiConfigured={Boolean(data.configuration?.aiConfigured)} reload={reload} composing={composing} onCompose={()=>setComposing(!composing)} queueAction={opportunity.queueState!=='now'?<PutInNow key={id} id={id} reload={reload}/>:null}/>{composing?<div className="r-composer"><EvidenceActions opportunity={opportunity} reload={reload} mode="draft"/></div>:null}</>}
+   next={next}
    activity={<DealActivity opportunity={opportunity} drafts={drafts} messages={messages} handoffs={handoffs} reload={reload}/>}
    folds={<><ObligationPanel opportunityId={id} presentation={workspace}/><FollowUpResults outcomes={messages?.outcomes} presentation={workspace}/><RecordedDetails opportunity={opportunity} presentation={workspace} reload={reload}/></>}
    details={<DetailsPanel>
@@ -88,12 +99,12 @@ function PutInNow({id,reload}:{id:string;reload:()=>void}){
   catch(error){setError((error as Error).message);}
   finally{setBusy(false);}
  }
- return <details className="r-fold">
+ return <div className="operator-surface r-next"><details className="r-fold">
   <summary>Put in NOW</summary>
   <form className="r-fold-body r-confirm" method="post" action={`/api/v1/${path}`} onSubmit={submit}>
    <label>Reason<input name="reason" required maxLength={2000}/></label>
    <button className="orbit-button orbit-button--secondary" type="submit" disabled={busy}>Put deal in NOW</button>
    {error?<p className="r-fail" role="alert">{error}</p>:null}
   </form>
- </details>;
+ </details></div>;
 }

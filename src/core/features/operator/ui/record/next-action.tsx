@@ -33,7 +33,7 @@ export function nextActionCitation(opportunity:OpportunityDetail,presentation:Wo
 
 /** The first card of a deal: why it is in NOW, the evidence for the next action (or the recommendation's own words),
  * Write follow-up, Draft with AI, Mark done and Skip, and a fold saying why it is first. */
-export function NextAction({opportunity,presentation,aiConfigured,reload,composing,onCompose,deal,queueAction,readOnly=false}:{opportunity:OpportunityDetail;presentation:WorkspacePresentation;aiConfigured:boolean;reload:()=>void;composing:boolean;onCompose:()=>void;deal?:ReactNode;queueAction?:ReactNode;readOnly?:boolean}){
+export function NextAction({opportunity,presentation,aiConfigured,reload,composing,onCompose,deal,readOnly=false}:{opportunity:OpportunityDetail;presentation:WorkspacePresentation;aiConfigured:boolean;reload:()=>void;composing:boolean;onCompose:()=>void;deal?:ReactNode;readOnly?:boolean}){
  const rec=opportunity.recommendation,contacts=signalContacts(opportunity);
  const citation=nextActionCitation(opportunity,presentation,contacts);
  const reasonChip=opportunity.lifecycle==='open'&&opportunity.queueState==='now'&&opportunity.queueReason?opportunity.queueReason:null;
@@ -54,7 +54,6 @@ export function NextAction({opportunity,presentation,aiConfigured,reload,composi
    {rec?<span className="r-quiet-actions"><button type="button" className="operator-text-button" disabled={busy} onClick={()=>void finish('completed')}>Mark done</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>void finish('skipped')}>Skip</button></span>:null}
   </div>}
   {error?<p className="r-fail" role="alert">{error}</p>:null}
-  {queueAction}
   <WhyFirst opportunity={opportunity} presentation={presentation} contacts={contacts} readOnly={readOnly}/>
  </section>;
 }
