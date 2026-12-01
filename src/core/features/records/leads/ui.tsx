@@ -77,7 +77,7 @@ export function LeadPage({ lead, history, contactability, options, error }: Deta
           <li>{lead.opportunity_id ? <Link to="/app/opportunities/$id" params={{ id: lead.opportunity_id }}>Open deal</Link> : 'Deal removed'}</li>
         </ul> : null}
       </section>
-      {options ? <ConversionForm action={action} title={lead.company_name + ' opportunity'} options={options} /> : null}
+      {options ? <ConversionForm action={action} lead={lead} options={options} /> : null}
       {lead.status !== 'converted' ? <form action={action + '/activities'} method="post" className="operator-surface workbench-form record-create">
         <h2>Log activity</h2>
         <label>Activity type<select aria-label="Activity type" name="kind"><option value="note">Note</option><option value="call">Call</option><option value="meeting">Meeting</option></select></label>
@@ -105,11 +105,14 @@ export function LeadPage({ lead, history, contactability, options, error }: Deta
 
 type ConversionOptions = NonNullable<Detail['options']>;
 
-function ConversionForm({ action, title, options }: { action: string; title: string; options: ConversionOptions }) {
+function ConversionForm({ action, lead, options }: { action: string; lead: Detail['lead']; options: ConversionOptions }) {
   return <form action={action + '/convert'} method="post" className="operator-surface workbench-form record-create">
     <h2>Convert to contact, company and deal</h2>
-    <p>Orbit reuses a contact with the same email and keeps any existing do-not-contact setting. It uses that contact’s primary company or matches the company domain when provided.</p>
-    <label>Deal title<input name="title" defaultValue={title.slice(0, 500)} maxLength={500} required /></label>
+    <p>{options.contact ? `Reuse contact ${options.contact.name}.` : `Create contact ${lead.name}.`} Existing do-not-contact settings stay in effect.</p>
+    <p>{options.company ? `Use company ${options.company.name}.` : `Create company ${lead.company_name}.`}</p>
+    <input type="hidden" name="expectedContactId" value={options.contact?.id ?? ''} />
+    <input type="hidden" name="expectedCompanyId" value={options.company?.id ?? ''} />
+    <label>Deal title<input name="title" defaultValue={`${lead.company_name} opportunity`.slice(0, 500)} maxLength={500} required /></label>
     <label>Stage<select aria-label="Stage" name="stageId" required><option value="">Choose a stage</option>
       {options.stages.map(stage => <option key={stage.id} value={stage.id}>{stage.pipeline} · {stage.name}</option>)}
     </select></label>

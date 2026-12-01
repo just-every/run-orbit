@@ -4,15 +4,17 @@ import { z } from 'zod';
 import { leadId, leadStatus } from './schema';
 
 async function nativeLeads() {
-  const [{ env }, { operatorFromRequest, archiveRestoring }, { isFullOperator }, { LeadRepository }] = await Promise.all([
+  const [{ env }, { operatorFromRequest, archiveRestoring }, { isFullOperator }, { LeadRepository }, { AccessService }, { legacyDatabase }] = await Promise.all([
     import('cloudflare:workers'), import('../../../platform/request.server'), import('../../access/identity-class'), import('./repository'),
+    import('../../access/service'), import('../../access/legacy-database'),
   ]);
   const db = (env as unknown as { DB: D1Database }).DB;
   const operator = await operatorFromRequest();
   if (!operator) throw redirect({ href: '/signin?returnTo=%2Fapp%2Fleads', statusCode: 302 });
   if (!await isFullOperator(db, operator.operatorId)) throw redirect({ to: '/app/shared-records', statusCode: 302 });
   if (await archiveRestoring()) throw redirect({ to: '/app/settings/data', statusCode: 302 });
-  return new LeadRepository(db);
+  const actor = await new AccessService(db).authorizeLegacy(operator, crypto.randomUUID());
+  return new LeadRepository(legacyDatabase(db, actor));
 }
 
 export const loadLeads = createServerFn({ method: 'GET' })

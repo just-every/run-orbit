@@ -32,6 +32,7 @@ export async function leadConversionJourney(page, origin) {
     await page.getByRole('button', { name: 'Qualify lead' }).click();
     const conversion = page.getByRole('heading', { name: 'Convert to contact, company and deal' });
     await expect(conversion).toBeVisible();
+    await expect(page.getByText('Use company Browser Leads Company.', { exact: true })).toBeVisible();
     await page.getByLabel('Deal title').fill('Browser lead deal');
     const stage = page.getByLabel('Stage', { exact: true });
     await stage.selectOption({ index: 1 });
@@ -40,6 +41,8 @@ export async function leadConversionJourney(page, origin) {
 
     const details = page.getByRole('region', { name: 'Lead details' });
     await expect(details.getByText('Do not contact', { exact: true })).toBeVisible();
+    await expect(details.getByText('Browser event', { exact: true })).toBeVisible();
+    await expect(details.getByText('Contactable', { exact: true })).toBeVisible();
     await expect(details.getByRole('link', { name: 'Open contact' })).toHaveAttribute('href', '/app/contacts/' + contact.id);
     await expect(details.getByRole('link', { name: 'Open company' })).toHaveAttribute('href', '/app/companies/' + company.id);
     const deal = await details.getByRole('link', { name: 'Open deal' }).getAttribute('href');
@@ -54,6 +57,8 @@ export async function leadConversionJourney(page, origin) {
     expect(response.status()).toBe(303);
     expect(response.headers().location).toBe(new URL(page.url()).pathname);
     await page.reload();
+    await expect(details.getByRole('link', { name: 'Open contact' })).toHaveAttribute('href', '/app/contacts/' + contact.id);
+    await expect(details.getByRole('link', { name: 'Open company' })).toHaveAttribute('href', '/app/companies/' + company.id);
     await expect(details.getByRole('link', { name: 'Open deal' })).toHaveAttribute('href', deal);
     await expect(details.getByText('Do not contact', { exact: true })).toBeVisible();
     await expect(page.getByText('Original meeting notes from the browser')).toHaveCount(1);

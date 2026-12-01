@@ -26,7 +26,7 @@ function parse<T>(schema: z.ZodType<T>, input: unknown, message: string): T {
 }
 
 async function conversionForm(db: D1Database, form: Record<string, string>) {
-  const { stageId, title, valueCents, ownerId, expectedCloseAt } = form;
+  const { stageId, title, valueCents, ownerId, expectedCloseAt, expectedContactId, expectedCompanyId } = form;
   const fields = async (prefix: string, kind: 'contact' | 'company' | 'opportunity') => {
     const definitions = await typedFields(db, kind);
     return Object.fromEntries(definitions.filter(field => !field.archived).flatMap<[string, string | number | boolean]>(field => {
@@ -44,7 +44,9 @@ async function conversionForm(db: D1Database, form: Record<string, string>) {
     fields('contactFields', 'contact'), fields('companyFields', 'company'), fields('dealFields', 'opportunity'),
   ]);
   return {
-    stageId, title, valueCents: valueCents ? Number(valueCents) : undefined, ownerId: ownerId || undefined,
+    stageId, title, valueCents: valueCents ? Number(valueCents) : undefined, ownerId: ownerId === '' ? null : ownerId,
+    expectedContactId: expectedContactId === '' ? null : expectedContactId,
+    expectedCompanyId: expectedCompanyId === '' ? null : expectedCompanyId,
     expectedCloseAt: /^\d{4}-\d{2}-\d{2}$/.test(expectedCloseAt) ? expectedCloseAt + 'T00:00:00.000Z' : expectedCloseAt || undefined,
     contactFields, companyFields, dealFields,
   };

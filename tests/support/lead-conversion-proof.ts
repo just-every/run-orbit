@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createId } from '../../src/core/shared/ids';
 import { localArchiveRoundTrip } from './capture-privacy-archive';
+import { emailLinkSignIn } from './email-link';
 import { isolatedDatabase } from './isolated-database';
 import { todayApp } from './today-workspace';
 
@@ -82,6 +83,36 @@ export async function leadConversionProof() {
     assert.deepEqual(await t.json(leadPath), converted);
     assert.deepEqual(await inventory(), expectedInventory);
 
+    const otherCompany = await t.json(root + '/company', { body: {
+      name: 'Lead company', primary_domain: 'other-company.test',
+    } }, 201);
+    const movedContact = await t.json(root + '/contact', { body: {
+      name: 'Contact at two companies', email: 'two-companies@example.test', company_id: company.id,
+    } }, 201);
+    const otherLead = await t.json(inbox, { body: {
+      name: 'Lead at a different company', email: 'two-companies@example.test', companyName: 'Lead company',
+      companyDomain: 'other-company.test', source: 'External account meeting',
+    } }, 201);
+    const otherPath = inbox + '/' + otherLead.id;
+    const privateText = 'Crosscompanydetails from the second company';
+    const otherEntry = await t.json(otherPath + '/activities', { body: { kind: 'note', text: privateText } }, 201);
+    await t.json(otherPath + '/qualify', { body: {} }, 200);
+    const beforeOtherConversion = await inventory();
+    const reviewed = { ...conversion, ownerId: null, expectedContactId: movedContact.id };
+    assert.equal((await t.call(otherPath + '/convert', { body: { ...reviewed, expectedCompanyId: company.id } })).status, 409);
+    assert.deepEqual(await inventory(), beforeOtherConversion);
+    const otherReceipt = await t.json(otherPath + '/convert', { body: { ...reviewed, expectedCompanyId: otherCompany.id } }, 200);
+    const otherDeal = await t.json(root + '/opportunity/' + otherReceipt.lead.opportunity_id);
+    assert.equal(otherReceipt.lead.contact_id, movedContact.id);
+    assert.equal(otherReceipt.lead.company_id, otherCompany.id);
+    assert.equal(otherDeal.record.company_id, otherCompany.id);
+    assert.equal(otherDeal.record.owner_id, null);
+    assert.equal((await t.json(root + '/contact/' + movedContact.id)).record.company_id, company.id);
+    const companyHistory = async (id: string) => (await t.json(root + '/company/' + id)).timeline;
+    assert.ok((await companyHistory(otherCompany.id)).some((entry: { id: string }) => entry.id === otherEntry.id));
+    assert.ok(!(await companyHistory(company.id)).some((entry: { id: string }) => entry.id === otherEntry.id));
+    await proveCollaboratorLeadPrivacy(t, db, otherReceipt.lead, privateText);
+
     const newEmail = 'synthetic-new-lead@new.example.test';
     const fresh = await t.json(inbox, { body: {
       name: 'New prospect', email: newEmail, companyName: 'New company',
@@ -120,4 +151,38 @@ export async function leadConversionProof() {
   } finally {
     await installation.dispose();
   }
+}
+
+async function proveCollaboratorLeadPrivacy(
+  t: Awaited<ReturnType<typeof todayApp>>,
+  db: D1Database,
+  lead: { id: string; company_id: string; contact_id: string; opportunity_id: string },
+  privateText: string,
+) {
+  await db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(t.actor).run();
+  const admin = '/api/v2/access/workspaces/workspace';
+  const email = 'lead-collaborator@example.test';
+  const invitation = await t.json(admin + '/invitations', {
+    body: { email, role: 'guest', expiresAt: new Date(Date.now() + 86400000).toISOString() },
+  }, 200);
+  const viewer = await emailLinkSignIn(db, email);
+  const call = (path: string, body?: object) => t.app.request('https://orbit.test' + path, {
+    headers: { Cookie: viewer.cookie, Origin: 'https://orbit.test', 'Content-Type': 'application/json' },
+    ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+  });
+  assert.equal((await call('/api/v2/access/invitations/accept', { token: invitation.token })).status, 200);
+  for (const [kind, id] of [['contact', lead.contact_id], ['company', lead.company_id], ['opportunity', lead.opportunity_id]]) {
+    await t.json(admin + '/grants', { body: {
+      subjectKind: 'operator', subjectId: viewer.operator.operatorId, resourceType: kind, resourceId: id,
+      actions: ['graph.read', 'entries.read'], fields: [], purpose: 'Review linked sales records', expiresAt: null,
+    } }, 200);
+  }
+  const records = '/api/v1/records';
+  assert.equal((await call(records + '/lead/' + lead.id)).status, 403);
+  assert.equal((await call(records + '/lead/' + lead.id + '/convert', {})).status, 403);
+  const company = await call(records + '/company/' + lead.company_id);
+  assert.equal(company.status, 200);
+  const detail = await company.json() as { timeline: { kind: string }[] };
+  assert.ok(!detail.timeline.some(entry => entry.kind.startsWith('lead.')));
+  assert.ok(!JSON.stringify(detail).includes(privateText));
 }

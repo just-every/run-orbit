@@ -30,7 +30,8 @@ type Lead = {
 };
 type LeadEntry = { id: string; kind: string; occurred_at: string; actor_name: string | null; payload_json: string };
 type Contactability = 'contactable' | 'do_not_contact';
-type ContactMatch = { id: string; company_id: string | null };
+type NamedRecord = { id: string; name: string };
+type ContactMatch = NamedRecord & { company_id: string | null };
 
 export class LeadRepository {
   constructor(private readonly db: D1Database) {}
@@ -140,16 +141,16 @@ export class LeadRepository {
   }
 
   private contact(key: string) {
-    return this.db.prepare(`SELECT id,company_id FROM contacts WHERE email_key=? OR id=(
+    return this.db.prepare(`SELECT id,name,company_id FROM contacts WHERE email_key=? OR id=(
       SELECT survivor_id FROM record_aliases WHERE record_type='contact' AND identity_key=?)`)
       .bind(key, key).first<ContactMatch>();
   }
 
   private company(key: string | null) {
     if (!key) return null;
-    return this.db.prepare(`SELECT id FROM companies WHERE primary_domain_key=? OR id=(
+    return this.db.prepare(`SELECT id,name FROM companies WHERE primary_domain_key=? OR id=(
       SELECT survivor_id FROM record_aliases WHERE record_type='company' AND identity_key=?)`)
-      .bind(key, key).first<string>('id');
+      .bind(key, key).first<NamedRecord>();
   }
 
   async convert(id: string, input: z.infer<typeof leadConversion>, actor: string) {
@@ -170,11 +171,14 @@ export class LeadRepository {
     const settings = await this.db.prepare("SELECT free_mail_domains_json FROM workspace_settings WHERE id='workspace'")
       .first<string>('free_mail_domains_json');
     const domainKey = companyDomainKey(lead.company_domain, JSON.parse(settings ?? '[]'));
-    return { contact, domainKey, matchedCompany: contact?.company_id ?? await this.company(domainKey) };
+    const company = domainKey ? await this.company(domainKey) : contact?.company_id
+      ? await this.db.prepare('SELECT id,name FROM companies WHERE id=?').bind(contact.company_id).first<NamedRecord>()
+      : null;
+    return { contact, company, domainKey, settings };
   }
 
   async conversionOptions(lead: Lead) {
-    const { contact, matchedCompany } = await this.matchTargets(lead);
+    const { contact, company } = await this.matchTargets(lead);
     const [stages, operators, contactFields, companyFields, dealFields] = await Promise.all([
       this.db.prepare(`SELECT s.id,s.name,p.name AS pipeline FROM pipeline_stages s
         JOIN pipeline_stage_rules r ON r.stage_id=s.id JOIN pipelines p ON p.id=r.pipeline_id
@@ -183,30 +187,36 @@ export class LeadRepository {
         AND NOT EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=o.id)
         ORDER BY display_name,id`).all<{ id: string; display_name: string }>(),
       contact ? [] : typedFields(this.db, 'contact'),
-      matchedCompany ? [] : typedFields(this.db, 'company'),
+      company ? [] : typedFields(this.db, 'company'),
       typedFields(this.db, 'opportunity'),
     ]);
-    return { stages: stages.results, operators: operators.results, contactFields, companyFields, dealFields };
+    return { contact, company, stages: stages.results, operators: operators.results, contactFields, companyFields, dealFields };
   }
 
   private async commitConversion(lead: Lead, input: z.infer<typeof leadConversion>, actor: string) {
     const { id } = lead;
     const db = this.db, records = new RecordsRepository(db), at = new Date().toISOString();
-    const { contact, domainKey, matchedCompany } = await this.matchTargets(lead);
-    const contactId = contact?.id ?? createId(), companyId = matchedCompany ?? createId(), dealId = createId();
-    const pendingRecords = { companyId: matchedCompany ? undefined : companyId, contactId: contact ? undefined : contactId };
+    const { contact, company, domainKey, settings } = await this.matchTargets(lead);
+    if ((input.expectedContactId !== undefined && input.expectedContactId !== (contact?.id ?? null))
+      || (input.expectedCompanyId !== undefined && input.expectedCompanyId !== (company?.id ?? null))) {
+      throw new RecordError(409, 'The matching contact or company changed. Review the conversion again.');
+    }
+    const contactId = contact?.id ?? createId(), companyId = company?.id ?? createId(), dealId = createId();
+    const pendingRecords = { companyId: company ? undefined : companyId, contactId: contact ? undefined : contactId };
     const statements = [
       this.guard("EXISTS(SELECT 1 FROM record_leads WHERE id=? AND status='qualified')", id),
       this.guard(`(SELECT id FROM contacts WHERE email_key=? OR id=(SELECT survivor_id FROM record_aliases
         WHERE record_type='contact' AND identity_key=?)) IS ?`, lead.email_key, lead.email_key, contact?.id ?? null),
     ];
     if (contact) statements.push(this.guard('EXISTS(SELECT 1 FROM contacts WHERE id=? AND company_id IS ?)', contactId, contact.company_id));
-    if (!contact?.company_id && domainKey) statements.push(this.guard(`(SELECT id FROM companies WHERE primary_domain_key=?
-      OR id=(SELECT survivor_id FROM record_aliases WHERE record_type='company' AND identity_key=?)) IS ?`, domainKey, domainKey, matchedCompany));
+    if (lead.company_domain) statements.push(this.guard(
+      "(SELECT free_mail_domains_json FROM workspace_settings WHERE id='workspace') IS ?", settings));
+    if (domainKey) statements.push(this.guard(`(SELECT id FROM companies WHERE primary_domain_key=?
+      OR id=(SELECT survivor_id FROM record_aliases WHERE record_type='company' AND identity_key=?)) IS ?`, domainKey, domainKey, company?.id ?? null));
 
     if (input.ownerId) statements.push(this.guard(`EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND o.status='active'
       AND NOT EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=o.id))`, input.ownerId));
-    if (!matchedCompany) statements.push(...(await records.prepareSave('company', {
+    if (!company) statements.push(...(await records.prepareSave('company', {
       name: lead.company_name, primary_domain: lead.company_domain, custom_fields: input.companyFields,
     }, actor, undefined, { createId: companyId })).statements);
     if (!contact) {
