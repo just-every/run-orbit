@@ -32,7 +32,8 @@ test('RECORD-016 reviewed owners and guarded bulk undo; OPP-009 TEAM-003 RECORD-
   assert.deepEqual(await search('company','q=richmond'),[siteCompany.id]);
   assert.deepEqual(await search('contact','q=richmond'),[]);
   await records.save('company',{name:'Event account',custom_fields:{venue_site:'Fitzroy'}},actor,siteCompany.id);
-  assert.deepEqual(await search('company','q=richmond'),[]);
+  // The prior value remains searchable in the recorded field-change timeline.
+  assert.deepEqual(await search('company','q=richmond'),[siteCompany.id]);
   assert.deepEqual(await search('company','q=fitzroy'),[siteCompany.id]);
   // Distinct alternatives make each filter observable, including intersections.
   const variants=[{lifecycle:'won',stage_id:stage,owner_id:actor,band:'high',queue_state:'now'},{lifecycle:'open',stage_id:otherStage,owner_id:actor,band:'high',queue_state:'now'},{lifecycle:'open',stage_id:stage,owner_id:other,band:'high',queue_state:'now'},{lifecycle:'open',stage_id:stage,owner_id:actor,band:'low',queue_state:'now'},{lifecycle:'open',stage_id:stage,owner_id:actor,band:'high',queue_state:'next'}];

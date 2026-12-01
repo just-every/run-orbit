@@ -37,8 +37,9 @@ when trying changes against fictional data.
 3. In the matching Records list, open **View options** and select the field
    under **Visible columns**. Save the view to keep the column selection.
    Search the list for a distinctive field value. Search uses word prefixes,
-   so try the value itself, such as `Richmond`. Scoped collaborator searches
-   still depend on the record and field permissions the collaborator holds.
+   so try the value itself, such as `Richmond`. It also searches the timeline,
+   where past field values may appear. Scoped collaborator searches depend
+   on the record and field permissions the collaborator holds.
 4. Stop dev and use `rer export --output exports/installation.rer` to export the
    installation. The archive carries definitions in `record_custom_fields`,
    and values in the record table's `custom_fields_json`. Treat both as private

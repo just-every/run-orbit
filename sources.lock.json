@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "2dec7e67c65007acceeb1f304caec01a3ab4ec14cca30cf8c5b30910bacd60b4",
+      "sha256": "90c817faac469da4415da2611926584d55340141e65b2af00cc9d2753f3ea360",
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
@@ -10651,7 +10651,7 @@
       "executable": false
     },
     "tests/core/records-search.test.ts": {
-      "sha256": "5240d4faaa6823d800fafbb6555083fc72e9c27bc7504c763eb39f96c25092d5",
+      "sha256": "1dafd9c9d8a88d33a0d2bf704b471e522a95b2d060a5fb222416fe26e9317245",
       "executable": false
     },
     "tests/core/request-scheduling.test.ts": {
