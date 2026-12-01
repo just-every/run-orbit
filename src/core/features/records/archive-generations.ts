@@ -26,7 +26,7 @@ export const preSendingCapacityCatalog=(catalog:ArchiveTable[])=>catalog.filter(
 export const preOptOutCapabilityCatalog=(catalog:ArchiveTable[])=>catalog.filter(table=>table.name!=='outbound_opt_out_capabilities');
 /** Migration 0092 changes notification insertion only; earlier archives retain
  * the same table/column inventory with their exact prior notification triggers. */
-export const preFormSubmissionNotificationCatalog=(catalog:ArchiveTable[])=>beforeSlice(catalog,[],['notification_skip_form_now']);
+export const preFormSubmissionNotificationCatalog=(catalog:ArchiveTable[])=>beforeSlice(catalog,capturedMailFileTables,['notification_skip_form_now']);
 /** Migration 0079 changes notification insertion only; earlier archives omit later Zoom and saved views and retain
  * their exact trigger inventory. Runtime-control fences are never archived. */
 export const preDirectNotificationCatalog=(catalog:ArchiveTable[])=>beforeSlice(preGraphProposalCatalog(preMailboxCatalog(preObligationCatalog(preFormSubmissionNotificationCatalog(catalog)))),[...zoomArchiveTables,...savedViewArchiveTables],['notification_skip_direct_actor']);

@@ -28,11 +28,21 @@ function latin1(text:string){
  for(let index=0;index<text.length;index++)bytes[index]=text.charCodeAt(index);
  return bytes;
 }
+/** Keep raw octets representable even when the complete message is not UTF-8. */
+export function mimeInput(buffer:ArrayBuffer):{raw:string;binary?:true}{
+ try{return {raw:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(buffer)};}
+ catch{
+  const bytes=new Uint8Array(buffer);
+  let raw='';
+  for(let offset=0;offset<bytes.length;offset+=16384)raw+=String.fromCharCode(...bytes.subarray(offset,offset+16384));
+  return {raw,binary:true};
+ }
+}
 function decodeBytes(bytes:Uint8Array,charset='utf-8'){
  try{return new TextDecoder(charset.trim().toLowerCase()||'utf-8').decode(bytes);}catch{return new TextDecoder('utf-8').decode(bytes);}
 }
 function quotedPrintable(text:string,header=false){
- const source=header?text.replaceAll('_',' '):text.replace(/=\r?\n/g,'');
+ const source=header?text.replaceAll('_',' '):text.replace(/=(?:\r\n?|\n)/g,'');
  const bytes=new Uint8Array(source.length);
  let length=0;
  for(let index=0;index<source.length;index++){
@@ -71,8 +81,20 @@ const first=(headers:[string,string][],name:string)=>headers.find(([key])=>key==
 export function parameters(value:string|undefined){
  const header=value??'',end=header.indexOf(';'),result:Record<string,string>=Object.create(null);
  if(end<0)return {value:header.trim().toLowerCase(),params:result};
- for(const match of header.slice(end).matchAll(/;\s*([^=;\s]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;"]*))(?=\s*(?:;|$))/g)){
-  result[match[1]!.toLowerCase()]=match[2]?.replace(/\\(.)/g,'$1')??match[3]!.trim();
+ let start=end+1,quoted=false;
+ for(let index=start;index<=header.length;index++){
+  const character=header[index];
+  if(character==='\\'&&quoted){index++;continue;}
+  if(character==='"')quoted=!quoted;
+  if(character!==undefined&&(quoted||character!==';'))continue;
+  const part=header.slice(start,index),key=/^\s*([^=;\s]+)\s*=/.exec(part);
+  start=index+1;
+  if(!key)continue;
+  const content=part.slice(key[0].length).trim();
+  if(content.startsWith('"')){
+   const match=/^"((?:[^"\\]|\\.)*)"$/.exec(content);
+   if(match)result[key[1]!.toLowerCase()]=match[1]!.replace(/\\(.)/g,'$1');
+  }else if(!content.includes('"'))result[key[1]!.toLowerCase()]=content;
  }
  return {value:header.slice(0,end).trim().toLowerCase(),params:result};
 }
@@ -125,7 +147,7 @@ function walk(entity:MimeEntity,found:Walk,depth=0,inReport=false){
   found.parts?.push({entity,name:name??'Attachment',mediaType:type.value,cid:contentId(first(entity.headers,'content-id')??'')});
   return;
  }
- if(type.value.startsWith('multipart/')&&type.params.boundary){
+ if(type.value.startsWith('multipart/')&&type.params.boundary&&type.params.boundary.length<=70){
   for(const part of multipart(entity.body,type.params.boundary))walk(part,found,depth+1,inReport||type.value==='multipart/report');
   return;
  }
@@ -135,8 +157,10 @@ function walk(entity:MimeEntity,found:Walk,depth=0,inReport=false){
  if(type.value==='text/plain')found.plain??=bodyText(entity,found.binary);
  else if(type.value==='text/html'){
   const html=bodyText(entity,found.binary);
-  if(found.parts)for(const match of html.matchAll(/\bcid:([^\s"'<>),]+)/gi)){
-   try{found.inlineIds.add(contentId(decodeURIComponent(match[1]!)));}catch{found.inlineIds.add(contentId(match[1]!));}
+  if(found.parts)for(const tag of html.matchAll(/<[^<>]*>/g)){
+   for(const match of tag[0].matchAll(/\bcid:([^\s"'<>),]+)/gi)){
+    try{found.inlineIds.add(contentId(decodeURIComponent(match[1]!)));}catch{found.inlineIds.add(contentId(match[1]!));}
+   }
   }
   found.html??=stripHtml(html);
  }

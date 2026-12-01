@@ -59,15 +59,15 @@ export class CapturedMailFileRepository {
     AND NOT EXISTS(SELECT 1 FROM access_collaborators a WHERE a.operator_id=o.id))
    ORDER BY c.ordinal`).bind(kind,id,fileId,operatorId).all<CapturedMailFile&{bytes:number[]|ArrayBuffer|null}>();
   const first=results[0];
-  if(!first||first.sizeBytes===null)return null;
-  const bytes=new Uint8Array(first.sizeBytes);
+  const chunks=results.flatMap(row=>row.bytes===null?[]:[new Uint8Array(row.bytes)]);
+  const size=chunks.reduce((total,chunk)=>total+chunk.byteLength,0);
+  if(!first||first.sizeBytes!==size)return null;
+  const bytes=new Uint8Array(size);
   let offset=0;
-  for(const row of results){
-   if(row.bytes===null)continue;
-   const chunk=new Uint8Array(row.bytes);
+  for(const chunk of chunks){
    bytes.set(chunk,offset);
    offset+=chunk.byteLength;
   }
-  return offset===bytes.length?{name:first.name,bytes}:null;
+  return {name:first.name,bytes};
  }
 }

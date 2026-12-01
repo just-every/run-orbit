@@ -6,6 +6,7 @@ import {CaptureError} from '../contracts';
 import {formatAddress,mailboxConfig} from './address';
 import {createForwardAddress,forwardSource,forwardStatus} from './source';
 import {MAX_FORWARDED_BYTES,receiveForwarded} from './receive';
+import {mimeInput} from '../mime';
 
 export function createForwardRoutes(db:D1Database,config:{security?:SourceSecurity;address?:string;local?:boolean}){
  const app=new Hono<{Variables:{operator:AuthenticatedOperator}}>(),mailbox=mailboxConfig(config.address);
@@ -31,7 +32,7 @@ export function createForwardRoutes(db:D1Database,config:{security?:SourceSecuri
   const file=(await c.req.formData()).get('message');
   if(!file||typeof file==='string'||!file.size)throw new CaptureError(400,'Choose a saved email (.eml) file.');
   if(file.size>MAX_FORWARDED_BYTES)throw new CaptureError(413,'That message is larger than 10 MB.');
-  const outcome=await receiveForwarded(db,config.security,mailbox,{recipients:[formatAddress(mailbox,live.credential.tag)],raw:new TextDecoder('utf-8').decode(await file.arrayBuffer())});
+  const outcome=await receiveForwarded(db,config.security,mailbox,{recipients:[formatAddress(mailbox,live.credential.tag)],...mimeInput(await file.arrayBuffer())});
   return c.json(outcome);
  });
  return app;
