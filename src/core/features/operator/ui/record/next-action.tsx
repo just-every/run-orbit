@@ -55,7 +55,7 @@ export function NextAction({opportunity,presentation,aiConfigured,reload,composi
    {rec?<span className="r-quiet-actions"><button type="button" className="operator-text-button" disabled={busy} onClick={()=>void finish('completed')}>Mark done</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>void finish('skipped')}>Skip</button></span>:null}
   </div>}
   {error?<p className="r-fail" role="alert">{error}</p>:null}
-  <WhyFirst opportunity={opportunity} presentation={presentation} contacts={contacts} readOnly={readOnly}/>
+  <WhyFirst key={opportunity.id} opportunity={opportunity} presentation={presentation} contacts={contacts} readOnly={readOnly}/>
  </section>;
 }
 

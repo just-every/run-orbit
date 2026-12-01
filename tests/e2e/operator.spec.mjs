@@ -143,6 +143,8 @@ test.describe("authenticated operator UI", () => {
     const { opportunity } = await (await page.request.get(`/api/v1/opportunities/${deal.id}`)).json();
     const contributions = opportunity.evaluation.contributions;
     expect(contributions.map(item => item.signalId).sort()).toEqual(sample.signals.map(signal => signal.id).sort());
+    // The browser fixture shifts the sample dates forward. The deal supplies those persisted times.
+    expect(new Set(contributions.map(item => item.occurredAt)).size).toBe(2);
     expect(otherDeal.companyId).toBe(deal.companyId);
     const sharedSubject = sample.signals[0].subject;
     await expect(page.locator(".r-next-line")).toHaveText(opportunity.recommendation.explanation ?? sharedSubject);
@@ -165,7 +167,7 @@ test.describe("authenticated operator UI", () => {
         const saved = await response;
         expect(saved.ok()).toBe(true);
         expect((await saved.json()).signal).toMatchObject({
-          id: signal.id, subject: sharedSubject, source, occurredAt: signal.occurredAt,
+          id: signal.id, subject: sharedSubject, source, occurredAt: item.occurredAt,
           confidence: signal.confidence, linkingBasis: signal.linkingBasis,
         });
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -175,7 +177,7 @@ test.describe("authenticated operator UI", () => {
         await expect(panel.getByText(source, { exact: true })).toBeVisible();
         await expect(panel.getByText(signal.confidence, { exact: false })).toBeVisible();
         const occurred = panel.locator("time");
-        await expect(occurred).toHaveAttribute("datetime", signal.occurredAt);
+        await expect(occurred).toHaveAttribute("datetime", item.occurredAt);
         await expect(occurred).toHaveText(await row.locator(":scope > time").innerText());
         await expect(panel.getByText("Exact Email", { exact: true })).toBeVisible();
         await expectNoHorizontalOverflow(page);

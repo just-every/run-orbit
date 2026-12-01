@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "247a1768054467bc5a0f2f599f266a679e9568473300755ec32a45c4abe398dc",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "c7800f3b20921cdaae5cef265703f268fbb22a54abb70c0e6db676caf2c66673",
       "executable": false
     },
     "DEMO.md": {
@@ -743,7 +743,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e6b7ffb846f90f0d2b87781b3663f1a3f37b600a496ca28003390257b866f90d",
+      "sha256": "a0448e1235972c42b8a1a6ab60a2c9ba142b2339e4f4234749b03996efb8edb4",
       "executable": false
     },
     "docs/CONNECT-GMAIL.md": {
@@ -7203,7 +7203,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/next-action.tsx": {
-      "sha256": "49ba1f433c0027d3e6da8bf4d0a00e278854e68175be7b1a1dce0488ab5de8f2",
+      "sha256": "93ff648630bdea04d079bb5fd3c607bdcfaa4f3b302f67b015f54edca769e1a9",
       "executable": false
     },
     "src/core/features/operator/ui/record/obligation-panel.tsx": {
@@ -10807,7 +10807,7 @@
       "executable": false
     },
     "tests/e2e/operator.spec.mjs": {
-      "sha256": "76ef799f0b159929867b0f66368b58f0622e0c011fa02933b1a75f4707cfb90a",
+      "sha256": "5931f5b0853b24b6ac583fb40a6e4851a52ed0a4ac81398851f6a7b5193ccff0",
       "executable": false
     },
     "tests/e2e/opportunity-defaults.mjs": {
