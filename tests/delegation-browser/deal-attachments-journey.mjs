@@ -35,8 +35,15 @@ export async function dealAttachmentsJourney(page) {
   await callRow.getByText('Attach file', { exact: true }).click();
   await upload(callRow, 'Call attachment', 'Call summary.txt', 'text/plain', 'Follow up next week.');
   await expect(panel.getByRole('link', { name: /Logged call/ })).toHaveAttribute('href', '#entry-' + callId);
-  await upload(panel, 'Deal attachment', 'Terms.pdf', 'application/pdf', revised);
-  const terms = panel.getByRole('listitem').filter({ has: panel.getByRole('heading', { name: 'Terms.pdf' }) });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const dropped = await page.evaluateHandle(bytes => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([bytes], 'Terms.pdf', { type: 'application/pdf' }));
+    return dataTransfer;
+  }, revised);
+  await panel.locator('form').dispatchEvent('drop', { dataTransfer: dropped });
+  await dropped.dispose();
+  const terms = panel.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Terms.pdf' }) });
   await expect(terms.getByText(/application\/pdf/)).toHaveCount(2);
   for (const [version, body] of [[1, original], [2, revised]]) {
     const link = terms.getByRole('link', { name: 'Download version ' + version });
@@ -44,6 +51,7 @@ export async function dealAttachmentsJourney(page) {
     expect(await downloaded.body()).toEqual(Buffer.from(body));
   }
 
+  await page.setViewportSize({ width: 390, height: 844 });
   await panel.getByLabel('Deal attachment').setInputFiles({ name: 'program.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') });
   await panel.getByRole('button', { name: 'Upload file' }).click();
   await expect(panel.getByRole('alert')).toHaveText(/file type is not allowed/i);

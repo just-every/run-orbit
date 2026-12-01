@@ -1,5 +1,7 @@
 import type { AuthenticatedOperator } from '../identity';
 import { actorFence, version } from '../identity/store';
+import { createId } from '../../shared/ids';
+import { attachmentInput, storeAttachment } from './attachment-upload';
 import { audit, RecordError } from './shared';
 
 const callQuery = `SELECT t.id, t.occurred_at AS occurredAt
@@ -32,7 +34,7 @@ export class DealAttachmentsRepository {
   constructor(private db: D1Database, private bucket: R2Bucket) {}
 
   /** Legacy Records owns the installation's original workspace. Recheck native authority after R2 reads. */
-  async dealPrefix(dealId: string, operator: AuthenticatedOperator, callId?: string) {
+  private async dealPrefix(dealId: string, operator: AuthenticatedOperator, callId?: string) {
     const person = await this.db.prepare(`SELECT ${version('o')} AS version FROM operators o WHERE id=?`)
       .bind(operator.operatorId).first<{ version: number }>();
     if (!person) throw new RecordError(403, 'Operator access ended.');
@@ -56,6 +58,23 @@ export class DealAttachmentsRepository {
       throw new RecordError(404, 'Logged call not found on this deal.');
     }
     return `workspaces/${workspace.id}/deals/${dealId}/`;
+  }
+
+  async upload(
+    dealId: string, operator: AuthenticatedOperator, callId: string | undefined,
+    body: ReadableStream<Uint8Array>, input: ReturnType<typeof attachmentInput>,
+  ) {
+    const checkTarget = () => this.dealPrefix(dealId, operator, callId);
+    const prefix = await checkTarget();
+    const fileId = createId(), key = prefix + fileId;
+    await storeAttachment(this.bucket, key, body, input, { name: input.name, actor: operator.operatorId, callId: callId ?? '' }, checkTarget);
+    try {
+      await checkTarget();
+    } catch (error) {
+      await this.bucket.delete(key);
+      throw error;
+    }
+    return fileId;
   }
 
   async list(dealId: string, operator: AuthenticatedOperator): Promise<DealAttachment[]> {
@@ -95,7 +114,7 @@ export class DealAttachmentsRepository {
       await audit(this.db, operator.operatorId, 'file.downloaded', 'opportunity', dealId, { fileId, callId: callId || null }).run();
       return { object, name };
     } catch (error) {
-      await object.body.cancel();
+      await object.body.cancel().catch(() => {});
       throw error;
     }
   }
