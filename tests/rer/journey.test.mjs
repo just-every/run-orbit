@@ -9,7 +9,7 @@ import { chromium } from '@playwright/test';
 import { freePort, freshCheckout, listening } from './checkout.mjs';
 import {privateFiles,assertPrivateRoutes,setupWithProbes} from './private-routes.mjs';
 import {devKey,localOwnerSignIn,openLink} from './sign-in.mjs';
-import {assertArchiveCarries,assertRestored,captureMail,readEvidence,seedSlack} from './archive-evidence.mjs';
+import {assertArchiveCarries,assertRestored,assertRestoredDealFiles,captureMail,readEvidence,saveDealFiles,seedSlack} from './archive-evidence.mjs';
 
 // The README's "Run it on your computer" journey through the public rer
 // commands in a fresh checkout: setup, one-click sign-in, /setup, reset and
@@ -129,6 +129,7 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   assert.equal(await api('/api/v1/records/company', { name: 'Northwind Freight', primary_domain: 'northwind.example' }), 201);
   assert.equal(await api('/api/v1/records/contact', { name: 'Ada Lovelace', email: 'ada@northwind.example' }), 201);
   await captureMail(operator, origin);
+  const dealFiles = await saveDealFiles(operator.context().request, origin, saved.stages[0].id);
   await exitOf(await checkout.stop('dev'), 143, 'dev stop');
   assert.equal((await dev.exited).code, 143);
   assert.equal(await listening(port), false, 'dev stop closes the port');
@@ -175,6 +176,7 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   const searcher = (await openOwner(origin, await browser.newContext())).page;
   const found = await searcher.evaluate(async () => (await fetch('/api/v1/records/contact?q=Lovelace')).text());
   assert.match(found, /Ada Lovelace/, 'restored contacts are searchable');
+  await assertRestoredDealFiles(searcher.context().request, dealFiles);
   await exitOf(await checkout.stop('dev'), 143, 'dev stop');
   await restored.exited;
 

@@ -15,5 +15,6 @@
       "migrations_dir": "migrations/core"
     }
   ],
+  "r2_buckets": [{ "binding": "DEAL_FILES", "bucket_name": "orbit-local-deal-files" }],
   "triggers": { "crons": ["* * * * *"] }
 }

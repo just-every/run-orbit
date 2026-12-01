@@ -8,10 +8,10 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 42 | 113 | 23 | 178 |
+| Core | 41 | 117 | 20 | 178 |
 | Agent surface | 0 | 18 | 8 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 42 | 131 | 31 | 204 |
+| Full target | 41 | 135 | 28 | 204 |
 
 Judged from the code and tests at commit `6f772da4e344a4ed1402048626f69401756d1718` (1 November 2026). AI-001, CAPTURE-007, FORECAST-001, PUBLIC-003, RECORD-002 and SIGNAL-009 were restored to done, and the DATA-001, INTEGRATE-005, INTEGRATE-010 and OPP-009 rows rechecked, from the code and tests at commit `c5fef74276b106cc2660384644a851ed9100d831` (2 November 2026) by ct judge ct-judge-orbit-restore-20261102-0815 against push Verify 41398288087. CAPTURE-001, DATA-003, INTEGRATE-005, INTEGRATE-010, OPP-009, OUT-004, RECORD-011, SIGNAL-001 and SIGNAL-002 were restored to done, and the DATA-001, OPP-004 and OUT-012 rows rechecked, from the code and tests at commit `9ae202f6a3ac267dd595ae6de2415647e29cc990` (2 November 2026) by ct judge ct-judge-orbit-assert-20261102-1840 against push Verify 41491239750. BRIEF-003 and BRIEF-004 were proved through native HTTP journeys and the emitted browser journey from code and tests at commit `a4ada5e8ee73af1dd57154b1e11b03cc5ed5816e` (4 November 2026); the only subsequent changes are these status records and their generated counts and source lock. ACTION-004 was proved through native draft, sign-out and email-link routes and the emitted draft editor from code and tests at commit `df220b90772d27a546f0d58d739c90b1d550179d` (5 November 2026); subsequent changes for that proof are its status record, generated counts and source lock. Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1195,19 +1195,19 @@ Core · target · **partial** · From RECORD-017 · Cites BASE-INPUT-001, BASE-R
 
 #### RECORD-018 — Files and versions on records and activities
 
-Core · target · **missing** · Cites BASE-INPUT-001, BASE-ROLE-001, BASE-INPUT-003, BASE-DATA-003, BASE-INPUT-003
+Core · target · **partial** · Cites BASE-INPUT-001, BASE-ROLE-001, BASE-INPUT-003, BASE-DATA-003, BASE-INPUT-003
 
 **Requirement.** Files on records and activities. A user with edit permission on a record (TEAM-005) attaches files to a contact, lead, company, deal or custom-object record (RECORD-014), and to a note, logged call or meeting (RECORD-010) or a task (TASK-001). Files are added by picker or drag and drop on desktop, and from the phone's files or camera on 390px web and the native apps (MOBILE-001). Each record has a Files list that includes the files on its activities and mail. For each file it shows the name, type, size, uploader or source (a user, a captured message, an Orbit send or a migration), the time and the activity it belongs to. File names are searchable (RECORD-006). Uploading a file with the same name to the same record adds a new version and keeps the earlier ones downloadable; OUT-014 records which version was sent. Limits. A file may be up to 100 MB by default, and an administrator can lower the limit. Allowed types are documents (PDF, Word, Excel, PowerPoint, OpenDocument, plain text and CSV), images and ZIP archives, and an administrator can narrow the list. An over-size or disallowed file, including executables and scripts, is refused with a visible reason naming the limit or the type, and nothing is stored. Files are stored in the installation's own Cloudflare R2 bucket, and Settings shows the workspace's stored bytes and their USD cost (OPS-001).
 
 **Acceptance.**
 1. Upload a PDF to a deal and a file to a logged call; see both on the deal's Files list with name, type, size, uploader and time; upload a new version of the PDF; and see an executable and a 150 MB file refused with the reason.
 
-**Evidence.** None.
-**Gap.** No implementation found. There is no file storage, upload route or Files list on any record or activity, and `src/core/features/capture/mime.ts` skips every `Content-Disposition: attachment` part when parsing captured mail, so captured attachments are dropped; migration presets carry no files.
+**Evidence.** `src/core/features/records/attachments.ts`; `src/core/features/records/attachment-routes.ts`; `src/core/features/operator/ui/record/deal-files.tsx`; `tests/support/deal-attachments.ts`; `tests/delegation-browser/deal-attachments-journey.mjs`
+**Gap.** Deal and logged-call picker/drop uploads use installation-owned R2. The deal groups same-name versions and lists type, size, actor, time and call. The 100 MB and supported-format checks refuse invalid uploads. Other record and activity kinds, native app and camera capture, searchable file names, configurable limits, storage cost, hosted file archive transfer and mail attachment selection remain open.
 
 #### RECORD-025 — File access, previews and deletion
 
-Core · target · **missing** · From RECORD-018 · Cites BASE-INPUT-001, BASE-ROLE-001, BASE-INPUT-003, BASE-DATA-003, BASE-INPUT-003
+Core · target · **partial** · From RECORD-018 · Cites BASE-INPUT-001, BASE-ROLE-001, BASE-INPUT-003, BASE-DATA-003, BASE-INPUT-003
 
 **Requirement.** Access. Every download and preview checks, at that request, the viewer's current TEAM-005 access to a record the file is on. A file on a record the user cannot see is refused, and a field-level grant on a sensitive deal can withhold its files while the record stays visible. Download links expire within 5 minutes and are served as downloads, never rendered as active content on the installation origin; PDF and image previews are rendered sandboxed. Downloads are recorded in the audit trail. Deletion. A user with edit permission on the record can delete a file or one of its versions. The timeline records the deletion with the file name, the user and the time, and the bytes are removed from storage within 5 minutes. Deleting a note, call or meeting deletes its files the same way.
 
@@ -1217,8 +1217,8 @@ Core · target · **missing** · From RECORD-018 · Cites BASE-INPUT-001, BASE-R
 3. Download and preview a sensitive record with its file field withheld; enforce the current grant, short-lived link and sandboxed preview.
 4. Delete a version and an activity; remove its owned bytes within the erasure bound while retaining the attributed timeline.
 
-**Evidence.** None.
-**Gap.** No implementation found. There is no file storage, upload route or Files list on any record or activity, and `src/core/features/capture/mime.ts` skips every `Content-Disposition: attachment` part when parsing captured mail, so captured attachments are dropped; migration presets carry no files.
+**Evidence.** `src/core/features/records/attachments.ts`; `src/core/features/records/attachment-routes.ts`; `tests/support/deal-attachments.ts`
+**Gap.** Deal downloads require a live full-operator session and current deal and call linkage, use a private attachment response and record an audit entry. Tests cover restricted, revoked, anonymous and cross-company deal requests. Deal and logged-call deletion queue their R2 files for erasure. Collaborator and sensitive-field grants, five-minute download links, sandboxed previews, individual version deletion, file-level deletion attribution and the five-minute erasure bound at scale remain open.
 
 #### RECORD-026 — Captured and sent mail attachments
 
@@ -1231,11 +1231,11 @@ Core · target · **missing** · From RECORD-018 · Cites BASE-INPUT-001, BASE-R
 2. Select a permitted attachment version, inspect its exact preview and send it; refuse forbidden or oversized selection and record the precise sent version on recipient records.
 
 **Evidence.** None.
-**Gap.** No implementation found. There is no file storage, upload route or Files list on any record or activity, and `src/core/features/capture/mime.ts` skips every `Content-Disposition: attachment` part when parsing captured mail, so captured attachments are dropped; migration presets carry no files.
+**Gap.** `src/core/features/capture/mime.ts` skips Content-Disposition attachment parts. Captured, sent and migrated mail attachments remain unimplemented.
 
 #### RECORD-027 — File migration and portable bytes
 
-Core · target · **missing** · From RECORD-018 · Cites BASE-INPUT-001, BASE-ROLE-001, BASE-INPUT-003, BASE-DATA-003, BASE-INPUT-003
+Core · target · **partial** · From RECORD-018 · Cites BASE-INPUT-001, BASE-ROLE-001, BASE-INPUT-003, BASE-DATA-003, BASE-INPUT-003
 
 **Requirement.** Migration, data and API. MIGRATE-001, MIGRATE-002 and MIGRATE-003 bring record and activity attachments across with their associations: HubSpot record, note, call, meeting and email attachments; Pipedrive files on deals, people, organizations, notes and activities; and Salesforce Files (`ContentDocument`, `ContentVersion` and `ContentDocumentLink`) and legacy `Attachment` records. The dry run reconciles file counts and bytes per record type, and lists any file the provider will not export with a concrete export step and its source reference. Undo removes only unchanged imported files. Files and their versions travel in DATA-001 and DATA-003 export and restore with SHA-256 digests, so a restore yields identical bytes. Erasing a contact (DATA-002) erases, within 5 minutes, the files uploaded to their record and the attachments of mail they sent or received, wherever those are listed. A file a user uploaded to a company, deal, note, call or meeting stays with that record. API-001 lists, uploads, downloads and deletes files under the same permissions and limits, and its webhooks report files added and deleted. A file's contents are never sent to an AI provider unless the AI-001 preview shows that file.
 
@@ -1245,8 +1245,8 @@ Core · target · **missing** · From RECORD-018 · Cites BASE-INPUT-001, BASE-R
 3. Erase the contact: their mail attachments are gone from the deal, while the user-uploaded PDF stays.
 4. List, upload, download and delete files through the public API; observe files-added/deleted webhooks and keep AI file content inside the exact preview.
 
-**Evidence.** None.
-**Gap.** No implementation found. There is no file storage, upload route or Files list on any record or activity, and `src/core/features/capture/mime.ts` skips every `Content-Disposition: attachment` part when parsing captured mail, so captured attachments are dropped; migration presets carry no files.
+**Evidence.** `scripts/installer/portability.mjs`; `tests/rer/journey.test.mjs`
+**Gap.** Local archives preserve deal and call attachment bytes, digests and metadata. Hosted Records archives disclose that attachment bytes and metadata require a separate R2 backup. Migration presets, mail attachment erasure and the public API, webhook and AI requirements remain open.
 
 #### MIGRATE-001 — HubSpot Sales Hub migration
 
@@ -2264,7 +2264,7 @@ Core · target · **partial** · Cites BASE-ACCESSIBILITY-001, BASE-ACCESS-002 �
 
 #### DATA-003 — Full-target portability, privacy and audit
 
-Core · target · **done** · Cites BASE-DATA-001, BASE-DATA-003, BASE-AUDIT-001
+Core · target · **partial** · Cites BASE-DATA-001, BASE-DATA-003, BASE-AUDIT-001
 
 **Requirement.** Complete product exports include custom schemas/relationships, multi-pipeline definitions/history, tasks/recurrence, workflow and sequence definitions/enrollment/outcomes, call/transcript evidence, quotes, forecast snapshots/quotas, integration identities/provenance, files and their versions with SHA-256 digests (RECORD-018) and agent decisions. Restore validates integrity into eligible empty data, preserves customer history but pauses external work until fresh authorization and review; it never replays messages, charges or calls. Erasure covers local evidence/derivatives and tracks required provider-deletion requests separately; downloaded archives and already sent external content cannot be recalled. Export permission is independently enforced and external costs are visible in USD. The baseline applies to every currently supported category, including custom fields and relationships, pipelines and movement history, recurring tasks, saved reports, reviewed forecasts and immutable forecast snapshots, reviewed form submissions and spam, capture/proposals, and agent handoff decisions. Before shipping, TEAM-005; RECORD-014/016/017/018; MIGRATE-001–003; CAPTURE-010–012; FORM-001; OUT-013–020; NOTIFY-003; SEQUENCE-001–003; AUTO-001–002; CALL-001–002; REPORT-001–002; FORECAST-001; QUOTE-001; INTEGRATE-001–008; ENRICH-001; API-001; MOBILE-001; OPS-001; and AGENT-001–004 inherit these same export, integrity, erasure, anonymized audit, declared external-deletion and fresh-authority obligations for each added record and derivative. Existing subsets remain covered now; future file versions must round-trip identical bytes and SHA-256 digests. INTEGRATE-005 adopts definition-only Slack routing/mapping portability, fresh administrator confirmation after restore, excluded bot/signing/action credentials and tracked provider chat.delete on erasure. Restored pending deletions are held for fresh administrator confirmation; copies already held cannot be recalled. INTEGRATE-005 adopts definition-only Slack routing/mapping portability, fresh administrator confirmation after restore, excluded bot/signing/action credentials and tracked provider chat.delete on erasure. Repeat this journey for each target feature before it ships, including its required provider-deletion requests and separately confirmed outcomes, without claiming recall of downloads or already sent content.
 
@@ -2274,7 +2274,7 @@ Core · target · **done** · Cites BASE-DATA-001, BASE-DATA-003, BASE-AUDIT-001
 3. Erase a contact and inspect every current read/search/report/AI/export and replay fence.
 
 **Evidence.** Acceptance 1: `tests/core/source-onboarding.test.ts` — NOTIFY-003 opt-in personal mention DMs recheck identity and access, withdraw on deletion and hold uncertainty; REPORT-004 explicitly enabled Slack schedules respect DST, hold uncertainty and never resume; email stays paused; INTEGRATE-005 INTEGRATE-009 INTEGRATE-010 INTEGRATE-011 Slack notices carry only allowed fields, replay once, withhold private data and refuse unmapped, foreign and replayed actions; BOUNDARY-001 current USD sales journey respects product boundaries and exposes unresolved provider setup; SIGNAL-001 SIGNAL-009 OPP-004 OPP-007 OUT-001 source onboarding authenticates inert connection tests, ranks real evidence and preserves customer reply through reviewed send (extended `tests/support/slack-notices-proof.ts` and `tests/support/slack-archive-proof.ts`: a contact erased while Slack is revoked leaves a provider deletion pending at the Records export; the restore holds it as needing administrator confirmation, and after the restored installation reconnects and processes, Settings still lists it held and no chat.delete is sent); push Verify core-3 in shards (batch-12). Acceptance 2 and 3: `tests/core/capture-data.test.ts` — DATA-003 current sales capabilities round-trip without authority and erase across public reads (extended `tests/support/current-sales-data.ts` and `tests/support/current-sales-archive.ts`: every current category populated; part and category content digests reconcile after export, empty restore and export again; anonymous audit retained; export permission independent and anonymous export refused; credentials, sessions, collaborator, publication and agent authority and scheduled dispatch approval do not travel; after a contact erasure every current read, search, report, AI preview, form, export and replay fence holds; `tests/support/current-sales-local.ts`); push Verify core-7 in shards (batch-1); `scripts/installer/portability-policy.mjs`; `newtests/t096/forms-native.test.ts`; `tests/core/crm-import-erasure.test.ts`
-**Gap.** None.
+**Gap.** Local deal and call versions round-trip via RER. Hosted Records archives need a separate attachment backup.
 
 #### OPS-001 — Owned operation and explicit provider failures
 
