@@ -8,13 +8,15 @@ export function messageContactErasure(db:D1Database,identities:string[]){
  for(const identity of identities){
   const patterns=identityPatterns(identity);
   const draftColumns=['subject','body','merge_review_json'];
-  const draftMatch=draftColumns.map(identityMatch).join(' OR ');
+  const draftMatch=[...draftColumns.map(identityMatch),
+   "EXISTS(SELECT 1 FROM json_each(additional_recipients_json) list, json_each(list.value) address WHERE address.value=lower(trim(?)))"].join(' OR ');
+  const draftBindings=[...draftColumns.flatMap(()=>patterns),identity];
   statements.push(
    db.prepare(`DELETE FROM message_library WHERE ${['name','subject','body'].map(identityMatch).join(' OR ')}`).bind(...patterns,...patterns,...patterns),
-   db.prepare(`DELETE FROM outbound_messages WHERE ${['subject','body','render_snapshot_json'].map(identityMatch).join(' OR ')} OR draft_id IN(SELECT id FROM drafts WHERE ${draftMatch})`).bind(...Array(6).fill(patterns).flat()),
-   db.prepare(`DELETE FROM drafts WHERE ${draftMatch}`).bind(...patterns,...patterns,...patterns),
-   recordMailDatabase(db).prepare(`DELETE FROM outbound_messages WHERE ${['subject','body','render_snapshot_json'].map(identityMatch).join(' OR ')} OR draft_id IN(SELECT id FROM drafts WHERE ${draftMatch})`).bind(...Array(6).fill(patterns).flat()),
-   recordMailDatabase(db).prepare(`DELETE FROM drafts WHERE ${draftMatch}`).bind(...patterns,...patterns,...patterns)
+   db.prepare(`DELETE FROM outbound_messages WHERE ${['subject','body','render_snapshot_json'].map(identityMatch).join(' OR ')} OR draft_id IN(SELECT id FROM drafts WHERE ${draftMatch})`).bind(...patterns,...patterns,...patterns,...draftBindings),
+   db.prepare(`DELETE FROM drafts WHERE ${draftMatch}`).bind(...draftBindings),
+   recordMailDatabase(db).prepare(`DELETE FROM outbound_messages WHERE ${['subject','body','render_snapshot_json'].map(identityMatch).join(' OR ')} OR draft_id IN(SELECT id FROM drafts WHERE ${draftMatch})`).bind(...patterns,...patterns,...patterns,...draftBindings),
+   recordMailDatabase(db).prepare(`DELETE FROM drafts WHERE ${draftMatch}`).bind(...draftBindings)
   );
  }
  return statements;

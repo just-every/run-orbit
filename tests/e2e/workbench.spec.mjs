@@ -59,9 +59,24 @@ test('a real account, attributed event and durable reviewed draft can be created
   await page.getByRole('button',{name:'Record event',exact:true}).click();
   await expect(page.getByText('Customer event recorded with your operator attribution.')).toBeVisible();
   await expect(page.getByText('Customer reply',{exact:true}).first()).toBeVisible();
+  const contactEmails={to:[created.contacts[0].email],cc:[],bcc:[]};
+  const origin=new URL(page.url()).origin;
+  for(const [field,labels] of Object.entries({to:['second'],cc:['z-cc','a-cc'],bcc:['bcc','stopped']})){
+    for(const name of labels){
+      const email=`${name}-${Date.now()}@example.test`;
+      const added=await page.request.post('/api/v1/records/contact',{headers:{Origin:origin},data:{
+        name,email,company_id:created.record.company_id,contactability:name==='stopped'?'do_not_contact':'contactable'
+      }});
+      expect(added.status()).toBe(201);
+      contactEmails[field].push(email);
+    }
+  }
   await page.getByRole('button',{name:'Write follow-up',exact:true}).click();
   await page.getByLabel('Subject',{exact:true}).fill('Your requested follow-up');
   await page.getByLabel('Email body',{exact:true}).fill('Thank you for requesting a follow-up. What time suits you?');
+  await page.getByLabel('Additional To',{exact:true}).fill(contactEmails.to.slice(1).join('\n'));
+  await page.getByLabel('CC',{exact:true}).fill(contactEmails.cc.join('\n'));
+  await page.getByLabel('BCC',{exact:true}).fill(contactEmails.bcc.join('\n'));
   await page.getByRole('button',{name:'Save draft for review'}).click();
   await expect(page.getByTestId('draft-subject')).toHaveValue('Your requested follow-up');
   await page.reload();
@@ -69,7 +84,22 @@ test('a real account, attributed event and durable reviewed draft can be created
   const draftId=new URL(page.url()).pathname.split('/').pop();
   const response=await page.request.get(`/api/v1/workbench/drafts/${draftId}/approval-preview`);expect(response.status()).toBe(200);
   const availability=await response.json();expect(availability.available).toBe(false);
-  await expect(page.locator('#send-approval')).toContainText(availability.reason);
+  expect(availability.recipientReview.recipients).toEqual(contactEmails);
+  const approval=page.locator('#send-approval');
+  const to=approval.getByRole('list',{name:'To',exact:true}).getByRole('listitem');
+  await expect(to).toHaveCount(2);
+  await expect(to.nth(0)).toContainText(contactEmails.to[0]);
+  await expect(to.nth(1)).toHaveText(contactEmails.to[1]);
+  await expect(approval.getByRole('list',{name:'CC',exact:true}).getByRole('listitem')).toHaveText(contactEmails.cc);
+  const bcc=approval.getByRole('list',{name:'BCC',exact:true}).getByRole('listitem');
+  await expect(bcc).toHaveText([contactEmails.bcc[0],`${contactEmails.bcc[1]} · This contact is marked Do not contact.`]);
+  await expect(approval).toContainText(availability.reason);
+  await expect(approval).toContainText('Sending supports one To address.');
+  await approval.getByRole('link',{name:'Edit recipients'}).click();
+  await page.getByLabel('BCC',{exact:true}).fill(contactEmails.bcc[0]);
+  await page.getByTestId('save-draft').click();
+  await expect(page.getByText('Saved revision 2. Your changes are saved.')).toBeVisible();
+  await expect(bcc).toHaveText([contactEmails.bcc[0]]);
   await expect(page.getByRole('button',{name:'Approve and send exact revision'})).toHaveCount(0);
   const senderSetup=page.getByRole('link',{name:'Set up mail sender',exact:true});
   await expect(senderSetup).toHaveAttribute('href',availability.settingsUrl);

@@ -3,6 +3,8 @@ import {formatDate} from './formatters';
 import {useCallback,useEffect,useState} from 'react';
 import {Link} from '@tanstack/react-router';
 import {DraftContentFields} from '../../drafts/ui/draft-content-fields';
+import {DraftRecipientFields,readRecipientInputs} from '../../drafts/ui/recipient-fields';
+import type {RecipientLists} from '../../drafts/recipients';
 import {OperatorState} from './operator-shell';
 import type {ActivityEntry} from './record/activity';
 interface Contact {id:string;name:string|null;email:string|null;contactability:string}
@@ -24,12 +26,12 @@ export function useRecordMail(kind:'contact'|'company'|'opportunity',id:string){
 export function RecordMailComposer({kind,id,context,deal:linked}:{kind:'contact'|'company'|'opportunity';id:string;context:MailContext|undefined;deal?:string}){
  const [contactId,setContactId]=useState(kind==='contact'?id:''),[deal,setDeal]=useState(linked??'automatic'),[subject,setSubject]=useState(''),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[aiPreview,setAiPreview]=useState<any>();
  const contact=context?.contacts.find(c=>c.id===contactId),deals=context?.deals.filter(d=>d.contactId===contactId)??[],forced=kind==='opportunity'&&context?.record.lifecycle==='open';
- async function create(){setBusy(true);setError('');try{const result=await request<{id:string}>(`records/${kind}/${id}/drafts`,{contactId,subject,body,...(deal==='automatic'?{}:{opportunityId:deal==='unlinked'?null:deal})});window.location.assign(`/app/drafts/${result.id}`);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ async function create(additionalRecipients:RecipientLists){setBusy(true);setError('');try{const result=await request<{id:string}>(`records/${kind}/${id}/drafts`,{contactId,subject,body,additionalRecipients,...(deal==='automatic'?{}:{opportunityId:deal==='unlinked'?null:deal})});window.location.assign(`/app/drafts/${result.id}`);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function aiRequest(path:string,payload:unknown){const response=await fetch(`/api/v1/assistance/record-mail/${path}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const result=await response.json() as any;if(!response.ok)throw new Error(result.error??'AI request failed.');return result;}
  async function previewAI(){setBusy(true);setError('');try{setAiPreview(await aiRequest('preview',{kind,recordId:id,contactId,opportunityId:forced?id:deal==='unlinked'?null:deal==='automatic'?(deals[0]?.id??null):deal}));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function generateAI(){if(!aiPreview)return;setBusy(true);setError('');try{const result=await aiRequest('generate',{previewId:aiPreview.id});window.location.assign(`/app/drafts/${result.draftId}`);}catch(e){setError((e as Error).message);setAiPreview(undefined);}finally{setBusy(false);}}
  const blocked=busy||!contact?.email||contact.contactability!=='contactable'||(!forced&&deals.length>1&&deal==='automatic');
- return <section className="operator-surface workbench-form r-mail" aria-label="Write an email">{error&&<OperatorState kind="error">{error}</OperatorState>}{!context?<p>Loading recipients…</p>:<form onSubmit={e=>{e.preventDefault();void create();}}>
+ return <section className="operator-surface workbench-form r-mail" aria-label="Write an email">{error&&<OperatorState kind="error">{error}</OperatorState>}{!context?<p>Loading recipients…</p>:<form onSubmit={e=>{e.preventDefault();void create(readRecipientInputs(new FormData(e.currentTarget)));}}>
   <label>To<select aria-label="To" value={contactId} required onChange={e=>{setContactId(e.target.value);setDeal('automatic');}}><option value="">Choose a contact</option>{context.contacts.map(c=><option key={c.id} value={c.id} disabled={!c.email||c.contactability!=='contactable'}>{c.name??c.email} · {c.email??'No email'}{c.contactability!=='contactable'?' · Do not contact':''}</option>)}</select></label>
   {contact?.contactability==='do_not_contact'?<p>This contact must not be contacted.</p>:null}
   <label>Deal link<select aria-label="Deal link" value={forced?id:deal} disabled={forced} onChange={e=>setDeal(e.target.value)}>{forced?<option value={id}>This open deal</option>:<><option value="automatic">{deals.length>1?'Choose a deal or leave unlinked':deals.length===1?`Automatic: ${deals[0]!.title}`:'No open deals — contact only'}</option><option value="unlinked">Leave unlinked</option>{deals.map(d=><option key={d.id} value={d.id}>{d.title}</option>)}</>}</select></label>
@@ -37,6 +39,7 @@ export function RecordMailComposer({kind,id,context,deal:linked}:{kind:'contact'
   <details><summary style={{minHeight:44,display:'flex',alignItems:'center'}}>Email assistance</summary><button type="button" style={{minHeight:44}} disabled={blocked} onClick={()=>void previewAI()}>Preview AI draft request</button></details>
   {aiPreview&&<section aria-label="AI request preview" className="assistance-card" style={{overflowWrap:'anywhere'}}><h3>Review AI draft request</h3><p>{aiPreview.provider??'No AI provider configured'}{aiPreview.model?` · ${aiPreview.model}`:''}</p><p>{aiPreview.preview.instructions}</p><details><summary style={{minHeight:44,display:'flex',alignItems:'center'}}>Complete request: every field and timeline entry</summary><DataValue value={aiPreview.preview}/></details>{!aiPreview.configured&&<p role="status">AI is not configured. No draft can be generated.</p>}<div className="workbench-actions"><button type="button" style={{minHeight:44}} disabled={busy||!aiPreview.configured} onClick={()=>void generateAI()}>Generate draft</button><button type="button" style={{minHeight:44}} disabled={busy} onClick={()=>setAiPreview(undefined)}>Revise inputs</button></div></section>}
   <DraftContentFields subject={subject} body={body} onSubjectChange={setSubject} onBodyChange={setBody}/>
+  <DraftRecipientFields/>
   <button className="operator-primary-button" disabled={blocked}>Save draft for review</button><p>Save first, then review the exact message, recipient time and opt-out state before approving or scheduling.</p>
  </form>}</section>;
 }

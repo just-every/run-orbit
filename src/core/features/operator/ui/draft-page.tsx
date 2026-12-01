@@ -11,6 +11,8 @@ import { OperatorApiError, operatorApi, type OperatorDraft } from "./operator-ap
 import { OperatorShell, OperatorState } from "./operator-shell";
 import { useOperatorResource } from "./use-operator-resource";
 import { DraftContentFields } from "../../drafts/ui/draft-content-fields";
+import {DraftRecipientFields,emptyRecipientInputs,parseRecipientInputs,recipientInputs} from '../../drafts/ui/recipient-fields';
+import {recipientFields} from '../../drafts/recipients';
 
 interface SubmittedMessage {sendingMailbox?:string; draftId: string; revision: number; state: string; scheduledAt: string | null;recipientEmail:string;subject:string;body:string }
 const submittedTitles: Record<string, string> = { scheduled: "Scheduled message", failed: "Message not sent", bounced: "Message bounced", "delivery-unknown":"Delivery unresolved", reconciling:"Reconciling provider acceptance", queued:"Submission in progress", delivered:"Delivered message" };
@@ -30,6 +32,7 @@ export function DraftPage() {
   }, [id]);
   const resource = useOperatorResource(`draft:${id}`, loadDraft);
   const [draft, setDraft] = useState<OperatorDraft | null>(null);
+  const [extraRecipients, setExtraRecipients] = useState(emptyRecipientInputs);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -37,7 +40,11 @@ export function DraftPage() {
   const [justSubmitted, setJustSubmitted] = useState<Pick<SubmittedMessage, "state" | "scheduledAt"> | null>(null);
 
   useEffect(() => {
-    if (resource.data) { setDraft(resource.data.draft); setReviewed(false); }
+    if (resource.data) {
+      setDraft(resource.data.draft);
+      setExtraRecipients(recipientInputs(resource.data.draft.recipients));
+      setReviewed(false);
+    }
   }, [resource.data]);
 
   async function saveDraft() {
@@ -46,8 +53,9 @@ export function DraftPage() {
     setSaved(false);
     setSaving(true);
     try {
-      const updated = await operatorApi.updateDraft(draft);
+      const updated = await operatorApi.updateDraft(draft, parseRecipientInputs(extraRecipients));
       setDraft(updated.draft);
+      setExtraRecipients(recipientInputs(updated.draft.recipients));
       setSaved(true);
       resource.reload();
     } catch (error) {
@@ -61,7 +69,7 @@ export function DraftPage() {
     if(!draft||!resource.data||!reviewed)return;
     setSaving(true);setSaveError(null);
     try {
-      const response=await fetch(`/api/v1/workbench/drafts/${draft.id}/review`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({revision:draft.revision,reviewedUpdatedAt:resource.data.draft.updatedAt,recipientContactId:draft.recipientContactId,recipientEmail:draft.recipientEmail,subject:draft.subject,body:draft.body})});
+      const response=await fetch(`/api/v1/workbench/drafts/${draft.id}/review`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({revision:draft.revision,reviewedUpdatedAt:resource.data.draft.updatedAt,recipientContactId:draft.recipientContactId,recipientEmail:draft.recipientEmail,additionalRecipients:parseRecipientInputs(extraRecipients),subject:draft.subject,body:draft.body})});
       const result=await response.json() as {error?:string};if(!response.ok)throw new Error(result.error??'Draft review failed.');setSaved(true);resource.reload();
     }catch(error){setSaveError(error instanceof Error?error.message:'Draft review failed.');}finally{setSaving(false);}
   }
@@ -75,6 +83,10 @@ export function DraftPage() {
   const presentation = resource.data.presentation;
   const submitted = resource.data.submitted ?? justSubmitted;
   const contacts=resource.data.opportunity?.contacts??resource.data.contactContext?.contacts??[];
+  const savedDraft = resource.data.draft;
+  const savedExtraRecipients = recipientInputs(savedDraft.recipients);
+  const dirty = draft.recipientEmail !== savedDraft.recipientEmail || draft.subject !== savedDraft.subject ||
+    draft.body !== savedDraft.body || recipientFields.some(field => extraRecipients[field] !== savedExtraRecipients[field]);
 
   return (
     <OperatorShell
@@ -86,7 +98,7 @@ export function DraftPage() {
         {draft.preparedByLabel&&<p>Prepared by {draft.preparedByLabel}</p>}
         {submitted ? <OperatorState>{submitted.state === "scheduled" && submitted.scheduledAt ? <>This message is scheduled for <time dateTime={submitted.scheduledAt}>{formatDateTime(submitted.scheduledAt, presentation)}</time>. To change it, cancel it from the record first.</> : <>{messageStatus(submitted.state)} It can no longer be edited. To write to this customer again, start a new follow-up from the record.</>}</OperatorState> : null}
         {submitted ? <SentMessage sendingMailbox={resource.data.submitted?.sendingMailbox} recipient={resource.data.submitted?.recipientEmail??draft.recipientEmail} subject={resource.data.submitted?.subject??draft.subject} body={resource.data.submitted?.body??draft.body} /> : <form className="operator-surface operator-draft-form" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}><fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-          <label>Recipient
+          <label>To
             <input data-testid="draft-recipient" required onChange={(event) => setDraft({ ...draft, recipientEmail: event.target.value })} type="email" value={draft.recipientEmail} />
           </label>
           <DraftContentFields
@@ -95,13 +107,14 @@ export function DraftPage() {
             onSubjectChange={(subject) => setDraft({ ...draft, subject })}
             subject={draft.subject}
           />
+          <DraftRecipientFields values={extraRecipients} onChange={values => { setExtraRecipients(values); setReviewed(false); }} />
           <DraftLibraryPicker draft={draft} disabled={saving} onApplied={resource.reload}/>
           {draft.isStale ? <section className="operator-state operator-state--error" data-testid="stale-review">
             <h2>Review what changed</h2><p>{draft.staleReason ?? "Customer context changed."}</p>
             {resource.data.opportunity?<p>Current opportunity: {resource.data.opportunity.title} · {resource.data.opportunity.stage} · {resource.data.opportunity.queueReason}</p>:<p>Contact email: {contacts[0]?.email} · {recordStateLabel(contacts[0]?.contactability??'')}. Review the <a href={`/app/contacts/${draft.recipientContactId}`}>current customer evidence</a> before confirming.</p>}
             <ul>{(resource.data.opportunity?.signals??[]).slice(0,5).map(signal=><li key={signal.id}>{signal.subject??label(signal.type)} · {formatDateTime(signal.occurredAt,presentation)}</li>)}</ul>
             <label>Confirm the current recipient<select value={draft.recipientContactId??''} onChange={event=>{const contact=contacts.find(contact=>contact.id===event.target.value);if(contact)setDraft({...draft,recipientContactId:contact.id,recipientEmail:contact.email??''});}}><option value="">Choose a linked contact</option>{contacts.map(contact=><option key={contact.id} value={contact.id} disabled={contact.contactability!=='contactable'}>{contact.name??contact.email} — {contact.email} ({recordStateLabel(contact.contactability)})</option>)}</select></label>
-            <label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input style={{width:"auto",flex:"none"}} type="checkbox" checked={reviewed} onChange={event=>setReviewed(event.target.checked)}/> I reviewed the changed evidence, current recipient, subject and body above.</label>
+            <label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input style={{width:"auto",flex:"none"}} type="checkbox" checked={reviewed} onChange={event=>setReviewed(event.target.checked)}/> I reviewed the changed evidence, current recipients, subject and body above.</label>
             <button type="button" className="operator-primary-button" disabled={saving||!reviewed||!draft.recipientContactId} onClick={()=>void confirmReview()}>Confirm reviewed draft</button>
             <p>This confirms a new draft revision. It sends nothing.</p>
           </section> : null}
@@ -123,7 +136,7 @@ export function DraftPage() {
             <div><dt>Revision</dt><dd>{draft.revision}</dd></div>
           </dl>
         </details>
-      {resource.data.submitted ? null : <DraftApproval mailProvider={resource.data.mailProvider} onSubmitted={message=>{setJustSubmitted(message);resource.reload();}} onOptOutChanged={resource.reload} recipientName={contacts.find(contact=>contact.id===draft.recipientContactId)?.name??undefined} draft={draft} dirty={draft.recipientEmail !== resource.data?.draft.recipientEmail || draft.subject !== resource.data?.draft.subject || draft.body !== resource.data?.draft.body} />}
+      {resource.data.submitted ? null : <DraftApproval mailProvider={resource.data.mailProvider} onSubmitted={message=>{setJustSubmitted(message);resource.reload();}} onOptOutChanged={resource.reload} recipientName={contacts.find(contact=>contact.id===draft.recipientContactId)?.name??undefined} draft={draft} dirty={dirty} />}
     </OperatorShell>
   );
 }

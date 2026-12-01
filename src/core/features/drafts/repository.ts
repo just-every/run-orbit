@@ -6,6 +6,13 @@ import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { drafts } from "../../platform/schema";
+import { draftRecipients, encodeAdditionalRecipients, type RecipientLists } from './recipients';
+
+function readRecipients<T extends {recipientEmail: string; additionalRecipientsJson: string | null}>(
+  {additionalRecipientsJson, ...draft}: T
+) {
+  return {...draft, recipients: draftRecipients(draft.recipientEmail, additionalRecipientsJson)};
+}
 
 export class DraftsRepository {
   constructor(private readonly binding: D1Database) {}
@@ -36,14 +43,14 @@ export class DraftsRepository {
     const attribution=await this.binding.prepare(`SELECT
       (SELECT json_extract(payload_json,'$.preparedBy.label') FROM timeline_entries WHERE json_extract(payload_json,'$.draftId')=? AND kind IN('draft.created','draft.updated') ORDER BY recorded_at DESC,id DESC LIMIT 1) AS preparer,
       (SELECT json_extract(payload_json,'$.preparedBy.label') FROM timeline_entries WHERE json_extract(payload_json,'$.draftId')=? AND kind='draft.created' ORDER BY recorded_at,id LIMIT 1) AS author`).bind(id,id).first<{preparer:string|null;author:string|null}>();
-    return {...draft,staleReason:staleDraftReason(draft.staleReason),...(attribution?.preparer?{preparedByLabel:attribution.preparer}:{}),...(attribution?.author?{authorLabel:attribution.author}:{})};
+    return {...readRecipients(draft),staleReason:staleDraftReason(draft.staleReason),...(attribution?.preparer?{preparedByLabel:attribution.preparer}:{}),...(attribution?.author?{authorLabel:attribution.author}:{})};
   }
 
   async listOpportunityDrafts(opportunityId: string) {
     const rows=await Promise.all([this.binding,recordMailDatabase(this.binding)].map(binding=>drizzle(binding)
       .select().from(drafts).where(eq(drafts.opportunityId,opportunityId))
       .orderBy(desc(drafts.updatedAt),desc(drafts.id))));
-    return Promise.all(rows.flat().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||b.id.localeCompare(a.id)).map(async draft=>({...draft,subject:await draftDisplaySubject(await draftMailDatabase(this.binding,draft.id),draft.id)})));
+    return Promise.all(rows.flat().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||b.id.localeCompare(a.id)).map(async draft=>({...readRecipients(draft),subject:await draftDisplaySubject(await draftMailDatabase(this.binding,draft.id),draft.id)})));
   }
 
   async hasOpportunity(opportunityId: string): Promise<boolean> {
@@ -54,6 +61,7 @@ export class DraftsRepository {
     id: string;
     expectedRevision: number;
     recipientEmail: string;
+    additionalRecipients?: RecipientLists;
     subject: string;
     body: string;
     actorId: string;
@@ -65,9 +73,9 @@ export class DraftsRepository {
     const statements = [
       binding
         .prepare(
-          "UPDATE drafts SET recipient_email = ?, subject = ?, body = ?, merge_review_json = NULL, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND is_stale = 0 AND NOT EXISTS (SELECT 1 FROM outbound_messages WHERE draft_id = drafts.id AND revision = drafts.revision)"
+          "UPDATE drafts SET recipient_email = ?, additional_recipients_json = CASE WHEN ? THEN ? ELSE additional_recipients_json END, subject = ?, body = ?, merge_review_json = NULL, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND is_stale = 0 AND NOT EXISTS (SELECT 1 FROM outbound_messages WHERE draft_id = drafts.id AND revision = drafts.revision)"
         )
-        .bind(input.recipientEmail, input.subject, input.body, input.updatedAt, input.id, input.expectedRevision),
+        .bind(input.recipientEmail, Boolean(input.additionalRecipients), encodeAdditionalRecipients(input.additionalRecipients), input.subject, input.body, input.updatedAt, input.id, input.expectedRevision),
       binding
         .prepare(
           "INSERT INTO timeline_entries (id, kind, occurred_at, recorded_at, actor_type, actor_id, source, payload_json) SELECT ?, 'draft.updated', ?, ?, 'operator', ?, 'drafts', ? WHERE EXISTS (SELECT 1 FROM drafts WHERE id = ? AND revision = ? AND updated_at = ?)"

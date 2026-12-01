@@ -3,6 +3,7 @@ import {reconcileLegacyOwnership} from '../ownership/legacy';
 import {createId} from '../../shared/ids';
 import {WorkbenchError} from '../workbench/repository';
 import {recordMailDatabase} from './record-mail-storage';
+import {encodeAdditionalRecipients,type RecipientLists} from '../drafts/recipients';
 export type MailRecordKind='contact'|'company'|'opportunity';
 const tables={contact:'contacts',company:'companies',opportunity:'opportunities'};
 export class RecordMailRepository {
@@ -14,7 +15,7 @@ export class RecordMailRepository {
   const deals=(await this.db.prepare("SELECT o.id,o.title,oc.contact_id AS contactId FROM opportunities o JOIN opportunity_contacts oc ON oc.opportunity_id=o.id WHERE o.lifecycle='open' AND oc.contact_id IN(SELECT value FROM json_each(?)) ORDER BY o.updated_at DESC,o.id").bind(JSON.stringify(contacts.map(c=>c.id))).all<{id:string;title:string;contactId:string}>()).results;
   return {record,contacts,deals};
  }
- async create(kind:MailRecordKind,originId:string,input:{contactId:string;opportunityId?:string|null;subject:string;body:string;obligationId?:string},actor:string,generation?:{callId:string;evidenceIds:string[];explanation:string}){
+ async create(kind:MailRecordKind,originId:string,input:{contactId:string;opportunityId?:string|null;subject:string;body:string;obligationId?:string;additionalRecipients?:RecipientLists},actor:string,generation?:{callId:string;evidenceIds:string[];explanation:string}){
   await reconcileLegacyOwnership(this.db);
   const context=await this.context(kind,originId),contact=context.contacts.find(c=>c.id===input.contactId);
   if(!contact?.email)throw new WorkbenchError(400,'Choose a contact on this record with an email address.');
@@ -30,7 +31,7 @@ export class RecordMailRepository {
    mailDb.prepare("INSERT INTO runtime_controls(name,value) SELECT 'record_mail_permission',NULL WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE id=? AND contactability='contactable' AND lower(trim(email))=?) OR NOT EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=?))").bind(contact.id,contact.email.trim().toLowerCase(),actor,actor),
    ...(linked?[mailDb.prepare("INSERT INTO runtime_controls(name,value) SELECT 'record_mail_deal',NULL WHERE NOT EXISTS(SELECT 1 FROM opportunities o JOIN opportunity_contacts oc ON oc.opportunity_id=o.id WHERE o.id=? AND o.lifecycle='open' AND oc.contact_id=?)").bind(linked,contact.id)]:[]),
    ...(kind==='company'?[mailDb.prepare("INSERT INTO runtime_controls(name,value) SELECT 'record_mail_relationship',NULL WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE id=? AND (company_id=? OR EXISTS(SELECT 1 FROM contact_company_relationships WHERE contact_id=? AND company_id=?)))").bind(contact.id,originId,contact.id,originId)]:[]),
-   mailDb.prepare('INSERT INTO drafts(id,opportunity_id,recommendation_id,author_id,recipient_contact_id,recipient_email,subject,body,revision,is_stale,created_at,updated_at) VALUES(?,?,(SELECT id FROM recommendations WHERE opportunity_id=? AND is_current=1),?,?,?,?,?,1,0,?,?)').bind(id,linked,linked,actor,contact.id,contact.email.trim().toLowerCase(),input.subject,input.body,at,at),
+   mailDb.prepare('INSERT INTO drafts(id,opportunity_id,recommendation_id,author_id,recipient_contact_id,recipient_email,additional_recipients_json,subject,body,revision,is_stale,created_at,updated_at) VALUES(?,?,(SELECT id FROM recommendations WHERE opportunity_id=? AND is_current=1),?,?,?,?,?,?,1,0,?,?)').bind(id,linked,linked,actor,contact.id,contact.email.trim().toLowerCase(),encodeAdditionalRecipients(input.additionalRecipients),input.subject,input.body,at,at),
    mailDb.prepare('INSERT INTO record_mail_context VALUES(?,?,?,?)').bind(id,kind,originId,history),
    ...recordMailTimeline(mailDb,id,actor,'draft.created',{draftId:id,manual:!generation,...generation,dealLink:linked??'Unlinked'},at)
   ]);

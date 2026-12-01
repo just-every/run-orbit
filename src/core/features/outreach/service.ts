@@ -16,7 +16,7 @@ export class OutreachService {
   if(message.state!=='queued')throw new Error('Only a claimed operator approval may be submitted.');
   if(message.mailbox_source_id){const claimed=await this.db.prepare("UPDATE outbound_messages SET mailbox_submission_claimed=-1 WHERE id=? AND state='queued' AND mailbox_submission_claimed=0").bind(message.id).run();if(claimed.meta.changes!==1)return {id:message.id,state:message.state};}
   const eligible=await this.db.prepare(`SELECT m.id FROM outbound_messages m JOIN drafts d ON d.id=m.draft_id JOIN contacts c ON c.id=m.contact_id LEFT JOIN opportunities o ON o.id=d.opportunity_id LEFT JOIN opportunity_contacts oc ON oc.opportunity_id=o.id AND oc.contact_id=c.id JOIN operators a ON a.id=m.operator_id
-   WHERE m.id=? AND m.state='queued' AND d.revision=m.revision AND d.is_stale=0 AND d.recipient_contact_id=m.contact_id
+   WHERE m.id=? AND m.state='queued' AND d.revision=m.revision AND d.is_stale=0 AND d.additional_recipients_json IS NULL AND d.recipient_contact_id=m.contact_id
    AND d.recipient_email=m.recipient_email AND d.subject=COALESCE(json_extract(m.render_snapshot_json,'$.sourceSubject'),m.subject) AND d.body=COALESCE(json_extract(m.render_snapshot_json,'$.sourceBody'),m.body)
    AND c.contactability='contactable' AND lower(trim(c.email))=lower(trim(m.recipient_email)) AND a.status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=a.id)
    AND (d.opportunity_id IS NULL OR (o.lifecycle='open' AND oc.contact_id IS NOT NULL)) AND (d.recommendation_id IS NULL OR EXISTS(SELECT 1 FROM recommendations WHERE id=d.recommendation_id AND is_current=1))

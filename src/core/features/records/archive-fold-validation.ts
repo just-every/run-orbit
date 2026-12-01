@@ -1,3 +1,4 @@
+import {preDraftRecipientsCatalog} from '../drafts/archive';
 import {preMailboxCatalog} from '../outreach/mailbox/archive';
 import {preCaptureMailRuleCatalog} from '../capture/archive';
 import {nativeCatalogGenerations} from './archive-generations';
@@ -15,7 +16,7 @@ import {foldInstalledCatalog,foldDomainTables,foldKnownNativeAdditions,foldSchem
 import {RecordError} from './shared';
 export const foldManifestSchema=manifestSchema.extend({version:z.literal(3),generation:z.literal('orbit-fold-1'),schemaHash:z.string().regex(/^[a-f0-9]{64}$/),legacyLineage:z.custom<LegacyLineage>().optional(),tables:z.array(manifestSchema.shape.tables.element).max(100+foldDomainTables.length+foldKnownNativeAdditions.length)}).strict();
 export const transferManifestSchema=z.union([manifestSchema,foldManifestSchema]);
-export async function validateFoldManifest(db:D1Database,input:unknown){const parsed=transferManifestSchema.safeParse(input);if(!parsed.success)throw new RecordError(400,'Invalid archive generation or manifest.');const manifest=parsed.data,catalog=await foldInstalledCatalog(db),domain=new Set<string>(foldDomainTables),base=preLibraryCatalog(preCaptureMailRuleCatalog(preSourceRemovalCatalog(catalog))).filter(t=>!domain.has(t.name));
+export async function validateFoldManifest(db:D1Database,input:unknown){const parsed=transferManifestSchema.safeParse(input);if(!parsed.success)throw new RecordError(400,'Invalid archive generation or manifest.');const manifest=parsed.data,catalog=await foldInstalledCatalog(db),domain=new Set<string>(foldDomainTables),base=preLibraryCatalog(preCaptureMailRuleCatalog(preSourceRemovalCatalog(preDraftRecipientsCatalog(catalog)))).filter(t=>!domain.has(t.name));
  try{validateTransferManifest(manifest,validateV2);if(manifest.version===3&&manifest.legacyLineage)await verifyLegacyLineage(manifest.legacyLineage,catalog);}catch{throw new RecordError(400,'Invalid complete archive lineage.');}
  const legacy=preMailboxCatalog(base);
  const generations:ArchiveTable[][]=manifest.version===3?nativeCatalogGenerations(catalog):[base,legacy,legacy.filter(t=>t.name!=='mail_provider_conflicts'),legacy.filter(t=>!['privacy_matching_contexts','mail_provider_conflicts'].includes(t.name)).map(t=>t.name==='contacts'?{...t,columns:t.columns.filter(c=>c.name!=='contactability_revision')}:t)];
