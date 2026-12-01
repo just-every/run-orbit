@@ -11887,7 +11887,7 @@
       "executable": false
     },
     "tests/support/scoped-contact-reads.ts": {
-      "sha256": "be03bd7656832011be8cc203eca0d25f3a8b854bf0d50e1daee3de5126c89f84",
+      "sha256": "c04efc5d5c9e68a1ecbea5635b05faa234c2d25b537ee261f191f6726218ce33",
       "executable": false
     },
     "tests/support/sdk-worker-fixture.ts": {

@@ -6,16 +6,21 @@ import {closeServer,serverOrigin} from './http-listener-fixture';
 /** Exercise the native administration and standalone bearer routes over loopback HTTP. */
 export async function proveScopedContactReads(db:D1Database,cookie:string){
  const app=createApp({database:db,assets:{fetch:async()=>new Response(null,{status:404})}});
+ // Terminate transport at loopback while preserving the installed HTTPS origin for Base auth.
+ const installationOrigin=new URL('https://orbit.test');
  const server=createServer(async(req,res)=>{
   try{
    const chunks:Buffer[]=[];
    for await(const chunk of req)chunks.push(chunk);
-   const response=await app.request(new URL(req.url!,'http://'+req.headers.host),{
-    method:req.method,headers:new Headers(req.headers as Record<string,string>),
+   const headers=new Headers(req.headers as Record<string,string>);
+   headers.set('Host',installationOrigin.host);
+   const response=await app.request(new URL(req.url!,installationOrigin),{
+    method:req.method,headers,
     body:chunks.length?Buffer.concat(chunks):undefined,
    });
+   const body=Buffer.from(await response.arrayBuffer());
    res.writeHead(response.status,Object.fromEntries(response.headers));
-   res.end(Buffer.from(await response.arrayBuffer()));
+   res.end(body);
   }catch{
    res.writeHead(500).end();
   }
@@ -23,7 +28,7 @@ export async function proveScopedContactReads(db:D1Database,cookie:string){
  try{
   const origin=await serverOrigin(server);
   const native=(path:string,method='GET',body?:unknown)=>fetch(new URL('/api/v1'+path,origin),{
-   method,headers:{Cookie:cookie,Origin:origin.origin,'Content-Type':'application/json'},
+   method,headers:{Cookie:cookie,Origin:installationOrigin.origin,'Content-Type':'application/json'},
    body:body===undefined?undefined:JSON.stringify(body),
   });
   const payload=async<T>(response:Response,status=200)=>{
