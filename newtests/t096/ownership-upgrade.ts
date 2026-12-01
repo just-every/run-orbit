@@ -25,20 +25,35 @@ export async function assertUpgradedOwnership(db:D1Database,cookie:string,contac
  const source={vendor:'hubspot',account:'Synthetic upgraded owners',files:[{kind:'contact',name:'contacts.csv',csv:`Record ID,First Name,Email,Contact owner\r\n722,Upgraded imported contact,synthetic-orbit-722@ownership.test,${operator!.email}`,mapping:{id:'Record ID',first_name:'First Name',email:'Email',owner:'Contact owner'}}]};
  const review=await call('imports/dry-run','POST',source);let imported;do{imported=await call(`imports/${review.id}/apply`,'POST',{confirmed:true,fingerprint:review.fingerprint});}while(['queued','applying'].includes(imported.job.state));assert.equal(imported.job.state,'completed');
  const importedContact=nativeId('orbit:hubspot:Synthetic upgraded owners','contact','722');assert.equal((await call(`records/contact/${importedContact}`)).ownership.ownerId,owner);
+ const rulePath=`records/ownership/company-rule/${company}`,primary=await call('records/contact','POST',{name:'Primary contact assigned by rule',company_id:company});
+ assert.equal((await call(rulePath)).mode,'off');
+ const preview=await call(`${rulePath}/preview`,'POST',{mode:'fill'});
+ assert.deepEqual(preview.contacts.map((item:any)=>item.id),[primary.id]);
+ await call(rulePath,'PUT',{mode:'fill',review:preview.review});
+ assert.equal((await call(`records/contact/${primary.id}`)).ownership.ownerId,owner);
  const archive=await httpArchive(archiveHttp(app,()=>cookie)),target=await fixture();
  try {
   let restoredCookie=target.cookie;const restored=createApp({database:target.db,assets:{fetch:async()=>new Response('')}});
   await httpRestore(archiveHttp(restored,()=>restoredCookie),archive);
   restoredCookie=(await signIn(target.db,'owner@fold.test')).cookie;
-  for(const [kind,id]of [['contact',contact],['company',company],['contact',importedContact]]) {
+  for(const [kind,id]of [['contact',contact],['company',company],['contact',importedContact],['contact',primary.id]]) {
    const response=await restored.request(`https://orbit.test/api/v1/records/${kind}/${id}`,{headers:{Cookie:restoredCookie}});
    assert.equal(response.status,200);const record=await response.json() as any;
    assert.equal(record.ownership.ownerId,owner);assert.equal(record.timeline.filter((entry:any)=>entry.kind==='owner.changed').length,1);
+   if(id===primary.id){
+    const entry=record.timeline.find((entry:any)=>entry.kind==='owner.changed');
+    assert.equal(entry.actor_type,'rule');
+    assert.equal(JSON.parse(entry.payload_json).rule,'Fill unassigned contact owners');
+   }
   }
+  const restoredRule=await restored.request(`https://orbit.test/api/v1/${rulePath}`,{headers:{Cookie:restoredCookie}});
+  assert.equal(restoredRule.status,200);
+  assert.equal((await restoredRule.json() as any).mode,'fill');
   const local=await isolatedDatabase();
   try {
    await localArchiveRoundTrip(target.db,local.db);
    assert.deepEqual((await local.db.prepare('SELECT * FROM record_ownership ORDER BY record_type,record_id').all()).results,(await target.db.prepare('SELECT * FROM record_ownership ORDER BY record_type,record_id').all()).results);
+   assert.deepEqual(await local.db.prepare('SELECT mode FROM company_contact_owner_rules WHERE company_id=?').bind(company).first('mode'),'fill');
    assert.deepEqual((await local.db.prepare('SELECT * FROM record_ownership_history ORDER BY id').all()).results,(await target.db.prepare('SELECT * FROM record_ownership_history ORDER BY id').all()).results);
   } finally {await local.dispose();}
   const erased=await restored.request(`https://orbit.test/api/v1/records/contact/${contact}`,{method:'DELETE',headers:{Cookie:restoredCookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:JSON.stringify({confirmed:true})});

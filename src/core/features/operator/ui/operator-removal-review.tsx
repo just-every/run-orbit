@@ -34,6 +34,10 @@ export function OperatorRemovalReview({operator,operators,onCancel,onRemoved}:{o
     </select>
    </label>:<p>{key==='contacts'||key==='companies'?'No owned records in this set.':'No open work in this set.'}</p>}
   </section>):<p>Loading owned work…</p>}
+  {data?.syncedContacts.length>0&&<section>
+   <h4>Contacts that follow their primary company ({data.syncedContacts.length})</h4>
+   <ul>{data.syncedContacts.map((row:{id:string;title:string})=><li key={row.id}>{row.title}</li>)}</ul>
+  </section>}
   {data?<p>{data.scheduledMessages.length} scheduled message(s) will be cancelled.</p>:null}
   {error?<p role="alert">{error} <button disabled={busy} onClick={()=>void load()}>Reload removal review</button></p>:null}
   <div className="workbench-actions"><button onClick={onCancel} disabled={busy}>Keep operator</button><button className="operator-button" disabled={busy||!data||Object.values(choices).includes('choose')} onClick={()=>void remove()}>{busy?'Handing over…':'Confirm handover and remove'}</button></div>

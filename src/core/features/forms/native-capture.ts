@@ -12,6 +12,7 @@ import {submittedFormValues} from './field-values';
 import {existingFieldIntake,formFieldProposals,recordSnapshotFence} from './field-intake';
 import {formCompany} from './company-intake';
 import {formOpportunity} from './opportunity-intake';
+import {deferCompanyContactOwner} from '../ownership/company-rules';
 import {formAssignment,formAssignmentTimeline,formSubmissionNotice} from './assignment';
 import {contactBasis} from './contact-basis';
 export async function nativeCapture(db:D1Database,input:{form:FormDefinition;intake:FormIntake;formId:string;ownerId:string;operationId:string;artifactHash:string;publishedHtml:string;payloadHash:string;consentOccurredAt?:string}){
@@ -29,7 +30,9 @@ export async function nativeCapture(db:D1Database,input:{form:FormDefinition;int
   if(company.id&&!existing.company_id)statements.push(db.prepare('UPDATE contacts SET company_id=?,updated_at=? WHERE id=? AND company_id IS NULL').bind(company.id,at,contactId));
  }
  if(existing)await reconcileLegacyOwnership(db);
- const assignment=await formAssignment(db,form,input.formId,contactId,Boolean(existing),at);statements.push(...assignment.statements,...formAssignmentTimeline(db,contactId,submissionId,assignment.ownerId,assignment.reason,source,at));
+ const assignment=await formAssignment(db,form,input.formId,contactId,Boolean(existing),at),companyRule=(existing?.company_id||company.id)?deferCompanyContactOwner(db,contactId,!existing?.company_id&&Boolean(company.id)):null;
+ if(companyRule)statements.unshift(companyRule.begin);
+ statements.push(...assignment.statements,...formAssignmentTimeline(db,contactId,submissionId,assignment.ownerId,assignment.reason,source,at),...(companyRule?.finish??[]));
  const opportunity=await formOpportunity(db,form,values.opportunity,{newContact:!existing,contactId,companyId:existing?.company_id??company.id,ownerId:assignment.ownerId,email,name:submitted.name,at}),opportunityId=opportunity.id;statements.push(...opportunity.statements);
  statements.push(...suppressionContextFence(db,await suppressionHashes(db,email)),...linkTargetFence(db,{...event,record:undefined} as any,[{type:'contact',id:contactId,basis:'Published form exact email'}],false));
  const contactTarget:SignalTarget={type:'contact',id:contactId,basis:'Published form exact email'},targets=existing?await targetsFor(db,contactTarget):[contactTarget,...(company.id?[{type:'company' as const,id:company.id,basis:'Exact submitted company domain'}]:[]),...(opportunityId?[{type:'opportunity' as const,id:opportunityId,basis:'Created from this enquiry'}]:[])];

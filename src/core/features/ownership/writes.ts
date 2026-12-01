@@ -6,6 +6,10 @@ export async function eligibleOpportunityOwners(db:D1Database){
  const eligible=(await db.prepare("SELECT id FROM operators WHERE status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id) ORDER BY id").all<{id:string}>()).results;
  return eligible.map(operator=>operator.id);
 }
+// Sync owns the value while a contact has this primary company. Test inside the
+// same transaction as the manual assignment or undo, since the setting can change.
+const syncedContact=`EXISTS(SELECT 1 FROM contacts c JOIN company_contact_owner_rules r ON r.company_id=c.company_id
+ WHERE c.id=ownership_batch_items.record_id AND r.mode='sync')`;
 function itemGate(batch:OwnershipBatch,item:OwnershipItem,state:string){
  return {sql:'EXISTS(SELECT 1 FROM ownership_batches b JOIN ownership_batch_items i ON i.batch_id=b.id WHERE b.id=? AND b.state=? AND i.record_id=? AND i.failure IS NULL AND i.previous_owner_id IS NOT b.owner_id)',values:[batch.id,state,item.record_id]};
 }
@@ -31,6 +35,7 @@ export function applyOwnershipStatements(db:D1Database,batch:OwnershipBatch,item
    WHEN NOT EXISTS(SELECT 1 FROM ${tables[batch.record_type]} WHERE id=record_id) THEN 'No permission or record unavailable'
    WHEN ? IS NOT NULL AND NOT EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active') THEN 'Owner is inactive or unavailable'
    WHEN COALESCE((SELECT revision FROM record_ownership WHERE record_type=? AND record_id=ownership_batch_items.record_id),0)<>reviewed_revision OR COALESCE((SELECT revision FROM graph_records WHERE workspace_id='workspace' AND kind=? AND id=ownership_batch_items.record_id AND retired_into_id IS NULL),0)<>reviewed_record_revision OR (SELECT updated_at FROM ${tables[batch.record_type]} WHERE id=record_id) IS NOT reviewed_updated_at THEN 'Record changed since review'
+   ${batch.record_type==='contact'?"WHEN previous_owner_id IS NOT (SELECT owner_id FROM ownership_batches WHERE id=batch_id) AND "+syncedContact+" THEN 'Owner follows the primary company'":''}
    ELSE NULL END WHERE batch_id=? AND record_id=? AND EXISTS(SELECT 1 FROM ownership_batches WHERE id=? AND state='reviewed')`).bind(batch.owner_id,batch.owner_id,batch.record_type,batch.record_type,batch.id,item.record_id,batch.id));
   statements.push(db.prepare(`INSERT INTO record_ownership(record_type,record_id,owner_id,revision,updated_at) SELECT ?,?,?,1,? WHERE ${gate.sql} ON CONFLICT(record_type,record_id) DO UPDATE SET owner_id=excluded.owner_id,revision=record_ownership.revision+1,updated_at=excluded.updated_at`).bind(batch.record_type,item.record_id,batch.owner_id,now,...gate.values));
   statements.push(...history(db,batch,item,actor,false,now));
@@ -48,6 +53,7 @@ export function undoOwnershipStatements(db:D1Database,batch:OwnershipBatch,items
    WHEN NOT EXISTS(SELECT 1 FROM ${tables[batch.record_type]} WHERE id=record_id) THEN 'No permission or record unavailable'
    WHEN previous_owner_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM operators WHERE id=previous_owner_id AND status='active') THEN 'Previous owner is inactive or unavailable'
    WHEN NOT EXISTS(SELECT 1 FROM record_ownership x WHERE x.record_type=? AND x.record_id=ownership_batch_items.record_id AND x.revision=applied_revision AND x.owner_id IS ?) OR COALESCE((SELECT revision FROM graph_records WHERE workspace_id='workspace' AND kind=? AND id=ownership_batch_items.record_id AND retired_into_id IS NULL),0)<>reviewed_record_revision OR (SELECT updated_at FROM ${tables[batch.record_type]} WHERE id=record_id) IS NOT reviewed_updated_at THEN 'Record changed since assignment'
+   ${batch.record_type==='contact'?"WHEN "+syncedContact+" THEN 'Owner follows the primary company'":''}
    ELSE NULL END WHERE batch_id=? AND record_id=? AND applied=1 AND undone=0 AND EXISTS(SELECT 1 FROM ownership_batches WHERE id=? AND state='applied')`).bind(batch.record_type,batch.owner_id,batch.record_type,batch.id,item.record_id,batch.id));
   statements.push(db.prepare(`UPDATE record_ownership SET owner_id=?,revision=revision+1,updated_at=? WHERE record_type=? AND record_id=? AND ${gate.sql}`).bind(item.previous_owner_id,now,batch.record_type,item.record_id,...gate.values));
   statements.push(...history(db,batch,item,actor,true,now));
