@@ -15,6 +15,7 @@ import {createId} from '../../src/core/shared/ids';
 import {signRelayBody} from '../../src/base/sendgrid-event-relay/crypto';
 import {json,finish,genericCsvFlow,resumeImportFlow,sourceConflictFlow,malformedSuppressionFlow} from '../support/crm-import-flow';
 import {parseCsv} from '../../src/core/shared/csv';
+import {issueNativeCredential} from '../support/api-credentials-proof';
 test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spreadsheets dry-run, reconcile, re-import and undo through current operator routes',async t=>{
  const callFixture=await launchFixture();try{await hubspotRegressionFlow(callFixture,'textless-call');}finally{await callFixture.dispose();}
  const f=await launchFixture();try{for(const vendor of ['hubspot','pipedrive'] as const){
@@ -112,7 +113,16 @@ test('RECORD-008 a contact arriving after review fences every creation and send 
   const person=await f.db.prepare("SELECT * FROM contacts WHERE email='maya-import@example.test'").first<any>(),colleague=await f.db.prepare("SELECT * FROM contacts WHERE email='ari-import@example.test'").first<any>();
   assert.equal(person.name,'Maya Chen');assert.equal(person.phone,'0412345678');assert.equal(person.contactability,'contactable');assert.ok(person.company_id);assert.equal(person.company_id,colleague.company_id);assert.equal((await f.records.detail('company',person.company_id)).record.name,'Brightwork');
   assert.equal((await f.records.detail('contact',existing.contactId)).record.name,'Leo Visitor');assert.equal((await f.records.detail('contact',stopped.contactId)).record.contactability,'do_not_contact');assert.equal(await f.db.prepare("SELECT id FROM companies WHERE name='Unused company'").first(),null);
+  const credential=await issueNativeCredential(f.db,f.actor,person.id,f.actor,'Imported contact reader','contact');
+  const app=createApp({database:f.db,clock:{now:()=>new Date('2026-10-27T00:00:00.000Z')},assets:{fetch:async()=>new Response(null,{status:404})}});
+  const readContact=()=>app.request('https://orbit.test/api/rest/v1/contacts/'+person.id,{headers:{Authorization:'Bearer '+credential.secret}});
+  const visible=await readContact();assert.equal(visible.status,200);assert.deepEqual(await visible.json(),{contact:{id:person.id,name:'Maya Chen'}});
   const again=await json(await f.request('imports/dry-run','POST',ordinary));await finish(f,again);assert.equal(await f.db.prepare("SELECT count(*) n FROM companies WHERE name='Brightwork'").first('n'),1);
   await finish(f,again,'undo');await finish(f,standard,'undo');assert.equal(await f.db.prepare('SELECT id FROM contacts WHERE id=?').bind(person.id).first(),null);assert.equal(await f.db.prepare('SELECT id FROM companies WHERE id=?').bind(person.company_id).first(),null);assert.equal((await f.records.detail('contact',stopped.contactId)).record.contactability,'do_not_contact');
+  assert.equal((await readContact()).status,401,'Undo withdraws the removed contact’s API authority');
+  const replacement={...ordinary,files:ordinary.files.map(file=>({...file,csv:file.csv.replace('Maya,Chen,maya-import@example.test','Iris,Chen,iris-import@example.test')}))};
+  const replacementReview=await json(await f.request('imports/dry-run','POST',replacement));await finish(f,replacementReview);
+  assert.equal((await f.records.detail('contact',person.id)).record.name,'Iris Chen','Re-import reuses the same contact ID for changed source data');
+  assert.equal((await readContact()).status,401,'Re-import cannot revive the prior contact credential');
  }finally{await f.dispose();}
 });

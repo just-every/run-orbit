@@ -2,7 +2,7 @@
 
 Create a credential while signed in as the installation owner. Finish first-run setup and add a deal for the worked example, or add contacts and use the contact steps below. From Settings › Integrations, choose **Create and use a read credential** to open this guide on your installation. You can use the authenticated API from your browser.
 
-These steps work on your local `rer dev` instance and on your hosted Orbit. Keep this guide open on that installation while signed in, then open your browser’s developer tools and its **Console** tab (Chrome: View › Developer › JavaScript Console; Firefox: Tools › Browser Tools › Web Console). Run the following JavaScript there, in order. You do not need Node or a terminal. Keep the console private: the newly issued secret grants access to the selected deals.
+These steps work on your local `rer dev` instance and on your hosted Orbit. Keep this guide open on that installation while signed in, then open your browser’s developer tools and its **Console** tab (Chrome: View › Developer › JavaScript Console; Firefox: Tools › Browser Tools › Web Console). Run the first block to find the principal, then follow the credential steps for deals or contacts. You do not need Node or a terminal. Keep the console private because the secret grants access to the selected records.
 
 ## Find the principal and deal IDs
 
@@ -100,8 +100,35 @@ Missing or invalid body keys return HTTP 400 and name those keys in `error` and 
 
 ## Read contacts
 
-Get contact IDs from `GET /api/v1/records/contact` while signed in, or take each ID from the end of its contact page URL. In the credential creation example, set `operations` to `['contact.read']` and `recordIds` to 1–100 explicit contact IDs. Set `fields` to the fields you want to share, such as `['name', 'email']`. The available fields are `name`, `email`, `phone`, `job_title`, `timezone`, `contactability`, `company_id` and `owner_id`. The latter two contain Orbit IDs or null.
+After running the first block, list contacts and issue a credential with the IDs you want to share. You can also find each ID at the end of its contact page URL.
+
+```js
+const contacts = await orbitJson('/api/v1/records/contact');
+console.table(contacts.records.map(({ id, name }) => ({ id, name })));
+const contactIssued = await orbitJson('/api/v1/settings/api-credentials', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    name: 'Contact reporting',
+    principalId: prompt('Paste the active full operator ID from the table'),
+    operations: ['contact.read'],
+    recordIds: prompt('Paste the selected contact IDs, separated by commas').split(',').map(id => id.trim()),
+    fields: ['name', 'email'],
+    expiresAt: new Date(Date.now() + 30 * 86400000).toISOString()
+  })
+});
+console.log(contactIssued.credential);
+```
+
+Choose 1–100 contact IDs and at least one of `name`, `email`, `phone`, `job_title`, `timezone`, `contactability`, `company_id` and `owner_id`. The latter two contain Orbit IDs or null. Save `contactIssued.secret` in your integration’s private credential store using the same method as the deal example.
+
+```js
+await orbitJson('/api/rest/v1/contacts?limit=1&fields=name', {
+  credentials: 'omit',
+  headers: { Authorization: 'Bearer ' + contactIssued.secret }
+});
+```
 
 Use the same bearer header to read `GET /api/rest/v1/contacts` or `GET /api/rest/v1/contacts/:id`. The list returns `{ contacts, nextCursor }` in ID order, and detail returns `{ contact }`. Each contact includes its `id` and the credential's fields. Add a comma-separated `fields` query, such as `?fields=name,email`, to request a subset. Page the list with `limit` (default 50, maximum 100) and pass the returned `nextCursor` as `cursor` on the next request. A null cursor means the list is complete.
 
-A contact credential grants read access to its selected contacts. Requests for other records, ungranted fields or deal operations return HTTP 403. Native contact erasure removes the contact from existing credential scopes. A credential that covered only the erased contact stops authenticating. To rotate a remaining credential after erasure, get its current revision from `GET /api/v1/settings/api-credentials`.
+A contact credential grants read access to its selected contacts. Requests for other records, ungranted fields or deal operations return HTTP 403. Erasure, merge and import undo remove deleted contact IDs from existing credential scopes. If the last selected contact is removed, the credential stops authenticating. For revocation, use the same endpoint as the deal example with `contactIssued.credential.id`. Before rotating or revoking a remaining credential after a contact was removed, get its current revision from `GET /api/v1/settings/api-credentials`.

@@ -16,7 +16,6 @@ test('API-002 native credential lifecycle and delegation D1 reject ambient cooki
  try{
   const f=await authorityFixture(db);
   await proveApiCredentials(db,'owner',f.cookie,'stage');
-  await proveScopedContactReads(db,f.cookie);
   const g=await f.grant(),read=await f.grant('crm.evidence.read');
   const readState=async()=>Object.fromEntries(await Promise.all(['opportunities','contacts','opportunity_contacts','handoff_tasks','handoff_contacts','timeline_entries','drafts','outbound_messages','delegation_receipts'].map(async table=>[table,(await db.prepare(`SELECT * FROM ${table}`).all()).results.map(row=>JSON.stringify(row)).sort()])));
   const beforeReads=await readState();
@@ -64,6 +63,7 @@ test('API-002 native credential lifecycle and delegation D1 reject ambient cooki
    for(const path of ['/identity','/check?target='+target,'/evidence?target='+target,'/audience?target='+target,'/effects/committed'])assert.equal((await h.request(path)).status,401,mode+' '+path);
    assert.equal((await h.request('/effects',await effect(db,mode))).status,401);
   }
+  await proveScopedContactReads(db,f.cookie);
  }finally{await fixture.dispose();}
 });
 test('delegation D1 transaction rolls back task, timeline, provenance and receipt together; concurrent exact replay has one effect',async()=>{

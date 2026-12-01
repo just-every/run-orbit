@@ -7,7 +7,11 @@ export class ApiError extends Error {
  constructor(readonly status:400|401|403|404|409|413|429|503,message:string){super(message);}
 }
 export type ApiCredential={id:string;installation_id:string;principal_id:string;operations_json:string;records_json:string;fields_json:string;verifier:string;expires_at:string;revoked_at:string|null;revision:number};
-const current=`a.revoked_at IS NULL AND a.expires_at>max(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND EXISTS(SELECT 1 FROM delegation_installation i WHERE i.id=a.installation_id) AND EXISTS(SELECT 1 FROM operators o WHERE o.id=a.principal_id AND ${nativeFullPredicate}) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))`;
+export const apiPrincipalPredicate=`${nativeFullPredicate} AND EXISTS(
+ SELECT 1 FROM access_legacy_mapping w JOIN access_memberships m ON m.workspace_id=w.workspace_id
+ WHERE w.singleton=1 AND m.operator_id=o.id AND m.status='active'
+)`;
+const current=`a.revoked_at IS NULL AND a.expires_at>max(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND EXISTS(SELECT 1 FROM delegation_installation i WHERE i.id=a.installation_id) AND EXISTS(SELECT 1 FROM operators o WHERE o.id=a.principal_id AND ${apiPrincipalPredicate}) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))`;
 const bound=['installation_id','principal_id','operations_json','records_json','fields_json','verifier','expires_at','revision'] as const;
 
 /** Production batches also check database time; injected clocks govern controlled journeys. */

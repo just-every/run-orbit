@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createApp} from './app';
 import {closeServer,serverOrigin} from './http-listener-fixture';
+import {reviewTokens} from './reviewed-merge';
 
 /** Exercise the native administration and standalone bearer routes over loopback HTTP. */
 export async function proveScopedContactReads(db:D1Database,cookie:string){
@@ -80,6 +81,17 @@ export async function proveScopedContactReads(db:D1Database,cookie:string){
   assert.equal((await api('/contacts/'+earlier.id,issued.secret,'PATCH')).status,404);
   assert.equal((await fetch(new URL('/api/rest/v1/contacts',origin),{headers:{Cookie:cookie}})).status,401);
 
+  const membership=db.prepare("UPDATE access_memberships SET status=? WHERE workspace_id='workspace' AND operator_id=?");
+  await membership.bind('removed',principal.id).run();
+  try{
+   assert.equal((await api('/contacts')).status,401);
+   assert.equal((await api('/contacts/'+earlier.id)).status,401);
+   assert.equal((await issue()).status,409);
+   assert.equal((await native(path+'/'+issued.credential.id+'/rotate','POST',{revision:issued.credential.revision})).status,409);
+  }finally{
+   await membership.bind('active',principal.id).run();
+  }
+
   await payload(await native('/records/contact/'+earlier.id,'DELETE',{confirmed:true}));
   assert.deepEqual(await payload(await api('/contacts?limit=1')),{contacts:[later],nextCursor:null});
   assert.deepEqual(await payload(await api('/contacts?cursor='+earlier.id)),{contacts:[later],nextCursor:null});
@@ -93,6 +105,16 @@ export async function proveScopedContactReads(db:D1Database,cookie:string){
   const rotated=await payload<{secret:string}>(await native(path+'/'+current.id+'/rotate','POST',{revision:current.revision}));
   assert.equal((await api('/contacts')).status,401);
   assert.deepEqual(await payload(await api('/contacts',rotated.secret)),{contacts:[later],nextCursor:null});
+
+  const mergeOnly=await payload<{secret:string}>(await issue({recordIds:[outside.id]}),201);
+  const mergeMixed=await payload<{secret:string}>(await issue({recordIds:[outside.id,later.id]}),201);
+  await payload(await native('/records/contact/merge','POST',{
+   survivorId:later.id,retiredId:outside.id,choices:{name:'survivor',email:'survivor'},
+   reviewed:await reviewTokens(db,'contact',later.id,outside.id),confirmed:true,
+  }));
+  assert.equal((await api('/contacts/'+later.id,mergeOnly.secret)).status,401,'Merge does not transfer the retired contact’s grant');
+  assert.equal((await api('/contacts/'+outside.id,mergeMixed.secret)).status,403,'Merge removes the retired ID from a surviving scope');
+  assert.deepEqual(await payload(await api('/contacts',mergeMixed.secret)),{contacts:[later],nextCursor:null});
  }finally{
   await closeServer(server);
  }

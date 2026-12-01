@@ -6,6 +6,7 @@ import {invalidateSuppressedWork} from './suppression-effects';
 import { audit, RecordError, requireRecord, tables, timeline } from './shared';
 import {mergeReviewToken,mergeReviewFence,type MergeReview} from './merge-review';
 import {prepareRelationshipMerge} from '../relationships/merge';
+import {contactCredentialWithdrawal} from '../api/privacy';
 export class ImportMergeRepository {
  constructor(readonly db:D1Database){}
  async candidates(kind:'contact'|'company'):Promise<Record<string,any>[][]>{
@@ -35,6 +36,7 @@ export class ImportMergeRepository {
   if(kind==='company')statements.push(this.db.prepare("UPDATE record_mail_context SET origin_id=? WHERE origin_type='company' AND origin_id=?").bind(survivorId,retiredId));
   if(kind==='company')for(const table of ['contacts','opportunities'])statements.push(this.db.prepare(`UPDATE ${table} SET company_id=? WHERE company_id=?`).bind(survivorId,retiredId));
   else {
+   statements.push(...contactCredentialWithdrawal(retiredId).map(({sql,params})=>this.db.prepare(sql).bind(...params)));
    statements.push(...await marketingContactMerge(this.db,survivorId,retiredId,actor));
    statements.push(...obligationContactMergeStatements(this.db,retiredId,survivorId),...recordMailContactMerge(this.db,retiredId,survivorId,values.updated_at));
    statements.push(this.db.prepare('DELETE FROM ai_previews WHERE recipient_contact_id IN(?,?)').bind(survivorId,retiredId),this.db.prepare('UPDATE opportunity_contacts SET is_primary=0 WHERE contact_id=?').bind(retiredId),this.db.prepare('INSERT OR IGNORE INTO opportunity_contacts SELECT opportunity_id,?,is_primary,created_at FROM opportunity_contacts WHERE contact_id=?').bind(survivorId,retiredId),this.db.prepare('UPDATE drafts SET recipient_contact_id=?,is_stale=1,stale_reason=\'Contact merged\' WHERE recipient_contact_id=?').bind(survivorId,retiredId),this.db.prepare('UPDATE outbound_messages SET contact_id=? WHERE contact_id=?').bind(survivorId,retiredId));
