@@ -1,5 +1,5 @@
 import type {RecordsRepository} from './repository';
-import {dealAssignmentEventKey} from '../notifications/deal-assignment';
+import {dealAssignmentEventPrefix} from '../notifications/deal-assignment';
 import {RecordError, requireRecord, type RecordKind} from './shared';
 
 /** The values a record page saves one at a time (custom:<key> names a custom field). The stage moves through its own
@@ -37,7 +37,7 @@ export async function partialSave(repo: RecordsRepository, kind: RecordKind, id:
  }
  const row = await requireRecord(repo.db, kind, id), custom = JSON.parse(row.custom_fields_json ?? '{}') as Record<string, unknown>;
  // A request can arrive again after the owner has changed back to its original value.
- if(kind==='opportunity'&&assignmentId&&typeof changes.owner_id==='string'&&await repo.db.prepare("SELECT 1 FROM notifications WHERE operator_id=? AND event_key=?").bind(changes.owner_id,dealAssignmentEventKey(id,actor,assignmentId)).first()){
+ if(kind==='opportunity'&&assignmentId&&typeof changes.owner_id==='string'&&await repo.db.prepare("SELECT 1 FROM notifications WHERE operator_id=? AND event_key GLOB ?").bind(changes.owner_id,dealAssignmentEventPrefix(id,actor,assignmentId)+'*').first()){
   fields.splice(fields.indexOf('owner_id'),1);
   if(!fields.length)return {conflict:false,id,changed:false,record:row};
  }

@@ -45,7 +45,7 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
  const assignment=await source.db.prepare("SELECT * FROM notifications WHERE opportunity_id=? AND kind='record.assigned'").bind(assigned.id).first<{id:string;message:string}>();
  assert.ok(assignment);
  const recipient=await createDependencies(source.db).auth.createSession(teammate);
- await request(source,`notifications/${assignment.id}/read`,'POST',undefined,{Cookie:`__Host-orbit_session=${recipient.token}`});
+ await request(source,`notifications/${assignment.id}/read`,'POST',{},{Cookie:`__Host-orbit_session=${recipient.token}`});
  const assignmentRow=(db:D1Database)=>db.prepare('SELECT * FROM notifications WHERE id=?').bind(assignment.id).first();
  const storedAssignment=await assignmentRow(source.db);
  assert.ok(storedAssignment?.read_at);

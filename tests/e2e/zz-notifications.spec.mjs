@@ -11,8 +11,9 @@ test('NOTIFY-002 direct actions stay silent while another person updates the bad
   const before=await(await page.request.get('/api/v1/notifications')).json(),inventory=await(await page.request.get('/api/v1/workbench')).json(),name=`Notification journey ${Date.now()}`;
   const created=await page.request.post('/api/v1/workbench/opportunities',{headers,data:{title:`Own ${name}`,companyName:name,contactName:'Notification contact',email:`notification-${Date.now()}@example.test`,stageId:inventory.stages[0].id,valueCents:0}});expect(created.status()).toBe(201);
   expect((await(await page.request.get('/api/v1/notifications')).json()).unread).toBe(before.unread);
-  const other=await colleague.request.post(origin+'/api/v1/records/opportunity',{headers,data:{title:name,stage_id:inventory.stages[0].id,owner_id:person.operatorId,value_cents:0}});expect(other.status()).toBe(201);
-  const {id}=await other.json();
+  const target=await page.request.post('/api/v1/records/opportunity',{headers,data:{title:name,stage_id:inventory.stages[0].id,owner_id:person.operatorId,value_cents:0}});expect(target.status()).toBe(201);
+  const {id}=await target.json();
+  expect((await(await page.request.get('/api/v1/notifications')).json()).unread).toBe(before.unread);
   const event={type:'meeting.booked',subject:'Another person recorded an enquiry',occurredAt:new Date().toISOString(),eventId:`synthetic-orbit-${Date.now()}`};
   expect((await colleague.request.post(origin+`/api/v1/workbench/opportunities/${id}/events`,{headers,data:event})).status()).toBe(201);
   await expect(page.getByRole('link',{name:`Notifications, ${before.unread+1} unread`})).toBeVisible({timeout:5000});
@@ -65,6 +66,8 @@ test('NOTIFY-002 direct actions stay silent while another person updates the bad
   expect((await repeated.json()).changed).toBe(false);
   await owner.selectOption(assigner.operatorId);
   await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBe(assigner.operatorId);
+  const unkeyedReplay={changes:replay.changes,base:replay.base};
+  expect((await colleague.request.patch(api,{headers,data:unkeyedReplay})).status()).toBe(409);
   await owner.selectOption('');
   await expect.poll(async()=>(await(await colleague.request.get(api)).json()).record.owner_id).toBeNull();
   const delayedReplay=await colleague.request.patch(api,{headers,data:replay});

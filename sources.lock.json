@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "4d0348dcb0e09877f18d715706d92c0c6c7fcdeb422f958ca4ee11b7e055256f",
+      "sha256": "81ed1d9fc1bb2ae07528406ba2bd30e83f05aa10e0029a9354977f5168d1bee9",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d778e212655d8d646f44508501b168a283371c5fb1ee7ba3d83c96ad0b8dd435",
+      "sha256": "dedf83450abd2b961b1e3e16a4b40ea60b9ffd7f4e34f956215631360ae818ff",
       "executable": false
     },
     "DEMO.md": {
@@ -6603,7 +6603,7 @@
       "executable": false
     },
     "src/core/features/notifications/deal-assignment.ts": {
-      "sha256": "d5676d6774b3342674cf641ed86da694a459eb78560a61fbd8a81acd8b7a87c8",
+      "sha256": "f33aaada226e0c674283b005849e04ab4a75fffbfa7907f3d5d69d80a8e48d19",
       "executable": false
     },
     "src/core/features/notifications/direct-action.ts": {
@@ -7751,7 +7751,7 @@
       "executable": false
     },
     "src/core/features/ownership/privacy.ts": {
-      "sha256": "37ded4afc0feadf545824f0138004df00e08539f80c4449aad19a74536af9223",
+      "sha256": "789fe07df7e879d70f5b2436e37f7be2c9373c9a98c4d1ca3d2dfb1dda84cef1",
       "executable": false
     },
     "src/core/features/ownership/read.ts": {
@@ -8263,7 +8263,7 @@
       "executable": false
     },
     "src/core/features/records/partial-save.ts": {
-      "sha256": "08bc044638dceab9b9a8575ebf5b53a998d38f677e9dccee331d11f97844bf21",
+      "sha256": "a75674a662e303f8f399968b3026d88d923f5d84946dbbf994b5801b1e7baccb",
       "executable": false
     },
     "src/core/features/records/repository.ts": {
@@ -10599,11 +10599,11 @@
       "executable": false
     },
     "tests/core/onboarding-archive.test.ts": {
-      "sha256": "594312736632c893c96268518afacffe9e1d00941d7010d1f4f7c68d02c85869",
+      "sha256": "aadabe122c882d269e95005547c2136bf0507ee663d04fd99996a074edfbb925",
       "executable": false
     },
     "tests/core/operator-erasure.test.ts": {
-      "sha256": "cfc4d605010351d865597ae6f67732321167602375e6a62c8ab761bebc6e277b",
+      "sha256": "74b550497e201f59ffa6259472d3369a20b8be5e80252f054d2d08c74b82f13b",
       "executable": false
     },
     "tests/core/outbound-boundaries.test.ts": {
@@ -10639,7 +10639,7 @@
       "executable": false
     },
     "tests/core/records-search.test.ts": {
-      "sha256": "3c8ac272a7d1379db4925e9d24cb85e9451ed41a98a66e223c553a87c09c681a",
+      "sha256": "c2f713bd2146c54ada1e3e8cc243ac02155e5f74f1cc1ace6d279b679fa9afff",
       "executable": false
     },
     "tests/core/request-scheduling.test.ts": {
@@ -10847,7 +10847,7 @@
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {
-      "sha256": "d49fe9178d85349766c33d36bfaf0556c8139c15df7b024d66cdc1473f649133",
+      "sha256": "9fe6ff967739a55a9abd31b791ca99543b189bbc8f86a28498c8b1fb63d4fda3",
       "executable": false
     },
     "tests/evidence/contract/AGENT-002/deal-risks-open-1440.png": {

@@ -79,8 +79,8 @@ test('RECORD-016 reviewed owners and guarded bulk undo; RECORD-021 deal assignme
  assert.deepEqual(await notices(session.token),[]);
  assert.deepEqual(await notices(receiverSession.token),[]);
  const collaborator=createId();
- await deps.auth.ensureOperator({id:collaborator,email:'collaborator@search.test',displayName:'Search collaborator'});
  await db.prepare('INSERT INTO access_collaborators(operator_id,invited_at) VALUES(?,?)').bind(collaborator,now).run();
+ await deps.auth.ensureOperator({id:collaborator,email:'collaborator@search.test',displayName:'Search collaborator'});
  assert.equal((await saveOwner(collaborator,assignee)).status,400);
  const collaboratorSession=await deps.auth.createSession(collaborator);
  assert.deepEqual(await notices(collaboratorSession.token),[]);

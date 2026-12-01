@@ -1,4 +1,5 @@
 import {eraseImportOwnerNotices} from '../imports/owner-notices';
+import {redactDealAssignmentNotices} from '../notifications/deal-assignment';
 import type {OwnershipKind} from './types';
 /** Explicit statements also erase materialized archive/import copies; live triggers
  * cover direct native deletions through other doors. Batch audit has no record IDs. */
@@ -13,6 +14,7 @@ export function ownershipErasureStatements(db:D1Database,kind:OwnershipKind,id:s
 
 /** Names in reviewed before-images and receipts are attributed by identity. */
 export function ownershipOperatorErasure(db:D1Database,id:string){return [
+ redactDealAssignmentNotices(db,id),
  db.prepare("DELETE FROM notifications WHERE event_key IN(SELECT 'ownership:'||b.id FROM ownership_batches b WHERE b.actor_id=? OR b.owner_id=? OR EXISTS(SELECT 1 FROM ownership_batch_items i WHERE i.batch_id=b.id AND i.previous_owner_id=?))").bind(id,id,id),
  db.prepare("UPDATE ownership_batch_items SET previous_owner_name='Erased operator' WHERE previous_owner_id=?").bind(id),
  db.prepare("UPDATE ownership_batch_items SET new_owner_name='Erased operator' WHERE batch_id IN(SELECT id FROM ownership_batches WHERE owner_id=?)").bind(id),
