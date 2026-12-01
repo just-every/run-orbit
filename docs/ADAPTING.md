@@ -52,7 +52,8 @@ when trying changes against fictional data.
 
 Check **Settings › Workspace › Deal timing** before changing code. It includes
 the stale-deal threshold and days before an unanswered customer reply is flagged
-in Today. The reply threshold counts Monday to Friday in the workspace time zone.
+in Brief. The same interval sets follow-up deadlines when Orbit sends customer
+mail. It counts Monday to Friday in the workspace time zone.
 **Settings › Forms** controls routing for published enquiries. If your
 decision needs source code, see [record policies](../RECORD-POLICIES.md) for the
 policy functions and the entry points that actually consult them.

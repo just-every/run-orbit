@@ -94,6 +94,7 @@ function Sentence({form,field,label,parse,before,after}:{form:AutosaveForm;field
 function TimingCard({form}:{form:AutosaveForm}){
  return <section className="operator-surface settings-card" aria-labelledby="workspace-timing"><h2 id="workspace-timing">Deal timing</h2>
   <Sentence form={form} field="staleIntervalDays" label="Days before a deal goes stale" parse={whole(1,365,'days')} before="A deal goes stale after" after="days without activity."/>
-  <Sentence form={form} field="awaitingResponseWorkingDays" label="Working days to respond to a customer's reply" parse={whole(1,30,'working days')} before="Flag customer replies left unanswered for" after="working days."/>
+  <Sentence form={form} field="awaitingResponseWorkingDays" label="Working days before reply follow-up" parse={whole(1,30,'working days')} before="Follow up on replies after" after="working days."/>
+  <p>Applies to customer replies that need an answer in Brief and to follow-up deadlines after Orbit sends customer mail.</p>
  </section>;
 }

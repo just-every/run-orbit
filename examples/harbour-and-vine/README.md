@@ -4,7 +4,9 @@ Harbour & Vine is a fictional Melbourne wine bar and bottle shop with 18 staff.
 Carlton hosts private tastings and Richmond handles most bottle pickups and
 corporate orders. Both locations accept group bookings. The duty manager needs
 to find each account's preferred location and catch unanswered enquiries before
-customers make other plans.
+customers make other plans. Sam Taylor owns the business. Each site has one
+duty manager and six floor staff, and three cellar and logistics staff work
+across both sites.
 
 ## Try the example
 
@@ -37,10 +39,11 @@ customers make other plans.
    In **Companies › View options**, show **Preferred site** and save a
    workspace view called **Accounts by site**. Search **Richmond** and check
    that Yarra Studio appears with its selected site.
-5. In **Settings › Workspace › Deal timing**, set **Working days to respond to a
-   customer's reply** to **2** and leave the field to save it. This flags an
-   inbound customer reply in Today after two weekdays without recorded
-   follow-up. The local owner can check that the value persists after reload.
+5. In **Settings › Workspace › Deal timing**, set **Working days before reply
+   follow-up** to **2** and leave the field to save it. Reload and check the
+   value. A Friday reply with no recorded follow-up comes due in Brief at the
+   same local time on Tuesday. The same interval sets the follow-up deadline
+   after Orbit sends customer mail.
 6. Stop dev and run `rer export --output exports/harbour-and-vine.rer`.
    The archive contains the `preferred_site` field definition and Yarra
    Studio's Richmond value. Keep the generated archive private.

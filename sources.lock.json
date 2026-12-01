@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "aab82e7224091044821409783293a6a3fe12e7f49221f3d69219bb7c16719272",
+      "sha256": "40e86a7a6e1b823054edeb03bd0a3808348b2aacfa430ee16a29824617789f01",
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
@@ -1907,7 +1907,7 @@
       "executable": false
     },
     "examples/harbour-and-vine/README.md": {
-      "sha256": "485f91b774b9620c5b5999a78e229a47d3a0cc25187a4bb465e3238f2b522d1c",
+      "sha256": "bdd1962abeb5fa7f725dcd29c2715422c8f2df7e342ee67fe3afb5773c5f28e6",
       "executable": false
     },
     "fold-generation.json": {
@@ -7391,7 +7391,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/settings/workspace.tsx": {
-      "sha256": "f43a7d7f4f7a689da13de75261432feddb78fd602fb3efa0daba8bfbf39dc31a",
+      "sha256": "471c2279871c9dc155bc907710db912993f968bfaeb7abad843bb1e4cbc03809",
       "executable": false
     },
     "src/core/features/operator/ui/setup-help.css": {
@@ -9071,7 +9071,7 @@
       "executable": false
     },
     "src/dev/sign-in.ts": {
-      "sha256": "65b3bdbb968675d61deb12b2675c71669d70a4516cf49bb9abbb567f39970acb",
+      "sha256": "6fbd3e65514ca1774225a02014711456cf0bd41dd2a6dad5766b66f0e4063ace",
       "executable": false
     },
     "src/editor/leaf.tsx": {
@@ -10667,7 +10667,7 @@
       "executable": false
     },
     "tests/core/signals-outreach.test.ts": {
-      "sha256": "93a3af7f1af83323709494c2210bb5af32694665b4d0362a7ec5e72a19986567",
+      "sha256": "0bb678e402e313b76f3d15b4c8d2eb3eb4712b377b3418be9f910df5bfb32b29",
       "executable": false
     },
     "tests/core/source-onboarding.test.ts": {
