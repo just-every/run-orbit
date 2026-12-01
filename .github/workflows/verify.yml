@@ -1,8 +1,8 @@
 name: Verify
 on:
+  # Branch pushes verify each new commit, including commits on open pull requests.
   push:
-  pull_request:
-  # Installer and README clone journeys run nightly and on release tags, not on every push.
+  # The nightly run repeats the README clone journey on main.
   schedule:
     - cron: '54 5 * * 1,4'
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.number || github.ref }}
+  group: verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
