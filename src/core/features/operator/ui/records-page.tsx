@@ -19,7 +19,9 @@ const newWords:Record<RecordKind,string>={opportunity:'New opportunity',contact:
 export function RecordsPage({kind}:{kind:RecordKind}){
  const {full}=useAppAccess();
  const search=useSearch({strict:false}) as RecordsSearch,navigate=useNavigate(),router=useRouter();
- const filters=listFilters(search),view=kind==='opportunity'&&search.view==='board'?'board':'list';
+ const ownerViews=full&&kind!=='opportunity';
+ const filters=listFilters(search,ownerViews),view=kind==='opportunity'&&search.view==='board'?'board':'list';
+ const groupBy=ownerViews?search.groupBy:undefined;
  const [query,setQuery]=useState(search.q??''),written=useRef(search.q??'');
  const [records,setRecords]=useState<CustomerRecord[]>([]),[settings,setSettings]=useState<any>(),[customers,setCustomers]=useState<boolean>(),[error,setError]=useState(''),[loadedFor,setLoadedFor]=useState(''),[selected,setSelected]=useState<string[]>([]);
  const [refreshed,setRefreshed]=useState(0);
@@ -46,14 +48,14 @@ export function RecordsPage({kind}:{kind:RecordKind}){
  return <OperatorShell title="Records" action={full?<Link className="operator-button" to={`${listPath[kind]}/new`}>{newWords[kind]}</Link>:undefined}><div className="records-workspace">
   <nav className="records-tabs" aria-label="Record types">{kinds.map(type=><Link key={type} to={listPath[type]} aria-current={type===kind?'page':undefined}>{pluralName[type]}</Link>)}</nav>
   {error?<OperatorState kind="error">{error}</OperatorState>:null}
-  <RecordsFilters query={query} onQuery={setQuery} filters={filters} onFilters={next=>go(searchFilters(next))} settings={settings} opportunities={kind==='opportunity'}/>
-  {full?<SavedRecordViews kind={kind} search={search} query={query} onSearch={go} onColumns={setColumns} onOpen={()=>setRefreshed(value=>value+1)}/>:null}
+  <RecordsFilters query={query} onQuery={setQuery} filters={filters} onFilters={next=>go(searchFilters(next,ownerViews))} settings={settings} kind={kind} ownerViews={ownerViews} groupBy={groupBy} onGroupBy={groupBy=>go({groupBy})}/>
+  {full?<SavedRecordViews kind={kind} search={search} query={query} filters={filters} groupBy={groupBy} onSearch={go} onColumns={setColumns} onOpen={()=>setRefreshed(value=>value+1)}/>:null}
   {kind==='opportunity'?<div className="records-tabs" aria-label="Records display">{(['list','board'] as const).map(type=><Link key={type} to={listPath[kind]} search={previous=>({...previous,view:type==='board'?'board':undefined})} replace aria-current={view===type?'page':undefined}>{type==='list'?'List':'Board'}</Link>)}</div>:null}
   {full&&kind!=='opportunity'&&!loading&&!error&&records.length?<label className="record-selection"><input type="checkbox" checked={selected.length===records.length} onChange={e=>setSelected(e.target.checked?records.map(record=>record.id):[])}/>Select visible records</label>:null}
   {full&&kind!=='opportunity'&&selected.length?<RecordOwner key={`bulk-${kind}-${selected.join('-')}`} kind={kind} ids={selected} operators={settings?.operators??[]} onChanged={reload}/>:null}
-  {kind==='opportunity'&&view==='board'&&settings?<PipelineBoard records={!loading&&!error?records:[]} settings={settings} pipelineId={filters.pipeline_id??''}/>:<RecordsList kind={kind} records={!loading&&!error?records:[]} settings={settings} selected={selected} onSelected={setSelected} readOnly={!full} columns={search.columns?search.columns.split(',').map(key=>columns.find(c=>c.key===key)).filter((c):c is {key:string;label:string;archived:boolean}=>Boolean(c)):undefined}/>}
+  {kind==='opportunity'&&view==='board'&&settings?<PipelineBoard records={!loading&&!error?records:[]} settings={settings} pipelineId={filters.pipeline_id??''}/>:<RecordsList kind={kind} records={!loading&&!error?records:[]} settings={settings} selected={selected} onSelected={setSelected} readOnly={!full} groupBy={groupBy} columns={search.columns?search.columns.split(',').map(key=>columns.find(c=>c.key===key)).filter((c):c is {key:string;label:string;archived:boolean}=>Boolean(c)):undefined}/>}
   {kind==='contact'&&records.some(r=>r.contactability==='do_not_contact')?<p className="records-contactability-note">Orbit never emails a contact marked Do not contact. Imported contacts get this mark unless the file said they agreed to email. Open a contact to see why it is marked and how to change it.</p>:null}
-  {loading?<OperatorState>Loading customer records…</OperatorState>:!error&&!records.length?<OperatorState>{filtered?<>No records match your search or filters. <button type="button" onClick={()=>{written.current='';setQuery('');void navigate({to:listPath[kind],search:{},replace:true});}}>Clear search and filters</button></>:emptyWords}</OperatorState>:null}
+  {loading?<OperatorState>Loading customer records…</OperatorState>:!error&&!records.length?<OperatorState>{filtered?<>No records match your search or filters. <button type="button" onClick={()=>{written.current='';setQuery('');void navigate({to:listPath[kind],search:ownerViews?{owner:'all'}:{},replace:true});}}>Clear search and filters</button></>:emptyWords}</OperatorState>:null}
  </div></OperatorShell>;
 }
 export const OpportunitiesList=()=><RecordsPage kind="opportunity"/>;

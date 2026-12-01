@@ -1,4 +1,4 @@
-import {savedViewRoutes,savedViewColumns,viewSort} from './saved-views';
+import {savedViewRoutes,savedViewColumns,viewFilters,viewSort,resolveOwnerFilter} from './saved-views';
 import {createOwnershipRoutes} from '../ownership/routes';
 import {moveOpportunity} from '../pipelines/movement';
 import { clearContactSuppression } from './suppression';
@@ -28,8 +28,18 @@ export function createRecordsRoutes(db:D1Database,options:{ownership?:boolean;ag
   if(!input.success)return c.json({error:'Review the current contact and confirm clearing do-not-contact.'},400);
   return c.json(await clearContactSuppression(db,c.req.param('id'),c.get('operator').operatorId,input.data));
  });
+ const listQuery=viewFilters.extend({q:z.string().max(500).optional(),sort_column:z.string().min(1).max(100).optional(),sort_direction:z.enum(['asc','desc']).optional()});
  for(const kind of ['contact','company','opportunity'] as RecordKind[]){
-  app.get(`/${kind}`,async c=>{const filters=z.object({q:z.string().max(500).optional(),sort_column:z.string().min(1).max(100).optional(),sort_direction:z.enum(['asc','desc']).optional(),lifecycle:z.enum(['','open','won','lost']).optional(),band:z.enum(['','low','medium','high']).optional(),queue_state:z.enum(['','now','next','none']).optional(),pipeline_id:z.union([recordId,z.literal('')]).optional(),stage_id:z.union([recordId,z.literal('')]).optional(),owner_id:z.union([recordId,z.literal(''),z.literal('unassigned')]).optional()}).strict().safeParse(c.req.query());if(!filters.success)return c.json({error:'Invalid search or opportunity filters.'},400);if(options.ownership===false&&kind!=='opportunity'&&filters.data.owner_id)return c.json({error:'Owner filters require a full operator.'},403);const sort=filters.data.sort_column?viewSort.parse({column:filters.data.sort_column,direction:filters.data.sort_direction??'asc'}):undefined;if(sort&&(options.ownership===false||!(await savedViewColumns(db,kind)).some(c=>c.key===sort.column)))return c.json({error:'Choose an available sort column with full operator access.'},400);return c.json({records:await repo.search(kind,filters.data.q??'',filters.data as Record<string,string>,{...options,sort})});});
+  app.get(`/${kind}`,async c=>{
+   const parsed=listQuery.safeParse(c.req.query());
+   if(!parsed.success)return c.json({error:'Invalid search or opportunity filters.'},400);
+   const {q,sort_column,sort_direction,...filters}=parsed.data;
+   if(kind==='opportunity'&&filters.owner_id==='my')return c.json({error:'My records require a contact or company list.'},400);
+   if(options.ownership===false&&kind!=='opportunity'&&filters.owner_id)return c.json({error:'Owner filters require a full operator.'},403);
+   const sort=sort_column?viewSort.parse({column:sort_column,direction:sort_direction??'asc'}):undefined;
+   if(sort&&(options.ownership===false||!(await savedViewColumns(db,kind)).some(c=>c.key===sort.column)))return c.json({error:'Choose an available sort column with full operator access.'},400);
+   return c.json({records:await repo.search(kind,q??'',resolveOwnerFilter(filters,c.get('operator').operatorId),{...options,sort})});
+  });
   app.post(`/${kind}`,async c=>c.json(await repo.save(kind,await c.req.json(),c.get('operator').operatorId,undefined,{ordinaryEdit:true}),201));
   if(kind!=='opportunity'){
    app.get(`/${kind}/duplicates`,async c=>c.json({groups:await imports.candidates(kind)}));

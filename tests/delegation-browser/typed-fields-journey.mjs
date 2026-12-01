@@ -35,7 +35,7 @@ export async function typedFieldsJourney(page,contact){const evidence=resolve('.
  const renamed=(await definitions()).find(f=>f.label==='Synthetic renamed field');expect(renamed).toMatchObject({archived:1});const history=fields.getByRole('listitem').filter({hasText:'Synthetic renamed field',has:page.locator('details')}).locator('details');await history.locator('summary').click();const revisions=history.getByRole('listitem');await expect(revisions).toHaveCount(3);for(const label of ['Synthetic required field','Synthetic renamed field'])await expect(revisions.filter({hasText:label})).not.toHaveCount(0);const saved=await (await page.request.get(`/api/v1/settings/custom-fields/history?kind=contact&fieldKey=${renamed.field_key}`)).json();for(const [index,revision] of saved.revisions.entries()){expect(revision.changedBy).toBeTruthy();await expect(revisions.nth(index)).toContainText(revision.changedBy);}
  for(const width of [1440,390]){await page.setViewportSize({width,height:width===390?844:900});await proof('archived-definition-history',width,fields,'[aria-labelledby="typed-fields"]');}
  // Saved lists reopen their real filters, chosen archived columns and sort in a fresh page.
- await page.setViewportSize({width:1440,height:900});await page.goto('/app/contacts');
+ await page.setViewportSize({width:1440,height:900});await page.goto('/app/contacts?owner=all');
  const savedViews=page.getByRole('region',{name:'Saved record views',exact:true});await savedViews.locator('summary').click();
  // The native column catalog arrives after the server-rendered controls hydrate.
  // Wait for its read before typing, then let the debounced search reach the URL.

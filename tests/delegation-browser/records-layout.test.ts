@@ -22,8 +22,10 @@ import { sessionCookieName } from '../support/test-auth';
 import { nativeLongRecordLayoutJourney } from './records-layout-journey.mjs';
 import { identityVars } from '../support/worker-identity.mjs';
 import {recordsSearchHydrationJourney} from './records-search-hydration-journey.mjs';
+import {recordOwnerViewsJourney} from './record-owner-views-journey';
+import {createId} from '../../src/core/shared/ids';
 
-test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and scheduled erasure preserve stops alongside full long record names, sorted saved views and collaborator revocation at 1440 and 390', async () => {
+test('RECORD-022 seller owner views and grouped searches, OUT-013 send consent and bound review, Mailchimp setup and erasure, long record names, sorted saved views and collaborator revocation', async () => {
   const fixture = await isolatedDatabase();
   const port = Number(process.env.ORBIT_RECORD_LAYOUT_PORT ?? 8728);
    const origin = `https://orbit.127.0.0.1.nip.io:${port}`;
@@ -34,6 +36,10 @@ test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and 
     await deps.sampleData.seed();
     await fixture.db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(sampleData.operators[0].id).run();
     const session = await deps.auth.createSession(sampleData.operators[0].id);
+    const sellers=await Promise.all(['Avery East','Robin West'].map(async name=>{
+      const id=createId();await deps.auth.ensureOperator({id,email:`${name.split(' ')[0].toLowerCase()}@seller.test`,displayName:name});
+      return {id,name,session:await deps.auth.createSession(id)};
+    }));
     const callingProvider={submissions:0,status:400,code:21217},callingToken='synthetic-orbit-301',callingAccount='AC'+'1'.repeat(32);
     const caller=await todayApp(fixture.db,{operatorId:sampleData.operators[0].id,calling:{sourceSecurity:createSourceSecurity({ORBIT_ENCRYPTION_KEY:'ab'.repeat(32)})!,captureOrigin:origin}});
     await caller.json('/api/v1/calls/settings',{method:'PUT',body:{accountSid:callingAccount,token:callingToken,from:'+12025550101',operatorPhone:'+12025550102'}},200);
@@ -51,6 +57,9 @@ test('OUT-013 send consent and bound review, emitted Worker Mailchimp setup and 
     }}});await worker.ready;mailchimp.validate=url=>worker.fetch(url);
     if((await worker.fetch(origin+'/health')).status!==200)throw new Error('Emitted Worker did not become healthy.');
     browser = await chromium.launch({headless:true,executablePath:process.env.ORBIT_CHROMIUM_EXECUTABLE,args:['--no-proxy-server','--host-resolver-rules=MAP orbit.127.0.0.1.nip.io 127.0.0.1','--proxy-bypass-list=orbit.127.0.0.1.nip.io;127.0.0.1;localhost','--no-sandbox','--use-mock-keychain','--password-store=basic',...certificateTrust(certificate.cert)]});
+    const sellerBrowser=browser;
+    const [first,second]=await Promise.all(sellers.map(async({id,name,session})=>({id,name,context:await sellerBrowser.newContext({baseURL:origin,ignoreHTTPSErrors:true,extraHTTPHeaders:{Cookie:`${sessionCookieName}=${session.token}`}})})));
+    try{await recordOwnerViewsJourney([first,second],origin);}finally{await Promise.all([first.context.close(),second.context.close()]);}
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors:true, extraHTTPHeaders: { Cookie: `${sessionCookieName}=${session.token}` } });
     // Emitted documents and HTTP routes share one Worker; only provider network edges are replaced.
     await callingJourney(await context.newPage(),{fetch:worker.fetch.bind(worker),origin,provider:callingProvider,mailchimp,scheduled:async()=>{const local=(runtime as any).runtimes.find((controller:any)=>controller.mf);const emitted=await local.mf.getWorker(worker.config.name);return emitted.scheduled({cron:'* * * * *',scheduledTime:new Date()});},accountSid:callingAccount,token:callingToken});

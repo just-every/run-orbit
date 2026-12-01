@@ -28,7 +28,7 @@ export async function ownershipBrowserJourney(browser:Browser,origin:string,dire
     const ownerEntry=page.locator('li[id^="entry-"]').filter({hasText:'Jordan Reyes'});await expect(ownerEntry).toHaveCount(1);await ownerEntry.getByText('Recorded details',{exact:true}).click();await expect(ownerEntry.getByText('Jordan Reyes',{exact:true}).first()).toBeVisible();
     await accessible(page,`ownership-${kind}-assigned-${width}`,directory);
    }
-   await page.goto('/app/contacts');
+   await page.goto('/app/contacts?owner=all');
    await expect(page.getByRole('checkbox',{name:`Select Morgan Chen ${width}`,exact:true})).toBeVisible();
    await page.getByRole('checkbox',{name:`Select Morgan Chen ${width}`,exact:true}).check();
    const review=page.getByRole('region',{name:'Record ownership'});
