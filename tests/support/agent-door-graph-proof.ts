@@ -4,6 +4,7 @@ import {operatorFromRequest,requireStepUp} from '../../src/core/features/identit
 import {challenge} from '../../src/core/features/delegation/token';
 import {autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {eml} from './capture-fixture';
+import {renewEmailProof} from './email-link';
 import type {CaptureSecurityProofContext} from './agent-door-capture-security-proof';
 
 /** Selected native consent, captured mail and signed-in review, without a provider. */
@@ -39,6 +40,7 @@ async function graphPolicyProof(input:CaptureSecurityProofContext,mode:'held'|'a
  const client='synthetic-orbit-graph-client-'+mode,callback='https://assistant.example.test/callback',verifier=crypto.randomUUID()+crypto.randomUUID();
  const form=(path:string,body:Record<string,string>)=>app.request(origin+path,{method:'POST',headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(body)});
  assert.equal((await form('/delegation/clients',{id:client,redirect_uri:callback})).status,303);
+ await renewEmailProof(bindings,cookie,'credentials:mint');
  const consent=await form('/delegation/authorize',{client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`,`signals/${secondSignal}`,`contacts/${foreign}`])});
  assert.equal(consent.status,303,await consent.clone().text());
  const code=new URL(consent.headers.get('location')!).searchParams.get('code')!;
@@ -124,6 +126,7 @@ async function graphPolicyProof(input:CaptureSecurityProofContext,mode:'held'|'a
  assert.equal((await importErased()).status,201);
  const erasedSignal=await db.prepare('SELECT id FROM signals WHERE subject=?').bind('Synthetic erasure '+mode).first<string>('id');assert.ok(erasedSignal);
  const erasedVerifier=crypto.randomUUID()+crypto.randomUUID();
+ await renewEmailProof(bindings,cookie,'credentials:mint');
  const erasedConsent=await form('/delegation/authorize',{client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),code_challenge:await challenge(erasedVerifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${erasedContact}`,`opportunities/${erasedDeal}`,`signals/${erasedSignal}`])});
  assert.equal(erasedConsent.status,303);
  const erasedCode=new URL(erasedConsent.headers.get('location')!).searchParams.get('code')!;

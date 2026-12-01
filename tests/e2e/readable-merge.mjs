@@ -6,7 +6,7 @@ export async function readableMergeReview(browser,page,draft,info){
  const ownerContext=await browser.newContext({baseURL:new URL(page.url()).origin,viewport:{width:1440,height:900}});
  try{
   await authenticateOperator(ownerContext,{owner:true});
-  const owner=await ownerContext.newPage();await owner.goto('/app/settings/mail/library',{waitUntil:'networkidle'});
+  const owner=await ownerContext.newPage();await owner.goto('/app/settings/mail/library',{waitUntil:'domcontentloaded'});
   const name='Synthetic Orbit readable merge';
   await owner.getByLabel('Name',{exact:true}).fill(name);
   await owner.getByLabel('Visibility',{exact:true}).selectOption('shared');
@@ -18,7 +18,7 @@ export async function readableMergeReview(browser,page,draft,info){
   await expect(owner.locator('.library-field-help')).toContainText('{{company.name}}');
   await owner.screenshot({path:info.outputPath('message-library-1440.png'),fullPage:true});await owner.setViewportSize({width:390,height:900});await owner.screenshot({path:info.outputPath('message-library-390.png'),fullPage:true});
   const result=await (await page.request.get('/api/v1/library')).json(),template=result.entries.find(entry=>entry.name===name);
-  await page.goto('/app/drafts/'+draft.id,{waitUntil:'networkidle'});
+  await page.goto('/app/drafts/'+draft.id,{waitUntil:'domcontentloaded'});
   await page.getByText('Use a template, snippet or signature',{exact:true}).click();
   await page.getByRole('combobox',{name:'Library template',exact:true}).selectOption(template.id);
   await page.getByRole('button',{name:'Apply selected content',exact:true}).click();

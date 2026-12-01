@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect,test } from '@playwright/test';
 import { contract } from '../contract.mjs';
 import { authenticateOperator } from './operator-session.mjs';
+test.describe.configure({timeout:90_000});
 test.beforeEach(async({context})=>{await authenticateOperator(context);});
 contract('ACTION-005','an operator sees new evidence and confirms a stale draft without sending',async({page})=>{
  test.setTimeout(120_000);

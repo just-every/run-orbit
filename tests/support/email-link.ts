@@ -1,5 +1,6 @@
+import assert from 'node:assert/strict';
 import { createOrbitIdentity, type AuthenticatedOperator } from '../../src/core/features/identity';
-import type { MailMessage, MailSender } from '@runeditrun/rer/modules/operator-auth';
+import type { MailMessage, MailSender, StepUpAction } from '@runeditrun/rer/modules/operator-auth';
 import { TEST_SESSION_SECRET } from './app';
 import type { PlatformBindings } from '../../src/core/platform/assets';
 
@@ -32,4 +33,25 @@ export async function emailLinkSignIn(db: D1Database, email: string, { origin = 
   const session = await identity.auth.getSession(new Request(origin + '/', { headers: { Cookie: cookie } }));
   if (!session) throw new Error('The confirmed sign-in did not admit a session.');
   return { operator: { sessionId: session.id, operatorId: session.operator.id, email: session.operator.email, displayName: session.operator.displayName, devSession: false }, cookie, link };
+}
+
+/** Complete an email challenge in the current native session if its proof has expired. */
+export async function renewEmailProof(bindings: PlatformBindings, cookie: string, action: StepUpAction) {
+  const mail = mailedIdentity(bindings.DB, bindings.AUTH_ORIGIN, bindings);
+  const identity = createOrbitIdentity(mail.bindings, { mailSender: mail.mailSender });
+  assert.ok(identity);
+  const request = mail.post('/auth/step-up', { cookie });
+  try {
+    await identity.auth.requireStepUp(request, action);
+    return;
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'step_up_required')) throw error;
+  }
+  await identity.auth.requestStepUp(request, { action, returnTo: '/app' });
+  const link = mail.linkIn(mail.sent.at(-1));
+  assert.ok(link, 'The step-up email contains a confirmation link');
+  const confirmation = new URL(link);
+  assert.equal(confirmation.origin, mail.origin);
+  await identity.auth.confirmLink(mail.post('/auth/confirm', { cookie }), { token: confirmation.searchParams.get('token')! });
+  await identity.auth.requireStepUp(request, action);
 }

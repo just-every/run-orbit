@@ -7,6 +7,7 @@ import {orbitAgentDoor} from '../../src/core/features/agent-door';
 import {createSourceSecurity} from '../../src/core/platform/source-security';
 import {autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {eml} from './capture-fixture';
+import {renewEmailProof} from './email-link';
 import {httpArchive} from '../../newtests/t096/archive-http-proof';
 import type {PlatformBindings} from '../../src/core/platform/assets';
 
@@ -146,6 +147,7 @@ export async function agentDoorCaptureSecurityProof({bindings,door,cookie,review
  assert.equal(await db.prepare("SELECT count(*) FROM audit_entries WHERE action='capture.connected' AND json_extract(details_json,'$.preparedBy.agent.id')='synthetic-orbit-race'").first('count(*)'),0);
  const finalAddress=await address(),finalTag=finalAddress.split('+')[1]!.split('@')[0]!;
  const retained=JSON.stringify(Object.fromEntries(await Promise.all(['agent_door_calls','agent_door_approvals','agent_door_audit','agent_door_events','audit_entries'].map(async table=>[table,(await db.prepare('SELECT * FROM '+table).all()).results]))));
+ await renewEmailProof(bindings,cookie,'export');
  const archiveRequest=Object.assign(async(path:string,method='GET',body?:unknown)=>{
   const response=await app.request(origin+'/api/v1/records/archive'+path,{method,headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});assert.ok(response.ok,'archive lifecycle '+response.status);return response;
  },{observations:[] as {operation:string;milliseconds:number;status:number}[]});

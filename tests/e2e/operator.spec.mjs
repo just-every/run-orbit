@@ -31,8 +31,9 @@ async function openOpportunity(page) {
 test.describe("authenticated operator UI", () => {
   // The fixture broker can spend up to a minute handing D1 to the session issuer and restarting the Worker.
   test.describe.configure({ timeout: 90_000 });
+  const sessions = new WeakMap();
   test.beforeEach(async ({ context }) => {
-    await authenticateOperator(context);
+    sessions.set(context, await authenticateOperator(context));
   });
 
   contract("OPP-006", "the desktop NOW queue applies persisted filters before ordered results", async ({ page }) => {
@@ -216,7 +217,8 @@ test.describe("authenticated operator UI", () => {
   });
 
   contract("RECORD-005", "the mobile opportunity timeline shows metadata and orders out-of-order notes with ID ties", async ({ browser, page }, info) => {
-    test.setTimeout(120_000);
+    // The timeline and workflow undo exercise both viewport sizes with separate native sessions.
+    test.setTimeout(180_000);
     await page.setViewportSize({ width: 390, height: 844 });
     const failures = watchFailures(page);
     await openOpportunity(page);
@@ -290,16 +292,17 @@ test.describe("authenticated operator UI", () => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     const failures = watchFailures(page);
-    const issued = await authenticateOperator(page.context());
+    const issued = sessions.get(page.context());
     const draftHref = `/app/drafts/${issued.draft.id}`;
 
     const secondContext = await browser.newContext({ baseURL: `http://127.0.0.1:${process.env.ORBIT_BROWSER_PORT ?? 8722}` });
     await authenticateOperator(secondContext);
     const staleEditor = await secondContext.newPage();
     const staleFailures = watchFailures(staleEditor, ["the server responded with a status of 409"]);
-    await staleEditor.goto(draftHref, { waitUntil: "networkidle" });
+    await staleEditor.goto(draftHref, { waitUntil: "domcontentloaded" });
+    await expect(staleEditor.getByTestId("draft-body")).toHaveValue(issued.draft.body);
 
-    await page.goto(draftHref, { waitUntil: "networkidle" });
+    await page.goto(draftHref, { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("draft-recipient")).toHaveValue(issued.draft.recipientEmail);
     await expect(page.getByTestId("draft-subject")).toHaveValue(issued.draft.subject);
     await expect(page.getByTestId("draft-body")).toHaveValue(issued.draft.body);
@@ -320,15 +323,14 @@ test.describe("authenticated operator UI", () => {
     await page.getByTestId("save-draft").click();
     await (await refreshedOpportunity).finished();
     await expect(page.getByText(/Saved revision \d+\. Your changes are saved\./)).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("draft-recipient")).toHaveValue(savedRecipient);
     await expect(page.getByTestId("draft-subject")).toHaveValue(savedSubject);
     await expect(page.getByTestId("draft-body")).toHaveValue(savedBody);
 
     const newPage = await page.context().newPage();
     const newPageFailures = watchFailures(newPage);
-    await newPage.goto(draftHref, { waitUntil: "networkidle" });
+    await newPage.goto(draftHref, { waitUntil: "domcontentloaded" });
     await expect(newPage.getByTestId("draft-recipient")).toHaveValue(savedRecipient);
     await expect(newPage.getByTestId("draft-subject")).toHaveValue(savedSubject);
     await expect(newPage.getByTestId("draft-body")).toHaveValue(savedBody);

@@ -11039,7 +11039,7 @@
       "executable": false
     },
     "tests/e2e/operator.spec.mjs": {
-      "sha256": "97373f979e551bd2a8da075c3ec20b6558ef95da0d8e85820059a05b1ddf0016",
+      "sha256": "05b373db8bfebcf314ee7de990d602604e7142570bd05c8f8d403e33206807bb",
       "executable": false
     },
     "tests/e2e/opportunity-defaults.mjs": {
@@ -11047,7 +11047,7 @@
       "executable": false
     },
     "tests/e2e/readable-merge.mjs": {
-      "sha256": "6b5034bb6a6cad91a2cf56059ac55d4c768ab5d19b42823308ba1726ea543d02",
+      "sha256": "6153b1cda33fd46219cfad1e1f47ee2bd0b2145d414787334bfca6851dc9eb05",
       "executable": false
     },
     "tests/e2e/records.spec.mjs": {
@@ -11063,7 +11063,7 @@
       "executable": false
     },
     "tests/e2e/stale-review.spec.mjs": {
-      "sha256": "25ba4f2591d8e9afe4596db816a43405d81c35a795802f47e7219c15285d9b49",
+      "sha256": "d7c87333c52552dafe2cc938dcfb283257a0e6c25175402ba99d041344448c94",
       "executable": false
     },
     "tests/e2e/task-activity.mjs": {
@@ -11691,7 +11691,7 @@
       "executable": false
     },
     "tests/support/agent-door-capture-security-proof.ts": {
-      "sha256": "05c5842d00dec29d53bfc22a6855b2cff809fc34ea36c37fe858fa881e9305ff",
+      "sha256": "6b4b0951234695d1ab97e42073be0001818bede48854440c4824e7451286cdc7",
       "executable": false
     },
     "tests/support/agent-door-classification-proof.ts": {
@@ -11711,7 +11711,7 @@
       "executable": false
     },
     "tests/support/agent-door-graph-proof.ts": {
-      "sha256": "cf8e84243c11cfae88f81b177bff36da426b8def935495a61af9aa47d2b42f07",
+      "sha256": "613f020afc683c7dcae159a92f680c1fd45eed2c0addb4891f468792f36e4532",
       "executable": false
     },
     "tests/support/agent-door-local-proof.ts": {
@@ -11915,7 +11915,7 @@
       "executable": false
     },
     "tests/support/email-link.ts": {
-      "sha256": "4ba8b133bb62bc97630c7214cfa271e4f45f085a9fdc6f49b783a748807694e1",
+      "sha256": "7286d99b97494e9e13605f35dcedbc7bad10ace17c44565b8bd4262475305c56",
       "executable": false
     },
     "tests/support/embedded-risk-agent-proof.ts": {
