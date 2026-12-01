@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "c8f2de24e20041619c70fc3e9b6d85d298c176f9694627618e36a6b7f87c4757",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "b9cd15bb8893eac15430e65ead6027f35a6bf9934982c0fcba319cfc5ad181e4",
       "executable": false
     },
     "DEMO.md": {
@@ -7487,7 +7487,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/workflows-activity.tsx": {
-      "sha256": "e15d05da6e0c592a2ead561ec35f3d8b8698c9d603022958692b690d67c50029",
+      "sha256": "b1814421909c0f4ff9520393b542d58848bcc6b3258902425bb47d07ed5e9487",
       "executable": false
     },
     "src/core/features/operator/ui/workflows-editor.tsx": {
@@ -7771,7 +7771,7 @@
       "executable": false
     },
     "src/core/features/ownership/writes.ts": {
-      "sha256": "d3985f7af46d06e4399626349fd8a06d0205af51e33f1aad4550b91a4aed6f0b",
+      "sha256": "88362364e393f8375dcaaf2078d1187381dc20616953e0db2437b99750af50a1",
       "executable": false
     },
     "src/core/features/pipelines/archive-compatibility.ts": {
@@ -8759,11 +8759,11 @@
       "executable": false
     },
     "src/core/features/workflows/controls.ts": {
-      "sha256": "f962256b2475eec91de158b936a97c15e069e25e0c40ec43164ceafc02bb72e1",
+      "sha256": "0a0e8f8a49a7577f7303a08b142751bac8bd26ee56b6e4c6d83ad0db8802f76e",
       "executable": false
     },
     "src/core/features/workflows/effects.ts": {
-      "sha256": "45fe4908d041085d2ee1263b8d9135cdb1a3d27dfc5a5e7c684ae8ae5b1131f2",
+      "sha256": "be925c5b94716714793f04274a8a2e2bfe9d3072dc760ac7ca2d6e9a7482e4a8",
       "executable": false
     },
     "src/core/features/workflows/engine.ts": {
@@ -8776,6 +8776,10 @@
     },
     "src/core/features/workflows/owner-notices.ts": {
       "sha256": "f871a4492162a8383c00c860c92f6291b01d0b7024d27cee5eb933f8e2087fcf",
+      "executable": false
+    },
+    "src/core/features/workflows/ownership-undo.ts": {
+      "sha256": "7b62f606a7892c9c2e6357ab8193478c01cf65e39db78a83998de4ac46c105d8",
       "executable": false
     },
     "src/core/features/workflows/planning.ts": {
@@ -8823,7 +8827,7 @@
       "executable": false
     },
     "src/core/features/workflows/run-presentation.ts": {
-      "sha256": "d7a7d3bcc0f9015bf3ada73eeca6da49177ea76a1b7236802f67822d7c11991e",
+      "sha256": "db4d5db4cd0578bd9933238b75ea417bfba8252330b907770cbbad494dcced44",
       "executable": false
     },
     "src/core/features/workspace/index.ts": {
@@ -11415,7 +11419,7 @@
       "executable": false
     },
     "tests/rer/workflow-journey.mjs": {
-      "sha256": "25397fa9fd6d73c85a639ab423eb8b4520897b133938a4b6fe5387e1b656c6a1",
+      "sha256": "aa7f94d4a90ddb649e1dd8623e55292c1aa3d0154208923ba50e1e985dba07d5",
       "executable": false
     },
     "tests/rer/workflow-outcomes-journey.mjs": {
@@ -11979,7 +11983,11 @@
       "executable": false
     },
     "tests/support/workflow-journey.ts": {
-      "sha256": "f818cc2f00d87bdaa705f48961ab6b52e9936d262f5dfa1c0cee16487d4cec6b",
+      "sha256": "10bb7e93b42b4d60e38e785885ea237eccfe0f3387b116bde16e17eb4e97c283",
+      "executable": false
+    },
+    "tests/support/workflow-ownership-undo-journey.ts": {
+      "sha256": "5d9adfea819c9156c12c1edfd1f28a3a9dd3d54d715566b35250e0df5bf7dacf",
       "executable": false
     },
     "tests/support/workflow-record-journey.ts": {

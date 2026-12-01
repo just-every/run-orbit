@@ -2,7 +2,7 @@ import {guard,clearGuards} from '../identity/store';
 import {createId} from '../../shared/ids';
 import {WorkflowError,type Version} from './contracts';
 import {owner,runById,eventById,authorityFence} from './repository';
-import {undoWorkflowAssignments} from './ownership-undo';
+import {workflowAssignmentUndoStatements} from './ownership-undo';
 import {workflowContext} from './planning';
 import {undoRecordWrite} from './record-writes';
 export async function undoWorkflowRun(db:D1Database,actor:string,id:string,at:string){
@@ -12,16 +12,24 @@ export async function undoWorkflowRun(db:D1Database,actor:string,id:string,at:st
  // Close the approval door before taking the set of writes to reverse.
  const fence=()=>authorityFence(db,actor,authority.version);
  try{
- await db.batch([fence(),guard(db,{sql:"EXISTS(SELECT 1 FROM workflow_runs WHERE id=? AND status NOT IN('running','queued','undone'))",args:[r.id]}),db.prepare("UPDATE workflow_runs SET status='stopped',reason='Undo in progress',updated_at=? WHERE id=?").bind(at,r.id),db.prepare("UPDATE workflow_approvals SET status='expired',decided_at=?,decided_by=? WHERE run_id=? AND status='pending'").bind(at,actor,r.id),clearGuards(db)]);
- const writes=(await db.prepare("SELECT id FROM workflow_record_writes WHERE run_id=? AND id NOT LIKE '%:undo' ORDER BY occurred_at DESC,rowid DESC").bind(r.id).all<{id:string}>()).results,results=[];
- for(const w of writes){const ctx=workflowContext(db,v,e,r.id,at,0);ctx.actorId=actor;ctx.writeFences=[authorityFence(db,actor,authority.version),db.prepare("INSERT INTO runtime_controls(name,value) VALUES('workflow_suppressed','undo') ON CONFLICT(name) DO UPDATE SET value=excluded.value")];ctx.afterWriteStatements=[db.prepare("DELETE FROM runtime_controls WHERE name='workflow_suppressed'")];results.push(await undoRecordWrite(ctx,w.id));}
- const assignments=await undoWorkflowAssignments(db,r,actor,at);
- // Commit owner reversals, their receipts and the run audit together.
- await db.batch([fence(),guard(db,{sql:"EXISTS(SELECT 1 FROM workflow_runs WHERE id=? AND status='stopped' AND reason='Undo in progress')",args:[r.id]}),
-  db.prepare('UPDATE workflow_runs SET outcome_json=? WHERE id=?').bind(JSON.stringify(results),r.id),...assignments,
-  db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at)
-   SELECT ?,?,'workflow.undone','workflow',workflow_id,json_object('runId',id,'results',json(outcome_json)),? FROM workflow_runs WHERE id=?`).bind(createId(),actor,at,r.id),
-  db.prepare("UPDATE workflow_runs SET status='undone',reason='Undo inspected every recorded write',updated_at=? WHERE id=?").bind(at,r.id),clearGuards(db)]);
+  await db.batch([fence(),guard(db,{sql:"EXISTS(SELECT 1 FROM workflow_runs WHERE id=? AND status NOT IN('running','queued','undone'))",args:[r.id]}),
+   db.prepare("UPDATE workflow_runs SET status='stopped',reason='Undo in progress',updated_at=? WHERE id=?").bind(at,r.id),
+   db.prepare("UPDATE workflow_approvals SET status='expired',decided_at=?,decided_by=? WHERE run_id=? AND status='pending'").bind(at,actor,r.id),clearGuards(db)]);
+  const writes=(await db.prepare("SELECT id FROM workflow_record_writes WHERE run_id=? AND id NOT LIKE '%:undo' ORDER BY occurred_at DESC,rowid DESC").bind(r.id).all<{id:string}>()).results,results=[];
+  for(const w of writes){
+   const ctx=workflowContext(db,v,e,r.id,at,0);
+   ctx.actorId=actor;
+   ctx.writeFences=[fence(),db.prepare("INSERT INTO runtime_controls(name,value) VALUES('workflow_suppressed','undo') ON CONFLICT(name) DO UPDATE SET value=excluded.value")];
+   ctx.afterWriteStatements=[db.prepare("DELETE FROM runtime_controls WHERE name='workflow_suppressed'")];
+   results.push(await undoRecordWrite(ctx,w.id));
+  }
+  const assignments=await workflowAssignmentUndoStatements(db,r,actor,at);
+  // Commit owner reversals, their receipts and the run audit together.
+  await db.batch([fence(),guard(db,{sql:"EXISTS(SELECT 1 FROM workflow_runs WHERE id=? AND status='stopped' AND reason='Undo in progress')",args:[r.id]}),
+   db.prepare('UPDATE workflow_runs SET outcome_json=? WHERE id=?').bind(JSON.stringify(results),r.id),...assignments,
+   db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at)
+    SELECT ?,?,'workflow.undone','workflow',workflow_id,json_object('runId',id,'results',json(outcome_json)),? FROM workflow_runs WHERE id=?`).bind(createId(),actor,at,r.id),
+   db.prepare("UPDATE workflow_runs SET status='undone',reason='Undo inspected every recorded write',updated_at=? WHERE id=?").bind(at,r.id),clearGuards(db)]);
  }catch(error){
   const replay=await runById(db,id);
   if(replay.status==='undone')return {runId:id,results:JSON.parse(replay.outcome_json)};

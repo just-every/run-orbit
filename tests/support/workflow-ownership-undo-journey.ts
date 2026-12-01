@@ -8,7 +8,7 @@ export async function workflowOwnershipUndoJourney({operator,other,request,other
   assert.ok(response.ok,`${path}: ${JSON.stringify(data)}`);
   return data;
  };
- const notify=()=>call('/api/v1/notifications');
+ const notify=()=>Promise.all([call('/api/v1/notifications'),call('/api/v1/notifications',undefined,'GET',otherCookie)]);
  for(const kind of ['contact','company'] as const){
   const base=`/api/v1/records/${kind}`,field=kind==='contact'?'job_title':'primary_domain';
   const create=async(suffix:string)=>await call(base,{name:`Ownership undo ${kind} ${suffix}`});
