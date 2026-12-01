@@ -30,7 +30,7 @@ rer describe
 - `verify` runs the complete verification with its own temporary state.
 - Export before resetting. Follow the [local backup and restore procedure](OPERATIONS.md#back-up-and-restore-locally) to rehearse recovery in a second checkout.
 - `reset --yes` removes only `.wrangler/state`, `.rer/local`, `.seed/installer` and `.dev.vars`, and refuses while `dev` runs.
-- `export` writes a new private archive of every Orbit table; `import` restores one into an empty installation (after `reset --yes`), then run `setup` with the archive's owner email. Add `--target remote --origin HTTPS_ORIGIN --session-file FILE` to move a hosted installation's Records archive.
+- `export` writes a new private archive with row counts and exclusions. `import` restores it into an empty installation, then run `setup` with the archive's owner email. Add `--target remote --origin HTTPS_ORIGIN --session-file FILE` to move a hosted installation's Records archive.
 - `deploy` deploys to the owner's Cloudflare account and needs `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `OWNER_EMAIL`; direct hosted deployment requires both `MAIL_FROM` and `SENDGRID_API_KEY`; RER-managed hosting selects `MAIL_PROVIDER=rer` with `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY`; `deploy --dry-run` makes no provider request. Never deploy without the owner's instruction.
 - `describe` lists every command, flag, effect and pin.
 
@@ -51,7 +51,7 @@ Read `README.md`, `HANDOVER.md`, `CONTRACT.md`, `BASELINE.md`, `DIVERGENCE.md`, 
 - Every customer send requires review of exact saved content. Preserve revision/staleness checks, recipient permission, one-attempt submission and truthful ambiguous outcomes. No signal or background action approves mail.
 - Preserve already-applied migration history; use new migrations for core or extension schema changes. Prefer small files and direct responsibility boundaries.
 
-Run `rer verify` after changes and exercise the affected real workflow through `dev`. Record any unverified product or baseline clauses explicitly. For updates, choose the Git or integration method that preserves all owner intent; conflicts are the agent's work.
+Run `rer verify` after changes and exercise the affected real workflow through `dev`. Record any unverified product or baseline clauses explicitly. For updates, use the [adapted-copy rehearsal](AUTHORING.md#update-an-adapted-copy) or another integration method that preserves all owner intent.
 
 ## Recommended defaults and shared improvements
 

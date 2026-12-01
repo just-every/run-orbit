@@ -163,6 +163,8 @@ The command line and setup lifecycle come from the exact `@runeditrun/rer` versi
 
 ## Customise and share improvements
 
+Follow the [Northwind Freight example](examples/northwind-freight) for branding, a typed field and quote routing. Rehearse [upgrading an adapted copy](AUTHORING.md#update-an-adapted-copy), [restoring a backup](OPERATIONS.md#back-up-and-restore-locally), and [inviting a teammate with limited access](TEAM-ACCESS.md) before handing over the copy.
+
 The maintained edition defaults save integration and verification work. Configuration and hooks are conveniences; editing domain internals, core schema, UI, framework or infrastructure is ordinary authoring too. Choose the change that serves the owner's outcome, without a required sequence of extension mechanisms. Complex merges and adaptation are the agent's work. Preserve the owner's actual requirements wherever recorded: `CONTRACT.md`, `DIVERGENCE.md`, owner instructions and optional `.seed/intent.md`; no particular intent file or registry is required.
 
 Feed useful mechanisms, defaults and verification cases back into shared source when they would save work in another edition. Their natural home may be this edition, a family, Base or an independent repository; no separate repository per module or universal compatibility interface is required. Verify adoption against the receiving product's requirements, including deliberate local differences.

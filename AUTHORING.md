@@ -129,3 +129,64 @@ the local source and retained comparison baseline. Promotion into an existing
 directory is allowed when each selected file destination is absent.
 Git tree listings and individual blob reads have a 64 MiB output limit and fail
 explicitly above it; the tool does not silently omit or truncate large source.
+
+
+## Update an adapted copy
+
+Record the exact upstream tag or commit and your adapted commit when you start
+a copy. Keep business intent beside the source changes. Store the adapted
+commit, source lock and a verified workspace backup together before updating.
+Workspace settings, records, fields, views and form revisions live in the
+database. Source changes travel with Git. Use a separate checkout to review the
+source merge and rehearse migration against a restored copy of your data.
+[Backup and recovery](MIGRATION-RECOVERY.md)
+
+From your business repository, add the seed as a remote once, then fetch and
+review a specific release. Substitute your recorded starting version and the
+release you intend to adopt.
+
+```sh
+git remote add orbit-upstream https://github.com/just-every/run-orbit.git
+git fetch orbit-upstream tag v0.4.15
+git log --oneline v0.4.12..v0.4.15
+git diff --stat v0.4.12 v0.4.15
+git worktree add -b review/orbit-v0.4.15 ../orbit-upgrade HEAD
+cd ../orbit-upgrade
+git merge --no-commit --no-ff v0.4.15
+```
+
+Resolve overlaps in the edited source and stage those resolutions. Review
+incoming migration names and bytes. Keep migrations already applied by either
+installation intact. If both sides added migrations, check their ordering,
+names and schema assumptions before repairing the sequence with a new forward
+migration. Keep intentional edits to the source contract and regenerate its
+views after resolving any conflicts there. For a conflict limited to the
+generated lock, start from the incoming lock, retaining any comparison
+snapshots required by the final edition recipe. Install the incoming pinned
+toolchain, resolve `edition.json` as source and regenerate the lock from the
+staged source even when the lock text merges cleanly.
+
+```sh
+rer install
+node src/base/contract-docs.mjs write
+node src/base/contract-docs.mjs check
+node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+node node_modules/@runeditrun/rer/edition-authoring/cli.mjs check
+```
+
+Review the resulting diff, including generated files. To check real data,
+restore the backup using the saved **pre-update** source first. Once it can
+sign in and data checks pass, stop dev and preview there, switch that recovery
+checkout to the candidate source, install its pins and run `rer setup` with
+the saved owner email to apply pending migrations to that recovered state.
+Start dev and repeat your business checks. Reissue any collaborator grants in
+the recovery workspace before testing them. Keep the old installation intact
+until you verify the candidate and reconcile any newer writes.
+
+In the Northwind rehearsal, the brand patch and source lock merged cleanly
+between v0.4.12 and v0.4.15, and the merged lock passed its check. A second rehearsal deliberately edited the old
+launch instruction and reproduced a README conflict with the new instruction.
+Keep the business requirement alongside the incoming launch procedure. The incoming
+release changed owner sign-in and added migration `0093_owner_signin_rer.sql`.
+Run sign-in and access checks even when the files changed by your business
+merge without a conflict. [Northwind Freight example](examples/northwind-freight)

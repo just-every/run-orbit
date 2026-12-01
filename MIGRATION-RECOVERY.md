@@ -1,5 +1,7 @@
 # Updating and recovering Orbit
 
+For a source merge and local migration rehearsal, follow [Update an adapted copy](AUTHORING.md#update-an-adapted-copy).
+
 Before an update, save the deployed edition commit and source lock, `.rer/deploy/<environment>.json`, and the Worker secret configuration in private storage. Keep the source installation intact. Wait for pending sends and reconciliation to settle, pause source intake and scheduled processing, and stop customer writes until validation finishes. Do not replay messages to check an update.
 
 Use Orbit's authenticated Records archive for a hosted backup. Raw D1 SQL export is not a supported Orbit backup: its FTS5 search tables prevent that export. Sign in by an ordinary email link shortly before exporting (archive operations require an email confirmation within 10 minutes). Save only the current `__Host-orbit_session=...` cookie in an owned 0600 file under ignored `.rer/`, then run:

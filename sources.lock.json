@@ -663,11 +663,11 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "6b58837aa4de57702d34436eb2c10b1b64edd774026541d3fcbf049e84b30dad",
+      "sha256": "64682316f3fabefddc609cfca87f14871d07df95f568affe5224a964e2f9274f",
       "executable": false
     },
     "AUTHORING.md": {
-      "sha256": "8250e9ff1bf42dc3cdf893df2b674528f0b5d63e34128c7999a6a09fb2c9ea7b",
+      "sha256": "1fa04b80b8c335b5109e840a9dd59c564e66aa17869854bdc53c92ba2bb48523",
       "executable": false
     },
     "base-copies.json": {
@@ -1898,6 +1898,14 @@
       "sha256": "dc7d6704d5ed529d120a628ed52e9bd9804900d13506a343fd1606c02de0d59d",
       "executable": false
     },
+    "examples/northwind-freight/brand.patch": {
+      "sha256": "e377f19cfc7505acbc03ddb398c1adcd4a06d86d009f150bff20277db5a6de36",
+      "executable": false
+    },
+    "examples/northwind-freight/README.md": {
+      "sha256": "7c436c7ef674ff41900079c2b3a319fd2624e3889a5d6fbfbdc58e32e70a8ebe",
+      "executable": false
+    },
     "fold-generation.json": {
       "sha256": "ea897f7b5846f81912549cd5927147ed6874d8b829b44736c9dae2d2d5386b9c",
       "executable": false
@@ -1923,7 +1931,7 @@
       "executable": false
     },
     "MIGRATION-RECOVERY.md": {
-      "sha256": "16ae0f719a0333d8c435691be665a6d1a70ff333a44e35b32b2ccc06b6053da4",
+      "sha256": "8cd206a6016ccf7991caf4bf99c371b256507a1b89ecf03d44581e261381f04e",
       "executable": false
     },
     "migrations/core/0001_orbit_sample_spine.sql": {
@@ -3827,7 +3835,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "f40be3be8b1835dedb017d030dbc73dbb6475c839cf5a46b95c371ea3668226a",
+      "sha256": "f00f173c84c65870b6c5fae4e59ee6694ba4ef637aeff14dec9ae0f29f23a1eb",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -3923,7 +3931,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "263958b42a823e00bc9440e55a38260be2939993fa1898d9cbb976fc247e3554",
+      "sha256": "47c7aaf2211fbf75d1aa7ed7847eef22277a9f517732f2b40640da731c65d7eb",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -5267,11 +5275,11 @@
       "executable": false
     },
     "src/core/features/access/collaborator-console.tsx": {
-      "sha256": "1facdde46c843c5f65366d81b2d971238f66e4737b7f297fe0e7198ec3d178bc",
+      "sha256": "95661e2dd888d4fa5f58b6c40d66d3640ba900ce4e6ed759de5490400a531006",
       "executable": false
     },
     "src/core/features/access/collaborator-grants.tsx": {
-      "sha256": "9113b97b60ff67434ba931b1c62bbdd8fba39db62a78d429b1767bcd717f7126",
+      "sha256": "75ae9422e9094da4fc044743af74b7bb5c75e48b124aeacc3b7a6b1ab209c7aa",
       "executable": false
     },
     "src/core/features/access/collaborator-home.ts": {
@@ -7531,7 +7539,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/WorkspaceArchiveTools.tsx": {
-      "sha256": "5e3bb612f67d8072e3e08f41bf2542ad0f1a85cf47018a7bb116cfa790846933",
+      "sha256": "2ed02a2862bec2ddc8df3a406f0d29a89343fbcf0a8ac52732858d27eb103d0a",
       "executable": false
     },
     "src/core/features/operator/ui/zoom-settings.tsx": {
@@ -10362,6 +10370,10 @@
       "sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
       "executable": false
     },
+    "TEAM-ACCESS.md": {
+      "sha256": "31f73cfd8e81425d90509de0b856c2a4c32087d27f1cc5e8339c70812a37fc1d",
+      "executable": false
+    },
     "TESTING.md": {
       "sha256": "94fabb825257f519d5aeb5572b6da8a0173875c1b6d51a6b8d11052500ee49c7",
       "executable": false
@@ -11315,7 +11327,7 @@
       "executable": false
     },
     "tests/rer/identity.test.mjs": {
-      "sha256": "5e17843b330d63b252eeda10e13e9ad677e8f43a5627c0f97aa22605a871a610",
+      "sha256": "cbbd79833a30c9c0bd4d4f97665f0caf6523b73a0672ff642cc43a4ed1b7c1b7",
       "executable": false
     },
     "tests/rer/journey.test.mjs": {
