@@ -19,7 +19,19 @@ rer setup --owner-email EMAIL
 rer dev
 ```
 
-`setup` takes the real owner mailbox from `--owner-email` or its prompt, claims that owner with a private one-use setup token and exits with no app running. `dev` prints `RER_READY`, `RER_SIGNED_IN` and `RER_OPEN` once `/health` answers: open the `RER_OPEN` link on this computer and the app opens signed in as the owner, through a dev session that works only behind this checkout's key (`.rer/local/dev-key.env`). The product name reads Orbit Dev; `rer dev --as seller` starts as a persona and `rer dev --login` turns dev sign-in off. Sign-in itself is Base operator-auth over Orbit's own operators: mail is suppressed silently and local sign-in is one click. The first sign-in lands on first-run setup at `/setup`; finish it to reach the app. Stop `dev` with `rer dev --stop` (and `preview` with `rer preview --stop`) before build, verification or data transfer.
+`setup` takes the owner address from `--owner-email` or its prompt, claims
+that owner with a private one-use setup token and exits with no app running.
+See [Work from an existing clone](README.md#work-from-an-existing-clone) for
+installing rer, the npm fallback for pinned tools and recovering a completed
+owner claim after a setup readiness failure.
+
+`dev` prints `RER_READY`, `RER_SIGNED_IN` and `RER_OPEN` once `/health`
+answers. Open the private `RER_OPEN` link on this computer to sign in through
+this checkout's dev session. `rer dev --as seller` starts as a persona and
+`rer dev --login` turns dev sign-in off. Mail is suppressed locally for operator
+sign-in. The first sign-in lands on `/setup`. Finish the form to reach the app.
+Stop `dev` with `rer dev --stop` (and `preview` with `rer preview --stop`)
+before build, verification or data transfer.
 
 ```sh
 rer verify

@@ -74,6 +74,35 @@ Once `/health` answers, `dev` prints `RER_READY`, `RER_SIGNED_IN` and `RER_OPEN`
 
 No owner JSON file is needed: the owner email flag and first-run form supply the installation details.
 
+### Work from an existing clone
+
+Use the current checkout, including its current branch, when adapting Orbit.
+Install rer as above, then run these commands inside the checkout:
+
+```sh
+rer install
+rer setup --owner-email owner@example.com
+rer dev
+```
+
+Use your own mailbox for a real installation. For a disposable local trial,
+an address under `.example` works without a mailbox.
+
+If rer cannot download either pinned tool but npm works, start a shell with both
+versions from the npm registry. Run the same three commands in that shell,
+including after opening a fresh terminal. Substitute `~/.local/bin/rer` if rer
+is outside your PATH.
+
+```sh
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- bash
+```
+
+`rer setup` starts a temporary preview to claim the owner. In a Cloud container
+it can report a final readiness failure after printing **First owner claimed**.
+Run `rer dev` in the same checkout and check its printed origin's `/health`.
+Use the private `RER_OPEN` link to finish first-run setup. If owner claim itself
+failed, inspect the redacted setup diagnostics and retry with the same address.
+
 Your first sign-in opens **first-run setup at `/setup`**: confirm the business name, time zone, currency and pipeline stages, then finish. Until you do, every app page returns you to `/setup`; afterwards `/setup` takes you into the app, and Settings holds later changes.
 
 
