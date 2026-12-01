@@ -137,6 +137,23 @@ test.describe("authenticated operator UI", () => {
     await expect(transition).toHaveCount(1);
     await expect(transition).toContainText(reason);
     await expect(transition).toContainText('Recorded by');
+
+    const secondTitle = 'Review the signed offer';
+    const second = await page.request.post('/api/v1/records/opportunity', {headers:{Origin:origin},data:{title:secondTitle,stage_id:stages[0].id,owner_id:null,value_cents:0}});
+    expect(second.status()).toBe(201);
+    const {id:secondId} = await second.json();
+    const action = `/api/v1/records/opportunity/${secondId}/put-in-now`;
+    await page.goto(`/app/opportunities/${secondId}`);
+    await expect(page.getByTestId('next-action')).toBeVisible();
+    await page.getByText('Put in NOW',{exact:true}).click();
+    const form = page.locator(`form[action="${action}"]`);
+    const secondReason = 'The buyer needs an answer today';
+    await form.getByLabel('Reason',{exact:true}).fill(secondReason);
+    const submitted = page.waitForResponse(response=>new URL(response.url()).pathname===action);
+    await form.getByRole('button',{name:'Put deal in NOW',exact:true}).click();
+    expect((await submitted).status()).toBe(200);
+    await expect(transition).toHaveCount(1);
+    await expect(transition).toContainText(secondReason);
   });
 
   contract("OPP-002", "the desktop opportunity detail keeps independent fields visible", async ({ page }) => {

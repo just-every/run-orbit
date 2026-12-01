@@ -10807,7 +10807,7 @@
       "executable": false
     },
     "tests/e2e/operator.spec.mjs": {
-      "sha256": "4d8a1e197adb7917095ffac36f5debbbcacbaa8267a7847d999d4f63aec2689f",
+      "sha256": "2d1885d81f9f391c6641ecaac34da609e435978a1115b12a3e99985e2d80e940",
       "executable": false
     },
     "tests/e2e/opportunity-defaults.mjs": {
@@ -11335,7 +11335,7 @@
       "executable": false
     },
     "tests/rer/operator-actions-journey.mjs": {
-      "sha256": "bdc25e9c6cb9b770441033f68cafa020f4eb9df94020d0690a7f7f1883748ea5",
+      "sha256": "8393a1a78599db1ac5e5719e7352f997f95f8c0bbe61b91d683f49aac8460c9f",
       "executable": false
     },
     "tests/rer/operator-actions.test.mjs": {
