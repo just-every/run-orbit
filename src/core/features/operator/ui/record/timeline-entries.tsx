@@ -1,10 +1,11 @@
-import type {ReactNode} from 'react';
+import {useState,type FormEvent,type ReactNode} from 'react';
 import {AuditValue} from '../audit-value';
 import {EntryPrivacy} from '../entry-privacy';
 import {DeleteTimelineEntry} from '../delete-timeline-entry';
 import {mailEvidenceTitle} from '../mail-evidence';
 import {formatDateTime,label,sourceLabel} from '../formatters';
 import type {RecordKind} from '../records-api';
+import {workbenchRequest} from '../workbench-api';
 import {Opens,type ActivityEntry} from './activity';
 import {EntryEditor} from './entry-editor';
 import {signalKind} from './next-action';
@@ -31,7 +32,11 @@ export function timelineEntry({line,kind,recordId,contactNames,reload,onChanged,
   kindWord='Task';title=text(payload.title)||'Untitled task';
   rest=[next?'Next occurrence created':taskEvents[line.kind]||'Updated',line.kind==='task.created'&&text(payload.dueAt)?`Due ${formatDateTime(text(payload.dueAt))}`:'',by].filter(Boolean).join(' · ');
  }
- else if(line.kind==='signal.recorded'){kindWord=signalKind(type||'email.replied');rest=by;}
+ else if(line.kind==='signal.recorded'){
+  kindWord=signalKind(type||'email.replied');rest=by;
+  if(type==='email.replied'&&typeof payload.sender==='string'&&Array.isArray(payload.quote))
+   tools=<ReplyToCapture path={`/records/${kind}/${recordId}/entries/${line.id}/reply`}/>;
+ }
  else if(/^(email|meeting|form|page|content)\./.test(line.kind)){rest=text(payload.body)?quote(text(payload.body)):by;}
  else if(line.kind==='message.accepted'){const recipient=text(payload.recipient);rest=`To ${contactNames.get(recipient.toLowerCase())??(recipient||'the recipient')} · accepted by the mail provider`;}
  else if(line.kind==='action.completed'){const skipped=text(payload.outcome)==='skipped';kindWord=skipped?'Skipped':'Done';title=skipped?'Skipped the next action':'Marked the next action done';rest=text(payload.note)||by;}
@@ -60,4 +65,20 @@ export function timelineEntry({line,kind,recordId,contactNames,reload,onChanged,
  if(typeof title==='string'&&(same(title,kindWord)||same(title,mailEvidenceTitle(line.kind,type||undefined)))){kindWord=title;title=null;}
  return {key:`timeline-${line.id}`,anchor:`entry-${line.id}`,kind:kindWord,title,line:rest,at:line.occurredAt,tools,
   details:<><p className="r-muted">Occurred {formatDateTime(line.occurredAt)} · recorded {formatDateTime(line.recordedAt)} · {line.actorName??label(line.actorType)} · {sourceLabel(line.sourceName)}</p><AuditValue value={payload}/></>};
+}
+
+function ReplyToCapture({path}:{path:string}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function reply(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  setBusy(true);setError('');
+  try{
+   const draft=await workbenchRequest<{id:string}>(path,{});
+   window.location.assign(`/app/drafts/${draft.id}`);
+  }catch(error){setError((error as Error).message);setBusy(false);}
+ }
+ return <form method="post" action={`/api/v1/workbench${path}`} onSubmit={reply}>
+  <button type="submit" className="operator-text-button" disabled={busy}>{busy?'Opening draft…':'Reply'}</button>
+  {error&&<p role="alert">{error}</p>}
+ </form>;
 }

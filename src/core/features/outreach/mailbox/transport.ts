@@ -1,6 +1,7 @@
 import {sendMailboxes} from './binding';
 import {optOutOrigin} from '../opt-out-capability';
 import type {OutboundMail,OutboundMailBinding} from '../../../platform/outbound-mail';
+import {outboundThreadHeaders} from '../../../platform/mail-thread';
 import type {SourceSecurity} from '../../../platform/source-security';
 import {defaultProviderFetch,hasSendScope,type ProviderFetch} from '../../capture/providers/config';
 import {leaseSource,providerSession,type ProviderSource} from '../../capture/providers/session';
@@ -21,7 +22,8 @@ export function mailboxTransportResolver(db:D1Database,installation:OutboundMail
    const claim=await scoped.prepare("UPDATE outbound_messages SET mailbox_submission_claimed=1 WHERE id=? AND state='queued' AND mailbox_submission_claimed=-1").bind(message.id).run();
    if(claim.meta.changes!==1)throw new MailboxSendError('This approval already attempted submission. Reconcile its Sent copy before any new send.','delivery-unknown');
    try{
-    const previous=input.reference_ids?await scoped.prepare("SELECT provider_thread_id FROM outbound_messages WHERE message_id=? AND mailbox_source_id=? AND mailbox_address=? AND state IN('accepted','delivered')").bind(input.reference_ids,message.mailbox_source_id,message.mailbox_address).first<string>('provider_thread_id'):null;
+    const parent=outboundThreadHeaders(input.reference_ids)['In-Reply-To'];
+    const previous=parent?await scoped.prepare("SELECT provider_thread_id FROM outbound_messages WHERE message_id=? AND mailbox_source_id=? AND mailbox_address=? AND state IN('accepted','delivered')").bind(parent,message.mailbox_source_id,message.mailbox_address).first<string>('provider_thread_id'):null;
     const result=await gmailSend(request,input,message.mailbox_address!,previous??undefined);
     await scoped.prepare('UPDATE outbound_messages SET provider_thread_id=? WHERE id=?').bind(result.providerThreadId,message.id).run();return result;
    }catch(error){if(error instanceof MailboxSendError&&error.outcome==='deferred')await scoped.prepare('UPDATE outbound_messages SET mailbox_submission_claimed=0 WHERE id=?').bind(message.id).run();throw error;}
