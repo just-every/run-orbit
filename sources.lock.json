@@ -7167,7 +7167,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/deal-activity.tsx": {
-      "sha256": "ef89806e6d3e0829e573b5e63b20297b877c09d9ab7a29d63a2106ab3164f7eb",
+      "sha256": "d6d087fa11327ff372c588b2e642704f2b755b13d7b6d365d80ffc582a8e7351",
       "executable": false
     },
     "src/core/features/operator/ui/record/deal-context.tsx": {
@@ -7187,7 +7187,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/entry-editor.tsx": {
-      "sha256": "8dd0d59d1279d8d6eac644b78ef1e42ddd002ff003a902f52b60c32cad4fac31",
+      "sha256": "9d8166b893b394253fb9fe6eeb508c3261c430c46a6c606c16d2fd303584793b",
       "executable": false
     },
     "src/core/features/operator/ui/record/menu-button.css": {
@@ -7231,7 +7231,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/record-activity.tsx": {
-      "sha256": "e986a6a113ec2427b5eb37b78f2b41c6562d9e72d4f4704a6af80248cc894905",
+      "sha256": "9b090113d206c7c010d7423b4ea8648e9bae9e4d2a5e2b9c86e7a5a906e2b556",
       "executable": false
     },
     "src/core/features/operator/ui/record/record-api.ts": {
@@ -7251,7 +7251,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/record.css": {
-      "sha256": "19485d67134dd4ff4699ecd68d2cdc35cfb3613898575147de1751f63e400e93",
+      "sha256": "f0334a12849ec47dcaf5565a7b1a4da919d8077f06ff99d16a159fdd602c68fa",
       "executable": false
     },
     "src/core/features/operator/ui/record/recorded-details.tsx": {
@@ -7259,7 +7259,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/timeline-entries.tsx": {
-      "sha256": "b80866db9e359c1d99bd9dfd844865ef76a3bdbf9524c5225d68f878d7e747e3",
+      "sha256": "12c989aa43ba6be7a7de5c2a3d5c485d3927360e3f367dccdb7700483a6c2a4a",
       "executable": false
     },
     "src/core/features/operator/ui/record/use-refresh.ts": {

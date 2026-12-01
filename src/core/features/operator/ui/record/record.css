@@ -86,6 +86,8 @@
 .r-entry details[open] > :not(summary) { margin-top: 6px; }
 .r-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
 .r-entry .r-quiet + .r-quiet { margin-top: 4px; }
+.r-entry-attendees { margin-top: 8px; overflow-wrap: anywhere; }
+.r-entry-attendees label { min-height: 32px; padding-block: 5px; }
 .r-empty { margin: 8px 0 0; color: var(--ob-muted); }
 
 /* Details: one card beside the work, quiet values in label/value rows. */
