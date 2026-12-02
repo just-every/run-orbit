@@ -69,8 +69,8 @@ export async function hubspotFileExportFlow(f:Awaited<ReturnType<typeof launchFi
  };
  const company=await get('company','201000'),contact=await get('contact','8800000000000001'),
   optedOut=await get('contact','8800000000000004'),deal=await get('deal','308000'),wonDeal=await get('deal','308001');
- assert.deepEqual([company.record.name,company.record.primary_domain,company.record.owner_id],['Étoile & Fils, 東京','meridian-0.example.com',f.actor]);
- assert.deepEqual([contact.record.name,contact.record.email,contact.record.phone,contact.record.job_title,contact.record.company_id,contact.record.owner_id,contact.record.contactability],
+ assert.deepEqual([company.record.name,company.record.primary_domain,company.ownership.ownerId],['Étoile & Fils, 東京','meridian-0.example.com',f.actor]);
+ assert.deepEqual([contact.record.name,contact.record.email,contact.record.phone,contact.record.job_title,contact.record.company_id,contact.ownership.ownerId,contact.record.contactability],
   ['Zoë Dvořák 李','customer-0@example.com','+1 202 555 0100','Directrice, R&D',company.record.id,f.actor,'contactable']);
  assert.equal(optedOut.record.contactability,'do_not_contact');
  assert.deepEqual([deal.record.title,deal.record.value_cents,deal.record.expected_close_at,deal.record.company_id,deal.record.owner_id,deal.record.lifecycle,deal.record.queue_state],
