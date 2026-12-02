@@ -815,7 +815,7 @@
       "executable": false
     },
     "docs/imports/MOVING.md": {
-      "sha256": "b4c1d1798da84a42ebe7f6ab2587aefe9cdb1da9c71660176c3672ffba285b78",
+      "sha256": "a5e8d820b79610c04966036f99285fd8c3f80a4e67937c2698f228488dac8773",
       "executable": false
     },
     "docs/overview.md": {
@@ -6487,7 +6487,7 @@
       "executable": false
     },
     "src/core/features/imports/repository.ts": {
-      "sha256": "98cd0a0ae7dcecf61fc18394c40714b1a82534bd8b7d219b2ac3950ae18195b8",
+      "sha256": "90f3f07571cfa2062096cd6e0b256e3a7b89a7d39e5f1e621dbc2e35a66517e0",
       "executable": false
     },
     "src/core/features/imports/review-erasure.ts": {
@@ -11771,7 +11771,7 @@
       "executable": false
     },
     "tests/support/hubspot-file-boundaries.ts": {
-      "sha256": "33f3da3a3370cc1971dc4af0aab8cf01a30d5639a3a3ddf29bc2c541c74e7acf",
+      "sha256": "5bf708d2e60cf851f9442c4a23b73d74c477fbcd3ae4957a2d058be8f41700ee",
       "executable": false
     },
     "tests/support/hubspot-file-export.ts": {

@@ -42,7 +42,7 @@ export class ImportRepository {
   const namespace=`orbit:${input.vendor}:${input.account}`;
   const reusable=sql(`SELECT r.id FROM crm_import_reviews r LEFT JOIN ik_jobs j ON j.id=r.job_id
    WHERE r.actor_id=? AND r.namespace=? AND json_extract(r.plan_json,'$.fileDigest')=?
-    AND (r.job_id IS NULL OR j.state IN('queued','applying','failed','completed')) AND (${authority.sql})
+    AND (r.job_id IS NULL OR j.state NOT IN('undone','rolled_back')) AND (${authority.sql})
    ORDER BY r.created_at DESC,r.id DESC LIMIT 1`,this.actor.operatorId,namespace,digest,...authority.params!);
   const lookup=()=>this.db.prepare(reusable.sql).bind(...reusable.params!).first<string>('id');
   const previous=await lookup();

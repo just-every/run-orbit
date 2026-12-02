@@ -74,6 +74,15 @@ export async function hubspotFileBoundaries(f:Awaited<ReturnType<typeof launchFi
   return timers.length;
  }
  const fileTimers=await timersFor(`imports/${review.id}`),ordinaryTimers=await timersFor('imports/owners');
+ const many={companies:['Record ID,Company name',...Array.from({length:24},(_,i)=>`${1000+i},Undo company ${i}`)].join('\n')};
+ const undoable=await upload(many);
+ await finish(f,undoable);
+ const reversing=await json(await f.request(`imports/${undoable.id}/undo`,'POST',{confirmed:true}));
+ assert.equal(reversing.job.state,'undoing');
+ const duringUndo=await upload(many);
+ assert.equal(duringUndo.id,undoable.id,'An upload during reversal must keep the partially undone job');
+ await finish(f,undoable,'undo');
+ assert.notEqual((await upload(many)).id,undoable.id,'Completed undo permits a new review');
  const guardReview=await upload({deals:'Record ID,Deal name,Deal stage,Amount,Currency Code\n21,Review amount,Qualified,55.55,USD'});
  await f.db.prepare("UPDATE workspace_settings SET currency='EUR' WHERE id='workspace'").run();
  const currencyResult=await f.request(`imports/${guardReview.id}/apply`,'POST',{fingerprint:guardReview.fingerprint,confirmed:true});
