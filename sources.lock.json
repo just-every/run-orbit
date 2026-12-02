@@ -6483,7 +6483,7 @@
       "executable": false
     },
     "src/core/features/imports/repository.ts": {
-      "sha256": "00fa09308ef19094399da92737b31858d487b6a7a06166d036af6d23d107086a",
+      "sha256": "fc7d665ec37ee610b665bfd4e7127cc6185d4e050af144e7cea82ad7e1843bb2",
       "executable": false
     },
     "src/core/features/imports/review-erasure.ts": {
@@ -11767,7 +11767,7 @@
       "executable": false
     },
     "tests/support/hubspot-file-export.ts": {
-      "sha256": "79e02b704e19b140f109ad81dff50c8c6a0134f9d0531580b6264d78728ef73d",
+      "sha256": "77307a1554213909a56c7ecbcd80fc9aa9f89be18cb16d53e21f1c61b454a21b",
       "executable": false
     },
     "tests/support/hubspot-restore-proof.ts": {

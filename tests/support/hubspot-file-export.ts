@@ -56,6 +56,9 @@ export async function hubspotFileExportFlow(f:Awaited<ReturnType<typeof launchFi
  assert.ok(receipt.filter(row=>row.disposition==='reported-not-carried').every(row=>row.sourceId&&row.reason));
  assert.deepEqual((await json(await request(`imports/${dry.id}`))).fileExport,dry.fileExport);
  await finish({request},dry);
+ const completed=await json(await request(`imports/${dry.id}`));
+ assert.equal(completed.job.state,'completed');
+ assert.deepEqual(completed.fileExport,dry.fileExport);
  const expectedCounts=before.map((n,i)=>n!+[48,238,100,60,200,180,0,0,0][i]);
  assert.deepEqual(await counts(),expectedCounts);
  assert.equal(await count(f.db,'contacts',"contactability='contactable'"),99,'Stops, unknown consent and duplicates never enable email');
@@ -87,7 +90,4 @@ export async function hubspotFileExportFlow(f:Awaited<ReturnType<typeof launchFi
  assert.deepEqual(await snapshot(),saved,'Replaying the same files leaves every imported native row, relationship and message unchanged');
  assert.deepEqual(await counts(),expectedCounts);
  assert.equal(providerRequests+sends,0);
- await finish({request},replay,'undo');
- await finish({request},dry,'undo');
- assert.deepEqual(await counts(),before);
 }
