@@ -1,3 +1,4 @@
+import { publicProductConfig } from '../../../app/mounts/public-config';
 import {ZoomSettings} from './zoom-settings';
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import {BookingRecipe} from './booking-recipe';
@@ -40,7 +41,7 @@ export function ConnectedProducts({operators}:{operators:any[]}){
   {!resource.data&&!resource.error?<OperatorState>Loading connections…</OperatorState>:null}
   {[true,false,null].map(connected=>{
    const group=rows.filter(row=>row.connected===connected),id=connected===null?'integrations-status-unavailable':connected?'integrations-connected':'integrations-not-connected';
-   return group.length?<section key={id} className="operator-surface settings-card" aria-labelledby={id}><h2 id={id}>{connected===null?'Connection status unavailable':connected?'Connected to Orbit':'Not connected'}</h2>
+   return group.length?<section key={id} className="operator-surface settings-card" aria-labelledby={id}><h2 id={id}>{connected===null?'Connection status unavailable':connected?`Connected to ${publicProductConfig.name}`:'Not connected'}</h2>
     <ul className="settings-rows integration-rows">{group.map(row=><li key={row.key} data-product={row.key}>
      <div className="integration-row"><div><strong>{row.name}</strong><p>{row.job} · {row.state}</p></div>
       {row.action?<button type="button" className="integration-row__action" aria-expanded={open===row.key} aria-controls={`integration-${row.key}`} aria-label={`${row.action} ${row.name}`} onClick={()=>setOpen(open===row.key?'':row.key)}>{row.action}</button>:null}</div>

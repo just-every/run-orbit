@@ -1,3 +1,4 @@
+import { publicProductConfig } from '../../app/mounts/public-config';
 import { AuthError, createAuthHandler, createOperatorAuth, createSignInHandler, securityHeaders, type AuthConfig, type MailSender } from '@runeditrun/rer/modules/operator-auth';
 import { devAdmitted } from '@runeditrun/rer/modules/operator-auth/dev-admission';
 import { createDependencies } from '@runeditrun/rer/modules/dependencies';
@@ -11,7 +12,6 @@ import {OwnerClaimError} from '@runeditrun/rer/modules/owner-claim';
 import {ownerClaimResponse} from './owner-claim';
 import {ownerSigninResponse} from './owner-signin';
 import {demoSignIn} from './demo-signin';
-import {publicProductConfig} from '../../app/mounts/public-config.server';
 import {escapeHtml} from '../content/model';
 
 export const clientIp = (local: boolean) => (request: Request) => local ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '';
@@ -54,7 +54,7 @@ export type OrbitIdentity = NonNullable<ReturnType<typeof createOrbitIdentity>>;
 
 // PUBLIC-003: before an installation has its sign-in settings the page says so; the auth API refuses.
 /** A sign-in page with no way in yet: it says why and presents no credential field (PUBLIC-003). */
-const noWayIn = (message: string, method = 'GET') => new Response(method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in</title></head><body><main><h1>Sign in to ${escapeHtml(publicProductConfig.name)}</h1><p role="alert">${message}</p><p><a href="/">Home</a></p></main></body></html>`, { status: 200, headers: { ...securityHeaders(), 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+const noWayIn = (message: string, method = 'GET') => new Response(method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in</title></head><body><main><h1>Sign in</h1><p role="alert">${message}</p><p><a href="/">Home</a></p></main></body></html>`, { status: 200, headers: { ...securityHeaders(), 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
 const unconfigured = (path: string) => path === '/signin'
   ? noWayIn('Sign-in is not configured for this installation yet. Ask the person who runs it to finish its setup.')
   : Response.json({ error: 'auth_unconfigured' }, { status: 503, headers: securityHeaders() });
@@ -89,7 +89,7 @@ export async function identityResponse(request: Request, bindings: PlatformBindi
       const result = await auth.signOut(request);
       return new Response(null, { status: 303, headers: { ...securityHeaders(), 'Set-Cookie': result.cookie, Location: '/signin?notice=signed_out' } });
     }
-    const dependencies = await createDependencies({ db: bindings.DB, origin: config.origin, name: 'Orbit', provider: bindings.IDENTITY_PROVIDER, local: config.local, auth }).handle(request);
+    const dependencies = await createDependencies({ db: bindings.DB, origin: config.origin, name: publicProductConfig.name, provider: bindings.IDENTITY_PROVIDER, local: config.local, auth }).handle(request);
     return dependencies ?? await createSignInHandler(auth, {
       setup: async () => bindings.SETUP_TOKEN && !await options.ownerClaimed() ? { instructions: 'Use the setup token from your installation to claim the first owner.' } : null,
     })(request) ?? await createAuthHandler(auth)(request);

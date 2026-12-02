@@ -1,3 +1,4 @@
+import { publicProductConfig } from '../../../app/mounts/public-config';
 import './capture-setup.css';
 import {useEffect,useState} from 'react';
 import {CopyField} from './capture-copy-field';
@@ -11,7 +12,8 @@ type Pending={attemptId:string;sentAt:string;recipient:string;provider?:string};
 const quote=(value:string)=>JSON.stringify(value);
 // MAIL_FROM is a public variable applied by a full deploy; these are declared secrets.
 const order=['SENDGRID_API_KEY','MAIL_REPLY_TO','SENDGRID_UNSUBSCRIBE_GROUP_ID'];
-const accepted=(recipient:string,managed=false)=>managed?`Run Edit Run accepted the test email to ${recipient}. Open that mailbox and find “Orbit sender check”. Acceptance is not delivery; check Spam if it does not arrive.`:`SendGrid accepted the test email to ${recipient}. Open that mailbox and find “Orbit sender check”. Acceptance is not delivery; check Spam and SendGrid Activity if it does not arrive.`;
+const senderCheckSubject = `${publicProductConfig.name} sender check`;
+const accepted=(recipient:string,managed=false)=>managed?`Run Edit Run accepted the test email to ${recipient}. Open that mailbox and find “${senderCheckSubject}”. Acceptance is not delivery; check Spam if it does not arrive.`:`SendGrid accepted the test email to ${recipient}. Open that mailbox and find “${senderCheckSubject}”. Acceptance is not delivery; check Spam and SendGrid Activity if it does not arrive.`;
 
 export function MailSenderSetup({local,configured,provider}:{local?:boolean;configured:boolean;provider?:'rer'|'sendgrid'}){
  const managed=provider==='rer';
@@ -54,7 +56,7 @@ export function MailSenderSetup({local,configured,provider}:{local?:boolean;conf
   <button type="button" disabled={busy} onClick={()=>void preview()}>Review test email</button>
   {test&&<section><p>To: {test.recipient}</p><p>Subject: {test.subject}</p><p>{test.body}</p>{!managed&&<p>SendGrid adds your configured unsubscribe links.</p>}<button type="button" disabled={busy} onClick={()=>void send()}>Approve and send test email to me</button></section>}
   {result&&<p role="status">{result}</p>}
-  {sent&&<button type="button" disabled={busy} onClick={()=>void received()}>I received “Orbit sender check”</button>}
+  {sent&&<button type="button" disabled={busy} onClick={()=>void received()}>I received “{senderCheckSubject}”</button>}
   {result&&<button type="button" disabled={busy} onClick={()=>{setAttempt(crypto.randomUUID());setResult('');setSent(false);}}>Start a new test</button>}
   </div>:null}
  </div>;

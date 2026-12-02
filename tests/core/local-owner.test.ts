@@ -67,7 +67,7 @@ test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin and setup-o
   const stateDir=await realpath(await mkdtemp(join(tmpdir(),'orbit-signin-'))),statePath=join(stateDir,'production.json');
   try {
    await writeFile(statePath,JSON.stringify({version:1,kind:'rer-deploy-owner-state',...target,origin:undefined,owned:{worker:{status:'created'},d1:{DB:{status:'created',id:'orbit-d1'}},r2:{},kv:{},queues:{}},receipt:{provider:live}}));
-   const cloudflare={async request(path:string,init?:{body?:{sql:string}}){
+   const cloudflare={accountId:target.accountId,async request(path:string,init?:{body?:{sql:string}}){
     if(path.endsWith('/settings'))return{bindings:[]};
     if(path.endsWith('/deployments'))return{deployments:[{id:live.deploymentId,versions:[{percentage:100,version_id:live.versionId}]}]};
     if(path.endsWith('/versions/'+live.versionId))return{id:live.versionId,resources:{script:{etag:live.etag}}};

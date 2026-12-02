@@ -1,3 +1,5 @@
+import {writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import {localOwner} from './local-owner.mjs';
 import {ensureLocalSourceKey} from './source-key.mjs';
 import { localInstaller } from '@runeditrun/rer/local-installer';
@@ -20,7 +22,14 @@ export const lifecycle = captureNotices(localInstaller({
  localOwner, features: model.features, node: '22.20.0', tools: ['pnpm', 'node'],
  failure: (error, { store }) => error instanceof LocalStateSafetyError ? store.redact(error.message) : undefined,
  // localState refuses legacy preview state under dist/ before anything builds over it.
- async prepare(context) { localState(context.root); context.localState = await selectLocalState(context.root); await privateDirectory(context.root, ['.wrangler', 'state']); if(context.verb==='setup')await ensureLocalSourceKey(context); },
+ async prepare(context) {
+  localState(context.root);
+  context.localState = await selectLocalState(context.root);
+  await privateDirectory(context.root, ['.wrangler', 'state']);
+  const name = context.input.APP_NAME?.trim();
+  if (name) await writeFile(join(context.root, 'src/branding.json'), JSON.stringify({ name }, null, 2) + '\n');
+  if (context.verb === 'setup') await ensureLocalSourceKey(context);
+ },
  guard: async ({ root }) => { await selectLocalState(root); },
  secrets: {
   keepExisting: true, originKey: 'AUTH_ORIGIN',

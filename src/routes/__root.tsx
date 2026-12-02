@@ -1,10 +1,10 @@
+import { publicProductConfig } from '../core/app/mounts/public-config';
 import { introGuardScript, introCss } from '../base/hydration/intro-guard';
 import { editorLeaf } from "../editor/leaf";
 import { fontLinks } from "../core/app/font-head";
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import styles from "../core/app/styles.css?url";
 import { NotFoundPage } from "../core/features/public/ui/not-found-page";
-import { publicProductConfig } from "../core/app/mounts/public-config";
 import { ink } from "../base/theme-frame";
 
 const { name, accentColor } = publicProductConfig;

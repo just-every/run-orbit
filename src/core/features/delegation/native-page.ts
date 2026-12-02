@@ -1,3 +1,4 @@
+import { publicProductConfig } from '../../app/mounts/public-config';
 import type {Context} from 'hono';
 import type {ContentfulStatusCode} from 'hono/utils/http-status';
 import {currentItem,settingsAreas,type NavItem} from '../operator/ui/nav';
@@ -6,10 +7,10 @@ export const escapeHtml=(value:unknown)=>String(value).replace(/[&<>"']/g,charac
 const areas=(current:NavItem|undefined)=>settingsAreas.map(item=>`<a href="${escapeHtml(item.path)}"${item===current?' aria-current="page"':''}>${escapeHtml(item.label)}</a>`).join('');
 const back='<span aria-hidden="true">← </span>NOW';
 /** Connected applications are drawn in the console's Settings frame with Team current, phone sheet included. */
-export function nativePage(title:string,body:string){const current=currentItem(settingsAreas,'/delegation/settings');return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)} · Orbit</title><link rel="stylesheet" href="/operator-native.css"></head><body><div class="operator-shell ob-app">
+export function nativePage(title:string,body:string){const current=currentItem(settingsAreas,'/delegation/settings'),name=escapeHtml(publicProductConfig.name);return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)} · ${name}</title><link rel="stylesheet" href="/operator-native.css"></head><body><div class="operator-shell ob-app">
 <a class="operator-skip-link" href="#operator-main">Skip to content</a>
 <header class="operator-header" data-menu="settings">
-<a class="operator-mark" href="/app" aria-label="Orbit home"><span class="ob-brand"><img class="ob-mark" src="/brand/mark.svg" alt="" width="34" height="34"><span class="ob-brand-name" data-rer-name>Orbit</span></span></a>
+<a class="operator-mark" href="/app" aria-label="${name} home"><span class="ob-brand"><img class="ob-mark" src="/brand/mark.svg" alt="" width="34" height="34"><span class="ob-brand-name" data-rer-name>${name}</span></span></a>
 <nav aria-label="Settings menu" class="operator-nav"><a class="operator-nav__back" href="/app">${back}</a><span class="operator-nav__label" aria-hidden="true">Settings</span>${areas(current)}</nav>
 <div class="operator-header__end"><form class="operator-signout" action="/auth/signout" method="post"><button class="operator-back-link">Sign out</button></form></div>
 <button class="operator-menu-toggle" type="button" aria-expanded="false" aria-controls="operator-menu-sheet">Menu</button>

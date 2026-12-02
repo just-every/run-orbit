@@ -1,4 +1,5 @@
 import { Link, notFound } from '@tanstack/react-router';
+import { publicProductConfig } from '../core/app/mounts/public-config';
 import { OperatorShell, OperatorState } from '../core/features/operator/ui/operator-shell';
 import { editorLeaf } from '../editor/leaf';
 
@@ -22,7 +23,7 @@ export function requireDetailId(id: string, kind: DetailKind) {
 export function OperatorDetailState({ kind, missing = false }: { kind: DetailKind; missing?: boolean }) {
   const page = pages[kind];
   return <OperatorShell title={missing ? 'Not found' : page.noun[0]!.toUpperCase() + page.noun.slice(1)}>
-    <OperatorState kind="error">{missing ? `This ${page.noun} does not exist.` : `Orbit could not load this ${page.noun}.`} <Link className="operator-back-link" to={page.list}>← {page.label}</Link></OperatorState>
+    <OperatorState kind="error">{missing ? `This ${page.noun} does not exist.` : `${publicProductConfig.name} could not load this ${page.noun}.`} <Link className="operator-back-link" to={page.list}>← {page.label}</Link></OperatorState>
   </OperatorShell>;
 }
 

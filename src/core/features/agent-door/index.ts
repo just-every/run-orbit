@@ -1,3 +1,4 @@
+import { publicProductConfig } from '../../app/mounts/public-config';
 import {obligationTools} from './obligations';
 import {createAgentDoor, type Trust, type ToolDefinition, type ResourceDefinition} from '../../../base/modules/agent-door/index.ts';
 import {createBusinessSettings} from '../../../base/modules/business-settings/index.ts';
@@ -29,7 +30,7 @@ function installationTrust(bindings: PlatformBindings): Trust | null {
 export function orbitTools(bindings:PlatformBindings) {return [...recordTools(bindings),...handoffTools(bindings),...obligationTools(bindings),...evidenceTools(bindings),...draftTools(bindings),...assistanceTools(bindings),...reportTools(bindings),...workflowTools(bindings),...captureSecurityTools(bindings),...graphTools(bindings)].map(nativeTool);}
 export function orbitResources(bindings:PlatformBindings) {return [recordResource(bindings),handoffResource(bindings),...evidenceResources(bindings),draftResource(bindings),...reportResources(bindings),outreachResource(bindings)];}
 export function orbitAgentDoor(bindings: PlatformBindings, tools: ToolDefinition[] = orbitTools(bindings), resources: ResourceDefinition[] = orbitResources(bindings)) {
-  return followingErasedEvents(bindings.DB,selectedGraphEvents(bindings,createAgentDoor({seed:'orbit',name:'Orbit',specialist:'sales rep',db:bindings.DB,
+  return followingErasedEvents(bindings.DB,selectedGraphEvents(bindings,createAgentDoor({seed:'orbit',name:publicProductConfig.name,specialist:'sales rep',db:bindings.DB,
     origin:bindings.AUTH_ORIGIN!,trust:installationTrust(bindings),people:orbitPeople(bindings),tools,resources,
     // Redaction of an erased subject's records happens in the erasure batch itself (a guarded, atomic batch is the
     // fence), so the door only needs the shared secret that lets a retried erased call answer `subject_erased`.

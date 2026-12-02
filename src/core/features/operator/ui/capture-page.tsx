@@ -1,3 +1,4 @@
+import { publicProductConfig } from '../../../app/mounts/public-config';
 import {readReviewSummary} from './review-line';
 import {CaptureMailRule} from './capture-mail-rule';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -44,10 +45,10 @@ function Start({ forward }: { forward: Overview['forward'] }) {
     <section className="capture-start" aria-labelledby="capture-start-heading">
       <span className="capture-start__icon">{icons.mail}</span>
       <div className="capture-start__main">
-        <h3 id="capture-start-heading">Your Orbit address</h3>
+        <h3 id="capture-start-heading">Your {publicProductConfig.name} address</h3>
         <p>Send customer mail to a private address and Orbit files it against the right contact.</p>
-        {ready ? <form method="post" action="/api/v1/capture/forward"><button className="orbit-button orbit-button--primary capture-start__button" type="submit">Create my Orbit address</button></form>
-          : <a className="orbit-button orbit-button--primary capture-start__button" href="/app/settings/capture/connect/address">Get my Orbit address</a>}
+        {ready ? <form method="post" action="/api/v1/capture/forward"><button className="orbit-button orbit-button--primary capture-start__button" type="submit">Create my {publicProductConfig.name} address</button></form>
+          : <a className="orbit-button orbit-button--primary capture-start__button" href="/app/settings/capture/connect/address">Get my {publicProductConfig.name} address</a>}
         {ready ? null : <p className="capture-note">A one-time step first: the address needs Orbit hosted on Cloudflare with a domain of your own. Without one, use the calendar link, a file upload, or Google or Microsoft below.</p>}
       </div>
       <ol className="capture-start__hints">
@@ -73,9 +74,9 @@ function Daily({ data, onChanged, focus }: { data: Overview; onChanged: () => vo
       <h3 id="capture-sources">Connected</h3>
       {data.sources.map((source) => <CaptureSource key={source.id} source={source} onChanged={onChanged} receivesMail={data.forward.configured && data.forward.available} />)}
     </section>
-    {!hasAddress ? <section className="capture-ways-list" aria-labelledby="capture-address-way"><h3 id="capture-address-way">Add your Orbit address</h3><ul><li>
-      <span className="capture-ways-list__icon">{icons.mail}</span><h3>Orbit address</h3><p>Bcc or forward customer mail to a private address. No setup in Google or Microsoft.</p>
-      <a href="/app/settings/capture/connect/address" aria-label="Set up your Orbit address">Set up <span aria-hidden="true">→</span></a></li></ul></section> : null}
+    {!hasAddress ? <section className="capture-ways-list" aria-labelledby="capture-address-way"><h3 id="capture-address-way">Add your {publicProductConfig.name} address</h3><ul><li>
+      <span className="capture-ways-list__icon">{icons.mail}</span><h3>{publicProductConfig.name} address</h3><p>Bcc or forward customer mail to a private address. No setup in Google or Microsoft.</p>
+      <a href="/app/settings/capture/connect/address" aria-label={`Set up your ${publicProductConfig.name} address`}>Set up <span aria-hidden="true">→</span></a></li></ul></section> : null}
     <OtherWays title="Connect another" />
   </>;
 }

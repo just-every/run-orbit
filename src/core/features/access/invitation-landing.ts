@@ -1,3 +1,4 @@
+import { publicProductConfig } from '../../app/mounts/public-config';
 import {securityHeaders} from '@runeditrun/rer/modules/operator-auth';
 import {sha256} from './mutations';
 
@@ -26,7 +27,7 @@ export async function invitationLanding(db:D1Database, url:URL, method:string, l
  const body = invitation ? pending(invitation,token,local,href) : accepted
   ? `<h1>Welcome back to ${escape(accepted.name)}</h1><p>You already accepted this invitation as <strong>${escape(accepted.email)}</strong>. Sign in with that address to open the records ${escape(accepted.name)} shares with you.</p><p><a class="action" href="${href}">Sign in as ${escape(accepted.email)}</a></p>`
   : '<h1>This invitation cannot be used</h1><p>The link has already been used, was withdrawn or has expired. Ask the person who invited you for a new invitation.</p><p><a href="/">Home</a></p>';
- const html = `<!doctype html><html lang="en" class="rer-themed"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${recipient ? `Invitation to ${escape(recipient.name)}` : 'Invitation'} · Orbit</title><link rel="stylesheet" href="/orbit-invitation.css"></head><body><main><p class="brand"><span data-rer-name>Orbit</span></p>${body}</main></body></html>`;
+ const html = `<!doctype html><html lang="en" class="rer-themed"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${recipient ? `Invitation to ${escape(recipient.name)}` : 'Invitation'} · ${escape(publicProductConfig.name)}</title><link rel="stylesheet" href="/orbit-invitation.css"></head><body><main><p class="brand"><span data-rer-name>${escape(publicProductConfig.name)}</span></p>${body}</main></body></html>`;
  // Send only the origin on the local confirmation POST so its CSRF check can verify it.
  return new Response(method==='HEAD'?null:html,{status:200,headers:{...securityHeaders(),'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':local?'strict-origin':'no-referrer','Content-Security-Policy':`default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action '${local?'self':'none'}'; frame-ancestors 'none'`}});
 }

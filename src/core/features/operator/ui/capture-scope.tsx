@@ -1,3 +1,4 @@
+import { publicProductConfig } from '../../../app/mounts/public-config';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { OperatorState } from './operator-shell';
 import type { CaptureCalendarWindow, CaptureOption, CaptureOptionsPage, CaptureSource } from './capture-types';
@@ -216,7 +217,7 @@ export function CaptureScope({
   const selectedNamesReady = optionsLoaded && !optionsLoading && !optionsError;
 
   return <section className="capture-source-scope" aria-labelledby={`capture-scope-${source.id}`}>
-    <h4 id={`capture-scope-${source.id}`}>Choose what Orbit may read</h4>
+    <h4 id={`capture-scope-${source.id}`}>Choose what {publicProductConfig.name} may read</h4>
     <p>Choose at least one label or folder for mail; calendar-only capture is also valid. Leave calendars unchecked when you want to capture mail only.</p>
     {optionsLoading ? <OperatorState>Loading all mail labels, folders and calendars…</OperatorState> : null}
     {optionsError ? <><OperatorState kind="error">{optionsError}</OperatorState><button className="orbit-button orbit-button--quiet" type="button" onClick={() => setDiscoveryAttempt((value) => value + 1)}>Retry discovery</button></> : null}

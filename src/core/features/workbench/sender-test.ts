@@ -1,10 +1,11 @@
+import { publicProductConfig } from '../../app/mounts/public-config';
 import {Hono} from 'hono';
 import {z} from 'zod';
 import type {AuthenticatedOperator} from '../identity';
 import type {OutboundMail} from '../../platform/outbound-mail';
 
-export const senderTestSubject='Orbit sender check';
-export const senderTestBody='Your Orbit customer mail sender is working. This is the test email you approved in Settings. No customer was contacted.';
+export const senderTestSubject=`${publicProductConfig.name} sender check`;
+export const senderTestBody=`Your ${publicProductConfig.name} customer mail sender is working. This is the test email you approved in Settings. No customer was contacted.`;
 /** A test belongs to the installation that sent it. Archives carry audit entries, never this identity, so a restored test is not this installation's. */
 const installationId="(SELECT id FROM delegation_installation)";
 export const senderTestedHere=`json_extract(details_json,'$.state')='received' AND (json_extract(details_json,'$.installation')=${installationId} OR (json_extract(details_json,'$.installation') IS NULL AND NOT EXISTS(SELECT 1 FROM audit_entries restored WHERE restored.action='data.restored')))`;
