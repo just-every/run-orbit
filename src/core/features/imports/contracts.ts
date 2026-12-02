@@ -45,6 +45,7 @@ export function missingIdentityMapping(vendor:ImportInput['vendor'],file:ImportF
 /** An exporter's own column name wins; otherwise suggest only an unambiguous common label, for any source. */
 export function defaultMapping(vendor:ImportInput['vendor'],kind:ImportKind,headers:string[]){
  return Object.fromEntries(fields[kind].flatMap(field=>{
+  if(kind==='deal'&&vendor!=='hubspot'&&(field==='status'||field==='currency'))return [];
   const expected=presets[vendor][kind]?.[field],exact=expected?headers.filter(header=>header.trim().toLowerCase()===expected.toLowerCase()):[];
   if(exact.length)return exact.length===1?[[field,exact[0]]]:[];
   for(const alias of vendor==='hubspot'&&kind==='note'?hubspotNoteAliases[field]??[]:[]){
