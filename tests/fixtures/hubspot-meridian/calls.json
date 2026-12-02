@@ -1,0 +1,472 @@
+{
+  "results": [
+    {
+      "id": "620000",
+      "properties": {
+        "hs_timestamp": "2026-10-20T12:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 00 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T12:15:00.000Z",
+      "updatedAt": "2026-10-20T13:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000000",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801000",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540000",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620001",
+      "properties": {
+        "hs_timestamp": "2026-10-20T13:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 01 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T13:15:00.000Z",
+      "updatedAt": "2026-10-20T14:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000001",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801001",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540001",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620002",
+      "properties": {
+        "hs_timestamp": "2026-10-20T14:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 02 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T14:15:00.000Z",
+      "updatedAt": "2026-10-20T15:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000002",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801002",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540002",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620003",
+      "properties": {
+        "hs_timestamp": "2026-10-20T15:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 03 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T15:15:00.000Z",
+      "updatedAt": "2026-10-20T16:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000003",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801003",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540003",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620004",
+      "properties": {
+        "hs_timestamp": "2026-10-20T16:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 04 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T16:15:00.000Z",
+      "updatedAt": "2026-10-20T17:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000004",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801004",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540004",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620005",
+      "properties": {
+        "hs_timestamp": "2026-10-20T17:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 05 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T17:15:00.000Z",
+      "updatedAt": "2026-10-20T18:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000005",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801005",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540005",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620006",
+      "properties": {
+        "hs_timestamp": "2026-10-20T18:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 06 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T18:15:00.000Z",
+      "updatedAt": "2026-10-20T19:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000006",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801006",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540006",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620007",
+      "properties": {
+        "hs_timestamp": "2026-10-20T19:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 07 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T19:15:00.000Z",
+      "updatedAt": "2026-10-20T20:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000007",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801007",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540007",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620008",
+      "properties": {
+        "hs_timestamp": "2026-10-20T20:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 08 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T20:15:00.000Z",
+      "updatedAt": "2026-10-20T21:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000008",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801008",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540008",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620009",
+      "properties": {
+        "hs_timestamp": "2026-10-20T21:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 09 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T21:15:00.000Z",
+      "updatedAt": "2026-10-20T22:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000009",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801009",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540009",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620010",
+      "properties": {
+        "hs_timestamp": "2026-10-20T22:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 10 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T22:15:00.000Z",
+      "updatedAt": "2026-10-20T23:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000010",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801010",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540010",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "620011",
+      "properties": {
+        "hs_timestamp": "2026-10-20T23:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_call_body": "Call 11 — financing and next review.",
+        "hs_call_title": "Sales check-in",
+        "hs_call_duration": "180000"
+      },
+      "createdAt": "2026-10-20T23:15:00.000Z",
+      "updatedAt": "2026-10-21T00:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000011",
+              "type": "call_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801011",
+              "type": "call_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540011",
+              "type": "call_to_deal"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

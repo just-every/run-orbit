@@ -1,0 +1,83 @@
+{
+  "account": "Meridian Instruments",
+  "files": {
+    "company": "companies.csv",
+    "contact": "contacts.csv",
+    "deal": "deals.csv"
+  },
+  "activities": {
+    "note": [
+      "notes-1.json",
+      "notes-2.json",
+      "notes-archived.json"
+    ],
+    "call": [
+      "calls.json"
+    ],
+    "meeting": [
+      "meetings.json"
+    ],
+    "task": [
+      "tasks.json"
+    ],
+    "email": [
+      "emails.json"
+    ]
+  },
+  "stages": {
+    "Closed Won": {
+      "pipeline": "Sales pipeline",
+      "stage": "Won"
+    },
+    "Closed Lost": {
+      "pipeline": "Sales pipeline",
+      "stage": "Lost"
+    },
+    "Presentation Scheduled": {
+      "pipeline": "Sales pipeline",
+      "stage": "Proposal"
+    },
+    "Qualified to Buy": {
+      "pipeline": "Sales pipeline",
+      "stage": "Qualified"
+    }
+  },
+  "members": {
+    "active": "users-active.csv",
+    "inactive": "users-inactive.csv",
+    "operatorIds": [
+      "3001",
+      "3002",
+      "3003",
+      "3004",
+      "3005",
+      "3006",
+      "3007",
+      "3008",
+      "3009",
+      "3010",
+      "3011",
+      "3012",
+      "3013",
+      "3014",
+      "3015",
+      "3016",
+      "3017",
+      "3018",
+      "3019",
+      "3020",
+      "3021"
+    ],
+    "owners": {
+      "Anaïs Mori": "3001",
+      "Søren Voss": "3002",
+      "7101": "3001",
+      "7102": "3002"
+    }
+  },
+  "subscriptions": {
+    "type": "Account follow-up",
+    "optedIn": "contacts-opted-in.csv",
+    "optedOutColumn": "Opted out of email: Account follow-up"
+  }
+}

@@ -1,0 +1,578 @@
+{
+  "results": [
+    {
+      "id": "640000",
+      "properties": {
+        "hs_timestamp": "2026-10-20T12:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 00",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "HIGH",
+        "hs_task_status": "COMPLETED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T12:15:00.000Z",
+      "updatedAt": "2026-10-20T13:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000000",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801000",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540000",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640001",
+      "properties": {
+        "hs_timestamp": "2026-10-20T13:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 01",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "NOT_STARTED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T13:15:00.000Z",
+      "updatedAt": "2026-10-20T14:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000001",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801001",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540001",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640002",
+      "properties": {
+        "hs_timestamp": "2026-10-20T14:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 02",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "NOT_STARTED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T14:15:00.000Z",
+      "updatedAt": "2026-10-20T15:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000002",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801002",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540002",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640003",
+      "properties": {
+        "hs_timestamp": "2026-10-20T15:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 03",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "COMPLETED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T15:15:00.000Z",
+      "updatedAt": "2026-10-20T16:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000003",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801003",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540003",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640004",
+      "properties": {
+        "hs_timestamp": "2026-10-20T16:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 04",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "NOT_STARTED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T16:15:00.000Z",
+      "updatedAt": "2026-10-20T17:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000004",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801004",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540004",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640005",
+      "properties": {
+        "hs_timestamp": "2026-10-20T17:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 05",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "NOT_STARTED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T17:15:00.000Z",
+      "updatedAt": "2026-10-20T18:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000005",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801005",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540005",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640006",
+      "properties": {
+        "hs_timestamp": "2026-10-20T18:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 06",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "COMPLETED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T18:15:00.000Z",
+      "updatedAt": "2026-10-20T19:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000006",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801006",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540006",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640007",
+      "properties": {
+        "hs_timestamp": "2026-10-20T19:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 07",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "NOT_STARTED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T19:15:00.000Z",
+      "updatedAt": "2026-10-20T20:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000007",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801007",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540007",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640008",
+      "properties": {
+        "hs_timestamp": "2026-10-20T20:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 08",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "NOT_STARTED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T20:15:00.000Z",
+      "updatedAt": "2026-10-20T21:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000008",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801008",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540008",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640009",
+      "properties": {
+        "hs_timestamp": "2026-10-20T21:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 09",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "COMPLETED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T21:15:00.000Z",
+      "updatedAt": "2026-10-20T22:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000009",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801009",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540009",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640010",
+      "properties": {
+        "hs_timestamp": "2026-10-20T22:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 10",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "NOT_STARTED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T22:15:00.000Z",
+      "updatedAt": "2026-10-20T23:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000010",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801010",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540010",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640011",
+      "properties": {
+        "hs_timestamp": "2026-10-20T23:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 11",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "NOT_STARTED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-20T23:15:00.000Z",
+      "updatedAt": "2026-10-21T00:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000011",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801011",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540011",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640012",
+      "properties": {
+        "hs_timestamp": "2026-10-21T00:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 12",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "COMPLETED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-21T00:15:00.000Z",
+      "updatedAt": "2026-10-21T01:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000012",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801012",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540012",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "640013",
+      "properties": {
+        "hs_timestamp": "2026-10-21T01:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_task_subject": "Review renewal 13",
+        "hs_task_body": "Check purchasing terms.",
+        "hs_task_priority": "MEDIUM",
+        "hs_task_status": "NOT_STARTED",
+        "hs_task_type": "TODO"
+      },
+      "createdAt": "2026-10-21T01:15:00.000Z",
+      "updatedAt": "2026-10-21T02:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000013",
+              "type": "task_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801013",
+              "type": "task_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540013",
+              "type": "task_to_deal"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,624 @@
+{
+  "results": [
+    {
+      "id": "610025",
+      "properties": {
+        "hs_note_body": "Customer discussion 25 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T13:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T13:15:00.000Z",
+      "updatedAt": "2026-10-21T14:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000025",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801025",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540025",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610026",
+      "properties": {
+        "hs_note_body": "Customer discussion 26 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T14:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T14:15:00.000Z",
+      "updatedAt": "2026-10-21T15:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000026",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801026",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540026",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610027",
+      "properties": {
+        "hs_note_body": "Customer discussion 27 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T15:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T15:15:00.000Z",
+      "updatedAt": "2026-10-21T16:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000027",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801027",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540027",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610028",
+      "properties": {
+        "hs_note_body": "Customer discussion 28 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T16:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T16:15:00.000Z",
+      "updatedAt": "2026-10-21T17:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000028",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801028",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540028",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610029",
+      "properties": {
+        "hs_note_body": "Customer discussion 29 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T17:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T17:15:00.000Z",
+      "updatedAt": "2026-10-21T18:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000029",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801029",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540029",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610030",
+      "properties": {
+        "hs_note_body": "Customer discussion 30 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T18:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T18:15:00.000Z",
+      "updatedAt": "2026-10-21T19:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000030",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801030",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540030",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610031",
+      "properties": {
+        "hs_note_body": "Customer discussion 31 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T19:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T19:15:00.000Z",
+      "updatedAt": "2026-10-21T20:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000031",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801031",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540031",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610032",
+      "properties": {
+        "hs_note_body": "Customer discussion 32 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T20:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T20:15:00.000Z",
+      "updatedAt": "2026-10-21T21:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000032",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801032",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540032",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610033",
+      "properties": {
+        "hs_note_body": "Customer discussion 33 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T21:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T21:15:00.000Z",
+      "updatedAt": "2026-10-21T22:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000033",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801033",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540033",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610034",
+      "properties": {
+        "hs_note_body": "Customer discussion 34 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T22:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T22:15:00.000Z",
+      "updatedAt": "2026-10-21T23:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000034",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801034",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540034",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610035",
+      "properties": {
+        "hs_note_body": "Customer discussion 35 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-21T23:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-21T23:15:00.000Z",
+      "updatedAt": "2026-10-22T00:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000035",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801035",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540035",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610036",
+      "properties": {
+        "hs_note_body": "Customer discussion 36 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-22T00:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-22T00:15:00.000Z",
+      "updatedAt": "2026-10-22T01:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000036",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801036",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540036",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610037",
+      "properties": {
+        "hs_note_body": "Customer discussion 37 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-22T01:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-22T01:15:00.000Z",
+      "updatedAt": "2026-10-22T02:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000037",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801037",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540037",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610038",
+      "properties": {
+        "hs_note_body": "Customer discussion 38 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-22T02:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-22T02:15:00.000Z",
+      "updatedAt": "2026-10-22T03:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000038",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801038",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540038",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610039",
+      "properties": {
+        "hs_note_body": "Customer discussion 39 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-22T03:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-22T03:15:00.000Z",
+      "updatedAt": "2026-10-22T04:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000039",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801039",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540039",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610040",
+      "properties": {
+        "hs_note_body": "Customer discussion 40 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-22T04:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-22T04:15:00.000Z",
+      "updatedAt": "2026-10-22T05:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000040",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801040",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540040",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "610041",
+      "properties": {
+        "hs_note_body": "Customer discussion 41 — ticket and purchasing terms recorded.",
+        "hs_timestamp": "2026-10-22T05:15:00.000Z",
+        "hubspot_owner_id": "7101",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-22T05:15:00.000Z",
+      "updatedAt": "2026-10-22T06:15:00.000Z",
+      "archived": false
+    }
+  ]
+}

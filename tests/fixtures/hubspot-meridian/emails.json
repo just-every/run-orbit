@@ -1,0 +1,121 @@
+{
+  "results": [
+    {
+      "id": "650000",
+      "properties": {
+        "hs_timestamp": "2026-10-20T12:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_email_subject": "Historic quote",
+        "hs_email_text": "Original quote history.",
+        "hs_attachment_ids": "96661003"
+      },
+      "createdAt": "2026-10-20T12:15:00.000Z",
+      "updatedAt": "2026-10-20T13:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000000",
+              "type": "email_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801000",
+              "type": "email_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540000",
+              "type": "email_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "650001",
+      "properties": {
+        "hs_timestamp": "2026-10-20T13:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_email_subject": "Historic quote",
+        "hs_email_text": "Original quote history.",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-20T13:15:00.000Z",
+      "updatedAt": "2026-10-20T14:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000001",
+              "type": "email_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801001",
+              "type": "email_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540001",
+              "type": "email_to_deal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "650002",
+      "properties": {
+        "hs_timestamp": "2026-10-20T14:15:00.000Z",
+        "hubspot_owner_id": "7102",
+        "hs_email_subject": "Historic quote",
+        "hs_email_text": "Original quote history.",
+        "hs_attachment_ids": null
+      },
+      "createdAt": "2026-10-20T14:15:00.000Z",
+      "updatedAt": "2026-10-20T15:15:00.000Z",
+      "archived": false,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000002",
+              "type": "email_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801002",
+              "type": "email_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540002",
+              "type": "email_to_deal"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

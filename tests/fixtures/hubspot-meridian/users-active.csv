@@ -1,0 +1,23 @@
+User ID,First name,Last name,Email address,Last login date,Assigned teams,Assigned role,Permissions
+3000,Róża,Sato,founder@meridian.example.com,2026-11-04,Leadership,Super Admin,Super Admin
+3001,Anaïs,Mori,seller-01@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3002,Søren,Voss,seller-02@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3003,Maya,Ibarra,seller-03@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3004,Niko,Tan,seller-04@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3005,Jo,Ribeiro,seller-05@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3006,Priya,Das,seller-06@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3007,Noa,Stein,seller-07@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3008,Leila,Haddad,seller-08@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3009,Émile,Santos,seller-09@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3010,Bao,Lin,seller-10@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3011,Ravi,Menon,seller-11@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3012,Josef,Novak,seller-12@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3013,Nadia,Elmi,seller-13@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3014,Iris,Ho,seller-14@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3015,Lina,Haddad,seller-15@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3016,Yuki,Abe,seller-16@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3017,Tara,Gupta,seller-17@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3018,Rita,Shaw,seller-18@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3019,Evan,Sol,seller-19@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3020,Mina,Yi,seller-20@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
+3021,Hana,Silva,seller-21@meridian.example.com,2026-11-04,Sales,Sales rep,Sales Access
