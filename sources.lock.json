@@ -11243,7 +11243,7 @@
       "executable": false
     },
     "tests/fixtures/hubspot-move-in/notes.json": {
-      "sha256": "ae0a80b00554b919cdf329887c91cbebc8bc4c7df29e46362a9a4b50c7847205",
+      "sha256": "e13d9f1d47ba4740bed355ccfa09f71bbd9cd2cf45066424632f340675618a68",
       "executable": false
     },
     "tests/fixtures/hubspot-move-in/README.md": {
