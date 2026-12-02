@@ -102,7 +102,8 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(row.kind==='deal'){
    const companies=linked(row,'company','company_ids'),contacts=linked(row,'contact','contact_ids');if(companies.length>1)throw new Error('Choose one company ID for the deal.');
    const stage=input.stages[data.stage];if(!stage||!stages.has(stage))throw new Error('Map this row’s source stage to a current Orbit stage.');
-   const reviewedDeal=input.vendor==='hubspot'&&(data.currency!==undefined||data.status!==undefined);
+   const requireValues=input.vendor==='hubspot'&&input.requireDealValues;
+   const reviewedDeal=input.vendor==='hubspot'&&(requireValues||!!data.currency||!!data.status);
    const amount=data.amount?Number(data.amount):0;
    const cents=reviewedDeal?hubSpotCents(data.amount):Math.round(amount*100);
    if(!Number.isFinite(cents)||cents<0||amount<0||cents>100000000000)throw new Error('Amount must be a non-negative decimal in the workspace currency.');
@@ -118,8 +119,8 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
     }catch{throw new Error('Close date is invalid.');}
    }
    const status=data.status?.toLowerCase();
-   if(data.status!==undefined&&!status)throw new Error('Export this deal with its current Deal Status.');
-   if(data.currency!==undefined&&!data.currency)throw new Error('Export this deal with its source currency.');
+   if(requireValues&&!status)throw new Error('Export this deal with its current Deal Status.');
+   if(requireValues&&!data.currency)throw new Error('Export this deal with its source currency.');
    if(status&&!['open','won','lost'].includes(status))throw new Error('Unsupported source deal status. Export the deal status as Open, Won or Lost.');
    if(data.currency&&data.currency.toUpperCase()!==settings?.currency)throw new Error('Deal currency differs from the Orbit workspace currency. Orbit cannot carry this amount without changing its meaning.');
    if(reviewedDeal){

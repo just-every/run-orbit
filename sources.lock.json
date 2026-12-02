@@ -4175,7 +4175,7 @@
       "executable": false
     },
     "scripts/hubspot-export.ts": {
-      "sha256": "c4bdb2080a602067a10e86dec819ecf4091a1722f2ec43a6c5de88849636195c",
+      "sha256": "f46b54531330b871ec1840b8c4ac6bb00d0f95b03531c84c1382fa8b779b57ac",
       "executable": false
     },
     "scripts/install-chromium-deps.py": {
@@ -6379,7 +6379,7 @@
       "executable": false
     },
     "src/core/features/imports/contracts.ts": {
-      "sha256": "82cd7531339af16d5cfee03d11297b1c8d9328bd543b17c21ea5e08912a1fb13",
+      "sha256": "f7a50893afbbb9541086f52fb6e7d247af19a0e1b5a4b48b52603a73b5b0a499",
       "executable": false
     },
     "src/core/features/imports/erasure.ts": {
@@ -6475,7 +6475,7 @@
       "executable": false
     },
     "src/core/features/imports/planner.ts": {
-      "sha256": "b11a5f02e430f71487e779a5db54b3e6dda3aac63b566e56a55351883fe98dae",
+      "sha256": "f981c3b00f5022746f8d031e3959b47495cc9248bf3154ccd8ab6f990205354c",
       "executable": false
     },
     "src/core/features/imports/repository.ts": {
@@ -11775,7 +11775,7 @@
       "executable": false
     },
     "tests/support/hubspot-move-proof.ts": {
-      "sha256": "75868e4665b0a60ef719634b18f1a5af8a5af3f9bb26a7d3576d945eef5871c8",
+      "sha256": "d77ebf1d1ed61c7056272400d70b1412e73dad2e89bdfad3d4b9309b71f59ed5",
       "executable": false
     },
     "tests/support/hubspot-move-regressions.ts": {

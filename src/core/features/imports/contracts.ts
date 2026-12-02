@@ -6,6 +6,7 @@ export const importInput = z.object({
  files:z.array(z.object({kind:z.enum(kinds),name:z.string().min(1).max(150),csv:z.string().max(2_000_000),mapping:z.record(z.string().max(60),z.string().max(200)),customFields:z.array(z.string().min(1).max(200)).max(100).optional(),separator:z.enum([';',',','|']).default(';')}).strict()).min(1).max(8),
  owners:z.record(z.string().max(200),z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/).nullable()).optional(),
  stages:z.record(z.string().max(200),z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/)).default({}),
+ requireDealValues:z.literal(true).optional(),
  contactability:z.enum(['mapped_permission','confirmed_contactable']).default('mapped_permission'),
 }).strict();
 export type ImportInput=z.infer<typeof importInput>;

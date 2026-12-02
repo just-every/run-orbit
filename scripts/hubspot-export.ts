@@ -137,10 +137,17 @@ export async function readHubSpotExport(manifestPath:string) {
     mapping.dnc = stopMarker;
    }
   }
+  const createDateHeader=headers.find(header=>header.trim().toLowerCase()==='create date');
   for(const [index, value] of values.entries()){
    const record = entries(headers,value), id = kind === 'suppression' ? String(index+2) : record[idColumn].trim();
    const origin = {kind,file,row:index+2,id};
    rows.push(origin);
+   if(kind==='deal' && ['won','lost'].includes(record[mapping.status]?.trim().toLowerCase())){
+    if(!createDateHeader || !record[createDateHeader]?.trim())
+     warnings.push({...origin,reason:'No HubSpot Create date was supplied. Orbit uses import time for creation, so this deal cannot supply its historical sales-cycle length.'});
+    if(!record[mapping.close_date]?.trim())
+     warnings.push({...origin,reason:'No HubSpot Close date was supplied. This closed deal cannot be placed in a historical revenue period.'});
+   }
    if(kind==='contact' && record[mapping.company_name]?.trim() && !record[mapping.company_ids]?.trim()){
     warnings.push({...origin,reason:'Company Name is a text property. No associated company ID was supplied for this contact.'});
    }
@@ -164,8 +171,9 @@ export async function readHubSpotExport(manifestPath:string) {
   let continuation:{archived:boolean; file:string}|undefined;
   for(const [index, path] of paths.entries()){
    const source = path, decoded = page.parse(JSON.parse(await read(path)));
-   if(continuation && decoded.results.some(item=>item.archived!==continuation.archived))
-    throw new Error(`${continuation.file} has more results. Supply its continuation before changing archive views.`);
+   const previousPage=continuation;
+   if(previousPage && decoded.results.some(item=>item.archived!==previousPage.archived))
+    throw new Error(`${previousPage.file} has more results. Supply its continuation before changing archive views.`);
    if(decoded.paging?.next && (!decoded.results.length || decoded.results.some(item=>item.archived!==decoded.results[0].archived)))
     throw new Error(`${source} has an ambiguous continuation. Export separate active and archived pages.`);
    continuation = decoded.paging?.next ? {file:source,archived:decoded.results[0].archived} : undefined;
@@ -238,7 +246,7 @@ export async function readHubSpotExport(manifestPath:string) {
    if(!members.some(member=>member.id===id && member.active)) throw new Error(`Approved member ${id} is absent from the active HubSpot users export.`);
   }
  }
- const input = importInput.parse({vendor:'hubspot',account:config.account,files});
+ const input = importInput.parse({vendor:'hubspot',account:config.account,files,requireDealValues:true});
  const digest = createHash('sha256').update(JSON.stringify([...hashes.values()])).digest('hex');
  return {input, config, rows, rejected, warnings, subscriptions, members, digest};
 }

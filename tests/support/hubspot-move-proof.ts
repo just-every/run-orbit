@@ -93,6 +93,8 @@ export async function hubSpotMoveProof(){
   await f.db.prepare("DELETE FROM first_run_setup WHERE id='workspace'").run();
   await json(await f.request('setup','POST',{ownerName:'Róża Sato',name:'Meridian Instruments',timezone:'America/New_York',currency:'USD',stages:'Qualified\nProposal\nWon\nLost'}));
   const source = await readHubSpotExport(hubSpotManifest);
+  assert.ok(source.warnings.some(item=>item.kind==='deal'&&item.id==='540000'&&item.file==='deals.csv'&&item.row===2),
+   'The closed deal has no source creation time for its sales cycle');
   const snapshot = async () => Object.fromEntries(await Promise.all([
    'operators','access_memberships','access_invitations','identity_proofs','companies','contacts','opportunities','opportunity_contacts',
    'record_ownership','timeline_entries','timeline_entry_records','sales_tasks','crm_import_stops','outbound_messages','record_mail_outbound_messages',
