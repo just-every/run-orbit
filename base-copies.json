@@ -1180,11 +1180,16 @@
         "modules/agent-door/wire.ts"
       ],
       "adapted": {
-        "src/base/modules/agent-door/operator-people.ts": "8b925fa5ffaa577df9f2e4ebab6ede8af5155baa"
+        "src/base/modules/agent-door/operator-people.ts": "8b925fa5ffaa577df9f2e4ebab6ede8af5155baa",
+        "src/base/modules/agent-door/credentials.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006"
       },
       "acknowledged": {
         "src/base/modules/agent-door/operator-people.ts": {
-          "sha256": "042627b64703f40211460fa1e4b918f24f7b67102521d891098095de36c5ef39",
+          "sha256": "03a42eaa24d160649351e412d28230ad1f008a86cb29cd83b0314bcac99b1001",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/credentials.ts": {
+          "sha256": "32c3b0f70ddaf5ef4d5725f90053e6ca083758e30007e00a05025b3f010ff43b",
           "mode": "100644"
         }
       }
