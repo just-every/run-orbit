@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {parseCsv} from '../../../shared/csv';
 import type {Diagnostic} from '../../../../modules/import-kit/types';
+import {canonicalJson,sha256} from '../../../../modules/import-kit/d1/index';
 import {defaultMapping, importInput, type ImportFile, type ImportKind} from '../contracts';
 import {email, type ConnectedSource} from '../source';
 import {HubSpotError} from './provider';
@@ -49,6 +50,13 @@ export async function reviewFiles(request:Request){
    throw new HubSpotError(400,`Invalid or repeated HubSpot export part “${key}”.`);
   parts.set(key,value);
  }
+ const fileIdentity=[];
+ for(const [part,file] of parts){
+  if(file.size>2_000_000)abort(`${file.name}: files must be at most 2 MB.`);
+  fileIdentity.push([part,file.name,sha256(new Uint8Array(await file.arrayBuffer()))]);
+ }
+ fileIdentity.sort(([a],[b])=>a.localeCompare(b));
+ const digest=sha256(canonicalJson([config,fileIdentity]));
  const files:ImportFile[]=[],diagnostics:Diagnostic[]=[],rowValues:Record<string,Record<string,string>>={},errorsForRows:Record<string,string>={};
  diagnostics.push({severity:'warning',code:'HUBSPOT_FILE_EXPORT',message:'Receipt covers supplied files. HubSpot data absent from those files is outside this review.'});
  const connected:ConnectedSource={artifacts:[],diagnostics,errors:{},rowValues,rowErrors:errorsForRows};
@@ -157,5 +165,5 @@ export async function reviewFiles(request:Request){
  }
  const input=importInput.safeParse({vendor:'hubspot',account:`HubSpot ${config.portalId}`,files,owners:config.owners,stages});
  if(!input.success)throw new HubSpotError(400,'Provide at least one supported HubSpot record or suppression CSV with valid file names and mappings.');
- return {input:input.data,connected};
+ return {input:input.data,connected,digest};
 }

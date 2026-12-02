@@ -16,11 +16,11 @@ export function hubspotRoutes(db:D1Database,config:HubSpotConfig){const app=new 
  app.onError((error,c)=>error instanceof HubSpotError?c.json({error:error.message,retryAt:error.retryAt},error.status):c.json({error:'HubSpot import stopped. Review its saved checkpoint and connection settings.'},409));
  app.use('*',async(c,next)=>{await owner(db,c.get('operator'));await next();});
  app.post('/files/dry-run',async c=>{
-  const actor=c.get('operator'),{input,connected}=await reviewFiles(c.req.raw),p=importAuthority(actor);
+  const actor=c.get('operator'),{input,connected,digest}=await reviewFiles(c.req.raw),p=importAuthority(actor);
   try{
-   return c.json(await new ImportRepository(db,actor).dryRun(input,[],connected,{
+   return c.json(await new ImportRepository(db,actor).reviewedFiles(input,connected,{
     sql:`(${p.sql}) AND EXISTS(SELECT 1 FROM operators WHERE id=? AND setup_owner=1)`,params:[...p.params!,actor.operatorId],
-   }));
+   },digest));
   }catch(error){
    if(error instanceof RecordError)return c.json({error:error.message},error.status);
    if(error instanceof Error)return c.json({error:importFailureWords(error)},409);

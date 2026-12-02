@@ -815,7 +815,7 @@
       "executable": false
     },
     "docs/imports/MOVING.md": {
-      "sha256": "e80254484267ac03811f6c66bcbe4447aecf0847bb502cf40a7645537473dc9b",
+      "sha256": "20cbdbeffd52fea190a420d2d4fdf6e01da9f10a68deeab41927896e0dbc7bf7",
       "executable": false
     },
     "docs/overview.md": {
@@ -6395,7 +6395,7 @@
       "executable": false
     },
     "src/core/features/imports/hubspot/file-export.ts": {
-      "sha256": "f00fd398f37b59e45ff1dc25176d4022f0a0df919d92546c90c7a1c8594fc52a",
+      "sha256": "ead28ed7af51e270b9f8757c204f246e9ad6bfbceeb26c36f2bb8349aaabb268",
       "executable": false
     },
     "src/core/features/imports/hubspot/file-notes.ts": {
@@ -6415,7 +6415,7 @@
       "executable": false
     },
     "src/core/features/imports/hubspot/routes.ts": {
-      "sha256": "3ab1769bb5a629208f661d020d05f7692494efab0c0c871adf783883f17c2d03",
+      "sha256": "b279f10cee0c7d4ed2498009c9f8eb276a066813b08642587b43bac112fbf855",
       "executable": false
     },
     "src/core/features/imports/mailboxes.ts": {
@@ -6483,7 +6483,7 @@
       "executable": false
     },
     "src/core/features/imports/repository.ts": {
-      "sha256": "fc7d665ec37ee610b665bfd4e7127cc6185d4e050af144e7cea82ad7e1843bb2",
+      "sha256": "1de55f103df210d4e0267248473aa663f5721888a5578d3a76709e9769c283b4",
       "executable": false
     },
     "src/core/features/imports/review-erasure.ts": {
@@ -6495,7 +6495,7 @@
       "executable": false
     },
     "src/core/features/imports/reviews.ts": {
-      "sha256": "6c50c5be6dfc4db3b40f5073f8716fe634e6f51add26aff3b384462aa2f1acfa",
+      "sha256": "b7de5ddc310cc0880472f5b08b04bed52d37f163bc3dece595c4483879ed7e96",
       "executable": false
     },
     "src/core/features/imports/routes.ts": {
@@ -11767,7 +11767,7 @@
       "executable": false
     },
     "tests/support/hubspot-file-export.ts": {
-      "sha256": "5d09e19218e17354e5bc5da831afec16ea29e616c79085c00fd5f4440b7d6f43",
+      "sha256": "9759f881f3b46cd4a21e949b8c9ac26d37617ef6b15bf7630fe8ff45736fc454",
       "executable": false
     },
     "tests/support/hubspot-restore-proof.ts": {

@@ -86,6 +86,8 @@ export async function hubspotFileExportFlow(f:Awaited<ReturnType<typeof launchFi
   .map(table=>f.db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all().then(result=>result.results)));
  const saved=await snapshot();
  const replay=await json(await request(upload,'POST',files));
+ assert.equal(replay.id,dry.id,'An identical file set and mapping reopens the completed review');
+ assert.equal(replay.job.id,completed.job.id);
  await finish({request},replay);
  assert.deepEqual(await snapshot(),saved,'Replaying the same files leaves every imported native row, relationship and message unchanged');
  assert.deepEqual(await counts(),expectedCounts);
