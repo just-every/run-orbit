@@ -11431,7 +11431,7 @@
       "executable": false
     },
     "tests/rer/onboarding.test.mjs": {
-      "sha256": "50ef8977f3654bc7d3db72bbf1d25cc7de91499be256df1d4f204bbf957fd081",
+      "sha256": "249213c3cecbff5363acf6ac5caaf47798c1c61f0470ccb2e5ed9e41450ef988",
       "executable": false
     },
     "tests/rer/operator-actions-journey.mjs": {
