@@ -5,6 +5,10 @@ import { operatorManagementPolicy } from '../../../ext/records';
 import { companyDomainKey } from '../records/identity';
 import { createId } from '../../shared/ids';
 import { audit, RecordError, timeline, mutationJob } from '../records/shared';
+export function canProvisionOperator(actorId:string,email:string,displayName:string){
+ return operatorManagementPolicy.canInvite({actorId,email,displayName});
+}
+
 export class SettingsRepository {
  constructor(readonly db:D1Database){}
  async read(){const [workspace,operators,pipelines]=await Promise.all([this.db.prepare("SELECT * FROM workspace_settings WHERE id='workspace'").first(),this.db.prepare(`SELECT id,email,display_name,status,setup_owner,EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=operators.id) AS collaborator,(EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=operators.id) AND NOT EXISTS(SELECT 1 FROM access_memberships m WHERE m.operator_id=operators.id)) AS invited FROM operators WHERE ${operatorListingPredicate('operators')} ORDER BY created_at,id`).all(),new PipelinesRepository(this.db).read()]);return {workspace,operators:operators.results,...pipelines};}
@@ -21,7 +25,7 @@ export class SettingsRepository {
  }
  /** Who saved the workspace last, to name them when their change meets yours. */
  private async lastEditor(){const row=await this.db.prepare("SELECT o.display_name AS name FROM audit_entries a JOIN operators o ON o.id=a.actor_id WHERE a.entity_type='workspace' AND a.entity_id='workspace' AND a.action='workspace.updated' ORDER BY a.occurred_at DESC LIMIT 1").first<{name:string}>();return row?.name??null;}
- async invite(email:string,name:string,actor:string){if(!operatorManagementPolicy.canInvite({actorId:actor,email,displayName:name}))throw new RecordError(403,'The operator management policy does not permit this invitation.');const id=createId(),now=new Date().toISOString();try{await this.db.batch([this.db.prepare("INSERT INTO operators(id,email,display_name,status,created_at,updated_at) VALUES(?,?,?,'active',?,?)").bind(id,email.toLowerCase(),name,now,now),audit(this.db,actor,'operator.invited','operator',id)]);}catch(error){if(String(error).includes('UNIQUE'))throw new RecordError(409,'An operator already uses this email.');throw error;}return {id};}
+ async invite(email:string,name:string,actor:string){if(!canProvisionOperator(actor,email,name))throw new RecordError(403,'The operator management policy does not permit this invitation.');const id=createId(),now=new Date().toISOString();try{await this.db.batch([this.db.prepare("INSERT INTO operators(id,email,display_name,status,created_at,updated_at) VALUES(?,?,?,'active',?,?)").bind(id,email.toLowerCase(),name,now,now),audit(this.db,actor,'operator.invited','operator',id)]);}catch(error){if(String(error).includes('UNIQUE'))throw new RecordError(409,'An operator already uses this email.');throw error;}return {id};}
  async remove(id:string,actor:string,choices?:RemovalChoices,sessionId?:string){if(!operatorManagementPolicy.canRemove({actorId:actor,operatorId:id}))throw new RecordError(403,'The operator management policy does not permit this removal.');return removeWithHandover(this.db,id,actor,choices,sessionId);}
 
  async stages(stages:{id?:string;name:string}[],actor:string){return new PipelinesRepository(this.db).legacyStages(stages,actor);}

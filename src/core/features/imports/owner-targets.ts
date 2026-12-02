@@ -49,10 +49,10 @@ export async function importOwnerSnapshots(db:D1Database,records:{kind:string;id
  return snapshots;
 }
 /** Each mapping is an independent, reviewed Kit effect with its own before-image. */
-export function plannedOwner(snapshots:Map<string,OwnerSnapshot>,namespace:string,kind:string,id:string,sourceId:string,owner:{ownerId:string|null;ownerName:string|null},actor:string,at:string,importName:string){
+export function plannedOwner(snapshots:Map<string,OwnerSnapshot>,namespace:string,kind:string,id:string,sourceId:string,owner:{ownerId:string|null;ownerName:string|null},actor:string,at:string,importName:string,newRecordUpdatedAt=at){
  const targetKind=`${kind}-owner`,snapshot=snapshots.get(`${kind}:${id}`),previous=snapshot?.row,saved=snapshot?.marker;
  if(saved){const value=JSON.parse(saved.original_json),revision=value.history?.reviewedRevision;if(value.history?.namespace===namespace||value.history?.id===nativeId(namespace,'owner-history',`${kind}:${sourceId}`))return [{targetKind,targetId:id,...revision?{expectedRevision:revision}:{},value}];}
  if((previous?.owner_id??null)===owner.ownerId)return [];
  const value=previous?{row:previous,recordUpdatedAt:snapshot!.recordUpdatedAt,history:saved?JSON.parse(saved.original_json).history??null:null}:null,revision=value?(saved?.revision??sha256(canonicalJson(value))):null;
- return [{targetKind,targetId:id,...revision?{expectedRevision:revision}:{},value:{recordUpdatedAt:snapshot?.recordUpdatedAt??at,row:{record_type:kind,record_id:id,owner_id:owner.ownerId,revision:(previous?.revision??0)+1,updated_at:at},history:{namespace,reviewedRevision:revision,id:createId(),previous:previous?.owner_id??null,previousOwnerName:snapshot?.ownerName??null,ownerName:owner.ownerName,actor,importName}}}];
+ return [{targetKind,targetId:id,...revision?{expectedRevision:revision}:{},value:{recordUpdatedAt:snapshot?.recordUpdatedAt??newRecordUpdatedAt,row:{record_type:kind,record_id:id,owner_id:owner.ownerId,revision:(previous?.revision??0)+1,updated_at:at},history:{namespace,reviewedRevision:revision,id:createId(),previous:previous?.owner_id??null,previousOwnerName:snapshot?.ownerName??null,ownerName:owner.ownerName,actor,importName}}}];
 }

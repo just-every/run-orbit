@@ -1271,8 +1271,8 @@ Core · target · **partial** · Cites BASE-DATA-001, BASE-INPUT-001 · Rules D-
 1. Choose Pipedrive, connect an authorized account containing two pipelines, cross-linked activities and deal files, preview/apply, resume a rate-limited page and rerun; reconcile every exported entity and association, then undo without losing a native note.
 2. Include a real authorized export.
 
-**Evidence.** `src/core/features/imports/contracts.ts`; `tests/core/crm-import.test.ts`
-**Gap.** Pipedrive core CSV presets exist; complete connected migration, products, activity history and files remain missing.
+**Evidence.** `src/core/features/imports/pipedrive/routes.ts`; `src/core/features/imports/pipedrive/export-routes.ts`; `tests/e2e/imports-pipedrive.mjs`
+**Gap.** Reviewed CSV and connected subset exist. Saved API exports reconcile people, organizations, deals, notes, timed tasks and team/pipeline preparation. Archived deals, restricted visibility, product and lead lifecycles, file contents and complete connected migration remain pending.
 
 #### MIGRATE-003 — Salesforce Sales Cloud migration
 

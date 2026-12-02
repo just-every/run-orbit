@@ -34,6 +34,9 @@ Official references: [record exports](https://knowledge.hubspot.com/import-and-e
 
 ## Pipedrive
 
+For a saved Pipedrive API export, the installation owner can use the [Pipedrive export API](https://github.com/just-every/run-orbit/blob/main/tools/pipedrive-move-in.md) with an Orbit session and the export file. This preserves source IDs, supported sales data and explicit subscription states. The owner approves active sellers by source ID before Orbit gives them full sales access. Orbit sends no invitations, assignment notices or customer messages during the move.
+
+
 Export People, Organizations, Deals and Notes separately under Tools and apps → Export data → CSV. Include system IDs and linked-record IDs. The documented English ID labels include Person - ID, Organization - ID and Deal - ID. Other selected headers vary; map them explicitly. Export notes separately with their note ID, content, occurrence time and linked records. Include people without deals.
 
 Map the primary email's Marketing status to permission and custom do-not-contact fields to do-not-contact. Unsubscribed or bounced addresses remain stopped. A People export does not establish that independently retained email suppression statuses with no surviving person are complete; supply a separate suppression CSV from your available suppression source too.

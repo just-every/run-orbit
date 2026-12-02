@@ -14,13 +14,31 @@ import {reviewStatements,reviewPlan} from './reviews';
 import {importOwnerSummary} from './owners';
 import {importReviewRows} from './review-labels';
 import type { ImportInput } from './contracts';
+const pipedriveExportPrefix='orbit:pipedrive:api-export-';
 export const importAuthority=(actor:AuthenticatedOperator)=>sql("EXISTS(SELECT 1 FROM sessions s JOIN operators o ON o.id=s.operator_id JOIN access_memberships m ON m.operator_id=o.id WHERE s.id=? AND s.operator_id=? AND s.revoked_at IS NULL AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND o.status='active' AND m.workspace_id='workspace' AND m.status='active' AND m.role='legacy_operator' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=o.id)) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))",actor.sessionId,actor.operatorId);
 export class ImportRepository {
  constructor(readonly db:D1Database,readonly actor:AuthenticatedOperator){}
- context(namespace:string,review?:{id:string;fingerprint:string},undo=false):D1ImportContext{return{destination:'workspace',namespace,mappingVersion:'orbit-csv-v1',batchSize:10,maxBatches:1,reversalPolicy:'preserve-conflicts',storage:{database:this.db,targets:{...targets,write:target=>ownerKinds.includes(target.targetKind)?writeOwnerTarget(target,undo?this.actor.operatorId:undefined):targets.write(target),remove:(destination,kind,id)=>ownerKinds.includes(kind)?removeOwnerTarget(kind,id,undo?this.actor.operatorId:undefined):targets.remove(destination,kind,id),preparePreservedUndo:prepareUndo}},authorization:{principalId:this.actor.operatorId,predicate:(_action,destination)=>{if(destination!=='workspace')return sql('0');const p=importAuthority(this.actor);return review?sql(`(${p.sql}) AND EXISTS(SELECT 1 FROM crm_import_reviews WHERE id=? AND actor_id=? AND fingerprint=? AND plan_json<>'null') AND (NOT EXISTS(SELECT 1 FROM crm_import_hubspot_reviews h WHERE h.review_id=?) OR (EXISTS(SELECT 1 FROM operators WHERE id=? AND setup_owner=1) AND EXISTS(SELECT 1 FROM crm_import_hubspot_reviews h JOIN crm_import_hubspot_pulls p ON p.id=h.pull_id JOIN crm_import_hubspot_connection c ON c.id=p.connection_id WHERE h.review_id=? AND p.state='reviewable' AND c.state='connected' AND c.secret_ciphertext IS NOT NULL))) AND (${connectedReviewAuthority(review.id).sql})`,...p.params!,review.id,this.actor.operatorId,review.fingerprint,review.id,this.actor.operatorId,review.id,...connectedReviewAuthority(review.id).params!):p;}}};}
+ context(namespace:string,review?:{id:string;fingerprint:string},undo=false):D1ImportContext{return{destination:'workspace',namespace,mappingVersion:'orbit-csv-v1',batchSize:10,maxBatches:1,reversalPolicy:'preserve-conflicts',storage:{database:this.db,targets:{...targets,write:target=>ownerKinds.includes(target.targetKind)?writeOwnerTarget(target,undo?this.actor.operatorId:undefined):targets.write(target),remove:(destination,kind,id)=>ownerKinds.includes(kind)?removeOwnerTarget(kind,id,undo?this.actor.operatorId:undefined):targets.remove(destination,kind,id),preparePreservedUndo:prepareUndo}},authorization:{principalId:this.actor.operatorId,predicate:(_action,destination)=>{if(destination!=='workspace')return sql('0');const native=importAuthority(this.actor),p=namespace.startsWith(pipedriveExportPrefix)?sql(`(${native.sql}) AND EXISTS(SELECT 1 FROM operators WHERE id=? AND setup_owner=1)`,...native.params!,this.actor.operatorId):native;return review?sql(`(${p.sql}) AND EXISTS(SELECT 1 FROM crm_import_reviews WHERE id=? AND actor_id=? AND fingerprint=? AND plan_json<>'null') AND (NOT EXISTS(SELECT 1 FROM crm_import_hubspot_reviews h WHERE h.review_id=?) OR (EXISTS(SELECT 1 FROM operators WHERE id=? AND setup_owner=1) AND EXISTS(SELECT 1 FROM crm_import_hubspot_reviews h JOIN crm_import_hubspot_pulls p ON p.id=h.pull_id JOIN crm_import_hubspot_connection c ON c.id=p.connection_id WHERE h.review_id=? AND p.state='reviewable' AND c.state='connected' AND c.secret_ciphertext IS NOT NULL))) AND (${connectedReviewAuthority(review.id).sql})`,...p.params!,review.id,this.actor.operatorId,review.fingerprint,review.id,this.actor.operatorId,review.id,...connectedReviewAuthority(review.id).params!):p;}}};}
  async authorized(){const p=importAuthority(this.actor);if(!(await this.db.prepare(`SELECT (${p.sql}) AS ok`).bind(...p.params!).first<{ok:number}>())?.ok)throw new RecordError(403,'A current full native operator session is required.');}
- async dryRun(input:ImportInput,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource,authority?:D1Sql,extra?:(id:string)=>D1PreparedStatement[]){await this.authorized();const plan=await prepareImport(input,this.context(`orbit:${input.vendor}:${input.account}`),originals,connected),id=createId(),p=importAuthority(this.actor);
- await this.db.batch([...reviewStatements(this.db,id,this.actor.operatorId,plan,authority?sql(`(${p.sql}) AND (${authority.sql})`,...p.params!,...authority.params!):p),...extra?.(id)??[]]);return{id,...summary(plan)};
+ async dryRun(input:ImportInput,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource,authority?:D1Sql,extra?:(id:string)=>D1PreparedStatement[]){
+  await this.authorized();
+  const namespace=`orbit:${input.vendor}:${input.account}`;
+  const plan=await prepareImport(input,this.context(namespace),originals,connected),id=createId(),native=importAuthority(this.actor);
+  const fence=authority?sql(`(${native.sql}) AND (${authority.sql})`,...native.params!,...authority.params!):native;
+  let saveFence=fence;
+  if(namespace.startsWith(pipedriveExportPrefix)){
+   // Reuse only the exact current review, including the source bytes and native mapping.
+   const match=`SELECT r.id FROM crm_import_reviews r LEFT JOIN ik_jobs j ON j.id=r.job_id
+    WHERE r.namespace=? AND r.actor_id=? AND r.fingerprint=? AND r.plan_json<>'null'
+      AND (r.job_id IS NULL OR j.state IN ('queued','applying','failed','completed'))`;
+   const bindings=[namespace,this.actor.operatorId,plan.fingerprint];
+   const prior=await this.db.prepare(`${match} AND (${fence.sql}) ORDER BY (j.state='completed') DESC,r.created_at DESC LIMIT 1`).bind(...bindings,...fence.params!).first<{id:string}>();
+   if(prior)return{id:prior.id,...summary(plan)};
+   // The review batch refuses a concurrent insert of the same plan. A retry finds its ID.
+   saveFence=sql(`(${fence.sql}) AND NOT EXISTS (${match} AND r.id<>?)`,...fence.params!,...bindings,id);
+  }
+  await this.db.batch([...reviewStatements(this.db,id,this.actor.operatorId,plan,saveFence),...extra?.(id)??[]]);
+  return{id,...summary(plan)};
  }
  async review(id:string){await this.authorized();const row=await this.db.prepare('SELECT * FROM crm_import_reviews WHERE id=? AND actor_id=?').bind(id,this.actor.operatorId).first<{id:string;namespace:string;fingerprint:string;plan_json:string;job_id:string|null;safety_pending:number}>();if(!row)throw new RecordError(404,'Import review not found for this operator.');const fence=connectedReviewAuthority(id),available=(await this.db.prepare(`SELECT (${fence.sql}) AS ok`).bind(...fence.params!).first<{ok:number}>())?.ok;return {...row,sourceWithdrawalReason:available?'erasure':'connection',plan_json:available?await reviewPlan(this.db,id,row.plan_json):'null'};}
  async list(){await this.authorized();return(await this.db.prepare('SELECT r.id,r.namespace,r.created_at,r.safety_pending,j.state,j.error FROM crm_import_reviews r LEFT JOIN ik_jobs j ON j.id=r.job_id WHERE r.actor_id=? ORDER BY r.created_at DESC LIMIT 50').bind(this.actor.operatorId).all()).results;}
@@ -32,9 +50,9 @@ export class ImportRepository {
  let job=await readD1ImportJob(review.job_id!,context);
  if(job.checkpoint===0)job=await applyD1ImportBatches(job.id,{...context,batchSize:1});
  // The first entry is the whole suppression set, committed atomically. Contact and send fences stay shut on failure.
- if(job.checkpoint>0){const p=importAuthority(this.actor);await this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=0 WHERE id=? AND job_id=? AND EXISTS(SELECT 1 FROM ik_jobs WHERE id=? AND checkpoint>0) AND ${p.sql}`).bind(id,job.id,job.id,...p.params!).run();}
+ if(job.checkpoint>0){const p=importAuthority(this.actor);await this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=0 WHERE id=? AND job_id=? AND safety_pending=1 AND EXISTS(SELECT 1 FROM ik_jobs WHERE id=? AND checkpoint>0) AND ${p.sql}`).bind(id,job.id,job.id,...p.params!).run();}
  if(job.state==='applying'||job.state==='queued'||job.state==='failed')job=await applyD1ImportBatches(job.id,context);
- if(job.state==='completed')await this.db.batch([importOwnerNotice(this.db,job.id,this.actor.operatorId,importAuthority(this.actor))]);
+ if(job.state==='completed'&&!review.namespace.startsWith(pipedriveExportPrefix))await this.db.batch([importOwnerNotice(this.db,job.id,this.actor.operatorId,importAuthority(this.actor))]);
  return {id,job};
  }
  async undo(id:string){const row=await this.review(id),context=this.context(row.namespace,undefined,true);if(!row.job_id){const p=importAuthority(this.actor);await this.db.prepare(`DELETE FROM crm_import_reviews WHERE id=? AND actor_id=? AND ${p.sql}`).bind(id,this.actor.operatorId,...p.params!).run();return {id,job:null};}
