@@ -1,0 +1,86 @@
+Record ID,Deal name,Deal stage,Deal owner,Associated Company IDs,Associated Contact IDs,Amount,Close date,Deal description,Deal Status,Currency
+540000,"Extension annuelle, Tokyo",Closed Won,Anaïs Mori,801000,9901000000000000;9901000000000062,4321.25,2026-11-01,"Pilot, “phase 2”
+Requires two owner reviews.",Won,USD
+540001,June 01 Supply — Renewal,Closed Lost,Søren Voss,801001,9901000000000001,10005.50,2026-10-23,Initial handover,Lost,USD
+540002,Ridge 02 Supply — Evaluation,Presentation Scheduled,Anaïs Mori,801002,9901000000000002,10335.50,2026-10-23,Initial handover,Open,USD
+540003,Oak 03 Supply — Expansion,Qualified to Buy,Søren Voss,801003,9901000000000003,10665.50,2026-10-23,Initial handover,Open,USD
+540004,Beacon 04 Supply — Renewal,Closed Won,Anaïs Mori,801004,9901000000000004,10995.50,2026-10-23,Initial handover,Won,USD
+540005,Quay 05 Supply — Evaluation,Closed Lost,Søren Voss,801005,9901000000000005,11325.50,2026-10-23,Initial handover,Lost,USD
+540006,Maple 06 Supply — Expansion,Presentation Scheduled,Anaïs Mori,801006,9901000000000006,11655.50,2026-10-23,Initial handover,Open,USD
+540007,Kite 07 Supply — Renewal,Qualified to Buy,Søren Voss,801007,9901000000000007,11985.50,2026-10-23,Initial handover,Open,USD
+540008,Canopy 08 Supply — Evaluation,Closed Won,Anaïs Mori,801008,9901000000000008,12315.50,2026-10-23,Initial handover,Won,USD
+540009,June 09 Supply — Expansion,Closed Lost,Søren Voss,801009,9901000000000009,12645.50,2026-10-23,Initial handover,Lost,USD
+540010,Ridge 10 Supply — Renewal,Presentation Scheduled,Anaïs Mori,801010,9901000000000010,12975.50,2026-10-23,Initial handover,Open,USD
+540011,Oak 11 Supply — Evaluation,Qualified to Buy,Søren Voss,801011,9901000000000011,13305.50,2026-10-23,Initial handover,Open,USD
+540012,Beacon 12 Supply — Expansion,Closed Won,Anaïs Mori,801012,9901000000000012,13635.50,2026-10-23,Initial handover,Won,USD
+540013,Quay 13 Supply — Renewal,Closed Lost,Søren Voss,801013,9901000000000013,13965.50,2026-10-23,Initial handover,Lost,USD
+540014,Maple 14 Supply — Evaluation,Presentation Scheduled,Anaïs Mori,801014,9901000000000014,14295.50,2026-10-23,Initial handover,Open,USD
+540015,Kite 15 Supply — Expansion,Qualified to Buy,Søren Voss,801015,9901000000000015,14625.50,2026-10-23,Initial handover,Open,USD
+540016,Canopy 16 Supply — Renewal,Closed Won,Anaïs Mori,801016,9901000000000016,14955.50,2026-10-23,Initial handover,Won,USD
+540017,June 17 Supply — Evaluation,Closed Lost,Søren Voss,801017,9901000000000017,15285.50,2026-10-23,Initial handover,Lost,USD
+540018,Ridge 18 Supply — Expansion,Presentation Scheduled,Anaïs Mori,801018,9901000000000018,15615.50,2026-10-23,Initial handover,Open,USD
+540019,Oak 19 Supply — Renewal,Qualified to Buy,Søren Voss,801019,9901000000000019,15945.50,2026-10-23,Initial handover,Open,USD
+540020,Beacon 20 Supply — Evaluation,Closed Won,Anaïs Mori,801020,9901000000000020,16275.50,2026-10-23,Initial handover,Won,USD
+540021,Quay 21 Supply — Expansion,Closed Lost,Søren Voss,801021,9901000000000021,16605.50,2026-10-23,Initial handover,Lost,USD
+540022,Maple 22 Supply — Renewal,Presentation Scheduled,Anaïs Mori,801022,9901000000000022,16935.50,2026-10-23,Initial handover,Open,USD
+540023,Kite 23 Supply — Evaluation,Qualified to Buy,Søren Voss,801023,9901000000000023,17265.50,2026-10-23,Initial handover,Open,USD
+540024,Canopy 24 Supply — Expansion,Closed Won,Anaïs Mori,801024,9901000000000024,17595.50,2026-10-23,Initial handover,Won,USD
+540025,June 25 Supply — Renewal,Closed Lost,Søren Voss,801025,9901000000000025,17925.50,2026-10-23,Initial handover,Lost,USD
+540026,Ridge 26 Supply — Evaluation,Presentation Scheduled,Anaïs Mori,801026,9901000000000026,18255.50,2026-10-23,Initial handover,Open,USD
+540027,Oak 27 Supply — Expansion,Qualified to Buy,Søren Voss,801027,9901000000000027,18585.50,2026-10-23,Initial handover,Open,USD
+540028,Beacon 28 Supply — Renewal,Closed Won,Anaïs Mori,801028,9901000000000028,18915.50,2026-10-23,Initial handover,Won,USD
+540029,Quay 29 Supply — Evaluation,Closed Lost,Søren Voss,801029,9901000000000029,19245.50,2026-10-23,Initial handover,Lost,USD
+540030,Maple 30 Supply — Expansion,Presentation Scheduled,Anaïs Mori,801030,9901000000000030,19575.50,2026-10-23,Initial handover,Open,USD
+540031,Kite 31 Supply — Renewal,Qualified to Buy,Søren Voss,801031,9901000000000031,19905.50,2026-10-23,Initial handover,Open,USD
+540032,Canopy 32 Supply — Evaluation,Closed Won,Anaïs Mori,801032,9901000000000032,20235.50,2026-10-23,Initial handover,Won,USD
+540033,June 33 Supply — Expansion,Closed Lost,Søren Voss,801033,9901000000000033,20565.50,2026-10-23,Initial handover,Lost,USD
+540034,Ridge 34 Supply — Renewal,Presentation Scheduled,Anaïs Mori,801034,9901000000000034,20895.50,2026-10-23,Initial handover,Open,USD
+540035,Oak 35 Supply — Evaluation,Qualified to Buy,Søren Voss,801035,9901000000000035,21225.50,2026-10-23,Initial handover,Open,USD
+540036,Beacon 36 Supply — Expansion,Closed Won,Anaïs Mori,801036,9901000000000036,21555.50,2026-10-23,Initial handover,Won,USD
+540037,Quay 37 Supply — Renewal,Closed Lost,Søren Voss,801037,9901000000000037,21885.50,2026-10-23,Initial handover,Lost,USD
+540038,Maple 38 Supply — Evaluation,Presentation Scheduled,Anaïs Mori,801038,9901000000000038,22215.50,2026-10-23,Initial handover,Open,USD
+540039,Kite 39 Supply — Expansion,Qualified to Buy,Søren Voss,801039,9901000000000039,22545.50,2026-10-23,Initial handover,Open,USD
+540040,Canopy 40 Supply — Renewal,Closed Won,Anaïs Mori,801040,9901000000000040,22875.50,2026-10-23,Initial handover,Won,USD
+540041,June 41 Supply — Evaluation,Closed Lost,Søren Voss,801041,9901000000000041,23205.50,2026-10-23,Initial handover,Lost,USD
+540042,Ridge 42 Supply — Expansion,Presentation Scheduled,Anaïs Mori,801042,9901000000000042,23535.50,2026-10-23,Initial handover,Open,USD
+540043,Oak 43 Supply — Renewal,Qualified to Buy,Søren Voss,801043,9901000000000043,23865.50,2026-10-23,Initial handover,Open,USD
+540044,Beacon 44 Supply — Evaluation,Closed Won,Anaïs Mori,801044,9901000000000044,24195.50,2026-10-23,Initial handover,Won,USD
+540045,Quay 45 Supply — Expansion,Closed Lost,Søren Voss,801045,9901000000000045,24525.50,2026-10-23,Initial handover,Lost,USD
+540046,Maple 46 Supply — Renewal,Presentation Scheduled,Anaïs Mori,801046,9901000000000046,24855.50,2026-10-23,Initial handover,Open,USD
+540047,Kite 47 Supply — Evaluation,Qualified to Buy,Søren Voss,801047,9901000000000047,25185.50,2026-10-23,Initial handover,Open,USD
+540048,Canopy 48 Supply — Expansion,Closed Won,Anaïs Mori,801048,9901000000000048,25515.50,2026-10-23,Initial handover,Won,USD
+540049,June 49 Supply — Renewal,Closed Lost,Søren Voss,801049,9901000000000049,25845.50,2026-10-23,Initial handover,Lost,USD
+540050,Ridge 50 Supply — Evaluation,Presentation Scheduled,Anaïs Mori,801050,9901000000000050,26175.50,2026-10-23,Initial handover,Open,USD
+540051,Oak 51 Supply — Expansion,Qualified to Buy,Søren Voss,801051,9901000000000051,26505.50,2026-10-23,Initial handover,Open,USD
+540052,Beacon 52 Supply — Renewal,Closed Won,Anaïs Mori,801052,9901000000000052,26835.50,2026-10-23,Initial handover,Won,USD
+540053,Quay 53 Supply — Evaluation,Closed Lost,Søren Voss,801053,9901000000000053,27165.50,2026-10-23,Initial handover,Lost,USD
+540054,Maple 54 Supply — Expansion,Presentation Scheduled,Anaïs Mori,801054,9901000000000054,27495.50,2026-10-23,Initial handover,Open,USD
+540055,Kite 55 Supply — Renewal,Qualified to Buy,Søren Voss,801055,9901000000000055,27825.50,2026-10-23,Initial handover,Open,USD
+540056,Canopy 56 Supply — Evaluation,Closed Won,Anaïs Mori,801056,9901000000000056,28155.50,2026-10-23,Initial handover,Won,USD
+540057,June 57 Supply — Expansion,Closed Lost,Søren Voss,801057,9901000000000057,28485.50,2026-10-23,Initial handover,Lost,USD
+540058,Ridge 58 Supply — Renewal,Presentation Scheduled,Anaïs Mori,801058,9901000000000058,28815.50,2026-10-23,Initial handover,Open,USD
+540059,Oak 59 Supply — Evaluation,Qualified to Buy,Søren Voss,801059,9901000000000059,29145.50,2026-10-23,Initial handover,Open,USD
+540060,Beacon 60 Supply — Expansion,Closed Won,Anaïs Mori,801060,9901000000000060,29475.50,2026-10-23,Initial handover,Won,USD
+540061,Quay 61 Supply — Renewal,Closed Lost,Søren Voss,801061,9901000000000061,29805.50,2026-10-23,Initial handover,Lost,USD
+540062,"Atelier Étoile, 東京 — Evaluation",Presentation Scheduled,Anaïs Mori,801000,9901000000000000,30135.50,2026-10-23,Initial handover,Open,USD
+540063,June 01 Supply — Expansion,Qualified to Buy,Søren Voss,801001,9901000000000001,30465.50,2026-10-23,Initial handover,Open,USD
+540064,Ridge 02 Supply — Renewal,Closed Won,Anaïs Mori,801002,9901000000000002,30795.50,2026-10-23,Initial handover,Won,USD
+540065,Oak 03 Supply — Evaluation,Closed Lost,Søren Voss,801003,9901000000000003,31125.50,2026-10-23,Initial handover,Lost,USD
+540066,Beacon 04 Supply — Expansion,Presentation Scheduled,Anaïs Mori,801004,9901000000000004,31455.50,2026-10-23,Initial handover,Open,USD
+540067,Quay 05 Supply — Renewal,Qualified to Buy,Søren Voss,801005,9901000000000005,31785.50,2026-10-23,Initial handover,Open,USD
+540068,Maple 06 Supply — Evaluation,Closed Won,Anaïs Mori,801006,9901000000000006,32115.50,2026-10-23,Initial handover,Won,USD
+540069,Kite 07 Supply — Expansion,Closed Lost,Søren Voss,801007,9901000000000007,32445.50,2026-10-23,Initial handover,Lost,USD
+540070,Canopy 08 Supply — Renewal,Presentation Scheduled,Anaïs Mori,801008,9901000000000008,32775.50,2026-10-23,Initial handover,Open,USD
+540071,June 09 Supply — Evaluation,Qualified to Buy,Søren Voss,801009,9901000000000009,33105.50,2026-10-23,Initial handover,Open,USD
+540072,Ridge 10 Supply — Expansion,Closed Won,Anaïs Mori,801010,9901000000000010,33435.50,2026-10-23,Initial handover,Won,USD
+540073,Oak 11 Supply — Renewal,Closed Lost,Søren Voss,801011,9901000000000011,33765.50,2026-10-23,Initial handover,Lost,USD
+540074,Beacon 12 Supply — Evaluation,Presentation Scheduled,Anaïs Mori,801012,9901000000000012,34095.50,2026-10-23,Initial handover,Open,USD
+540075,Quay 13 Supply — Expansion,Qualified to Buy,Søren Voss,801013,9901000000000013,34425.50,2026-10-23,Initial handover,Open,USD
+540076,Maple 14 Supply — Renewal,Closed Won,Anaïs Mori,801014,9901000000000014,34755.50,2026-10-23,Initial handover,Won,USD
+540077,Kite 15 Supply — Evaluation,Closed Lost,Søren Voss,801015,9901000000000015,35085.50,2026-10-23,Initial handover,Lost,USD
+540078,Canopy 16 Supply — Expansion,Presentation Scheduled,Anaïs Mori,801016,9901000000000016,35415.50,2026-10-23,Initial handover,Open,USD
+540079,June 17 Supply — Renewal,Qualified to Buy,Søren Voss,801017,9901000000000017,35745.50,2026-10-23,Initial handover,Open,USD
+540080,Ridge 18 Supply — Evaluation,Closed Won,Anaïs Mori,801018,9901000000000018,36075.50,2026-10-23,Initial handover,Won,USD
+540081,Oak 19 Supply — Expansion,Closed Lost,Søren Voss,801019,9901000000000019,36405.50,2026-10-23,Initial handover,Lost,USD
+540082,Beacon 20 Supply — Renewal,Presentation Scheduled,Anaïs Mori,801020,9901000000000020,36735.50,2026-10-23,Initial handover,Open,USD
+540083,Quay 21 Supply — Evaluation,Qualified to Buy,Søren Voss,801021,9901000000000021,37065.50,2026-10-23,Initial handover,Open,EUR

@@ -1,0 +1,78 @@
+{
+  "results": [
+    {
+      "id": "610101",
+      "properties": {
+        "hs_note_body": "Archived source note",
+        "hs_timestamp": "2026-10-24T17:15:00.000Z"
+      },
+      "createdAt": "2026-10-24T17:15:00.000Z",
+      "updatedAt": "2026-10-24T18:15:00.000Z",
+      "archived": true,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000039",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801039",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540039",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      },
+      "archivedAt": "2026-10-24T19:15:00.000Z"
+    },
+    {
+      "id": "610102",
+      "properties": {
+        "hs_note_body": "Archived source note",
+        "hs_timestamp": "2026-10-24T18:15:00.000Z"
+      },
+      "createdAt": "2026-10-24T18:15:00.000Z",
+      "updatedAt": "2026-10-24T19:15:00.000Z",
+      "archived": true,
+      "associations": {
+        "contacts": {
+          "results": [
+            {
+              "id": "9901000000000040",
+              "type": "note_to_contact"
+            }
+          ]
+        },
+        "companies": {
+          "results": [
+            {
+              "id": "801040",
+              "type": "note_to_company"
+            }
+          ]
+        },
+        "deals": {
+          "results": [
+            {
+              "id": "540040",
+              "type": "note_to_deal"
+            }
+          ]
+        }
+      },
+      "archivedAt": "2026-10-24T20:15:00.000Z"
+    }
+  ]
+}

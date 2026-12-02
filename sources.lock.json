@@ -815,7 +815,7 @@
       "executable": false
     },
     "docs/imports/MOVING.md": {
-      "sha256": "9c2cee938d21a8457f06693160e0badb25ce4d1521196ad2dd34ccb9407ede35",
+      "sha256": "0a87c59a1ba9fec1331f07ccc904b00e9bca1b33bf9bd99f982afd75763edf0d",
       "executable": false
     },
     "docs/overview.md": {
@@ -4178,6 +4178,10 @@
       "sha256": "65e5ffd7072ff880e1861d7bff3b32edfaf3b4ed2f629e279a102808210fa7b2",
       "executable": false
     },
+    "scripts/hubspot-export.ts": {
+      "sha256": "f46b54531330b871ec1840b8c4ac6bb00d0f95b03531c84c1382fa8b779b57ac",
+      "executable": false
+    },
     "scripts/install-chromium-deps.py": {
       "sha256": "a2e40a3ea1d6fb88330f3cc1b4076e17fd3600eef29da126911790ff360dbc38",
       "executable": false
@@ -4232,6 +4236,10 @@
     },
     "scripts/local-state.mjs": {
       "sha256": "53fee7953ee39450738ae55ec2e8f3b9d46cef8e74030845743f806bee1917d8",
+      "executable": false
+    },
+    "scripts/move-hubspot.ts": {
+      "sha256": "c4ae1358dc1241b47e5b7b762a0bc3c069dc67df13084936a13abf8f3b027337",
       "executable": false
     },
     "scripts/operations.mjs": {
@@ -6375,7 +6383,7 @@
       "executable": false
     },
     "src/core/features/imports/contracts.ts": {
-      "sha256": "ddd6a4e8e227bd3398c3d066ab39de4158f82dc856d7d724c7abdf6bdcbc3bfc",
+      "sha256": "f7a50893afbbb9541086f52fb6e7d247af19a0e1b5a4b48b52603a73b5b0a499",
       "executable": false
     },
     "src/core/features/imports/erasure.ts": {
@@ -6392,6 +6400,10 @@
     },
     "src/core/features/imports/hubspot/connection.ts": {
       "sha256": "d44e9b23ff422f2be20533d8b56079fd5c86b424952ef1c9a544af83715301ca",
+      "executable": false
+    },
+    "src/core/features/imports/hubspot/deal-values.ts": {
+      "sha256": "a37c5d0c6f30b9232a7b0a898340323ee62629764dc59277757a7d37dc2b0d0b",
       "executable": false
     },
     "src/core/features/imports/hubspot/inventory.ts": {
@@ -6467,11 +6479,11 @@
       "executable": false
     },
     "src/core/features/imports/planner.ts": {
-      "sha256": "0af25cca4d1ac0cd609fcd51959ef3aa17885d61d68c093b7b48537adaa3704c",
+      "sha256": "f981c3b00f5022746f8d031e3959b47495cc9248bf3154ccd8ab6f990205354c",
       "executable": false
     },
     "src/core/features/imports/repository.ts": {
-      "sha256": "63b5fca95650b29a4a6fa53b4728ea6b2e9f1b24803e0bb66159e356b6a095cc",
+      "sha256": "0158bb39f39032bf5b3025e5f88ee0ff849412cf3e42c8e1e699e112ffbf2ed2",
       "executable": false
     },
     "src/core/features/imports/review-erasure.ts": {
@@ -6491,7 +6503,7 @@
       "executable": false
     },
     "src/core/features/imports/source.ts": {
-      "sha256": "3c84e54aefd2b9d4cf96af0021597694981e4effacffc5f3a3d1d2b6a193ab9c",
+      "sha256": "dc2b2862b777ebf13a6ef2532fd64028ee062c2377b490cd1246618a64b9b479",
       "executable": false
     },
     "src/core/features/imports/targets-stop.ts": {
@@ -6947,7 +6959,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/imports-mapping.tsx": {
-      "sha256": "db2fb66ebe105040db38c6ede4200a27fde81ca8fa24bf2598ce1e9eaa4500ad",
+      "sha256": "9ff339aa9155cec1df2c6d6383c3a334bda0eed284f89ed2eb70e8723b33ce51",
       "executable": false
     },
     "src/core/features/operator/ui/imports-owners.tsx": {
@@ -10571,7 +10583,7 @@
       "executable": false
     },
     "tests/core/crm-import.test.ts": {
-      "sha256": "db7836eac60446815eb32c8d9da0ed2c505ca20a117f55ed4930dc0412c9c74a",
+      "sha256": "d1fa68bb1e3af4c535443e9fcd390bbec32330b75ea17549418feaa78c3a576c",
       "executable": false
     },
     "tests/core/identity.test.ts": {
@@ -11214,6 +11226,66 @@
       "sha256": "59a1e6a6558711e3367e18317f68c3838bd2e72041f0c7651e9f5190efbf7fe4",
       "executable": false
     },
+    "tests/fixtures/hubspot-meridian/calls.json": {
+      "sha256": "e50ebaae0778951bd7f1177a61dadfd1f27f1c9fc40a272b11c5616fa43793a3",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/companies.csv": {
+      "sha256": "b63761fec569652804e2f67fc4d4c034fd99f87090e1f6654a4f73b001446057",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/contacts-opted-in.csv": {
+      "sha256": "48db0e792e3a93a1524b76c790453f5256ce734fc9a581950a9a3453fa08de27",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/contacts.csv": {
+      "sha256": "a87be265a3dd6560fa1ae912e3ff00504d20e2511111e71d643e684a49d223e3",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/deals.csv": {
+      "sha256": "41ba0c6de0177ec6015cc8c9da232dff6b96909934e05fa620b4478682ab7ce6",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/emails.json": {
+      "sha256": "0cdd8cc2ad619ca83e342858113d26523a9dac26ae384f9047ce1631b95ef757",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/manifest.json": {
+      "sha256": "b5f9746dbd485915fa9caac13dd35cf3bde4f1dc6f8473d685336944e06be2c8",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/meetings.json": {
+      "sha256": "b68d4be51efbd77103e578915db1b248de776e8dfc2ba2291fb3b01baf083fb1",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/notes-1.json": {
+      "sha256": "a0f53573d030897b036e5c742cbd1e38b61e7ddd3468c1c94fd104142f3b9af6",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/notes-2.json": {
+      "sha256": "a8e19ef378934e0d46709790f769931c66c829784a93e1f11bf45855cd2cdd4c",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/notes-archived.json": {
+      "sha256": "3a25aaa563bf9a2e8bf7b496750ea1fe5eba3e2afc7e5ff72be20f875b39e012",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/README.md": {
+      "sha256": "a35215a447d76cf998de7915bd944deaf67713ddb8527b91b783deddb0186551",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/tasks.json": {
+      "sha256": "0536a53a456482f2f1f067c30e5742db662c4dc96d63fac482a9d42c10649f44",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/users-active.csv": {
+      "sha256": "0d8fa734a019702588efa4e1f9c799454413e96d6e01b0cf95d33d2dea567358",
+      "executable": false
+    },
+    "tests/fixtures/hubspot-meridian/users-inactive.csv": {
+      "sha256": "35a797f7a3912fa824c1efd28e24c626e20391a5b0b8684b7613023ad5cdde14",
+      "executable": false
+    },
     "tests/fixtures/orbit-sample.v1.json": {
       "sha256": "f12534cc3ff450793ae505e7c40122358c037457ea35374fa505c2d6de9baab9",
       "executable": false
@@ -11726,6 +11798,18 @@
       "sha256": "52a172725d45a7a0041b861ba6763e2a5f7fbdd8c1a4b9d6fe16de94b51cbe41",
       "executable": false
     },
+    "tests/support/hubspot-move-proof.ts": {
+      "sha256": "d77ebf1d1ed61c7056272400d70b1412e73dad2e89bdfad3d4b9309b71f59ed5",
+      "executable": false
+    },
+    "tests/support/hubspot-move-regressions.ts": {
+      "sha256": "06312fb5a4226f633d76cd2a02bc8544994124c45b869795f681e0da843c1492",
+      "executable": false
+    },
+    "tests/support/hubspot-receipt-origin.ts": {
+      "sha256": "5508ab779156e58fc4e2d044e9eab1f3a198c9c240a9b64df536cc4442a1f11e",
+      "executable": false
+    },
     "tests/support/hubspot-restore-proof.ts": {
       "sha256": "65fe766a95c16b6a6247cf8b2d2a8a0a563f25ffdf9fec2f835e5c002a6fe14c",
       "executable": false
@@ -12028,6 +12112,10 @@
     },
     "tests/support/zoom-network.mjs": {
       "sha256": "2705e9951fb9c35e0d2e314c6d426f33a79e998f5dc317a4abd0d9022249ba4e",
+      "executable": false
+    },
+    "tools/hubspot-move.md": {
+      "sha256": "2ac39696e7ad8b8b6cafeba2f772e3c548b509dff4097f1d268243a892f5ffa7",
       "executable": false
     },
     "tools/seed-schema/business-field-inputs.mjs": {
