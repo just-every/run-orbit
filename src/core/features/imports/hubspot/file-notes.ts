@@ -19,7 +19,7 @@ const linkedObjects={contacts:'Contact',companies:'Company',deals:'Deal'} as con
 const quote=(value:string|null|undefined)=>'"'+(value??'').replaceAll('"','""')+'"';
 
 function readJson(text:string,name:string){
- try{return JSON.parse(text) as unknown;}
+ try{return JSON.parse(text.replace(/^\uFEFF/,'')) as unknown;}
  catch{throw new HubSpotError(400,`${name}: upload a HubSpot CRM API JSON list response.`);}
 }
 
@@ -37,7 +37,7 @@ export function notesCsv(text:string,name:string,diagnostics:Diagnostic[]){
  if(!parsed.success||parsed.data.paging?.next!==undefined)
   throw new HubSpotError(400,`${name}: supply a complete notes API result with properties, association IDs and no remaining page.`);
  const headers=['Record ID',...Object.values(noteFields),...Object.values(linkedObjects).map(kind=>`Associated ${kind} IDs`)];
- const rows=[headers.map(quote).join(',')];
+ const rows=[headers.map(quote).join(',')],locations:{artifact:string;pointer:string}[]=[];
  for(const [index,note] of parsed.data.results.entries()){
   const location={artifact:`notesApi/${name}`,pointer:`/results/${index}`};
   const report=(kind:string,sourceId:string,message:string,code='HUBSPOT_NOT_CARRIED')=>
@@ -57,10 +57,11 @@ export function notesCsv(text:string,name:string,diagnostics:Diagnostic[]){
   }
   for(const [field,value] of Object.entries(note.properties))if(value&&!Object.hasOwn(noteFields,field)&&field!=='hs_object_id')
    report('note',note.id,`Property “${field}” is outside the native note mapping.`,'HUBSPOT_FIELD_NOT_CARRIED');
+  locations.push(location);
   rows.push([
    note.id,...Object.keys(noteFields).map(key=>note.properties[key]),
    ...Object.keys(linkedObjects).map(kind=>(note.associations?.[kind]?.results??[]).map(link=>link.id).join(';')),
   ].map(quote).join(','));
  }
- return rows.join('\r\n');
+ return {csv:rows.join('\r\n'),locations};
 }

@@ -19,6 +19,7 @@ function customValues(values:Record<string,string>){return Object.fromEntries(Ob
 export async function prepareImport(input:ImportInput,context:D1ImportContext,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource){
  const {source,rows,namespace}=readImport(input,connected),db=context.storage.database,at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
  source.artifacts.push(...originals);
+ const fileExport=source.diagnostics.some(item=>item.code==='HUBSPOT_FILE_EXPORT');
  const ownerMappingTable=mapImportOwners(rows,input,await importOwners(db));
  for(const row of rows)if(['deal','task'].includes(row.kind)&&row.ownerMapping){row.source.payload={...row.source.payload as any,chosenOwner:row.ownerMapping.ownerId};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
  const settings=await db.prepare('SELECT free_mail_domains_json, timezone, currency FROM workspace_settings').first<{free_mail_domains_json:string;timezone:string;currency:string}>();
@@ -65,6 +66,14 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   }
   references.set(key,id);
  }
+ if(fileExport){
+  const confirmed=[...existing].filter(row=>row.kind==='contact'&&permission(row)&&!stopEmails.has(email(row.data.email)??''));
+  const ids=confirmed.map(row=>references.get(`contact:${row.id}`));
+  const saved=(await db.prepare("SELECT id,lower(trim(email)) AS address FROM contacts WHERE id IN(SELECT value FROM json_each(?)) AND contactability='contactable'").bind(JSON.stringify(ids)).all<{id:string;address:string}>()).results;
+  const addresses=new Map(saved.map(contact=>[contact.id,contact.address]));
+  for(const row of confirmed)if(addresses.get(references.get(`contact:${row.id}`)!)===email(row.data.email))
+   source.diagnostics.push({severity:'warning',code:'HUBSPOT_LINKED_PERMISSION',kind:'contact',sourceId:row.id,location:row.source.location,message:'The existing Orbit contact already has permission for this exact address.'});
+ }
  // A linked native contact keeps its company and fields. Do not create an unused company for it.
  for(let index=rows.length-1;index>=0;index--){const row=rows[index];if(row.derivedContacts?.every(contact=>existing.has(contact)||contact.error||duplicates.has(`${contact.kind}:${contact.id}`)))rows.splice(index,1);}
  const ownerSnapshots=await importOwnerSnapshots(db,rows.filter(row=>['contact','company'].includes(row.kind)).map(row=>({kind:row.kind,id:references.get(`${row.kind}:${row.id}`)!})));
@@ -75,13 +84,15 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  for(const row of rows.sort((a,b)=>['suppression','company','contact','deal','note','call','meeting','task'].indexOf(a.kind)-['suppression','company','contact','deal','note','call','meeting','task'].indexOf(b.kind))){try{
   if(row.error)throw new Error(row.error);if(duplicates.has(`${row.kind}:${row.id}`))throw new Error('Duplicate source ID in this file.');
   if(row.kind==='suppression'){const reference=nativeId(namespace,'suppression-reference',row.id);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:'suppression',record_id:stopId,source_id:row.id,mailbox:email(row.data.email)!},links:[]}}]});continue;}
-  const ownerMapping=row.ownerMapping,ownerEffects=ownerMapping&&['contact','company'].includes(row.kind)?plannedOwner(ownerSnapshots,namespace,row.kind,references.get(`${row.kind}:${row.id}`)!,row.id,ownerMapping,context.authorization.principalId,at,input.account):[];
+  const ownerMapping=row.ownerMapping,ownerEffects=ownerMapping&&!(fileExport&&existing.has(row))&&['contact','company'].includes(row.kind)?plannedOwner(ownerSnapshots,namespace,row.kind,references.get(`${row.kind}:${row.id}`)!,row.id,ownerMapping,context.authorization.principalId,at,input.account):[];
+  if(fileExport&&ownerMapping&&!ownerMapping.ownerId&&!existing.has(row)&&input.owners?.[ownerMapping.value]!==null)
+   source.diagnostics.push({severity:'warning',code:'HUBSPOT_FIELD_NOT_CARRIED',kind:row.kind,sourceId:row.id,location:row.source.location,message:'Source owner did not match an active Orbit operator. The new record is unassigned.'});
   if(existing.has(row)){const reference=nativeId(namespace,'reference',`${row.kind}:${row.id}`);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:row.kind,record_id:references.get(`${row.kind}:${row.id}`)!,source_id:row.id,mailbox:row.kind==='contact'?email(row.data.email)??null:null},links:[]}},...ownerEffects],unmapped:[{reason:'Already in Orbit, with the same email or website domain. Orbit keeps the saved record and does not apply differences from the file. Only a stop in the file (unsubscribed, bounced or Do not contact) changes whether Orbit may email them.'}]});continue;}
   const id=references.get(`${row.kind}:${row.id}`)!,original=nativeOriginals.get(`${nativeKind(row.kind)}:${id}`);
   if(original&&row.kind==='task'){const seriesId=nativeId(namespace,'task-series',row.id),entryId=nativeId(namespace,'task-entry',row.id),series=nativeOriginals.get(`task-series:${seriesId}`),entry=nativeOriginals.get(`note:${entryId}`);if(!series||!entry)throw new Error('The imported task source is withdrawn. Start a fresh reviewed export.');results.set(row.source,{effects:[{targetKind:'task-series',targetId:seriesId,value:JSON.parse(series)},{targetKind:'task',targetId:id,value:JSON.parse(original)},{targetKind:'note',targetId:entryId,value:JSON.parse(entry)}]});continue;}
   if(original){results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:JSON.parse(original)},...ownerEffects]});continue;}
   const data=row.data,native:Record<string,any>={...shapes[nativeKind(row.kind)],id,created_at:at,updated_at:at},links:Record<string,any>[]=[];
-  const provenance={vendor:input.vendor,account:input.account,sourceId:row.id,owner:data.owner??null,...ownerMapping?{ownerId:ownerMapping.ownerId}:{},stage:data.stage??null,description:data.description??null,file:row.source.location.artifact.replace(/^[a-z]+\//,''),row:row.source.location.row};
+  const provenance={vendor:input.vendor,account:input.account,sourceId:row.id,owner:data.owner??null,...ownerMapping?{ownerId:ownerMapping.ownerId}:{},stage:data.stage??null,description:data.description??null,file:row.source.location.artifact.replace(/^[a-z]+\//,''),row:row.source.location.row,...row.source.location.pointer?{pointer:row.source.location.pointer}:{}};
   if(['company','contact','deal'].includes(row.kind))native.custom_fields_json=JSON.stringify({...customValues(row.custom),import_source:JSON.stringify(provenance)});
   if(row.kind==='company'){
    if(!data.name)throw new Error('Company name is required.');const domain=data.domain?.trim().toLowerCase().replace(/^www\./,'')||null;
@@ -160,7 +171,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  value.contacts=await Promise.all(contacts.map(async c=>{const mailboxes=JSON.parse(c.mailboxes_json) as string[],mailboxDigests=[...new Set((await Promise.all(mailboxes.map(address=>match(address)))).flat())].sort();return{id:c.id,contactability:'do_not_contact',contactability_revision:c.contactability_revision+1,prior:c.contactability,priorRevision:c.contactability_revision,mailboxes,mailboxDigests};}));}
  const payload={emails},safety:SourceRecord={namespace,kind:'safety',sourceId:stopId,payload,payloadHash:sha256(canonicalJson(payload)),artifactHash:source.artifacts[0].sha256,location:{artifact:source.artifacts[0].name,pointer:'/suppression-first'}};
  const effect:TargetEffect={targetKind:'suppression',targetId:stopId,value:value as any};source.records=[safety,...taskSources.filter(record=>record.kind==='task-series'),...rows.map((r,i)=>duplicates.has(`${r.kind}:${r.id}`)?{...r.source,sourceId:`duplicate-row-${i}:${sha256(r.id)}`} :r.source),...ownershipSources,...taskSources.filter(record=>record.kind==='task-entry')];results.set(safety,{effects:emails.length?[effect]:[]});
- const locationKey=(record:SourceRecord)=>JSON.stringify([record.kind,record.location.artifact,record.location.row]);
+ const locationKey=(record:SourceRecord)=>JSON.stringify([record.kind,record.location.artifact,record.location.row,record.location.pointer]);
  const sourceMappings=new Map([...rows.map(row=>row.source),...ownershipSources,...taskSources].map(record=>[locationKey(record),results.get(record)]));
  const plan=await planD1Import(source,{version:'orbit-csv-v1',map:record=>{
   const result=record.kind==='safety'?results.get(safety):sourceMappings.get(locationKey(record));

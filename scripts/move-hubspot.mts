@@ -1,9 +1,11 @@
 import {readFile} from 'node:fs/promises';
 import {basename, resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {z} from 'zod';
 import {parseCsv} from '../src/core/shared/csv';
 
 const settingsSchema=z.object({
+ sourceCurrency:z.string().regex(/^[A-Z]{3}$/).optional(),
  portalId:z.string().regex(/^\d{1,30}$/),
  files:z.record(z.string(),z.string()),
  stages:z.record(z.string(),z.object({id:z.string(),lifecycle:z.enum(['open','won','lost'])})),
@@ -33,17 +35,19 @@ async function readUsers(path:string|undefined,active:boolean){
  });
 }
 
-async function main(){
- const [mode,base,sessionFile,configFile]=process.argv.slice(2);
+export async function moveHubspot(args:string[],fetcher:typeof fetch=fetch){
+ const [mode,base,sessionFile,configFile]=args;
  if(!['preview','apply'].includes(mode)||!base||!sessionFile||!configFile)
   throw new Error('Usage: pnpm exec tsx scripts/move-hubspot.mts preview|apply ORIGIN SESSION_HEADER_FILE CONFIG_JSON');
- const origin=new URL(base).origin;
+ const endpoint=new URL(base),origin=endpoint.origin;
+ if(endpoint.protocol!=='https:'&&!(endpoint.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(endpoint.hostname)))
+  throw new Error('The Orbit origin must use HTTPS or local loopback HTTP for an owner session.');
  if(base!==origin)throw new Error('Pass the exact Orbit origin, without a path or trailing slash.');
  const config=settingsSchema.parse(JSON.parse(await readFile(configFile,'utf8')));
  const session=(await readFile(sessionFile,'utf8')).trim();
  async function request(path:string,body?:object,acceptConflict=false){
   const form=body instanceof FormData;
-  const response=await fetch(`${origin}/api/v1/${path}`,{
+  const response=await fetcher(`${origin}/api/v1/${path}`,{
    redirect:'error',signal:AbortSignal.timeout(30_000),headers:{Cookie:session,Origin:origin,...body&&!form?{'Content-Type':'application/json'}:{}},
    ...(body?{method:'POST',body:form?body:JSON.stringify(body)}:{}),
   });
@@ -64,16 +68,16 @@ async function main(){
  for(const [kind,name] of Object.entries(config.files))form.append(kind,new Blob([new Uint8Array(await readFile(path(name)!))]),basename(name));
  // The owner-only file review checks both the session and all data files before any team admission.
  const preview=async()=>{
-  const options={portalId:config.portalId,stages:config.stages,owners:await ownerMapping()};
+  const options={portalId:config.portalId,sourceCurrency:config.sourceCurrency,stages:config.stages,owners:await ownerMapping()};
   form.set('options',JSON.stringify(options));
   return request('imports/hubspot/files/dry-run',form);
  };
  const readTeam=async():Promise<Operator[]>=>(await request('settings')).operators;
  async function ownerMapping(){
   const team=await readTeam();
-  return Object.fromEntries(Object.entries(config.ownerEmails).flatMap(([source,address])=>{
+  return Object.fromEntries(Object.entries(config.ownerEmails).map(([source,address])=>{
    const target=team.find(operator=>operator.email.toLowerCase()===address.toLowerCase()&&isFull(operator));
-   return target?[[source,target.id]]:[];
+   return [source,target?.id??null];
   }));
  }
  const started=performance.now();
@@ -117,13 +121,14 @@ async function main(){
 
  const receipt=dry.fileExport;
  const byOperator=Object.fromEntries(['ready','admitted','linked','reported-not-carried'].map(state=>[state,team.filter(row=>row.disposition===state).length]));
- console.log(JSON.stringify({
+ return {
   reviewId:dry.id,fingerprint:dry.fingerprint,jobId:job?.id,state:job?.state??'reviewable',
   counts:{...receipt.counts,users:{input:users.length,...byOperator}},
   differences:receipt.rows.filter((row:{reason?:string})=>row.reason),
   fieldOmissions:receipt.fieldOmissions,team,
   teamScope:'HubSpot roles, teams and permission sets require an explicit Orbit access decision. Only selected active users receive full native access.',
   previewSeconds,elapsedSeconds:(performance.now()-started)/1000,applyRequests:mode==='apply'?requests+1:0,
- },null,2));
+ };
 }
-await main().catch((error:unknown)=>{console.error(error instanceof Error?error.message:'HubSpot move stopped.');process.exitCode=1;});
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)
+ await moveHubspot(process.argv.slice(2)).then(receipt=>console.log(JSON.stringify(receipt,null,2))).catch((error:unknown)=>{console.error(error instanceof Error?error.message:'HubSpot move stopped.');process.exitCode=1;});

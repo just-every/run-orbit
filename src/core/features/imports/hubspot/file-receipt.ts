@@ -18,6 +18,7 @@ interface PreviewRow {kind:string;location:SourceLocation;status:'rejected'|'rea
 export function hubspotFileReceipt(plan:ImportPlan,rows:{entry:PlanEntry;row:PreviewRow}[]){
  if(!plan.diagnostics.some(item=>item.code==='HUBSPOT_FILE_EXPORT'))return;
  const receipts:ReceiptRow[]=[];
+ const linkedPermissions=new Set(plan.diagnostics.filter(item=>item.code==='HUBSPOT_LINKED_PERMISSION').map(item=>item.sourceId));
  const contacts=new Map<string,{row:ReceiptRow;permission?:string}>();
  const sourceIds=new Map(plan.diagnostics.filter(item=>item.code==='HUBSPOT_SOURCE_ROW').map(item=>[locationKey(item.location),item.sourceId]));
  for(const {entry,row} of rows){
@@ -38,8 +39,8 @@ export function hubspotFileReceipt(plan:ImportPlan,rows:{entry:PlanEntry;row:Pre
   }
   if(item.code==='HUBSPOT_SUBSCRIBER_MATCH'){
    const contact=contacts.get(item.sourceId!);
-   const disposition=contact?.permission==='contactable'?'ready':'reported-not-carried';
-   const reason=disposition==='ready'?undefined:contact?.row.disposition==='linked'?'Existing Orbit contact keeps its saved permission. No new permission was applied.':contact?.row.disposition==='reported-not-carried'?'The source contact was rejected. See the contact row for its reason.':'An explicit stop or suppression takes precedence over source subscription.';
+   const disposition=contact?.permission==='contactable'?'ready':contact?.row.disposition==='linked'&&linkedPermissions.has(item.sourceId)?'linked':'reported-not-carried';
+   const reason=disposition!=='reported-not-carried'?undefined:contact?.row.disposition==='linked'?'Existing Orbit contact keeps its saved permission. No new permission was applied.':contact?.row.disposition==='reported-not-carried'?'The source contact was rejected. See the contact row for its reason.':'An explicit stop or suppression takes precedence over source subscription.';
    receipts.push({kind:'confirmedSubscriber',sourceId:item.sourceId,location:item.location,disposition,reason,recordId:contact?.row.recordId,recordKind:'contact'});
   }
  }

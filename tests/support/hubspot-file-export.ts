@@ -28,7 +28,7 @@ export async function hubspotFileExportFlow(f:Awaited<ReturnType<typeof launchFi
  const files=new FormData();
  for(const [kind,name] of Object.entries(exportFiles))files.append(kind,new Blob([await source(name)]),name);
  const stages=Object.fromEntries([['Qualified','open'],['Closed Won','won'],['Closed Lost','lost']].map(([name,lifecycle])=>[`Sales Pipeline: ${name}`,{id:f.stage,lifecycle}]));
- files.set('options',JSON.stringify({portalId:'640201',stages,owners:{'Renée Lê':f.actor,'Avery River':f.actor}}));
+ files.set('options',JSON.stringify({portalId:'640201',sourceCurrency:'USD',stages,owners:{'Renée Lê':f.actor,'Avery River':f.actor}}));
 
  assert.equal((await request(upload,'POST',files,{Cookie:''})).status,401);
  assert.equal((await request(upload,'POST',files,{Origin:'https://different.example.com'})).status,403);

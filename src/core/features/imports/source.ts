@@ -2,7 +2,7 @@ import { parseCsv } from '../../shared/csv';
 import { canonicalJson,sha256,type SourceBundle,type SourceRecord } from '../../../modules/import-kit/d1/index';
 import { customFieldKinds,fields,missingIdentityMapping,type ImportInput } from './contracts';
 export interface Row {ownerMapping?:{value:string;ownerId:string|null;ownerName:string|null;explicit:boolean};kind:string;id:string;data:Record<string,string>;custom:Record<string,string>;source:SourceRecord;separator:string;unmapped:string[];reviewColumns?:Record<string,number>;error?:string;derivedContacts?:Row[]}
-export interface ConnectedSource {artifacts:SourceBundle['artifacts'];diagnostics:SourceBundle['diagnostics'];errors:Record<string,string>;values?:Record<string,Record<string,string>>;rowValues?:Record<string,Record<string,string>>;rowErrors?:Record<string,string>}
+export interface ConnectedSource {artifacts:SourceBundle['artifacts'];diagnostics:SourceBundle['diagnostics'];errors:Record<string,string>;values?:Record<string,Record<string,string>>;rowValues?:Record<string,Record<string,string>>;rowErrors?:Record<string,string>;rowOrigins?:Record<string,Pick<SourceRecord,'location'|'artifactHash'>>}
 export function readImport(input:ImportInput,connected?:ConnectedSource){
  const namespace=`orbit:${input.vendor}:${input.account}`,source:SourceBundle={records:[],artifacts:[],diagnostics:[]},rows:Row[]=[];
  if(new Set(input.files.map(f=>f.kind)).size!==input.files.length)throw new Error('Choose at most one file of each type.');
@@ -36,6 +36,7 @@ export function readImport(input:ImportInput,connected?:ConnectedSource){
   source.artifacts.push(...connected.artifacts);source.diagnostics.push(...connected.diagnostics);
   for(const row of rows){
    const location=`${row.source.location.artifact}:${row.source.location.row}`;
+   Object.assign(row.source,connected.rowOrigins?.[location]);
    row.error??=connected.errors[`${row.kind}:${row.id}`]??connected.rowErrors?.[location];
    Object.assign(row.data,connected.values?.[`${row.kind}:${row.id}`],connected.rowValues?.[location]);
    row.source.payloadHash=sha256(canonicalJson(row.source.payload));

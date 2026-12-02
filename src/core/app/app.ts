@@ -63,10 +63,10 @@ import { createReviewRoutes } from "../features/today/review-summary";
 import { createRiskRoutes } from "../features/risks/routes";
 import type { AIProvider } from "../features/assistance/provider";
 
-const crmImportPath=(path:string)=>path==='/api/v1/imports'||path.startsWith('/api/v1/imports/');
+import {isHubSpotFileOperation} from '../features/imports/repository';
 
 type AppEnvironment = {
-  Variables: { operator: AuthenticatedOperator };
+  Variables: { operator: AuthenticatedOperator; hubspotFile?:boolean };
 };
 
 export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: AssetStore; database: D1Database; authenticate: (request: Request) => Promise<AuthenticatedOperator | undefined>; stepUp: (request: Request, action: StepUpAction, returnTo?: string) => Promise<Response | null>; outboundMail?: OutboundMail; mailSettings?: CustomerMailStatus; hosted?:boolean; aiProvider?: AIProvider; sourceSecurity?: SourceSecurity; captureOrigin?:string; captureFetch?:ProviderFetch; pipedriveFetch?:ProviderFetch; pipedriveNow?:()=>number; formAbuse?:FormAbuseOptions; captureMailAddress?:string; mailEventKeys?: {eventKey?:string;parseKey?:string;relaySecret?:string}; publicDemoEnabled?: boolean; agentErasureSecret?: string; deployment?: { sourceSha?: string; fingerprint?: string; versionId?: string } }) {
@@ -111,6 +111,10 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   app.route('/api/v1/calls/twilio/events',callEventRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
   app.route('/api/rest/v1',publicApiRoutes(input.database,input.clock));
   app.use("/api/*", requireApiOperator);
+  app.use('/api/v1/imports/*',async(c,next)=>{
+    c.set('hubspotFile',await isHubSpotFileOperation(input.database,c.req.path,c.get('operator')));
+    await next();
+  });
   app.use('/api/*',async(c,next)=>{
     // Imports, capture intake and executing a saved workflow act automatically,
     // even when a person presses Process or accepts a held workflow change.
@@ -126,7 +130,7 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   });
   app.use('/api/v1/*',async(context,next)=>{
     await next();
-    if(input.hosted&&!crmImportPath(context.req.path)&&context.req.method==='GET'&&context.res.status<400)
+    if(input.hosted&&!context.get('hubspotFile')&&context.req.method==='GET'&&context.res.status<400)
       context.executionCtx.waitUntil(runRequestTimers(input.database,mail));
   });
   app.use("/api/*", async (context,next) => {
@@ -154,7 +158,7 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
     await next();
   });
   app.route('/api/workflows',workflowRoutes(input.database,{fetcher:input.captureFetch,now:input.clock?()=>input.clock!.now():undefined}));
-  app.use('/api/v1/*',async(c,next)=>{await next();if(!['GET','HEAD','OPTIONS'].includes(c.req.method)&&c.res.status<400&&!crmImportPath(c.req.path)&&!c.req.path.includes('/archive/'))await collectWorkflowRuns(input.database,input.clock?.now().toISOString());});
+  app.use('/api/v1/*',async(c,next)=>{await next();if(!['GET','HEAD','OPTIONS'].includes(c.req.method)&&c.res.status<400&&!c.get('hubspotFile')&&!c.req.path.includes('/archive/'))await collectWorkflowRuns(input.database,input.clock?.now().toISOString());});
   app.route('/api/v2',createFoldRoutes(input.database,input.clock));
   app.use('/api/v1/*',collaboratorNativeBoundary(input.database));
   app.use("/api/v1/records/*", async (context,next) => {
@@ -181,9 +185,9 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   app.route('/api/v1/settings/mailchimp',mailchimpSettingsRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
   app.route('/api/v1/marketing/mailchimp',mailchimpHandoffRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
   const processDeletions=mailchimpDeletionProcessing(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch});
-  app.use('/api/v1/*',(c,next)=>crmImportPath(c.req.path)?next():processDeletions(c,next));
+  app.use('/api/v1/*',(c,next)=>c.get('hubspotFile')?next():processDeletions(c,next));
   app.route('/api/v1/settings/slack',createSlackRoutes(input.database,{clock:input.clock,security:input.sourceSecurity,origin:input.captureOrigin}));
-  app.use('/api/v1/*',async(c,next)=>{await next();if(!['GET','HEAD','OPTIONS'].includes(c.req.method)&&c.res.status<400&&!crmImportPath(c.req.path)&&!c.req.path.startsWith('/api/v1/settings/slack')&&!c.req.path.includes('/archive/')){try{await processSlack(input.database,{clock:input.clock,security:input.sourceSecurity,origin:input.captureOrigin});}catch{c.header('X-Orbit-Slack','Processing failed; inspect Slack setup');}};});
+  app.use('/api/v1/*',async(c,next)=>{await next();if(!['GET','HEAD','OPTIONS'].includes(c.req.method)&&c.res.status<400&&!c.get('hubspotFile')&&!c.req.path.startsWith('/api/v1/settings/slack')&&!c.req.path.includes('/archive/')){try{await processSlack(input.database,{clock:input.clock,security:input.sourceSecurity,origin:input.captureOrigin});}catch{c.header('X-Orbit-Slack','Processing failed; inspect Slack setup');}};});
   app.route('/api/v1/entries/visibility',entryPrivacyRoutes(input.database));
   app.route('/api/v1/calls',callRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
   app.route('/api/v1/imports/pipedrive',createPipedriveRoutes(input.database,{security:input.sourceSecurity,fetcher:input.pipedriveFetch,now:input.pipedriveNow}));
