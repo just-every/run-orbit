@@ -16,8 +16,8 @@ import {namedCompanies} from './named-companies';
 /** A custom field keeps a whole number or decimal as a number, and everything else as text. */
 function customValues(values:Record<string,string>){return Object.fromEntries(Object.entries(values).map(([name,value])=>[name,/^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(value)?Number(value):value]));}
 
-export async function prepareImport(input:ImportInput,context:D1ImportContext,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource){
- const {source,rows,namespace}=readImport(input,connected),db=context.storage.database,at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
+export async function prepareImport(input:ImportInput,context:D1ImportContext,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource,at=new Date().toISOString()){
+ const {source,rows,namespace}=readImport(input,connected),db=context.storage.database,results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
  source.artifacts.push(...originals);
  const ownerMappingTable=mapImportOwners(rows,input,await importOwners(db));
  for(const row of rows)if(['deal','task'].includes(row.kind)&&row.ownerMapping){row.source.payload={...row.source.payload as any,chosenOwner:row.ownerMapping.ownerId};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
@@ -97,7 +97,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    const [company]=linked(row,'company','company_ids');
    if(linkedContactCompanies.get(references.get(`contact:${row.id}`)!)!==company)throw new Error('The matching Orbit mailbox belongs to a different company. Resolve the contact before linking records.');
   }
-  const ownerMapping=row.ownerMapping,ownerEffects=ownerMapping&&!(connected?.unavailableLinks&&existing.has(row))&&['contact','company'].includes(row.kind)?plannedOwner(ownerSnapshots,namespace,row.kind,references.get(`${row.kind}:${row.id}`)!,row.id,ownerMapping,context.authorization.principalId,at,input.account,row.data.source_updated_at||at):[];
+  const ownerMapping=row.ownerMapping,ownerEffects=ownerMapping&&!(connected?.unavailableLinks&&existing.has(row))&&['contact','company'].includes(row.kind)?plannedOwner(ownerSnapshots,namespace,row.kind,references.get(`${row.kind}:${row.id}`)!,row.id,ownerMapping,context.authorization.principalId,at,input.account,row.data.source_updated_at||at,connected?.nativeCustom?nativeId(namespace,'owner-history',canonicalJson([row.kind,row.id,at])):undefined):[];
   if(existing.has(row)){const reference=nativeId(namespace,'reference',`${row.kind}:${row.id}`);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:row.kind,record_id:references.get(`${row.kind}:${row.id}`)!,source_id:row.id,mailbox:row.kind==='contact'?email(row.data.email)??null:null},links:[]}},...ownerEffects],unmapped:[{reason:'Already in Orbit, with the same email or website domain. Orbit keeps the saved record and does not apply differences from the file. Only a stop in the file (unsubscribed, bounced or Do not contact) changes whether Orbit may email them.'}]});continue;}
   const id=references.get(`${row.kind}:${row.id}`)!,original=nativeOriginals.get(`${nativeKind(row.kind)}:${id}`);
   if(original&&row.kind==='task'){const seriesId=nativeId(namespace,'task-series',row.id),entryId=nativeId(namespace,'task-entry',row.id),series=nativeOriginals.get(`task-series:${seriesId}`),entry=nativeOriginals.get(`note:${entryId}`);if(!series||!entry)throw new Error('The imported task source is withdrawn. Start a fresh reviewed export.');results.set(row.source,{effects:[{targetKind:'task-series',targetId:seriesId,value:JSON.parse(series)},{targetKind:'task',targetId:id,value:JSON.parse(original)},{targetKind:'note',targetId:entryId,value:JSON.parse(entry)}]});continue;}
@@ -157,6 +157,10 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    if((data.text?.length??0)>20000)throw new Error('Task notes exceed 20,000 characters. Export a shorter note explicitly.');
    if(!data.title||data.title.length>300||!Number.isFinite(Date.parse(data.due_at)))throw new Error('Task needs a title and a valid due time.');
    const task=newTask({title:data.title,recordType:primary.kind as any,recordId:primary.recordId,ownerId:ownerMapping?.ownerId??null,dueAt:data.due_at,priority:connected?.unavailableLinks&&data.priority==='URGENT'?'urgent':data.priority==='HIGH'?'high':data.priority==='LOW'?'low':'normal',type:data.task_type==='CALL'?'call':data.task_type==='EMAIL'?'email':data.task_type==='MEETING'?'meeting':data.task_type==='FOLLOW_UP'?'follow_up':'other',notes:data.text??'',recurrence:'none',timezone:data.source_timezone||'UTC',reminderMinutes:null},context.authorization.principalId,at);
+   if(connected?.nativeCustom){
+    const revision=nativeId(namespace,'task-revision',canonicalJson([row.id,at]));
+    Object.assign(task,{revision,assignment_revision:revision,reminder_revision:revision});
+   }
    Object.assign(native,task,{id,series_id:nativeId(namespace,'task-series',row.id),status:data.status==='COMPLETED'?'completed':'open'});
    const seriesId=native.series_id,entryId=nativeId(namespace,'task-entry',row.id),series={row:{id:seriesId,cancelled_at:null,cancelled_by:null,created_at:at},links:[]};
    const entry={row:{id:entryId,kind:'task.created',occurred_at:at,recorded_at:at,actor_type:'import',actor_id:namespace,source:input.vendor,payload_json:JSON.stringify({taskId:id,title:data.title,ownerId:task.owner_id,dueAt:task.due_at,status:native.status,...data.source_completed_at?{sourceCompletedAt:data.source_completed_at}:{},importSource:provenance})},links:associations.map(record=>({timeline_entry_id:entryId,record_type:record.kind,record_id:record.recordId})).sort((a,b)=>`${a.record_type}:${a.record_id}`.localeCompare(`${b.record_type}:${b.record_id}`)),taskId:id};

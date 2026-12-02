@@ -57,6 +57,9 @@ export async function pipedriveExportRegressions(){
   const inspect=await json(await f.request(route+'inspect','POST',file));
   await json(await f.request(route+'prepare','POST',file,{'If-Match':inspect.metadataFingerprint}));
   const review=await json(await f.request(route+'preview','POST',file));
+  const retry=await json(await f.request(route+'preview','POST',file));
+  assert.equal(retry.id,review.id);
+  assert.equal(retry.fingerprint,review.fingerprint);
   await f.db.prepare('UPDATE operators SET setup_owner=0 WHERE id=?').bind(f.actor).run();
   const status=await f.request('imports/'+review.id);
   await f.db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(f.actor).run();

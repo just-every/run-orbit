@@ -49,7 +49,10 @@ export async function pipedriveExportProof(page,origin,{report=()=>{}}={}) {
  const contactsBefore=await get('/api/v1/records/contact?sort_column=name&sort_direction=asc');
  assert.ok(!contactsBefore.records.some(person=>person.email===data('/api/v2/persons',300).emails[0].value));
  report('preview',Math.round(performance.now()-start));
- const applied=await client.apply(planned.id,planned.fingerprint);
+ const retry=await client.file('preview');
+ assert.equal(retry.id,planned.id);
+ assert.equal(retry.fingerprint,planned.fingerprint);
+ const applied=await client.apply(retry.id,retry.fingerprint);
  for(const [entity,[input,carried,held]] of Object.entries(expected)){
   assert.deepEqual(applied.receipt.counts[entity],{input,ready:0,carried,not_carried:held});
  }

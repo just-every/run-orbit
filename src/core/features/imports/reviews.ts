@@ -7,11 +7,11 @@ function chunkText(json:string){
  return chunks;
 }
 /** The uploaded bytes can expand beyond D1's single-value bound in a plan. Keep exact review bytes in bounded private chunks. */
-export function reviewStatements(db:D1Database,id:string,actor:string,plan:ImportPlan,authority:D1Sql,receipt?:ExportReceipt){
+export function reviewStatements(db:D1Database,id:string,actor:string,plan:ImportPlan,authority:D1Sql,receipt?:ExportReceipt,digest?:string,at=new Date().toISOString()){
  const json=JSON.stringify(plan),chunks=chunkText(json);
  const report=receipt?JSON.stringify(receipt):null,reportChunks=report?chunkText(report):[];
- const manifest=JSON.stringify({chunks:chunks.length,sha256:sha256(json),...(report?{receipt:sha256(report)}:{})}),fence=()=>db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'crm_review_authority',NULL WHERE NOT (${authority.sql})`).bind(...authority.params??[]);
- return [fence(),db.prepare('INSERT INTO crm_import_reviews(id,actor_id,namespace,fingerprint,plan_json,created_at) VALUES(?,?,?,?,?,?)').bind(id,actor,plan.namespace,plan.fingerprint,manifest,new Date().toISOString()),...chunks.map((body,ordinal)=>db.prepare('INSERT INTO crm_import_review_chunks VALUES(?,?,?)').bind(id,ordinal,body)),...reportChunks.map((body,index)=>db.prepare('INSERT INTO crm_import_review_chunks VALUES(?,?,?)').bind(id,-index-1,body)),fence()];
+ const manifest=JSON.stringify({chunks:chunks.length,sha256:sha256(json),...(report?{receipt:sha256(report),exportFile:digest}:{})}),fence=()=>db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'crm_review_authority',NULL WHERE NOT (${authority.sql})`).bind(...authority.params??[]);
+ return [fence(),db.prepare('INSERT INTO crm_import_reviews(id,actor_id,namespace,fingerprint,plan_json,created_at) VALUES(?,?,?,?,?,?)').bind(id,actor,plan.namespace,plan.fingerprint,manifest,at),...chunks.map((body,ordinal)=>db.prepare('INSERT INTO crm_import_review_chunks VALUES(?,?,?)').bind(id,ordinal,body)),...reportChunks.map((body,index)=>db.prepare('INSERT INTO crm_import_review_chunks VALUES(?,?,?)').bind(id,-index-1,body)),fence()];
 }
 export async function reviewPlan(db:D1Database,id:string,manifest:string){
  if(manifest==='null')return manifest;

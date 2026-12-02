@@ -3,7 +3,7 @@ import type {ConnectedSource} from './source';
 import type {D1Sql} from '../../../modules/import-kit/d1/index';
 import {ownerKinds,writeOwnerTarget,removeOwnerTarget} from './owner-targets';
 import {importOwnerNotice} from './owner-notices';
-import { createD1ImportJob,applyD1ImportBatches,readD1ImportJob,undoD1Import,rollbackD1Import,readD1ImportUndoReport,type D1ImportContext,type ImportPlan } from '../../../modules/import-kit/d1/index';
+import { sha256,createD1ImportJob,applyD1ImportBatches,readD1ImportJob,undoD1Import,rollbackD1Import,readD1ImportUndoReport,type D1ImportContext,type ImportPlan } from '../../../modules/import-kit/d1/index';
 import type { AuthenticatedOperator } from '../identity';
 import { createId } from '../../shared/ids';
 import { RecordError } from '../records/shared';
@@ -30,22 +30,33 @@ export class ImportRepository {
  async dryRun(input:ImportInput,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource,authority?:D1Sql,extra?:(id:string)=>D1PreparedStatement[],receipt?:(review:ReturnType<typeof summary>)=>ExportReceipt){
   await this.authorized();
   const namespace=`orbit:${input.vendor}:${input.account}`;
-  const plan=await prepareImport(input,this.context(namespace),originals,connected),id=createId(),native=namespaceAuthority(this.actor,namespace);
+  const id=createId(),native=namespaceAuthority(this.actor,namespace);
   const fence=authority?sql(`(${native.sql}) AND (${authority.sql})`,...native.params!,...authority.params!):native;
-  const details=summary(plan);
+  const digest=receipt?connected?.artifacts.find(file=>file.name==='pipedrive-api-export.json')?.sha256:undefined;
+  const match=`FROM crm_import_reviews r LEFT JOIN ik_jobs j ON j.id=r.job_id
+    WHERE r.namespace=? AND r.actor_id=? AND json_extract(r.plan_json,'$.exportFile')=?
+    AND (r.job_id IS NULL OR j.state IN ('queued','applying','failed','completed'))`;
+  const bindings=[namespace,this.actor.operatorId,digest??null];
+  // Replan against the current destination, retaining creation times and revisions
+  // for the same export so repeated previews can compare their exact effects.
+  const clock=digest?await this.db.prepare(`SELECT r.created_at ${match} AND (${fence.sql}) ORDER BY r.created_at LIMIT 1`)
+   .bind(...bindings,...fence.params!).first<string>('created_at'):null;
+  const at=clock??new Date().toISOString();
+  const plan=await prepareImport(input,this.context(namespace),originals,connected,at);
+  const details=summary(plan),report=receipt?.(details);
   let saveFence=fence;
-  if(namespace.startsWith(pipedriveExportPrefix)){
-   // Reuse only the exact current review, including the source bytes and native mapping.
-   const match=`SELECT r.id FROM crm_import_reviews r LEFT JOIN ik_jobs j ON j.id=r.job_id
-    WHERE r.namespace=? AND r.actor_id=? AND r.fingerprint=? AND r.plan_json<>'null'
-      AND json_type(r.plan_json,'$.receipt')='text' AND (r.job_id IS NULL OR j.state IN ('queued','applying','failed','completed'))`;
-   const bindings=[namespace,this.actor.operatorId,plan.fingerprint];
-   const prior=await this.db.prepare(`${match} AND (${fence.sql}) ORDER BY (j.state='completed') DESC,r.created_at DESC LIMIT 1`).bind(...bindings,...fence.params!).first<{id:string}>();
+  if(digest&&report){
+   const samePlan="r.fingerprint=? AND json_extract(r.plan_json,'$.receipt')=?";
+   const exact=[plan.fingerprint,sha256(JSON.stringify(report))];
+   const prior=await this.db.prepare(`SELECT r.id ${match} AND ${samePlan} AND (${fence.sql}) ORDER BY (j.state='completed') DESC LIMIT 1`)
+    .bind(...bindings,...exact,...fence.params!).first<{id:string}>();
    if(prior)return{id:prior.id,...details};
-   // The review batch refuses a concurrent insert of the same plan. A retry finds its ID.
-   saveFence=sql(`(${fence.sql}) AND NOT EXISTS (${match} AND r.id<>?)`,...fence.params!,...bindings,id);
+   // A concurrent first preview chooses the generation clock. Retry from that
+   // clock instead of publishing another live review with new timestamps.
+   saveFence=sql(`(${fence.sql}) AND NOT EXISTS (SELECT 1 ${match} AND r.id<>? AND (r.created_at<>? OR (${samePlan})))`,
+    ...fence.params!,...bindings,id,at,...exact);
   }
-  await this.db.batch([...reviewStatements(this.db,id,this.actor.operatorId,plan,saveFence,receipt?.(details)),...extra?.(id)??[]]);
+  await this.db.batch([...reviewStatements(this.db,id,this.actor.operatorId,plan,saveFence,report,digest,at),...extra?.(id)??[]]);
   return{id,...details};
  }
  async review(id:string){await this.authorized();const row=await this.db.prepare(`SELECT * FROM crm_import_reviews WHERE id=? AND actor_id=? AND ${mayReadReview}`).bind(id,this.actor.operatorId,this.actor.operatorId).first<{id:string;namespace:string;fingerprint:string;plan_json:string;job_id:string|null;safety_pending:number}>();if(!row)throw new RecordError(404,'Import review not found for this operator.');const fence=connectedReviewAuthority(id),available=(await this.db.prepare(`SELECT (${fence.sql}) AS ok`).bind(...fence.params!).first<{ok:number}>())?.ok;return {...row,receiptDigest:available&&row.plan_json!=='null'?JSON.parse(row.plan_json).receipt as string|undefined:undefined,sourceWithdrawalReason:available?'erasure':'connection',plan_json:available?await reviewPlan(this.db,id,row.plan_json):'null'};}
