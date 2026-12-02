@@ -1,0 +1,18 @@
+User ID,First name,Last name,Email address,Last login date,Assigned teams,Assigned role,Permissions
+705000,Harper,Lane,owner@example.com,2026-11-28,Sales,Super Admin,All permissions
+705001,Renée,Lê,seller-1@example.com,2026-11-28,Sales,Sales operator,CRM Sales
+705002,Avery,River,seller-2@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705003,Alex,Meridian 3,seller-3@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705004,Alex,Meridian 4,seller-4@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705005,Alex,Meridian 5,seller-5@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705006,Alex,Meridian 6,seller-6@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705007,Alex,Meridian 7,seller-7@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705008,Alex,Meridian 8,seller-8@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705009,Alex,Meridian 9,seller-9@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705010,Alex,Meridian 10,seller-10@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705011,Alex,Meridian 11,seller-11@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705012,Alex,Meridian 12,seller-12@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705013,Alex,Meridian 13,seller-13@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705014,Alex,Meridian 14,seller-14@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705015,Alex,Meridian 15,seller-15@example.com,2026-11-29,Sales,Sales operator,CRM Sales
+705016,Quinn,Limited,limited@example.com,2026-11-29,Support,View only,View only

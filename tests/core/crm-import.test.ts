@@ -1,5 +1,6 @@
 import {pipedriveApiProof} from '../support/pipedrive-api-proof';
 import {hubspotApiFlow,hubspotRegressionFlow} from '../support/hubspot-api-proof';
+import {hubspotFileExportFlow} from '../support/hubspot-file-export';
 import {hubspotExportFlow} from '../support/hubspot-export';
 import {importOwnerFlow} from '../support/import-owners';
 import {reviewTokens} from '../support/reviewed-merge';
@@ -53,6 +54,7 @@ test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spr
   t.diagnostic(`${vendor}: ${dry.counts.input} rows, one listed rejection; source conflict refused, persisted restart at ${resumed.checkpoint} of ${resumed.total} resumed the same job; records, associations, notes, replay and kit undo reconciled.`);
  }await genericCsvFlow(f);await importOwnerFlow(f);await hubspotExportFlow(f);await hubspotApiFlow(f);}finally{await f.dispose();}
  const pipedrive=await launchFixture();try{await pipedriveApiProof(pipedrive);}finally{await pipedrive.dispose();}
+ const hubspotFiles=await launchFixture();try{await hubspotFileExportFlow(hubspotFiles);}finally{await hubspotFiles.dispose();}
 });
 test('RECORD-008 stops block exact approved sends; undo preserves edits and independent stops, authority and malformed mapping fail closed',async()=>{
  const f=await launchFixture();try{

@@ -21,7 +21,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  source.artifacts.push(...originals);
  const ownerMappingTable=mapImportOwners(rows,input,await importOwners(db));
  for(const row of rows)if(['deal','task'].includes(row.kind)&&row.ownerMapping){row.source.payload={...row.source.payload as any,chosenOwner:row.ownerMapping.ownerId};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
- const settings=await db.prepare('SELECT free_mail_domains_json, timezone FROM workspace_settings').first<{free_mail_domains_json:string;timezone:string}>();
+ const settings=await db.prepare('SELECT free_mail_domains_json, timezone, currency FROM workspace_settings').first<{free_mail_domains_json:string;timezone:string;currency:string}>();
  const stages=new Set((await db.prepare('SELECT id FROM pipeline_stages').all()).results.map(r=>r.id));
  const shapes:Record<string,Record<string,any>>={};
  for(const [kind,table] of Object.entries(tables)){const columns=(await db.prepare(`PRAGMA table_info(${table})`).all()).results;shapes[kind]=Object.fromEntries(columns.map(c=>[c.name,c.dflt_value==null?null:c.dflt_value.startsWith("'")?c.dflt_value.slice(1,-1).replaceAll("''", "'"):Number(c.dflt_value)]));}
@@ -70,7 +70,8 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const ownerSnapshots=await importOwnerSnapshots(db,rows.filter(row=>['contact','company'].includes(row.kind)).map(row=>({kind:row.kind,id:references.get(`${row.kind}:${row.id}`)!})));
  const companyFor=named.contactCompanies;
  function permission(row:Row){return row.data.permission?.toLowerCase()==='subscribed'||(!row.data.permission&&input.contactability==='confirmed_contactable');}
- function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key);if(!match||duplicates.has(key)||rows.some(other=>other.kind===kind&&other.id===value&&other.error))throw new Error(`This row names a ${kind==='deal'?'deal':kind} ID that is not in the ${kind==='deal'?'deals':kind==='company'?'companies':'contacts'} file. Add that file, or check the ID.`);return match;});}
+ const sourceRows=new Map(rows.map(row=>[`${row.kind}:${row.id}`,row]));
+ function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key);if(!match||duplicates.has(key)||sourceRows.get(key)?.error)throw new Error(`This row names a ${kind==='deal'?'deal':kind} ID that is not in the ${kind==='deal'?'deals':kind==='company'?'companies':'contacts'} file. Add that file, or check the ID.`);return match;});}
  for(const row of rows.sort((a,b)=>['suppression','company','contact','deal','note','call','meeting','task'].indexOf(a.kind)-['suppression','company','contact','deal','note','call','meeting','task'].indexOf(b.kind))){try{
   if(row.error)throw new Error(row.error);if(duplicates.has(`${row.kind}:${row.id}`))throw new Error('Duplicate source ID in this file.');
   if(row.kind==='suppression'){const reference=nativeId(namespace,'suppression-reference',row.id);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:'suppression',record_id:stopId,source_id:row.id,mailbox:email(row.data.email)!},links:[]}}]});continue;}
@@ -95,6 +96,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(row.kind==='deal'){
    const companies=linked(row,'company','company_ids'),contacts=linked(row,'contact','contact_ids');if(companies.length>1)throw new Error('Choose one company ID for the deal.');
    const stage=input.stages[data.stage];if(!stage||!stages.has(stage))throw new Error('Map this row’s source stage to a current Orbit stage.');
+   if(data.source_currency&&data.source_currency!==settings?.currency)throw new Error('The exported deal currency differs from the Orbit workspace currency. No currency conversion was applied.');
    const amount=data.amount?Number(data.amount):0;if(!Number.isFinite(amount)||amount<0||Math.round(amount*100)>100000000000)throw new Error('Amount must be a non-negative decimal in the workspace currency.');
    if(!data.title)throw new Error('Deal title is required.');
    // A date without a time is midnight on the workspace clock, as in the deal editor.
@@ -108,7 +110,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
     }catch{throw new Error('Close date is invalid.');}
    }
    if(data.status&&!['open','won','lost'].includes(data.status))throw new Error('Unsupported source deal status. Export this deal with its current status.');
-   Object.assign(native,{title:data.title,lifecycle:data.status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:Math.round(amount*100),expected_close_at:expectedCloseAt,score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
+   Object.assign(native,{title:data.title,lifecycle:data.status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:Math.round(amount*100),expected_close_at:expectedCloseAt,...data.closed_at?{closed_at:expectedCloseAt}:{},score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
    for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
   }
   if(['note','call','meeting'].includes(row.kind)){
@@ -158,6 +160,12 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  value.contacts=await Promise.all(contacts.map(async c=>{const mailboxes=JSON.parse(c.mailboxes_json) as string[],mailboxDigests=[...new Set((await Promise.all(mailboxes.map(address=>match(address)))).flat())].sort();return{id:c.id,contactability:'do_not_contact',contactability_revision:c.contactability_revision+1,prior:c.contactability,priorRevision:c.contactability_revision,mailboxes,mailboxDigests};}));}
  const payload={emails},safety:SourceRecord={namespace,kind:'safety',sourceId:stopId,payload,payloadHash:sha256(canonicalJson(payload)),artifactHash:source.artifacts[0].sha256,location:{artifact:source.artifacts[0].name,pointer:'/suppression-first'}};
  const effect:TargetEffect={targetKind:'suppression',targetId:stopId,value:value as any};source.records=[safety,...taskSources.filter(record=>record.kind==='task-series'),...rows.map((r,i)=>duplicates.has(`${r.kind}:${r.id}`)?{...r.source,sourceId:`duplicate-row-${i}:${sha256(r.id)}`} :r.source),...ownershipSources,...taskSources.filter(record=>record.kind==='task-entry')];results.set(safety,{effects:emails.length?[effect]:[]});
- const plan=await planD1Import(source,{version:'orbit-csv-v1',map:record=>{const original=record.kind==='safety'?safety:[...rows.map(row=>row.source),...ownershipSources,...taskSources].find(other=>other.kind===record.kind&&other.location.artifact===record.location.artifact&&other.location.row===record.location.row),result=original?results.get(original):undefined;if(!result)throw new Error('Import source mapping is unavailable.');return result;}},{...context,namespace});
+ const locationKey=(record:SourceRecord)=>JSON.stringify([record.kind,record.location.artifact,record.location.row]);
+ const sourceMappings=new Map([...rows.map(row=>row.source),...ownershipSources,...taskSources].map(record=>[locationKey(record),results.get(record)]));
+ const plan=await planD1Import(source,{version:'orbit-csv-v1',map:record=>{
+  const result=record.kind==='safety'?results.get(safety):sourceMappings.get(locationKey(record));
+  if(!result)throw new Error('Import source mapping is unavailable.');
+  return result;
+ }},{...context,namespace});
  return plan;
 }

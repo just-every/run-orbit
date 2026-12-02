@@ -1,3 +1,4 @@
+import {hubspotFileReceipt} from './hubspot/file-receipt';
 import {connectedReviewAuthority} from './pipedrive/authority';
 import type {ConnectedSource} from './source';
 import type {D1Sql} from '../../../modules/import-kit/d1/index';
@@ -43,4 +44,30 @@ export class ImportRepository {
  return{id,job,undo:await this.undoReport(row.job_id,context)};
  }
 }
-export function summary(plan:ImportPlan){const reviewRow=importReviewRows(plan);return{fingerprint:plan.fingerprint,owners:importOwnerSummary(plan),counts:{...plan.counts,input:plan.counts.input-1-plan.entries.filter(e=>e.source.kind.endsWith('-owner')||e.source.kind==='owner-mapping'||['task-series','task-entry'].includes(e.source.kind)).length},rows:plan.entries.filter(e=>e.source.kind!=='safety'&&e.source.kind!=='owner-mapping'&&!['task-series','task-entry'].includes(e.source.kind)&&!e.source.kind.endsWith('-owner')).map(e=>{const kind=e.source.kind.replace(/-reference$/,''),reference=e.effects.find(effect=>effect.targetKind==='reference'),record=(reference?.value as any)?.row,company=e.effects.find(effect=>effect.targetKind==='company'),review=reviewRow({...e.source,kind}),displayName=review.displayName??(kind==='company'&&e.source.sourceId.startsWith('company-name:')?(company?.value as any)?.row?.name:undefined);const owner=plan.entries.find(item=>item.source.kind===`${kind}-owner`&&(item.source.payload as any).sourceRowId===e.source.sourceId)?.effects[0],ownerChange=(owner?.value as any)?.history;return{...ownerChange?{ownerChange}:{},kind,sourceId:e.source.sourceId,...displayName?{displayName}:{},...review.details?{details:review.details}:{},location:e.source.location,status:e.rejection?'rejected':reference&&record?.record_kind!=='suppression'?'linked':e.effects.length?'ready':'linked',reason:e.rejection??e.unmapped.map(m=>m.reason).join(' '),...record&&['contact','company','deal'].includes(record.record_kind)?{recordKind:record.record_kind==='deal'?'opportunity':record.record_kind,recordId:record.record_id}:{}};}),diagnostics:plan.diagnostics,suppressed:(plan.entries[0].source.payload as any).emails.length};}
+export function summary(plan:ImportPlan){
+ const reviewRow=importReviewRows(plan);
+ const supportEntry=(kind:string)=>kind==='safety'||kind==='owner-mapping'||kind.endsWith('-owner')||['task-series','task-entry'].includes(kind);
+ const owners=new Map(plan.entries.filter(entry=>entry.source.kind.endsWith('-owner')).map(entry=>[`${entry.source.kind}:${(entry.source.payload as any).sourceRowId}`,entry.effects[0]]));
+ const reviewed=plan.entries.filter(entry=>!supportEntry(entry.source.kind)).map(entry=>{
+  const kind=entry.source.kind.replace(/-reference$/,''),reference=entry.effects.find(effect=>effect.targetKind==='reference');
+  const record=(reference?.value as any)?.row,company=entry.effects.find(effect=>effect.targetKind==='company'),review=reviewRow({...entry.source,kind});
+  const displayName=review.displayName??(kind==='company'&&entry.source.sourceId.startsWith('company-name:')?(company?.value as any)?.row?.name:undefined);
+  const ownerChange=(owners.get(`${kind}-owner:${entry.source.sourceId}`)?.value as any)?.history;
+  const status=entry.rejection?'rejected' as const:reference&&record?.record_kind!=='suppression'?'linked' as const:entry.effects.length?'ready' as const:'linked' as const;
+  return {entry,row:{
+   ...ownerChange?{ownerChange}:{},kind,sourceId:entry.source.sourceId,
+   ...displayName?{displayName}:{},...review.details?{details:review.details}:{},
+   location:entry.source.location,status,reason:entry.rejection??entry.unmapped.map(m=>m.reason).join(' '),
+   ...record&&['contact','company','deal'].includes(record.record_kind)?{recordKind:record.record_kind==='deal'?'opportunity':record.record_kind,recordId:record.record_id}:{},
+  }};
+ });
+ const fileExport=hubspotFileReceipt(plan,reviewed);
+ return {
+  fingerprint:plan.fingerprint,owners:importOwnerSummary(plan),
+  counts:{...plan.counts,input:plan.counts.input-plan.entries.filter(entry=>supportEntry(entry.source.kind)).length},
+  rows:reviewed.map(({row})=>row),
+  diagnostics:plan.diagnostics.filter(item=>item.code!=='HUBSPOT_SOURCE_ROW'),
+  suppressed:(plan.entries[0].source.payload as any).emails.length,
+  ...fileExport?{fileExport}:{},
+ };
+}

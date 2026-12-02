@@ -57,3 +57,59 @@ Import source bytes, reviews, job authority and live undo metadata are private t
 For SendGrid unsubscribe reflection, configure Orbit's trusted product-scoped event relay (RER product `orbit`) or the native verified webhook. Provider-side suppression alone cannot update Orbit. The signed relay must forward unsubscribe/bounce events with the Orbit delivery correlation; forged posts are rejected. No shared provider webhook setting is changed by this importer.
 
 The HubSpot export labels were checked against the official record export, contact, company, deal, [activity properties](https://knowledge.hubspot.com/properties/hubspots-default-activity-properties) and notes documentation on 11 November 2026. The Pipedrive recipe was checked on 12 October 2026. Validation uses synthetic vendor-shaped CSVs, including the separately prepared notes/suppression recipes. No real vendor account or real customer export was supplied; real-export roundtrip remains unverified.
+
+## Move HubSpot files in with an agent
+
+Use an existing Orbit installation-owner session and make a restore point before applying to a populated workspace. This path reads local files and does not connect to HubSpot. The owner reviews native access separately from customer ownership. CRM import never admits operators or prepares outreach.
+
+Export English CSVs for **Contacts**, **Companies** and **Deals** with **Record ID**, the properties you need and all associated record IDs. Upload the CSVs without opening and resaving them in a spreadsheet, which can round long IDs or rewrite timestamps. Use each original filename and a stable numeric HubSpot portal ID. Orbit links by ID. It does not infer a contact-company link from the free-text **Company Name** property. A row with multiple company IDs needs an explicit single-company mapping before it can be carried. Supply the destination stage ID and lifecycle for each deal stage. If **Pipeline** is present, use `Pipeline: Deal stage` as the mapping key. Set the workspace currency to the source deal currency and include **Currency Code** to detect mismatches. A date-only close date uses the Orbit workspace time zone. Date-times need their source offset.
+
+For people, use **Settings › Users & Teams › Export view** to export an active-users view and any separate non-active view as CSV. The export does not include a status column. Check the source view filter when exporting. Put only the User IDs you have authorized for full native Orbit access in `admitUserIds`. Orbit has its own permissions. HubSpot teams, roles and permission sets require a separate access decision. Existing restricted or inactive Orbit operators keep their current access. Selected new operators arrive active through the standard Team API. They can use their normal Orbit sign-in and receive no import invitation or confirmation message.
+
+For contact permission, export a separate Contacts segment restricted to people with documented consent for **One to one** and confirmed email. Supply its **Record ID** and **Email** columns as `confirmedSubscribers`. The importer matches both fields exactly, allowing case differences in the email. A false or blank opt-out field alone does not establish consent. Global and one-to-one opt-outs, hard bounces, quarantine and native stops take precedence. Use `suppression` for a separate CSV of addresses with retained opt-outs, including addresses without a live contact. Orbit carries contactability for reviewed one-to-one messages. Other HubSpot subscription types and campaign memberships have no equivalent in this import.
+
+Use the following multipart file part names. Include the applicable files for each review.
+
+| Part | Source |
+| --- | --- |
+| `companies`, `contacts`, `deals` | HubSpot CRM index CSV exports |
+| `notes` | Notes activity CSV with the fields listed above |
+| `notesApi` | Saved CRM v3 Notes list JSON with `hs_note_body`, `hs_timestamp`, `hubspot_owner_id`, `hs_attachment_ids` and `contacts,companies,deals` associations |
+| `confirmedSubscribers`, `suppression` | Confirmed segment CSV and opt-out CSV |
+| `archivedContacts`, `archivedDeals` | CRM v3 list JSON saved with `archived=true` |
+| `tickets` | HubSpot Tickets CSV with **Record ID** for reconciliation |
+
+Upload notes as either CSV or JSON. For API exports, supply complete `results` lists with no uncollected page, including all association results. Use explicit source IDs when resolving missing associations. Archive rows, tickets and file IDs are reported with their source locations and reasons. No attachment link is followed. Attachment bytes, other activity kinds, custom schemas and automation definitions require separate migration. The receipt covers the supplied files. The importer cannot inventory data HubSpot did not export.
+
+The agent script reads this configuration JSON. File paths are relative to the JSON file. The stage ID below is illustrative and must be replaced with the ID from Orbit Settings.
+
+```json
+{
+  "portalId": "123456",
+  "files": {
+    "contacts": "contacts.csv",
+    "companies": "companies.csv",
+    "deals": "deals.csv",
+    "notesApi": "notes.json",
+    "confirmedSubscribers": "confirmed.csv"
+  },
+  "stages": {
+    "Sales Pipeline: Qualified": {"id": "01J00000000000000000000000", "lifecycle": "open"}
+  },
+  "activeUsers": "active-users.csv",
+  "inactiveUsers": "inactive-users.csv",
+  "admitUserIds": ["9021"],
+  "ownerEmails": {"Renée Lê": "seller@example.com"}
+}
+```
+
+Pass a private file holding the current owner's HTTP Cookie header value. The script prints counts, source IDs, reasons and checkpoints. Review the preview before applying.
+
+```sh
+pnpm exec tsx scripts/move-hubspot.mts preview "$ORBIT_ORIGIN" "$SESSION_FILE" move.json
+pnpm exec tsx scripts/move-hubspot.mts apply "$ORBIT_ORIGIN" "$SESSION_FILE" move.json
+```
+
+For HTTP callers, post multipart data to `POST /api/v1/imports/hubspot/files/dry-run` with the actual files and an `options` JSON field containing `portalId`, `stages` and optional `owners` keyed by source owner value. Pass the owner session and same Origin. Use `fileExport` for the per-kind counts and row dispositions. It reflects the saved plan. Apply the reviewed ID with `POST /api/v1/imports/{id}/apply` and `{"confirmed":true,"fingerprint":"…"}` until `job.state` reports `completed`. Keep the review ID and fingerprint to resume an interrupted application. `GET /api/v1/imports/{id}` returns the same review and current job. Run the same files again against the same portal to reconcile the existing native records. A previously linked native record keeps its saved fields. Review any linked contact's current permission before later outreach.
+
+The limits are 1,000 rows and 2 MB per file and 16 MiB per HTTP request. See HubSpot's [record exports](https://knowledge.hubspot.com/import-and-export/export-records), [user exports](https://knowledge.hubspot.com/user-management/export-users), [messaging preferences](https://knowledge.hubspot.com/records/manage-your-subscription-preferences-and-types), [double opt-in](https://knowledge.hubspot.com/marketing-email/set-up-double-opt-in-for-emails) and [Notes API](https://developers.hubspot.com/docs/api-reference/legacy/crm/activities/notes/guide).

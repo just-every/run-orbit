@@ -63,6 +63,8 @@ import { createReviewRoutes } from "../features/today/review-summary";
 import { createRiskRoutes } from "../features/risks/routes";
 import type { AIProvider } from "../features/assistance/provider";
 
+const crmImportPath=(path:string)=>path==='/api/v1/imports'||path.startsWith('/api/v1/imports/');
+
 type AppEnvironment = {
   Variables: { operator: AuthenticatedOperator };
 };
@@ -124,7 +126,7 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   });
   app.use('/api/v1/*',async(context,next)=>{
     await next();
-    if(input.hosted&&context.req.method==='GET'&&context.res.status<400)
+    if(input.hosted&&!crmImportPath(context.req.path)&&context.req.method==='GET'&&context.res.status<400)
       context.executionCtx.waitUntil(runRequestTimers(input.database,mail));
   });
   app.use("/api/*", async (context,next) => {
@@ -152,7 +154,7 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
     await next();
   });
   app.route('/api/workflows',workflowRoutes(input.database,{fetcher:input.captureFetch,now:input.clock?()=>input.clock!.now():undefined}));
-  app.use('/api/v1/*',async(c,next)=>{await next();if(!['GET','HEAD','OPTIONS'].includes(c.req.method)&&c.res.status<400&&!c.req.path.includes('/archive/'))await collectWorkflowRuns(input.database,input.clock?.now().toISOString());});
+  app.use('/api/v1/*',async(c,next)=>{await next();if(!['GET','HEAD','OPTIONS'].includes(c.req.method)&&c.res.status<400&&!crmImportPath(c.req.path)&&!c.req.path.includes('/archive/'))await collectWorkflowRuns(input.database,input.clock?.now().toISOString());});
   app.route('/api/v2',createFoldRoutes(input.database,input.clock));
   app.use('/api/v1/*',collaboratorNativeBoundary(input.database));
   app.use("/api/v1/records/*", async (context,next) => {
@@ -178,9 +180,10 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   app.route('/api/v1/zoom/meetings',zoomMeetingRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
   app.route('/api/v1/settings/mailchimp',mailchimpSettingsRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
   app.route('/api/v1/marketing/mailchimp',mailchimpHandoffRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
-  app.use('/api/v1/*',mailchimpDeletionProcessing(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
+  const processDeletions=mailchimpDeletionProcessing(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch});
+  app.use('/api/v1/*',(c,next)=>crmImportPath(c.req.path)?next():processDeletions(c,next));
   app.route('/api/v1/settings/slack',createSlackRoutes(input.database,{clock:input.clock,security:input.sourceSecurity,origin:input.captureOrigin}));
-  app.use('/api/v1/*',async(c,next)=>{await next();if(!['GET','HEAD','OPTIONS'].includes(c.req.method)&&c.res.status<400&&!c.req.path.startsWith('/api/v1/settings/slack')&&!c.req.path.includes('/archive/')){try{await processSlack(input.database,{clock:input.clock,security:input.sourceSecurity,origin:input.captureOrigin});}catch{c.header('X-Orbit-Slack','Processing failed; inspect Slack setup');}};});
+  app.use('/api/v1/*',async(c,next)=>{await next();if(!['GET','HEAD','OPTIONS'].includes(c.req.method)&&c.res.status<400&&!crmImportPath(c.req.path)&&!c.req.path.startsWith('/api/v1/settings/slack')&&!c.req.path.includes('/archive/')){try{await processSlack(input.database,{clock:input.clock,security:input.sourceSecurity,origin:input.captureOrigin});}catch{c.header('X-Orbit-Slack','Processing failed; inspect Slack setup');}};});
   app.route('/api/v1/entries/visibility',entryPrivacyRoutes(input.database));
   app.route('/api/v1/calls',callRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch}));
   app.route('/api/v1/imports/pipedrive',createPipedriveRoutes(input.database,{security:input.sourceSecurity,fetcher:input.pipedriveFetch,now:input.pipedriveNow}));

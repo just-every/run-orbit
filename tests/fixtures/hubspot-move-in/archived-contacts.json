@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "id": "881600000000001",
+      "properties": {
+        "hs_object_id": "881600000000001"
+      },
+      "createdAt": "2026-04-01T12:00:00.000Z",
+      "updatedAt": "2026-09-30T23:59:59.000Z",
+      "archived": true,
+      "archivedAt": "2026-10-01T12:00:00.000Z"
+    },
+    {
+      "id": "881600000000002",
+      "properties": {
+        "hs_object_id": "881600000000002"
+      },
+      "createdAt": "2026-04-01T12:00:00.000Z",
+      "updatedAt": "2026-09-30T23:59:59.000Z",
+      "archived": true,
+      "archivedAt": "2026-10-01T12:00:00.000Z"
+    }
+  ]
+}
