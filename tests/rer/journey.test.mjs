@@ -10,6 +10,7 @@ import { freePort, freshCheckout, listening } from './checkout.mjs';
 import {privateFiles,assertPrivateRoutes,setupWithProbes} from './private-routes.mjs';
 import {devKey,localOwnerSignIn,openLink} from './sign-in.mjs';
 import {assertArchiveCarries,assertRestored,captureMail,readEvidence,seedSlack} from './archive-evidence.mjs';
+import { companySetup } from './company-setup.mjs';
 
 // The README's "Run it on your computer" journey through the public rer
 // commands in a fresh checkout: setup, one-click sign-in, /setup, reset and
@@ -201,5 +202,5 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   await restored.exited;
 
   await exitOf(await checkout.rer(['reset', '--yes']), 0, 'reset before fresh setup');
-  await exitOf(await checkout.rer(['setup', '--owner-email', 'fresh@example.test', '--port', String(port), '--non-interactive']), 0, 'fresh setup after reset');
+  await companySetup(checkout, browser);
 });

@@ -78,6 +78,8 @@ With manual setup, your first sign-in opens **first-run setup at `/setup`**. Con
 
 For agent-led installation, pass a private answers file inside the checkout to `rer setup --answers .rer/setup-answers.json --non-interactive`. Include `OWNER_EMAIL` and a `company` object. Its name, time zone and currency initialize the sales workspace so staff can open it directly, with the standard pipeline ready. Signed-out customers see the company name, introduction, offer names and contact details supplied in the answers. Email, phone and website links let them contact the company. Company copy lives in `src/first-run.json` and workspace settings are editable in the app. Orbit's hosted enquiry forms still need exact-content review and publication in Settings › Forms.
 
+If an unfinished workspace already has saved deals, forecasts or report snapshots, its owner reviews the workspace settings at `/setup` before opening the app. Forecasts require a USD workspace.
+
 
 ### Get your first signal
 

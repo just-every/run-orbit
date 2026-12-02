@@ -3927,7 +3927,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "7c9a49cfad05e56c6a88aecdf97008bcf39c120a2a65de37e0ac38705d3ba89c",
+      "sha256": "5d99eb8d41bc7c8a61ff2a90bdb0853146ae2d02f36ead00aece428cb1a2d2c6",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -8487,7 +8487,7 @@
       "executable": false
     },
     "src/core/features/setup/company-repository.ts": {
-      "sha256": "eaceb5c2b4da1c8a46ffd784c28dd08643928c3808148fc68cd2cfb359780f5b",
+      "sha256": "e9b0b75b2b2b4638e2c59b0e2719827e954938c12b81f459d3578951c5c78e25",
       "executable": false
     },
     "src/core/features/setup/loader.ts": {
@@ -10619,7 +10619,7 @@
       "executable": false
     },
     "tests/core/onboarding-archive.test.ts": {
-      "sha256": "1d4d214271a572a624befa87cbae0d641787ee45b0f7401c69153c8f8a246dc9",
+      "sha256": "d356cd535b436445f3992f64579907902272c89fad9c538e7483b9b260b1f1c4",
       "executable": false
     },
     "tests/core/operator-erasure.test.ts": {
@@ -11330,6 +11330,10 @@
       "sha256": "79d63c74ab0b8349eabebde5c1b3d40d5dca7cde752c3ef318238906f9c36f9d",
       "executable": false
     },
+    "tests/rer/company-setup.mjs": {
+      "sha256": "e38e4b9ffd8efdf28445554f66c64e0234ea0884178a6eb57acc7c8e288647fb",
+      "executable": false
+    },
     "tests/rer/editor-provider.mjs": {
       "sha256": "9f1ea44247c7e8f3b58ff2fd95ce75db41b83389989760c009da9e540abdebc1",
       "executable": false
@@ -11343,7 +11347,7 @@
       "executable": false
     },
     "tests/rer/journey.test.mjs": {
-      "sha256": "6c664a00be669932163da76e0f01cd0f00ab83ae4d301159da5c50a5c4e10dde",
+      "sha256": "5085d8af60ada76602e6186712f464e6058164f4a12c10251a91f6ca38ce8143",
       "executable": false
     },
     "tests/rer/managed-mail.mjs": {

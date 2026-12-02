@@ -26,6 +26,7 @@ import {preReportShareCatalog} from '../../src/core/features/analytics/archive-c
 import {archiveHash,type ArchivePart} from '../../src/core/features/records/archive-schema';
 import {nativeCatalogGenerations} from '../../src/core/features/records/archive-generations';
 import {removeSourceWithEvidence,assertRemovedSourceEvidence} from '../support/removed-source-proof';
+import {applyCompanyProfile} from '../../src/core/features/setup/company-repository';
 
 function sourceRequests(db:D1Database,cookie:string){
  const app=createApp({database:db,assets:{fetch:async()=>new Response(null,{status:404})},sourceSecurity:createSourceSecurity({ORBIT_ENCRYPTION_KEY:randomBytes(32).toString('hex')})});
@@ -51,7 +52,15 @@ test('API-002 credentials stay local while DATA-001 local archive restores recor
  for(const attempt of callAttempts)await source.db.prepare('INSERT INTO call_dial_attempts(id,contact_id,actor_id,created_at,state,call_sid,creation_outcome,provider_error_code) VALUES(?,?,?,?,?,?,?,?)').bind(...Object.values(attempt)).run();
  const removedSource=await removeSourceWithEvidence(source.db,connected,customer.id);
  const trialOwned=await source.customer('trial-owned@example.test');
- await source.db.prepare('UPDATE opportunities SET owner_id=? WHERE id=?').bind(source.actor,trialOwned.opportunityId).run();
+ await source.db.prepare('UPDATE opportunities SET owner_id=?,value_cents=? WHERE id=?').bind(source.actor,123456,trialOwned.opportunityId).run();
+ // An already-claimed owner can save records through the API before finishing /setup.
+ const completedAt=await source.db.prepare("DELETE FROM first_run_setup WHERE id='workspace' RETURNING completed_at").first<string>('completed_at');
+ assert.ok(completedAt);
+ await applyCompanyProfile(source.db,{name:'New installation profile',timeZone:'UTC',currency:'CAD'});
+ assert.equal(await source.db.prepare("SELECT currency FROM workspace_settings WHERE id='workspace'").first('currency'),'USD','installer must preserve the currency of saved deal amounts');
+ assert.equal(await source.db.prepare('SELECT value_cents FROM opportunities WHERE id=?').bind(trialOwned.opportunityId).first('value_cents'),123456);
+ assert.equal(await source.db.prepare('SELECT 1 FROM first_run_setup').first(),null,'the owner still reviews the workspace settings');
+ await source.db.prepare("INSERT INTO first_run_setup VALUES ('workspace',?)").bind(completedAt).run();
  const apiCredential=await issueNativeCredential(source.db,source.actor,trialOwned.opportunityId);
  const scheduled=await source.message(trialOwned.contactId,trialOwned.opportunityId);
  const libraryRows=['template','snippet','signature'].map((kind,index)=>({id:createId(),kind,name:`Archive ${kind}`,subject:kind==='template'?'Hello {{contact.name}}':'',body:`Saved ${kind} 雪`,visibility:index===1?'private':'shared',owner_id:source.actor,revision:index+1,updated_at:new Date().toISOString()}));
