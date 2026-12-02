@@ -3,6 +3,7 @@ import {processWorkflows} from '../features/workflows/engine';
 import {processSlack} from '../features/slack/delivery';
 import {dispatchSalesTaskReminders} from '../features/tasks';
 import { withDemo } from '@runeditrun/rer/modules/demo';
+import { withFirstRun } from '@runeditrun/rer/modules/first-run';
 import { seedDemo, demoOwner } from '../../demo';
 import { staticAssetResponse } from '../../base/static-assets';
 import { lobbyResponse } from '../../base/lobby';
@@ -22,6 +23,9 @@ import {publicRateLimit} from "../platform/public-rate-limit";
 import {createSourceSecurity} from "../platform/source-security";
 import { createAIProvider } from "../features/assistance/provider";
 import { firstRunComplete } from "../features/setup/repository";
+import { companyProfile } from '../features/setup/company-profile';
+import { applyCompanyProfile } from '../features/setup/company-repository';
+import { companyLobby } from '../features/setup/company-lobby';
 import {mailboxTransportResolver} from '../features/outreach/mailbox/transport';
 import { createOutboundMail, customerMailStatus } from "../platform/outbound-mail";
 import start from "@tanstack/react-start/server-entry";
@@ -35,11 +39,25 @@ import { collaboratorLanding } from "../features/access/collaborator-home";
 import { movedPage } from "./moved-pages";
 import { optOutResponse } from '../features/outreach/opt-out-public';
 import {orbitAgentDoor, orbitBusinessSettings} from '../features/agent-door';
-export default withDemo({
+const worker = {
   async scheduled(_event:ScheduledController,bindings:PlatformBindings,context:ExecutionContext) {bindings=runtimeBindings(bindings);context.waitUntil(runHostedTimers(bindings.DB,mailboxTransportResolver(bindings.DB,createOutboundMail(bindings),{security:createSourceSecurity(bindings),origin:bindings.AUTH_ORIGIN})));context.waitUntil(sweepArchiveTrash(bindings.DB));context.waitUntil(dispatchSalesTaskReminders(bindings.DB));context.waitUntil(processWorkflows(bindings.DB));const security=createSourceSecurity(bindings);context.waitUntil(processMailchimpDeletions(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(processSlack(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(pollProviders(bindings.DB,security));if(security)context.waitUntil(pollCalendarLinks(bindings.DB,security));},
   // Cloudflare Email Routing delivers mail for the Orbit address here.
   async email(message:ForwardableEmailMessage,bindings:PlatformBindings){bindings=runtimeBindings(bindings);await receiveRoutedEmail(message,bindings.DB,{security:createSourceSecurity(bindings),address:bindings.CAPTURE_MAIL_ADDRESS});},
   async fetch(request: Request, bindings: PlatformBindings, executionContext: ExecutionContext) {return protectResponse(await handle(request,runtimeBindings(bindings),executionContext),editorOrigin(bindings),request.method==='GET'&&/^\/p\/[a-z0-9][a-z0-9-]{0,79}$/.test(new URL(request.url).pathname)?await embeddingOrigins(bindings.DB):undefined);}
+};
+const configuredWorker = withFirstRun(worker, {
+  content: companyProfile,
+  apply: async (bindings: PlatformBindings) => {
+    if (companyProfile) await applyCompanyProfile(bindings.DB, companyProfile);
+  },
+});
+export default withDemo({
+  ...worker,
+  async fetch(request: Request, bindings: PlatformBindings, execution: ExecutionContext) {
+    // The installer's readiness probe precedes the native owner claim, which creates the workspace.
+    const ready = companyProfile && bindings.RER_DEMO !== '1' && await claimed(bindings.DB);
+    return (ready ? configuredWorker : worker).fetch(request, bindings, execution);
+  },
 }, { seed: seedDemo, owner: demoOwner });
 // rer dev and preview may serve a requested loopback origin; the saved local origin is never rewritten.
 export function runtimeBindings(bindings: PlatformBindings): PlatformBindings {
@@ -67,7 +85,7 @@ async function handle(request: Request, bindings: PlatformBindings, executionCon
     // The Lobby is the same page for every visitor; a signed-in operator goes straight to the app instead.
     if (path === "/" && (request.method === "GET" || request.method === "HEAD") && (request.headers.get("cookie") ?? "").includes(`${SESSION_COOKIE}=`) && await operatorFromRequest(request, bindings)) return new Response(null, { status: 302, headers: { Location: "/app", "cache-control": "no-store" } });
     const lobby = await lobbyResponse(request, publicBindings, editionIdentity, claimed);
-    if (lobby) return lobby;
+    if (lobby) return companyProfile && bindings.RER_DEMO !== '1' ? companyLobby(lobby, companyProfile) : lobby;
     if (path === "/api/editor/config") return editorConfigurationResponse(request, bindings);
     // The checkout's dev key gates its key exchange; a deployment has no key.
     const gate = devGate({ key: bindings.RER_DEV_KEY, origin: bindings.AUTH_ORIGIN ?? '', local: bindings.AUTH_LOCAL === "true" });

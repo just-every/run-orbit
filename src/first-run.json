@@ -1,0 +1,7 @@
+{
+  "opens": "the company contact page at / for customers and the configured sales workspace at /app for staff",
+  "takes": {
+    "about": { "label": "public company introduction" },
+    "offers": { "label": "public offers" }
+  }
+}

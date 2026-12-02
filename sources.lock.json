@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
+    "sha256": "9d3d2c3da185c87145cf5c4be73407cef3c62a260c352e25545b53d2cfec01de"
   },
   "components": [
     {
@@ -3835,7 +3835,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "33f66c8d6ff60f3340ff8e3638e4995d08199da0d5bb693f2f1b35a155b0becc",
+      "sha256": "81d37b08af92a5d75ac8a6d32f0c6d766e9c13e90f060d36fad4773df575be4b",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -3855,7 +3855,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "3afac4f8e6d01656696c0c4dc64dc478f80efa24d9a1b18c1bc55dca1ed2d755",
+      "sha256": "d263d059e79b919a9cdce2b3dee0c38b89d0216ce4e6a6e41e560134a3ca687c",
       "executable": false
     },
     "pnpm-workspace.yaml": {
@@ -3894,6 +3894,10 @@
       "sha256": "89b3809795ff7b5530d718cfdc95be81453e6dc7eff0e52c7f1031696cc94ff4",
       "executable": false
     },
+    "public/company-lobby.css": {
+      "sha256": "94e70c35ea0af963f930b690ea2bfb2998cad2f997bceda6d8567c690e6e2a85",
+      "executable": false
+    },
     "public/favicon.svg": {
       "sha256": "55580fd39d44cc15f5957ca9e8f2861f1b46596313b90cd46642ef73e2d0be0e",
       "executable": false
@@ -3923,7 +3927,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "24f88c9b1aa6ea3193c99ce942e067d889cc1065f82d759074150ae1f1a687dc",
+      "sha256": "7c9a49cfad05e56c6a88aecdf97008bcf39c120a2a65de37e0ac38705d3ba89c",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -4191,11 +4195,11 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "45c9606f96b791e440a810167b0617ae63daff2f7d9c267222055ae037483361",
+      "sha256": "d475731e9b967d1cf6fcad445e10a36b840df8faa92d5da18ba9c3db704353d1",
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "5d21109184ba0237a9b17286bf29102e6a35f3ea840fac3118e6d8f4571065d4",
+      "sha256": "1b88f23b4468dd4cddf2909e62cdf2bce6f77be5fd806c8f2b9c6f61fc692803",
       "executable": false
     },
     "scripts/installer/portability.mjs": {
@@ -5255,7 +5259,7 @@
       "executable": false
     },
     "src/core/app/worker.ts": {
-      "sha256": "c52feef8341aeabb04fb39359a2c1658666f01c5363948437d735b8a8c6a72f3",
+      "sha256": "587e52e57ef7592a9e5ef51296f5fb166ef9b780adb225279fd350ec29adc8e8",
       "executable": false
     },
     "src/core/features/access/administration.ts": {
@@ -8474,6 +8478,18 @@
       "sha256": "17a7963c2f022622c82f7247bebc71a56167fc2cd0ea7aa84d5785a1a5b511d4",
       "executable": false
     },
+    "src/core/features/setup/company-lobby.ts": {
+      "sha256": "67876d13190fc1e962ec3357f177a81721cb59000da30cccddf7f581eeb39e6c",
+      "executable": false
+    },
+    "src/core/features/setup/company-profile.ts": {
+      "sha256": "09418bae7f88516112e2cf06e5aaf2dcf086ac03d9e653d64c87365fd1ed5d00",
+      "executable": false
+    },
+    "src/core/features/setup/company-repository.ts": {
+      "sha256": "eaceb5c2b4da1c8a46ffd784c28dd08643928c3808148fc68cd2cfb359780f5b",
+      "executable": false
+    },
     "src/core/features/setup/loader.ts": {
       "sha256": "a5ead0b7da92ef59e727891857b8977b178b89ceccf67a5d6f44071ca5293311",
       "executable": false
@@ -9092,6 +9108,10 @@
     },
     "src/family/sales/relationships.ts": {
       "sha256": "c379eeca37f5beceddc298e456d43e7b0bd205b1750ba24892ab7b5dfbaac526",
+      "executable": false
+    },
+    "src/first-run.json": {
+      "sha256": "203ad0ce37966322dd607507259e305c079a83bcbbe5a48d4832c42833ffd927",
       "executable": false
     },
     "src/identity.ts": {

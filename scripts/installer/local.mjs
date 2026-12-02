@@ -1,4 +1,4 @@
-import {writeFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {localOwner} from './local-owner.mjs';
 import {ensureLocalSourceKey} from './source-key.mjs';
@@ -27,7 +27,11 @@ export const lifecycle = captureNotices(localInstaller({
   context.localState = await selectLocalState(context.root);
   await privateDirectory(context.root, ['.wrangler', 'state']);
   const name = context.input.APP_NAME?.trim();
-  if (name) await writeFile(join(context.root, 'src/branding.json'), JSON.stringify({ name }, null, 2) + '\n');
+  if (name) {
+   const path = join(context.root, 'src/branding.json');
+   const branding = JSON.parse(await readFile(path, 'utf8'));
+   if (branding.name !== name) await writeFile(path, JSON.stringify({ ...branding, name }, null, 2) + '\n');
+  }
   if (context.verb === 'setup') await ensureLocalSourceKey(context);
  },
  guard: async ({ root }) => { await selectLocalState(root); },

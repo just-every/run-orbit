@@ -74,7 +74,9 @@ Once `/health` answers, `dev` prints `RER_READY`, `RER_SIGNED_IN` and `RER_OPEN`
 
 No owner JSON file is needed: the owner email flag and first-run form supply the installation details.
 
-Your first sign-in opens **first-run setup at `/setup`**: confirm the business name, time zone, currency and pipeline stages, then finish. Until you do, every app page returns you to `/setup`; afterwards `/setup` takes you into the app, and Settings holds later changes.
+With manual setup, your first sign-in opens **first-run setup at `/setup`**. Confirm the business name, time zone, currency and pipeline stages, then finish. Until you do, every app page returns you to `/setup`. Afterward Settings holds later changes.
+
+For agent-led installation, pass a private answers file inside the checkout to `rer setup --answers .rer/setup-answers.json --non-interactive`. Include `OWNER_EMAIL` and a `company` object. Its name, time zone and currency initialize the sales workspace so staff can open it directly, with the standard pipeline ready. Signed-out customers see the company name, introduction, offer names and contact details supplied in the answers. Email, phone and website links let them contact the company. Company copy lives in `src/first-run.json` and workspace settings are editable in the app. Orbit's hosted enquiry forms still need exact-content review and publication in Settings › Forms.
 
 
 ### Get your first signal
