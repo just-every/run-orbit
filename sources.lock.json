@@ -4175,7 +4175,7 @@
       "executable": false
     },
     "scripts/import-pipedrive.mjs": {
-      "sha256": "5e8d18e31363f07aeeab00f1a9a76ee06d58178165cf48aff67ae625ed7e9188",
+      "sha256": "2810abdf6b980092944c1f46ecce55511e94849788a75fb8a76d5f3c51e31696",
       "executable": false
     },
     "scripts/install-chromium-deps.py": {
@@ -11835,7 +11835,7 @@
       "executable": false
     },
     "tests/support/pipedrive-export-regressions.ts": {
-      "sha256": "a41b0c3c150af973f908eba10a9a63e5f43e08caa9683b417d622941ee10ae8f",
+      "sha256": "a86e588d8349e50c67a2b99e3ad35060c5f7eb8cb8a34a7be8dea5ab8db396e8",
       "executable": false
     },
     "tests/support/pipedrive-network.ts": {

@@ -1,11 +1,28 @@
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {projectExport} from '../../src/core/features/imports/pipedrive/export-source';
 import {endpoints,parseExport} from '../../src/core/features/imports/pipedrive/export-file';
 import {json,finish} from './crm-import-flow';
 import {runOrbitTimers} from '../../src/core/features/outreach/timing-repository';
 import {launchFixture} from './launch-fixture';
 
+export async function privateCliError(){
+ const directory=await mkdtemp(join(tmpdir(),'orbit-cli-privacy-'));
+ try{
+  const path=join(directory,'invalid.json'),marker='private-example-storage-content';
+  await writeFile(path,marker,{mode:0o600});
+  const result=spawnSync(process.execPath,['scripts/import-pipedrive.mjs','inspect','http://127.0.0.1',path,path],{encoding:'utf8'});
+  assert.equal(result.status,1);
+  assert.ok(result.stderr.trim());
+  assert.ok(!(result.stdout+result.stderr).includes('private-ex'), 'File content escaped into CLI diagnostics');
+ }finally{await rm(directory,{recursive:true,force:true});}
+}
+
 export async function pipedriveExportRegressions(){
+ await privateCliError();
  const f=await launchFixture();
  try{
   await f.db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(f.actor).run();
