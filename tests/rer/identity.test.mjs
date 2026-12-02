@@ -8,6 +8,7 @@ import { accessible } from './onboarding-journey.mjs';
 import { browserAPI } from './browser-api.mjs';
 import { freePort, freshCheckout } from './checkout.mjs';
 import { devKey, openLink } from './sign-in.mjs';
+import { personaOpenUrl } from '@runeditrun/rer/internal/cli/dev-identity.mjs';
 
 // Base sign-in in a fresh checkout through the public rer commands: rer dev
 // opens signed in, personas show Orbit's real role and field-access
@@ -50,6 +51,17 @@ test('AUTH-5 rer dev opens signed in, personas switch role and field access', { 
   await browserAPI(page, `/api/v1/records/contact/${contact.id}`, 'PUT', { name: 'Casey Persona', email: 'casey@persona.example', phone: '+1 555 0199', job_title: 'Buyer' });
   const personas = await (await fetch(`${origin}/__dev/personas`, { headers: { 'x-rer-dev-key': key } })).json();
   assert.deepEqual(personas.map((persona) => [persona.as, persona.role ?? null]), [['owner', 'owner'], ['seller', 'admin'], ['collaborator', 'member'], ['signed-out', null]]);
+
+  const scopedSeller = await browser.newPage();
+  try {
+    await scopedSeller.goto(await personaOpenUrl(origin, key, personas.find(person => person.as === 'seller')));
+    await scopedSeller.waitForURL(`${origin}/app`);
+    assert.equal((await browserAPI(scopedSeller, '/auth/session')).operator.email, 'seller@dev.localhost');
+    assert.equal((await scopedSeller.request.get(origin + '/__dev/personas')).status(), 404);
+    assert.equal((await scopedSeller.request.get(origin + '/auth/dev/enter?as=owner')).status(), 404);
+  } finally {
+    await scopedSeller.close();
+  }
 
   await enter(page, origin, 'seller');
   assert.deepEqual(await browserAPI(page, '/api/v2/access/class'), { access_class: 'native_full' });

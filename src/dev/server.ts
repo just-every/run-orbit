@@ -4,12 +4,14 @@
 import worker, { runtimeBindings } from '../core/app/worker';
 import { cliSession } from './cli-session';
 import {localSignIn} from './sign-in';
-import {registerLocalSessionRequest} from '../core/features/identity/auth';
+import {identityConfig, registerLocalSessionRequest} from '../core/features/identity/auth';
 import {acceptLocalInvitation} from './invitation';
-import {isScopedSessionLookup, localSessionRequest} from './scoped-session';
+import {isScopedSessionLookup, localSessionRequest, scopedSessionResponse} from './scoped-session';
 import {acceptPendingInvitations} from './pending-invitation';
 import { devGate, devNotFound, isLoopbackHost, safeReturnTo } from '@runeditrun/rer/modules/operator-auth';
 import { registerDevAdmission, devAdmitted } from '@runeditrun/rer/modules/operator-auth/dev-admission';
+// @ts-expect-error Base's dev persona exchange is plain ESM.
+import { redeemPersona } from '@runeditrun/rer/internal/modules/operator-auth/dev/persona-entry.mjs';
 import { decorateLabel } from '@runeditrun/rer/modules/demo/label';
 import { clearSessionCookie, sessionStore, sha256 } from '../core/features/identity/store';
 import { createId } from '../core/shared/ids';
@@ -28,6 +30,9 @@ const PERSONAS = [
   { as: 'seller', role: 'admin', displayName: 'Dev seller' },
   { as: 'collaborator', role: 'member', displayName: 'Dev collaborator', profile: 'analyst' },
 ] as const;
+
+type PersonaGrant = { as: string; email: string | null; expires: number; signature: string };
+type DevGate = NonNullable<ReturnType<typeof devGate>>;
 
 function managedInstallation(env: PlatformBindings & { RER_INSTALLATION_ID?: string; RER_MANAGEMENT_ORIGIN?: string }) {
   if (!env.RER_INSTALLATION_ID || !env.RER_MANAGEMENT_ORIGIN) return false;
@@ -66,33 +71,35 @@ async function provision(db: D1Database, persona: typeof PERSONAS[number]) {
   ]);
 }
 
-async function enter(request: Request, env: PlatformBindings, gate: NonNullable<ReturnType<typeof devGate>>) {
-  if (request.method !== 'GET') return text(405, 'Method not allowed');
-  const url = new URL(request.url), as = url.searchParams.get('as') ?? 'owner', reply = new Headers(headers);
+async function enter(request: Request, env: PlatformBindings, gate: DevGate, grant?: PersonaGrant) {
+  if (!grant && request.method !== 'GET') return text(405, 'Method not allowed');
+  const url = new URL(request.url), as = grant?.as ?? url.searchParams.get('as') ?? 'owner', reply = new Headers(headers);
   // A harness presenting the key header also receives the browser cookie.
-  if (!(request.headers.get('cookie') ?? '').includes(`${gate.cookieName}=`)) reply.append('set-cookie', await gate.setCookie());
+  if (!grant && !(request.headers.get('cookie') ?? '').includes(`${gate.cookieName}=`)) reply.append('set-cookie', await gate.setCookie());
   const { store, everyone } = await identity(env), now = Date.now();
+  const chosen = everyone().find(entry => entry.as === as);
+  if (grant && grant.email !== (as === 'signed-out' ? null : chosen?.email)) return devNotFound();
   if (as === 'signed-out') {
     await store.revokeToken(request, now);
     reply.append('set-cookie', clearSessionCookie());
     reply.set('location', '/');
     return new Response(null, { status: 303, headers: reply });
   }
-  const chosen = everyone().find(entry => entry.as === as);
   if (!chosen) return devNotFound();
   const declared = PERSONAS.find(entry => entry.as === as);
   if (declared) await provision(env.DB, declared);
   const person = await store.person('lower(o.email)=?', chosen.email);
   if (!person) return text(409, 'The owner that rer setup claimed is not in this database. Run rer setup.');
   if (person.status !== 'active') return text(403, `${as} is not an active operator in this workspace.`);
-  const returnTo = safeReturnTo(url.searchParams.get('returnTo')), destination = new URL(returnTo, url.origin);
+  const returnTo = grant ? '/app' : safeReturnTo(url.searchParams.get('returnTo')), destination = new URL(returnTo, url.origin);
   // An explicit invitation link is accepted by its landing page after sign-in.
   const invitationLanding = destination.pathname === '/app/access' && destination.searchParams.has('invitation');
   if (!declared && as !== 'owner' && !invitationLanding) await acceptPendingInvitations(env.DB, person.id);
   const existing = await store.read(request, now);
-  if (existing?.kind !== 'dev' || existing.operatorId !== person.id) {
+  if (grant || existing?.kind !== 'dev' || existing.operatorId !== person.id) {
     const issued = await store.issue({ person, kind: 'dev', now, freshProof: true });
     if (!issued) return text(409, 'The operator changed while signing in. Try again.');
+    if (grant) return scopedSessionResponse(url.origin, gate, issued.cookie, returnTo);
     reply.append('set-cookie', issued.cookie);
   }
   reply.set('location', returnTo);
@@ -114,6 +121,18 @@ export default {
     registerDevAdmission(gate ? (r: Request) => isScopedSessionLookup(r) || gate.admits(r) : null);
     const localIdentity = gate && env.RER_DEV_IDENTITY !== 'off';
     registerLocalSessionRequest(localIdentity ? r => localSessionRequest(r, env, gate) : undefined);
+    if (localIdentity && path === '/__dev/key') {
+      const config = identityConfig(env);
+      if (!config) return devNotFound();
+      // The runtime supports the redeemer option ahead of the package's declaration.
+      // @ts-expect-error Orbit uses the same scoped link exchange as Base's dev entry.
+      return await gate.exchange(request, config.branding, {
+        redeemPersona: (grant: PersonaGrant) => redeemPersona(request, grant, {
+          key: env.RER_DEV_KEY, origin: config.origin, context: () => ({ config }),
+          enter: () => enter(request, env, gate, grant),
+        }),
+      }) as Response;
+    }
     if (path === '/auth/local/invitation') return localIdentity ? acceptLocalInvitation(request, env, gate) : devNotFound();
     if (path === '/auth/local/cli-session') return gate && env.RER_DEV_IDENTITY !== 'off' ? cliSession(request, env) : devNotFound();
     if (path === '/auth/dev/enter' || path === '/__dev/personas') {
