@@ -84,6 +84,7 @@ export async function reviewFiles(request:Request){
   if(kind==='contact')delete mapping.company_name;
   const owner=table.headers.indexOf(mapping.owner),stage=table.headers.indexOf(mapping.stage),pipeline=table.column('Pipeline');
   const currency=table.column('Currency Code'),close=table.headers.indexOf(mapping.close_date),occurred=table.headers.indexOf(mapping.occurred_at);
+  const contacts=table.headers.indexOf(mapping.contact_ids);
   const noteText=table.headers.indexOf(mapping.text);
   const oneToOne=table.column('Opted out of email: One to one');
   const attachment=table.column('Attachment IDs')>=0?table.column('Attachment IDs'):table.column('hs_attachment_ids');
@@ -98,6 +99,11 @@ export async function reviewFiles(request:Request){
     errorsForRows[`${location.artifact}:${location.row}`]='The timestamp needs its original time-zone offset or UTC designator.';
    if(kind==='deal'&&row[currency]?.trim())patch.source_currency=row[currency].trim().toUpperCase();
    if(kind==='deal'&&stage>=0){
+    const contactIds=(row[contacts]??'').split(';').map(value=>value.trim()).filter(Boolean);
+    if(new Set(contactIds).size>1){
+     patch.no_primary_contact='true';
+     warn(kind,sourceId,location,'The export lists multiple contacts without a primary designation. Orbit preserves the links and leaves primary contact unset.','HUBSPOT_FIELD_NOT_CARRIED');
+    }
     const label=row[stage]?.trim()??'',pipe=row[pipeline]?.trim(),key=pipe?`${pipe}: ${label}`:label;
     patch.stage=key;
     if(Object.hasOwn(config.stages,key)){

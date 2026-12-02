@@ -71,7 +71,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const companyFor=named.contactCompanies;
  function permission(row:Row){return row.data.permission?.toLowerCase()==='subscribed'||(!row.data.permission&&input.contactability==='confirmed_contactable');}
  const sourceRows=new Map(rows.map(row=>[`${row.kind}:${row.id}`,row]));
- function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key);if(!match||duplicates.has(key)||sourceRows.get(key)?.error)throw new Error(`This row names a ${kind==='deal'?'deal':kind} ID that is not in the ${kind==='deal'?'deals':kind==='company'?'companies':'contacts'} file. Add that file, or check the ID.`);return match;});}
+ function linked(row:Row,kind:string,field:string){const values=new Set(ids(row.data[field],row.separator));return [...values].map(value=>{const key=`${kind}:${value}`,match=references.get(key);if(!match||duplicates.has(key)||sourceRows.get(key)?.error)throw new Error(`This row names a ${kind==='deal'?'deal':kind} ID that is not in the ${kind==='deal'?'deals':kind==='company'?'companies':'contacts'} file. Add that file, or check the ID.`);return match;});}
  for(const row of rows.sort((a,b)=>['suppression','company','contact','deal','note','call','meeting','task'].indexOf(a.kind)-['suppression','company','contact','deal','note','call','meeting','task'].indexOf(b.kind))){try{
   if(row.error)throw new Error(row.error);if(duplicates.has(`${row.kind}:${row.id}`))throw new Error('Duplicate source ID in this file.');
   if(row.kind==='suppression'){const reference=nativeId(namespace,'suppression-reference',row.id);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:'suppression',record_id:stopId,source_id:row.id,mailbox:email(row.data.email)!},links:[]}}]});continue;}
@@ -111,7 +111,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    }
    if(data.status&&!['open','won','lost'].includes(data.status))throw new Error('Unsupported source deal status. Export this deal with its current status.');
    Object.assign(native,{title:data.title,lifecycle:data.status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:Math.round(amount*100),expected_close_at:expectedCloseAt,...data.closed_at?{closed_at:expectedCloseAt}:{},score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
-   for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
+   for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0&&!data.no_primary_contact?1:0,created_at:at});
   }
   if(['note','call','meeting'].includes(row.kind)){
    if(!data.text)throw new Error('Note text is required.');if(!data.occurred_at||!Number.isFinite(Date.parse(data.occurred_at))||Date.parse(data.occurred_at)>Date.now())throw new Error('Map a valid note occurrence time no later than now.');

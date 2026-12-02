@@ -38,7 +38,7 @@ export async function hubspotFileExportFlow(f:Awaited<ReturnType<typeof launchFi
   count(f.db,'companies'),count(f.db,'contacts'),count(f.db,'opportunities'),
   count(f.db,'timeline_entries',"kind='import.note'"),count(f.db,'opportunity_contacts'),
   count(f.db,'timeline_entry_records',"timeline_entry_id IN(SELECT id FROM timeline_entries WHERE kind='import.note')"),
-  count(f.db,'outbound_messages'),count(f.db,'operators'),
+  count(f.db,'outbound_messages'),count(f.db,'operators'),count(f.db,'notifications'),
  ]);
  const before=await counts();
  const incomplete=new FormData();
@@ -56,7 +56,7 @@ export async function hubspotFileExportFlow(f:Awaited<ReturnType<typeof launchFi
  assert.ok(receipt.filter(row=>row.disposition==='reported-not-carried').every(row=>row.sourceId&&row.reason));
  assert.deepEqual((await json(await request(`imports/${dry.id}`))).fileExport,dry.fileExport);
  await finish({request},dry);
- const expectedCounts=before.map((n,i)=>n!+[48,238,100,60,200,180,0,0][i]);
+ const expectedCounts=before.map((n,i)=>n!+[48,238,100,60,200,180,0,0,0][i]);
  assert.deepEqual(await counts(),expectedCounts);
  assert.equal(await count(f.db,'contacts',"contactability='contactable'"),99,'Stops, unknown consent and duplicates never enable email');
 
@@ -72,13 +72,14 @@ export async function hubspotFileExportFlow(f:Awaited<ReturnType<typeof launchFi
  assert.equal(optedOut.record.contactability,'do_not_contact');
  assert.deepEqual([deal.record.title,deal.record.value_cents,deal.record.expected_close_at,deal.record.company_id,deal.record.owner_id,deal.record.lifecycle,deal.record.queue_state],
   ['Déploiement “Étoile”, édition 2',1234567,'2026-12-01T07:58:00.000Z',company.record.id,f.actor,'open','none']);
+ assert.equal(await count(f.db,'opportunity_contacts','is_primary=1'),0,'HubSpot association lists do not pick a primary contact');
  assert.deepEqual([wonDeal.record.lifecycle,wonDeal.record.closed_at],['won','2026-11-30T00:00:00.000Z']);
  const note=deal.timeline.find((entry:any)=>entry.id===receipt.find(row=>row.kind==='note'&&row.sourceId==='412000')!.recordId);
  const original=JSON.parse(await source('notes.json')).results[0];
  assert.equal(note.occurred_at,'2026-06-03T13:15:00.000Z');
  assert.equal(JSON.parse(note.payload_json).text,original.properties.hs_note_body,'The entire whitespace, multiline Unicode and inert link are saved');
 
- const snapshot=async()=>Promise.all(['companies','contacts','opportunities','opportunity_contacts','timeline_entries','timeline_entry_records','operators','outbound_messages']
+ const snapshot=async()=>Promise.all(['companies','contacts','opportunities','opportunity_contacts','timeline_entries','timeline_entry_records','operators','outbound_messages','notifications']
   .map(table=>f.db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all().then(result=>result.results)));
  const saved=await snapshot();
  const replay=await json(await request(upload,'POST',files));
