@@ -20,8 +20,14 @@ export function readImport(input:ImportInput,connected?:ConnectedSource){
   const hash=sha256(file.csv),name=`${file.kind}/${file.name}`;
   source.artifacts.push({name,sha256:hash,size:Buffer.byteLength(file.csv),original:{status:'available',base64:Buffer.from(file.csv).toString('base64')}});
   for(const [index,values] of parsed.entries()){
-   const data=Object.fromEntries(Object.entries(file.mapping).map(([key,header])=>[key,values[headers.indexOf(header)]?.trim()??'']));
-   const custom=Object.fromEntries(customFields.map(header=>[header,values[headers.indexOf(header)]?.trim()??'']).filter(([,value])=>value));
+   const data=Object.fromEntries(Object.entries(file.mapping).map(([key,header])=>{
+    const raw=values[headers.indexOf(header)]??'';
+    return [key,input.vendor==='hubspot'&&['text','description'].includes(key)?raw:raw.trim()];
+   }));
+   const custom=Object.fromEntries(customFields.map(header=>{
+    const raw=values[headers.indexOf(header)]??'';
+    return [header,input.vendor==='hubspot'?raw:raw.trim()];
+   }).filter(([,value])=>value));
    // Only generic contacts may use their exact normalized mailbox as source identity.
    // Hash it so provenance does not repeat the mailbox. Explicit vendor IDs stay unchanged.
    const address=emailIdentity?email(data.email??''):undefined;

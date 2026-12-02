@@ -34,7 +34,7 @@ const page = z.object({
 export interface SourceRow {kind:string; file:string; row:number; id:string; reviewFile?:string; reviewRow?:number}
 export interface Finding extends SourceRow {reason:string}
 export interface Member extends SourceRow {email:string; name:string; approved:boolean; active:boolean}
-export interface Subscription extends SourceRow {contactId:string}
+export interface Subscription extends SourceRow {contactId:string; email:string}
 const marker = 'Orbit: reviewed HubSpot permission';
 const stopMarker = 'Orbit: reviewed HubSpot opt-out';
 const csv = (rows:string[][]) => rows.map(row => row.map(value => '"' + value.replaceAll('"','""') + '"').join(',')).join('\r\n');
@@ -77,17 +77,36 @@ export async function readHubSpotExport(manifestPath:string) {
    const location = {kind:'subscription',file:basename(file),row:index+2,id};
    if(!address || optedIn.has(id)) throw new Error(`${location.file} row ${location.row} needs a mailbox and a unique contact ID.`);
    optedIn.set(id,address);
-   subscriptions.push({...location,contactId:id});
+   subscriptions.push({...location,contactId:id,email:address});
   }
  }
  for(const kind of ['company','contact','deal','suppression'] as const){
   const path = config.files[kind];
   if(!path) continue;
   const file = basename(path), idColumn = kind === 'suppression' ? 'Email' : 'Record ID';
-  const optedOutColumn = kind === 'contact' ? config.subscriptions?.optedOutColumn : undefined;
-  const required = [idColumn, ...kind === 'contact' && config.subscriptions ? ['Email'] : [], ...optedOutColumn ? [optedOutColumn] : []];
+  const explicitStop = kind === 'contact' ? config.subscriptions?.optedOutColumn : undefined;
+  const required = [idColumn, ...kind === 'contact' && config.subscriptions ? ['Email'] : [], ...explicitStop ? [explicitStop] : []];
   const {original, headers, rows:values} = await readTable(path,required);
   const mapping = defaultMapping('hubspot',kind,headers);
+  if(kind==='deal' && values.length && (!mapping.amount || !mapping.currency || !mapping.status))
+   throw new Error(`${file} needs Amount, Currency and Deal Status to preserve each deal's value and outcome.`);
+  if(kind==='deal'){
+   const pipeline=headers.findIndex(header=>['pipeline','deal pipeline'].includes(header.trim().toLowerCase()));
+   const stage=headers.indexOf(mapping.stage);
+   const stages=new Map<string,string>();
+   if(pipeline>=0 && stage>=0)for(const row of values){
+    const label=row[stage]?.trim(),sourcePipeline=row[pipeline]?.trim();
+    if(!label || sourcePipeline===undefined)continue;
+    if(stages.has(label) && stages.get(label)!==sourcePipeline)
+     throw new Error(`${file} uses stage "${label}" in multiple source pipelines. Review one pipeline per export.`);
+    stages.set(label,sourcePipeline);
+   }
+  }
+  const selectedStop = `Opted out of email: ${config.subscriptions?.type}`.toLowerCase();
+  const typeStops = kind==='contact' && config.subscriptions ? headers.filter(header=>header.trim().toLowerCase()===selectedStop) : [];
+  if(typeStops.length>1 || explicitStop && typeStops.length && explicitStop!==typeStops[0])
+   throw new Error(`${file} has conflicting opt-out columns for the selected subscription type.`);
+  const optedOutColumn = typeStops[0] ?? explicitStop;
   if(kind==='contact') delete mapping.permission;
   const globalStopColumn = mapping.dnc;
   const outbound = [headers.slice()];
@@ -142,8 +161,14 @@ export async function readHubSpotExport(manifestPath:string) {
   if(!paths) continue;
   const file = `hubspot-${kind}.csv`, fields:Record<string,string> = kind === 'email' ? {} : activityFields[kind];
   const outbound = [['id', 'owner', ...Object.keys(fields), 'contact_ids', 'company_ids', 'deal_ids']];
+  let continuation:{archived:boolean; file:string}|undefined;
   for(const [index, path] of paths.entries()){
-   const source = basename(path), decoded = page.parse(JSON.parse(await read(path)));
+   const source = path, decoded = page.parse(JSON.parse(await read(path)));
+   if(continuation && decoded.results.some(item=>item.archived!==continuation.archived))
+    throw new Error(`${continuation.file} has more results. Supply its continuation before changing archive views.`);
+   if(decoded.paging?.next && (!decoded.results.length || decoded.results.some(item=>item.archived!==decoded.results[0].archived)))
+    throw new Error(`${source} has an ambiguous continuation. Export separate active and archived pages.`);
+   continuation = decoded.paging?.next ? {file:source,archived:decoded.results[0].archived} : undefined;
    if(decoded.paging?.next && index+1 === paths.length) throw new Error(`${source} has a next page. Supply the rest of the export.`);
    for(const [recordIndex,item] of decoded.results.entries()){
     const origin = {kind,file:source,row:recordIndex+1,id:item.id};

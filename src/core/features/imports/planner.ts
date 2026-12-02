@@ -1,3 +1,4 @@
+import {hubSpotCents,hubSpotInstant} from './hubspot/deal-values';
 import {newTask} from '../tasks/mutations';
 import {taskInstant} from '../tasks/time';
 import {manualEntryPayload} from '../records/manual';
@@ -14,14 +15,20 @@ import {mapImportOwners,importOwners} from './owners';
 import {namedCompanies} from './named-companies';
 
 /** A custom field keeps a whole number or decimal as a number, and everything else as text. */
-function customValues(values:Record<string,string>){return Object.fromEntries(Object.entries(values).map(([name,value])=>[name,/^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(value)?Number(value):value]));}
+function customValues(values:Record<string,string>,vendor:ImportInput['vendor']){
+ return Object.fromEntries(Object.entries(values).map(([name,value])=>{
+  const number=Number(value);
+  const numeric=/^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(value);
+  return [name,numeric&&(vendor!=='hubspot'||String(number)===value)?number:value];
+ }));
+}
 
 export async function prepareImport(input:ImportInput,context:D1ImportContext,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource){
  const {source,rows,namespace}=readImport(input,connected),db=context.storage.database,at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
  source.artifacts.push(...originals);
  const ownerMappingTable=mapImportOwners(rows,input,await importOwners(db));
  for(const row of rows)if(['deal','task'].includes(row.kind)&&row.ownerMapping){row.source.payload={...row.source.payload as any,chosenOwner:row.ownerMapping.ownerId};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
- const settings=await db.prepare('SELECT free_mail_domains_json, timezone, currency FROM workspace_settings').first<{free_mail_domains_json:string;timezone:string;currency:string}>();
+ const settings=await db.prepare("SELECT free_mail_domains_json, timezone, currency FROM workspace_settings WHERE id='workspace'").first<{free_mail_domains_json:string;timezone:string;currency:string}>();
  const stages=new Set((await db.prepare('SELECT id FROM pipeline_stages').all()).results.map(r=>r.id));
  const shapes:Record<string,Record<string,any>>={};
  for(const [kind,table] of Object.entries(tables)){const columns=(await db.prepare(`PRAGMA table_info(${table})`).all()).results;shapes[kind]=Object.fromEntries(columns.map(c=>[c.name,c.dflt_value==null?null:c.dflt_value.startsWith("'")?c.dflt_value.slice(1,-1).replaceAll("''", "'"):Number(c.dflt_value)]));}
@@ -81,7 +88,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(original){results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:JSON.parse(original)},...ownerEffects]});continue;}
   const data=row.data,native:Record<string,any>={...shapes[nativeKind(row.kind)],id,created_at:at,updated_at:at},links:Record<string,any>[]=[];
   const provenance={vendor:input.vendor,account:input.account,sourceId:row.id,owner:data.owner??null,...ownerMapping?{ownerId:ownerMapping.ownerId}:{},stage:data.stage??null,description:data.description??null,file:row.source.location.artifact.replace(/^[a-z]+\//,''),row:row.source.location.row};
-  if(['company','contact','deal'].includes(row.kind))native.custom_fields_json=JSON.stringify({...customValues(row.custom),import_source:JSON.stringify(provenance)});
+  if(['company','contact','deal'].includes(row.kind))native.custom_fields_json=JSON.stringify({...customValues(row.custom,input.vendor),import_source:JSON.stringify(provenance)});
   if(row.kind==='company'){
    if(!data.name)throw new Error('Company name is required.');const domain=data.domain?.trim().toLowerCase().replace(/^www\./,'')||null;
    if(domain&&!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain))throw new Error('Company domain must be a domain without a URL path.');
@@ -95,26 +102,36 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(row.kind==='deal'){
    const companies=linked(row,'company','company_ids'),contacts=linked(row,'contact','contact_ids');if(companies.length>1)throw new Error('Choose one company ID for the deal.');
    const stage=input.stages[data.stage];if(!stage||!stages.has(stage))throw new Error('Map this row’s source stage to a current Orbit stage.');
-   const amount=data.amount?Number(data.amount):0;if(!Number.isFinite(amount)||amount<0||Math.round(amount*100)>100000000000)throw new Error('Amount must be a non-negative decimal in the workspace currency.');
+   const reviewedDeal=input.vendor==='hubspot'&&(data.currency!==undefined||data.status!==undefined);
+   const amount=data.amount?Number(data.amount):0;
+   const cents=reviewedDeal?hubSpotCents(data.amount):Math.round(amount*100);
+   if(!Number.isFinite(cents)||cents<0||amount<0||cents>100000000000)throw new Error('Amount must be a non-negative decimal in the workspace currency.');
    if(!data.title)throw new Error('Deal title is required.');
    // A date without a time is midnight on the workspace clock, as in the deal editor.
    const close=data.close_date;
    let expectedCloseAt:string|null=null;
    if(close){
     try{
-     expectedCloseAt=/^\d{4}-\d{2}-\d{2}$/.test(close)
+     expectedCloseAt=reviewedDeal?hubSpotInstant(close,settings?.timezone??'UTC'):/^\d{4}-\d{2}-\d{2}$/.test(close)
       ?taskInstant(`${close}T00:00`,settings?.timezone??'UTC')
       :new Date(close).toISOString();
     }catch{throw new Error('Close date is invalid.');}
    }
    const status=data.status?.toLowerCase();
+   if(data.status!==undefined&&!status)throw new Error('Export this deal with its current Deal Status.');
+   if(data.currency!==undefined&&!data.currency)throw new Error('Export this deal with its source currency.');
    if(status&&!['open','won','lost'].includes(status))throw new Error('Unsupported source deal status. Export the deal status as Open, Won or Lost.');
    if(data.currency&&data.currency.toUpperCase()!==settings?.currency)throw new Error('Deal currency differs from the Orbit workspace currency. Orbit cannot carry this amount without changing its meaning.');
-   Object.assign(native,{title:data.title,lifecycle:status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:Math.round(amount*100),expected_close_at:expectedCloseAt,score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
+   if(reviewedDeal){
+    const created=Object.entries(row.custom).find(([header])=>header.toLowerCase()==='create date')?.[1];
+    if(created)native.created_at=hubSpotInstant(created,settings?.timezone??'UTC');
+    if(status==='won'||status==='lost')native.closed_at=expectedCloseAt;
+   }
+   Object.assign(native,{title:data.title,lifecycle:status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:cents,expected_close_at:expectedCloseAt,score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
    for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
   }
   if(['note','call','meeting'].includes(row.kind)){
-   if(!data.text)throw new Error('Note text is required.');if(!data.occurred_at||!Number.isFinite(Date.parse(data.occurred_at))||Date.parse(data.occurred_at)>Date.now())throw new Error('Map a valid note occurrence time no later than now.');
+   if(!data.text?.trim())throw new Error('Note text is required.');if(!data.occurred_at||!Number.isFinite(Date.parse(data.occurred_at))||Date.parse(data.occurred_at)>Date.now())throw new Error('Map a valid note occurrence time no later than now.');
    for(const kind of ['contact','company','deal'])for(const recordId of linked(row,kind,`${kind}_ids`))links.push({timeline_entry_id:id,record_type:kind==='deal'?'opportunity':kind,record_id:recordId});
    if(!links.length)throw new Error('A note requires at least one explicit record association.');
    for(const field of ['created_at','updated_at'])delete native[field];const activity=row.kind!=='note';if(activity&&(!Number.isInteger(Number(data.duration))||Number(data.duration)<0))throw new Error('Call and meeting duration must be whole non-negative minutes.');

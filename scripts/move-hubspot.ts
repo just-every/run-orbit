@@ -45,9 +45,13 @@ const key = (row:SourceRow) => `${row.kind}/${row.file}#${row.row}`;
 const reviewLocation = (row:SourceRow) => row.reviewFile ? `${row.kind}/${row.reviewFile}#${row.reviewRow}` : key(row);
 const location = ({kind,file,row,id}:SourceRow) => ({kind,file,row,id});
 
-export async function prepareMove(request:RequestOrbit, source:Export, admit:boolean){
+async function ownerSettings(request:RequestOrbit){
  const settings = await json<Settings>(request,'settings');
  if(!settings.owner?.editable) throw new Error('Use a current Orbit installation owner session for this migration.');
+ return settings;
+}
+export async function prepareMove(request:RequestOrbit, source:Export, admit:boolean){
+ const settings = await ownerSettings(request);
  const stages = Object.fromEntries(Object.entries(source.config.stages).map(([from,to])=>{
   const matches = settings.stages.filter(stage=>stage.name===to.stage && stage.pipeline_name===to.pipeline);
   if(matches.length!==1) throw new Error(`Choose one existing Orbit pipeline and stage for HubSpot stage “${from}”.`);
@@ -105,17 +109,27 @@ export async function moveReceipt(request:RequestOrbit, source:Export, prepared:
   } else if(outcome.status==='rejected') omitted.push({...location(row),reason:outcome.reason});
   else if(outcome.reason) deviations.push({...location(row),reason:outcome.reason});
  }
+ if(apply)await ownerSettings(request);
  const job = apply ? await applyReview(request,review,progress) : null;
+ if(apply && source.members.length){
+  const {owners}=await json<{owners:{email:string}[]}>(request,'imports/owners');
+  const active=new Set(owners.map(owner=>owner.email.toLowerCase()));
+  for(const member of source.members){
+   if(!alreadyRejected.has(key(member))&&!active.has(member.email))
+    omitted.push({...location(member),reason:'This mailbox no longer has active full operator access in Orbit.'});
+  }
+ }
  const contactRows = new Map(source.rows.filter(row=>row.kind==='contact').map(row=>[row.id,row]));
  for(const row of source.subscriptions){
   if(alreadyRejected.has(key(row))) continue;
   const contact = contactRows.get(row.contactId), outcome = contact && outcomes.get(reviewLocation(contact));
   if(!outcome || outcome.status==='rejected'){
    omitted.push({...location(row),reason:'The corresponding contact did not carry.'});
-  } else if(apply){
+  } else if(apply || outcome.recordId){
    const id = outcome.recordId ?? nativeId(`orbit:hubspot:${source.input.account}`,'contact',row.contactId);
-   const native = await json<{record:{contactability:string}}>(request,`records/contact/${id}`);
-   if(native.record.contactability!=='contactable') omitted.push({...location(row),reason:'An email stop or existing Orbit permission took precedence over this opt-in.'});
+   const native = await json<{record:{email:string|null;contactability:string}}>(request,`records/contact/${id}`);
+   if(native.record.email?.trim().toLowerCase()!==row.email) omitted.push({...location(row),reason:'The current primary Orbit mailbox differs from the reviewed opt-in address.'});
+   else if(native.record.contactability!=='contactable') omitted.push({...location(row),reason:'An email stop or existing Orbit permission took precedence over this opt-in.'});
   }
  }
  const rows = [...source.rows,...source.members,...source.subscriptions];
@@ -179,7 +193,6 @@ async function main(){
  if(args.length!==1 || !['plan','apply'].includes(args[0]) || !values.origin || !values.manifest || !values['receipt-file']){
   throw new Error('Usage: pnpm exec tsx scripts/move-hubspot.ts plan|apply --origin URL --session-file FILE|--dev-key-file FILE --manifest FILE --receipt-file FILE [--confirm-team for plan]');
  }
- const request = await orbitConnection(values.origin,values['session-file'],values['dev-key-file']);
  console.error('Reading HubSpot export files');
  const source = await readHubSpotExport(values.manifest);
  const output = values['receipt-file'];
@@ -188,10 +201,14 @@ async function main(){
   return null;
  });
  const previous = previousText===null ? null : JSON.parse(previousText);
+ const origin=new URL(values.origin).origin;
+ if(previous && previous.origin!==origin) throw new Error('This receipt belongs to another origin or predates destination binding. Plan again with a new receipt path.');
  if(previous && previous.digest!==source.digest) throw new Error('The manifest or selected export changed after review. Choose a new receipt path to plan again.');
+ const request = await orbitConnection(values.origin,values['session-file'],values['dev-key-file']);
  if(args[0]==='plan'){
   if(previous){
    if(previous.confirmedTeam!==!!values['confirm-team']) throw new Error('Choose a new receipt path when confirming team access.');
+   await ownerSettings(request);
    const saved = reviewKey.parse(previous.review);
    const current = await json<Review>(request,`imports/${saved.id}`);
    if(current.fingerprint!==saved.fingerprint) throw new Error('Orbit withdrew or changed this review. Plan again with a new receipt path.');
@@ -202,7 +219,7 @@ async function main(){
   const prepared = await prepareMove(request,source,!!values['confirm-team']);
   const receipt = await moveReceipt(request,source,prepared);
   const {review,...team} = prepared;
-  await writeFile(output,JSON.stringify({review:reviewKey.parse(review),team,receipt,digest:source.digest,confirmedTeam:!!values['confirm-team']},null,2)+'\n',{mode:0o600,flag:'wx'});
+  await writeFile(output,JSON.stringify({origin,review:reviewKey.parse(review),team,receipt,digest:source.digest,confirmedTeam:!!values['confirm-team']},null,2)+'\n',{mode:0o600,flag:'wx'});
   console.log(JSON.stringify(receipt));
  } else {
   if(values['confirm-team']) throw new Error('Use --confirm-team only with plan.');
@@ -213,7 +230,7 @@ async function main(){
   if(review.fingerprint!==fingerprint) throw new Error('Orbit withdrew or changed this review. Plan again.');
   console.error('Applying the saved Orbit review');
   let reportedCheckpoint = 0;
-  const receipt = await moveReceipt(request,source,{review,...team},true,(job)=>{
+  const receipt = await moveReceipt(request,source,{...team,review},true,(job)=>{
    if(job.state==='completed' || job.checkpoint>=reportedCheckpoint+100){
     console.error(`Orbit checkpoint ${job.checkpoint} (${job.state})`);
     reportedCheckpoint = job.checkpoint;

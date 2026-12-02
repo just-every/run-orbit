@@ -1,3 +1,4 @@
+import {hubSpotMoveRegressions} from '../support/hubspot-move-regressions';
 import {hubSpotMoveProof} from '../support/hubspot-move-proof';
 import {pipedriveApiProof} from '../support/pipedrive-api-proof';
 import {hubspotApiFlow,hubspotRegressionFlow} from '../support/hubspot-api-proof';
@@ -17,6 +18,7 @@ import {signRelayBody} from '../../src/base/sendgrid-event-relay/crypto';
 import {json,finish,genericCsvFlow,resumeImportFlow,sourceConflictFlow,malformedSuppressionFlow} from '../support/crm-import-flow';
 import {parseCsv} from '../../src/core/shared/csv';
 test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spreadsheets dry-run, reconcile, re-import and undo through current operator routes',async t=>{
+ await hubSpotMoveRegressions();
  await hubSpotMoveProof();
  const callFixture=await launchFixture();try{await hubspotRegressionFlow(callFixture,'textless-call');}finally{await callFixture.dispose();}
  const f=await launchFixture();try{for(const vendor of ['hubspot','pipedrive'] as const){
