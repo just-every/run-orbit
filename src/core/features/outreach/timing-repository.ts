@@ -11,6 +11,9 @@ export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Da
  await dispatchObligationReminders(db,now.toISOString());
  const at=now.toISOString();
  const run=createId(),prefix=`${run}:`;
+ // Give untouched imported history a fresh stale interval. A close deadline that
+ // falls after the move still enters NOW when it passes, even without an edit.
+ const importedAt="COALESCE(json_extract(json_extract(o.custom_fields_json,'$.import_source'),'$.importedAt'),o.created_at)";
  // Select and publish every due transition in one transaction. The timeline is
  // the durable selected set, so inserting it cannot invalidate the stale test
  // before the corresponding opportunity update runs.
@@ -20,10 +23,12 @@ export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Da
    FROM opportunities o CROSS JOIN workspace_settings w LEFT JOIN pipeline_stage_rules r ON r.stage_id=o.stage_id WHERE o.lifecycle='open'
    AND CASE WHEN o.queue_reason='Imported Pipedrive history' AND json_valid(json_extract(o.custom_fields_json,'$.import_source'))
      THEN o.updated_at IS NOT json_extract(json_extract(o.custom_fields_json,'$.import_source'),'$.sourceUpdatedAt')
+       OR (o.expected_close_at>${importedAt} AND o.expected_close_at<=?)
+       OR julianday(?)>=julianday(${importedAt})+COALESCE(r.stale_interval_days,w.stale_interval_days)
      ELSE 1 END AND o.queue_state<>'now'
    AND (o.expected_close_at<=? OR (o.queue_state='next' AND o.next_due_at<=? AND NOT EXISTS(SELECT 1 FROM (SELECT opportunity_id,state FROM outbound_messages UNION ALL SELECT opportunity_id,state FROM record_mail_outbound_messages) m WHERE m.opportunity_id=o.id AND m.state='scheduled'))
    OR (o.queue_state<>'next' AND julianday(COALESCE((SELECT MAX(t.occurred_at) FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id WHERE r.record_type='opportunity' AND r.record_id=o.id),o.created_at))<julianday(?)-COALESCE(r.stale_interval_days,w.stale_interval_days))) ORDER BY o.updated_at LIMIT ?`)
-   .bind(prefix,at,at,at,at,at,at,at,limits.transitions),
+   .bind(prefix,at,at,at,at,at,at,at,at,at,limits.transitions),
   db.prepare("INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) SELECT id,'opportunity',json_extract(payload_json,'$.opportunityId') FROM timeline_entries WHERE id>=? AND id<?")
    .bind(prefix,`${run};`),
   db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=(SELECT json_extract(t.payload_json,'$.reason') FROM timeline_entries t WHERE t.id=?||opportunities.id),next_due_at=NULL,updated_at=? WHERE lifecycle='open' AND queue_state<>'now' AND EXISTS(SELECT 1 FROM timeline_entries t WHERE t.id=?||opportunities.id)")

@@ -30,7 +30,10 @@ export function pipedriveExport(request,origin,raw,fullAccess=[]) {
      headers:{Origin:origin},data:{fingerprint,confirmed:true},maxRedirects:0,timeout:60_000,
     }));
     const {job}=result;
-    if (job.state==='completed') return {id,jobId:job.id,state:job.state,counts:job.counts};
+    if (job.state==='completed') {
+     if(!result.receipt) throw new Error('Orbit completed the job without a saved record reconciliation. Review its import history.');
+     return {id,jobId:job.id,state:job.state,receipt:result.receipt,diagnostics:result.diagnostics};
+    }
     if (!['queued','applying'].includes(job.state)||job.checkpoint<=previous) throw new Error(`Review ${id} stopped at checkpoint ${job.checkpoint} (${job.state}). Consult Orbit’s saved import history.`);
     previous=job.checkpoint;
    } while(Date.now()<deadline);
@@ -52,10 +55,7 @@ async function main() {
   const client=pipedriveExport(context,origin,raw,configuration);
   if (mode==='apply') {
    const preview=JSON.parse(raw),result=await client.apply(preview.id,preview.fingerprint);
-   const {receipt}=preview;
-   for (const row of receipt.rows) if (row.status==='ready') row.status='carried';
-   for (const count of Object.values(receipt.counts)) {count.carried+=count.ready;count.ready=0;}
-   console.log(JSON.stringify({...result,receipt,diagnostics:preview.diagnostics},null,2));
+   console.log(JSON.stringify(result,null,2));
   } else {
    console.log(JSON.stringify(await client.file(mode,mode==='prepare'?args[0]:undefined),null,2));
   }

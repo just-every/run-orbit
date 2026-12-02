@@ -1,6 +1,22 @@
 {
   "account": "89431",
+  "requestCursors": {
+    "/api/v2/activityFields": [null],
+    "/api/v2/pipelines": [null],
+    "/api/v2/stages": [null],
+    "/api/v2/organizations": [null],
+    "/api/v2/persons": [null, "cGFnZS002"],
+    "/api/v2/deals": [null, "cGFnZS002"],
+    "/api/v2/deals/archived": [null],
+    "/api/v2/activities": [null, "cGFnZS002"],
+    "/api/v2/products": [null],
+    "/api/v2/projects": [null],
+    "/api/v2/personFields": [null]
+  },
   "pages": {
+    "/api/v2/activityFields": [
+      {"success": true, "data": [{"field_code": "priority", "field_name": "Priority", "field_type": "enum", "is_custom_field": false, "options": [{"id": "263", "label": "High"}]}], "additional_data": {"next_cursor": null}}
+    ],
     "/api/v1/users": [
       {
         "success": true,
@@ -378,7 +394,7 @@
       {
         "success": true,
         "data": [
-          {"id": 800, "subject": "Call: confirm revue à Montréal", "note": "Reviewed action item 1", "owner_id": 73, "creator_user_id": 71, "type": "call", "due_date": "2025-03-10", "due_time": "13:30", "duration": "00:30", "done": true, "marked_as_done_time": "2025-11-03T16:00:00Z", "person_id": 300, "org_id": 100, "deal_id": 500, "priority": 1, "is_deleted": false, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"},
+          {"id": 800, "subject": "Call: confirm revue à Montréal", "note": "Reviewed action item 1", "owner_id": 73, "creator_user_id": 71, "type": "call", "due_date": "2025-03-10", "due_time": "13:30", "duration": "00:30", "done": true, "marked_as_done_time": "2025-11-03T16:00:00Z", "person_id": 300, "org_id": 100, "deal_id": 500, "priority": 263, "is_deleted": false, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"},
           {"id": 801, "subject": "Customer follow-up 2", "note": "Reviewed action item 2", "owner_id": 74, "creator_user_id": 71, "type": "meeting", "due_date": "2025-11-03", "due_time": "14:30", "duration": "00:30", "done": false, "marked_as_done_time": null, "person_id": 302, "org_id": 102, "deal_id": 501, "priority": 0, "is_deleted": false, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"},
           {"id": 802, "subject": "Customer follow-up 3", "note": "Reviewed action item 3", "owner_id": 75, "creator_user_id": 71, "type": "email", "due_date": "2025-11-03", "due_time": "14:30", "duration": "00:30", "done": true, "marked_as_done_time": "2025-11-03T16:00:00Z", "person_id": 304, "org_id": 104, "deal_id": 502, "priority": 0, "is_deleted": false, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"},
           {"id": 803, "subject": "Customer follow-up 4", "note": "Reviewed action item 4", "owner_id": 76, "creator_user_id": 71, "type": "task", "due_date": "2025-11-03", "due_time": "14:30", "duration": "00:30", "done": false, "marked_as_done_time": null, "person_id": 306, "org_id": 106, "deal_id": 503, "priority": 0, "is_deleted": false, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"},
@@ -452,7 +468,7 @@
           {"id": 865, "subject": "Customer follow-up 66", "note": "Reviewed action item 66", "owner_id": 76, "creator_user_id": 71, "type": "meeting", "due_date": "2025-11-03", "due_time": "14:30", "duration": "00:30", "done": false, "marked_as_done_time": null, "person_id": 334, "org_id": 102, "deal_id": 517, "priority": 0, "is_deleted": false, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"},
           {"id": 866, "subject": "Customer follow-up 67", "note": "Reviewed action item 67", "owner_id": 77, "creator_user_id": 71, "type": "email", "due_date": "2025-11-03", "due_time": "14:30", "duration": "00:30", "done": true, "marked_as_done_time": "2025-11-03T16:00:00Z", "person_id": 336, "org_id": 104, "deal_id": 518, "priority": 0, "is_deleted": false, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"},
           {"id": 867, "subject": "Customer follow-up 68", "note": "Reviewed action item 68", "owner_id": 78, "creator_user_id": 71, "type": "task", "due_date": "2025-11-03", "due_time": "14:30", "duration": "00:30", "done": false, "marked_as_done_time": null, "person_id": 338, "org_id": 106, "deal_id": 519, "priority": 0, "is_deleted": false, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"},
-          {"id": 890, "subject": "Calendar date without due time", "note": "Reviewed action item 1", "owner_id": 73, "creator_user_id": 71, "type": "call", "due_date": "2025-03-10", "due_time": null, "duration": "00:30", "done": true, "marked_as_done_time": "2025-11-03T16:00:00Z", "person_id": 300, "org_id": 100, "deal_id": 500, "priority": 1, "is_deleted": false, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"},
+          {"id": 890, "subject": "Calendar date without due time", "note": "Reviewed action item 1", "owner_id": 73, "creator_user_id": 71, "type": "call", "due_date": "2025-03-10", "due_time": null, "duration": "00:30", "done": true, "marked_as_done_time": "2025-11-03T16:00:00Z", "person_id": 300, "org_id": 100, "deal_id": 500, "priority": 263, "is_deleted": false, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"},
           {"id": 891, "subject": "Customer follow-up 2", "note": "Reviewed action item 2", "owner_id": 74, "creator_user_id": 71, "type": "meeting", "due_date": "2025-11-03", "due_time": "14:30", "duration": "00:30", "done": false, "marked_as_done_time": null, "person_id": 302, "org_id": 102, "deal_id": 501, "priority": 0, "is_deleted": true, "add_time": "2025-10-20T11:45:00Z", "update_time": "2025-11-10T10:40:00Z"}
         ],
         "additional_data": {"next_cursor": null}

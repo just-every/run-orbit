@@ -4175,7 +4175,7 @@
       "executable": false
     },
     "scripts/import-pipedrive.mjs": {
-      "sha256": "b5c32f857660f070d0fb7e59c19d39b494f4ffb1d73ef7dd12d010be25c7d144",
+      "sha256": "5e8d18e31363f07aeeab00f1a9a76ee06d58178165cf48aff67ae625ed7e9188",
       "executable": false
     },
     "scripts/install-chromium-deps.py": {
@@ -6451,19 +6451,23 @@
       "executable": false
     },
     "src/core/features/imports/pipedrive/export-file.ts": {
-      "sha256": "6dbfe358463d66046d4dfb8b56a15aa4bee08743d4005ef7c64bac1e0e5ca51c",
+      "sha256": "d428df44d7e8aafbe41824b1242b34eab92613d89e0853581831c97121cdf1ee",
       "executable": false
     },
     "src/core/features/imports/pipedrive/export-metadata.ts": {
       "sha256": "5f50ce7d1251edab4ca07f2b3bbcf4483d81795330adfe0e219c775bb1e62a6e",
       "executable": false
     },
+    "src/core/features/imports/pipedrive/export-receipt.ts": {
+      "sha256": "2b98e6ae87f0672600dfceb1870268f5d6013ff09aa3b157d7e805612605ac25",
+      "executable": false
+    },
     "src/core/features/imports/pipedrive/export-routes.ts": {
-      "sha256": "4ce73abc12137f71cd0524fbdfdf92dd4fc6a46b360a89655498275ff0b12053",
+      "sha256": "bce2bf2051c91c5ebb84b452ca217bde9e92d9e3043509d8ea0c2c5228d97ec0",
       "executable": false
     },
     "src/core/features/imports/pipedrive/export-source.ts": {
-      "sha256": "20bd884c65c9e25bf2d27c2838f9ecf18f321781d8680d704d1e115bcba40db9",
+      "sha256": "ccb6d0f6446ef3273035ea53e06e6d95d05c6915e8553294ef10319e32fe6f8b",
       "executable": false
     },
     "src/core/features/imports/pipedrive/provider.ts": {
@@ -6483,11 +6487,11 @@
       "executable": false
     },
     "src/core/features/imports/planner.ts": {
-      "sha256": "d4c3652f1fe2e1449992e89aa43ef0659f162142b86ad98915a2bb26be5b99d0",
+      "sha256": "68d74da669c9cc8e8a0c8f55933b8d4b5012b4d10c979bd4ae12d88d5e02f23d",
       "executable": false
     },
     "src/core/features/imports/repository.ts": {
-      "sha256": "872b4f933c42921000dddb04942cf5686963c207b7e90a1f1be078602587445d",
+      "sha256": "ef21c99191cf72b904246bcb011b67b93d9a08c6bbf2276e607c5008bcc6138a",
       "executable": false
     },
     "src/core/features/imports/review-erasure.ts": {
@@ -6499,7 +6503,7 @@
       "executable": false
     },
     "src/core/features/imports/reviews.ts": {
-      "sha256": "6c50c5be6dfc4db3b40f5073f8716fe634e6f51add26aff3b384462aa2f1acfa",
+      "sha256": "c79618c866bd051468207bc3f7efe39bcc998d997cbbe988cb6d9ee4f59ce0a9",
       "executable": false
     },
     "src/core/features/imports/routes.ts": {
@@ -6507,7 +6511,7 @@
       "executable": false
     },
     "src/core/features/imports/source.ts": {
-      "sha256": "136157d5abf03914a826627d14f10a6ac796ed4757c79f5c79997c17315be0a4",
+      "sha256": "0c7b1e27523c820fbef79785eafba891051be32e37fd9c9856be48c7e0a777ca",
       "executable": false
     },
     "src/core/features/imports/targets-stop.ts": {
@@ -7751,7 +7755,7 @@
       "executable": false
     },
     "src/core/features/outreach/timing-repository.ts": {
-      "sha256": "5e15200cb282d4f91477a8bf94162bcffc12add51d0d7d7bdab3a3fef63b89d4",
+      "sha256": "55e3096e7f489fbb580ad52fe7936d8d86fd042f68e70de0e6a3bd45d5679e14",
       "executable": false
     },
     "src/core/features/ownership/archive.ts": {
@@ -10571,7 +10575,7 @@
       "executable": false
     },
     "tests/core/crm-import.test.ts": {
-      "sha256": "db7836eac60446815eb32c8d9da0ed2c505ca20a117f55ed4930dc0412c9c74a",
+      "sha256": "dc65c5b17e0d43ed20cc13655d1b464cb850de4c50b54992c617be02de8984af",
       "executable": false
     },
     "tests/core/identity.test.ts": {
@@ -10839,7 +10843,7 @@
       "executable": false
     },
     "tests/e2e/pipedrive-export-proof.mjs": {
-      "sha256": "2accf706f0032cde8436b50e8ae5a554c9cbbd9a3fcc1fbaaa89fbe3d29b652c",
+      "sha256": "d6a95d7df7b8a3414888f3aea487468d711da152bf9ae27a7d562bd5da2d700a",
       "executable": false
     },
     "tests/e2e/readable-merge.mjs": {
@@ -11223,7 +11227,7 @@
       "executable": false
     },
     "tests/fixtures/pipedrive/harbour-research.json": {
-      "sha256": "7ce3c3b7e41f6c40566ec53e226f7b1980d09bff146bccbac619216ecd1131e3",
+      "sha256": "1871419ab73ddc6cd4abadc08b4551aa8c065391b92fd3477e55eaea9a89f566",
       "executable": false
     },
     "tests/fixtures/prior-auth/answers.json": {
@@ -11830,6 +11834,10 @@
       "sha256": "f070b101249f8e36a95c817f7bca593dede3d0393135ca32e089712fe5b7cbd6",
       "executable": false
     },
+    "tests/support/pipedrive-export-regressions.ts": {
+      "sha256": "4582159b7ace3266ca84966861b97b157d1b125faca9e91583afc11155e1baf6",
+      "executable": false
+    },
     "tests/support/pipedrive-network.ts": {
       "sha256": "54db5c1fceadb202a8023d21f21bf447216f38cff74a928893f210c588867a99",
       "executable": false
@@ -12035,7 +12043,7 @@
       "executable": false
     },
     "tools/pipedrive-move-in.md": {
-      "sha256": "603e8042b279beb701d998c3fbd6704ef07cc0ccc2cbc8ce25c5765cc8ed2e50",
+      "sha256": "2f0719e3397ec9dc6cc92985dedb4b612efac00a56dddc22d9e37406e09e7e5d",
       "executable": false
     },
     "tools/seed-schema/business-field-inputs.mjs": {

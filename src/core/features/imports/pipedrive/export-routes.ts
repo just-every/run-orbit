@@ -3,15 +3,11 @@ import type {AuthenticatedOperator} from '../../identity';
 import {RecordError} from '../../records/shared';
 import {ImportRepository} from '../repository';
 import {PipedriveConnection} from './connection';
-import {disposition,exportId,parseExport,type Disposition,type ExportFile} from './export-file';
+import {disposition,exportId,parseExport} from './export-file';
 import {exportMetadata,prepareExportMetadata} from './export-metadata';
 import {projectExport} from './export-source';
 
-function receipt(file:ExportFile,rows:Disposition[]){
- const counts=Object.fromEntries(Object.entries(file.counts).map(([entity,input])=>[entity,{input,ready:0,carried:0,not_carried:0}]));
- for(const row of rows) counts[row.entity]![row.status]++;
- return {counts,rows};
-}
+import {previewReceipt,receipt} from './export-receipt';
 
 export function pipedriveExportRoutes(db:D1Database) {
  const app=new Hono<{Variables:{operator:AuthenticatedOperator}}>();
@@ -40,15 +36,10 @@ export function pipedriveExportRoutes(db:D1Database) {
    projection.connected.diagnostics.push({severity:'warning',code:'HELD_RECORD',kind:row.entity,sourceId:row.sourceId,
     message:row.reason!,location:{artifact:projection.connected.artifacts[0]!.name,pointer:row.pointer}});
   }
-  const repo=new ImportRepository(db,actor),review=await repo.dryRun(projection.input,[],projection.connected,connection.predicate());
-  const rejected=new Map(review.diagnostics.filter(item=>item.code==='UNSUPPORTED_RECORD').map(item=>[`${item.kind}:${item.sourceId}`,item.message]));
-  const reviewed=new Map(review.rows.map(item=>[`${item.kind}:${item.sourceId}`,item]));
-  const rows=[...projection.dispositions,...projection.projected.map(({item,kind,nativeId})=>{
-   const reason=rejected.get(`${kind}:${item.id}`),result=reviewed.get(`${kind}:${item.id}`);
-   if(reason||!result)return disposition(item,'not_carried',reason??'No matching entry in the Orbit review.');
-   return disposition(item,'ready',result.status==='linked'&&result.recordId?result.reason:undefined,result.recordId??nativeId);
-  })];
-  return c.json({id:review.id,fingerprint:review.fingerprint,receipt:receipt(file,rows),diagnostics:review.diagnostics});
+  const repo=new ImportRepository(db,actor);
+  const review=await repo.dryRun(projection.input,[],projection.connected,connection.predicate(),undefined,
+   summary=>previewReceipt(file,projection,summary));
+  return c.json({id:review.id,fingerprint:review.fingerprint,receipt:previewReceipt(file,projection,review),diagnostics:review.diagnostics});
  });
  return app;
 }

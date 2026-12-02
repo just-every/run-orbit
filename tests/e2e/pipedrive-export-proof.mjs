@@ -35,7 +35,7 @@ export async function pipedriveExportProof(page,origin,{report=()=>{}}={}) {
  const expected={
   users:[15,15,0],pipelines:[2,2,0],stages:[6,6,0],organizations:[33,32,1],persons:[100,96,4],deals:[52,47,5],
   archivedDeals:[2,0,2],notes:[62,59,3],activities:[70,67,3],files:[3,0,3],leads:[1,0,1],products:[1,0,1],projects:[0,0,0],
-  personFields:[1,0,1],
+  personFields:[1,0,1],activityFields:[1,0,1],
  };
  for (const [kind,[input,carried,held]] of Object.entries(expected)) {
   const count=counts[kind];
@@ -50,6 +50,9 @@ export async function pipedriveExportProof(page,origin,{report=()=>{}}={}) {
  assert.ok(!contactsBefore.records.some(person=>person.email===data('/api/v2/persons',300).emails[0].value));
  report('preview',Math.round(performance.now()-start));
  const applied=await client.apply(planned.id,planned.fingerprint);
+ for(const [entity,[input,carried,held]] of Object.entries(expected)){
+  assert.deepEqual(applied.receipt.counts[entity],{input,ready:0,carried,not_carried:held});
+ }
  report('apply',Math.round(performance.now()-start));
  const readRecords=async()=>{
   const [settings,contacts,companies,deals,tasks]=await Promise.all([

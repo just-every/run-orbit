@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {parseJson} from '../../../../modules/import-kit/readers/json';
 import {RecordError} from '../../records/shared';
 import {sha256} from '../../../../modules/import-kit/d1/index';
 
@@ -8,7 +9,7 @@ export const endpoints = {
  deals:'/api/v2/deals', archivedDeals:'/api/v2/deals/archived',
  notes:'/api/v1/notes', activities:'/api/v2/activities', files:'/api/v1/files',
  leads:'/api/v1/leads', products:'/api/v2/products', projects:'/api/v2/projects',
- organizationFields:'/api/v2/organizationFields', personFields:'/api/v2/personFields', dealFields:'/api/v2/dealFields',
+ activityFields:'/api/v2/activityFields', organizationFields:'/api/v2/organizationFields', personFields:'/api/v2/personFields', dealFields:'/api/v2/dealFields',
 } as const;
 export type Entity = keyof typeof endpoints;
 export type ExportRow = {entity:Entity; id:string; pointer:string; data:Record<string,unknown>; duplicate:boolean};
@@ -18,6 +19,7 @@ const row = z.record(z.string(),z.unknown());
 const page = z.object({success:z.literal(true),data:z.array(row).nullable(),additional_data:row.optional()}).loose();
 const envelope = z.object({
  account:z.string().regex(/^[1-9]\d{0,19}$/),
+ requestCursors:z.record(z.string(),z.array(z.string().min(1).nullable()).max(101)).optional(),
  pages:z.record(z.string(),z.array(page).min(1).max(101)),
 }).strict();
 
@@ -30,13 +32,31 @@ export function exportId(value:unknown):string {
 const escapePointer = (part:string) => part.replaceAll('~','~0').replaceAll('/','~1');
 const required:Entity[] = ['users','pipelines','stages','organizations','persons','deals','archivedDeals','notes','activities','files'];
 
+// Node and the Worker expose the original numeric token to JSON revivers.
+// Inspect it before binary floating point can round a fractional cent away.
+function readDealValue(this:Record<string,unknown>,key:string,value:unknown,context?:{source?:string}){
+ if(key!=='value'||typeof value!=='number'||!Object.hasOwn(this,'currency')||!Object.hasOwn(this,'pipeline_id'))return value;
+ if(!context?.source)throw new Error('Exact numeric input is unavailable.');
+ const [coefficient,exponent='0']=context.source.toLowerCase().split('e');
+ const fractionLength=coefficient!.split('.')[1]?.length??0;
+ const excessPlaces=fractionLength-Number(exponent)-2;
+ const digits=coefficient!.replace(/[-.]/g,'');
+ return excessPlaces>0&&/[1-9]/.test(digits.slice(-excessPlaces))?null:value;
+}
+
 export function parseExport(raw:string) {
  if (Buffer.byteLength(raw)>2_000_000) throw new RecordError(413,'The Pipedrive export exceeds 2 MB of UTF-8 data.');
+ const json=raw.replace(/^\uFEFF/,'');
  let input:unknown;
- try { input=JSON.parse(raw.replace(/^\uFEFF/,'')); } catch { throw new RecordError(400,'Provide a valid Pipedrive JSON export file.'); }
+ try {
+  // The shared reader rejects duplicate keys, including escaped aliases.
+  // The reviver then reads exact deal prices from the original decimal text.
+  parseJson(json,{artifact:'pipedrive-api-export.json'});
+  input=JSON.parse(json,readDealValue);
+ } catch { throw new RecordError(400,'Provide a valid Pipedrive JSON export file with unique keys.'); }
  const result=envelope.safeParse(input);
  if (!result.success) throw new RecordError(400,'Group successful Pipedrive GET response pages by endpoint in the export file.');
- const {account,pages}=result.data;
+ const {account,pages,requestCursors}=result.data;
  if (Object.keys(pages).some(path=>!Object.values<string>(endpoints).includes(path))) throw new RecordError(400,'The export contains an unrecognized endpoint. Check the documented endpoint list.');
  const missing=required.filter(entity=>!Object.hasOwn(pages,endpoints[entity]));
  if (missing.length) throw new RecordError(400,`Include all response pages for ${missing.map(entity=>endpoints[entity]).join(', ')}. Use the actual empty response when an endpoint returns zero rows.`);
@@ -48,6 +68,10 @@ export function parseExport(raw:string) {
   const source=pages[path];
   if (!source) continue;
   if (entity==='users' && source.length!==1) throw new RecordError(400,'Include the single GET /api/v1/users response.');
+  const cursorPage=path.startsWith('/api/v2/');
+  const requests=requestCursors?.[path];
+  if (cursorPage&&(!requests||requests.length!==source.length||requests[0]!==null))
+   throw new RecordError(400,`Incomplete request cursor pagination for ${path}. Include one requestCursors entry per response, starting with null.`);
   counts[entity]=0;
   let nextStart=0;
   const cursors=new Set<string>();
@@ -56,20 +80,21 @@ export function parseExport(raw:string) {
    const extra=response.additional_data;
    const cursor=extra?.next_cursor;
    const pagination=(extra?.pagination??extra) as Record<string,unknown>|undefined;
-   if (path.startsWith('/api/v2/') && (more ? typeof cursor!=='string'||!cursor||cursors.has(cursor) : cursor!=null)) {
+   if (cursorPage && (more ? typeof cursor!=='string'||!cursor||cursors.has(cursor)||requests![index+1]!==cursor : cursor!==null)) {
     throw new RecordError(400,`Incomplete or repeated cursor pagination for ${path} at page ${index+1}.`);
    }
    if (typeof cursor==='string') cursors.add(cursor);
    const sourceHasMore=pagination?.more_items_in_collection===true;
    if (path.startsWith('/api/v1/') && entity!=='users' &&
-     (sourceHasMore!==more || (pagination?.start!=null&&pagination.start!==nextStart) ||
+     (typeof pagination?.more_items_in_collection!=='boolean'||sourceHasMore!==more || pagination.start!==nextStart ||
       (more&&(!Number.isSafeInteger(pagination?.next_start)||Number(pagination?.next_start)<=nextStart)))) {
     throw new RecordError(400,`Incomplete or out-of-order offset pagination for ${path} at page ${index+1}.`);
    }
    nextStart=Number(pagination?.next_start);
    if (more&&!response.data?.length) throw new RecordError(400,`Empty continuation page for ${path} at page ${index+1}.`);
    for (const [offset,data] of (response.data??[]).entries()) {
-    const id=exportId(data.id??(entity.endsWith('Fields')?data.field_code:undefined));
+    const fieldCode=entity.endsWith('Fields')&&typeof data.field_code==='string'&&/^[a-zA-Z0-9_]{1,100}$/.test(data.field_code)?data.field_code:'';
+    const id=fieldCode||exportId(data.id);
     const key=`${entity==='archivedDeals'?'deals':entity}:${id}`;
     rows.push({entity,id,pointer:`/pages/${escapePointer(path)}/${index}/data/${offset}`,data,duplicate:!!id&&seen.has(key)});
     if (id) seen.add(key);
