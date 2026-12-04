@@ -169,7 +169,7 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   const first = contentHash(exported);
   const occupied = await exitOf(await checkout.rer(['import', '--input', 'exports/first.rer']), 4, 'import refuses a populated installation');
   assert.match(occupied, /already contains people or data/);
-  assertRestored(archived, await readEvidence(checkout.root));
+  assert.deepEqual(await readEvidence(checkout.root), archived, 'refused import leaves records and credential custody intact');
   assertArchiveCarries(JSON.parse(exported.trim().split('\n').find((line) => line.includes('"event":"result"'))), await readFile(join(checkout.root, 'exports/first.rer'), 'utf8'), archived);
   assert.equal((await stat(join(checkout.root, 'exports/first.rer'))).mode & 0o777, 0o600);
   await exitOf(await checkout.rer(['export', '--output', 'exports/first.rer']), 4, 'export refuses an existing archive');
