@@ -107,7 +107,7 @@ Stop `dev` and `preview` before CLI export, import, reset, build or verification
 rer verify
 rer reset --yes
 rer export --output exports/orbit.rer
-rer import --input exports/orbit.rer --yes
+rer import --input exports/orbit.rer
 ```
 
 - `verify` runs the retained product flows within the 200-test seed budget with isolated temporary state; full declared-capacity clauses remain pending. It replaces generated `verification/` outputs; tracked historical evidence is retained under `docs/retained-verification/`. Before release, run `pnpm run verify:release` for the routine checks plus the unchanged full-capacity qualification (see [TESTING.md](TESTING.md)). Stop `dev` and `preview` first; verification never touches your state.

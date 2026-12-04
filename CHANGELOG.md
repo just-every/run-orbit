@@ -6,6 +6,8 @@
 - Use `rer setup --answers` to open a configured sales workspace and publish an optional company introduction and offers on the customer page.
 - Use `AGENTS.md` for setup and upgrade guidance and `docs/AGENT-DOOR.md` for Orbit’s scoped MCP tools.
 
+Local archive import validates the input and requires an empty installation.
+
 No database migrations are required when upgrading from 0.4.16.
 
 ## 0.4.16 — 2026-12-01

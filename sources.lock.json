@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "0817b55527b18f7cb52337a8c9bcea5c40bc565cf57618475fc21280e80d0e3a",
+      "sha256": "defd7d17de224063d0cb1ff74127f93be14346ccaf9f0681228b10d67ee568b9",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3823,7 +3823,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "d33b2965728929c00926005e5e49905c660cf83864da779ce4b2d0fd448587d5",
+      "sha256": "7af5655aaaae15a5a312ec0bd9d057c6dbccb47ba481670fc9425f1d834759be",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -3923,7 +3923,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "5d99eb8d41bc7c8a61ff2a90bdb0853146ae2d02f36ead00aece428cb1a2d2c6",
+      "sha256": "ec58063dbbca8a30e202a3e9e2dccee66675064f1b7228eba3c31fbd4bff6910",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -3975,7 +3975,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "6102e46e1ac37d216d2b22e3ce307c53e2fb0f464b0c534f8bec1cd9338c676d",
+      "sha256": "82e04d66a100edfff80b9e483f97a98e34f5d204e904db5061ce786ca968b5b4",
       "executable": false
     },
     "schema/fold/0016_collaborator_access.sql": {
@@ -4323,7 +4323,7 @@
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
-      "sha256": "8769fdae02a120d55478f370a29c957000ce24a37e452190e6f741533e0ef2d7",
+      "sha256": "d1e1e01c5d4d047cbd2685e19d1333080913a0136c658348cbc5b060a3377cc5",
       "executable": false
     },
     "seed.json": {
@@ -11411,7 +11411,7 @@
       "executable": false
     },
     "tests/rer/journey.test.mjs": {
-      "sha256": "5085d8af60ada76602e6186712f464e6058164f4a12c10251a91f6ca38ce8143",
+      "sha256": "ac81531a9faa2464e2b4cd9556317cc866946486e1e79186f6272384799fc119",
       "executable": false
     },
     "tests/rer/managed-mail.mjs": {

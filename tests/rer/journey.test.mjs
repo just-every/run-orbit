@@ -161,12 +161,15 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   await exitOf(await checkout.stop('preview'),143,'preview stop');
   assert.equal((await preview.exited).code,143);assert.equal(await listening(port),false);
 
-  await exitOf(await checkout.rer(['import', '--input', 'exports/missing.rer']), 4, 'import requires confirmation');
+  assert.match(await exitOf(await checkout.rer(['import', '--input', 'exports/missing.rer']), 3, 'missing import input'), /Missing input file: exports\/missing\.rer/);
   // The archived installation holds captured evidence and Slack data, with bot and action authority that never travels.
   await seedSlack(checkout.root);
   const archived = await readEvidence(checkout.root);
   const exported = await exitOf(await checkout.rer(['export', '--output', 'exports/first.rer', '--json']), 0, 'export');
   const first = contentHash(exported);
+  const occupied = await exitOf(await checkout.rer(['import', '--input', 'exports/first.rer']), 4, 'import refuses a populated installation');
+  assert.match(occupied, /already contains people or data/);
+  assertRestored(archived, await readEvidence(checkout.root));
   assertArchiveCarries(JSON.parse(exported.trim().split('\n').find((line) => line.includes('"event":"result"'))), await readFile(join(checkout.root, 'exports/first.rer'), 'utf8'), archived);
   assert.equal((await stat(join(checkout.root, 'exports/first.rer'))).mode & 0o777, 0o600);
   await exitOf(await checkout.rer(['export', '--output', 'exports/first.rer']), 4, 'export refuses an existing archive');
@@ -184,8 +187,8 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   assert.match(reset, /reset inventory: .*\.wrangler\/state.*\.dev\.vars/);
   assert.match(await exitOf(await checkout.rer(['reset', '--yes']), 0, 'second reset'), /reset inventory: \(empty\)/);
   await stat(join(checkout.root, 'exports/first.rer'));
-  assert.match(await exitOf(await checkout.rer(['import', '--input', 'exports/corrupt.rer', '--yes']), 1, 'a corrupt archive is refused'), /part_checksum/);
-  assert.equal(contentHash(await exitOf(await checkout.rer(['import', '--input', 'exports/first.rer', '--yes', '--json']), 0, 'import')), first);
+  assert.match(await exitOf(await checkout.rer(['import', '--input', 'exports/corrupt.rer']), 1, 'a corrupt archive is refused'), /part_checksum/);
+  assert.equal(contentHash(await exitOf(await checkout.rer(['import', '--input', 'exports/first.rer', '--json']), 0, 'import')), first);
   assertRestored(archived, await readEvidence(checkout.root));
   assert.equal(contentHash(await exitOf(await checkout.rer(['export', '--output', 'exports/second.rer', '--json']), 0, 'second export')), first, 'export/import/export is equivalent');
 
