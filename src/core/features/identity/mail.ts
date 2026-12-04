@@ -4,6 +4,9 @@ import { createMailSender } from '../../../base/modules/mail/src/sender.mjs';
 import { sendDevelopment } from '../../../base/modules/mail/src/development/index.mjs';
 import type { PlatformBindings } from '../../platform/assets';
 
+// Existing installations selected SendGrid by supplying its key alone.
+export const identityMailProvider = ({ MAIL_PROVIDER }: PlatformBindings) => MAIL_PROVIDER?.trim() || 'sendgrid';
+
 /** Local sign-in mail is suppressed; hosted mail uses the explicitly selected transport. */
 export function identityMailSender(bindings: PlatformBindings): MailSender | undefined {
   if (bindings.AUTH_LOCAL === 'true' || bindings.RER_DEMO === '1') {
@@ -12,8 +15,7 @@ export function identityMailSender(bindings: PlatformBindings): MailSender | und
       return sendDevelopment({ provider: 'development', mode: 'development' }, message);
     } };
   }
-  // Existing installations supplied SENDGRID_API_KEY before MAIL_PROVIDER was declared.
-  const provider = bindings.MAIL_PROVIDER?.trim() || 'sendgrid';
+  const provider = identityMailProvider(bindings);
   // Mail off (MAIL_PROVIDER=none, set only with rer's mail-off deploy): no sign-in mail; the owner signs in with `rer signin`.
   if (provider === 'none') return undefined;
   if (provider !== 'rer' && provider !== 'sendgrid') throw new Error('Sign-in MAIL_PROVIDER must be rer or sendgrid.');

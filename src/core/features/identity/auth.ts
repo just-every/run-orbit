@@ -1,8 +1,9 @@
 import { publicProductConfig } from '../../app/mounts/public-config';
 import { AuthError, createAuthHandler, createOperatorAuth, createSignInHandler, securityHeaders, type AuthConfig, type MailSender } from '@runeditrun/rer/modules/operator-auth';
 import { devAdmitted } from '@runeditrun/rer/modules/operator-auth/dev-admission';
+import { ownerMailProof } from '@runeditrun/rer/internal/modules/operator-auth/mail-proof.mjs';
 import { createDependencies } from '@runeditrun/rer/modules/dependencies';
-import { identityMailSender } from './mail';
+import { identityMailProvider, identityMailSender } from './mail';
 export { identityMailSender } from './mail';
 import type { PlatformBindings } from '../../platform/assets';
 import { createNativeAccounts } from './accounts';
@@ -46,7 +47,17 @@ export function createOrbitIdentity(bindings: PlatformBindings, options: { waitU
     ...(mail ? { mailSender: mail } : {}), ...(options.waitUntil ? { waitUntil: options.waitUntil } : {}),
   });
   const sessionRequest = localSessionRequest;
-  const auth = sessionRequest ? { ...base, getSession: async (request: Request) => base.getSession(await sessionRequest(request)) } : base;
+  const auth = {
+    ...base,
+    // Base's native accounts composer omits the proof, and its sender proof uses OA storage.
+    // Enable the shared capability without a proof sender until it supports native owner custody.
+    ownerMailProof: ownerMailProof({ config, clock, deployment: {
+      RER_DEPLOY_FINGERPRINT: bindings.RER_DEPLOY_FINGERPRINT, RER_DEPLOY_VERSION: bindings.RER_DEPLOY_VERSION,
+      RER_VERSION: bindings.RER_VERSION, RER_DEMO: bindings.RER_DEMO,
+      MAIL_PROVIDER: identityMailProvider(bindings), MAIL_RELAY_URL: bindings.MAIL_RELAY_URL,
+    } }),
+    ...(sessionRequest ? { getSession: async (request: Request) => base.getSession(await sessionRequest(request)) } : {}),
+  };
   return { auth, accounts, store, config, clock };
 }
 export type OrbitIdentity = NonNullable<ReturnType<typeof createOrbitIdentity>>;

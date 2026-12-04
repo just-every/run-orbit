@@ -63,6 +63,17 @@ test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin and setup-o
   const offAsk=(request:Request)=>identityResponse(request,mailOff,{ownerClaimed:async()=>true});
   const offPage=await offAsk(new Request(mail.origin+'/signin'));
   assert.equal(offPage!.status,200);assert.match(await offPage!.text(),/rer signin/);
+  const proof = () => new Request(mail.origin+'/auth/rer-mail-proof',{method:'HEAD',headers:{'rer-mail-proof':'rer-mail-proof/1'}});
+  assert.equal((await offAsk(proof()))!.status,404,'the route needs deployed Worker identity');
+  const deployed = {...mailOff,RER_DEPLOY_FINGERPRINT:'synthetic-orbit-deployment',RER_VERSION:{id:crypto.randomUUID()}};
+  const capability = await identityResponse(proof(),deployed,{ownerClaimed:async()=>true});
+  assert.equal(capability!.status,200);
+  assert.equal(capability!.headers.get('rer-mail-proof'),'rer-mail-proof/1');
+  assert.equal(capability!.headers.get('rer-mail-proof-availability'),'none');
+  const unsigned = await identityResponse(mail.post('/auth/rer-mail-proof',{json:{}}),deployed,{ownerClaimed:async()=>true});
+  assert.equal(unsigned!.status,403,'mail-off discovery gives no authority to post a proof');
+  const legacy = await identityResponse(proof(),{...deployed,MAIL_PROVIDER:undefined,MAIL_FROM:mail.bindings.MAIL_FROM,SENDGRID_API_KEY:'synthetic-orbit-sendgrid'}, {ownerClaimed:async()=>true});
+  assert.equal(legacy!.headers.get('rer-mail-proof-availability'),'unverifiable','direct SendGrid cannot claim that mail is off');
   const live={versionId:crypto.randomUUID(),deploymentId:crypto.randomUUID(),etag:'etag-1'},target={accountId:'account',project:'sales-orbit',environment:'production',worker:'sales-orbit-production',origin:mail.origin};
   const stateDir=await realpath(await mkdtemp(join(tmpdir(),'orbit-signin-'))),statePath=join(stateDir,'production.json');
   try {

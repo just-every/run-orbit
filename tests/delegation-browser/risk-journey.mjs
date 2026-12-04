@@ -9,23 +9,6 @@ export async function riskJourney(page,data,model,evidence){
  await page.setViewportSize({width:1440,height:900});await page.goto(path);
  const risks=page.getByTestId('deal-risks');
  await risks.locator(':scope > summary').click();
- // A fresh installation has no company policy: starting is explicit, refuses without effects,
- // explains the prerequisite, and takes the person to the existing policy setup door.
- const tasksBefore=await read(`/delegation/handoffs/${data.deal}`);
- await risks.getByText('Run deal-risk agent',{exact:true}).click();
- const refused=page.waitForResponse(response=>response.url().endsWith(`${api}/agent-runs`));
- await risks.getByRole('button',{name:'Start agent',exact:true}).click();
- const missing=await(await refused).json();
- expect(missing.calls[0].answer.code).toBe('policy_unset');expect(missing.filed).toBe(0);
- const stopped=risks.getByRole('region',{name:'Deal-risk agent run'});
- await expect(stopped.getByRole('status')).toContainText(/company.*policy.*not.*set/i);
- await expect(stopped).not.toContainText(/orbit\.[a-z.]+|policy_unset|\bunset\b|\brefused\b|\bstandard\b|\bmeasure\b/);
- expect(await read(`/delegation/handoffs/${data.deal}`)).toEqual(tasksBefore);
- await capture(page,risks,evidence,'missing-agent-policy');
- const setup=stopped.getByRole('link',{name:/set up.*policy/i});
- await expect(setup).toHaveAttribute('href',missing.calls[0].answer.fields.setup_url);
- await setup.click();await expect(page.getByRole('heading',{name:'Agent policy',exact:true})).toBeVisible();
- await page.goto(path);await risks.locator(':scope > summary').click();
  const finding=kind=>risks.locator(`.deal-risk[data-kind="${kind}"]`);
  const absent=finding('absent-role'),opens=finding('opens-no-reply'),stalled=finding('stalled');
  await expect(absent.getByRole('heading')).toHaveText('No contact is recorded as decision-maker on this deal');
@@ -126,6 +109,36 @@ async function capture(page,risks,evidence,name){
   await page.screenshot({path:`${evidence}/${name}-${width}.png`,fullPage:true});
  }
  await page.setViewportSize({width:1440,height:900});
+}
+
+/** A paired Business has to adopt a policy before its embedded agent can act. */
+export async function unansweredRiskJourney({page,expected,evidence}){
+ const deal=expected.id,api=`/api/v1/risks/${deal}`;
+ const readTasks=async()=>{
+  const response=await page.request.get(`/delegation/handoffs/${deal}`);
+  expect(response.status(),await response.text()).toBe(200);
+  return response.json();
+ };
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto(`/app/opportunities/${deal}`);
+ const risks=page.getByTestId('deal-risks');
+ await risks.locator(':scope > summary').click();
+ const before=await readTasks();
+ await risks.getByText('Run deal-risk agent',{exact:true}).click();
+ const refused=page.waitForResponse(response=>response.url().endsWith(`${api}/agent-runs`)&&response.request().method()==='POST');
+ await risks.getByRole('button',{name:'Start agent',exact:true}).click();
+ const response=await refused;expect(response.status()).toBe(200);
+ const run=await response.json();
+ expect(run.calls[0].answer.code).toBe('policy_unset');expect(run.filed).toBe(0);
+ const stopped=risks.getByRole('region',{name:'Deal-risk agent run'});
+ await expect(stopped.getByRole('status')).toContainText(/company.*policy.*not.*set/i);
+ await expect(stopped).not.toContainText(/orbit\.[a-z.]+|\bunset\b|\brefused\b|\bstandard\b|\bmeasure\b/);
+ expect(await readTasks()).toEqual(before);
+ await capture(page,risks,evidence,'missing-agent-policy');
+ const setup=stopped.getByRole('link',{name:/set up.*policy/i});
+ await expect(setup).toHaveAttribute('href',run.calls[0].answer.fields.setup_url);
+ await setup.click();await expect(page.getByRole('heading',{name:'Agent policy',exact:true})).toBeVisible();
+ await page.close();
 }
 
 /** The operator explicitly starts a populated embedded run and sees each company decision. */

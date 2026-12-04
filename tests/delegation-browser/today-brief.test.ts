@@ -17,7 +17,7 @@ import {identityVarArgs} from '../support/worker-identity.mjs';
 import {stalledRiskBrowser} from '../support/stalled-risk-browser';
 import {stalledRiskPolicyJourney} from './today-journey.mjs';
 import {todayJourney} from './today-journey.mjs';
-import {riskJourney,embeddedRiskJourney} from './risk-journey.mjs';
+import {riskJourney,unansweredRiskJourney,embeddedRiskJourney} from './risk-journey.mjs';
 import {browserRiskData,riskBusinessState} from '../support/browser-risk-data';
 import {unstable_DevEnv} from 'wrangler';
 import {identityVars} from '../support/worker-identity.mjs';
@@ -74,6 +74,7 @@ test('INTEGRATE-002 BRIEF-001 BRIEF-002 BRIEF-003 BRIEF-004 BRIEF-005 RECORD-017
   const followUpVars={...stalled.vars,...mailKeys.bindings,SENDGRID_API_KEY:'synthetic-orbit-browser-81',MAIL_FROM:['synthetic-orbit-browser','sender.test'].join('@'),MAIL_REPLY_TO:['synthetic-orbit-browser','reply.test'].join('@'),SENDGRID_UNSUBSCRIBE_GROUP_ID:'1'};
   const riskOnly=await riskRuntime.startWorker({config:resolve('dist/server/wrangler.json'),bindings:Object.fromEntries(Object.entries(followUpVars).map(([name,value])=>[name,secret(value)])),dev:{remote:false,persist:riskFixture.directory,watch:false,inspector:false,server:{hostname:'127.0.0.1',port},outboundService:async request=>{if(request.url==='https://api.sendgrid.com/v3/mail/send'){mailEdge.submissions.push(await request.json());return new Response(null,{status:mailEdge.status});}if(request.url.startsWith('https://api.sendgrid.com/v3/messages?'))return Response.json({messages:[]});return new Response(null,{status:502});}}});await riskOnly.ready;
   const signedIn=await browser.newContext({baseURL:origin,extraHTTPHeaders:{Cookie:stalled.cookie}});
+  await unansweredRiskJourney({page:await signedIn.newPage(),...stalled,evidence:resolve(process.env.ORBIT_TODAY_EVIDENCE??'verification/ui/today')});
   await stalledRiskPolicyJourney({page:await signedIn.newPage(),...stalled,evidence:resolve(process.env.ORBIT_TODAY_EVIDENCE??'verification/ui/today')});
   await embeddedRiskJourney({page:await signedIn.newPage(),...stalled,evidence:resolve(process.env.ORBIT_TODAY_EVIDENCE??'verification/ui/today')});
   await draftParityBrowserJourney({page:await signedIn.newPage(),...stalled,evidence:resolve(process.env.ORBIT_TODAY_EVIDENCE??'verification/ui/today')});

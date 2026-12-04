@@ -7,6 +7,7 @@ export interface PlatformBindings {
   RER_DEMO?: string;
   RER_DEPLOY_SOURCE?: string;
   RER_DEPLOY_FINGERPRINT?: string;
+  RER_DEPLOY_VERSION?: string;
   RER_VERSION?: { id: string };
   RER_MANAGEMENT_ORIGIN?: string;
   RER_INSTALLATION_ID?: string;

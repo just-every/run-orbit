@@ -6319,7 +6319,7 @@
       "executable": false
     },
     "src/core/features/identity/auth.ts": {
-      "sha256": "ace163247a097f6487b17108cf21fcfbb518cd4078fd165459901313f90d0120",
+      "sha256": "6a8eb22b6e2030639438fbab77801e02676703b6d168de401dc54d9da30941ac",
       "executable": false
     },
     "src/core/features/identity/bootstrap.ts": {
@@ -6342,8 +6342,12 @@
       "sha256": "b3314e3eba6fbeb3baf5f4fae5c7f7b59a89415c57754ca48999abfec51c637d",
       "executable": false
     },
+    "src/core/features/identity/mail-proof-base.d.ts": {
+      "sha256": "6535e70fa1b158c2b38b5d070518376db9f2a74a4a165fe6daf1c75326444408",
+      "executable": false
+    },
     "src/core/features/identity/mail.ts": {
-      "sha256": "2409ae823228410c7fdebf75b2b6d2a584c9d2a63399aea0214452bcb354fa5b",
+      "sha256": "f4d59880a305d278cc532720d93ff4ad014abe25db67106b693a7d24a3503f49",
       "executable": false
     },
     "src/core/features/identity/operator-listing.ts": {
@@ -8903,7 +8907,7 @@
       "executable": false
     },
     "src/core/platform/assets.ts": {
-      "sha256": "e2ad8a621c784b8aeb8ca1e9648843cf6b8fe9a59eb5d95714f0468a5cf1bdcb",
+      "sha256": "bf61013b18ac1ed2ea7a3c096bbac7ee4897c068e8ed0a2490191a0359a34759",
       "executable": false
     },
     "src/core/platform/base-mail.d.ts": {
@@ -10611,7 +10615,7 @@
       "executable": false
     },
     "tests/core/local-owner.test.ts": {
-      "sha256": "cf45f3cee34f1f6df2a32067f4f7ccec46c6b3fd034203ab8f3adadb63658e36",
+      "sha256": "ca5c8f0bb99591e9554595b927cd9a851494612c6b4ab84a115c84ce40aeba6e",
       "executable": false
     },
     "tests/core/managed-owner.test.ts": {
@@ -10731,7 +10735,7 @@
       "executable": false
     },
     "tests/delegation-browser/risk-journey.mjs": {
-      "sha256": "0ceb5611cf35d9b0d7ccfe9ef936f0aa5bff0e7a362d5587765223595ac65c63",
+      "sha256": "0a76fbc88334aea74e8604e7446a349eae6605ad7c5cc75c5d110d8ebe4cb2ed",
       "executable": false
     },
     "tests/delegation-browser/saved-deal-value-journey.mjs": {
@@ -10739,7 +10743,7 @@
       "executable": false
     },
     "tests/delegation-browser/today-brief.test.ts": {
-      "sha256": "cdd78e9b5d7d184f476887dfb1f5c251de3fd8482b4f82744b8608a577185bf1",
+      "sha256": "ccf90ce5c38c76621e2765df3eebe318caf8e590b7f79ddd0a638d99eae3b0aa",
       "executable": false
     },
     "tests/delegation-browser/today-journey.mjs": {
