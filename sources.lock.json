@@ -6323,7 +6323,7 @@
       "executable": false
     },
     "src/core/features/identity/auth.ts": {
-      "sha256": "876c4213c4cabfe84be51efc5b9e8cdffc2ed6135208f9fe533999c47b1d088d",
+      "sha256": "467e2de1c2e9af45597c47bf3da6b688db5da01cafde65f6c94cc41a69baa655",
       "executable": false
     },
     "src/core/features/identity/bootstrap.ts": {
@@ -10619,7 +10619,7 @@
       "executable": false
     },
     "tests/core/local-owner.test.ts": {
-      "sha256": "3d8c591cbc969812504bfa7fbf57d3a632b423eb1f4d670e508bbf01732891aa",
+      "sha256": "0468cf4d935c413a8342d9deb2838b6e7b2f4cc0c1138754b4ad0fbd93e406cf",
       "executable": false
     },
     "tests/core/managed-owner.test.ts": {

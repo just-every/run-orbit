@@ -1,3 +1,4 @@
+import { escapeHtml } from '../content/model';
 import { publicProductConfig } from '../../app/mounts/public-config';
 import { AuthError, createAuthHandler, createOperatorAuth, createSignInHandler, securityHeaders, type AuthConfig, type MailSender } from '@runeditrun/rer/modules/operator-auth';
 import { devAdmitted } from '@runeditrun/rer/modules/operator-auth/dev-admission';
@@ -86,7 +87,7 @@ export async function identityResponse(request: Request, bindings: PlatformBindi
       const refusedProvider=['oidc_admission_denied','oidc_provider_required','oidc_sign_in_disabled'].includes(new URL(request.url).searchParams.get('notice')??'');
       // Mail off (MAIL_PROVIDER=none): the owner's way in is a one-time link from `rer signin`.
       const mailOff=bindings.MAIL_PROVIDER?.trim()==='none';
-      return noWayIn((refusedProvider?'Provider sign-in was refused. ':'')+(mailOff?'Sign-in email is off for this app. Its owner signs in with a one-time link from rer signin.':'Sign-in email is not available right now. Ask the person who runs this app to check its mail settings.'), request.method);
+      return noWayIn((refusedProvider?'Provider sign-in was refused. ':'')+(mailOff?`Sign-in email is off for ${escapeHtml(publicProductConfig.name)}. Its owner signs in with a one-time link from rer signin.`:'Sign-in email is not available right now. Ask the person who runs this app to check its mail settings.'), request.method);
     }
     // Links from Orbit's retired sign-in engine cannot be redeemed; offer a new one.
     if (path === '/auth/verify') return new Response(null, { status: 303, headers: { ...securityHeaders(), Location: '/signin' } });

@@ -5,6 +5,7 @@ import {ownerSignin} from '@runeditrun/rer/internal/modules/deploy-kit/owner-sig
 import {mkdtemp,realpath,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {publicProductConfig} from '../../src/core/app/mounts/public-config';
 import {identityResponse} from '../../src/core/features/identity';
 import {createId} from '../../src/core/shared/ids';
 import {isolatedDatabase} from '../support/isolated-database';
@@ -83,7 +84,10 @@ test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin and setup-o
   const mailOff={...mail.bindings,MAIL_PROVIDER:'none',MAIL_FROM:undefined,SENDGRID_API_KEY:undefined};
   const offAsk=(request:Request)=>identityResponse(request,mailOff,{ownerClaimed:async()=>true});
   const offPage=await offAsk(new Request(mail.origin+'/signin'));
-  assert.equal(offPage!.status,200);assert.match(await offPage!.text(),/rer signin/);
+  assert.equal(offPage!.status,200);
+  const offText=await offPage!.text();
+  assert.ok(offText.includes(publicProductConfig.name));
+  assert.match(offText,/rer signin/);
   const proof = () => new Request(mail.origin+'/auth/rer-mail-proof',{method:'HEAD',headers:{'rer-mail-proof':'rer-mail-proof/1'}});
   assert.equal((await offAsk(proof()))!.status,404,'the route needs deployed Worker identity');
   const deployed = {...mailOff,RER_DEPLOY_FINGERPRINT:'synthetic-orbit-deployment',RER_VERSION:{id:crypto.randomUUID()}};
