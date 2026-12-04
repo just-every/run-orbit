@@ -1581,10 +1581,8 @@
       "file": "CONTRACT.md",
       "line": 252,
       "text": "(ct, 19 October)",
-      "to": "rulings",
-      "ids": [
-        "RL-1"
-      ]
+      "to": "docs",
+      "path": "docs/contract/MECHANISM.md"
     },
     {
       "file": "CONTRACT.md",
@@ -2131,10 +2129,8 @@
       "file": "CONTRACT.md",
       "line": 355,
       "text": "(ct, 20 October 07:15Z)",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "docs",
+      "path": "docs/contract/MECHANISM.md"
     },
     {
       "file": "CONTRACT.md",
@@ -2212,10 +2208,8 @@
       "file": "CONTRACT.md",
       "line": 371,
       "text": "(ct, 19 October 2026 06:03Z)",
-      "to": "rulings",
-      "ids": [
-        "RL-6"
-      ]
+      "to": "docs",
+      "path": "docs/contract/MECHANISM.md"
     },
     {
       "file": "CONTRACT.md",
@@ -2970,10 +2964,8 @@
       "file": "CONTRACT.md",
       "line": 487,
       "text": "(ct, 20 October 07:15Z)",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "docs",
+      "path": "docs/contract/MECHANISM.md"
     },
     {
       "file": "CONTRACT.md",
@@ -3096,10 +3088,8 @@
       "file": "CONTRACT.md",
       "line": 500,
       "text": "(ct, 19 October)",
-      "to": "rulings",
-      "ids": [
-        "RL-3"
-      ]
+      "to": "docs",
+      "path": "docs/contract/MECHANISM.md"
     },
     {
       "file": "CONTRACT.md",
@@ -5207,9 +5197,16 @@
       "to": "gap",
       "ids": [
         "FORM-001",
-        "FORM-002",
-        "FORM-003",
         "FORM-004"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "FORM-002",
+            "FORM-003"
+          ]
+        }
       ]
     },
     {
@@ -9535,10 +9532,8 @@
       "file": "ACCEPTANCE.md",
       "line": 718,
       "text": "(ct, 19 October)",
-      "to": "rulings",
-      "ids": [
-        "RL-1"
-      ]
+      "to": "docs",
+      "path": "docs/contract/MECHANISM.md"
     },
     {
       "file": "ACCEPTANCE.md",
@@ -10028,10 +10023,8 @@
       "file": "ACCEPTANCE.md",
       "line": 802,
       "text": "(ct, 20 October 07:15Z)",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "docs",
+      "path": "docs/contract/MECHANISM.md"
     },
     {
       "file": "ACCEPTANCE.md",
@@ -10474,10 +10467,8 @@
       "file": "ACCEPTANCE.md",
       "line": 882,
       "text": "(ct, 19 October)",
-      "to": "rulings",
-      "ids": [
-        "RL-3"
-      ]
+      "to": "docs",
+      "path": "docs/contract/MECHANISM.md"
     },
     {
       "file": "ACCEPTANCE.md",
@@ -10504,10 +10495,8 @@
       "file": "ACCEPTANCE.md",
       "line": 886,
       "text": "(ct, 20 October 07:15Z)",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "docs",
+      "path": "docs/contract/MECHANISM.md"
     },
     {
       "file": "ACCEPTANCE.md",

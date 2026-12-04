@@ -15,7 +15,7 @@ export const lifecyclePlan = () => Object.fromEntries(['push', 'nightly'].map(ti
 // Reviewed metadata consumers: product tests read source and fixtures, not these
 // documents. Contract generation and the built run site consume contract prose;
 // edition lock validation and rer check run for every light candidate.
-const documents = new Set(['CONTRACT.md', 'ACCEPTANCE.md', 'CLAIMS.md', 'docs/CLAIMS.md', 'HANDOVER.md', 'STATUS.md']);
+const documents = new Set(['CONTRACT.md', 'ACCEPTANCE.md', 'CLAIMS.md', 'docs/CLAIMS.md', 'STATUS.md']);
 export async function orbitLightReaders(files) {
   if (!files.length || !files.every(path => documents.has(path) || path === 'sources.lock.json'
     || /^(?:evidence|\.artifacts)\/.+\.(?:md|txt|png|jpe?g|pdf)$/.test(path))) return;

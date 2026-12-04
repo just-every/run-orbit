@@ -663,7 +663,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "6fdc131f06aa5b33bf78f0888474dfdeb77ba6d2369556ff71db452694bafcd9",
+      "sha256": "43cd6ed4d89e87774c6259b146463240cf78b684b784747f311188c548b12b28",
       "executable": false
     },
     "AUTHORING.md": {
@@ -759,7 +759,7 @@
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
-      "sha256": "14781433dfbec5c56ce6d888507bb4864a67a1d2b79ccfe372ccad96765ed9f7",
+      "sha256": "67612c54a52500c32f1dfc15fee1c08659d4c95d11d1812c6b67c02e864734c7",
       "executable": false
     },
     "docs/contract/DONE-AUDIT.md": {
@@ -771,7 +771,7 @@
       "executable": false
     },
     "docs/contract/MECHANISM.md": {
-      "sha256": "90a01a3f83e4dc423f88b59d2bc55e5dae7e83b4f3cd656a82ef6e3d3c7b23cf",
+      "sha256": "4687b12a9e96d4383f50a02391de37cd70e78632e42bbd4b8faf5e221e708826",
       "executable": false
     },
     "docs/DELEGATION-PROTOCOL.md": {
@@ -803,7 +803,7 @@
       "executable": false
     },
     "docs/fold/QUALIFICATION.md": {
-      "sha256": "d7ec4e7a70f408f9e6b74307ce107c4963b6c042949c8ad9649eb0057e8b5134",
+      "sha256": "6dd0999ec04291d6d0e6618b68b47f8fda43a66fc66c9bec85f7eef1c4c51865",
       "executable": false
     },
     "docs/fold/RELEASE-NOTES.md": {
@@ -1879,7 +1879,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "a3b6afce9c26d3f0b930d85ea8a6e51f0f6ecae4b44f8b61192db2da7dcd77e4",
+      "sha256": "5ec8ab19218a7e56abbf25e503d40fe15155279a5874a3df0b5ef74641a22c27",
       "executable": false
     },
     "docs/SLACK-MENTIONS.md": {
@@ -1900,10 +1900,6 @@
     },
     "fold-generation.json": {
       "sha256": "ea897f7b5846f81912549cd5927147ed6874d8b829b44736c9dae2d2d5386b9c",
-      "executable": false
-    },
-    "HANDOVER.md": {
-      "sha256": "63a2671adf6551834f7d68e5a17e537d033303a6a01d34a9b3bcd4b88d416e41",
       "executable": false
     },
     "LICENSE": {
@@ -3978,10 +3974,6 @@
       "sha256": "0081cfe298bda163bc8996bc515127ebaa43a6d65e5edd084fac4e4e6230a1da",
       "executable": false
     },
-    "RULINGS.md": {
-      "sha256": "cca05d6cdb3f7c8cf263b278478ed162badd9c03feef502396b36c1508431d3c",
-      "executable": false
-    },
     "RUN-LOCALLY.md": {
       "sha256": "6102e46e1ac37d216d2b22e3ce307c53e2fb0f464b0c534f8bec1cd9338c676d",
       "executable": false
@@ -4279,7 +4271,7 @@
       "executable": false
     },
     "scripts/verification-ci-plan.mjs": {
-      "sha256": "5b9efe76f038eb532f2c169580243451365c0a622669fa1f86f06011942f2f58",
+      "sha256": "4eeb23c8e5efa37b9bf0f1e9f3980e4db18c5898fc314990b42d25bcbb8e4d0f",
       "executable": false
     },
     "scripts/verification-ci.mjs": {
@@ -4311,7 +4303,7 @@
       "executable": false
     },
     "scripts/verify-light.mjs": {
-      "sha256": "f9b126130837144e43a65d10d370d602b63daad2be7ff66c93178d461a7521d9",
+      "sha256": "7fe3e19ed50234eb1258ffdfaff21a25c9bf785f4a98538566b5233c86e2851e",
       "executable": false
     },
     "scripts/verify-plan.mjs": {

@@ -39,8 +39,8 @@ development history is not published.
 
 No public release acceptance, deployment, hosted D1 acceptance, provider delivery
 or domain/MX/live inbound mail acceptance is claimed. The canonical active
-identity is `just-every/orbit` (public source `just-every/run-orbit`). The Base operator-auth plan in
-[HANDOVER.md](../../HANDOVER.md) is later work. The owner controls tag
+identity is `just-every/orbit` (public source `just-every/run-orbit`). The Base operator-auth migration after this checkpoint is recorded in
+[DIVERGENCE.md](../../DIVERGENCE.md#sign-in-moved-onto-base-operator-auth--auth-5-12-oct-2026). The owner controls tag
 approval and live inbound activation after the domain and MX work.
 
 ## Integrated scope and source lineage

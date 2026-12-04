@@ -126,10 +126,6 @@
       "reason": "Recorded design decisions and differences from the family, for maintainers"
     },
     {
-      "source": "HANDOVER.md",
-      "reason": "Maintainer orientation and the current verification scope"
-    },
-    {
       "source": "CHANGELOG.md",
       "reason": "Versioned release changes and upgrade cautions accompany the tagged source on GitHub"
     },
@@ -184,10 +180,6 @@
     {
       "source": "docs/verify.md",
       "reason": "Retained verification instructions from the contract conversion, for maintainers"
-    },
-    {
-      "source": "RULINGS.md",
-      "reason": "Recorded ct scope decisions for maintainers"
     },
     {
       "source": "docs/contract/MECHANISM.md",
