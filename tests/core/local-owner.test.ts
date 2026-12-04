@@ -10,6 +10,7 @@ import {createId} from '../../src/core/shared/ids';
 import {isolatedDatabase} from '../support/isolated-database';
 import {createApp} from '../support/app';
 import {mailedIdentity} from '../support/email-link';
+import {signedMailProof} from '../support/signed-mail-proof';
 import {testAuth} from '../support/test-auth';
 
 test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin and setup-owner removal preserve sign-in authority',async()=>{
@@ -50,11 +51,31 @@ test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin and setup-o
   await ask(mail.post('/auth/magic-link',{json:{email:change.email}}));
   assert.equal(mail.sent.length,count+1);
   const token=new URL(mail.linkIn(mail.sent.at(-1))!).searchParams.get('token')!;
-  const signedIn=await ask(mail.post('/auth/confirm',{form:{token}}));
+  const managed = {...mail.bindings, OWNER_EMAIL:change.email, MAIL_PROVIDER:'rer', MAIL_RELAY_URL:'https://relay.example.test/send',
+   MAIL_API_KEY:crypto.randomUUID(), RER_DEPLOY_FINGERPRINT:crypto.randomUUID(), RER_VERSION:{id:crypto.randomUUID()}};
+  const submitted: string[][] = [];
+  const managedProof = async () => {
+   const body = await signedMailProof(managed.SESSION_SECRET!, mail.origin, managed.RER_DEPLOY_FINGERPRINT, managed.RER_VERSION.id);
+   const req = mail.post('/auth/rer-mail-proof', {json:body});
+   req.headers.set('rer-mail-proof', 'rer-mail-proof/1');
+   const response = await identityResponse(req, managed, {ownerClaimed:async()=>true, mailSender:{async send(message) {
+    submitted.push(message.to);
+    return {status:'accepted', provider:'rer', providerMessageId:'<proof@relay.example.test>'};
+   }}});
+   assert.equal(response!.status, 200);
+   return (await response!.json() as {status:string}).status;
+  };
+  assert.equal(await managedProof(),'unverified','issuing a link has not verified the new mailbox');
+  assert.equal(submitted.length,0);
+  const signedIn=await identityResponse(mail.post('/auth/confirm',{form:{token}}),managed,{ownerClaimed:async()=>true});
+  assert.equal(await managedProof(),'accepted','confirming the hosted email link verifies the active native owner mailbox');
+  assert.deepEqual(submitted,[[change.email]]);
   const nativeCookie=signedIn!.headers.get('set-cookie')!.split(';')[0]!,nativeToken=nativeCookie.split('=')[1]!;
   assert.equal((await request(nativeToken)).status,200,'the new mailbox signs in through the normal email link');
   assert.equal((await request(nativeToken,'settings/owner','PUT',{currentEmail:change.email,email:'owner@newbusiness.example.test'})).status,200,'a native owner with fresh email proof can also correct their address');
   assert.equal((await request(nativeToken)).status,200,'the asking native session stays valid');
+  assert.equal(await managedProof(),'unverified','the previous owner mailbox loses custody immediately');
+  assert.deepEqual(submitted,[[change.email]]);
   assert.equal((await request(local.token)).status,401,'the previous dev session is revoked');
 
   // Mail off (MAIL_PROVIDER=none): no sign-in mail; rer's own `rer signin` code mints the owner's one-time link

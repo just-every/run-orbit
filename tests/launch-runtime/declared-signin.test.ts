@@ -7,8 +7,9 @@ import {join} from 'node:path';
 import {chromium, expect} from '@playwright/test';
 import {isolatedDatabase} from '../support/isolated-database';
 import {emittedMailWorker} from '../support/emitted-mail-worker';
+import {emittedOwnerMailSmoke} from '../support/owner-mail-smoke';
 
-test('the declared owner sign-in opens the emitted email form with an editable login hint', async () => {
+test('the emitted owner sign-in accepts an editable login hint and signed smoke verifies the configured owner sender', async t => {
  const ownerEmail = process.env.ORBIT_SIGNIN_EMAIL ?? 'owner@example.test';
  const spec = JSON.parse(await readFile('management/integration/deployment-spec.json', 'utf8'));
  const fixture = await isolatedDatabase();
@@ -40,6 +41,10 @@ test('the declared owner sign-in opens the emitted email form with an editable l
   }
   await page.goto(new URL(spec.surfaces.app.signIn.path, worker.origin).href);
   await expect(page.getByRole('textbox', {name: 'Email', exact: true})).toHaveValue('');
+  await worker.stop();
+  await fixture.reopen();
+  const messageId = await emittedOwnerMailSmoke(fixture);
+  t.diagnostic(`Signed smoke accepted one current-owner message, matched recorder receipt ${messageId}.`);
  } finally {
   await browser?.close();
   await worker.stop();

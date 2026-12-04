@@ -1,9 +1,9 @@
 import { publicProductConfig } from '../../app/mounts/public-config';
 import { AuthError, createAuthHandler, createOperatorAuth, createSignInHandler, securityHeaders, type AuthConfig, type MailSender } from '@runeditrun/rer/modules/operator-auth';
 import { devAdmitted } from '@runeditrun/rer/modules/operator-auth/dev-admission';
-import { ownerMailProof } from '@runeditrun/rer/internal/modules/operator-auth/mail-proof.mjs';
+import { nativeOwnerMailProof } from './owner-mail-proof';
 import { createDependencies } from '@runeditrun/rer/modules/dependencies';
-import { identityMailProvider, identityMailSender } from './mail';
+import { identityMailSender } from './mail';
 export { identityMailSender } from './mail';
 import type { PlatformBindings } from '../../platform/assets';
 import { createNativeAccounts } from './accounts';
@@ -25,7 +25,7 @@ export function identityConfig(bindings: PlatformBindings, sender: MailSender | 
     OWNER_EMAIL: bindings.OWNER_EMAIL.trim().toLowerCase(), SESSION_SECRET: bindings.SESSION_SECRET, SETUP_TOKEN: bindings.SETUP_TOKEN,
     ...(sender && bindings.MAIL_FROM ? { MAIL_FROM: bindings.MAIL_FROM } : {}),
     branding: { productName: publicProductConfig.name, accentColor: '#16171d', signInPath: '/signin', theme: '/orbit-auth.css' },
-    linkSeconds: 15 * 60, dependencies: true,
+    linkSeconds: 15 * 60, limitWindowSeconds: 15 * 60, dependencies: true,
   };
 }
 
@@ -42,20 +42,15 @@ export function createOrbitIdentity(bindings: PlatformBindings, options: { waitU
   if (!config) return null;
   const clock = options.clock ?? Date.now, store = sessionStore(bindings.DB, { devAdmitted });
   const accounts = createNativeAccounts(store, { clock });
+  const hostedOwnerEmail = !config.local && bindings.RER_DEMO !== '1' ? config.OWNER_EMAIL : undefined;
   const base = createOperatorAuth({
-    db: bindings.DB, config, accounts, proofs: createNativeProofs(store), clientIp: clientIp(config.local === true), clock,
+    db: bindings.DB, config, accounts, proofs: createNativeProofs(store, hostedOwnerEmail), clientIp: clientIp(config.local === true), clock,
     ...(mail ? { mailSender: mail } : {}), ...(options.waitUntil ? { waitUntil: options.waitUntil } : {}),
   });
   const sessionRequest = localSessionRequest;
   const auth = {
     ...base,
-    // Base's native accounts composer omits the proof, and its sender proof uses OA storage.
-    // Enable the shared capability without a proof sender until it supports native owner custody.
-    ownerMailProof: ownerMailProof({ config, clock, deployment: {
-      RER_DEPLOY_FINGERPRINT: bindings.RER_DEPLOY_FINGERPRINT, RER_DEPLOY_VERSION: bindings.RER_DEPLOY_VERSION,
-      RER_VERSION: bindings.RER_VERSION, RER_DEMO: bindings.RER_DEMO,
-      MAIL_PROVIDER: identityMailProvider(bindings), MAIL_RELAY_URL: bindings.MAIL_RELAY_URL,
-    } }),
+    ownerMailProof: nativeOwnerMailProof(bindings, config, clock, accounts, mail),
     ...(sessionRequest ? { getSession: async (request: Request) => base.getSession(await sessionRequest(request)) } : {}),
   };
   return { auth, accounts, store, config, clock };

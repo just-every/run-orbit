@@ -1907,7 +1907,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "74c7491f538261927d331c872641742eca9af46fc8e97e0659cc3d35c0436d87",
+      "sha256": "d67eddf51d1f79ae67fdf6da967afddfb66d6e0914e3f44d423f5be6fe26c8b1",
       "executable": false
     },
     "management/integration/profile.json": {
@@ -2260,6 +2260,10 @@
     },
     "migrations/core/0093_owner_signin_rer.sql": {
       "sha256": "f3851c70472dee71be47be0fa0ee71d8d9d5c3733136485bd21278de11a4ede0",
+      "executable": false
+    },
+    "migrations/core/0094_owner_mail_proof.sql": {
+      "sha256": "09daf5e906b42f0c88927b5bb9455d0924ac8978ed47492c269eca784fed93ac",
       "executable": false
     },
     "migrations/rewrites.json": {
@@ -6319,7 +6323,7 @@
       "executable": false
     },
     "src/core/features/identity/auth.ts": {
-      "sha256": "6a8eb22b6e2030639438fbab77801e02676703b6d168de401dc54d9da30941ac",
+      "sha256": "dbcf5c2dee7acfde34676c27a4f71e83d06e3501aefa3d3f83e43466b88b5ac5",
       "executable": false
     },
     "src/core/features/identity/bootstrap.ts": {
@@ -6343,7 +6347,7 @@
       "executable": false
     },
     "src/core/features/identity/mail-proof-base.d.ts": {
-      "sha256": "6535e70fa1b158c2b38b5d070518376db9f2a74a4a165fe6daf1c75326444408",
+      "sha256": "ea6750f3ebaa03648d59b4712c55f5d17f2a152c4cf3cbd99416725ca0733bd7",
       "executable": false
     },
     "src/core/features/identity/mail.ts": {
@@ -6362,12 +6366,16 @@
       "sha256": "fae0e9405adf4df231a46bed667695a35882c5c1ce83845f4c26b6e2f7f5288f",
       "executable": false
     },
+    "src/core/features/identity/owner-mail-proof.ts": {
+      "sha256": "d269018dfad3293092b37f033f90c322a6670b29ecddaf8aec180e177ae3940a",
+      "executable": false
+    },
     "src/core/features/identity/owner-signin.ts": {
       "sha256": "dbd6d75fdfc4c45e94959005201ff9ba09539ceec6c2ae97887c766b74d7ff33",
       "executable": false
     },
     "src/core/features/identity/proofs.ts": {
-      "sha256": "dee5725a1af7f9e5dbd0831f94d162abfe8d9bbdb053568154e57997f30e4a47",
+      "sha256": "d21d2a8c96d0647c6be226ff9926acc387b1738ca9a1a2e035a086d1bcdb16c4",
       "executable": false
     },
     "src/core/features/identity/session.ts": {
@@ -8183,7 +8191,7 @@
       "executable": false
     },
     "src/core/features/records/archive-schema-objects.ts": {
-      "sha256": "0021069ac3ca978e111d3839550e7b00d939fd7ae55c094ab498d13915035faa",
+      "sha256": "365ab9558a907a0a93a14ea07b6ef702f754550df1124e9f73ca9114f073c1d4",
       "executable": false
     },
     "src/core/features/records/archive-schema.ts": {
@@ -10615,7 +10623,7 @@
       "executable": false
     },
     "tests/core/local-owner.test.ts": {
-      "sha256": "ca5c8f0bb99591e9554595b927cd9a851494612c6b4ab84a115c84ce40aeba6e",
+      "sha256": "3d8c591cbc969812504bfa7fbf57d3a632b423eb1f4d670e508bbf01732891aa",
       "executable": false
     },
     "tests/core/managed-owner.test.ts": {
@@ -11339,7 +11347,7 @@
       "executable": false
     },
     "tests/launch-runtime/declared-signin.test.ts": {
-      "sha256": "555ad7069a9385c8dad2ea840f77ee3371ecd2ad022ef62e87182fe039174bb4",
+      "sha256": "57d649727dfd2308c65e653358836639e53e93dbdac9d628d5cfcb5ce003dfe0",
       "executable": false
     },
     "tests/launch-runtime/mail-body-transport.test.ts": {
@@ -11890,6 +11898,14 @@
       "sha256": "ca433a442217d180865e8dcd4cb0e2ea130597ed55663f66ba4ca3c7a7a767c4",
       "executable": false
     },
+    "tests/support/owner-mail-smoke.ts": {
+      "sha256": "9f0f797e6b5572a558f9f030f98fa926a54a96dc6bcc6e1c64ad3164a99e01cd",
+      "executable": false
+    },
+    "tests/support/owner-proof-recorder.ts": {
+      "sha256": "08859a7b1f0abc2eb4f573dc6986a6ef6d160a604b56de2afb6393d55929b1d6",
+      "executable": false
+    },
     "tests/support/partial-save-race.ts": {
       "sha256": "f7145fb640dc1a88a2ccebed211b6bc23b6ed3361bf09f6430d06fabe41fef7d",
       "executable": false
@@ -12004,6 +12020,10 @@
     },
     "tests/support/sign-in-domains.ts": {
       "sha256": "7af33522b79e017cfc0ada3f970427e8d10cee5268f7e55ef8f1f30502e6165f",
+      "executable": false
+    },
+    "tests/support/signed-mail-proof.ts": {
+      "sha256": "c382998f7a33e252d7120c9af29807c127e1fb95df3aaa5500e415f26a9229c8",
       "executable": false
     },
     "tests/support/signed-reply.ts": {

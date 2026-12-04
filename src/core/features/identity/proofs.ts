@@ -8,7 +8,7 @@ interface ProofRow { kind: 'magic' | 'step_up'; operator_id: string; authority_v
  * proof, rechecking current authority and issuing the session (or recording
  * the step-up proof) are one D1 batch; a refused guard aborts all of it.
  */
-export function createNativeProofs(store: SessionStore): NativeProofPersistence<OrbitRole> {
+export function createNativeProofs(store: SessionStore, hostedOwnerEmail?: string): NativeProofPersistence<OrbitRole> {
   const { db } = store;
   const live = (hash: string, now: number, kind: ProofRow['kind']) => db.prepare(`SELECT r.* FROM identity_proofs r JOIN operators o ON o.id=r.operator_id
     WHERE r.hash=? AND r.kind=? AND r.used_at IS NULL AND r.revoked_at IS NULL AND r.expires_at>? AND o.status='active'
@@ -36,6 +36,12 @@ export function createNativeProofs(store: SessionStore): NativeProofPersistence<
         db.prepare("UPDATE identity_proofs SET used_at=? WHERE hash=? AND kind='magic' AND operator_id=? AND authority_version=? AND email=? AND used_at IS NULL AND revoked_at IS NULL AND expires_at>?")
           .bind(now, digest, person.id, person.version, person.email, now),
         guard(db, { sql: 'changes()=1', args: [] }),
+        ...(person.owner && person.email === hostedOwnerEmail ? [
+          db.prepare(`INSERT INTO oa_owner_mailboxes(operator_id,operator_version,email,proof_id)
+            SELECT operator_id,authority_version,email,id FROM identity_proofs WHERE hash=?
+            ON CONFLICT(operator_id) DO UPDATE SET operator_version=excluded.operator_version,email=excluded.email,proof_id=excluded.proof_id`)
+            .bind(digest),
+        ] : []),
       ] });
     },
     revokeLink: (id, now) => db.prepare('UPDATE identity_proofs SET revoked_at=COALESCE(revoked_at,?) WHERE id=?').bind(now, id).run(),

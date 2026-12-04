@@ -516,6 +516,12 @@
       "name": "0093_owner_signin_rer.sql",
       "sha256": "f3851c70472dee71be47be0fa0ee71d8d9d5c3733136485bd21278de11a4ede0",
       "sql": "-- `rer signin` (rer 0.2.105 and later) writes its one-time owner grant into\n-- oa_owner_signins and picks the owner from oa_operators and oa_bootstrap.\n-- Orbit keeps its own operators, so the grant table takes rer's name (every\n-- row and its cascade to operators kept) and two read-only views project\n-- Orbit's active setup owner under the names rer reads. Only the owner is\n-- projected: rer signs in the owner, and Orbit's people stay in operators.\nALTER TABLE identity_owner_signins RENAME TO oa_owner_signins;\n\nDROP VIEW rer_owner_signin_operators;\n\nCREATE VIEW oa_operators AS\n SELECT o.id,o.email,'owner' AS role,o.status,\n  COALESCE(unixepoch(o.updated_at)*1000+CAST(substr(o.updated_at,21,3) AS INTEGER),0) AS version,\n  o.created_at\n FROM operators o WHERE o.setup_owner=1 AND o.status='active';\n\nCREATE VIEW oa_bootstrap AS\n SELECT 1 AS singleton,o.id AS claim_id FROM operators o WHERE o.setup_owner=1 AND o.status='active';\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0094_owner_mail_proof.sql",
+      "sha256": "09daf5e906b42f0c88927b5bb9455d0924ac8978ed47492c269eca784fed93ac",
+      "sql": "-- rer-mail-proof/1 reserves each signed nonce once. A signature is valid for\n-- at most one minute; retain both the current and previous reservation window.\nCREATE TABLE oa_limits (key TEXT PRIMARY KEY NOT NULL, window INTEGER NOT NULL, count INTEGER NOT NULL);\nCREATE TRIGGER expire_mail_proof_limits AFTER INSERT ON oa_limits\n BEGIN DELETE FROM oa_limits WHERE window < NEW.window - 1; END;\n\n-- Base checks verified mailbox custody against this installation's live native\n-- owner. Removing the native email proof (including on restore) removes custody.\nCREATE VIEW oa_mail_proof_owner AS SELECT id,version,email FROM oa_operators;\nCREATE TABLE oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY NOT NULL REFERENCES operators(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n email TEXT NOT NULL,\n proof_id TEXT NOT NULL REFERENCES identity_proofs(id) ON DELETE CASCADE\n);\nCREATE TRIGGER clear_revoked_owner_mailbox AFTER UPDATE OF revoked_at ON identity_proofs\n WHEN NEW.revoked_at IS NOT NULL\n BEGIN DELETE FROM oa_owner_mailboxes WHERE proof_id=NEW.id; END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
