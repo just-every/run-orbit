@@ -609,7 +609,16 @@
       },
       "originFiles": [
         "export/verify-light.mjs"
-      ]
+      ],
+      "adapted": {
+        "scripts/verify-light.mjs": "c2efb501cbc148c2aee4d5e1107ebdba81469006"
+      },
+      "acknowledged": {
+        "scripts/verify-light.mjs": {
+          "sha256": "7fe3e19ed50234eb1258ffdfaff21a25c9bf785f4a98538566b5233c86e2851e",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/verify-plan.mjs",
@@ -2959,6 +2968,7 @@
   ],
   "ignore": [
     "composition/families/sales/LICENSE",
+    "migrations/core/0070_agent_door.sql",
     "newtests/t096/native-history/blobs",
     "src/base/foundation/runtime/theme-frame.ts"
   ]
