@@ -2,13 +2,13 @@
 
 ## 0.4.17 — 2026-12-04
 
-- Run Orbit with rer 0.2.190 and the agent door from its Base release.
+- Run Orbit with rer 0.2.191 and the agent door from its Base release.
 - Use `rer setup --answers` to open a configured sales workspace and publish an optional company introduction and offers on the customer page.
 - Use `AGENTS.md` for setup and upgrade guidance and `docs/AGENT-DOOR.md` for Orbit’s scoped MCP tools.
 
 Local archive import validates the input and requires an empty installation.
 
-No database migrations are required when upgrading from 0.4.16.
+Back up before upgrading from 0.4.16. The normal migration step applies 0094_owner_mail_proof.sql for signed checks of the current owner’s mailbox.
 
 ## 0.4.16 — 2026-12-01
 

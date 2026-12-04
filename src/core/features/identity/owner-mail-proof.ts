@@ -1,30 +1,29 @@
-import type { AuthConfig, MailSender } from '@runeditrun/rer/modules/operator-auth';
-import { ownerMailProof } from '@runeditrun/rer/internal/modules/operator-auth/mail-proof.mjs';
+import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth';
 import type { PlatformBindings } from '../../platform/assets';
-import type { createNativeAccounts } from './accounts';
+import type { OrbitIdentity } from './auth';
 import { identityMailProvider } from './mail';
 
-/** Base owns the signature, replay reservation, fixed message and receipt.
- * Orbit also checks the deployment address against its live owner at dispatch,
- * including in recorder mode where Base only reserves the nonce. */
-export function nativeOwnerMailProof(bindings: PlatformBindings, config: AuthConfig, clock: () => number,
-  accounts: ReturnType<typeof createNativeAccounts>, sender?: MailSender) {
-  return ownerMailProof({
-    config, clock,
-    store: { first: (sql, args = []) => bindings.DB.prepare(sql).bind(...args).first() },
-    mailSender: sender && {
+type ProofContext = { bindings: PlatformBindings; identity: OrbitIdentity };
+
+// The recorder also needs the native owner check. Re-read the owner at dispatch
+// so a stale deployment address cannot receive a proof.
+export const ownerMailProofResponse = createOwnerMailProofHandler(({ bindings, identity }: ProofContext) => {
+  const { config, accounts, mail } = identity;
+  return {
+    db: bindings.DB, config,
+    mailSender: mail && {
       async send(message) {
         const owner = await accounts.owner();
         if (!owner || message.to.length !== 1 || owner.email !== message.to[0]) {
           return { status: 'rejected', provider: identityMailProvider(bindings), providerMessageId: null };
         }
-        return sender.send(message);
+        return mail.send(message);
       },
     },
-    deployment: {
+    mailProofDeployment: {
       RER_DEPLOY_FINGERPRINT: bindings.RER_DEPLOY_FINGERPRINT, RER_DEPLOY_VERSION: bindings.RER_DEPLOY_VERSION,
       RER_VERSION: bindings.RER_VERSION, RER_DEMO: bindings.RER_DEMO,
       MAIL_PROVIDER: identityMailProvider(bindings), MAIL_RELAY_URL: bindings.MAIL_RELAY_URL,
     },
-  });
-}
+  };
+});

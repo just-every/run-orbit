@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "3aae0151097531470467da142f7ead1207d547a97c92a00631cac0b891b7f096"
+    "sha256": "cff8799694e7f910e548629e94a14af12f2cdf4eeb2a94e6d946d28c5a0c4137"
   },
   "components": [
     {
@@ -671,7 +671,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "dc16e17656253c1dea14e4a681eef48cec2836e11edf70fec5b7e258e0bdcf66",
+      "sha256": "8f4e9fb59f9fdfe004340bf8c37b38755c0c317e14e7722f8b13ed3b765961d5",
       "executable": false
     },
     "BASELINE.md": {
@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "defd7d17de224063d0cb1ff74127f93be14346ccaf9f0681228b10d67ee568b9",
+      "sha256": "ef7119a84c7a0d6d9ac25f9d20133dcdbdcc9eeab49f57c025329c9ad3e7dcd0",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3835,7 +3835,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "3b390ef703f20786a8c47ff5deb5f08d41da9b6379db6b51fa7e81349c3cd4e2",
+      "sha256": "9bfb6380b22170ce02e88f8491b25482ae3724dd69e4f34c3bcd9486b9969eea",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -3855,7 +3855,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "572b4272b2d3ce28c487edc99eee835b3ac0338d2f9273e3a951ac9a3213baa0",
+      "sha256": "07309c4080f2efb7599b57a5d44b4aaf54e0665a2a9867e328899d510df87d95",
       "executable": false
     },
     "pnpm-workspace.yaml": {
@@ -3963,11 +3963,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "cba3af19ae69a3b2f1ec90d9f0e436ca58a4608323e9a4352a2caf4a4dbeb9e9",
+      "sha256": "e3b603637af750e626b80d4aa887d8c77f906d5bb16d981907f79c0127f76146",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "f46bdf6f5bc802cb095aa3c7b891c333f49745e0f54a57234bf314d9114bafdb",
+      "sha256": "5a7ac5bc179611ff0b1b0498407d1f87359e25432f1e82e9a0a39b72e57c892d",
       "executable": false
     },
     "rer-project.json": {
@@ -6323,7 +6323,7 @@
       "executable": false
     },
     "src/core/features/identity/auth.ts": {
-      "sha256": "dbcf5c2dee7acfde34676c27a4f71e83d06e3501aefa3d3f83e43466b88b5ac5",
+      "sha256": "876c4213c4cabfe84be51efc5b9e8cdffc2ed6135208f9fe533999c47b1d088d",
       "executable": false
     },
     "src/core/features/identity/bootstrap.ts": {
@@ -6346,10 +6346,6 @@
       "sha256": "b3314e3eba6fbeb3baf5f4fae5c7f7b59a89415c57754ca48999abfec51c637d",
       "executable": false
     },
-    "src/core/features/identity/mail-proof-base.d.ts": {
-      "sha256": "ea6750f3ebaa03648d59b4712c55f5d17f2a152c4cf3cbd99416725ca0733bd7",
-      "executable": false
-    },
     "src/core/features/identity/mail.ts": {
       "sha256": "f4d59880a305d278cc532720d93ff4ad014abe25db67106b693a7d24a3503f49",
       "executable": false
@@ -6367,7 +6363,7 @@
       "executable": false
     },
     "src/core/features/identity/owner-mail-proof.ts": {
-      "sha256": "d269018dfad3293092b37f033f90c322a6670b29ecddaf8aec180e177ae3940a",
+      "sha256": "eaceeeb1539cd29b050cb87f6678c1d2045e2179d5fd163cf238575ee84cfbfd",
       "executable": false
     },
     "src/core/features/identity/owner-signin.ts": {

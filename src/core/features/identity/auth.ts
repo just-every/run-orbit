@@ -1,7 +1,7 @@
 import { publicProductConfig } from '../../app/mounts/public-config';
 import { AuthError, createAuthHandler, createOperatorAuth, createSignInHandler, securityHeaders, type AuthConfig, type MailSender } from '@runeditrun/rer/modules/operator-auth';
 import { devAdmitted } from '@runeditrun/rer/modules/operator-auth/dev-admission';
-import { nativeOwnerMailProof } from './owner-mail-proof';
+import { ownerMailProofResponse } from './owner-mail-proof';
 import { createDependencies } from '@runeditrun/rer/modules/dependencies';
 import { identityMailSender } from './mail';
 export { identityMailSender } from './mail';
@@ -50,10 +50,9 @@ export function createOrbitIdentity(bindings: PlatformBindings, options: { waitU
   const sessionRequest = localSessionRequest;
   const auth = {
     ...base,
-    ownerMailProof: nativeOwnerMailProof(bindings, config, clock, accounts, mail),
     ...(sessionRequest ? { getSession: async (request: Request) => base.getSession(await sessionRequest(request)) } : {}),
   };
-  return { auth, accounts, store, config, clock };
+  return { auth, accounts, store, config, clock, mail };
 }
 export type OrbitIdentity = NonNullable<ReturnType<typeof createOrbitIdentity>>;
 
@@ -75,6 +74,8 @@ export async function identityResponse(request: Request, bindings: PlatformBindi
   try {
     const identity = createOrbitIdentity(bindings, options);
     if (!identity) return unconfigured(path);
+    const proof = await ownerMailProofResponse(request, { bindings, identity });
+    if (proof) return proof;
     const { auth, config } = identity;
     if (bindings.RER_DEMO === '1' && (path === '/signin' && request.method === 'GET' || path === '/auth/demo/enter')) return await demoSignIn(request, identity);
     if (path === '/auth/owner-claim') return await ownerClaimResponse(request, bindings, identity);
