@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.17 — 2026-12-04
+
+- Run Orbit with rer 0.2.190 and the agent door from its Base release.
+- Use `rer setup --answers` to open a configured sales workspace and publish an optional company introduction and offers on the customer page.
+- Use `AGENTS.md` for setup and upgrade guidance and `docs/AGENT-DOOR.md` for Orbit’s scoped MCP tools.
+
+No database migrations are required when upgrading from 0.4.16.
+
 ## 0.4.16 — 2026-12-01
 
 Use the application name saved during setup in the signed-in headers, page titles and staff mail. Long names wrap on phones.
