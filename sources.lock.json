@@ -4187,7 +4187,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "1be26b836f91d5e066d1aebf78fd180758797ae1a87f985cc78ffb121f7fc136",
+      "sha256": "3f2ef5a25a03a096ca303b4f750aee12154bfddcc6bf3c81b57789413bd3a612",
       "executable": false
     },
     "scripts/installer/local-owner.mjs": {

@@ -46,7 +46,8 @@ export function orbitDeploy(lifecycle) {
    // Validate the real declaration and packaged build against a synthetic target; no provider request.
    const worker = ownerWorkerName(plan.project, environment);
    const artifact = await packageBuild({ root, source: { sha: '0'.repeat(40), tree: '0'.repeat(40) }, runIdentity: { id: '0', attempt: '1' }, productDirectory: '' });
-   const preview=ownerPlan({ project: plan.project, environment, worker, origin: `https://${worker}.example.invalid` }, plan, artifact);
+   // The deploy environment carries the Business pairing settings (rer adds them as Worker variables); the plan must see them.
+   const preview=ownerPlan({ project: plan.project, environment, worker, origin: `https://${worker}.example.invalid` }, plan, artifact, { env: process.env });
    store.report(`Worker: ${preview.worker}`);
    for(const kind of ['d1','r2','kv','queues'])for(const resource of preview[kind]??[])store.report(`${kind}: ${resource.name} (${resource.binding})`);
    store.report(`Secrets: ${preview.secrets.map(item=>item.binding).join(', ')}`);
@@ -75,9 +76,10 @@ export function orbitDeploy(lifecycle) {
   const { retiredSecrets = [] } = await settleOwnerState({ api, target, statePath });
   if (!retiredSecrets.includes('SETUP_TOKEN')) env.SETUP_TOKEN ||= randomBytes(32).toString('hex');
   store.addSecrets?.([env.SETUP_TOKEN].filter(Boolean));
-  const deployed = ownerPlan(target, { ...plan, secrets: plan.secrets.filter(item => !retiredSecrets.includes(item.binding)) }, artifact);
+  // Pass the deploy environment so the Business pairing settings reach the Worker, as in the dry run.
+  const deployed = ownerPlan(target, { ...plan, secrets: plan.secrets.filter(item => !retiredSecrets.includes(item.binding)) }, artifact, { env });
   // The fingerprint names every declared secret, so retiring the spent token leaves an unchanged build a no-op.
-  const declaredSecrets = ownerPlan(target, plan, artifact).secrets;
+  const declaredSecrets = ownerPlan(target, plan, artifact, { env }).secrets;
   const { receipt, sentSecrets } = await ownerDeploy({ api, target, plan: deployed, artifact, statePath, env, declaredSecrets });
   const setupToken = sentSecrets.includes('SETUP_TOKEN') ? env.SETUP_TOKEN : undefined;
   // Base retires the spent token and records its Worker version. Updates omit it
