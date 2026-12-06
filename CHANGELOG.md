@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.18 — 2026-12-06
+
+- Carry the six Business pairing settings through Orbit's deploy step (`scripts/installer/deploy.mjs` passes the deploy settings to rer's owner plan in the dry run, the upload plan and the secret fingerprint), so a paired self-host install can be claimed by its Business.
+- Stay on rer 0.2.191.
+
+No database migrations are required when upgrading from 0.4.17.
+
 ## 0.4.17 — 2026-12-04
 
 - Run Orbit with rer 0.2.191 and the agent door from its Base release.
