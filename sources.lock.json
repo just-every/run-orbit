@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4c06952295c47915a7cd1aaef0a1301befb15e44fa89ed8d0689470d54bcd09e",
+      "sha256": "7d9a7fa502f927254882a0d1c57f22c6e455cfe5b8823a1297d480eb06a6dea1",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3835,7 +3835,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "e7f74de5989f27212a1116ab9e05bf805c4a5291be62f12c1d646e7b2e93fbdb",
+      "sha256": "196356236c388825f9d1363ff15d57b352965e987d62ab9366e257167d2b8720",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -3963,11 +3963,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "3a9fe7dec7e808fd81c05dbda35d14fc53820d5961ec45db3f0f25f266ef2b12",
+      "sha256": "73d28ab13505d63320f16ce6b82f16bc3ad2aae4f87ec4937f48c73f4f43db89",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "8d082246d8e21a9c97ba17ccc7661230a15018fb2dfe752c38bd152b89c79026",
+      "sha256": "2bee1c9c57725fe281703b944ba0b5c0b4d7b8f9de896bcc3b95cf8ac2306fd0",
       "executable": false
     },
     "rer-project.json": {
@@ -4331,7 +4331,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "3eca7f16a252715eefea93ed74d5f49e6ee8631ba453917431a6149e18e634f1",
+      "sha256": "e2e920ff7ff3036c9cdf5b032a45156d776699865ec36be10ee4e3b01f9481f4",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
@@ -6071,7 +6071,7 @@
       "executable": false
     },
     "src/core/features/drafts/render.ts": {
-      "sha256": "5fda664d9b9e0fa83ec0d44c4f0df044421046278eac49959cc55695db2dda7f",
+      "sha256": "c786c060a00f784c98bbd344d329b583c133a8baa2b2b8066f65841a7c9e6870",
       "executable": false
     },
     "src/core/features/drafts/repository.ts": {
@@ -6108,6 +6108,10 @@
     },
     "src/core/features/drafts/ui/render-review.tsx": {
       "sha256": "d4d17770fc48b8cd969d995af989e90d19ac1f43ba5adfd53f6c65a113dc6a83",
+      "executable": false
+    },
+    "src/core/features/drafts/ui/template-choice.tsx": {
+      "sha256": "c619e13c7148821a0c870756e66635eec0cdad967ffa47223a60a2466466203f",
       "executable": false
     },
     "src/core/features/editor/owner-editor.tsx": {
@@ -6915,7 +6919,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/evidence-actions.tsx": {
-      "sha256": "1377e49e261e87f9a8a1b8fe1e92020d86d99555d3cf7cb52857b82c194bc309",
+      "sha256": "fbac4c56b389843601ccb4298b354ca3fa4bddcc3ce46868e5591d44003367e2",
       "executable": false
     },
     "src/core/features/operator/ui/filter-panel.tsx": {
@@ -7135,7 +7139,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record-mail.tsx": {
-      "sha256": "feac658a69b26f97240f2c3c09b02c62a4e5d6dcbd8cc37a3cbbf4b34a47aedd",
+      "sha256": "48fa21f5487e5d6dfe455a0a8f9c339bef08673a8dd167b38d883bfba4e5eb90",
       "executable": false
     },
     "src/core/features/operator/ui/record-owner.css": {

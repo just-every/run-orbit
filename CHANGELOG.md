@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.19 — 2026-12-08
+
+- Write follow-up, on an opportunity and in a contact's or company's email composer, offers the saved message templates. Choosing one fills the subject and body; saving the draft with that text links it to the template revision, so its merge values are reviewed and a later template change is caught.
+- A merged line that only repeats the line next to it is left out of the rendered message, so a `{{owner.name}}` sign-off above the company's name reads once when the owner is named after the company. Lines written twice by hand stay.
+- Stay on rer 0.2.191.
+
+No database migrations are required when upgrading from 0.4.18.
+
+### Put back to 0.4.18
+
+Redeploy the signed v0.4.18 on the same D1 and deployment identity. Nothing in the database changes, so drafts saved under 0.4.19 stay readable there.
+
 ## 0.4.18 — 2026-12-06
 
 - Carry the six Business pairing settings through Orbit's deploy step (`scripts/installer/deploy.mjs` passes the deploy settings to rer's owner plan in the dry run, the upload plan and the secret fingerprint), so a paired self-host install can be claimed by its Business.

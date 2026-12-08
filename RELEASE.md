@@ -1,10 +1,10 @@
-# Orbit 0.4.18
+# Orbit 0.4.19
 
-Date: 2026-12-06
+Date: 2026-12-08
 
-Previous version: 0.4.17
+Previous version: 0.4.18
 
-Business pairing now reaches a paired self-host Orbit install. Orbit’s deploy step passes the deploy settings to rer’s owner plan, so a paired install’s six Business pairing settings reach the Worker and the install can be claimed by its Business. An unpaired deploy is unchanged. This release stays on rer 0.2.191.
+Write follow-up offers your saved message templates: choose one and the subject and body fill in, and the saved draft stays linked to that template for merge review. A sign-off whose merged owner name repeats the line next to it (an owner named after the company) now reads once. Put back to v0.4.18 by redeploying it on the same D1; no migrations. This release stays on rer 0.2.191.
 
 ## Update instructions
 
