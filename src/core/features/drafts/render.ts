@@ -11,6 +11,14 @@ const recordContextSql=`SELECT json_object('contact.name',c.name,'contact.email'
 const contextSql=(db:D1Database)=>isRecordMailDatabase(db)?recordContextSql:nativeContextSql;
 const mergeText=(source:string,values:Record<string,string|null>,field:(name:string,value:string|null)=>void=()=>{})=>source.replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(_,name:string)=>{const value=values[name]??null;field(name,value);return value??`{{${name}}}`;});
 
+/** A merged line that only repeats the line next to it is dropped, so a sign-off of {{owner.name}} over the company's
+ * name reads once when the owner's name is the company's name. Lines the author wrote twice stay as written. */
+const mergeBody=(source:string,values:Record<string,string|null>,field?:(name:string,value:string|null)=>void)=>{
+ const lines=source.split('\n'),merged=lines.map(line=>/\{\{[^{}]+\}\}/.test(line)),out=lines.map(line=>mergeText(line,values,field));
+ const same=(i:number,j:number)=>j>=0&&j<out.length&&out[i]!.trim()!==''&&out[i]!.trim()===out[j]!.trim();
+ return out.filter((_,i)=>!(merged[i]&&(same(i,i-1)||(same(i,i+1)&&!merged[i+1])))).join('\n');
+};
+
 /** A list or citation reads the same current merge values as exact-content review. */
 export async function draftDisplaySubject(db:D1Database,id:string):Promise<string>{
  const subject=await db.prepare('SELECT subject FROM drafts WHERE id=?').bind(id).first<string>('subject');
@@ -28,7 +36,7 @@ export async function renderDraft(db:D1Database,id:string,actor:string){
  if(!draft)throw new WorkbenchError(404,'Draft not found.');
  const context=await db.prepare(contextSql(db)).bind(id).first<{value:string}>();if(!context)throw new WorkbenchError(409,'Choose a current linked recipient before rendering.');
  const values=JSON.parse(context.value) as Record<string,string|null>,fields=new Map<string,string|null>(),missing:string[]=[],stale:string[]=[];
- const expand=(source:string)=>{const rendered=mergeText(source,values,(name,value)=>{fields.set(name,value);if(!value?.trim())missing.push(name);});if(rendered.includes('{{')||rendered.includes('}}'))missing.push('Unresolved merge field');return rendered;};
+ const expand=(source:string)=>{const rendered=mergeBody(source,values,(name,value)=>{fields.set(name,value);if(!value?.trim())missing.push(name);});if(rendered.includes('{{')||rendered.includes('}}'))missing.push('Unresolved merge field');return rendered;};
  const selection=JSON.parse(draft.library_selection_json) as LibrarySelection,selectionGuards:D1PreparedStatement[]=[];
  for(const [kind,selected]of Object.entries(selection)){
   const entry=await db.prepare("SELECT id,revision,kind FROM message_library WHERE id=? AND (visibility='shared' OR owner_id=?)").bind(selected.id,actor).first<{id:string;revision:number;kind:string}>();

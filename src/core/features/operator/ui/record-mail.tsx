@@ -3,6 +3,7 @@ import {formatDate} from './formatters';
 import {useCallback,useEffect,useState} from 'react';
 import {Link} from '@tanstack/react-router';
 import {DraftContentFields} from '../../drafts/ui/draft-content-fields';
+import {TemplateChoice,linkTemplate,type TemplatePick} from '../../drafts/ui/template-choice';
 import {OperatorState} from './operator-shell';
 import type {ActivityEntry} from './record/activity';
 interface Contact {id:string;name:string|null;email:string|null;contactability:string}
@@ -22,9 +23,9 @@ export function useRecordMail(kind:'contact'|'company'|'opportunity',id:string){
 
 /** Record compose shares the saved-draft review and exact approval page: saving a draft sends nothing. */
 export function RecordMailComposer({kind,id,context,deal:linked}:{kind:'contact'|'company'|'opportunity';id:string;context:MailContext|undefined;deal?:string}){
- const [contactId,setContactId]=useState(kind==='contact'?id:''),[deal,setDeal]=useState(linked??'automatic'),[subject,setSubject]=useState(''),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[aiPreview,setAiPreview]=useState<any>();
+ const [contactId,setContactId]=useState(kind==='contact'?id:''),[deal,setDeal]=useState(linked??'automatic'),[subject,setSubject]=useState(''),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[aiPreview,setAiPreview]=useState<any>(),[template,setTemplate]=useState<TemplatePick|null>(null);
  const contact=context?.contacts.find(c=>c.id===contactId),deals=context?.deals.filter(d=>d.contactId===contactId)??[],forced=kind==='opportunity'&&context?.record.lifecycle==='open';
- async function create(){setBusy(true);setError('');try{const result=await request<{id:string}>(`records/${kind}/${id}/drafts`,{contactId,subject,body,...(deal==='automatic'?{}:{opportunityId:deal==='unlinked'?null:deal})});window.location.assign(`/app/drafts/${result.id}`);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ async function create(){setBusy(true);setError('');try{const result=await request<{id:string}>(`records/${kind}/${id}/drafts`,{contactId,subject,body,...(deal==='automatic'?{}:{opportunityId:deal==='unlinked'?null:deal})});await linkTemplate(result.id,template,subject,body);window.location.assign(`/app/drafts/${result.id}`);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function aiRequest(path:string,payload:unknown){const response=await fetch(`/api/v1/assistance/record-mail/${path}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const result=await response.json() as any;if(!response.ok)throw new Error(result.error??'AI request failed.');return result;}
  async function previewAI(){setBusy(true);setError('');try{setAiPreview(await aiRequest('preview',{kind,recordId:id,contactId,opportunityId:forced?id:deal==='unlinked'?null:deal==='automatic'?(deals[0]?.id??null):deal}));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function generateAI(){if(!aiPreview)return;setBusy(true);setError('');try{const result=await aiRequest('generate',{previewId:aiPreview.id});window.location.assign(`/app/drafts/${result.draftId}`);}catch(e){setError((e as Error).message);setAiPreview(undefined);}finally{setBusy(false);}}
@@ -36,6 +37,7 @@ export function RecordMailComposer({kind,id,context,deal:linked}:{kind:'contact'
   {kind==='opportunity'&&!forced?<p>This closed deal receives the email as history. Sending does not reopen it.</p>:null}{deals.length>1&&!forced&&deal==='automatic'?<p>Several open deals need your choice before saving the draft.</p>:null}
   <details><summary style={{minHeight:44,display:'flex',alignItems:'center'}}>Email assistance</summary><button type="button" style={{minHeight:44}} disabled={blocked} onClick={()=>void previewAI()}>Preview AI draft request</button></details>
   {aiPreview&&<section aria-label="AI request preview" className="assistance-card" style={{overflowWrap:'anywhere'}}><h3>Review AI draft request</h3><p>{aiPreview.provider??'No AI provider configured'}{aiPreview.model?` · ${aiPreview.model}`:''}</p><p>{aiPreview.preview.instructions}</p><details><summary style={{minHeight:44,display:'flex',alignItems:'center'}}>Complete request: every field and timeline entry</summary><DataValue value={aiPreview.preview}/></details>{!aiPreview.configured&&<p role="status">AI is not configured. No draft can be generated.</p>}<div className="workbench-actions"><button type="button" style={{minHeight:44}} disabled={busy||!aiPreview.configured} onClick={()=>void generateAI()}>Generate draft</button><button type="button" style={{minHeight:44}} disabled={busy} onClick={()=>setAiPreview(undefined)}>Revise inputs</button></div></section>}
+  <TemplateChoice value={template?.id??''} disabled={busy} onPick={entry=>{setTemplate(entry);setSubject(entry?.subject??'');setBody(entry?.body??'');}}/>
   <DraftContentFields subject={subject} body={body} onSubjectChange={setSubject} onBodyChange={setBody}/>
   <button className="operator-primary-button" disabled={blocked}>Save draft for review</button><p>Save first, then review the exact message, recipient time and opt-out state before approving or scheduling.</p>
  </form>}</section>;
