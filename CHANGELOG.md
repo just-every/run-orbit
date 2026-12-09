@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.25 — 2026-12-10
+
+- **I sent this from my own mailbox** on the draft page: with no mail sender a marketer copies the message and sends it themselves, and Orbit now records who said so and when. The deal and contact show that send ("sent by … from their own mailbox · Orbit did not send it") instead of an unsent draft marked "review needed", and NOW stops listing it as an unsent draft. No message or delivery is recorded, because Orbit sent nothing.
+- The Unconfirmed chip beside a person shows only on a deal with a company or several people; a deal with one person and no company has nothing to confirm.
+- The sign-in page with mail off uses the same styled page as the other sign-in pages.
+- Stay on rer 0.2.191; no migrations.
+
+### Put back to 0.4.24
+
+Redeploy the signed v0.4.24 on the same D1 and deployment identity. Nothing in the database changes; a by-hand mark made on 0.4.25 stays as a timeline entry that 0.4.24 shows as a plain line.
+
 ## 0.4.24 — 2026-12-09
 
 - The owner signs in without mail and without a fleet-minted link: **Settings › Team › Owner key** makes an owner key (shown once; keep it in a password manager) and **Sign in with your owner key** on the sign-in page takes it. A new key ends the old one, and it works only while its holder is the active setup owner. It is Base's owner key (rer 0.2.217, `src/core/features/identity/owner-key.mjs`), completing through the same one-time owner grant `rer signin` writes into `oa_owner_signins`; nothing is stored beyond its digest. With mail off the sign-in page now says the owner signs in with their owner key and links to it.
