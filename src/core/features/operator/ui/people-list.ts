@@ -50,7 +50,9 @@ export function readPeopleList(text:string){
   if(!emailPattern.test(email)){problems.push({line,text:trimmed,reason:'This email address is not valid.'});return;}
   const before=seen.get(email);if(before){problems.push({line,text:trimmed,reason:`Same email as line ${before}.`});return;}
   seen.set(email,line);
-  const given=name.slice(0,200).trim();
+  // "Okafor, Marta" (a contacts export's Last, First) reads "Marta Okafor", so a first-name greeting opens with Marta.
+  const flipped=name.match(/^\s*([^,]+),\s*([^,]+?)\s*$/);
+  const given=(flipped?`${flipped[2]} ${flipped[1]}`:name).slice(0,200).trim();
   people.push({line,email,name:given||nameFromEmail(email),nameFromEmail:!given});
  });
  return {people,problems};

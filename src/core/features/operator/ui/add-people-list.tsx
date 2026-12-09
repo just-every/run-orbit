@@ -3,14 +3,16 @@ import {Link} from '@tanstack/react-router';
 import {OperatorState} from './operator-shell';
 import {workbenchRequest,WorkbenchRequestError} from './workbench-api';
 import {readPeopleList} from './people-list';
+import {recordsRequest} from './records-api';
 
 type Stage={id:string;name:string;pipelineName?:string};
 type Owner={id:string;display_name:string};
-type Outcome={line:number;name:string;email:string;id?:string;existing?:string;error?:string};
+type Outcome={line:number;name:string;email:string;id?:string;stopped?:boolean;existing?:string;error?:string};
 
 /** Add several people at once: paste or upload a plain list (name and email), pick the stage, and each person becomes a
  * contact with their own deal, exactly as the one-person form makes them (no ID column, nobody marked do-not-contact
- * unless they asked to stop before). People already in Orbit are named with a link and left as they are. */
+ * unless they asked to stop before, and then the result names them). People already in Orbit are named with a link and
+ * left as they are. */
 export function AddPeopleList({stages,owners}:{stages:Stage[];owners:Owner[]}){
  const [text,setText]=useState(''),[stageId,setStageId]=useState(''),[ownerId,setOwnerId]=useState('');
  const [busy,setBusy]=useState(false),[done,setDone]=useState<Outcome[]>([]),[fileError,setFileError]=useState('');
@@ -24,14 +26,19 @@ export function AddPeopleList({stages,owners}:{stages:Stage[];owners:Owner[]}){
  async function add(){
   setBusy(true);setDone([]);const outcomes:Outcome[]=[];
   for(const person of list.people){
-   try{const {id}=await workbenchRequest<{id:string}>('/opportunities',{title:person.name,ownerId:ownerId||null,stageId:stage,valueCents:0,contactIds:[],contactName:person.name,email:person.email});outcomes.push({...person,id});}
+   try{
+    const {id}=await workbenchRequest<{id:string}>('/opportunities',{title:person.name,ownerId:ownerId||null,stageId:stage,valueCents:0,contactIds:[],contactName:person.name,email:person.email});
+    // An address that unsubscribed or was erased before stays stopped; read it back so the result says so.
+    const deal=await recordsRequest<{contacts:{contactability?:string}[]}>(`records/opportunity/${id}`).catch(()=>null);
+    outcomes.push({...person,id,stopped:deal?.contacts.some(contact=>contact.contactability==='do_not_contact')??false});
+   }
    catch(reason){const error=reason as WorkbenchRequestError;outcomes.push({...person,...(error.status===409&&error.recordId?{existing:error.recordId}:{error:error.message})});}
    setDone([...outcomes]);
   }
   setBusy(false);
   if(outcomes.every(item=>item.id))setText('');
  }
- const added=done.filter(item=>item.id).length,existing=done.filter(item=>item.existing),failed=done.filter(item=>item.error);
+ const added=done.filter(item=>item.id).length,stopped=done.filter(item=>item.stopped),existing=done.filter(item=>item.existing),failed=done.filter(item=>item.error);
  return <div className="workbench-create workbench-create--entry">
   <div className="workbench-create__fields">
    <section className="operator-surface workbench-form">
@@ -54,6 +61,7 @@ export function AddPeopleList({stages,owners}:{stages:Stage[];owners:Owner[]}){
    </section>:null}
    {done.length?<section className="operator-surface workbench-form" aria-label="Added" role="status">
     <h2>{busy?`Adding ${done.length} of ${list.people.length}…`:`Added ${added} of ${done.length}`}</h2>
+    {stopped.length?<><h3>Added as Do not contact: this address asked to stop or was erased before</h3><ul className="people-list">{stopped.map(item=><li key={item.email}><Link to="/app/opportunities/$id" params={{id:item.id!}}>{item.name}</Link> · {item.email}</li>)}</ul></>:null}
     {existing.length?<><h3>Already in Orbit, left as they are</h3><ul className="people-list">{existing.map(item=><li key={item.email}><Link to="/app/contacts/$id" params={{id:item.existing!}}>{item.name}</Link> · {item.email}</li>)}</ul></>:null}
     {failed.length?<><h3>Not added</h3><ul className="people-list">{failed.map(item=><li key={item.email}>{item.name} · {item.email}: {item.error}</li>)}</ul></>:null}
     {!busy&&added?<p><Link to="/app/opportunities">See them in Records</Link> · <Link to="/app">Open NOW</Link></p>:null}
