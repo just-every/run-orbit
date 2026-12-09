@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "105c1c6f322cb7838e112b8404bfcaacac5fd44f016abe2bdace79d68d4d4649",
+      "sha256": "3d79aa35002d8e995056e7124db3cd9d83b033726b337d8ce011abc6086e4f6f",
       "executable": false
     },
     "CLAUDE.md": {
@@ -2779,7 +2779,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "925905b8948cef24c350deca820d02cb595b048b12cc8bb62d2c5bd3e8b85454",
+      "sha256": "467e909e7c0af977596cbeb6ead0cdad9068e2edb73c5235a2bef8290dd7a910",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -2907,11 +2907,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "050a8a4f6d5981d04cca9f4fe02cc6404bccc661667d1d9b1230a6f99632608d",
+      "sha256": "91adb84bb1898f54a0539ee9ba04cf0e14004f572b1703745d6389f4eeb17b0b",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "94cf43c93b058b659e54ac99757ed48a713a38e2562ed97540c3964306edce12",
+      "sha256": "3f94353bfaa7cd41582d3de9665477993ff2a9a6b3f5e5a84d554628b35a50ce",
       "executable": false
     },
     "rer-project.json": {
@@ -3279,7 +3279,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "070646cb7a86eaeb491ae9f7c9be2ebed9be46597ccdba2ebcff2ca87b9b0692",
+      "sha256": "263ec6ed39ea30c42b27263e16c61d1e15bf2babb3145c85d22b011b7a99e4ea",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
@@ -5631,7 +5631,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/add-people-list.tsx": {
-      "sha256": "9cf15480f1fdc4e5e84627f44b2aecd5076a6013076a7f9efab8059026b10fde",
+      "sha256": "28ecc862123813bbd6dc8bcdd0e0872d94da84e7031f55addfbc4de9f5e2f53f",
       "executable": false
     },
     "src/core/features/operator/ui/ai-setup-help.tsx": {
@@ -6055,7 +6055,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/people-list.ts": {
-      "sha256": "0f510267bf9ceda790a9f923c1e8a5ddd49733682336d4e7d6682e87150e51a6",
+      "sha256": "c842a060e5005614cef8d132ef33454060864f2501c1ed4d7efa5aa0439b8833",
       "executable": false
     },
     "src/core/features/operator/ui/personal-slack-settings.tsx": {
@@ -9815,7 +9815,7 @@
       "executable": false
     },
     "tests/e2e/people-list.mjs": {
-      "sha256": "593168b01777bbe0c496f607c2613358b90fda011b86e003ac67960e8deff2d0",
+      "sha256": "ad3d082e727f28a545c69a0262c8cc4c1c6adf0f7fbe9a4543733d678bd84dc7",
       "executable": false
     },
     "tests/e2e/readable-merge.mjs": {

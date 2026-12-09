@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.23 — 2026-12-09
+
+- Add from a list names anyone it brings in as Do not contact: an address that unsubscribed or was erased before keeps that stop, and the result now lists those people with a link under "Added as Do not contact" instead of counting them silently with the rest.
+- A name written "Okafor, Marta" (a contacts export's Last, First) becomes "Marta Okafor", so the deal title and a `{{contact.first_name}}` greeting read right.
+- Stay on rer 0.2.191.
+
+No database migrations are required when upgrading from 0.4.22.
+
+### Put back to 0.4.22
+
+Redeploy the signed v0.4.22 on the same D1 and deployment identity. Nothing in the database changes.
+
 ## 0.4.22 — 2026-12-09
 
 - Records › Opportunities › **Add from a list** (also "A list of people" on the new-opportunity page): paste or upload a plain list, one person per line (`Name, email`, `Name <email>`, a bare email, or rows copied from a spreadsheet or CSV; a header row is read by its column names). No ID column is needed. Each new person becomes a contact with a deal named after them in the chosen stage, exactly as the one-person form makes them: contactable unless they already asked to stop. People already in Orbit are linked and left unchanged, and unreadable or repeated lines are listed before anything is added.
