@@ -9,11 +9,12 @@ import { privateDirectory } from '@runeditrun/rer/private-files';
 import { commandAdapter as createCommandAdapter } from '@runeditrun/rer/adapter';
 import { localState } from '../local-state.mjs';
 import { orbitPortability } from './portability.mjs';
-import { orbitDeploy } from './deploy.mjs';
+import { ownerDeploy } from './hosted-deploy.mjs';
 import { captureNotices } from './capture-notices.mjs';
 import * as model from './ui/seed.mjs';
 
 export const database = 'orbit-local-db';
+const ownerName = input => input.displayName || 'Owner';
 const migrate = ({ demo }) => ['pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', database, '--local', '--persist-to', demo?.state ?? '.wrangler/state', '--config', 'wrangler.jsonc'], { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', X_LOCAL_EXPLORER: 'false' } }];
 
 // Orbit signs in through Base operator-auth over its own operators and sessions.
@@ -42,7 +43,8 @@ export const lifecycle = captureNotices(localInstaller({
  build: ['pnpm', ['run', 'build:app']],
  migrate,
  start: previewTarget,
- owner: { displayName: input => input.displayName || 'Owner', returnTo: '/setup' },
+ // Named, with literal routes, so rer's isolated deploy reads the owner bootstrap as declarative data.
+ owner: { displayName: ownerName, path: '/auth/bootstrap', returnTo: '/setup' },
  signIn: { emailKey: 'OWNER_EMAIL', returnTo: '/setup' },
 }));
 export const adapter = lifecycle;
@@ -51,7 +53,7 @@ export const commandAdapter = createCommandAdapter(lifecycle, {
  site: { entry: 'src/site/pages.tsx', output: 'dist/site', declaration: 'deploy-site.json', config: 'vite.site.config.ts' },
  publicPages: ['/', '/signin', '/docs', '/docs/run-locally', '/docs/operations', '/docs/moving-in', '/docs/signals-and-mail', '/docs/owner-steps', '/docs/connect-gmail', '/docs/connect-outlook', '/docs/updating', '/docs/record-policies'],
  dev: developmentTarget, preview: previewTarget, verify: ['pnpm', ['run', 'verify:app']],
- deploy: orbitDeploy(lifecycle), portability: orbitPortability(database),
+ deploy: ownerDeploy('deploy.json', lifecycle), portability: orbitPortability(database),
  // A deploy with MAIL_PROVIDER=none runs with mail off: the owner signs in with this command instead of an emailed link.
  mailOffSignIn: 'rer signin',
  setup: { manifestFile: 'rer-setup.json' }, browserModule: 'scripts/installer/ui/seed.mjs',

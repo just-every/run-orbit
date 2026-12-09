@@ -4,7 +4,7 @@ dist/
 .wrangler/
 test-results/
 playwright-report/
-# Current execution artifacts; committed historical evidence lives in docs/retained-verification/.
+# Current execution artifacts; historical evidence is in Git history.
 /verification/
 *.log
 /.orbit-viewport-evidence/

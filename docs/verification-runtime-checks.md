@@ -107,7 +107,7 @@ Save this output separately. Require every routine gate plus the unchanged full
 capacity workload, fresh `capacity-run.json`, `records-capacity.json`,
 `records-capacity-d1.json` and `records-capacity-d1.jsonl`, and a release summary
 with capacity passed. The original scale, lineages, assertions and thresholds
-remain in force. No file from `docs/retained-verification/` may be copied into
+remain in force. No retained historical report may be copied into
 `verification/` at any point. The clean Git guards inspect **all** tracked source,
 including original visual review images and retained receipts.
 

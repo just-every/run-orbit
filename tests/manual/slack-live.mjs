@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createServer} from 'node:net';
-import {readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import {chromium} from '@playwright/test';
-const evidence='docs/retained-verification/INTEGRATE-005',report={provider:'Slack',live:true,status:[],messages:[],cleanup:[]};
+const evidence='verification/INTEGRATE-005',report={provider:'Slack',live:true,status:[],messages:[],cleanup:[]};
 let browser,server,lastPage,buffer='',messages=[],origin,api,posted=0;
 const token=process.env.SLACK_BOT_TOKEN,channelId=process.env.SLACK_CHANNEL_ID,runTag='[orbit-c6 test] '+Date.now();
 assert.ok(token&&channelId,'Held Slack bot and channel must be injected by the named key wrapper.');
@@ -65,5 +65,5 @@ finally{
  for(const message of messages){try{try{await slack('chat.delete',{channel:channelId,ts:message.ts});report.cleanup.push({timestamp:message.ts,status:'deleted'});}catch(error){if(error.code!=='message_not_found')throw error;report.cleanup.push({timestamp:message.ts,status:'message_not_found; already deleted by Orbit'});}try{await slack('chat.delete',{channel:channelId,ts:message.ts});throw new Error('Second delete unexpectedly succeeded');}catch(error){assert.equal(error.code,'message_not_found');report.cleanup.push({timestamp:message.ts,status:'second delete: message_not_found'});}}catch(error){report.cleanup.push({timestamp:message.ts,status:'CLEANUP FAILED: '+(error.code??error.message)});process.exitCode=1;}}
  if(messages.length)try{const history=await slack('conversations.history',{channel:channelId,limit:100});assert.ok(history.messages.every(m=>!messages.some(post=>post.ts===m.ts)));report.status.push('Final channel readback: no messages from this run');}catch(error){if(error.code==='missing_scope')report.status.push('Final history unavailable: missing_scope; every posted timestamp independently confirmed message_not_found');else{report.status.push('Final history failed: '+error.message);process.exitCode=1;}}
  await browser?.close();if(server&&server.exitCode===null){server.kill('SIGTERM');await Promise.race([once(server,'exit'),new Promise(resolve=>setTimeout(resolve,10000))]);if(server.exitCode===null)server.kill('SIGKILL');}
- buffer='';await writeFile(`${evidence}/live.json`,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({status:process.exitCode?'blocked':'passed',messages:report.messages.length,cleanup:report.cleanup,details:report.status}));
+ buffer='';await mkdir(evidence,{recursive:true});await writeFile(`${evidence}/live.json`,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({status:process.exitCode?'blocked':'passed',messages:report.messages.length,cleanup:report.cleanup,details:report.status}));
 }

@@ -61,8 +61,7 @@ claim exhaustive coverage of every contract sentence.
 
 `verification/` contains ignored execution output. A full invocation or standalone
 shard starts with an empty output directory, refusing to delete any tracked file.
-Save receipts before another invocation. Historical reports and screenshots remain
-under [`docs/retained-verification/`](docs/retained-verification/README.md); they are
+Save receipts before another invocation. Historical reports and screenshots live only in Git history; they are
 never current evidence. Actual completion events are written to
 `verification/core-results.jsonl`, with the run summary in
 `verification/ci-summary.json`.
