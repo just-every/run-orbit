@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.20 — 2026-12-09
+
+- Remove `docs/retained-verification/` (57 MiB of historical verification reports and screenshots) from the release tree. The committed source falls from 105 MiB to 48 MiB, under rer's 96 MiB limit for a company's isolated deploy. The files stay in Git history; no product behaviour changes. Pointers to them in the README, TESTING, the contract tables and the docs site list were removed.
+- Isolated deploy: `scripts/installer/hosted-deploy.mjs` makes the deploy hook rer's public `ownerDeploy` while rer builds the product in its networkless isolated container (it sets `RER_BUILD_SOURCE_SHA`), and the owner bootstrap route is declared as data (`path: '/auth/bootstrap'`, `returnTo: '/setup'`) in `scripts/installer/local.mjs`. Every other run keeps Orbit's own deploy step unchanged: your own Cloudflare account, operator-trusted, dry runs.
+- Stay on rer 0.2.191.
+
+No database migrations are required when upgrading from 0.4.19.
+
+### Put back to 0.4.19
+
+Redeploy the signed v0.4.19 on the same D1 and deployment identity. Nothing in the database changes.
+
 ## 0.4.19 — 2026-12-08
 
 - Write follow-up, on an opportunity and in a contact's or company's email composer, offers the saved message templates. Choosing one fills the subject and body; saving the draft with that text links it to the template revision, so its merge values are reviewed and a later template change is caught.
@@ -1020,7 +1032,7 @@ Current signed booking intake, manual call logging, exact-message review and sen
 
 ### RECORD-016 — prior evidence
 
-`src/core/features/ownership/`; `migrations/core/0054_record_ownership.sql`; `tests/core/records-search.test.ts` — “RECORD-016 reviewed owners and guarded bulk undo”; `tests/support/record-ownership.ts`; `newtests/t096/forward-upgrade.test.ts`; `newtests/t096/ownership-upgrade.ts`; `newtests/t096/browser-ownership.ts`; `docs/retained-verification/RECORD-016/`
+`src/core/features/ownership/`; `migrations/core/0054_record_ownership.sql`; `tests/core/records-search.test.ts` — “RECORD-016 reviewed owners and guarded bulk undo”; `tests/support/record-ownership.ts`; `newtests/t096/forward-upgrade.test.ts`; `newtests/t096/ownership-upgrade.ts`; `newtests/t096/browser-ownership.ts`
 
 ### RECORD-017 — prior evidence
 
@@ -1044,7 +1056,7 @@ Current signed booking intake, manual call logging, exact-message review and sen
 
 ### CAPTURE-010 — prior evidence
 
-`src/core/features/capture/providers/`; `src/core/features/capture/mail-association.ts`; `src/core/features/capture/mail-rule.ts`; `src/core/features/capture/deal-links.ts`; `migrations/core/0057_capture_mail_rule.sql`; `tests/core/capture-mail-rules.test.ts`; `tests/core/capture-providers.test.ts`; `tests/support/capture-rule-custody.ts`; `newtests/t096/forward-upgrade.test.ts`; `newtests/t096/browser-capture-rule.ts`; `docs/retained-verification/CAPTURE-010/`; `tests/core/capture-mail-rules.test.ts` — “CAPTURE-010 workspace mail rules and one-action corrections preserve CAPTURE-006 selected scope, crash replay, incremental reads and unknown-mail exclusion” (Verify core-0); `newtests/t096/browser-capture-rule.ts` via `newtests/t096/browser-journeys.test.ts` (Verify fold-domain-0), 1440/390 closed unrelated deal moves
+`src/core/features/capture/providers/`; `src/core/features/capture/mail-association.ts`; `src/core/features/capture/mail-rule.ts`; `src/core/features/capture/deal-links.ts`; `migrations/core/0057_capture_mail_rule.sql`; `tests/core/capture-mail-rules.test.ts`; `tests/core/capture-providers.test.ts`; `tests/support/capture-rule-custody.ts`; `newtests/t096/forward-upgrade.test.ts`; `newtests/t096/browser-capture-rule.ts`; `tests/core/capture-mail-rules.test.ts` — “CAPTURE-010 workspace mail rules and one-action corrections preserve CAPTURE-006 selected scope, crash replay, incremental reads and unknown-mail exclusion” (Verify core-0); `newtests/t096/browser-capture-rule.ts` via `newtests/t096/browser-journeys.test.ts` (Verify fold-domain-0), 1440/390 closed unrelated deal moves
 
 ### CAPTURE-011 — prior evidence
 
@@ -1056,7 +1068,7 @@ Current signed booking intake, manual call logging, exact-message review and sen
 
 ### FORM-001 — prior evidence
 
-`src/core/features/forms/`; `src/core/features/forms/field-values.ts`; `src/core/features/forms/embed-code.ts`; `migrations/core/0055_form_assignment.sql`; `src/core/features/capture/proposals.ts`; `newtests/t096/forms-native.test.ts`; `newtests/t096/forms-mapped-journey.ts`; `newtests/t096/forms-mapped-custody.ts`; `newtests/t096/browser-form-mapping.ts`; `docs/retained-verification/FORM-001/`
+`src/core/features/forms/`; `src/core/features/forms/field-values.ts`; `src/core/features/forms/embed-code.ts`; `migrations/core/0055_form_assignment.sql`; `src/core/features/capture/proposals.ts`; `newtests/t096/forms-native.test.ts`; `newtests/t096/forms-mapped-journey.ts`; `newtests/t096/forms-mapped-custody.ts`; `newtests/t096/browser-form-mapping.ts`
 
 ### OUT-013 — prior evidence
 
@@ -1064,7 +1076,7 @@ Current signed booking intake, manual call logging, exact-message review and sen
 
 ### OUT-014 — prior evidence
 
-`src/core/features/drafts/`; `src/core/features/outreach/approval-repository.ts`; `src/core/features/outreach/service.ts`; `migrations/core/0050_message_library.sql`; `tests/core/signals-outreach.test.ts` — “OUT-014 missing merge fields block; template revisions never rewrite approved content”; `tests/core/onboarding-archive.test.ts`; `newtests/t096/forward-upgrade.test.ts`; `docs/retained-verification/OUT-014/`
+`src/core/features/drafts/`; `src/core/features/outreach/approval-repository.ts`; `src/core/features/outreach/service.ts`; `migrations/core/0050_message_library.sql`; `tests/core/signals-outreach.test.ts` — “OUT-014 missing merge fields block; template revisions never rewrite approved content”; `tests/core/onboarding-archive.test.ts`; `newtests/t096/forward-upgrade.test.ts`
 
 ### OUT-015 — prior evidence
 
@@ -1076,7 +1088,7 @@ Current signed booking intake, manual call logging, exact-message review and sen
 
 ### OUT-017 — prior evidence
 
-`src/core/features/outreach/`; `src/core/features/assistance/record-routes.ts`; `src/core/features/assistance/record-preview.ts`; `migrations/core/0056_record_mail.sql`; `migrations/core/0066_record_mail_completion.sql`; `src/core/features/operator/ui/record-mail.tsx`; `src/core/features/operator/ui/unlinked-replies.tsx`; `src/core/features/settings/removal-handover.ts`; `src/core/features/operator/ui/operator-removal-review.tsx`; `tests/core/signals-outreach.test.ts` — “OUT-017 record mail preserves exact approval”; `tests/support/record-mail.ts`; `tests/support/record-mail-ai.ts`; `tests/support/record-mail-held-replies.ts`; `tests/support/record-mail-handover.ts`; `tests/support/record-mail-custody.ts`; `tests/core/operator-erasure.test.ts`; `newtests/t096/forward-upgrade.test.ts`; `tests/support/record-mail-upgrade.ts`; `newtests/t096/browser-record-mail.ts`; `docs/retained-verification/OUT-017/`
+`src/core/features/outreach/`; `src/core/features/assistance/record-routes.ts`; `src/core/features/assistance/record-preview.ts`; `migrations/core/0056_record_mail.sql`; `migrations/core/0066_record_mail_completion.sql`; `src/core/features/operator/ui/record-mail.tsx`; `src/core/features/operator/ui/unlinked-replies.tsx`; `src/core/features/settings/removal-handover.ts`; `src/core/features/operator/ui/operator-removal-review.tsx`; `tests/core/signals-outreach.test.ts` — “OUT-017 record mail preserves exact approval”; `tests/support/record-mail.ts`; `tests/support/record-mail-ai.ts`; `tests/support/record-mail-held-replies.ts`; `tests/support/record-mail-handover.ts`; `tests/support/record-mail-custody.ts`; `tests/core/operator-erasure.test.ts`; `newtests/t096/forward-upgrade.test.ts`; `tests/support/record-mail-upgrade.ts`; `newtests/t096/browser-record-mail.ts`
 
 ### OUT-018 — prior evidence
 
@@ -1128,15 +1140,15 @@ Current signed booking intake, manual call logging, exact-message review and sen
 
 ### REPORT-001 — prior evidence
 
-`src/core/features/analytics/sales-report.ts`; `src/core/features/analytics/sales-population.ts`; `src/core/features/analytics/sales-measures.ts`; `src/core/features/analytics/sales-access.ts`; `src/core/features/analytics/report-shares.ts`; `src/core/features/analytics/native-sources.ts`; `migrations/core/0052_report_shares.sql`; `newtests/t096/report-disclosure.test.ts` — “REPORT-002 a manager’s Tile board composes viewer-fenced reports and exports; REPORT-001 a US monthly two-pipeline report reconciles won/lost/open deals, reasons and rep activities by drill-through, discloses its basis, and leaks nothing after revocation or late evidence”; `newtests/t096/browser-sales-report.ts`; `newtests/t096/sales-report-archive.ts`; `docs/retained-verification/REPORT-001/`
+`src/core/features/analytics/sales-report.ts`; `src/core/features/analytics/sales-population.ts`; `src/core/features/analytics/sales-measures.ts`; `src/core/features/analytics/sales-access.ts`; `src/core/features/analytics/report-shares.ts`; `src/core/features/analytics/native-sources.ts`; `migrations/core/0052_report_shares.sql`; `newtests/t096/report-disclosure.test.ts` — “REPORT-002 a manager’s Tile board composes viewer-fenced reports and exports; REPORT-001 a US monthly two-pipeline report reconciles won/lost/open deals, reasons and rep activities by drill-through, discloses its basis, and leaks nothing after revocation or late evidence”; `newtests/t096/browser-sales-report.ts`; `newtests/t096/sales-report-archive.ts`
 
 ### REPORT-002 — prior evidence
 
-`src/core/features/dashboards/`; `migrations/core/0053_dashboards.sql`; `newtests/t096/report-disclosure.test.ts`; `newtests/t096/dashboard-access-proof.ts`; `newtests/t096/dashboard-archive.ts`; `newtests/t096/forward-upgrade.test.ts`; `tests/core/source-onboarding.test.ts`; `docs/retained-verification/REPORT-002/`; `src/core/features/dashboards/read-fences.ts`; `newtests/t096/dashboard-backend-proof.ts` through the existing period-boundary registration — workspace-day forecast filters, missing-field disclosures, named edits without amount authority, cadence/DST/restart definitions and mid-export data/access/source changes. Backend proof does not accept the UI or discharge the team-role, email/export or provider gaps.
+`src/core/features/dashboards/`; `migrations/core/0053_dashboards.sql`; `newtests/t096/report-disclosure.test.ts`; `newtests/t096/dashboard-access-proof.ts`; `newtests/t096/dashboard-archive.ts`; `newtests/t096/forward-upgrade.test.ts`; `tests/core/source-onboarding.test.ts`; `src/core/features/dashboards/read-fences.ts`; `newtests/t096/dashboard-backend-proof.ts` through the existing period-boundary registration — workspace-day forecast filters, missing-field disclosures, named edits without amount authority, cadence/DST/restart definitions and mid-export data/access/source changes. Backend proof does not accept the UI or discharge the team-role, email/export or provider gaps.
 
 ### FORECAST-001 — prior evidence
 
-`src/core/features/forecast/`; `migrations/core/0048_forecasts.sql`; `newtests/t096/browser-journeys.test.ts` — “FORECAST-001 USD weighted value, override, quotas and recurring schedules preserve prior snapshots”; `newtests/t096/forward-upgrade.test.ts`; `docs/retained-verification/FORECAST-001/`
+`src/core/features/forecast/`; `migrations/core/0048_forecasts.sql`; `newtests/t096/browser-journeys.test.ts` — “FORECAST-001 USD weighted value, override, quotas and recurring schedules preserve prior snapshots”; `newtests/t096/forward-upgrade.test.ts`
 
 ### QUOTE-001 — prior evidence
 
@@ -1160,7 +1172,7 @@ Current signed booking intake, manual call logging, exact-message review and sen
 
 ### INTEGRATE-005 — prior evidence
 
-`src/core/features/slack/`; `migrations/core/0051_slack_notices.sql`; extended INTEGRATE-005 / BOUNDARY-001 public HTTP case in `tests/core/source-onboarding.test.ts`; `tests/support/slack-notices-proof.ts`; `tests/support/slack-actions-proof.ts`; `tests/support/slack-archive-proof.ts`; `docs/retained-verification/INTEGRATE-005/`
+`src/core/features/slack/`; `migrations/core/0051_slack_notices.sql`; extended INTEGRATE-005 / BOUNDARY-001 public HTTP case in `tests/core/source-onboarding.test.ts`; `tests/support/slack-notices-proof.ts`; `tests/support/slack-actions-proof.ts`; `tests/support/slack-archive-proof.ts`
 
 ### INTEGRATE-006 — prior evidence
 
@@ -1226,7 +1238,7 @@ Reports separates open unweighted value, amount × reviewed probability, forecas
 
 Reviews retain actor, reason, time and every prior revision. Saved as-of snapshots retain their original inputs and results after later overrides and wins. Current access is checked on every read; erasure withdraws affected snapshots and review streams in full, preserving unrelated snapshots. Records and local archives carry the forecast data without sign-in authority.
 
-The existing browser journey “FORECAST-001 USD weighted value, override, quotas and recurring schedules preserve prior snapshots” exercises the USD 15,000 example, an override, quotas, schedules, a win, missing/stale inputs, refused access, archive round trips and erasure. Its forecast, override and history screenshots are retained at [FORECAST-001](retained-verification/FORECAST-001/). Released v0.3.0 row preservation is exercised in the existing forward-upgrade case. No tests were added to the 200-flow budget, and these claims do not establish completion of the remaining CRM target clauses.
+The existing browser journey “FORECAST-001 USD weighted value, override, quotas and recurring schedules preserve prior snapshots” exercises the USD 15,000 example, an override, quotas, schedules, a win, missing/stale inputs, refused access, archive round trips and erasure. Its forecast, override and history screenshots (FORECAST-001) are kept in Git history Released v0.3.0 row preservation is exercised in the existing forward-upgrade case. No tests were added to the 200-flow budget, and these claims do not establish completion of the remaining CRM target clauses.
 
 ## Opt-out claims
 
@@ -1251,7 +1263,7 @@ Missing or stale merge values block approval and sending until a fresh render is
 
 RECORD-018 inherits authorized/versioned attachment selection, size/type limits, explicit access/size failures, exact preview before approval and before files ship, the sent-version record on recipients' records, and acceptance sending an authorized attachment and refusing a forbidden one. TEAM-005 inherits real team membership, restricted sharing and role/record/field checks. SEQUENCE-001 and SEQUENCE-003 each inherit template expansion, per-recipient/per-step rendered review, immutable approved snapshots and approval hashing with missing/stale merge-field blocks.
 
-Implementation source `94f7f436624918937fa5a422d379ababf9349e88` (20 October 2026) classifies OUT-014 as DONE. The existing `tests/core/signals-outreach.test.ts` journey “OUT-014 missing merge fields block; template revisions never rewrite approved content” covers the public HTTP path and exact dispatch bytes; the extended file passed 16/16. Migration `migrations/core/0050_message_library.sql`, Records/CLI archive round trips, released v0.3.0 and previous-main row preservation, erasure tests and typecheck passed. Library, rendered review, missing/stale values and the approved snapshot after a library revision were exercised and inspected at 1440/390; screenshots are retained at [OUT-014](retained-verification/OUT-014/). Counts move from 90 done / 22 partial / 19 missing to 91 / 22 / 18, with the 200-flow test inventory unchanged. This adds no homepage claim and establishes no live mailbox delivery.
+Implementation source `94f7f436624918937fa5a422d379ababf9349e88` (20 October 2026) classifies OUT-014 as DONE. The existing `tests/core/signals-outreach.test.ts` journey “OUT-014 missing merge fields block; template revisions never rewrite approved content” covers the public HTTP path and exact dispatch bytes; the extended file passed 16/16. Migration `migrations/core/0050_message_library.sql`, Records/CLI archive round trips, released v0.3.0 and previous-main row preservation, erasure tests and typecheck passed. Library, rendered review, missing/stale values and the approved snapshot after a library revision were exercised and inspected at 1440/390; screenshots (OUT-014) are kept in Git history Counts move from 90 done / 22 partial / 19 missing to 91 / 22 / 18, with the 200-flow test inventory unchanged. This adds no homepage claim and establishes no live mailbox delivery.
 
 CI follow-up: the prior-capture upgrade retains every original column/value and checks the new defaults. Both existing native onboarding journeys passed at 1440/390, asserting accepted approval responses and exact saved recipient/subject/body before and after reload for direct and managed mail. The former transient-status checks were replaced; no case was added, deleted or weakened.
 
@@ -1264,7 +1276,7 @@ Signed inbound actions acknowledge or create an internal task under the mapped a
 
 Existing BOUNDARY-001 steps carry internal booking, call/meeting, accepted handoff and won-deal notices. QUOTE-001 inherits the signed-quote notice, INTEGRATE-003 the billing notice and INTEGRATE-008 the Buoy-handoff notice. The clause shipping last retains the full BOUNDARY-001 buyer journey; this change adds no homepage claim.
 
-The one existing BOUNDARY/source-onboarding case is extended and retitled “INTEGRATE-005 Slack notices carry only allowed fields, replay once, withhold private data and refuse unmapped, foreign and replayed actions”. No case was added or deleted; the budget remains 198 cases plus two qualification flows, total 200. The final [recorded live run](retained-verification/INTEGRATE-005/live.json) covers two real bot messages, authenticated links, replay, public erasure with two tracked chat.delete successes, empty channel readback and independent repeat deletes returning message_not_found. The earlier two posts were also deleted; four were posted in total. Ct’s 19:12Z ruling permits an omitted is_frozen flag alone to mean false; the observed shape is retained as a recorded run. Every other missing safety flag and malformed/frozen/shared/archived metadata remains refused. Signature/identity/refusal, rate/failure/timeout, private data, archive and erasure proof uses the fake Slack network edge. Additional rendered error-state screenshots use test-only data in the real emitted Worker. No live Slack-originated click is claimed; the app-console step remains in OWNER-STEPS.md.
+The one existing BOUNDARY/source-onboarding case is extended and retitled “INTEGRATE-005 Slack notices carry only allowed fields, replay once, withhold private data and refuse unmapped, foreign and replayed actions”. No case was added or deleted; the budget remains 198 cases plus two qualification flows, total 200. The final recorded live run covers two real bot messages, authenticated links, replay, public erasure with two tracked chat.delete successes, empty channel readback and independent repeat deletes returning message_not_found. The earlier two posts were also deleted; four were posted in total. Ct’s 19:12Z ruling permits an omitted is_frozen flag alone to mean false; the observed shape is retained as a recorded run. Every other missing safety flag and malformed/frozen/shared/archived metadata remains refused. Signature/identity/refusal, rate/failure/timeout, private data, archive and erasure proof uses the fake Slack network edge. Additional rendered error-state screenshots use test-only data in the real emitted Worker. No live Slack-originated click is claimed; the app-console step remains in OWNER-STEPS.md.
 
 Ct answered at 18:20Z on 20 October 2026, approving all three questions with conditions: complete tenant/app/user identity binding, audited definition-only mappings, generic private notices, single-use actions, channel safety-event suspension, tracked chat.delete and named inheritance. Native fixture and real adapter acceptance determine implementation status; live-provider and hosted tiers remain separately reported.
 
@@ -1282,13 +1294,13 @@ A report is private, shared with named operators or shared with the workspace. S
 
 SEQUENCE-001 inherits enrollment-level sequence reply reports, TEAM-005 manager team scope, team sharing and restricted-seller totals, RECORD-016 owner grouping with "Unassigned", CALL-001 provider call activity, and REPORT-002 dashboard composition. None of them is claimed complete here.
 
-The existing report-disclosure case is extended and retitled “REPORT-001 a US monthly two-pipeline report reconciles won/lost/open deals, reasons and rep activities by drill-through, discloses its basis, and leaks nothing after revocation or late evidence”; all of its earlier custom-report assertions are kept. Its screens are retained at [REPORT-001](retained-verification/REPORT-001/). Implementation source `6e9a079a814e5312458f9a1834a61df4d6be6568` (21 October 2026) moves REPORT-001 from partial to done: 92 done / 22 partial / 17 missing becomes 93 / 21 / 17. Migration 0052 adds only the report-sharing table and keeps every released v0.3.0 row. The 200-flow test inventory is unchanged, and no homepage surface or claim changed.
+The existing report-disclosure case is extended and retitled “REPORT-001 a US monthly two-pipeline report reconciles won/lost/open deals, reasons and rep activities by drill-through, discloses its basis, and leaks nothing after revocation or late evidence”; all of its earlier custom-report assertions are kept. Its screens (REPORT-001) are kept in Git history Implementation source `6e9a079a814e5312458f9a1834a61df4d6be6568` (21 October 2026) moves REPORT-001 from partial to done: 92 done / 22 partial / 17 missing becomes 93 / 21 / 17. Migration 0052 adds only the report-sharing table and keeps every released v0.3.0 row. The 200-flow test inventory is unchanged, and no homepage surface or claim changed.
 
 CI follow-up: the first branch Verify (39569731861) found the deployment spec without migration 0052, now republished from the build, and an axe contrast finding sampled while an opened drill figure was mid-way through the shared button colour transition. Drill figures now change state at once; every assertion is kept and no case was added or removed.
 
 ## Shared dashboard claim boundary
 
-REPORT-002 is partial. Dashboards compose saved REPORT-001 definitions and FORECAST-001 views in a phone-reflowing grid. Every current viewer calculation, drill, CSV and PDF uses the source engines and current access. Definition sharing gives no record access, and inaccessible sources disclose no name, version, period or figure. Definitions, filters, shares, defaults and schedules are portable without authority; schedules restore paused and erasure withdraws affected saved-result pointers. The built public journey and screenshots are at [REPORT-002](retained-verification/REPORT-002/).
+REPORT-002 is partial. Dashboards compose saved REPORT-001 definitions and FORECAST-001 views in a phone-reflowing grid. Every current viewer calculation, drill, CSV and PDF uses the source engines and current access. Definition sharing gives no record access, and inaccessible sources disclose no name, version, period or figure. Definitions, filters, shares, defaults and schedules are portable without authority; schedules restore paused and erasure withdraws affected saved-result pointers. The built public journey and screenshots are at REPORT-002.
 
 Every saved schedule version starts paused. The installation owner can separately enable its Slack destination for an eligible channel that explicitly chose Dashboard ready. Slack receives only fixed event kind and a token-free authenticated link: no dashboard name, figure, count, PDF, CSV or image. Durable occurrences deduplicate; Retry-After, failed-only retry, uncertainty holds and pre-post safety checks apply. Restore, reconnect and safety suspension require an explicit enable again and replay no old notice. Email stays paused: the managed relay cannot carry attachments and Orbit has no system notification sender. Weekly recipient-rendered email, next-send email revocation and email attempts/retry/uncertainty remain gaps. PDF export supports WinAnsi and refuses unsupported characters. No real provider call or consent was used.
 
@@ -1298,15 +1310,15 @@ TEAM-005 retains the team filter, team sharing, administrator team default with 
 
 RECORD-016 is partial at implementation source `3e97dfcc5d71e74da5e5f81f65fbcd6b130db574` (23 October 2026). Migration 0054 uses separate ownership and history tables, preserving populated released v0.3.0, accepted-main and historical native-0042 installations without removing native columns. The public record route assigns, reassigns and unassigns; one reviewed batch lists individual refusals and supports revision-fenced undo. A 20-contact review with one contact erased before application changes 19 records and records 19 entries; undo restores those 19 prior owners. Grouped in-app notices exclude self-assignment, unchanged owners, replay and undo. Record and retired-owner erasure remove attributed copies; Records and local archives restore history without live review authority.
 
-The existing records/search, forward-upgrade and browser cases are extended and retitled with RECORD-016; none is added or deleted. The inventory stays 198 cases plus two qualification flows, total 200. Typecheck, populated upgrades, authenticated archive/restore and erasure pass; [1440/390 screens](retained-verification/RECORD-016/) cover contact/company assignment, timeline, bulk review/undo and the notification inbox. Counts become 93 done / 23 partial / 15 missing. Import mapping, default views, report grouping/filtering, rules and removal handover remain gaps, with RECORD-014, TEAM-005, NOTIFY-003 and the connected-mailbox/workflow/API clauses carrying their existing named duties. No homepage claim changed and no real provider call or consent was used.
+The existing records/search, forward-upgrade and browser cases are extended and retitled with RECORD-016; none is added or deleted. The inventory stays 198 cases plus two qualification flows, total 200. Typecheck, populated upgrades, authenticated archive/restore and erasure pass; 1440/390 screens cover contact/company assignment, timeline, bulk review/undo and the notification inbox. Counts become 93 done / 23 partial / 15 missing. Import mapping, default views, report grouping/filtering, rules and removal handover remain gaps, with RECORD-014, TEAM-005, NOTIFY-003 and the connected-mailbox/workflow/API clauses carrying their existing named duties. No homepage claim changed and no real provider call or consent was used.
 
 ## Mapped form enquiries
 
 FORM-001 remains partial at implementation source `8a91ec3e4730c9957e32276dd3b5debc625c390c`. Reviewed forms admit exact allowlisted HTTPS direct posts with the existing abuse checks and no cookie or tracking script. Contact, company and new-deal native/custom properties map explicitly; populated contact/company differences wait as reviewed proposals. Existing owners stay, and fixed, durable active-user rotation and unassigned rules record their choice. One in-app notice reaches the selected full operator per accepted submission.
 
-Real D1 HTTP journeys cover mapping, review, rotation across restart, inactive members, origin revocation during external verification, consent, replay, Records/local CLI transfer and erasure of quoted mailbox copies in mapped fields. [Inspected 1440/390 screens](retained-verification/FORM-001/) show the builder, hosted form, receipt and owner inbox. The existing four form cases and shared browser registration are extended; the suite remains 200. TEAM-005 teams and queues, RECORD-014 lead/custom-object kinds and NOTIFY-003 email/push remain gaps. No real provider call or consent was used.
+Real D1 HTTP journeys cover mapping, review, rotation across restart, inactive members, origin revocation during external verification, consent, replay, Records/local CLI transfer and erasure of quoted mailbox copies in mapped fields. Inspected 1440/390 screens show the builder, hosted form, receipt and owner inbox. The existing four form cases and shared browser registration are extended; the suite remains 200. TEAM-005 teams and queues, RECORD-014 lead/custom-object kinds and NOTIFY-003 email/push remain gaps. No real provider call or consent was used.
 
-Picklist and hidden fields follow the same reviewed revision. A picklist accepts only its published choices; a hidden field carries a fixed value kept in the reviewed definition or one declared query parameter of the hosted page, the embedding page (copied by the generated framed embed) or a direct post. Forged choices, undeclared names and fixed-value overrides are refused without a customer or proposal write, and a changed definition takes effect only after its new revision is reviewed and published. [Inspected 1440/390 screens](retained-verification/FORM-001/) show the builder, hidden-value review, hosted picklist, a hosted receipt and the framed embed; no migration was needed and the suite remains 200.
+Picklist and hidden fields follow the same reviewed revision. A picklist accepts only its published choices; a hidden field carries a fixed value kept in the reviewed definition or one declared query parameter of the hosted page, the embedding page (copied by the generated framed embed) or a direct post. Forged choices, undeclared names and fixed-value overrides are refused without a customer or proposal write, and a changed definition takes effect only after its new revision is reviewed and published. Inspected 1440/390 screens show the builder, hidden-value review, hosted picklist, a hosted receipt and the framed embed; no migration was needed and the suite remains 200.
 
 ## Mail from contacts and companies
 
@@ -1314,7 +1326,7 @@ OUT-017 remains partial. Contacts, explicitly selected company contacts and clos
 
 The existing held-reply review now attaches to a contact and their primary company or dismisses once with attribution. Automatic mail never becomes a genuine response. Removal review includes open contact promises beside opportunities, tasks and handoffs, requires a receiving full operator or explicit unassignment, and refuses changed work. Revocation, cancellation and handover commit together; historical senders remain attributed, transferred overdue promises appear in the receiver’s Today, and unassigned promises remain visible on their contacts. Migration 0066 adds current ownership while preserving prior columns and values.
 
-The extended existing outreach, operator-erasure, populated-upgrade and built-Worker cases cover these flows with model and mail fakes only at network edges. [Inspected 1440/390 screens](retained-verification/OUT-017/) show the AI preview, contact held review and promise removal review. Registrations remain 198 plus two qualification flows (200/200); statuses remain 93/24/14 of 131 with OUT-017 partial. Remaining gaps are OUT-019 recipients/reply-all, OUT-013 mailbox sends/live replies, RECORD-014 leads, CAPTURE-010 provider threading, SEQUENCE-001/003 and OUT-016 tracking. No real provider acceptance or complete OUT-017 Acceptance is claimed.
+The extended existing outreach, operator-erasure, populated-upgrade and built-Worker cases cover these flows with model and mail fakes only at network edges. Inspected 1440/390 screens show the AI preview, contact held review and promise removal review. Registrations remain 198 plus two qualification flows (200/200); statuses remain 93/24/14 of 131 with OUT-017 partial. Remaining gaps are OUT-019 recipients/reply-all, OUT-013 mailbox sends/live replies, RECORD-014 leads, CAPTURE-010 provider threading, SEQUENCE-001/003 and OUT-016 tracking. No real provider acceptance or complete OUT-017 Acceptance is claimed.
 
 ## Connected-mail association rules
 

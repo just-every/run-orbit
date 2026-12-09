@@ -647,7 +647,7 @@
       "executable": false
     },
     ".gitignore": {
-      "sha256": "79bd7fd498f97fc4f0ada27f10e1d73ae2c6ca91b0ecb16d5a49afebe030d042",
+      "sha256": "e59879da9311adf2df3c8cd5d317550c6df1e97f481b15e8fdd58620c36dddb8",
       "executable": false
     },
     ".node-version": {
@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "950e3101b057b019b9e91ea17e13ede30366bfd0f6063624e8c3171fd9ace978",
+      "sha256": "9176a7cd76f75e77692947a770f8623813c2bf21f4179dbe92b9f47872e5c163",
       "executable": false
     },
     "agent-surface.json": {
@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7d9a7fa502f927254882a0d1c57f22c6e455cfe5b8823a1297d480eb06a6dea1",
+      "sha256": "ef33906514edb381dbd95d7ce7eed5640ab63dd5bf3c2700b1929040c103e6da",
       "executable": false
     },
     "CLAUDE.md": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88106d7cb0cc3d962635d080392207896e00bc9f43ea7a974576f0d8e1f91632",
+      "sha256": "fdae0d03a08c8d3d9eabba11f209f1dd852557131f2151e86a9d6a9f89162603",
       "executable": false
     },
     "DEMO.md": {
@@ -822,1064 +822,8 @@
       "sha256": "5870f79d19f9a0dba21526778c0c122a3e32125b6be95a58c5386924c0e82332",
       "executable": false
     },
-    "docs/retained-verification/browser-results.jsonl": {
-      "sha256": "9bd45ef79313e55ac860c62c1d97740a20bd4700f637a87998b8bdc2ab0ede16",
-      "executable": false
-    },
-    "docs/retained-verification/CAPTURE-010/capture-mail-association-1440.png": {
-      "sha256": "849120e4c9cad87d10b705842366f39286827a28d7e76743dc445859d6cfaa5b",
-      "executable": false
-    },
-    "docs/retained-verification/CAPTURE-010/capture-mail-association-390.png": {
-      "sha256": "97356f8d42a9a712ce55bcaa4dce225edfbe4b126c2fe67329ee694164cf7781",
-      "executable": false
-    },
-    "docs/retained-verification/CAPTURE-010/capture-mail-moved-1440.png": {
-      "sha256": "3c445ff769e484242966559ed8b210b2bd942f1edeedecceee2e011664b47470",
-      "executable": false
-    },
-    "docs/retained-verification/CAPTURE-010/capture-mail-moved-390.png": {
-      "sha256": "9e6aca567bf6806906beabe54dd52b123a09d83da71b67c589fd935ffad572a8",
-      "executable": false
-    },
-    "docs/retained-verification/CAPTURE-010/capture-mail-removed-1440.png": {
-      "sha256": "152acda11bf9c4fb94c79a68e2ddeef8f9058b981d679831dee2076507e727f9",
-      "executable": false
-    },
-    "docs/retained-verification/CAPTURE-010/capture-mail-removed-390.png": {
-      "sha256": "647e21f35132647bf39b69a61dfb72a467c4ea13be5e87a27b9c2a04839de1d2",
-      "executable": false
-    },
-    "docs/retained-verification/CAPTURE-010/capture-mail-rule-1440.png": {
-      "sha256": "ee2d2d53184919ea516cebd77e17039deb1c7b289cd81a0c43f3a13eeb4e7904",
-      "executable": false
-    },
-    "docs/retained-verification/CAPTURE-010/capture-mail-rule-390.png": {
-      "sha256": "3cdee3234cef24a293ecaa776ad8f4dd8fd1287838b7f8244a1f01c9c8c4db8d",
-      "executable": false
-    },
-    "docs/retained-verification/contract-results.json": {
-      "sha256": "7cd295535734aedaf5b3eabe79d738fc671de22936b7a8de0aee940b8f4fe107",
-      "executable": false
-    },
-    "docs/retained-verification/core-results.jsonl": {
-      "sha256": "571b8c91afa5333f71d74dbae75b66499c041879998ceb8e87c365225c364eae",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-1440-focus.png": {
-      "sha256": "4bb2a819364beb0d9e9ed5e758870d56a58bd1aaec636ed7bcc5b3e6b18e6115",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-1440-viewport.png": {
-      "sha256": "d249b5b05037b8aadc27cad2a3fc6abdabc93044becdad0d0d71b4fb061fa365",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-1440.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-1440.png": {
-      "sha256": "e29621be8670085e2a21283ee8a08ece22dd915f0b2cc6c0f989276d1c408640",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-390-focus.png": {
-      "sha256": "dd9f9f817fba91572dc1f8efbead610c0088c35b0afa972d7e1aa191b55b687b",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-390-viewport.png": {
-      "sha256": "d5f29b998a7881f17ccce487c296dd885dfa16ea2af7d258e630e9bed82d1e13",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-390.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-390.png": {
-      "sha256": "84300cabbd6965d8caac0601f61f2609e608b354912b0339232fc153c4ecff48",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-history-1440-focus.png": {
-      "sha256": "d9c9bd3544e1a366b02123a74399c3fa116d588f8d495946f87567333f63b21a",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-history-1440-viewport.png": {
-      "sha256": "0b3f54354586409226d1e6b74aae595e2a3392e43069e21c65ba532d5febc3a4",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-history-1440.axe.json": {
-      "sha256": "606eddefc7a5dfe66f6e402e2399dbaf7ce3a3ca493dd6a01c23ca4fc3182757",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-history-1440.png": {
-      "sha256": "327a3a9297438cd740b41480f425ebf67a3429e08589ecf6958bf2666ec10a82",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-history-390-focus.png": {
-      "sha256": "d2611bfdc54addc1fc0c34e33931cd1cf4c6de61cc4dda1afcdbed067ad22c15",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-history-390-viewport.png": {
-      "sha256": "26d84b780e544b683c0a7a344f8984ab0851c86d843a912ab67246987089db87",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-history-390.axe.json": {
-      "sha256": "606eddefc7a5dfe66f6e402e2399dbaf7ce3a3ca493dd6a01c23ca4fc3182757",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-history-390.png": {
-      "sha256": "941eae36fd6b4b9c3c9e6cadc0f7b297bdbeddaa870714f434ead74fdc8ddd65",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-override-1440-focus.png": {
-      "sha256": "7898a1c81e31f821c801a3012f208d37008dd5fcdb0ae64ed9354357fe41104c",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-override-1440-viewport.png": {
-      "sha256": "d27a775fad2adb9c2c3bca909e9f04c2b37d59c31d25ae9c1b7167fbb7d82f74",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-override-1440.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-override-1440.png": {
-      "sha256": "3d859c6626048221022058c26842211e29931ce260a34aae27a8f0684430c547",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-override-390-focus.png": {
-      "sha256": "ea80da41c074670339f16a5501e79f4e8f7e174bd5f1e5b5f655276132f6954d",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-override-390-viewport.png": {
-      "sha256": "bf1e19196aaab30b0bc9d1435a2396a5f6382835c25f12667de84e232a936b94",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-override-390.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/FORECAST-001/forecast-override-390.png": {
-      "sha256": "eff26197571c7e9c06c03d449d0410accdac73f5f1f85c66a2fdda5a50a785d8",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-hidden-framed-390.png": {
-      "sha256": "8734d619bbb99a118da6db53ac0548ad5f3f63e4211cd89e4fd398193601d41d",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-hidden-review-1440.png": {
-      "sha256": "c456b37739cb3d8971b085f049421b274e66c99ba2e92988b14beaf067a82aaf",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-hidden-review-390.png": {
-      "sha256": "ccea304317211bd22cd3d55cea669bf00e4622d676568364171b270702b50dbb",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-mapping-builder-1440.png": {
-      "sha256": "17d649b38c98cbd9b132d285a00d0dd140f33fe3f71811fd2c69d345d304a5df",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-mapping-builder-390.png": {
-      "sha256": "6cb5dab56f67766a12bc38881327f0d60077a499d3205209852cd9013be986a0",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-mapping-hosted-1440.png": {
-      "sha256": "08cd39041999efd6fa750355948d247d9e2686bf0305f46429403189067c6ece",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-mapping-hosted-390.png": {
-      "sha256": "fc473eb611f097243596f86e94b59ce833260ecb1e3c39e0237edfc6b3942d32",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-mapping-notification-1440.png": {
-      "sha256": "0bac765d8835b8a6bfeec27df0cdf6a07e787a38938f7ef2b49fa9e12ee7acc3",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-mapping-notification-390.png": {
-      "sha256": "0c27fedcc4b6c22cafa9bf6d74421aa093bbff4c1b84ee39c969b261703da651",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-mapping-received-1440.png": {
-      "sha256": "be441b5cf9b3367cec1afcc154923a4f279a5fcec03bea0ec05acd422ba98e0c",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-mapping-received-390.png": {
-      "sha256": "4deba9ea153b9ed7f5a909317d169a70b813c4b2892b13c5606d5615983664c0",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-picklist-builder-1440.png": {
-      "sha256": "dc0fba61c4e36adb5d299ccb0b5596123fd68f985b02160bcde1502e6994385f",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-picklist-builder-390.png": {
-      "sha256": "a1fce425a9dcd8818d9b3ac7f7e81667f2da1f004e65137fd88d939caacedc59",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-picklist-hosted-1440.png": {
-      "sha256": "4fb82baffbad44c48353670a0d8a33f1b6b78728c7159ae62b0049ee62dca119",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-picklist-hosted-390.png": {
-      "sha256": "21d2a81dcdc8c995d70a8928745a1aa8b339834e3d4ded904b1f376c59950031",
-      "executable": false
-    },
-    "docs/retained-verification/FORM-001/form-picklist-received-1440.png": {
-      "sha256": "0d9f3259301b15503e5ebc9bcfa2266e2dc3b44b06ea14eb4e2803e71b333cfb",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/archive-1440.png": {
-      "sha256": "cc60d9d6d1919316f6310f7c24a08fb194f9658323d21e46a30ec195e77ac1b0",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/archive-390.png": {
-      "sha256": "190e900ece91ecb040396c7433a1007832c8de5a1cb22eb8488a01fbbf0f7cc5",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/channel-status-1440.png": {
-      "sha256": "3c43eab42d5497645332ea1d3e9ce7402e37fa34dabd847764ed1985f53baf7b",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/channel-status-390.png": {
-      "sha256": "9888e7678b74c3798f07c39652f0e46f516358d6d83aebedd595611b93e76de7",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/credentials-1440.png": {
-      "sha256": "59675f7ccb47fbe781be99a706a52431df51fc461973aadcd26ffc2a4d4bd2c7",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/credentials-390.png": {
-      "sha256": "d6568ca8110e165fe6f4e7f6d5023a9691031645372fe1aadb02100e0d540490",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/failed-1440.png": {
-      "sha256": "c2f2ab325c211c5664e0c55e5767d334a9f01b8e85d946cd67892a2db7768ca6",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/failed-390.png": {
-      "sha256": "e57e78acf31337e9488a81e266de6f6d0d3ed6da9e6329259ed80bd8327566e2",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/held-1440.png": {
-      "sha256": "455390da6fffd4df37047cd2909894d9ed7780703e49c8f6b639d30f89c20b3c",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/held-390.png": {
-      "sha256": "77b7c803534d5611155d41a13254a481d180613337d662c53a5eb5afc5e5288c",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live-before-ct.json": {
-      "sha256": "9e53cc0275737c791f703972c2072f4b35e713906310dd1c012563f80105cc4e",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live-notices-1440.png": {
-      "sha256": "cc45f721a2deca03126f43b19d311f0ae1dbf674c8f70e5d078d0ee3b42f289a",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live-notices-390.png": {
-      "sha256": "26b7233d678b6ea4efa37f5465ba9a31b4db85f725017bb1dbfa017c11d15d3b",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live-products-unresolved-1440.png": {
-      "sha256": "002322f4d00b1ba9fee55a5267d9029fc11cd3c652a3cbdf4a2cb86dcb2fad20",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live-products-unresolved-390.png": {
-      "sha256": "505cb234db0975a0d169e33dc0fdadba60e8270177b2c490a69574821dcd145b",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live-provider-deletions-1440.png": {
-      "sha256": "56e0c9ce344bfebe66875e46b9507825b8d2fbe0e109909684168a5c54e21dae",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live-provider-deletions-390.png": {
-      "sha256": "8086a74e21c18e13af77016f159ec4c9aa72144be4284667b41d1d6b9c22dafa",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live-strict-attempt.json": {
-      "sha256": "e0943dcc9a0cc2447cdd6b6a6237f881c6517986a1217ac269ecdf927432ec7e",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live-unresolved-1440.png": {
-      "sha256": "28bfee735218968ae599b9b2e21ce01e70dd0f5de7481757fa1cf0d9e6db7037",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live-unresolved-390.png": {
-      "sha256": "7bb4daf00394239be3b19f42f5dce3837312241f6e84377d58c5fb05700708c1",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/live.json": {
-      "sha256": "7649ba5f2e7ed28077047daacef597ed280f3f04573dbbb1f074fc9da5883340",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/mapping-1440.png": {
-      "sha256": "1b14da571fb2e6b25cc4b48e275bb713b994cc0f337a120b9ba097f281051665",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/mapping-390.png": {
-      "sha256": "03912a24ca3ae7f5815b768488998ebfbb09d61e6e875f0a2f3c5aa8b61a41ea",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/mapping-operator-1440.png": {
-      "sha256": "f4550bb974e28314842ffc909ee3a0ad4e95b0e287d5847e7d81eccfaf59b28a",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/mapping-operator-390.png": {
-      "sha256": "1f3482a4787289cb87844e64745e12b0e2fde1745bb92b6731c499a38d4fb1bb",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/notices-1440.png": {
-      "sha256": "f0262f0d5a3e3419eb2c0382e091f1439559f299fdaf3d6b65effd8961fd5d47",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/notices-390.png": {
-      "sha256": "f5f3546db869405c9c5baae3110ba60436f47a67b5f23bdeae13e4b5f7baac9e",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/paused-1440.png": {
-      "sha256": "2fd40950b33075f1e889268436e9d3763f4cc36ef13390db8283dce2e5f42b88",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/paused-390.png": {
-      "sha256": "a5cad3342c969a16927865b6be078e650439d3cb1d0a8bb61110fb639aa7f282",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/products-unresolved-1440.png": {
-      "sha256": "a2c5046e78c15377ebbed0af53ec6206aee9297748306f3bed86c10888b2332e",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/products-unresolved-390.png": {
-      "sha256": "80eef28e7ec4e7c8e0ac32bfc466a4dea830fff9c9012a32bac2e5f0bbfdb8d7",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/provider-deletions-1440.png": {
-      "sha256": "d203aa449d5dd4f25ea507f9eed4307dd394e2a972d1eb01b1a4b78b7f9de4b5",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/provider-deletions-390.png": {
-      "sha256": "ded425023666eb764879572938e4861ab17c1a73cab3e0789c80586b03e8d10a",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/rate-limited-1440.png": {
-      "sha256": "ba5523d17aa4d64ae6668e407ff6304b547ccb3ed265caff98c136cbdbf664a3",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/rate-limited-390.png": {
-      "sha256": "6cf519f4eef00f7fbb28cb90634620ffb36dc01d646b3712d7d979c74f27e425",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/README.md": {
-      "sha256": "31d2e9527198280104499b8f965c55975399e33dbcd1794f26e579036fcd1246",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/redacted-1440.png": {
-      "sha256": "d0c231566cfdea3016b8cdbf60fc9125a281a796a1d11ac979e53e7e3eacbd65",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/redacted-390.png": {
-      "sha256": "5dd6b503dd08b35560fbd93d4ae68123c388ac68f58f44f06c90a5c0ff72bb88",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/revoked-settings-1440.png": {
-      "sha256": "d79d341ab4995d2301fb2fa9e973f3eefa7ea863149aac4e5466492b9b72d83b",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/revoked-settings-390.png": {
-      "sha256": "b8b9c82cafb4b7221c11803c9c0a92c10b32a23e5ae5d3d57fb82afe82cea493",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/routing-1440.png": {
-      "sha256": "09ccb9ba23d8916ee2fc2bac1377d27a6b7be396b6793e44bdbfea4ca76c8706",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/routing-390.png": {
-      "sha256": "b1dba5c4b7b593cb41b4a566fa6fd528daf719de5420433d84a1cf05bc9a7402",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/settings-1440.png": {
-      "sha256": "6da06ffa4e9b5f39415bbba0410461cf6ca90bad0e72d3fc9934219139ceeeaf",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/settings-390.png": {
-      "sha256": "d05d40d5caf9f2616741e38de6ff52a1cb996d4a73abf2c3770abaf4a244cdcf",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/uncertain-1440.png": {
-      "sha256": "05d6c69a3bb3e6633a0d78c56836e748be4b1692528581b1560775ef8bcd5863",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/uncertain-390.png": {
-      "sha256": "e9bb83688a7e39dce87e0d58d5c5e56cf7320b3b6fe0f1b4de280d510eb9025a",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/unresolved-1440.png": {
-      "sha256": "d73089354ce482e515b9e47d935f0e71186c86213055ff1403ca5c6cb1be855e",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/unresolved-390.png": {
-      "sha256": "34e7916a1da75a691bf8623794c25ca981f9e55ab878b8080760ad8b1eb37646",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/withheld-1440.png": {
-      "sha256": "e03d09b008376912a6e1793cfa4daba1e35da4815a5bba64c5785a196ac29c5e",
-      "executable": false
-    },
-    "docs/retained-verification/INTEGRATE-005/withheld-390.png": {
-      "sha256": "2b1ac76dd034f9fb0670b54f7680219e4b47577d07070a8e57b8457ec2a41fdd",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/approved-snapshot-1440.png": {
-      "sha256": "95cd6f407457d981fca02017a3637e11dd608f2817ada029ca43489b23b08f3e",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/approved-snapshot-390.png": {
-      "sha256": "1cac926d99231d1ab1aeb71780235e568df689520a582ca1803585e4ea2d81e6",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/library-1440.png": {
-      "sha256": "29f19bdd22e8c3495b76fb28fb817eb6d3550762cfae965da61fbc5227564e0d",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/library-390.png": {
-      "sha256": "fcd32da71cb5f4e2d60a45487c77d7f1bd8eb371bc4b3302868c0fd9d16f4152",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/missing-review-1440.png": {
-      "sha256": "adebc7059d7ca34e77a0b745d4300a24bdb2c64cddbfaa227797ba1ded56ef56",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/missing-review-390.png": {
-      "sha256": "6d500ff56f83c3798dee59d4a9769de71f85d7cb2a4695ab6255f0841a1d336c",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/rendered-review-1440.png": {
-      "sha256": "05a2b30379151efe4f11c06a201da7e0649ddc0f5df50f49eaaca37f31c7f766",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/rendered-review-390.png": {
-      "sha256": "ed7b093b03778b371e42727a7a69a9eedc65e4aba7a7caf526c4f6c621808330",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/rendered-review-focus-1440.png": {
-      "sha256": "5e117bbb9c576395148ddc042fe073615585f40251b653917ea52f653062d0d0",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/rendered-review-focus-390.png": {
-      "sha256": "5a7f8c755c87d2adb911f535a92a688d8fadb1a1693a1e84ddf53e27804722fd",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/stale-review-1440.png": {
-      "sha256": "8675b719f50523ebbec23f98ca80f5c01a42294949e22c084b3e4f1a8b5e7901",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-014/stale-review-390.png": {
-      "sha256": "5ff3fe7b4d7eb60f037a7f310ca300c9320f205370f99e2fe01ab84cce0cf18a",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-ai-preview-1440.png": {
-      "sha256": "db3a26d8a487ecb30bcc94a55d09fca0b57aee140f1eaea211c456e380f74289",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-ai-preview-390.png": {
-      "sha256": "5ddee8601a3bbb42a393bb239cd585f209c8c6d0ef2c2d0e21e2938f644f84a1",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-held-reply-review-1440.png": {
-      "sha256": "b2de48124938906c06139d40d34fa181c12ebe4a1dd9a7e029823080fbf0531f",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-held-reply-review-390.png": {
-      "sha256": "76c504cc17b7b5fa18309b3ef1753beb57910676ff6091062ff474b1cdd9e5ca",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-company-composer-1440.png": {
-      "sha256": "e7b8469e6650bc01545953126b6805555f2b6df25f5642968df0336819e4c3f9",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-company-composer-390.png": {
-      "sha256": "2281226ed0336e10e25fcddadf25e910f27a45be0061eb78567117154f662f6e",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-contact-composer-1440.png": {
-      "sha256": "1cc94a09808b673d9af31d4aa02d4a3273ca5f834eb8a0252dcaa55b06a7c045",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-contact-composer-390.png": {
-      "sha256": "a4909c75d175d653a3f71af902d17cefb27cfc3f7fa5fab166df0961ba6638ad",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-contact-timeline-1440.png": {
-      "sha256": "7c7d616a4826c40aa1aac662827e591851fe0a024c2b3ce5ebdd567ad73fdd76",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-contact-timeline-390.png": {
-      "sha256": "24d28371b84fc449609febeca61cedb03f3aae834a8429cdc79949872a6128e8",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-draft-review-1440.png": {
-      "sha256": "9661c66d63381836bad986699b4330a95b8b74bc3b84decfe41f66da43982c14",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-draft-review-390.png": {
-      "sha256": "b8e07bbfc40b1b4288a42f0f738f3fe5304be3a46b43ef81bccdf467b9d7a8e4",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-notification-1440.png": {
-      "sha256": "3345fa3e8a4619e30c90747d1765a65ae111b763a81910f39971a0df830422fe",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-notification-390.png": {
-      "sha256": "8a1d24062926c77a637404f22be22c3a333c26082c3f9f17fcf8f96c21190be1",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-today-1440.png": {
-      "sha256": "b6ab9a53477ce6ba3b17b3bc3d6ff2bd203511aab0063cef6fdb72bd0200c7eb",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-mail-today-390.png": {
-      "sha256": "dae49b32fa11fcca797bc27b6f56d5fa6af96b6c119ab4d9fc6c1a310ddb538a",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-promise-removal-review-1440.png": {
-      "sha256": "4693794d57f1f43726e86a8397ef1d59edf12708ce7adbd6f90f64664c142844",
-      "executable": false
-    },
-    "docs/retained-verification/OUT-017/record-promise-removal-review-390.png": {
-      "sha256": "caa1f470d987024634a129bd9be9d36d7a59a42b54591b38914dcd205fd5e324",
-      "executable": false
-    },
-    "docs/retained-verification/README.md": {
-      "sha256": "af7746bc487b88505cd3d2ae18decd166774f6f0d89962be358a525279ff32a2",
-      "executable": false
-    },
-    "docs/retained-verification/real-ai.json": {
-      "sha256": "b55a11b0a1e24a0bb7c5f95e29a4f17d05ae45676e2744fefef81bf4f7a92781",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/import-owner-mapping-1440.png": {
-      "sha256": "7f83adfe80314e9ae177d26380ce9f5d8e8d14028d586a458654762cc8eff7c5",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/import-owner-mapping-390.png": {
-      "sha256": "d31eebd051a7357708aba35006a529ae5d41a50db7d1b29dc6753613bf5ce39a",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/import-owner-notices-1440.png": {
-      "sha256": "20550166a3ada82629b8905e40f41ebd6615b9049177637b1806b2484dfbd33c",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/import-owner-notices-390.png": {
-      "sha256": "0d14168a849dfc5201e8e81dbeb662af05fd90391c0af88b4e279c6668b58a54",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/import-owner-review-1440.png": {
-      "sha256": "5d837e80018475e040c156e580e133232818560dbc05550372d0e1303354c9b3",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/import-owner-review-390.png": {
-      "sha256": "3001efee95a64d6ace2ca619f4986b5e2328cd0fe2243fe3e3da8627045be4e8",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-bulk-review-1440.png": {
-      "sha256": "53d23d80f0f9bb1b65a02a15f8220140b595cafa06eee93d6f29c0075f1a0c5e",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-bulk-review-390.png": {
-      "sha256": "3c7ea578efd76e5854fde17f8ef1f20adba75cd1eeee8f2639209f2fded8590e",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-bulk-undone-1440.png": {
-      "sha256": "656a29056e7ba811afd908fd1b5ae9f27584095d5975bfcf37d75c230735239f",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-bulk-undone-390.png": {
-      "sha256": "20685eb16494e2d1bedf4283eccbe0df06897d13c34ce62ea07da93474f31d46",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-company-assigned-1440.png": {
-      "sha256": "f9e3a8d93f21e0f57e60acae525cb57daa7d2fee33b04b7617162a438b14df3b",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-company-assigned-390.png": {
-      "sha256": "620b07de59cf4b324bfde6d77bc4888ca7758268359e3c9893c6359773461d4d",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-company-review-1440.png": {
-      "sha256": "bff0dab00a3673909b402e5cc899bb7f137415c9d0f6eeb2e494713eb3c67caa",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-company-review-390.png": {
-      "sha256": "6faef860e3ecc8cfa9a5c746630445b5d581a8f8f8674d6505b32c3271ee2007",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-contact-assigned-1440.png": {
-      "sha256": "4cd1935a84a8f3ee294251d7f1a9d0e31c9b652d2726c0509b84c3537f7a5d71",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-contact-assigned-390.png": {
-      "sha256": "546ebafd94660bec109eb1feb5f60077f1862473e8a32483e00868c1b929943c",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-contact-review-1440.png": {
-      "sha256": "a14ccec809370335d7318c5b2d086ed43097df30b7d07fc554782f107ea68f5b",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-contact-review-390.png": {
-      "sha256": "72f5d16c75e4b17dfb747595d17011c4a8ceacec8fe888a8ddda602e3089b3ee",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-notifications-1440.png": {
-      "sha256": "3e1747dd163d00f1fc1ba8b55191d96d2308bc021f3e58a4de721d3ad9745f44",
-      "executable": false
-    },
-    "docs/retained-verification/RECORD-016/ownership-notifications-390.png": {
-      "sha256": "97c2c149e82f47b6514b9d2416a5fea80beb705d6a0409fd729bc995c3967fd6",
-      "executable": false
-    },
-    "docs/retained-verification/records-capacity.json": {
-      "sha256": "50d0c3bcd949e9ceb31b6b72141ed4fb13ff97df27220fc3ca5b767f58eda3d9",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/README.md": {
-      "sha256": "bc7514a0ec6a2034d8f0b78b42f9d150e54544012747e449165176d56a00485b",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-late-1440.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-late-1440.png": {
-      "sha256": "a7bdd513a2540ee706000b3aba944a73481f6f252d5b0b923ba581fd098485ec",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-limited-1440.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-limited-1440.png": {
-      "sha256": "f498ce891715bb6125a9cb63ff85f20bfad8accf07f950c788f4ff901e32510f",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-report-1440.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-report-1440.png": {
-      "sha256": "05bcf400181f9f236b561780aca8f018e4b67fb56ee04bc1e8ec81dba1bc13d5",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-report-390.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-report-390.png": {
-      "sha256": "040191557b779dab192001bedee39f9b0e0366e51e66dda66736afc56d2fd864",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-reports-1440.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-reports-1440.png": {
-      "sha256": "43433545ba92cb73db0a74d48a21824026f5c5c8f007ead82fb58d4f1946a23c",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-reports-390.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-reports-390.png": {
-      "sha256": "edc45a65101a055a0b6daaf6a84a45d3e5a87eca710e4df5211b11d1cd966751",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-revoked-390.axe.json": {
-      "sha256": "00e7a8af5aac80c306964bc7270d78b7a285ff3adf865555eff43411633c7c78",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-001/sales-revoked-390.png": {
-      "sha256": "c683d91ead4bcfd0e0a9e96cbb97a53db04303b259fc4d8b93a1771240ad75c5",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/access-revoked-1440.png": {
-      "sha256": "ad81c55893a832a20b65dd73fdfd20738a3148317f83885063cbc1d0829a3235",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/access-revoked-390.png": {
-      "sha256": "f33bbd42723eb436ca6fcad3e215d7ca552c3feed5274fe50f394dfc7cdc2883",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/dashboard-empty-1440.png": {
-      "sha256": "82d77257310609ea88dcfd2da806ddabd998f92aa3797d4dde1ea6f97306e8b0",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/dashboard-empty-390.png": {
-      "sha256": "4fb43d6f475695c15a0a71a8405cb76828f1a69c1465761935630b37e0b7410b",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/dashboard-operator-1440.png": {
-      "sha256": "314be7c0b766be21dfba35e5860347c43693e92a03deba63276a6b107af24e87",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/dashboard-operator-390.png": {
-      "sha256": "76dd43278e8fbfbeed483ec4723a615f65031f0a7f97c45784fe002ada6fb39b",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/dashboard-restricted-1440.png": {
-      "sha256": "0b86da24c7af78305769cef81388b3f9a1f81a22684717ba5ed4a2c4c4aa25b6",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/dashboard-restricted-390.png": {
-      "sha256": "e5979b9081492c35153665c6cb1afa5520cf85d887ee6a5fd385696ed52680ef",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/dashboard-sign-in-1440.png": {
-      "sha256": "130422dac4963ecdf17b93c92e8faeeb397f9e9ab800fedbb173c913ec283d78",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/dashboard-sign-in-390.png": {
-      "sha256": "3fa9e9482d3391c1e4ec5cd561d0f547cafa65cf65425714bce79c2904522052",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/drill-1440.png": {
-      "sha256": "b4c242967c90f0217279ba08d47eb1e71de533a8947f1a4a26c1faecb3657e0d",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/drill-390.png": {
-      "sha256": "8fe8e53c1e7bc5174e7a65cf19c92447c0f6f86b3c0107f75ad4e54e5064cf74",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/drill-restricted-1440.png": {
-      "sha256": "f5f9d93b347879457962b3fdfeb7907010214b2d632bd8190d5dc07e91e645f1",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/drill-restricted-390.png": {
-      "sha256": "f5d91056936ae09725700a42fcafbdddb3bd5ede3d75502186d57d8dd0596362",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/edit-tiles-1440.png": {
-      "sha256": "7ae89b545d6f441ff9acba22225d9a4fe3b448105d6bba6a0f9eabcfa373f3d9",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/edit-tiles-390.png": {
-      "sha256": "161c0e42d6675210404ea692e60780c69746f20096c013d08e230833977a3061",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/filter-not-applied-1440.png": {
-      "sha256": "2f0dd40bceeee75fcaab44cd70d1d3d90c8118a5271289187a1321507ce27ccb",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/filter-not-applied-390.png": {
-      "sha256": "5b00c609b86db03deaa89a8fdb7077fa596efc052a4e9a843b7eab1ca2ca2979",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/loading-1440.png": {
-      "sha256": "3916ffe9aefe0186bf64e79466b7b5029680a68d80a1b572255e1094c29d8cc1",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/loading-390.png": {
-      "sha256": "546faabcf58f96377d6b66269bc8626aa0975149250bce51b8f8c47c7de97b12",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/no-value-1440.png": {
-      "sha256": "f4ada0006af2b81e261ab84dd89888461b941bfe91df874d61598808e65ddb24",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/no-value-390.png": {
-      "sha256": "12dc17de6e5bbef0537fb6eb94e3d3e41dd8c0df1924197ebc14ad38b0ed04c5",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/pdf-owner-page-1.png": {
-      "sha256": "d3c42fae27fa80c644b8cd79aaa4527d14f7868679f9152696327ee897bfeadc",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/pdf-owner-page-2.png": {
-      "sha256": "779d2c60b65f1bb3a92e534bd493edcfa29e7eb6b4932b4bec346e6e7c27f4cc",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/pdf-owner-page-3.png": {
-      "sha256": "f04673d368b60f18dda1eb1caff5352dbf22f54e40e71edaa9b3fe1ee0988624",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/pdf-owner-page-4.png": {
-      "sha256": "3caa12ba2e2311c8fbc7095a2ca2ac9f4411ca58d1978aeaedfa8c5bebbd0d68",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/pdf-owner-page-5.png": {
-      "sha256": "f9a43b0362596b842dcf393634917bd2efd04ff36bbdb6ebb0b9b5991ab342c9",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/pdf-restricted-page-1.png": {
-      "sha256": "7201c60e6d9713b1f6ea572b605a7c05326e26c66abe0ffdea2e22eaa2ca1852",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/pdf-restricted-page-2.png": {
-      "sha256": "dd4df093ff3475e5892df2f6701b6c1a7b131b1c1fbef9b49993cdddf378e773",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/pdf-restricted-page-3.png": {
-      "sha256": "99afdbd7676dcebec0096e06c1e4281b146bbe09715a676f982a88a8aaae0fdd",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/pdf-restricted-page-4.png": {
-      "sha256": "7029d773eb5dd70f96e669a09b0bfc76bae342056507d8b648a73c4a959e1d65",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/pdf-restricted-page-5.png": {
-      "sha256": "0f030559d92429a41eba99cd448f5eb1a8b64f6579999c25cec5820877c31388",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/refetch-1440.png": {
-      "sha256": "476f66990367caae2e49a0d8eb25127ffb43966786fe7a666990c9aee7c97fae",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/refetch-390.png": {
-      "sha256": "c87e66592d9d57e180b90e0e49b289145b7ea4aecbef9c25df92f7e9bdca78e9",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/reports-default-1440.png": {
-      "sha256": "5ab82fdfcb99e1685e4da61d3af3d24cd827aa08a657b07dffa7ef7095516676",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/reports-default-390.png": {
-      "sha256": "d2789baf4e536b94f70f9dce447cf7d5cd34d17fa76e8c3f3f0d9675813670d5",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/reports-empty-1440.png": {
-      "sha256": "434578e5117ac2138d3c42042ecc9c855060ba34f134d0dbf1689f14bb88b52e",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/reports-empty-390.png": {
-      "sha256": "94cf94658ba1f7d1712737c0cf85979b9a2f73db635261df7d6cb79b68abf78e",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/reports-with-choices-1440.png": {
-      "sha256": "e4170e93f03fc5a521da85c98f0d92bb8f69b3a13397557670db2160f507fad9",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/reports-with-choices-390.png": {
-      "sha256": "7da538a3a80b7a74e1c1cd1fcb81e24da3a50b415b6b417d88208ddc60def53b",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/schedule-1440.png": {
-      "sha256": "175ab9b5d4b143fef3faa33f6951451380b992a8c2b72364c8e4605971898eeb",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/schedule-390.png": {
-      "sha256": "4b5346bb0320a7f44734194872e40633b8b289dc484d3079b0228b430cc3538f",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/schedule-footer-1440.png": {
-      "sha256": "3a0c273c49682567bc7782f50c31dbaddd38ba6b5cfa026924a1311da326c118",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/schedule-footer-390.png": {
-      "sha256": "ee06ad899dc3b49b44ca7f7cd24302a95b96eaeb08fb08396fcd23f9629a1fec",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/schedule-notes.md": {
-      "sha256": "e13186a84c9fc36774f5061922e7fa60c120a804a89ff3ff50c6b22cdf321131",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/share-1440.png": {
-      "sha256": "603a52ee808ac7257626b83db85a0583d3d219ef73c05f52f7feed3116189489",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/share-390.png": {
-      "sha256": "702c2950d06a54e679923710960f21aa32a7580230334b0c6d40bcda4245712c",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/slack-channel-status-1440.png": {
-      "sha256": "0be7dfa1b79f8c266ccb9b96a9d68244ae6676e0e9be2abe0529eea39c27c994",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/slack-channel-status-390.png": {
-      "sha256": "f206f84b21e5dd733598e011eccc94e5057aa25e9d54eba16e0350aa853d4582",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/slack-settings-1440.png": {
-      "sha256": "9ac9bebcf7804702dcc0b827fd7f3a8502ef3fa812cd715a5a48f3befb7e55b5",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/slack-settings-390.png": {
-      "sha256": "cbe9dc1c32c9c244862cc2dc93cbc38899809c5987a85b04f4ba60cb386b83b0",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/source-no-longer-shared-1440.png": {
-      "sha256": "572e70cf3655a67e83e1ea2c3ca16e8e0e8cd44c8e047c6a6aa1869017db5cba",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/source-no-longer-shared-390.png": {
-      "sha256": "151d9dc0ff7496e6afe069e39622d13839b33e903d26943e703f6431894cbc15",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/tile-error-1440.png": {
-      "sha256": "212b12bea9762d380c366b22b5ab7f191676fef1b9ef977f24a927dbe95ce231",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/tile-error-390.png": {
-      "sha256": "a7fdcbfa0f80aa380672440f21cba7d3b33ea240362bc3ad588c51017a08b1ef",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/tooltip-close-hover-1440.png": {
-      "sha256": "74dc0b44edbb3598d8ae05ce7c59fc39736c088af6dd0c03999c5f33deb9bf3c",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/tooltip-close-long-press-390.png": {
-      "sha256": "b834e84e94ec2c4dbf8b9d61f008b53b6f9c7ed919a70ab7c52d403718e5bf9b",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/tooltip-remove-hover-1440.png": {
-      "sha256": "a70b79967d37b87122aa75c6b86b4e34b56a4d2889072f1fabbfb902a5bdb2d8",
-      "executable": false
-    },
-    "docs/retained-verification/REPORT-002/tooltip-remove-long-press-390.png": {
-      "sha256": "32ca84dc1c8d50528611bb142f115cf7fd0352c825a02581aa6c402d9e54dc8a",
-      "executable": false
-    },
-    "docs/retained-verification/ui/1440-app-notifications.png": {
-      "sha256": "70f5f21ea33ade4f84fcfb31ac9ee09f2b28c7df0309ba68c74a8e7dd170834b",
-      "executable": false
-    },
-    "docs/retained-verification/ui/1440-app-records.png": {
-      "sha256": "705c95d5f1a14b906fbea17e10edc274dcf57b69d3bc2f18d96a0af5e0ff85f5",
-      "executable": false
-    },
-    "docs/retained-verification/ui/1440-app-settings.png": {
-      "sha256": "83fb3100fa0954ad26028bb88cdc9160c9c9ca631f930af6dfc0001c9493f29d",
-      "executable": false
-    },
-    "docs/retained-verification/ui/1440-app-sources.png": {
-      "sha256": "17a13a821cece4b3ba8454875f6c3c89c7ff7616806ac9a9a9bc54ddc722ab90",
-      "executable": false
-    },
-    "docs/retained-verification/ui/1440-app.png": {
-      "sha256": "f180dc85d1abb4a32314f08035b7e542b3fdabf7c4b9fbc4c7173c4f698e6255",
-      "executable": false
-    },
-    "docs/retained-verification/ui/1440-assistance-preview.png": {
-      "sha256": "aa256e5d0d9ff5281ea7d810f345c22f4ca49dc6275acd0bd9d2f1adc5482501",
-      "executable": false
-    },
-    "docs/retained-verification/ui/1440-public.png": {
-      "sha256": "f1d0dff289d69d609c25c4a070d7a9de624284f6bf9fb2c71ed67b862d8a8130",
-      "executable": false
-    },
-    "docs/retained-verification/ui/1440-signin.png": {
-      "sha256": "f53e0b619e7090283fd4e9f9adb4916dc878672424451f4177e4cc66a2838710",
-      "executable": false
-    },
-    "docs/retained-verification/ui/390-app-notifications.png": {
-      "sha256": "bf97ecb47e53db01917e93a7d82607e544489c1fd2a158c39251e648d1c84324",
-      "executable": false
-    },
-    "docs/retained-verification/ui/390-app-records.png": {
-      "sha256": "3179c73d5ea894b51b62c982062aa38c713eca3b3c996b9e4d7185b18f963397",
-      "executable": false
-    },
-    "docs/retained-verification/ui/390-app-settings.png": {
-      "sha256": "a0fbc5cc6b4f884933bf46f7400cf687002a2b44e6493cfc3fef5e1ab6494d1c",
-      "executable": false
-    },
-    "docs/retained-verification/ui/390-app-sources.png": {
-      "sha256": "662e69a05bb7cd1a1bba4ff8e6e799add6ea73554626b351c12dd8c36fa1ee72",
-      "executable": false
-    },
-    "docs/retained-verification/ui/390-app.png": {
-      "sha256": "a404d95ed2f594eca53f16573ac98c514f6c2265010c35ad0397524a086d0c46",
-      "executable": false
-    },
-    "docs/retained-verification/ui/390-assistance-exact-request.png": {
-      "sha256": "1d0969a6c46279b5c908743940fb6b486cab04a578521ba5969eeaa27185b64a",
-      "executable": false
-    },
-    "docs/retained-verification/ui/390-assistance-preview.png": {
-      "sha256": "e4fe4b6248906ec2a816cfd09e1b4a6a5a427bafb8a5c879876f4597aeba0691",
-      "executable": false
-    },
-    "docs/retained-verification/ui/390-public.png": {
-      "sha256": "febdafed92054eb5b5eb0b42708d7e1b4f9eb5487d49e8af6fd4afa862486bf7",
-      "executable": false
-    },
-    "docs/retained-verification/ui/390-signin.png": {
-      "sha256": "58b6a257cf31297ba5a97a5048b095fdb635f4ad8d152853f28d0a34dbf5557b",
-      "executable": false
-    },
-    "docs/retained-verification/ui/delegation-native-handoff.png": {
-      "sha256": "2736d8f11841e044451e4eec4d34a8fb565defa6f25b8c30f4e6dc9192166be3",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/companies-1440.png": {
-      "sha256": "b297dc1f3cb6cf0c0215a4bd362ad949a8c8a45587c14ed7240d0761840893f2",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/companies-320.png": {
-      "sha256": "9cd61daab1c7e511462d24236c2ad78958e50b04af4f1a7e4cafa03b542a15c4",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/companies-390.png": {
-      "sha256": "baff55bef132ac2d8e0c52fd5a3112bf9b12d8883fd0e92936160f8305054a87",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/companies-430.png": {
-      "sha256": "ae8da24272a26b83f904b3c89d28e3b49db9d5a004cec9843666556668e09e79",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/contacts-1440.png": {
-      "sha256": "ae63466a76e4b6ec1a0281cc67f3b11bc899f2db22e946912d81acaf3b719d1d",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/contacts-320.png": {
-      "sha256": "fb3af34cc49674aaecfd8c0737ed6cc5382c424ac38b9eb644d86d4b19e7d0f5",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/contacts-390.png": {
-      "sha256": "713bc74e24e025eeb8fb54ab9598bd09d83b14506bd8c75b0708733282f9da11",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/contacts-430.png": {
-      "sha256": "bd448a7d2b1a80d20d8cf516367085662560f62dacec0ab22f63cb207f802807",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/editor-1440.png": {
-      "sha256": "f0097cd827467869b66b5a20a2a6d5f16f00ed0a9cdc33b3ee343e89765f546d",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/editor-320.png": {
-      "sha256": "813a9877c2e7a36799aced6c43a71252764321bd7ce288ae238378c79ad6c791",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/editor-390.png": {
-      "sha256": "eb04b74c99599bd0d2e6d7303838327b894307b8dfd50517f95c922dc5abd0d9",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/editor-430.png": {
-      "sha256": "59a8ed98be3d2493df67fd4c57772fb775a619400eacb8671f2c26945eff8b02",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/opportunities-1440.png": {
-      "sha256": "67e2d3c03ee36a5c7f7dbe83d835874f3cb3a5bca268bd27dacdebc60ef7964d",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/opportunities-320.png": {
-      "sha256": "86bea588a278984dafc30d5688db01b7fc1830b352db2574bea77f88e34682e4",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/opportunities-390.png": {
-      "sha256": "631b7a88937e85a73073550d91617ffff5427494ed92eccd0c17d42126691305",
-      "executable": false
-    },
-    "docs/retained-verification/ui/related-records/opportunities-430.png": {
-      "sha256": "6951d8d3a980bd497351914db6cbd34c33c4c81ec9f35b2f08f7015c214a748e",
-      "executable": false
-    },
-    "docs/retained-verification/visual-review.md": {
-      "sha256": "1b3a3ea7d965581c0404d97da9067fb1b40edc41efb54faffc14f7a021591c45",
-      "executable": false
-    },
-    "docs/retained-verification/worker-proof.json": {
-      "sha256": "8672d0f5ad88da7cd2437b847aa2bbd1f0b95f6e233657d55788e0f1df988690",
-      "executable": false
-    },
     "docs/site.json": {
-      "sha256": "5ec8ab19218a7e56abbf25e503d40fe15155279a5874a3df0b5ef74641a22c27",
+      "sha256": "16f15af0e9acca996d433651d9241e87f657075082d9fa6dda61e6348944899b",
       "executable": false
     },
     "docs/SLACK-MENTIONS.md": {
@@ -1887,11 +831,11 @@
       "executable": false
     },
     "docs/verification-runtime-checks.md": {
-      "sha256": "f28e3c45a83f57572990c892b259c961e47d9803beb339046f33fec9fe7fa8cc",
+      "sha256": "9207d40c87b3de0ee91362af9c845522e819dcac0627ff55d6e643bf086754a9",
       "executable": false
     },
     "docs/verify.md": {
-      "sha256": "2b346fc263655fd854022e4f4d98d9d78a32962e38544c24fa371405fe632f03",
+      "sha256": "9a07eea902f76d01144d4caef8517efcdb905ff891abdc6bbebd7f39ed9367de",
       "executable": false
     },
     "edition.json": {
@@ -3831,11 +2775,11 @@
       "executable": false
     },
     "OWNER-STEPS.md": {
-      "sha256": "bef62127e90d8defe11a3b76520e5138335a0da3c2b5541d8d5a9e591225222a",
+      "sha256": "eb6302754b0477f57bb52d146c775deba7f9b93dc4a5e8ccc85c567b7890a90d",
       "executable": false
     },
     "package.json": {
-      "sha256": "196356236c388825f9d1363ff15d57b352965e987d62ab9366e257167d2b8720",
+      "sha256": "05315bc13727344af765ff7cde4bc62b945010665de242a1722fd87a6a4bc4d6",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -3927,7 +2871,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "ec58063dbbca8a30e202a3e9e2dccee66675064f1b7228eba3c31fbd4bff6910",
+      "sha256": "b011604c85ace88bebc5a90a4cda3707ccebe5709d4ee283df61023d0a04b666",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -3963,11 +2907,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "73d28ab13505d63320f16ce6b82f16bc3ad2aae4f87ec4937f48c73f4f43db89",
+      "sha256": "c7c26f2b4d621a718d3e7bc68873e52065673391da7b056e6b5f7bdd46982fe8",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "2bee1c9c57725fe281703b944ba0b5c0b4d7b8f9de896bcc3b95cf8ac2306fd0",
+      "sha256": "fff505371646394daf03f3acfa58afbc00ce4d1410a480c816825866784fbe19",
       "executable": false
     },
     "rer-project.json": {
@@ -4190,12 +3134,16 @@
       "sha256": "3f2ef5a25a03a096ca303b4f750aee12154bfddcc6bf3c81b57789413bd3a612",
       "executable": false
     },
+    "scripts/installer/hosted-deploy.mjs": {
+      "sha256": "f0bcd7a948d9c9a3b960f62cd76e232bbec562f5e9e97345ccbe3a41e5811ff3",
+      "executable": false
+    },
     "scripts/installer/local-owner.mjs": {
       "sha256": "f2667c907eb5399a32cb6c5488fd368a32204cb653e7ff6f07a9629aaf6eb82b",
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "d475731e9b967d1cf6fcad445e10a36b840df8faa92d5da18ba9c3db704353d1",
+      "sha256": "24ad0ec60e532236147533c60e072b7b77ddfd4198a5744a8663d8f99e820f21",
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
@@ -4331,7 +3279,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "e2e920ff7ff3036c9cdf5b032a45156d776699865ec36be10ee4e3b01f9481f4",
+      "sha256": "a29fcbbfc429a61922c15745b8ec3ad5c1ae319a40fcba8b79ce84cc256fff56",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
@@ -10403,7 +9351,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "94fabb825257f519d5aeb5572b6da8a0173875c1b6d51a6b8d11052500ee49c7",
+      "sha256": "58c5441fed0e01dc69e019413ca339db61a0cfe1fee49e6ffbe52b8d72fb80f0",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
@@ -11363,15 +10311,15 @@
       "executable": false
     },
     "tests/manual/slack-live-readback.mjs": {
-      "sha256": "547d051b0d2a17fd96ec3bf78a2f8af4c99661da70b9513e244a64b5ed4c2a3a",
+      "sha256": "c809d4a0965e78f5b74787d13fe5c18ada669777dab38678623ba5d7a7773026",
       "executable": false
     },
     "tests/manual/slack-live.mjs": {
-      "sha256": "56e89bafc0d333d590378f84005bf4e87191eb0164972d3a45cc4f933afa6c42",
+      "sha256": "fe11fa0c9e9e6a5069b97268b7d63907a412946ac7b40dd15689d07bbe67d4e2",
       "executable": false
     },
     "tests/manual/slack-status.mjs": {
-      "sha256": "6c281aaefd72ceaeaa440f0e42128459eef91e3b8c2c97b2ee9f563e4bacaff6",
+      "sha256": "1eb196727334a0fc0802cd255cc66799dd678e16d7a2d529d2124e747c9a5eb0",
       "executable": false
     },
     "tests/manual/slack-visual-data.mjs": {
