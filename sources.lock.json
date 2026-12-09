@@ -9707,7 +9707,7 @@
       "executable": false
     },
     "tests/delegation-browser/saved-deal-value-journey.mjs": {
-      "sha256": "3d1ed36cb16723d576f56d8d5c20efeb5d395863eca816d963e907b5a1173903",
+      "sha256": "ebcf09bf661959e84b01b2916c30422cb34f61809bab990ea4760a9f329210a4",
       "executable": false
     },
     "tests/delegation-browser/today-brief.test.ts": {

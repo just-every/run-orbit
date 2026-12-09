@@ -1,7 +1,8 @@
 import {expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 
-/** A chosen deal value keeps the same monetary meaning after saving and reopening. */
+/** A chosen deal value keeps the same monetary meaning after saving and reopening. A zero value is left out of the
+ * row's line (an invitee or an unpriced deal reads no "A$0") but the Value column still shows it in the currency. */
 export async function savedDealValueJourney(page){
  const origin=new URL(page.url()).origin;
  const settings=await (await page.request.get('/api/v1/settings')).json();
@@ -14,9 +15,10 @@ export async function savedDealValueJourney(page){
  await page.goto('/app/opportunities');
  const rows=deals.map(([title])=>page.locator('.records-list>li').filter({has:page.getByRole('heading',{name:title,exact:true})}));
  const amounts=[];
- for(const row of rows){await expect(row).toBeVisible();amounts.push((await row.locator('p').innerText()).split(' · ').at(-1));}
+ for(const [index,row] of rows.entries()){await expect(row).toBeVisible();const line=await row.locator('p').innerText();
+  if(deals[index][1]){amounts.push(line.split(' · ').at(-1));}else{expect(line).not.toMatch(/\d/);amounts.push(/^[^\d]*[A-Z$€£¥][^\d]*0$/);}}
  // The default list is already the product's workspace-currency presentation.
- for(const [index,amount] of amounts.entries()){expect(amount).toMatch(/[A-Z$€£¥]/);expect(amount).not.toBe(String(deals[index][1]));}
+ for(const [index,amount] of amounts.entries())if(typeof amount==='string'){expect(amount).toMatch(/[A-Z$€£¥]/);expect(amount).not.toBe(String(deals[index][1]));}
  const views=page.getByRole('region',{name:'Saved record views',exact:true});
  await views.locator('summary').click();
  await views.getByRole('checkbox',{name:'Value',exact:true}).check();
