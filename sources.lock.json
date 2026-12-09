@@ -9679,7 +9679,7 @@
       "executable": false
     },
     "tests/delegation-browser/calling-journey.mjs": {
-      "sha256": "8eee3eff2b355fc911bbc016ac845cf46c941b9af1ecc22b9f166837b632b583",
+      "sha256": "3c67591a0831c653cf94d7a5530929b80b8cdee9e637a07dab4ffe86f6c081fd",
       "executable": false
     },
     "tests/delegation-browser/journey.mjs": {
