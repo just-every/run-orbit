@@ -6,7 +6,7 @@ import {audit} from '../records/shared';
 export type LibraryKind='template'|'snippet'|'signature';
 export interface LibraryEntry {id:string;kind:LibraryKind;name:string;subject:string;body:string;visibility:'private'|'shared';owner_id:string;revision:number;updated_at:string}
 export type LibraryInput=Pick<LibraryEntry,'kind'|'name'|'subject'|'body'|'visibility'>;
-export const mergeFields=['contact.name','contact.email','contact.job_title','company.name','deal.title','owner.name','owner.email'] as const;
+export const mergeFields=['contact.name','contact.first_name','contact.email','contact.job_title','company.name','deal.title','owner.name','owner.email'] as const;
 export function validateFields(text:string){
  const rest=text.replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(_,key:string)=>{if(!(mergeFields as readonly string[]).includes(key))throw new WorkbenchError(400,`Unsupported merge field: ${key}. Choose a listed field.`);return '';});
  if(rest.includes('{{')||rest.includes('}}'))throw new WorkbenchError(400,'Complete each merge field with {{ and }}.');

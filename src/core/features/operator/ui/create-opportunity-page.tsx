@@ -23,15 +23,17 @@ export function CreateOpportunityPage() {
   if(company)setValues(current=>current.companyId?current:{...current,companyId:company.id,companyName:company.name});
   if(contact){setContactIds(current=>current.length?current:[contact.id]);setPrimaryContactId(current=>current??contact.id);}
  },[resource.data]);
+ // A deal left untitled takes the name of the person it is about, else of the company.
+ const fallbackTitle=values.contactName.trim()||resource.data?.contacts.find(item=>item.id===(primaryContactId??contactIds[0]))?.name?.trim()||values.companyName.trim();
  function field(name:'contactName'|'email'|'title'|'value',label:string,type='text') {
-  const required=name==='contactName'?!contactIds.length||!!values.email.trim():name==='email'?!contactIds.length||!!values.contactName.trim():true;
-  return <label>{label}<input disabled={disabled} required={required} type={type} maxLength={type==='text'?200:undefined} min={type==='number'?'0':undefined} max={type==='number'?'1000000000':undefined} step={type==='number'?'0.01':undefined} value={values[name]} onChange={event=>setValues({...values,[name]:event.target.value})}/></label>;
+  const required=name==='contactName'?!contactIds.length||!!values.email.trim():name==='email'?!contactIds.length||!!values.contactName.trim():name==='title'?!fallbackTitle:true;
+  return <label>{label}<input disabled={disabled} placeholder={name==='title'&&fallbackTitle?fallbackTitle:undefined} required={required} type={type} maxLength={type==='text'?200:undefined} min={type==='number'?'0':undefined} max={type==='number'?'1000000000':undefined} step={type==='number'?'0.01':undefined} value={values[name]} onChange={event=>setValues({...values,[name]:event.target.value})}/></label>;
  }
  async function save(event:FormEvent) {
   event.preventDefault();setSaving(true);setError(null);
   try {
    const {id}=await workbenchRequest<{id:string}>('/opportunities',{
-    title:values.title,ownerId:values.ownerId||null,stageId:values.stageId||resource.data?.stages[0]?.id,valueCents:Math.round(Number(values.value)*100),
+    title:values.title.trim()||fallbackTitle,ownerId:values.ownerId||null,stageId:values.stageId||resource.data?.stages[0]?.id,valueCents:Math.round(Number(values.value)*100),
     ...(values.companyId?{companyId:values.companyId}:{companyName:values.companyName}),
     contactIds,...(primaryContactId?{primaryContactId}:{}),
     ...(values.contactName.trim()?{contactName:values.contactName}:{}),...(values.email.trim()?{email:values.email}:{})
