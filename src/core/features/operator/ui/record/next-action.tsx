@@ -3,13 +3,14 @@ import {Link} from '@tanstack/react-router';
 import type {OpportunityDetail,WorkspacePresentation} from '../operator-api';
 import {RecommendationRefresh} from '../manual-action';
 import {workbenchRequest} from '../workbench-api';
-import {formatDateTime,label,sourceLabel} from '../formatters';
+import {formatDateTime,label,reasonWords,sourceLabel} from '../formatters';
 
 const kindWords:Record<string,[string,string]>={'email.replied':['reply','replies'],'email.sent':['message sent','messages sent'],'meeting.booked':['meeting booked','meetings booked'],'meeting.completed':['meeting held','meetings held'],'form.submitted':['form','forms'],'content.downloaded':['download','downloads'],'page.viewed':['visit','visits'],'email.bounced':['delivery problem','delivery problems']};
 const shortKind:Record<string,string>={'email.replied':'Reply','email.sent':'Sent','meeting.booked':'Meeting','meeting.completed':'Meeting','form.submitted':'Form','email.bounced':'Bounce','page.viewed':'Visit','content.downloaded':'Download'};
 export const signalKind=(type:string)=>shortKind[type]??label(type);
 const count=(type:string,n:number)=>{const words=kindWords[type];return `${n} ${words?words[n===1?0:1]:label(type).toLowerCase()}`;};
 const firstName=(name:string)=>name.split(/\s+/)[0]??name;
+export const defaultNextLine='Write to them, or move the stage when something changes.';
 
 /** The contact each signal came with, where its timeline line names one. */
 export function signalContacts(opportunity:OpportunityDetail){
@@ -36,9 +37,9 @@ export function nextActionCitation(opportunity:OpportunityDetail,presentation:Wo
 export function NextAction({opportunity,presentation,aiConfigured,reload,composing,onCompose,deal,readOnly=false}:{opportunity:OpportunityDetail;presentation:WorkspacePresentation;aiConfigured:boolean;reload:()=>void;composing:boolean;onCompose:()=>void;deal?:ReactNode;readOnly?:boolean}){
  const rec=opportunity.recommendation,contacts=signalContacts(opportunity);
  const citation=nextActionCitation(opportunity,presentation,contacts);
- const reasonChip=opportunity.lifecycle==='open'&&opportunity.queueState==='now'&&opportunity.queueReason?opportunity.queueReason:null;
+ const reasonChip=opportunity.lifecycle==='open'&&opportunity.queueState==='now'&&opportunity.queueReason?reasonWords(opportunity.queueReason):null;
  // The Why NOW chip already says the queue reason, so the line never repeats it.
- const line=citation.line??(reasonChip?null:opportunity.queueReason)??'Review the customer evidence and choose your next step.';
+ const line=citation.line??(reasonChip||!opportunity.queueReason?null:reasonWords(opportunity.queueReason))??defaultNextLine;
  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
  async function finish(outcome:'completed'|'skipped'){if(!rec)return;setBusy(true);setError('');try{await workbenchRequest(`/recommendations/${rec.id}/complete`,{outcome,note:''});reload();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <section className="operator-surface r-next" aria-labelledby={`next-${opportunity.id}`} data-testid="next-action">

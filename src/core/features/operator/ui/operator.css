@@ -193,6 +193,8 @@
 .workbench-form label { display: grid; gap: 7px; }
 .workbench-form :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { width: 100%; min-width: 0; }
 .workbench-form > p { margin: 0; color: var(--ob-body); font-size: 15px; line-height: 1.55; }
+.workbench-modes { margin: 18px 0 0; color: var(--ob-muted); }
+.people-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; max-height: 320px; overflow: auto; }
 .workbench-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .workbench-summary dl { margin: 12px 0 0; }
 .workbench-summary dl div { padding: 14px 0; border-bottom: 1.5px solid var(--ob-line); }

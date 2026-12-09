@@ -24,7 +24,9 @@ async function decisions(db:D1Database,id:string){
 function ruleFindings(source:DealEvidence,rules:RoleRule[],promises:Awaited<ReturnType<typeof promiseLines>>,now:Date):Finding[]{
  const {deal,context,lastSend}=source,findings:Finding[]=[],primary=context.stakeholders.find(person=>person.isPrimary);
  const rolesQuote=source.evidence.find(item=>item.id===`${deal.id}#roles`)!.text;
- for(const rule of rules)if(rule.required&&!context.stakeholders.some(person=>person.roles.includes(rule.role)))
+ // One person and no company (an invitee, a single buyer) decides for themselves, so no buying role is missing.
+ const lone=context.stakeholders.length<=1&&!context.company;
+ for(const rule of rules)if(rule.required&&!lone&&!context.stakeholders.some(person=>person.roles.includes(rule.role)))
   findings.push({key:`absent-role:${rule.role}`,kind:'absent-role',title:`No contact is recorded as ${roleLabel(rule.role)} on this deal`,citations:[{evidenceId:`${deal.id}#roles`,quote:rolesQuote}],inference:null,nextTask:`Ask ${primary?.name??primary?.email??'your contact'} who acts as ${roleLabel(rule.role)} and record them on the deal`,dismissed:null});
  for(const line of promises)findings.push({key:`missed-promise:${line.id}`,kind:'missed-promise',title:`${line.detail}: ${line.title}`,citations:[{evidenceId:line.id,quote:line.title}],inference:null,nextTask:`Follow up on “${line.title}”`,nextTaskDueAt:line.dueAt,dismissed:null});
  for(const taskId of source.overdueTasks){const task=source.evidence.find(item=>item.id===taskId)!;findings.push({key:`missed-promise:task:${taskId}`,kind:'missed-promise',title:`Task past its due time: ${task.text}`,citations:[{evidenceId:taskId,quote:task.text}],inference:null,nextTask:`Complete or reschedule “${task.text}”`,nextTaskDueAt:task.occurredAt,dismissed:null});}

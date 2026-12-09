@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { exerciseUnassignedOpportunity } from './opportunity-defaults.mjs';
+import { addPeopleFromList } from './people-list.mjs';
 import { authenticateOperator } from './operator-session.mjs';
 test('a real account, attributed event and durable reviewed draft can be created',async({page,context})=>{
   test.setTimeout(60_000);
@@ -41,6 +42,7 @@ test('a real account, attributed event and durable reviewed draft can be created
   expect((await (await page.request.get('/api/v1/records/company')).json()).records.length).toBe(companiesBefore.length);
   expect((await (await page.request.get('/api/v1/records/contact')).json()).records.length).toBe(contactsBefore.length);
   await exerciseUnassignedOpportunity(page,created.contacts[0],label);
+  await addPeopleFromList(page,created.contacts[0]);
   // OR3+OR4: one page per deal; its value saves when left, with the PATCH carrying the value it replaces.
   await page.goto(`/app/opportunities/${opportunityId}`);
   const value=page.getByTestId('record-details').getByLabel('Value',{exact:true});

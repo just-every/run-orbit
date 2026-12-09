@@ -47,3 +47,6 @@ export function label(value: string): string {
 
 /** Earlier local events included an operator ID in this source label. */
 export const sourceLabel=(source:string)=>source.startsWith('Operator-attested customer event (')?'Operator-attested customer event':source;
+
+/** The recorded queue reason in plain words: a deal someone just added reads as that, not as a system event. */
+export const reasonWords=(reason:string)=>reason==='Operator created opportunity'?'Just added':reason;

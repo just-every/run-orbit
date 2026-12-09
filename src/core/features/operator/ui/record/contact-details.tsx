@@ -19,7 +19,7 @@ export const emailParse=(name:()=>string):Parse=>text=>{const value=text.trim();
 
 /** Deals: each deal's title as a link, then its stage, value and owner. */
 export function DealRows({deals,workspace}:{deals:RecordDeal[];workspace:any}){
- return deals.length?<ul className="r-deal-rows">{deals.map(deal=><li key={deal.id}><Link to="/app/opportunities/$id" params={{id:deal.id}}>{deal.title}</Link><p>{[deal.lifecycle==='open'?deal.stage_name:deal.lifecycle==='won'?'Won':'Lost',formatCurrency(deal.value_cents,workspace),deal.owner_name??'Unassigned'].filter(Boolean).join(' · ')}</p></li>)}</ul>:<p className="r-note">No deals yet.</p>;
+ return deals.length?<ul className="r-deal-rows">{deals.map(deal=><li key={deal.id}><Link to="/app/opportunities/$id" params={{id:deal.id}}>{deal.title}</Link><p>{[deal.lifecycle==='open'?deal.stage_name:deal.lifecycle==='won'?'Won':'Lost',deal.value_cents?formatCurrency(deal.value_cents,workspace):null,deal.owner_name??'Unassigned'].filter(Boolean).join(' · ')}</p></li>)}</ul>:<p className="r-note">No deals yet.</p>;
 }
 
 /** Email permission (RECORD-012): Do not contact asks once and stops their scheduled mail; going back to Contactable is

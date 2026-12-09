@@ -7,7 +7,7 @@ import { useCallback, useRef, useState } from "react";
 import { useHashMap } from "./hash-target";
 import { Link } from "@tanstack/react-router";
 
-import { formatDateTime, label } from "./formatters";
+import { formatDateTime, label, reasonWords } from "./formatters";
 import { operatorApi } from "./operator-api";
 import { OperatorShell, OperatorState } from "./operator-shell";
 import { useOperatorResource } from "./use-operator-resource";
@@ -88,7 +88,7 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
                 </div>
                 <div className="operator-queue-card__reason">
                   <strong>Why NOW</strong>
-                  <span>{opportunity.queueReason ?? "No queue reason recorded."}</span>
+                  <span>{opportunity.queueReason ? reasonWords(opportunity.queueReason) : "No queue reason recorded."}</span>
                   <small>Latest signal: <span>{resource.data ? formatDateTime(opportunity.lastContributingSignalAt, resource.data.presentation) : "Not recorded"}</span></small>
                 </div>
               </Link>

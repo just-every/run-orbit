@@ -8,6 +8,8 @@ import {closedOn} from './deal-outcome';
 
 type Asking={kind:'won'|'lost'}|{kind:'delete'}|null;
 const noun:Record<RecordKind,string>={opportunity:'opportunity',contact:'contact',company:'company'};
+// A deal closes as a yes or a no: words that read the same for a customer buying and a person taking an invitation.
+const answer={won:'yes',lost:'no'} as const;
 
 /** "Created 29 Oct 2026, 4:41 pm · updated 7:05 pm": the update's day only when it differs. */
 export function CreatedLine({created,updated}:{created?:string;updated?:string}){
@@ -30,11 +32,11 @@ export function RecordFoot({kind,id,name,record,deleteSentence,onChanged}:{kind:
  return <div className="r-foot">
   {closed?<p className="r-closed">{closedOn(record)}{record.close_reason?` · ${record.close_reason}`:''}</p>:null}
   <div className="r-foot-actions">
-   {kind==='opportunity'&&!closed?<><button type="button" className="r-pill" aria-expanded={asking?.kind==='won'} onClick={ask({kind:'won'})}>Close as won</button><button type="button" className="r-pill" aria-expanded={asking?.kind==='lost'} onClick={ask({kind:'lost'})}>Close as lost</button></>:null}
+   {kind==='opportunity'&&!closed?<><button type="button" className="r-pill" aria-expanded={asking?.kind==='won'} onClick={ask({kind:'won'})}>They said yes</button><button type="button" className="r-pill" aria-expanded={asking?.kind==='lost'} onClick={ask({kind:'lost'})}>They said no</button></>:null}
    {closed?<button type="button" className="r-pill" disabled={busy} onClick={()=>void close('open')}>Reopen</button>:null}
    <button type="button" className="operator-text-button r-danger" aria-expanded={asking?.kind==='delete'} onClick={ask({kind:'delete'})}>Delete {noun[kind]}</button>
   </div>
-  {asking&&asking.kind!=='delete'?<InlineConfirm focusAction={false} sentence={`Close ${name} as ${asking.kind}? Its scheduled follow-ups stop.`} action={`Close as ${asking.kind}`} keep="Cancel" busy={busy} error={error} onConfirm={()=>void close(asking.kind)} onKeep={keep}>
+  {asking&&asking.kind!=='delete'?<InlineConfirm focusAction={false} sentence={`Close ${name}: they said ${answer[asking.kind]}? Its scheduled follow-ups stop.`} action={`Close: said ${answer[asking.kind]}`} keep="Cancel" busy={busy} error={error} onConfirm={()=>void close(asking.kind)} onKeep={keep}>
    <label>Why it closed<textarea autoFocus rows={2} maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)}/></label>
   </InlineConfirm>:null}
   {asking?.kind==='delete'?<InlineConfirm sentence={deleteSentence} action="Delete" keep="Keep it" busy={busy} error={error} onConfirm={()=>void remove()} onKeep={keep}/>:null}

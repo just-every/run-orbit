@@ -43,7 +43,7 @@ export function RecordsPage({kind}:{kind:RecordKind}){
  const empty=kind==='opportunity'&&!loading&&!error&&!records.length&&!filtered;
  useEffect(()=>{if(!empty||customers!==undefined)return;void Promise.all([recordsRequest<{records:CustomerRecord[]}>('records/company'),recordsRequest<{records:CustomerRecord[]}>('records/contact')]).then(([companies,contacts])=>setCustomers(companies.records.length+contacts.records.length>0)).catch(()=>setCustomers(true));},[empty]);
  const emptyWords=kind==='opportunity'&&customers===false?'No customers yet. Add your first customer to start tracking opportunities.':`No ${pluralName[kind].toLowerCase()} yet.`;
- return <OperatorShell title="Records" action={full?<Link className="operator-button" to={`${listPath[kind]}/new`}>{newWords[kind]}</Link>:undefined}><div className="records-workspace">
+ return <OperatorShell title="Records" action={full?<>{kind==='opportunity'?<Link className="operator-text-button" to="/app/opportunities/new" search={{list:1}}>Add from a list</Link>:null}<Link className="operator-button" to={`${listPath[kind]}/new`}>{newWords[kind]}</Link></>:undefined}><div className="records-workspace">
   <nav className="records-tabs" aria-label="Record types">{kinds.map(type=><Link key={type} to={listPath[type]} aria-current={type===kind?'page':undefined}>{pluralName[type]}</Link>)}</nav>
   {error?<OperatorState kind="error">{error}</OperatorState>:null}
   <RecordsFilters query={query} onQuery={setQuery} filters={filters} onFilters={next=>go(searchFilters(next))} settings={settings} opportunities={kind==='opportunity'}/>

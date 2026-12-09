@@ -1,8 +1,8 @@
 import {useEffect,useState,type ReactNode} from 'react';
 import {Link} from '@tanstack/react-router';
 import {operatorApi,type OpportunityDetail} from '../operator-api';
-import {formatCurrency} from '../formatters';
-import {nextActionCitation,signalContacts} from './next-action';
+import {formatCurrency,reasonWords} from '../formatters';
+import {defaultNextLine,nextActionCitation,signalContacts} from './next-action';
 
 export interface RecordDeal{id:string;title:string;lifecycle:string;queue_state:string;score:number;stage_name?:string;value_cents:number;owner_name?:string|null}
 
@@ -19,9 +19,9 @@ export function RecordNextAction({name,deal,workspace,onWrite,writing,email,newD
  return <section className="operator-surface r-next" aria-labelledby="record-next" data-testid="next-action">
   <h2 id="record-next" className="sr-only">Next action</h2>
   {deal?<>
-   <p className="r-next-deal"><Link to="/app/opportunities/$id" params={{id:deal.id}}>{deal.title}</Link>{[deal.stage_name,formatCurrency(deal.value_cents,workspace)].filter(Boolean).map(part=>` · ${part}`).join('')}</p>
-   {detail?.queueReason?<div className="r-why"><span className="r-why-label">Why NOW</span><span className="r-chip">{detail.queueReason}</span></div>:null}
-   {citation?<p className="r-next-line">{citation.line??'Review the customer evidence and choose your next step.'}</p>:null}
+   <p className="r-next-deal"><Link to="/app/opportunities/$id" params={{id:deal.id}}>{deal.title}</Link>{[deal.stage_name,deal.value_cents?formatCurrency(deal.value_cents,workspace):null].filter(Boolean).map(part=>` · ${part}`).join('')}</p>
+   {detail?.queueReason?<div className="r-why"><span className="r-why-label">Why NOW</span><span className="r-chip">{reasonWords(detail.queueReason)}</span></div>:null}
+   {citation?<p className="r-next-line">{citation.line??defaultNextLine}</p>:null}
    {citation?.when?<p className="r-next-when">{citation.when}</p>:null}
   </>:<p className="r-next-line">No open deal needs {name} now.</p>}
   {blocked}
