@@ -14,7 +14,7 @@ import {mailedIdentity} from '../support/email-link';
 import {signedMailProof} from '../support/signed-mail-proof';
 import {testAuth} from '../support/test-auth';
 
-test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin and setup-owner removal preserve sign-in authority',async()=>{
+test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin, the owner key and setup-owner removal preserve sign-in authority',async()=>{
  const fixture=await isolatedDatabase(),db=fixture.db,owner=createId(),stage=createId(),now=new Date().toISOString();
  try {
   await db.prepare("INSERT INTO owner_bootstrap VALUES('initial-owner',?,'owner@orbit.test','Owner','Owner settings','UTC','USD',?,?)").bind(owner,JSON.stringify([{id:stage,name:'New'}]),now).run();
@@ -87,7 +87,7 @@ test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin and setup-o
   assert.equal(offPage!.status,200);
   const offText=await offPage!.text();
   assert.ok(offText.includes(publicProductConfig.name));
-  assert.match(offText,/rer signin/);
+  assert.match(offText,/href="\/auth\/owner-key\/signin"/,'mail off, the page offers the owner key');
   const proof = () => new Request(mail.origin+'/auth/rer-mail-proof',{method:'HEAD',headers:{'rer-mail-proof':'rer-mail-proof/1'}});
   assert.equal((await offAsk(proof()))!.status,404,'the route needs deployed Worker identity');
   const deployed = {...mailOff,RER_DEPLOY_FINGERPRINT:'synthetic-orbit-deployment',RER_VERSION:{id:crypto.randomUUID()}};
@@ -121,6 +121,17 @@ test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin and setup-o
    assert.equal(admitted.length,1,'the link signs the owner in once');
    const offToken=admitted[0]!.headers.get('set-cookie')!.split(';')[0]!.split('=')[1]!;
    assert.equal(((await(await request(offToken)).json()) as any).owner.email,ownerEmail,'the mail-off session is the owner\'s');
+   // The owner's own way back with no one minting a link: the owner key made while signed in, pasted at sign-in.
+   const offCookie=admitted[0]!.headers.get('set-cookie')!.split(';')[0]!;
+   assert.equal((await offAsk(mail.post('/auth/owner-key',{json:{}})))!.status,403,'only the signed-in owner makes a key');
+   const made=await offAsk(mail.post('/auth/owner-key',{json:{},cookie:offCookie}));
+   assert.equal(made!.status,201);
+   const {key}=await made!.json() as {key:string};
+   const keyed=await offAsk(mail.post('/auth/owner-key/signin',{json:{key}}));
+   assert.equal(keyed!.status,303);
+   const keyToken=keyed!.headers.get('set-cookie')!.split(';')[0]!.split('=')[1]!;
+   assert.equal(((await(await request(keyToken)).json()) as any).owner.email,ownerEmail,'the key opens the owner\'s session');
+   assert.equal((await offAsk(mail.post('/auth/owner-key/signin',{json:{key:'0000-0000-0000-0000-0000-0000-0000-0000'}})))!.status,400);
   } finally {await rm(stateDir,{recursive:true,force:true});}
 
   const remove=(token:string,id:string)=>request(token,`settings/operators/${id}`,'DELETE',{confirmed:true});

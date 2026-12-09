@@ -13,7 +13,7 @@ export function TeamArea(){
  const settings=useWorkspaceSettings();
  return <SettingsArea title="Team">
   {settings.error?<OperatorState kind="error">{settings.error.message}</OperatorState>:null}
-  {settings.data?<><OperatorSettings operators={settings.data.operators} local={settings.data.local} onChanged={settings.changed}/><OwnerSettings owner={settings.data.owner} onSaved={settings.changed}/></>:settings.error?null:<OperatorState>Loading your team…</OperatorState>}
+  {settings.data?<><OperatorSettings operators={settings.data.operators} local={settings.data.local} onChanged={settings.changed}/><OwnerSettings owner={settings.data.owner} onSaved={settings.changed}/>{settings.data.owner?.editable?<section className="operator-surface settings-card" aria-labelledby="team-owner-key"><h2 id="team-owner-key">Owner key</h2><p className="settings-card__line">Sign in without email and without anyone else: make an owner key, keep it in your password manager, and use Sign in with your owner key on the sign-in page.</p><a href="/auth/owner-key">Owner key</a></section>:null}</>:settings.error?null:<OperatorState>Loading your team…</OperatorState>}
   <SignInPolicy/>
   <FoldWorkspace key={JSON.stringify(settings.data?.operators)} embedded title="Collaborators">{workspace=><CollaboratorConsole workspaceId={workspace}/>}</FoldWorkspace>
   <LinkCard title="Shared records" text="The records each collaborator can see or change." href="/app/shared-records"/>

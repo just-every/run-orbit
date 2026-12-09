@@ -1,10 +1,10 @@
-# Orbit 0.4.23
+# Orbit 0.4.24
 
 Date: 2026-12-09
 
-Previous version: 0.4.22
+Previous version: 0.4.23
 
-A list added with Add from a list now names anyone who comes in as Do not contact (an address that unsubscribed or was erased before stays stopped), instead of counting them silently, and a name written Last, First (Okafor, Marta) reads Marta Okafor so a first-name greeting opens right. Put back to v0.4.22 by redeploying it on the same D1; no migrations. This release stays on rer 0.2.191.
+The owner can now sign in without email and without anyone sending a link. Under Settings › Team, Owner key makes a key to keep in a password manager; Sign in with your owner key on the sign-in page takes it. A new key replaces the old one. No migrations.
 
 ## Update instructions
 

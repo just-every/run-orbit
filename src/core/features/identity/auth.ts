@@ -13,6 +13,7 @@ import { sessionStore } from './store';
 import {OwnerClaimError} from '@runeditrun/rer/modules/owner-claim';
 import {ownerClaimResponse} from './owner-claim';
 import {ownerSigninResponse} from './owner-signin';
+import {createOwnerKeyHandler,ownerSigninRequest,OWNER_KEY_PATH,OWNER_KEY_SIGNIN_PATH} from './owner-key.mjs';
 import {demoSignIn} from './demo-signin';
 
 export const clientIp = (local: boolean) => (request: Request) => local ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '';
@@ -59,7 +60,7 @@ export type OrbitIdentity = NonNullable<ReturnType<typeof createOrbitIdentity>>;
 
 // PUBLIC-003: before an installation has its sign-in settings the page says so; the auth API refuses.
 /** A sign-in page with no way in yet: it says why and presents no credential field (PUBLIC-003). */
-const noWayIn = (message: string, method = 'GET') => new Response(method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in</title></head><body><main><h1>Sign in</h1><p role="alert">${message}</p><p><a href="/">Home</a></p></main></body></html>`, { status: 200, headers: { ...securityHeaders(), 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+const noWayIn = (message: string, method = 'GET') => new Response(method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in</title></head><body><main><h1>Sign in</h1><p role="alert">${message}</p><p><a href="/auth/owner-key/signin">Sign in with your owner key</a></p><p><a href="/">Home</a></p></main></body></html>`, { status: 200, headers: { ...securityHeaders(), 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
 const unconfigured = (path: string) => path === '/signin'
   ? noWayIn('Sign-in is not configured for this installation yet. Ask the person who runs it to finish its setup.')
   : Response.json({ error: 'auth_unconfigured' }, { status: 503, headers: securityHeaders() });
@@ -81,13 +82,18 @@ export async function identityResponse(request: Request, bindings: PlatformBindi
     if (bindings.RER_DEMO === '1' && (path === '/signin' && request.method === 'GET' || path === '/auth/demo/enter')) return await demoSignIn(request, identity);
     if (path === '/auth/owner-claim') return await ownerClaimResponse(request, bindings, identity);
     if (path === '/auth/owner-signin') return await ownerSigninResponse(request, identity);
+    // The owner key (Base): the signed-in owner makes it at /auth/owner-key and signs in with it at /auth/owner-key/signin,
+    // with mail off and no rer signin link, through the same owner grant /auth/owner-signin consumes.
+    if (path === OWNER_KEY_PATH || path === OWNER_KEY_SIGNIN_PATH) return await createOwnerKeyHandler({ db: bindings.DB, config: { origin: config.origin, local: config.local, branding: { ...auth.presentation } },
+      async owner(request) { const session = await auth.getSession(request); return session?.operator.role === 'owner' && session.operator.status === 'active' ? session.operator.id : null; },
+      signIn: (request, token) => ownerSigninResponse(ownerSigninRequest(request, token), identity) })(request);
     // PUBLIC-003: without sign-in mail and no linked provider there is no way in, so the page
     // says so and presents no credential field (Base's page always offers the email form).
     if (path === '/signin' && ['GET', 'HEAD'].includes(request.method) && !config.MAIL_FROM && !(await auth.providers?.list() ?? []).some(p => p.visible)) {
       const refusedProvider=['oidc_admission_denied','oidc_provider_required','oidc_sign_in_disabled'].includes(new URL(request.url).searchParams.get('notice')??'');
       // Mail off (MAIL_PROVIDER=none): the owner's way in is a one-time link from `rer signin`.
       const mailOff=bindings.MAIL_PROVIDER?.trim()==='none';
-      return noWayIn((refusedProvider?'Provider sign-in was refused. ':'')+(mailOff?`Sign-in email is off for ${escapeHtml(publicProductConfig.name)}. Its owner signs in with a one-time link from rer signin.`:'Sign-in email is not available right now. Ask the person who runs this app to check its mail settings.'), request.method);
+      return noWayIn((refusedProvider?'Provider sign-in was refused. ':'')+(mailOff?`Sign-in email is off for ${escapeHtml(publicProductConfig.name)}. Its owner signs in with their owner key.`:'Sign-in email is not available right now. Ask the person who runs this app to check its mail settings.'), request.method);
     }
     // Links from Orbit's retired sign-in engine cannot be redeemed; offer a new one.
     if (path === '/auth/verify') return new Response(null, { status: 303, headers: { ...securityHeaders(), Location: '/signin' } });

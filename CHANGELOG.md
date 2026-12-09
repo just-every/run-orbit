@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.24 — 2026-12-09
+
+- The owner signs in without mail and without a fleet-minted link: **Settings › Team › Owner key** makes an owner key (shown once; keep it in a password manager) and **Sign in with your owner key** on the sign-in page takes it. A new key ends the old one, and it works only while its holder is the active setup owner. It is Base's owner key (rer 0.2.217, `src/core/features/identity/owner-key.mjs`), completing through the same one-time owner grant `rer signin` writes into `oa_owner_signins`; nothing is stored beyond its digest. With mail off the sign-in page now says the owner signs in with their owner key and links to it.
+- Stay on rer 0.2.191; no migrations.
+
 ## 0.4.23 — 2026-12-09
 
 - Add from a list names anyone it brings in as Do not contact: an address that unsubscribed or was erased before keeps that stop, and the result now lists those people with a link under "Added as Do not contact" instead of counting them silently with the rest.
