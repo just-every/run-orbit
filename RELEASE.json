@@ -1,8 +1,8 @@
 {
-  "version": "0.4.21",
-  "previousVersion": "0.4.20",
+  "version": "0.4.22",
+  "previousVersion": "0.4.21",
   "date": "2026-12-09",
-  "publicReleaseNotes": "A marketer working an invitation list can now start a message with the person's first name ({{contact.first_name}} in a template), leave a new deal untitled so it takes the person's name, and copy the reviewed subject and message from the draft page to send from their own mailbox while Orbit has no mail sender. Put back to v0.4.20 by redeploying it on the same D1; no migrations. This release stays on rer 0.2.191.",
+  "publicReleaseNotes": "A marketer working an invitation list can now paste or upload a plain list of names and emails (Records › Opportunities › Add from a list) and get one contact and one deal per person in the chosen stage, with no ID column and nobody marked do-not-contact; people already in Orbit are linked and left as they are. A deal with one person and no company no longer warns that no decision-maker is recorded. The deal page reads They said yes / They said no instead of Close as won / lost, Why NOW reads Just added for a deal someone added, and a zero value shows as empty instead of USD 0. Put back to v0.4.21 by redeploying it on the same D1; no migrations. This release stays on rer 0.2.191.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],

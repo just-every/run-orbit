@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.22 — 2026-12-09
+
+- Records › Opportunities › **Add from a list** (also "A list of people" on the new-opportunity page): paste or upload a plain list, one person per line (`Name, email`, `Name <email>`, a bare email, or rows copied from a spreadsheet or CSV; a header row is read by its column names). No ID column is needed. Each new person becomes a contact with a deal named after them in the chosen stage, exactly as the one-person form makes them: contactable unless they already asked to stop. People already in Orbit are linked and left unchanged, and unreadable or repeated lines are listed before anything is added.
+- A deal with one person and no company no longer shows "no contact is recorded as decision-maker": that person decides for themselves. Deals with a company or several people keep the rule and its settings.
+- Deal page words: "Close as won / Close as lost" read "They said yes / They said no"; a deal someone added reads "Why NOW: Just added" instead of "Operator created opportunity"; the default next-step line reads "Write to them, or move the stage when something changes." Closed deals still read Won and Lost in lists, the board and reports.
+- A deal value of zero shows as empty ("Add a value") instead of "USD 0" on the deal, its list row and the contact's deal rows.
+- Stay on rer 0.2.191.
+
+No database migrations are required when upgrading from 0.4.21.
+
+### Put back to 0.4.21
+
+Redeploy the signed v0.4.21 on the same D1 and deployment identity. Nothing in the database changes; people added from a list stay as ordinary contacts and deals.
+
 ## 0.4.21 — 2026-12-09
 
 - Message templates and drafts gain `{{contact.first_name}}`, the first word of the contact's name, so an invitation can open "Hi Marta," instead of the full name. It is listed with the other merge fields and shown as "Contact first name" in merge review.
