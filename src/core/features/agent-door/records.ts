@@ -1,6 +1,7 @@
 import {defineTool, ToolRefusal, type ToolContext, type ResourceContext, type ClassAndFacts, type ResourceDefinition, type JsonSchema} from '../../../base/modules/agent-door/index.ts';
 import {GraphRecords} from '../graph/repository';
 import {RecordsRepository} from '../records/repository';
+import {schemas} from '../records/schema';
 import type {RecordKind} from '../records/shared';
 import {restrictedEdit} from '../access/native-boundary';
 import {privatePaths} from '../access/field-policy';
@@ -94,6 +95,9 @@ export function recordTools(bindings:PlatformBindings) {
       run:async(args,ctx)=>{
         await nativeAuthority(bindings.DB,ctx.person.id);
         const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx),kind=args.kind as RecordKind;
+        // The record schema's first refusal is named, so the caller can correct the field (a deal needs a stage_id, for one).
+        const refused=schemas[kind].safeParse(args.record).error?.issues[0];
+        if(refused)throw new ToolRefusal('invalid_arguments',refused.message,{field:refused.path.join('.')||'record',reason:refused.code==='invalid_type'&&refused.message.endsWith('received undefined')?'missing':'invalid'});
         const plan=await new RecordsRepository(db).prepareSave(kind,args.record,ctx.person.id,undefined,{ordinaryEdit:true});
         await db.batch(plan.statements);
         const uri=recordUri(kind,plan.id);

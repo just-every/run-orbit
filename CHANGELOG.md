@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.26 — 2026-12-10
+
+- A company's agent learns what Orbit is for from its door: `initialize` now says Orbit is the company's sales pipeline, the routine work an agent does (find deals that need a follow-up, find the person on them, draft the message), where that draft waits for its owner (on the deal, as not sent) and that only a person sends it, and where the guide is. It said only "tools for the sales rep specialist". The guide gains a short section on the same pass.
+- A call the door refuses as `invalid_arguments` names the field and whether it is missing or invalid. A new deal without a stage, a draft for a contact who is not on the deal and a draft for a contact who must not be contacted now say what to correct; the last two used to fail with "Tool execution failed".
+- Stay on rer 0.2.191; no migrations.
+
+### Put back to 0.4.25
+
+Redeploy the signed v0.4.25 on the same D1 and deployment identity. Nothing in the database changes.
+
 ## 0.4.25 — 2026-12-10
 
 - **I sent this from my own mailbox** on the draft page: with no mail sender a marketer copies the message and sends it themselves, and Orbit now records who said so and when. The deal and contact show that send ("sent by … from their own mailbox · Orbit did not send it") instead of an unsent draft marked "review needed", and NOW stops listing it as an unsent draft. No message or delivery is recorded, because Orbit sent nothing.

@@ -1,12 +1,12 @@
 {
-  "version": "0.4.25",
-  "previousVersion": "0.4.24",
+  "version": "0.4.26",
+  "previousVersion": "0.4.25",
   "date": "2026-12-10",
-  "publicReleaseNotes": "With no mail sender, a marketer copies the message and sends it from their own mailbox. The draft page now has I sent this from my own mailbox: it records who said so and when, and the deal and contact then show that send (Orbit did not send it and has no delivery report) instead of an unsent draft that needs review, and NOW no longer lists it as unsent. The Unconfirmed chip beside a person now shows only on a deal with a company or several people. The sign-in page with mail off is styled like the other sign-in pages. No migrations.",
+  "publicReleaseNotes": "A company's agent now learns from Orbit's door what Orbit is for and how to follow up a quiet deal: find it, find the person, leave a draft on the deal for its owner to send. A refused call names the field to fix, and a draft for the wrong contact says so instead of failing. No migrations.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve company copy in src/first-run.json, branding in src/branding.json and your existing customizations. Merge the release, reinstall from the frozen lockfile, rebuild and verify the sales workspace and agent grants. No database migrations are required."
+  "agentUpdateInstructions": "Preserve company copy in src/first-run.json, branding in src/branding.json and your existing customizations. Merge the release, reinstall from the frozen lockfile, rebuild and verify the sales workspace and agent grants. No database migrations are required; to put back, redeploy v0.4.25."
 }

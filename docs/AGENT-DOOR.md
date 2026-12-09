@@ -31,6 +31,22 @@ customer events. Prepare and revise an exact saved draft, then inspect it. Draft
 preparation does not approve, schedule or send a message. Customer-send tools
 still need native integration with the aligned company-policy contract.
 
+## Follow up a deal that has gone quiet
+
+`orbit.briefs.read` gives the stale interval in days and what is already overdue.
+`orbit.records.list` with `kind` `opportunity` gives each deal's `lifecycle`,
+`queue_state`, `next_due_at` and `updated_at`, so an open deal untouched past
+that interval is due. A deal's `stage_id` is an id; the owner names the stages.
+Find the person on the deal with `orbit.records.list` and `kind` `contact`, by
+the deal's `company_id` or the name in its title. `orbit.drafts.create` with
+`kind` `opportunity`, the deal's id and that contact's id saves a private draft;
+`orbit.drafts.update` edits it. A contact who is not on the deal, or who must not
+be contacted, is refused with the reason. The draft waits on the deal's Activity
+as "not sent", at `/app/opportunities/<deal id>`. It does not show in NOW or the
+Brief, so tell the owner where it is. The door cannot approve or send it. Where Orbit has no mail sender the owner copies the message,
+sends it from their own mailbox and presses "I sent this from my own mailbox";
+where it has one the owner approves and sends.
+
 ## Identity and policy
 
 Signed Business settings at `/api/rer/business-settings` bind `owner_id` and team
