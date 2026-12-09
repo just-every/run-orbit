@@ -74,18 +74,20 @@ export function DraftPage() {
   if (!draft || !resource.data) return null;
   const presentation = resource.data.presentation;
   const submitted = resource.data.submitted ?? justSubmitted;
+  const byHand = draft.sentByHand;
   const contacts=resource.data.opportunity?.contacts??resource.data.contactContext?.contacts??[];
 
   return (
     <OperatorShell
       eyebrow="Human-reviewed outreach"
-      title={submitted ? submittedTitles[submitted.state] ?? "Sent message" : "Editable draft"}
+      title={byHand ? "Sent by you" : submitted ? submittedTitles[submitted.state] ?? "Sent message" : "Editable draft"}
       action={draft.opportunityId?<Link className="operator-back-link" to="/app/opportunities/$id" params={{ id: draft.opportunityId }}>← Opportunity detail</Link>:<a className="operator-back-link" href={`/app/contacts/${draft.recipientContactId}#record-mail`}>← Contact detail</a>}
     >
       <section className="operator-draft-editor" style={{display:"block"}} data-testid="draft-editor">
         {draft.preparedByLabel&&<p>Prepared by {draft.preparedByLabel}</p>}
+        {byHand ? <OperatorState>{byHand.by ?? "Someone"} said they sent this from their own mailbox on <time dateTime={byHand.at}>{formatDateTime(byHand.at, presentation)}</time>. Orbit did not send it and has no delivery report. To write to this customer again, start a new follow-up from the record.</OperatorState> : null}
         {submitted ? <OperatorState>{submitted.state === "scheduled" && submitted.scheduledAt ? <>This message is scheduled for <time dateTime={submitted.scheduledAt}>{formatDateTime(submitted.scheduledAt, presentation)}</time>. To change it, cancel it from the record first.</> : <>{messageStatus(submitted.state)} It can no longer be edited. To write to this customer again, start a new follow-up from the record.</>}</OperatorState> : null}
-        {submitted ? <SentMessage sendingMailbox={resource.data.submitted?.sendingMailbox} recipient={resource.data.submitted?.recipientEmail??draft.recipientEmail} subject={resource.data.submitted?.subject??draft.subject} body={resource.data.submitted?.body??draft.body} /> : <form className="operator-surface operator-draft-form" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}><fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+        {byHand ? <SentMessage recipient={byHand.recipient} subject={byHand.subject} body={byHand.body} /> : submitted ? <SentMessage sendingMailbox={resource.data.submitted?.sendingMailbox} recipient={resource.data.submitted?.recipientEmail??draft.recipientEmail} subject={resource.data.submitted?.subject??draft.subject} body={resource.data.submitted?.body??draft.body} /> : <form className="operator-surface operator-draft-form" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}><fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
           <label>Recipient
             <input data-testid="draft-recipient" required onChange={(event) => setDraft({ ...draft, recipientEmail: event.target.value })} type="email" value={draft.recipientEmail} />
           </label>
@@ -123,7 +125,7 @@ export function DraftPage() {
             <div><dt>Revision</dt><dd>{draft.revision}</dd></div>
           </dl>
         </details>
-      {resource.data.submitted ? null : <DraftApproval mailProvider={resource.data.mailProvider} onSubmitted={message=>{setJustSubmitted(message);resource.reload();}} onOptOutChanged={resource.reload} recipientName={contacts.find(contact=>contact.id===draft.recipientContactId)?.name??undefined} draft={draft} dirty={draft.recipientEmail !== resource.data?.draft.recipientEmail || draft.subject !== resource.data?.draft.subject || draft.body !== resource.data?.draft.body} />}
+      {resource.data.submitted||byHand ? null : <DraftApproval onSentByHand={resource.reload} mailProvider={resource.data.mailProvider} onSubmitted={message=>{setJustSubmitted(message);resource.reload();}} onOptOutChanged={resource.reload} recipientName={contacts.find(contact=>contact.id===draft.recipientContactId)?.name??undefined} draft={draft} dirty={draft.recipientEmail !== resource.data?.draft.recipientEmail || draft.subject !== resource.data?.draft.subject || draft.body !== resource.data?.draft.body} />}
     </OperatorShell>
   );
 }

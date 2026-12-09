@@ -88,6 +88,7 @@ test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin, the owner 
   const offText=await offPage!.text();
   assert.ok(offText.includes(publicProductConfig.name));
   assert.match(offText,/href="\/auth\/owner-key\/signin"/,'mail off, the page offers the owner key');
+  assert.match(offText,/rel="stylesheet"/,'mail off, the page is styled like the other sign-in pages');
   const proof = () => new Request(mail.origin+'/auth/rer-mail-proof',{method:'HEAD',headers:{'rer-mail-proof':'rer-mail-proof/1'}});
   assert.equal((await offAsk(proof()))!.status,404,'the route needs deployed Worker identity');
   const deployed = {...mailOff,RER_DEPLOY_FINGERPRINT:'synthetic-orbit-deployment',RER_VERSION:{id:crypto.randomUUID()}};

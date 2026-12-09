@@ -11,6 +11,7 @@ import {schedulerStatus} from '../outreach/scheduler';
 import {deliveryOutcomesStatus,deliveryOutcomesTracked,type DeliveryOutcomeKeys} from '../outreach/delivery-outcomes';
 import {onboardingState} from './onboarding';
 import { confirmDraftReview } from '../outreach/review-repository';
+import { markDraftSentByHand } from '../outreach/sent-by-hand';
 import { evaluateOpportunity } from './evaluation-repository';
 import { completeAction } from './action-repository';
 import { ApprovalRepository } from '../outreach/approval-repository';
@@ -58,6 +59,7 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
   app.post('/opportunities/:id/recommendation',async c=>{await evaluateOpportunity(database,c.req.param('id'),c.get('operator').operatorId,'Operator requested a new recommendation');return c.json({refreshed:true});});
   app.post('/recommendations/:id/complete',async c=>{const input=z.object({outcome:z.enum(['completed','skipped']),note:z.string().max(5000).default('')}).safeParse(await c.req.json());if(!input.success)return c.json({error:'Choose completed or skipped and an optional note.'},400);await completeAction(database,c.req.param('id'),c.get('operator').operatorId,input.data.outcome,input.data.note);return c.json({completed:true});});
   app.post('/drafts/:id/review',async c=>{const database=await draftMailDatabase(rootDatabase,c.req.param('id'));const input=z.object({revision:z.number().int().positive(),reviewedUpdatedAt:z.iso.datetime(),recipientContactId:id,recipientEmail:z.email(),subject:z.string().min(1).max(998),body:z.string().min(1).max(100000)}).safeParse(await c.req.json());if(!input.success)return c.json({error:'Review the latest changed draft and its exact recipient and content.'},400);return c.json(await confirmDraftReview(database,c.req.param('id'),c.get('operator').operatorId,input.data));});
+  app.post('/drafts/:id/sent-by-hand',async c=>c.json(await markDraftSentByHand(await draftMailDatabase(rootDatabase,c.req.param('id')),c.req.param('id'),c.get('operator').operatorId)));
   app.get('/mailboxes',async c=>c.json({mailboxes:await sendMailboxes(database,c.get('operator').operatorId)}));
   app.get('/drafts/:id/approval-preview',async context=>{const database=await draftMailDatabase(rootDatabase,context.req.param('id'));
     const input=z.object({scheduledAt:z.iso.datetime().optional(),mailboxSourceId:z.string().min(1).max(100).optional()}).safeParse(context.req.query());

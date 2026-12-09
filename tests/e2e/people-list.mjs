@@ -22,4 +22,5 @@ export async function addPeopleFromList(page,existing){
  expect(detail.record.stage_id).toBe(settings.stages[0].id);expect(detail.record.value_cents).toBe(0);expect(detail.contacts.map(item=>item.contactability)).toEqual(['contactable']);
  const risks=await (await page.request.get(`/api/v1/risks/${deal.id}/findings`)).json();
  expect(risks.findings.filter(item=>item.kind==='absent-role')).toEqual([]);
+ return deal.id;
 }

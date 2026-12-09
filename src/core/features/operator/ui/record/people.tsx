@@ -21,13 +21,15 @@ export function DealPeople({dealId,form,titles,closed=false}:{dealId:string;form
  const update=(contactId:string,patch:Partial<Stakeholder>)=>save(people.map(person=>person.contactId===contactId?{...person,...patch}:person));
  function remove(contactId:string){const next=people.filter(person=>person.contactId!==contactId);if(next.length&&!next.some(person=>person.isPrimary))next[0]={...next[0]!,isPrimary:true};save(next);}
  const status=form.status('stakeholders');
+ // One person and no company: nothing to tell apart, so there is nothing to confirm (the same rule as the missing-role check).
+ const lone=people.length<=1&&!form.value('company');
  return <DetailsGroup title="People">
   <SavedLabel show={form.saved('stakeholders')}/>
   {people.length?<ul className="r-people" aria-label="People on this deal">{people.map(person=>{const name=person.name??person.email??'A contact';return <li className="r-person" key={person.contactId}>
    <div><Link to="/app/contacts/$id" params={{id:person.contactId}}>{name}</Link><p>{[titles.get(person.contactId),person.isPrimary?'Primary recipient':null,person.contactability==='do_not_contact'?'Do not contact':null].filter(Boolean).join(' · ')||'No job title'}</p></div>
    <div className="r-person-meta">
     {person.roles.map(role=><span className="r-role" key={role}>{roleNames[role]}<ActionTooltip label={`Remove ${roleNames[role]} role`}><button type="button" className="r-chip-remove" onClick={()=>update(person.contactId,{roles:person.roles.filter(item=>item!==role)})}><span aria-hidden="true">×</span></button></ActionTooltip></span>)}
-    {!person.verified?<button type="button" className="r-flag" title="I confirm this stakeholder relationship" aria-label={`Unconfirmed: confirm ${name} on this deal`} onClick={()=>update(person.contactId,{verified:true,verifiedAt:null,verifiedBy:null})}>Unconfirmed</button>:null}
+    {!person.verified&&!lone?<button type="button" className="r-flag" title="I confirm this stakeholder relationship" aria-label={`Unconfirmed: confirm ${name} on this deal`} onClick={()=>update(person.contactId,{verified:true,verifiedAt:null,verifiedBy:null})}>Unconfirmed</button>:null}
     <MenuButton className="r-role-add" label="+ Role" choices={roles.map(role=>({label:roleNames[role],checked:person.roles.includes(role),onChoose:()=>update(person.contactId,{roles:person.roles.includes(role)?person.roles.filter(item=>item!==role):[...person.roles,role]})}))}/>
     <MenuButton className="r-more" tooltip={`More for ${name}`} label={<span aria-hidden="true">⋯</span>} choices={[...(person.isPrimary?[]:[{label:'Make primary recipient',onChoose:()=>save(people.map(item=>({...item,isPrimary:item.contactId===person.contactId})))}]),{label:'Remove from deal',onChoose:()=>remove(person.contactId)}]}/>
    </div>

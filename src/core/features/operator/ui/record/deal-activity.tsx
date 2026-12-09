@@ -37,7 +37,8 @@ export function DealActivity({opportunity,drafts,messages,handoffs,reload,readOn
  // A cited hand-off (#handoff-<id>) opens its task.
  const hash=useRouterState({select:state=>state.location.hash});
  const names=new Map(opportunity.contacts.flatMap(contact=>{const name=contact.name??contact.email??'A contact';return [[contact.id,name],...(contact.email?[[contact.email.toLowerCase(),name]]:[])] as [string,string][];})),byEmail=new Map(opportunity.contacts.filter(contact=>contact.email).map(contact=>[contact.email!.toLowerCase(),contact.name??contact.email!]));
- const sent=new Set(messages?.messages.map(message=>message.draftId)??[]),messageIds=new Set(messages?.messages.map(message=>message.id)??[]);
+ // A draft its person sent from their own mailbox is shown as that send, not as an unsent draft.
+ const sent=new Set([...(messages?.messages.map(message=>message.draftId)??[]),...opportunity.timeline.filter(entry=>entry.kind==='draft.sent-by-hand').map(entry=>String((entry.payload as any)?.draftId))]),messageIds=new Set(messages?.messages.map(message=>message.id)??[]);
  // The message row replaces its acceptance entry, so retain the receipt's cited anchor there.
  const acceptanceAnchors=new Map(opportunity.timeline.filter(entry=>entry.kind==='message.accepted').map(entry=>[String((entry.payload as any)?.messageId),`entry-${entry.id}`]));
  const to=(email:string)=>byEmail.get(email.toLowerCase())??email;

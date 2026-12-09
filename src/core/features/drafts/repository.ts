@@ -1,6 +1,7 @@
 import {draftDisplaySubject} from './render';
 import {staleDraftReason} from '../outreach/stop-reason';
 import {draftRecordLinks} from '../outreach/record-mail-links';
+import {draftSentByHand} from '../outreach/sent-by-hand';
 import {draftMailDatabase,recordMailDatabase} from '../outreach/record-mail-storage';
 import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -36,7 +37,8 @@ export class DraftsRepository {
     const attribution=await this.binding.prepare(`SELECT
       (SELECT json_extract(payload_json,'$.preparedBy.label') FROM timeline_entries WHERE json_extract(payload_json,'$.draftId')=? AND kind IN('draft.created','draft.updated') ORDER BY recorded_at DESC,id DESC LIMIT 1) AS preparer,
       (SELECT json_extract(payload_json,'$.preparedBy.label') FROM timeline_entries WHERE json_extract(payload_json,'$.draftId')=? AND kind='draft.created' ORDER BY recorded_at,id LIMIT 1) AS author`).bind(id,id).first<{preparer:string|null;author:string|null}>();
-    return {...draft,staleReason:staleDraftReason(draft.staleReason),...(attribution?.preparer?{preparedByLabel:attribution.preparer}:{}),...(attribution?.author?{authorLabel:attribution.author}:{})};
+    const byHand=await draftSentByHand(await draftMailDatabase(this.binding,id),id);
+    return {...draft,staleReason:staleDraftReason(draft.staleReason),...(byHand?{sentByHand:byHand}:{}),...(attribution?.preparer?{preparedByLabel:attribution.preparer}:{}),...(attribution?.author?{authorLabel:attribution.author}:{})};
   }
 
   async listOpportunityDrafts(opportunityId: string) {

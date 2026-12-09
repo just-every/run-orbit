@@ -15,8 +15,12 @@ import {ownerClaimResponse} from './owner-claim';
 import {ownerSigninResponse} from './owner-signin';
 import {createOwnerKeyHandler,ownerSigninRequest,OWNER_KEY_PATH,OWNER_KEY_SIGNIN_PATH} from './owner-key.mjs';
 import {demoSignIn} from './demo-signin';
+// @ts-expect-error Base's HTML page helper is plain ESM.
+import { pageResponse } from '@runeditrun/rer/internal/modules/operator-auth/page.mjs';
 
 export const clientIp = (local: boolean) => (request: Request) => local ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '';
+
+const signInBranding = { productName: publicProductConfig.name, accentColor: '#16171d', signInPath: '/signin', theme: '/orbit-auth.css' };
 
 /** Base operator-auth settings from the installation's bindings; null until the installation is configured. */
 export function identityConfig(bindings: PlatformBindings, sender: MailSender | undefined = identityMailSender(bindings)): AuthConfig | null {
@@ -26,7 +30,7 @@ export function identityConfig(bindings: PlatformBindings, sender: MailSender | 
     origin: new URL(bindings.AUTH_ORIGIN).origin, local,
     OWNER_EMAIL: bindings.OWNER_EMAIL.trim().toLowerCase(), SESSION_SECRET: bindings.SESSION_SECRET, SETUP_TOKEN: bindings.SETUP_TOKEN,
     ...(sender && bindings.MAIL_FROM ? { MAIL_FROM: bindings.MAIL_FROM } : {}),
-    branding: { productName: publicProductConfig.name, accentColor: '#16171d', signInPath: '/signin', theme: '/orbit-auth.css' },
+    branding: signInBranding,
     linkSeconds: 15 * 60, limitWindowSeconds: 15 * 60, dependencies: true,
   };
 }
@@ -60,7 +64,7 @@ export type OrbitIdentity = NonNullable<ReturnType<typeof createOrbitIdentity>>;
 
 // PUBLIC-003: before an installation has its sign-in settings the page says so; the auth API refuses.
 /** A sign-in page with no way in yet: it says why and presents no credential field (PUBLIC-003). */
-const noWayIn = (message: string, method = 'GET') => new Response(method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in</title></head><body><main><h1>Sign in</h1><p role="alert">${message}</p><p><a href="/auth/owner-key/signin">Sign in with your owner key</a></p><p><a href="/">Home</a></p></main></body></html>`, { status: 200, headers: { ...securityHeaders(), 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+const noWayIn = (message: string, method = 'GET'): Promise<Response> => pageResponse({ branding: signInBranding, heading: 'Sign in', content: `<p role="alert">${message}</p><p><a href="/auth/owner-key/signin">Sign in with your owner key</a></p><p><a href="/">Home</a></p>`, method });
 const unconfigured = (path: string) => path === '/signin'
   ? noWayIn('Sign-in is not configured for this installation yet. Ask the person who runs it to finish its setup.')
   : Response.json({ error: 'auth_unconfigured' }, { status: 503, headers: securityHeaders() });

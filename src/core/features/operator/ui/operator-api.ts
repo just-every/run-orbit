@@ -89,6 +89,7 @@ const draftSchema = z.object({
   revision: z.number().int().positive(),
   isStale: z.boolean(),
   staleReason: z.string().nullable(),
+  sentByHand: z.object({ at: z.string(), by: z.string().nullable(), recipient: z.string(), subject: z.string(), body: z.string() }).optional(),
   createdAt: z.string(),
   updatedAt: z.string()
 });
