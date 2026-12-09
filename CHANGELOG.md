@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.21 — 2026-12-09
+
+- Message templates and drafts gain `{{contact.first_name}}`, the first word of the contact's name, so an invitation can open "Hi Marta," instead of the full name. It is listed with the other merge fields and shown as "Contact first name" in merge review.
+- A new opportunity left without a title takes the name of its contact (or, with no contact, its company). The title box shows that name as its hint.
+- The draft page offers Copy subject and Copy message under the rendered message, so a reviewed message can be sent from the person's own mailbox while Orbit has no mail sender.
+- Stay on rer 0.2.191.
+
+No database migrations are required when upgrading from 0.4.20.
+
+### Put back to 0.4.20
+
+Redeploy the signed v0.4.20 on the same D1 and deployment identity. Nothing in the database changes. A template that uses `{{contact.first_name}}` would then be refused as an unsupported merge field until it is edited.
+
 ## 0.4.20 — 2026-12-09
 
 - Remove `docs/retained-verification/` (57 MiB of historical verification reports and screenshots) from the release tree. The committed source falls from 105 MiB to 48 MiB, under rer's 96 MiB limit for a company's isolated deploy. The files stay in Git history; no product behaviour changes. Pointers to them in the README, TESTING, the contract tables and the docs site list were removed.

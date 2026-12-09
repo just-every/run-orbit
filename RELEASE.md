@@ -1,10 +1,10 @@
-# Orbit 0.4.20
+# Orbit 0.4.21
 
 Date: 2026-12-09
 
-Previous version: 0.4.19
+Previous version: 0.4.20
 
-A company's isolated deploy can now build Orbit. The published source is much smaller (the retained historical verification reports and screenshots, 57 MiB, now live only in Git history), and the deploy step prepares the product through rer's own owner deploy when rer builds it in its isolated container. Deploys to your own Cloudflare account, and operator-trusted deploys, run Orbit's deploy step as before. Put back to v0.4.19 by redeploying it on the same D1; no migrations. This release stays on rer 0.2.191.
+A marketer working an invitation list can now start a message with the person's first name ({{contact.first_name}} in a template), leave a new deal untitled so it takes the person's name, and copy the reviewed subject and message from the draft page to send from their own mailbox while Orbit has no mail sender. Put back to v0.4.20 by redeploying it on the same D1; no migrations. This release stays on rer 0.2.191.
 
 ## Update instructions
 
