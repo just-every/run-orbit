@@ -29,8 +29,11 @@ function installationTrust(bindings: PlatformBindings): Trust | null {
 
 export function orbitTools(bindings:PlatformBindings) {return [...recordTools(bindings),...handoffTools(bindings),...obligationTools(bindings),...evidenceTools(bindings),...draftTools(bindings),...assistanceTools(bindings),...reportTools(bindings),...workflowTools(bindings),...captureSecurityTools(bindings),...graphTools(bindings)].map(nativeTool);}
 export function orbitResources(bindings:PlatformBindings) {return [recordResource(bindings),handoffResource(bindings),...evidenceResources(bindings),draftResource(bindings),...reportResources(bindings),outreachResource(bindings)];}
+/** What a company's agent reads first: what Orbit is for, the routine work it does here, where that work waits, and the guide. */
+const instructions=(origin:string)=>`the company's sales pipeline: its deals, the people and companies on them, and the follow-ups they need. Routine work: find the deals that need a follow-up (orbit.records.list kind opportunity, then orbit.records.read for the deal's timeline, and orbit.briefs.read for the day's brief), write the message as a draft on the contact (orbit.drafts.create, then orbit.drafts.update to improve it), and save what the person should do next as a cited handoff (orbit.handoffs.upsert). A draft waits on the deal for its owner and shows in NOW and the Brief as unsent; the door cannot approve or send it. Where Orbit has no mail sender the owner copies the message, sends it from their own mailbox and presses "I sent this from my own mailbox"; where it has one the owner approves and sends. Guide: ${new URL('/docs/agents',origin).href}.`;
+
 export function orbitAgentDoor(bindings: PlatformBindings, tools: ToolDefinition[] = orbitTools(bindings), resources: ResourceDefinition[] = orbitResources(bindings)) {
-  return followingErasedEvents(bindings.DB,selectedGraphEvents(bindings,createAgentDoor({seed:'orbit',name:publicProductConfig.name,specialist:'sales rep',db:bindings.DB,
+  return followingErasedEvents(bindings.DB,selectedGraphEvents(bindings,createAgentDoor({seed:'orbit',name:publicProductConfig.name,specialist:'sales rep',instructions:instructions(bindings.AUTH_ORIGIN!),db:bindings.DB,
     origin:bindings.AUTH_ORIGIN!,trust:installationTrust(bindings),people:orbitPeople(bindings),tools,resources,
     // Redaction of an erased subject's records happens in the erasure batch itself (a guarded, atomic batch is the
     // fence), so the door only needs the shared secret that lets a retried erased call answer `subject_erased`.
