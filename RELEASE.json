@@ -1,21 +1,12 @@
 {
-  "version": "0.4.27",
-  "previousVersion": "0.4.26",
+  "version": "0.4.28",
+  "previousVersion": "0.4.27",
   "date": "2026-12-10",
-  "publicReleaseNotes": "A follow-up your company's agent drafts now waits where you look: NOW shows it with its link at once, and the Brief lists it under Drafts waiting for you, until it is sent or you mark it sent by hand. The agent can read a deal's stage name and the contacts on it. Run Edit Run can verify the claimed owner of a new installation before anyone signs in. Two additive migrations; an owner who uses emailed sign-in links signs in with one once more so the mail check can trust the mailbox.",
+  "publicReleaseNotes": "Orbit 0.4.28: a company's set-up can give its answers to the deploy. `rer deploy --answers FILE` was refused with \"This deploy hook does not accept --answers\", so nothing was built or uploaded. The build takes the company name and first records from the answers, as the standard deploy does. No migration, no data change and no new setting. Update: move the checkout to v0.4.28, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.4.27: nothing to undo; deploy v0.4.27 from its checkout, without `--answers`.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [
-    {
-      "id": "0095_agent_installer_grants.sql",
-      "buyerSteps": "Apply this additive migration during the normal upgrade from 0.4.26. It adds the agent door's empty installer-grant table; Orbit wires no installer door, so nothing writes it, and it is excluded from archives."
-    },
-    {
-      "id": "0096_owner_local_mail_authority.sql",
-      "buyerSteps": "Apply after 0095. Base now trusts a verified owner mailbox only with proof written on this installation by the same confirmed email link, and it is never backfilled: until the owner signs in with an emailed link once more, the hosted mail check answers unverified. Mail-off installations are unaffected."
-    }
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve company copy in src/first-run.json, branding in src/branding.json and your existing customizations. Merge the release, reinstall from the frozen lockfile (rer 0.2.224), apply migrations 0095 and 0096, rebuild and verify the sales workspace and agent grants. To put back, redeploy v0.4.26; before exporting an archive on 0.4.26, drop the empty agent_door_installer_grants table and delete 0095_agent_installer_grants.sql from d1_migrations, because 0.4.26 does not classify that table."
+  "agentUpdateInstructions": "Orbit 0.4.28. No migration, no data change and no new setting. Update: move the checkout to v0.4.28, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.4.27: nothing to undo; deploy v0.4.27 from its checkout, without `--answers`."
 }

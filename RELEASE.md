@@ -1,11 +1,9 @@
-# Orbit 0.4.27
+# Orbit 0.4.28
 
 Date: 2026-12-10
 
-Previous version: 0.4.26
+Previous version: 0.4.27
 
-A follow-up your company's agent drafts now waits where you look: NOW shows it with its link at once, and the Brief lists it under Drafts waiting for you, until it is sent or you mark it sent by hand. The agent can read a deal's stage name and the contacts on it. Run Edit Run can verify the claimed owner of a new installation before anyone signs in. Two additive migrations; an owner who uses emailed sign-in links signs in with one once more so the mail check can trust the mailbox.
+Orbit 0.4.28: a company's set-up can give its answers to the deploy. `rer deploy --answers FILE` was refused with "This deploy hook does not accept --answers", so nothing was built or uploaded. The build takes the company name and first records from the answers, as the standard deploy does.
 
-## Update instructions
-
-Preserve company copy in src/first-run.json, branding in src/branding.json and your existing customizations. Merge the release, reinstall from the frozen lockfile (rer 0.2.224), apply migrations 0095 and 0096, rebuild and verify the sales workspace and agent grants. To put back, redeploy v0.4.26; before exporting an archive on 0.4.26, drop the empty agent_door_installer_grants table and delete 0095_agent_installer_grants.sql from d1_migrations, because 0.4.26 does not classify that table.
+No migration, no data change and no new setting. Update: move the checkout to v0.4.28, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.4.27: nothing to undo; deploy v0.4.27 from its checkout, without `--answers`.

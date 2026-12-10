@@ -7,6 +7,7 @@ import { cloudflare } from '@runeditrun/rer/modules/deploy-kit/provider';
 import { ownerTarget, ownerPlan, ownerWorkerName, ownerDeploy, settleOwnerState } from '@runeditrun/rer/modules/deploy-kit/owner';
 import { packageBuild } from '@runeditrun/rer/modules/deploy-kit/prepare';
 import { missing, invalid, refuse } from '@runeditrun/rer/errors';
+import { withoutLocalSettings } from '@runeditrun/rer/internal/cli/local-env.mjs';
 
 // Optional features are uploaded only when the owner supplies them; deployed
 // secrets are kept by name on later deploys.
@@ -38,10 +39,14 @@ export async function declaration(root, env = process.env) {
 
 /** Upload the owned deployment; RER completes the owner claim and token retirement. */
 export function orbitDeploy(lifecycle) {
- return async ({ root, options, store, signal, operationToken }) => {
+ const deploy = async ({ root, options, store, signal, operationToken, answerInput }) => {
   const environment = options.environment ?? 'production';
-  const plan = await declaration(root);
-  await lifecycle.run(root, {}, store, () => {}, signal, { verb: 'build', operationToken });
+  // rer puts `--answers` values for declared secrets in the environment; the address of a sign-in provider is a variable.
+  const provider = answerInput?.answers.IDENTITY_PROVIDER;
+  const plan = await declaration(root, { ...(provider ? { IDENTITY_PROVIDER: provider } : {}), ...process.env });
+  // Build with the company files rer made from the answers; the checkout keeps its own afterwards.
+  await withoutLocalSettings(root, { settings: [answerInput?.inside].filter(Boolean), operationToken, replacements: answerInput?.files ?? {} },
+   () => lifecycle.run(root, {}, store, () => {}, signal, { verb: 'build', operationToken }));
   if (options.dryRun) {
    // Validate the real declaration and packaged build against a synthetic target; no provider request.
    const worker = ownerWorkerName(plan.project, environment);
@@ -91,4 +96,6 @@ export function orbitDeploy(lifecycle) {
   // rer reads its kit record from state and redacts the deployed token; it never prints it.
   return { deployed: true, origin: receipt.origin, state: statePath, ...(setupToken ? { setupToken } : {}) };
  };
+ // rer refuses `--answers` for a hook that does not say it applies them.
+ return Object.assign(deploy, { acceptsDeployAnswers: true });
 }

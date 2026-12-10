@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.28 — 2026-12-10
+
+- Orbit 0.4.28: a company's set-up can give its answers to the deploy. `rer deploy --answers FILE` was refused with "This deploy hook does not accept --answers", so nothing was built or uploaded. The build takes the company name and first records from the answers, as the standard deploy does.
+- No migration, no data change and no new setting. Update: move the checkout to v0.4.28, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.4.27: nothing to undo; deploy v0.4.27 from its checkout, without `--answers`.
+
 ## 0.4.27 — 2026-12-10
 
 - A draft made through the agent door shows in NOW ("1 draft waits for you", with its link) and in the Brief under Drafts waiting for you, at once. It leaves both once it is sent or marked sent by hand, and while its contact is Do not contact or its deal is closed. It is no longer a second time listed as an overdue unsent draft.
