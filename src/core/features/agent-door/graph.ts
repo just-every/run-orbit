@@ -1,5 +1,4 @@
 import {defineTool,ToolRefusal,type ToolContext} from '../../../base/modules/agent-door/index.ts';
-import {checkpointAt} from '../../../base/modules/agent-door/events.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {proposalStatements,type ProposalDraft} from '../capture/proposals';
 import {proposalKey,graphProposalIdentity} from '../capture/proposal-identity';
@@ -85,15 +84,11 @@ export function selectedGraphEvents(bindings:PlatformBindings,door:import('../..
  const project=async(clientId:string|undefined,value:unknown)=>{
   if(!clientId?.startsWith('orbit-delegation:')||!value||typeof value!=='object'||!('events' in value))return value;
   const grant=await currentGrant(bindings.DB,clientId.slice('orbit-delegation:'.length)),targets:string[]=JSON.parse(grant.targets_json);
-  const page=value as {events:Array<{id:string}>;cursor:string|null};
-  const events=page.events.filter((item:any)=>{
+  const events=((value as {events:unknown[]}).events).filter((item:any)=>{
    const match=/^orbit:\/\/records\/contact\/([^/?#]+)$/.exec(item.uri??'');
    return item.type==='graph.proposed'&&match&&targets.includes(`contacts/${match[1]}`)&&item.actor?.agent?.id===grant.client_id;
   });
-  // Keep Base's cursor so the client reads on past a page with none of its notices; one naming an event
-  // filtered out here becomes that event's position, never its id (Orbit's ids name their record).
-  const filtered=page.cursor!==null&&page.events.some(item=>item.id===page.cursor)&&!events.some(item=>item.id===page.cursor);
-  return {events,cursor:filtered?await checkpointAt(bindings.DB,page.cursor!):page.cursor};
+  return {events,cursor:(events.at(-1) as {id:string}|undefined)?.id??null};
  };
  return {...door,
   async invoke(name,args,who,proof){
