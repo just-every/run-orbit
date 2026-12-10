@@ -2,12 +2,17 @@ import {createId} from '../../shared/ids';
 import {audit,RecordError} from '../records/shared';
 import type {PipelineInput,PipelineStageInput} from './contracts';
 interface Pipeline {id:string;name:string;is_default:number;revision:number;created_at:string;updated_at:string}
+interface StageRow {
+ id:string;name:string;position:number;created_at:string;updated_at:string;
+ pipeline_id:string;pipeline_name:string;probability:number;required_fields_json:string;
+ stale_interval_days:number|null;
+}
 export class PipelinesRepository {
  constructor(readonly db:D1Database){}
  async read(){
   const [pipelines,stages]=await Promise.all([
    this.db.prepare('SELECT * FROM pipelines ORDER BY is_default DESC,created_at,id').all<Pipeline>(),
-   this.db.prepare('SELECT s.*,r.pipeline_id,r.probability,r.required_fields_json,r.stale_interval_days,p.name AS pipeline_name FROM pipeline_stages s JOIN pipeline_stage_rules r ON r.stage_id=s.id JOIN pipelines p ON p.id=r.pipeline_id ORDER BY s.position,s.id').all<{required_fields_json:string}&Record<string,unknown>>()
+   this.db.prepare('SELECT s.*,r.pipeline_id,r.probability,r.required_fields_json,r.stale_interval_days,p.name AS pipeline_name FROM pipeline_stages s JOIN pipeline_stage_rules r ON r.stage_id=s.id JOIN pipelines p ON p.id=r.pipeline_id ORDER BY s.position,s.id').all<StageRow>()
   ]);
   return {pipelines:pipelines.results,stages:stages.results.map(({required_fields_json,...stage})=>({...stage,required_fields:JSON.parse(required_fields_json)}))};
  }

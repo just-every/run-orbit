@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.30 — 2026-12-10
+
+- Before adding a first deal, a paired Orbit manager can call `orbit.pipelines.list` with `records:read` to find pipeline and stage IDs and required deal fields. A manager acting for the native installation owner can call `orbit.workflows.list` with `workflows:read` to see the active workflow versions, even when a newer draft exists.
+- No migrations. Update the checkout to v0.4.30, run `pnpm install --frozen-lockfile`, then use the installation’s existing `rer deploy` command and setup answers. To put back v0.4.29, redeploy its checkout with the same settings.
+
 ## 0.4.29 — 2026-12-10
 
 - Orbit 0.4.29: a company's agent can read where its deal moved. After `orbit.records.update` moves a deal to another stage, `orbit.records.read` of that deal (with `stage_id` in the read) now returns `movementHistory`: each move's previous and destination pipeline and stage, when it happened and who made it, from Orbit's own deal history. It returned only the new stage. Full operators get the history; collaborators and selected delegation credentials keep their existing scope.

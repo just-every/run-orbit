@@ -659,7 +659,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "152858d46a837c72eb1d0d1976d2906516184f78a1ae19464f3bab8d0c320635",
+      "sha256": "468314f56cd0b1c8974302e1fdc1254e6ef03a5af3f83fbe2998fa1ce8111716",
       "executable": false
     },
     "AGENTS.md": {
@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "fc057c87b69c618fc0662849df86f6c36a6eaff61253113927c4674fafb6a501",
+      "sha256": "6143247dc3dbdb8c5310b922a075ec58e5d3c62f77cccf38525a777fd9c5387e",
       "executable": false
     },
     "CLAUDE.md": {
@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "04cf99971f7054d2cfd972b7eb459d2e6d56fbb2c9fde55dcce8c8091c296283",
+      "sha256": "ec6c29a4f539a112cfb30064fe04c58e32df64e15a14ccf09d739207d198ea36",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -2787,7 +2787,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ecd9558221fb0fcd448d939672985def4b8879e620d0fb9fbc39b4f399dac070",
+      "sha256": "4e4693aa29875bc2c020b70824ccd24af4c297d4b457aeed9f41fd4e927d0455",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -2915,11 +2915,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "22d21ab0a40f0021c31f40e860ac30456dcc2617afbfae7fcb9eaf85fffddbb9",
+      "sha256": "29a2167512b3530c8b72a9d263b61817c41d4a963df8edbb289a1cef709406df",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "f624eb6812e1d51638d304d3de46bcb867e301aefc095c0eb1b136e983240173",
+      "sha256": "21d2b9528960f89645ac167d5bdf9a4da99f5027ca8f66093fcaad9a2b6972f7",
       "executable": false
     },
     "rer-project.json": {
@@ -2955,7 +2955,7 @@
       "executable": false
     },
     "scripts/agent-surface.ts": {
-      "sha256": "6745f8864935e747f485c8d0159a8015cfc8b4cabf427a9bb011f3ea43cf8115",
+      "sha256": "2a4f577b86a34d3b696b4408ae97475146b5ed0c71f5150273d7cc088718da59",
       "executable": false
     },
     "scripts/browser-results.mjs": {
@@ -3287,7 +3287,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "2dfe85a6a8d8192a3715d45f2324fc1d5b89e569f6411000e9a00d487f6c4566",
+      "sha256": "631bac4e1bf36997a070b23c24213b4e5600ee88a4314a1abe16943934173baa",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
@@ -4399,7 +4399,7 @@
       "executable": false
     },
     "src/core/features/agent-door/index.ts": {
-      "sha256": "f370189fec3e0f7e67aa5c349f44245e955b931ae9f64fd75d6ffdc425206333",
+      "sha256": "6cbe3646ad9b1fee49e5920f99d8599d2ea80d6c7c80f6954a264b8c56d65251",
       "executable": false
     },
     "src/core/features/agent-door/local-credentials.ts": {
@@ -4430,12 +4430,16 @@
       "sha256": "14c655e95ac8ddc834c0ca155abecbcb4a92f6290927baf89421a14cefc3bdfc",
       "executable": false
     },
+    "src/core/features/agent-door/pipelines.ts": {
+      "sha256": "bd6265a814587ad84bf0c188c2a87b21c9cdd51b3e3aee930cfa171b0c3cbef6",
+      "executable": false
+    },
     "src/core/features/agent-door/portability-journal.d.ts": {
       "sha256": "9d6d05415b7890fbbcba63bfd56bb0a20df91449d6f453f60416b83bf0eebb60",
       "executable": false
     },
     "src/core/features/agent-door/records.ts": {
-      "sha256": "76073061dc3d5fabd9c692da2e1dcd1087635f9c7bf1fa5c239b8b9ef3d09411",
+      "sha256": "463ca372f23bb56a539494bc362684ff6ab8a9b3a473a9d37da0af80dddf0ee1",
       "executable": false
     },
     "src/core/features/agent-door/reports.ts": {
@@ -4443,7 +4447,7 @@
       "executable": false
     },
     "src/core/features/agent-door/workflows.ts": {
-      "sha256": "d7db7fd09958c7a01c723b888b8f53222a9c6baa778f01cd40dfe724310f9e3e",
+      "sha256": "27ade01abafd72e3d72e59b12391dadc2b66c6ece8eee609fe912a712045efa8",
       "executable": false
     },
     "src/core/features/analytics/archive-compatibility.ts": {
@@ -6819,7 +6823,7 @@
       "executable": false
     },
     "src/core/features/pipelines/repository.ts": {
-      "sha256": "ce2eb2bbf064a72a8b22b8891ab09d19d69259d62bc3970f005f805e6a8f13df",
+      "sha256": "66d5514078b7b5e3efaf244ba35deb50509f1709f5cec41df734478d8fd881ee",
       "executable": false
     },
     "src/core/features/pipelines/stage-policy.ts": {
@@ -7863,11 +7867,11 @@
       "executable": false
     },
     "src/core/features/workflows/repository.ts": {
-      "sha256": "2d5c8155ff98f5ce9e5945dd25ad7600162cdb94f775d9d84e218b620553b999",
+      "sha256": "2007dfa0793202303693ea4bd6196056eccecdf4d76680db82d795276300b231",
       "executable": false
     },
     "src/core/features/workflows/routes.ts": {
-      "sha256": "a624e511bf41dc519fa60e6f268840f4fc930a16d26b6025f2d8f05c85c99ad4",
+      "sha256": "10696b1c59d2dce63ffd3be73deb75a79bbc4afbf62fb62570c86163be5dd1e1",
       "executable": false
     },
     "src/core/features/workflows/run-presentation.ts": {
@@ -10627,7 +10631,7 @@
       "executable": false
     },
     "tests/support/agent-workflow-proof.ts": {
-      "sha256": "d1052ad2d70d0cfbacdb33c599e3977cb5558593795755ea2a6a54d51550cd97",
+      "sha256": "6f107dd01ed2b9b520f92a5e59ecda0fac011cdb5ad0eefc44576f9f8c70257a",
       "executable": false
     },
     "tests/support/api-credentials-proof.ts": {

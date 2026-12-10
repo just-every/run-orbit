@@ -22,6 +22,17 @@ export async function agentWorkflowProof({bindings,door,cookie,ownerId,sourceId,
  await native('/api/workflows/'+id+'/activate',{previewId:preview.previewId});
  const active=()=>db.prepare("SELECT * FROM workflow_versions WHERE workflow_id=? AND status='active'").bind(id).first();
  const activeBefore=await active();assert.ok(activeBefore);
+ const listActive=(overrides:Record<string,unknown>={})=>businessCall('orbit.workflows.list',{},
+  {scope:'workflows:read',...overrides});
+ const activeList=await listActive();
+ assert.equal(activeList.status,200);
+ const listed=activeList.body.result.structuredContent.workflows.find((workflow:{id:string})=>workflow.id===id);
+ assert.equal(listed.name,'synthetic-orbit-running-fixture');
+ assert.equal(listed.version,1);
+ assert.equal((await listActive({scope:'workflows:write'})).status,403);
+ const sellerList=await listActive({sub:'business-jamie',email:reviewerEmail,act:{sub:'synthetic-orbit-workflow-list-seller',name:'Seller assistant'}});
+ assert.equal(sellerList.body.result._meta['com.runeditrun/error'].code,'resource_unavailable');
+ assert.equal(sellerList.body.result.structuredContent,undefined);
  const authority=async()=>Promise.all(['operators','access_memberships','access_grants'].map(async table=>(await db.prepare('SELECT * FROM '+table).all()).results));
  const authorityBefore=await authority();
  const effects=async()=>Object.fromEntries(await Promise.all([
@@ -89,6 +100,8 @@ export async function agentWorkflowProof({bindings,door,cookie,ownerId,sourceId,
   const refused=await call(args);assert.equal(refused.body.result._meta['com.runeditrun/error'].code,'policy_blocked');assert.equal(refused.body.result.structuredContent,undefined);
  }
  await adopt(autonomousPolicy());
+ const afterDrafts=(await listActive()).body.result.structuredContent.workflows;
+ assert.deepEqual(afterDrafts.find((workflow:{id:string})=>workflow.id===id),listed,'newer drafts leave the listed active version unchanged');
  const nonOwner=await call({...acceptedArgs,source_version:latest,expected_revision:latest,idempotency_key:'synthetic-orbit-workflow-non-owner'},
   {sub:'business-jamie',email:reviewerEmail,act:{sub:'synthetic-orbit-non-owner',name:'Other helper'}});
  assert.equal(nonOwner.body.result._meta['com.runeditrun/error'].code,'resource_unavailable');
@@ -106,5 +119,6 @@ export async function agentWorkflowProof({bindings,door,cookie,ownerId,sourceId,
  assert.ok(runs.some((r:any)=>r.version===1&&r.status==='completed'));assert.ok(runs.every((r:any)=>r.version===1));
  assert.deepEqual(await active(),activeBefore);assert.deepEqual(providerCalls,[]);
  await native('/api/workflows/'+id+'/pause',{});
+ assert.ok(!(await listActive()).body.result.structuredContent.workflows.some((workflow:{id:string})=>workflow.id===id));
  console.log(JSON.stringify({proof:'SURFACE-008.draft-save',modes:['autonomous','held'],savedVersions:2,activeVersion:1,classes:accepted._meta['com.runeditrun/decision'].classes.map(({class:cls,facts}:any)=>({class:cls,facts})),replayAddsVersion:false,saveEffects:false,providerCalls:0,oldDefinitionExecuted:true,refusals:['stale','company-block','non-owner','insufficient-scope','revoked']}));
 }

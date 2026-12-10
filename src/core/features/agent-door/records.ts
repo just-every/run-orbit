@@ -110,7 +110,7 @@ export function recordTools(bindings:PlatformBindings) {
         }:{};
         return {result:{...record!,...deal},resources:[{uri:recordUri(String(args.kind),String(args.id)),name:'CRM record'}]};
       }}),
-    defineTool({name:'orbit.records.create',title:'Create a CRM record',description:'Create a native company, contact or opportunity. Deal value is a CRM estimate, never a payment or legal acceptance.',scope:'records:write',readOnly:false,
+    defineTool({name:'orbit.records.create',title:'Create a CRM record',description:'Create a native company, contact or opportunity. Use orbit.pipelines.list to find a deal’s stage_id and its required fields. Deal value is a CRM estimate, never a payment or legal acceptance.',scope:'records:write',readOnly:false,
       inputSchema:objectSchema({kind:kindSchema,record:fieldSchema}),outputSchema,classes:['standard'],clauses:['RECORD-001','RECORD-003','RECORD-007'],classify:async(_args,ctx)=>{await nativeAuthority(bindings.DB,ctx.person.id);return standard();},
       summary:args=>({target:{name:String((args.record as Record<string,unknown>).name??(args.record as Record<string,unknown>).title??'New CRM record')},items:Object.keys(args.record as object)}),
       run:async(args,ctx)=>{

@@ -50,10 +50,45 @@ or send it. Where Orbit has no mail sender the owner copies the message, sends i
 from their own mailbox and presses "I sent this from my own mailbox"; where it
 has one the owner approves and sends.
 
+## Find stages and create a first deal
+
+Request `records:read` through `rer business call app.access` for the paired
+Orbit installation. At the returned MCP resource, send the following `tools/call`
+with the bearer from `app.access`.
+
+```json
+{
+  "name": "orbit.pipelines.list",
+  "arguments": {}
+}
+```
+
+An active full operator can read this list even when the workspace has no deals.
+In `structuredContent.pipelines`, each pipeline has an `id`, a `name`, an
+`is_default` flag and ordered `stages`. Use a stage's `id` and supply any
+fields in its `required_fields` list. Creating the deal requires `records:write`.
+
+```json
+{
+  "name": "orbit.records.create",
+  "arguments": {
+    "kind": "opportunity",
+    "record": {
+      "title": "Forklift renewal",
+      "stage_id": "STAGE_ID",
+      "value_cents": 1500000
+    },
+    "idempotency_key": "first-deal"
+  }
+}
+```
+
 ## Move a deal within its pipeline
 
 With `records:read`, call `orbit.records.read` with `kind: "opportunity"`
-and the deal `id`. Use its `ref.revision` as `expected_revision` for
+and the deal `id`. Find its `fields.stage_id` in `orbit.pipelines.list`
+and choose a destination within that pipeline. Include any required destination
+fields the deal lacks. Use the read's `ref.revision` as `expected_revision` for
 `orbit.records.update`, with `fields: { "stage_id": "<destination stage id>" }`,
 the same kind and id, and an `idempotency_key`. This edit requires
 `records:write` and the destination must be in the deal's current pipeline.
@@ -92,6 +127,22 @@ shows current policy and native person approval/review doors. Approval binds the
 saved action summary and revision; an agent confirmation is not a person's act.
 Spend caps are not enforced by this Base revision. Native quotas and recipient
 permission remain separate requirements.
+
+## List active workflows
+
+A manager acting for the native installation owner needs `workflows:read` for
+this call.
+
+```json
+{
+  "name": "orbit.workflows.list",
+  "arguments": {}
+}
+```
+
+`structuredContent.workflows` lists the active versions by `id`, `name`,
+`version` and `activatedAt`. A newer draft leaves the active version in the
+list. An installation with no active workflows returns an empty array.
 
 ## Existing workflow drafts
 
@@ -166,6 +217,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.meetings.read` | `meetings:read` | standard |
 | `orbit.obligations.accept` | `handoffs:write` | standard |
 | `orbit.operations.read` | `operations:read` | standard |
+| `orbit.pipelines.list` | `records:read` | standard |
 | `orbit.records.create` | `records:write` | standard |
 | `orbit.records.list` | `records:read` | standard, sensitive |
 | `orbit.records.read` | `records:read` | standard, sensitive |
@@ -180,6 +232,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.signals.list` | `signals:read` | standard |
 | `orbit.signals.read` | `signals:read` | standard |
 | `orbit.sources.read` | `sources:read` | standard |
+| `orbit.workflows.list` | `workflows:read` | standard |
 | `orbit.workflows.save_draft` | `workflows:write` | standard |
 
 ## Current resource template inventory

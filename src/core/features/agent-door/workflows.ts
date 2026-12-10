@@ -2,10 +2,10 @@ import {defineTool,ToolRefusal,type ToolContext} from '../../../base/modules/age
 import {z} from 'zod';
 import type {PlatformBindings} from '../../platform/assets';
 import {draftInput,saveWorkflowDraft} from '../workflows/authoring';
-import {owner,currentVersion} from '../workflows/repository';
+import {activeWorkflowVersions,owner,currentVersion} from '../workflows/repository';
 import {WorkflowError} from '../workflows/contracts';
 import {nativeRecords,objectSchema,outputSchema,standard,string} from './records';
-import {agentDatabase} from './native-access';
+import {AgentAccess,agentDatabase} from './native-access';
 
 async function nativeWorkflow<T>(work:()=>Promise<T>):Promise<T>{
  try{return await work();}catch(error){
@@ -20,11 +20,21 @@ async function current(bindings:PlatformBindings,args:Record<string,unknown>,ctx
 }
 
 export function workflowTools(bindings:PlatformBindings){
+ const admitList=async(ctx:ToolContext)=>{
+  await new AgentAccess(bindings,ctx).fullOperator();
+  await owner(bindings.DB,ctx.person.id);
+ };
  const schema=z.toJSONSchema(draftInput,{io:'input'});
  // JSON keys are strings already; the door's schema vocabulary omits
  // Zod's redundant propertyNames annotation on action values.
  delete (schema.properties!.definition as any).properties.actions.items.properties.values.propertyNames;
- return [defineTool({name:'orbit.workflows.save_draft',title:'Save an existing workflow draft',
+ return [defineTool({name:'orbit.workflows.list',title:'List active workflows',
+  description:'Owner only: list IDs, names, versions and activation times of active workflow versions. A newer draft does not replace the listed active version.',
+  scope:'workflows:read',readOnly:true,classes:['standard'],clauses:['AUTO-001','SURFACE-008'],untrusted:true,
+  inputSchema:objectSchema({}),outputSchema,
+  classify:async(_args,ctx)=>nativeWorkflow(async()=>{await admitList(ctx);return standard();}),
+  run:async(_args,ctx)=>nativeWorkflow(async()=>{await admitList(ctx);return {result:{workflows:await activeWorkflowVersions(bindings.DB)}};})
+ }),defineTool({name:'orbit.workflows.save_draft',title:'Save an existing workflow draft',
   description:'Owner only: save a draft at the exact source version from the native workflow list. Saving never activates, pauses, runs or changes the running version.',
   scope:'workflows:write',readOnly:false,classes:['standard'],clauses:['SURFACE-008'],untrusted:true,
   inputSchema:objectSchema({id:string,source_version:{type:'integer',minimum:1},...schema.properties}),outputSchema,

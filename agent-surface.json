@@ -223,6 +223,17 @@
       ]
     },
     {
+      "name": "orbit.pipelines.list",
+      "scope": "records:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "OPP-009"
+      ]
+    },
+    {
       "name": "orbit.records.create",
       "scope": "records:write",
       "readOnly": false,
@@ -389,6 +400,18 @@
       ]
     },
     {
+      "name": "orbit.workflows.list",
+      "scope": "workflows:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AUTO-001",
+        "SURFACE-008"
+      ]
+    },
+    {
       "name": "orbit.workflows.save_draft",
       "scope": "workflows:write",
       "readOnly": false,
@@ -511,6 +534,27 @@
   },
   "escalations": [],
   "journey": [
+    {
+      "id": "pipelines",
+      "tool": "orbit.pipelines.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
     {
       "id": "fixture",
       "tool": "orbit.records.list",
@@ -708,8 +752,8 @@
         "record": {
           "title": "Brightwork Team plan",
           "stage_id": {
-            "$from": "fixture",
-            "pointer": "/items/0/fields/stage_id"
+            "$from": "pipelines",
+            "pointer": "/pipelines/0/stages/0/id"
           },
           "value_cents": 750000,
           "company_id": {
@@ -1814,6 +1858,27 @@
           "reason": "CRM estimate from current buyer evidence"
         }
       },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "active_workflows",
+      "tool": "orbit.workflows.list",
+      "args": {},
       "expect": [
         {
           "class": "standard",

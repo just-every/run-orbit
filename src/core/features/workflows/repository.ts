@@ -2,6 +2,9 @@ import {guard,version} from '../identity/store';
 import {audit,tables,type RecordKind} from '../records/shared';
 import {WorkflowError,type Version,type Run,type Event,type Definition} from './contracts';
 export async function owner(db:D1Database,actor:string){const row=await db.prepare(`SELECT ${version('o')} AS version FROM operators o WHERE id=? AND setup_owner=1 AND status='active'`).bind(actor).first<{version:number}>();if(!row)throw new WorkflowError(403,'Only the installation owner manages workflows until sales roles are available.');return row;}
+export const activeWorkflowVersions=(db:D1Database)=>db.prepare(
+ "SELECT workflow_id AS id,name,version,activated_at AS activatedAt FROM workflow_versions WHERE status='active' ORDER BY created_at,workflow_id,version"
+).all<{id:string;name:string;version:number;activatedAt:string|null}>().then(result=>result.results);
 export const authorityFence=(db:D1Database,actor:string,authority:number)=>guard(db,{sql:`EXISTS(SELECT 1 FROM operators o WHERE id=? AND setup_owner=1 AND status='active' AND ${version('o')}=?) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name='archive_import')`,args:[actor,authority]});
 export const versionFence=(db:D1Database,id:string,expected:number)=>guard(db,{sql:'(SELECT max(version) FROM workflow_versions WHERE workflow_id=?)=?',args:[id,expected]});
 export const activeFence=(db:D1Database,v:Version)=>guard(db,{sql:"EXISTS(SELECT 1 FROM workflow_versions WHERE workflow_id=? AND version=? AND status='active' AND activated_by=? AND authority_version=?)",args:[v.workflow_id,v.version,v.activated_by,v.authority_version]});
