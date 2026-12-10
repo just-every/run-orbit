@@ -528,6 +528,12 @@
       "name": "0095_agent_installer_grants.sql",
       "sha256": "69a0fb99f7ab98fd57da9bfc991b67694cd73571b7d1915effded15f62a24931",
       "sql": "-- Adopt the Base agent door's installer grants (agent-door migration; installation authority, never archived or exported).\nCREATE TABLE IF NOT EXISTS agent_door_installer_grants (\n  id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, request_jti TEXT NOT NULL UNIQUE, kid TEXT NOT NULL,\n  agent TEXT NOT NULL, agent_name TEXT NOT NULL, job TEXT NOT NULL, scopes TEXT NOT NULL, sponsor TEXT NOT NULL,\n  issued_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER, revoked_by TEXT, revoked_person TEXT\n);\nCREATE INDEX IF NOT EXISTS agent_door_installer_grants_agent ON agent_door_installer_grants(agent,job);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0096_owner_local_mail_authority.sql",
+      "sha256": "11132ab78974f82b416e3d48f31c45e1245450f2d6df03d0e5d893eab75537e9",
+      "sql": "-- Base (rer 0.2.193+) trusts a verified owner mailbox only with installation-local proof of it, written by the same\n-- confirmed email link. Never backfilled: an upgraded owner proves the mailbox by signing in with a link once more.\nCREATE TABLE oa_local_mail_authority (\n operator_id TEXT PRIMARY KEY NOT NULL REFERENCES oa_owner_mailboxes(operator_id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
