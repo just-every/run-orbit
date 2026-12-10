@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "610a18ad881c612043d0c73f2d47222d3ebdc3e2c9a93647ff8de21909f3a489",
+      "sha256": "dc246901a84b4ddab8095768d9240f5f5b9419e787c397889c1ce5603b74f126",
       "executable": false
     },
     "CLAUDE.md": {
@@ -851,7 +851,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "d67eddf51d1f79ae67fdf6da967afddfb66d6e0914e3f44d423f5be6fe26c8b1",
+      "sha256": "083394548fa1e5eb91b679426c90f83a72a5523cfef5306bc74304ae5af40e58",
       "executable": false
     },
     "management/integration/profile.json": {
@@ -2783,7 +2783,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "75ba6c038e3e2d1ad03fed240ea5be06d368410cf213deccee25c8e38b5a6ff4",
+      "sha256": "48b796648ce33ed3b6a57216a5e2c4ca86038762b467bb6a20653b7a35c1e778",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -2911,11 +2911,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e3bf920a2dfbd137f82c85353fd2dcd31b3f7bc1c9863cc33d70c6d61ef9c615",
+      "sha256": "f758eb62d28838e9bdbc2bca0d7199fa3d3e6b2f909b55fe5147248daa4658c2",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "dfd08f23296b4651126d235a03cfd2f7c42bc040ec91bac0deddf1cd86e8049e",
+      "sha256": "579be17f02d4bc04222d1edf1141eeffd369d0bc51b784b5a457ec038e980ee4",
       "executable": false
     },
     "rer-project.json": {
@@ -3283,7 +3283,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "4fa3622a9df4cfdfb822f26bd593ff8777b735630b0961a5ff7b42b8f0602039",
+      "sha256": "d59df4c2a1a3d774a8a5bb22ce35e0d8dd15c03dde9193c4f1f7292bcfc2ec77",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
@@ -10587,7 +10587,7 @@
       "executable": false
     },
     "tests/support/agent-door-draft-parity-proof.ts": {
-      "sha256": "586a14faef3cbf55bdd1dfa548882e379d683bef969eefe1ff0fc250933a6d30",
+      "sha256": "78770024359d05560c7416c4ee247dac3acd0f71d5396253cbcfbb2ef5f705c9",
       "executable": false
     },
     "tests/support/agent-door-forecast-proof.ts": {
