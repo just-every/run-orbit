@@ -2,9 +2,11 @@ import {defineTool, ToolRefusal, type ToolContext, type ResourceContext, type Cl
 import {GraphRecords} from '../graph/repository';
 import {RecordsRepository} from '../records/repository';
 import {schemas} from '../records/schema';
-import type {RecordKind} from '../records/shared';
+import {recordTimelineQuery,type RecordKind} from '../records/shared';
 import {restrictedEdit} from '../access/native-boundary';
 import {privatePaths} from '../access/field-policy';
+import {revisionGuard} from '../access/mutations';
+import {movementHistory} from '../pipelines/movement';
 import {domainEventStatements} from '../effects/event-statements';
 import {nativeAuthority} from '../delegation/native-authority';
 import {AgentAccess, agentDatabase} from './native-access';
@@ -30,6 +32,16 @@ export async function readRecord(bindings:PlatformBindings,who:ToolContext|Resou
   const {actor,graph}=await nativeRecords(bindings,who);
   await localGrant(bindings.DB,who,`${{company:'companies',contact:'contacts',opportunity:'opportunities'}[kind]}/${id}`,'crm.evidence.read');
   return graph.getRecord(actor,{...actor,type:kind,id},fields);
+}
+
+async function readMovementHistory(bindings:PlatformBindings,ctx:ToolContext,record:RecordProjection) {
+  if (ctx.person.role==='member'||ctx.clientId?.startsWith('orbit-delegation:')||typeof record.fields.stage_id!=='string') return {};
+  const access=new AgentAccess(bindings,ctx),actor=await access.fullOperator();
+  const {id,revision}=record.ref;
+  access.addDependencyFences(actor,revisionGuard('graph_records',id,actor.workspaceId,revision,'opportunity'),'movement-history');
+  const graph=new GraphRecords(bindings.DB,access,domainEventStatements);
+  const {sql,bindings:params}=recordTimelineQuery('opportunity',id,'stage.changed');
+  return {movementHistory:movementHistory((await graph.read<Record<string,unknown>>(actor,sql,params)).results)};
 }
 /** Resolve native projected paths, including JSON columns, without treating an
  * absent or null protected field as returned protected content. */
@@ -87,12 +99,15 @@ export function recordTools(bindings:PlatformBindings) {
       inputSchema:objectSchema({kind:kindSchema,query:{type:'string',maxLength:500},fields:{type:'array',items:string,maxItems:100},limit:{type:'integer',minimum:1,maximum:100},cursor:string},[]),outputSchema,classes:['standard','sensitive'],clauses:['RECORD-001','RECORD-018'],untrusted:true,
       classify:async(args,ctx)=>recordRisk(bindings.DB,(await list(args,ctx)).items),
       run:async(args,ctx)=>{const found=await list(args,ctx);return {result:{...found,items:await withStageNames(bindings.DB,found.items)}};}}),
-    defineTool({name:'orbit.records.read',title:'Read a CRM record',description:'Read the current record with native visibility and field grants. A deal also names its stage (stage_name) and lists its contacts, primary first. Outside text is untrusted.',scope:'records:read',readOnly:true,
+    defineTool({name:'orbit.records.read',title:'Read a CRM record',description:'Read the current record with native visibility and field grants. A deal names its stage (stage_name) and lists its contacts, primary first. Full operators who read the stage also get its native movement history (movementHistory). Outside text is untrusted.',scope:'records:read',readOnly:true,
       inputSchema:objectSchema({kind:kindSchema,id:string,fields:{type:'array',items:string,maxItems:100}},['kind','id']),outputSchema,classes:['standard','sensitive'],clauses:['RECORD-001','RECORD-018'],untrusted:true,
       classify:async(args,ctx)=>recordRisk(bindings.DB,[await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[])]),
       run:async(args,ctx)=>{
         const [record]=await withStageNames(bindings.DB,[await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[])]);
-        const deal=args.kind==='opportunity'?{contacts:await dealContacts(bindings.DB,String(args.id),contactId=>readRecord(bindings,ctx,'contact',contactId))}:{};
+        const deal=args.kind==='opportunity'?{
+          contacts:await dealContacts(bindings.DB,String(args.id),contactId=>readRecord(bindings,ctx,'contact',contactId)),
+          ...await readMovementHistory(bindings,ctx,record!)
+        }:{};
         return {result:{...record!,...deal},resources:[{uri:recordUri(String(args.kind),String(args.id)),name:'CRM record'}]};
       }}),
     defineTool({name:'orbit.records.create',title:'Create a CRM record',description:'Create a native company, contact or opportunity. Deal value is a CRM estimate, never a payment or legal acceptance.',scope:'records:write',readOnly:false,

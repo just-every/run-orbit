@@ -9,5 +9,15 @@ export function timeline(db:D1Database,actor:string,kind:RecordKind,recordId:str
  const id=createId(),now=new Date().toISOString();
  return [db.prepare("INSERT INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json) VALUES(?,?,?,?,'operator',?,'records',?)").bind(id,event,occurredAt,now,actor,JSON.stringify(payload)),db.prepare('INSERT INTO timeline_entry_records VALUES(?,?,?)').bind(id,kind,recordId)];
 }
+export function recordTimelineQuery(kind:RecordKind,id:string,event?:string) {
+ return {
+  sql:`SELECT t.*,CASE WHEN t.actor_type='agent' THEN json_extract(t.payload_json,'$.preparedBy.label') ELSE o.display_name END AS actor_name,s.name AS source_name,e.type AS signal_type
+   FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id
+   LEFT JOIN operators o ON t.actor_type='operator' AND o.id=t.actor_id
+   LEFT JOIN signal_sources s ON s.id=t.source LEFT JOIN signals e ON e.id=t.id
+   WHERE r.record_type=? AND r.record_id=?${event===undefined?'':' AND t.kind=?'} ORDER BY t.occurred_at DESC,t.id ASC`,
+  bindings:event===undefined?[kind,id]:[kind,id,event]
+ };
+}
 export async function requireRecord(db:D1Database,kind:RecordKind,id:string){const row=await db.prepare(`SELECT * FROM ${tables[kind]} WHERE id=?`).bind(id).first<Record<string,any>>();if(!row)throw new RecordError(404,'Record not found.');return row;}
 export function mutationJob(db:D1Database,id:string,actor:string,reason:string){return db.prepare('INSERT INTO record_mutation_jobs VALUES(?,?,?,?) ON CONFLICT(opportunity_id) DO UPDATE SET actor_id=excluded.actor_id,reason=excluded.reason,requested_at=excluded.requested_at').bind(id,actor,reason,new Date().toISOString());}

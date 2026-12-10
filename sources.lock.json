@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "2cffee6c899ae415843444791b6503eb1174a5d5ba2b4d3f6cbcecdee7d7f3be",
+      "sha256": "04cf99971f7054d2cfd972b7eb459d2e6d56fbb2c9fde55dcce8c8091c296283",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -4435,7 +4435,7 @@
       "executable": false
     },
     "src/core/features/agent-door/records.ts": {
-      "sha256": "3653e3c0338c20e9f8e339495672ce0a9f949a37e8df2cd2ff2365cd6f8dbde8",
+      "sha256": "76073061dc3d5fabd9c692da2e1dcd1087635f9c7bf1fa5c239b8b9ef3d09411",
       "executable": false
     },
     "src/core/features/agent-door/reports.ts": {
@@ -7295,7 +7295,7 @@
       "executable": false
     },
     "src/core/features/records/repository.ts": {
-      "sha256": "ab7f67f2788dde1a8fdd722567b1274c4355b987f88b428894518999ce59cc82",
+      "sha256": "a99b41e350a2ec00d82a0e5b2fb0badf6af2e4980ec79a553c580490dd6c60ec",
       "executable": false
     },
     "src/core/features/records/routes.ts": {
@@ -7331,7 +7331,7 @@
       "executable": false
     },
     "src/core/features/records/shared.ts": {
-      "sha256": "335d8f05b95c2827e02f7d6d8458e02ff88c5b4528bba03128b85804a5e09d12",
+      "sha256": "5ab394ad4b9a34ffd0330fd666347059385534227b169ef9655b15176b59af71",
       "executable": false
     },
     "src/core/features/records/suppression-effects.ts": {
@@ -10607,7 +10607,7 @@
       "executable": false
     },
     "tests/support/agent-door-proof.ts": {
-      "sha256": "635b6b372284bda95b0b5009ed77c40cd8a932a01ec12a981ae9913b37c90808",
+      "sha256": "e78056f42c61ab822ce67f8a50cdccde3a88c81ab2533465652124aa3a4ec09c",
       "executable": false
     },
     "tests/support/agent-door-stalled-risk-proof.ts": {

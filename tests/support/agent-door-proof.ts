@@ -25,6 +25,7 @@ import {agentDoorGraphProof} from './agent-door-graph-proof';
 import type {CaptureSecurityProofContext} from './agent-door-capture-security-proof';
 import {agentDoorStalledRiskProof} from './agent-door-stalled-risk-proof';
 import {agentDoorForecastProof} from './agent-door-forecast-proof';
+import {RecordsRepository} from '../../src/core/features/records/repository';
 import type {CollaboratorProofContext} from './agent-door-collaborator-proof';
 
 export interface RejectedReportProofContext {
@@ -286,6 +287,28 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     const witness=await call('orbit.operations.read',{});
     assert.ok(witness.record_mail_drafts.rows>0);
     await embeddedRiskAgentProof(context,{bindings,door,cookie,reviewerCookie,ownerId:owner.operatorId,adopt,businessCall});
+    await adopt(autonomousPolicy());
+    const stages=(await fixture.db.prepare('SELECT id,name FROM pipeline_stages ORDER BY position LIMIT 2').all<{id:string;name:string}>()).results;
+    const moveFixture=await call('orbit.records.create',{kind:'opportunity',record:{title:'Synthetic stage history',stage_id:stages[0]!.id,value_cents:0},idempotency_key:'stage-history-fixture'});
+    const dealRef={kind:'opportunity',id:moveFixture.id};
+    const recordData=async(fields:string[])=>{
+      const answer=await businessCall('orbit.records.read',{...dealRef,fields},{scope:'records:read'});
+      assert.equal(answer.status,200);
+      assert.equal(answer.body.result.isError,false,JSON.stringify(answer.body));
+      return answer.body.result.structuredContent;
+    };
+    const beforeMove=await recordData(['stage_id']);
+    assert.equal(beforeMove.stage_name,stages[0]!.name);
+    assert.deepEqual(beforeMove.movementHistory,[]);
+    const move={...dealRef,fields:{stage_id:stages[1]!.id},expected_revision:beforeMove.ref.revision,idempotency_key:'stage-history-move'};
+    assert.deepEqual(await call('orbit.records.update',move),await call('orbit.records.update',move));
+    const afterMove=await recordData(['stage_id']);
+    assert.equal(afterMove.stage_name,stages[1]!.name);
+    assert.equal(afterMove.movementHistory.length,1);
+    assert.equal(afterMove.movementHistory[0].previousStageName,stages[0]!.name);
+    assert.equal(afterMove.movementHistory[0].currentStageName,stages[1]!.name);
+    assert.deepEqual(afterMove.movementHistory,(await new RecordsRepository(fixture.db).detail('opportunity',moveFixture.id)).movementHistory);
+    assert.equal((await recordData(['title'])).movementHistory,undefined);
     await settingsRepository.remove(teammate.id,owner.operatorId,undefined,owner.sessionId);
     assert.equal((await businessCall('orbit.records.read',{kind:'company',id:companyId},{sub:'business-jamie',email:mappedTeammate!.email,act:{sub:'jamie-assistant',name:'Jules'}})).status,401,'native teammate removal overrides a still-applied Business mapping');
     await agentCapacityProof(context,bindings,{privateKey:keys.privateKey,kid:'test',issuer,installationId:installation},sign);

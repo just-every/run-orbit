@@ -50,6 +50,22 @@ or send it. Where Orbit has no mail sender the owner copies the message, sends i
 from their own mailbox and presses "I sent this from my own mailbox"; where it
 has one the owner approves and sends.
 
+## Move a deal within its pipeline
+
+With `records:read`, call `orbit.records.read` with `kind: "opportunity"`
+and the deal `id`. Use its `ref.revision` as `expected_revision` for
+`orbit.records.update`, with `fields: { "stage_id": "<destination stage id>" }`,
+the same kind and id, and an `idempotency_key`. This edit requires
+`records:write` and the destination must be in the deal's current pipeline.
+If company policy asks first, the named approver reviews the exact request at
+the returned Orbit approval URL. Retry the same arguments and key to recover
+the retained receipt under the current policy.
+
+Read the deal again for `stage_name` and `movementHistory`. The history shows
+the saved previous and current stages and pipelines, when the move happened,
+and who made it. It is available to full operators when the read includes
+`stage_id`. Selected delegation credentials keep their existing evidence scope.
+
 ## Identity and policy
 
 Signed Business settings at `/api/rer/business-settings` bind `owner_id` and team
