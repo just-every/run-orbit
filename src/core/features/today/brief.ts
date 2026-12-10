@@ -4,6 +4,7 @@ import {accountFor,delegationTarget,entryHref,existing,indexRecords,recordHref,r
 import {newSignalLines,type RawLine} from './signal-lines';
 import {promiseLines} from './promises';
 import {taskPromises} from './task-promises';
+import {waitingDraftLines} from './waiting-drafts';
 import {heldDetail,heldLines,proposalLines,unresolvedLines} from './unresolved';
 import {briefPolicy,briefWindow} from './window';
 
@@ -36,8 +37,12 @@ function resolve(raw:RawLine,index:RecordIndex,visible?:Visibility):BriefLine|nu
 /** Today's brief for one operator, computed from records only; no AI provider is involved. */
 export async function buildBrief(db:D1Database,input:{operatorId:string;now?:Date;visible?:Visibility}):Promise<Brief>{
  const now=input.now??new Date(),policy=await briefPolicy(db),window=await briefWindow(db,input.operatorId,now,policy);
- const [fresh,promises,taskDue,proposals,unresolvedRaw,heldRaw,mailPromises]=await Promise.all([newSignalLines(db,window.since,LIMIT),promiseLines(db,now,policy,LIMIT),taskPromises(db,now,LIMIT),proposalLines(db,LIMIT),unresolvedLines(db,LIMIT),heldLines(db,LIMIT),recordMailPromises(db,input.operatorId,now,LIMIT)]);
- const raw=[...fresh.lines,...promises,...taskDue,...mailPromises,...proposals,...unresolvedRaw,...heldRaw],index=await indexRecords(db,raw.flatMap(line=>line.records));
+ const [fresh,promises,taskDue,proposals,unresolvedRaw,heldRaw,mailPromises,waiting]=await Promise.all([newSignalLines(db,window.since,LIMIT),promiseLines(db,now,policy,LIMIT),taskPromises(db,now,LIMIT),proposalLines(db,LIMIT),unresolvedLines(db,LIMIT),heldLines(db,LIMIT),recordMailPromises(db,input.operatorId,now,LIMIT),
+  // A narrowed reader (a collaborator or a delegated application) has no field projection over record drafts.
+  input.visible?[]:waitingDraftLines(db,LIMIT)]);
+ // A waiting draft is one line: it is not also listed as an overdue unsent draft once the stale interval passes.
+ const waitingIds=new Set(waiting.map(line=>line.evidence.id));
+ const raw=[...waiting,...fresh.lines,...promises.filter(line=>line.kind!=='draft-unsent'||!waitingIds.has(line.evidence.id)),...taskDue,...mailPromises,...proposals,...unresolvedRaw,...heldRaw],index=await indexRecords(db,raw.flatMap(line=>line.records));
  const lines=raw.map(line=>resolve(line,index,input.visible)).filter((line):line is BriefLine=>Boolean(line));
  const accounts=new Map<string,BriefAccount>(),unresolved:BriefLine[]=[],held:BriefLine[]=[],selectedSignals:BriefLine[]=[];
  for(const line of lines){
@@ -52,6 +57,6 @@ export async function buildBrief(db:D1Database,input:{operatorId:string;now?:Dat
  const sorted=[...accounts.values()].map(account=>({...account,lines:account.lines.sort(order)})).sort((a,b)=>order(a.lines[0]!,b.lines[0]!));
  const count=(test:(line:BriefLine)=>boolean)=>lines.filter(test).length;
  return {generatedAt:now.toISOString(),since:window.since,sinceBasis:window.basis,policy,accounts:sorted,unresolved:unresolved.sort(order),held:held.sort(order),selectedSignals:selectedSignals.sort(order),
-  counts:{replies:count(l=>l.kind==='reply'),meetings:count(l=>l.kind==='meeting'),observed:count(l=>l.kind==='signal'&&l.confidence==='observed'),inferred:count(l=>l.kind==='signal'&&l.confidence==='inferred'),promises:count(l=>l.group==='promise'),proposals:count(l=>l.group==='proposal'),unresolved:unresolved.length,held:held.length},
+  counts:{replies:count(l=>l.kind==='reply'),meetings:count(l=>l.kind==='meeting'),observed:count(l=>l.kind==='signal'&&l.confidence==='observed'),inferred:count(l=>l.kind==='signal'&&l.confidence==='inferred'),drafts:count(l=>l.group==='waiting'),promises:count(l=>l.group==='promise'),proposals:count(l=>l.group==='proposal'),unresolved:unresolved.length,held:held.length},
   truncated:fresh.truncated};
 }

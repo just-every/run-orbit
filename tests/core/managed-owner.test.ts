@@ -12,6 +12,7 @@ import {savedReportDeletionProof} from '../support/agent-report-deletion-proof';
 import {agentDoorCaptureSecurityProof} from '../support/agent-door-capture-security-proof';
 import {agentDoorCollaboratorProof} from '../support/agent-door-collaborator-proof';
 import {identityResponse, operatorFromRequest} from '../../src/core/features/identity';
+import {ownerClaimStatus} from '../../src/core/features/identity/owner-claim-status';
 import {autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 
 async function rejectedNativeReportProof(context: RejectedReportProofContext) {
@@ -154,6 +155,15 @@ test('Managed owner claim verifies RER authority and creates the native owner an
     assert.deepEqual(responses.map(response => response!.status).sort(), [303, 409]);
     const claimed = responses.find(response => response!.status === 303)!;
     assert.equal(claimed!.headers.get('location'), '/setup');
+    // The company's own agent verifies the claimed owner before anyone signs in.
+    const grant = await (async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const body = `${encode({alg: 'ES256', typ: 'rer-import-grant+jwt', kid: 'test'})}.${encode({v: 1, iss: issuer, aud: origin, installationId: 'orbit-managed', email: bindings.OWNER_EMAIL, jti: crypto.randomUUID(), iat: now, exp: now + 300, action: 'owner-claim-status'})}`;
+      return body + '.' + Buffer.from(await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, keys.privateKey, new TextEncoder().encode(body))).toString('base64url');
+    })();
+    const verified = await ownerClaimStatus(new Request(origin + '/api/rer/owner-claim-status', {method: 'POST', headers: {Authorization: `Bearer ${grant}`}, body: '{}'}), bindings);
+    assert.equal(verified.status, 200);
+    assert.equal((await verified.json() as {owner: {role: string}}).owner.role, 'owner');
     const cookie = claimed!.headers.get('set-cookie')!.split(';')[0]!;
     const owner = await operatorFromRequest(new Request(origin + '/app', {headers: {Cookie: cookie}}), bindings);
     assert.equal(owner?.email, bindings.OWNER_EMAIL);

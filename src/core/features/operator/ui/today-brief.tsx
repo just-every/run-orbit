@@ -9,6 +9,7 @@ import {TodaySummary} from './today-summary';
 import {linePrefix,todayRequest,type Brief,type BriefLine} from './today-api';
 
 const sections:{title:string;test:(line:BriefLine)=>boolean}[]=[
+ {title:'Drafts waiting for you',test:line=>line.group==='waiting'},
  {title:'Replies and meetings',test:line=>line.kind==='reply'||line.kind==='meeting'},
  {title:'Customer actions (observed)',test:line=>line.kind==='signal'&&line.confidence==='observed'},
  {title:'Tool-reported activity (inferred)',test:line=>line.kind==='signal'&&line.confidence==='inferred'},
@@ -28,7 +29,7 @@ function Line({line,presentation}:{line:BriefLine;presentation:WorkspacePresenta
 /** "Since 15 Oct · 3 replies · 6 meetings · 5 form submissions": each count only when above zero. */
 function sinceLine(brief:Brief,presentation:WorkspacePresentation){
  const c=brief.counts,forms=brief.accounts.flatMap(account=>account.lines).filter(line=>line.kind==='signal'&&line.signalType==='form.submitted').length;
- const counts=([[c.replies,'reply','replies'],[c.meetings,'meeting','meetings'],[forms,'form submission','form submissions'],[c.promises,'overdue promise','overdue promises'],[c.unresolved,'unresolved identity','unresolved identities']] as const).filter(([n])=>n>0).map(([n,one,many])=>`${n} ${n===1?one:many}`);
+ const counts=([[c.drafts,'draft waiting','drafts waiting'],[c.replies,'reply','replies'],[c.meetings,'meeting','meetings'],[forms,'form submission','form submissions'],[c.promises,'overdue promise','overdue promises'],[c.unresolved,'unresolved identity','unresolved identities']] as const).filter(([n])=>n>0).map(([n,one,many])=>`${n} ${n===1?one:many}`);
  // Before anyone marks the brief seen it covers a fixed look-back, whatever the install's age.
  const since=brief.sinceBasis==='seen'?`Since you last looked, ${formatDateTime(brief.since,presentation)}`:`Last ${Math.floor((Date.parse(brief.generatedAt)-Date.parse(brief.since))/86400000)} days`;
  return [since,...counts].join(' · ');

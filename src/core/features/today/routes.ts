@@ -10,6 +10,7 @@ import {buildMeetingPlan} from './meeting-plan';
 import {planAction,savePlan} from './plan-actions';
 import {generateSummary,summaryRequest} from './summary';
 import {markSeen} from './window';
+import {waitingDrafts} from './waiting-drafts';
 
 const signalId=z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
 
@@ -22,6 +23,8 @@ export function createTodayRoutes(db:D1Database,provider?:AIProvider){
   throw error;
  });
  app.get('/',async c=>c.json({brief:await buildBrief(db,{operatorId:c.get('operator').operatorId}),aiConfigured:Boolean(provider)}));
+ // NOW's draft line: the same waiting drafts the Brief lists.
+ app.get('/drafts',async c=>c.json({drafts:(await waitingDrafts(db,200)).map(({id,subject,to})=>({id,subject,to}))}));
  app.post('/seen',async c=>{
   const input=z.object({through:z.iso.datetime()}).strict().safeParse(await c.req.json().catch(()=>null));
   if(!input.success||Date.parse(input.data.through)>Date.now())return c.json({error:'Mark a brief you have seen.'},400);

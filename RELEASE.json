@@ -1,12 +1,17 @@
 {
-  "version": "0.4.26",
-  "previousVersion": "0.4.25",
+  "version": "0.4.27",
+  "previousVersion": "0.4.26",
   "date": "2026-12-10",
-  "publicReleaseNotes": "A company's agent now learns from Orbit's door what Orbit is for and how to follow up a quiet deal: find it, find the person, leave a draft on the deal for its owner to send. A refused call names the field to fix, and a draft for the wrong contact says so instead of failing. No migrations.",
+  "publicReleaseNotes": "A follow-up your company's agent drafts now waits where you look: NOW shows it with its link at once, and the Brief lists it under Drafts waiting for you, until it is sent or you mark it sent by hand. The agent can read a deal's stage name and the contacts on it. Run Edit Run can verify the claimed owner of a new installation before anyone signs in. One additive migration.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0095_agent_installer_grants.sql",
+      "buyerSteps": "Apply this additive migration during the normal upgrade from 0.4.26. It adds the agent door's empty installer-grant table; Orbit wires no installer door, so nothing writes it, and it is excluded from archives."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve company copy in src/first-run.json, branding in src/branding.json and your existing customizations. Merge the release, reinstall from the frozen lockfile, rebuild and verify the sales workspace and agent grants. No database migrations are required; to put back, redeploy v0.4.25."
+  "agentUpdateInstructions": "Preserve company copy in src/first-run.json, branding in src/branding.json and your existing customizations. Merge the release, reinstall from the frozen lockfile (rer 0.2.224), apply the 0095 migration, rebuild and verify the sales workspace and agent grants. To put back, redeploy v0.4.26; before exporting an archive on 0.4.26, drop the empty agent_door_installer_grants table and delete 0095_agent_installer_grants.sql from d1_migrations, because 0.4.26 does not classify that table."
 }

@@ -90,6 +90,17 @@ export async function agentDoorDraftParityProof({bindings,door,cookie,ownerId,op
   assert.deepEqual(await outbound(),outboundBefore);assert.deepEqual(providerCalls,[]);
  }
  await adopt(autonomousPolicy());
+ // The manager's pass reads the deal's stage and contact; the owner finds the agent's draft at once, until it is sent.
+ const deal=(await businessCall('orbit.records.read',{kind:'opportunity',id:opportunityId},{act:agent},'tools/call',++rpc)).body.result.structuredContent;
+ assert.ok(deal.stage_name);assert.ok(deal.contacts.some((person:{id:string})=>person.id===contactId));
+ const waiting=async()=>({brief:(await native('/today')).brief.accounts.flatMap((account:any)=>account.lines).filter((line:any)=>line.kind==='draft-waiting').map((line:any)=>line.href),
+  now:(await native('/today/drafts')).drafts.map((draft:any)=>draft.id)});
+ const [first,second]=savedProofs as {agentId:string;nativeId:string}[];
+ const before=await waiting();
+ for(const saved of [first!,second!]){assert.ok(before.now.includes(saved.agentId),'an agent draft waits for the owner at once');assert.ok(!before.now.includes(saved.nativeId),'the person\'s own draft is not listed');}
+ assert.deepEqual(before.brief.slice().sort(),before.now.map((id:string)=>'/app/drafts/'+id).sort());
+ await native('/workbench/drafts/'+first!.agentId+'/sent-by-hand',{});
+ const after=await waiting();assert.ok(!after.now.includes(first!.agentId)&&!after.brief.includes('/app/drafts/'+first!.agentId),'a draft marked sent by hand stops waiting');
  const createArgs={kind:'opportunity',id:opportunityId,contact_id:contactId,...content,idempotency_key:'synthetic-orbit-draft-limits'};
  // Existing transport ceilings deliberately differ; normalization cannot expand either door.
  const longSubject='x'.repeat(1000);

@@ -522,6 +522,12 @@
       "name": "0094_owner_mail_proof.sql",
       "sha256": "09daf5e906b42f0c88927b5bb9455d0924ac8978ed47492c269eca784fed93ac",
       "sql": "-- rer-mail-proof/1 reserves each signed nonce once. A signature is valid for\n-- at most one minute; retain both the current and previous reservation window.\nCREATE TABLE oa_limits (key TEXT PRIMARY KEY NOT NULL, window INTEGER NOT NULL, count INTEGER NOT NULL);\nCREATE TRIGGER expire_mail_proof_limits AFTER INSERT ON oa_limits\n BEGIN DELETE FROM oa_limits WHERE window < NEW.window - 1; END;\n\n-- Base checks verified mailbox custody against this installation's live native\n-- owner. Removing the native email proof (including on restore) removes custody.\nCREATE VIEW oa_mail_proof_owner AS SELECT id,version,email FROM oa_operators;\nCREATE TABLE oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY NOT NULL REFERENCES operators(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n email TEXT NOT NULL,\n proof_id TEXT NOT NULL REFERENCES identity_proofs(id) ON DELETE CASCADE\n);\nCREATE TRIGGER clear_revoked_owner_mailbox AFTER UPDATE OF revoked_at ON identity_proofs\n WHEN NEW.revoked_at IS NOT NULL\n BEGIN DELETE FROM oa_owner_mailboxes WHERE proof_id=NEW.id; END;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0095_agent_installer_grants.sql",
+      "sha256": "69a0fb99f7ab98fd57da9bfc991b67694cd73571b7d1915effded15f62a24931",
+      "sql": "-- Adopt the Base agent door's installer grants (agent-door migration; installation authority, never archived or exported).\nCREATE TABLE IF NOT EXISTS agent_door_installer_grants (\n  id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, request_jti TEXT NOT NULL UNIQUE, kid TEXT NOT NULL,\n  agent TEXT NOT NULL, agent_name TEXT NOT NULL, job TEXT NOT NULL, scopes TEXT NOT NULL, sponsor TEXT NOT NULL,\n  issued_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER, revoked_by TEXT, revoked_person TEXT\n);\nCREATE INDEX IF NOT EXISTS agent_door_installer_grants_agent ON agent_door_installer_grants(agent,job);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

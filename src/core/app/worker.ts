@@ -37,6 +37,7 @@ import { publicDemoConfig } from "./mounts/public-config.server";
 import { invitationLanding } from "../features/access/invitation-landing";
 import { collaboratorLanding } from "../features/access/collaborator-home";
 import { movedPage } from "./moved-pages";
+import { OWNER_CLAIM_STATUS_PATH, ownerClaimStatus } from '../features/identity/owner-claim-status';
 import { optOutResponse } from '../features/outreach/opt-out-public';
 import {orbitAgentDoor, orbitBusinessSettings} from '../features/agent-door';
 const worker = {
@@ -69,6 +70,8 @@ async function handle(request: Request, bindings: PlatformBindings, executionCon
     // A link visit is read-only: no sign-in, setup redirect, rate-counter write
     // or request-driven scheduler. The capability checks its saved origin.
     if(path.startsWith('/unsubscribe/'))return optOutResponse(request,bindings.DB);
+    // The signed grant is this path's authentication, so it stands in front of host, setup and session guards.
+    if(path===OWNER_CLAIM_STATUS_PATH)return ownerClaimStatus(request,bindings);
     const expectedHost = bindings.AUTH_ORIGIN ? new URL(bindings.AUTH_ORIGIN).host : undefined;
     if (expectedHost && url.host !== expectedHost && !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) return new Response("Not found", { status: 404 });
     const asset = await staticAssetResponse(request, bindings);

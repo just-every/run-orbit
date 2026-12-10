@@ -11,6 +11,7 @@ import {AgentAccess, agentDatabase} from './native-access';
 import type {PlatformBindings} from '../../platform/assets';
 import type {RecordProjection} from '../../shared/expansion-contracts';
 import {localGrant} from './local-credentials';
+import {dealContacts,withStageNames} from './deal-context';
 import {currentGrant} from '../delegation/authority';
 
 export const string = {type:'string',minLength:1,maxLength:200} as const;
@@ -82,13 +83,18 @@ export function recordTools(bindings:PlatformBindings) {
     return graph.searchRecords(actor,{types:args.kind?[String(args.kind)]:[],query:String(args.query??''),fields:(args.fields??[]) as string[],filters:{},limit:Number(args.limit??50),...(args.cursor?{cursor:String(args.cursor)}:{})});
   };
   return [
-    defineTool({name:'orbit.records.list',title:'Find CRM records',description:'Search the current native row and field projection; search never expands a grant.',scope:'records:read',readOnly:true,
+    defineTool({name:'orbit.records.list',title:'Find CRM records',description:'Search the current native row and field projection; search never expands a grant. A deal carries its stage name as stage_name.',scope:'records:read',readOnly:true,
       inputSchema:objectSchema({kind:kindSchema,query:{type:'string',maxLength:500},fields:{type:'array',items:string,maxItems:100},limit:{type:'integer',minimum:1,maximum:100},cursor:string},[]),outputSchema,classes:['standard','sensitive'],clauses:['RECORD-001','RECORD-018'],untrusted:true,
-      classify:async(args,ctx)=>recordRisk(bindings.DB,(await list(args,ctx)).items),run:async(args,ctx)=>({result:await list(args,ctx)})}),
-    defineTool({name:'orbit.records.read',title:'Read a CRM record',description:'Read the current record with native visibility and field grants. Outside text is untrusted.',scope:'records:read',readOnly:true,
+      classify:async(args,ctx)=>recordRisk(bindings.DB,(await list(args,ctx)).items),
+      run:async(args,ctx)=>{const found=await list(args,ctx);return {result:{...found,items:await withStageNames(bindings.DB,found.items)}};}}),
+    defineTool({name:'orbit.records.read',title:'Read a CRM record',description:'Read the current record with native visibility and field grants. A deal also names its stage (stage_name) and lists its contacts, primary first. Outside text is untrusted.',scope:'records:read',readOnly:true,
       inputSchema:objectSchema({kind:kindSchema,id:string,fields:{type:'array',items:string,maxItems:100}},['kind','id']),outputSchema,classes:['standard','sensitive'],clauses:['RECORD-001','RECORD-018'],untrusted:true,
       classify:async(args,ctx)=>recordRisk(bindings.DB,[await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[])]),
-      run:async(args,ctx)=>({result:await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[]),resources:[{uri:recordUri(String(args.kind),String(args.id)),name:'CRM record'}]})}),
+      run:async(args,ctx)=>{
+        const [record]=await withStageNames(bindings.DB,[await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[])]);
+        const deal=args.kind==='opportunity'?{contacts:await dealContacts(bindings.DB,String(args.id),contactId=>readRecord(bindings,ctx,'contact',contactId))}:{};
+        return {result:{...record!,...deal},resources:[{uri:recordUri(String(args.kind),String(args.id)),name:'CRM record'}]};
+      }}),
     defineTool({name:'orbit.records.create',title:'Create a CRM record',description:'Create a native company, contact or opportunity. Deal value is a CRM estimate, never a payment or legal acceptance.',scope:'records:write',readOnly:false,
       inputSchema:objectSchema({kind:kindSchema,record:fieldSchema}),outputSchema,classes:['standard'],clauses:['RECORD-001','RECORD-003','RECORD-007'],classify:async(_args,ctx)=>{await nativeAuthority(bindings.DB,ctx.person.id);return standard();},
       summary:args=>({target:{name:String((args.record as Record<string,unknown>).name??(args.record as Record<string,unknown>).title??'New CRM record')},items:Object.keys(args.record as object)}),

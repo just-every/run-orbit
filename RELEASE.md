@@ -1,11 +1,11 @@
-# Orbit 0.4.25
+# Orbit 0.4.27
 
 Date: 2026-12-10
 
-Previous version: 0.4.24
+Previous version: 0.4.26
 
-With no mail sender, a marketer copies the message and sends it from their own mailbox. The draft page now has I sent this from my own mailbox: it records who said so and when, and the deal and contact then show that send (Orbit did not send it and has no delivery report) instead of an unsent draft that needs review, and NOW no longer lists it as unsent. The Unconfirmed chip beside a person now shows only on a deal with a company or several people. The sign-in page with mail off is styled like the other sign-in pages. No migrations.
+A follow-up your company's agent drafts now waits where you look: NOW shows it with its link at once, and the Brief lists it under Drafts waiting for you, until it is sent or you mark it sent by hand. The agent can read a deal's stage name and the contacts on it. Run Edit Run can verify the claimed owner of a new installation before anyone signs in. One additive migration.
 
 ## Update instructions
 
-Preserve company copy in src/first-run.json, branding in src/branding.json and your existing customizations. Merge the release, reinstall from the frozen lockfile, rebuild and verify the sales workspace and agent grants. No database migrations are required.
+Preserve company copy in src/first-run.json, branding in src/branding.json and your existing customizations. Merge the release, reinstall from the frozen lockfile (rer 0.2.224), apply the 0095 migration, rebuild and verify the sales workspace and agent grants. To put back, redeploy v0.4.26; before exporting an archive on 0.4.26, drop the empty agent_door_installer_grants table and delete 0095_agent_installer_grants.sql from d1_migrations, because 0.4.26 does not classify that table.

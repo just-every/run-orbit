@@ -1,8 +1,8 @@
 export type RecordType='contact'|'company'|'opportunity';
 export interface RecordRef {type:RecordType;id:string}
 export type EvidenceType='signal'|'timeline'|'draft'|'handoff'|'task'|'opportunity'|'unlinked-reply';
-export type LineKind='reply'|'meeting'|'signal'|'handoff-due'|'next-action-due'|'reply-unanswered'|'meeting-no-next-step'|'draft-unsent'|'handoff-proposed'|'unlinked-signal'|'unlinked-reply'|'held-capture';
-export type LineGroup='new'|'promise'|'proposal'|'unresolved'|'held';
+export type LineKind='reply'|'meeting'|'signal'|'handoff-due'|'next-action-due'|'reply-unanswered'|'meeting-no-next-step'|'draft-unsent'|'handoff-proposed'|'unlinked-signal'|'unlinked-reply'|'held-capture'|'draft-waiting';
+export type LineGroup='waiting'|'new'|'promise'|'proposal'|'unresolved'|'held';
 
 /** One brief line. It exists only with the evidence it rests on and a link to that record or timeline entry. */
 export interface BriefLine {
@@ -17,6 +17,6 @@ export interface Brief {
  accounts:BriefAccount[];unresolved:BriefLine[];held:BriefLine[];
  /** An application's lines that rest only on signals it selected by id, under no account it may see; always empty for an operator. */
  selectedSignals:BriefLine[];
- counts:{replies:number;meetings:number;observed:number;inferred:number;promises:number;proposals:number;unresolved:number;held:number};
+ counts:{drafts:number;replies:number;meetings:number;observed:number;inferred:number;promises:number;proposals:number;unresolved:number;held:number};
  truncated:boolean;
 }

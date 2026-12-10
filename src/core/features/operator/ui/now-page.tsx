@@ -2,6 +2,7 @@ import './now-page.css';
 import {useAppAccess} from '../../access/app-access';
 import {SetupLine,readOnboarding} from './setup-line';
 import {ReviewLine,readReviewSummary} from './review-line';
+import {DraftsLine,readWaitingDrafts} from './drafts-line';
 import {FilterButton,FilterChips,FilterPanel,useFilterPanel,type FilterField} from './filter-panel';
 import { useCallback, useRef, useState } from "react";
 import { useHashMap } from "./hash-target";
@@ -43,6 +44,7 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
   const resource = useOperatorResource(`now:${filtersKey}`, loadNow, initialData ? { ...initialData, filtersKey: "::" } : undefined);
   const onboarding = useOperatorResource('onboarding', useCallback(()=>full?readOnboarding():Promise.resolve(null), [full]));
   const review = useOperatorResource('review-summary', useCallback(()=>full?readReviewSummary():Promise.resolve(null), [full]));
+  const drafts = useOperatorResource('waiting-drafts', useCallback(()=>full?readWaitingDrafts():Promise.resolve(null), [full]));
   const panel = useFilterPanel();
   useHashMap(storedTaskLink);
   const currentResults = resource.data?.filtersKey === filtersKey;
@@ -73,6 +75,8 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
         </div>
         <FilterPanel panel={panel} fields={fields} values={filters} onChange={change} className="now-queue__filters" />
         {filtered ? <div className="now-queue__chips"><FilterChips fields={fields} values={filters} onChange={change} valueName={label} /><button type="button" className="operator-text-button" onClick={() => setFilters({})}>Clear filters</button></div> : null}
+        <DraftsLine drafts={drafts.data} />
+        {drafts.error ? <OperatorState kind="error">{drafts.error.message}</OperatorState> : null}
         <ReviewLine summary={review.data} />
         {onboarding.error ? <OperatorState kind="error">{onboarding.error.message}</OperatorState> : <SetupLine state={onboarding.data} />}
         {resource.error ? <OperatorState kind="error">{resource.error.message}</OperatorState> : null}
