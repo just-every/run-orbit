@@ -11,6 +11,7 @@ import { OperatorApiError, operatorApi, type OperatorDraft } from "./operator-ap
 import { OperatorShell, OperatorState } from "./operator-shell";
 import { useOperatorResource } from "./use-operator-resource";
 import { DraftContentFields } from "../../drafts/ui/draft-content-fields";
+import { workbenchRequest } from './workbench-api';
 
 interface SubmittedMessage {sendingMailbox?:string; draftId: string; revision: number; state: string; scheduledAt: string | null;recipientEmail:string;subject:string;body:string }
 const submittedTitles: Record<string, string> = { scheduled: "Scheduled message", failed: "Message not sent", bounced: "Message bounced", "delivery-unknown":"Delivery unresolved", reconciling:"Reconciling provider acceptance", queued:"Submission in progress", delivered:"Delivered message" };
@@ -25,8 +26,9 @@ export function DraftPage() {
     const history=await fetch(`/api/v1/workbench/${path}`).then(async response=>{if(!response.ok)throw new Error('Saved message history could not load.');return response.json() as Promise<{messages:SubmittedMessage[];mailProvider?:string}>;});
     // This exact revision was already approved: show what happened to it instead of an editor.
     const submitted = history.messages.find(message => message.draftId === draft.id && message.revision === draft.revision && !["draft", "cancelled"].includes(message.state)) ?? null;
+    const canDiscard = !draft.sentByHand && !history.messages.some(message => message.draftId === draft.id && !['draft', 'cancelled'].includes(message.state));
     const authorName=draft.authorLabel??operators.find(operator=>operator.id===draft.authorId)?.display_name;
-    return { draft, presentation, opportunity, contactContext, submitted, authorName, mailProvider:history.mailProvider };
+    return { draft, presentation, opportunity, contactContext, submitted, canDiscard, authorName, mailProvider:history.mailProvider };
   }, [id]);
   const resource = useOperatorResource(`draft:${id}`, loadDraft);
   const [draft, setDraft] = useState<OperatorDraft | null>(null);
@@ -66,8 +68,25 @@ export function DraftPage() {
     }catch(error){setSaveError(error instanceof Error?error.message:'Draft review failed.');}finally{setSaving(false);}
   }
 
+  async function discard() {
+    if (!draft || !window.confirm('Discard this draft? The record will keep a note that it was discarded.')) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await workbenchRequest(`/drafts/${draft.id}/discard`, { revision: draft.revision });
+      resource.reload();
+    } catch (error) {
+      setSaveError((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (resource.loading) return <OperatorShell title="Draft"><OperatorState>Loading draft…</OperatorState></OperatorShell>;
   if (resource.error) {
+    if (resource.error instanceof OperatorApiError && resource.error.status === 410) {
+      return <OperatorShell title="Draft discarded" action={<Link className="operator-back-link" to="/app">← Back to NOW</Link>} />;
+    }
     const notFound = resource.error instanceof OperatorApiError && resource.error.status === 404;
     return <OperatorShell title="Draft"><OperatorState kind="error">{notFound ? "Draft not found." : resource.error.message}</OperatorState></OperatorShell>;
   }
@@ -111,6 +130,7 @@ export function DraftPage() {
           {saved ? <OperatorState>Saved revision {draft.revision}. Your changes are saved.</OperatorState> : null}
           <div className="operator-draft-form__footer">
             <p>Save the exact message before approving or scheduling it below.</p>
+            {resource.data.canDiscard && <button className="operator-text-button" disabled={saving} type="button" onClick={() => void discard()}>Discard draft</button>}
             <button className="operator-primary-button" data-testid="save-draft" disabled={saving || draft.isStale} type="submit">{saving ? "Saving…" : "Save draft"}</button>
           </div>
         </fieldset></form>}

@@ -7,6 +7,7 @@ import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { drafts } from "../../platform/schema";
+import { discardedDraft } from './discard';
 
 export class DraftsRepository {
   constructor(private readonly binding: D1Database) {}
@@ -50,6 +51,10 @@ export class DraftsRepository {
 
   async hasOpportunity(opportunityId: string): Promise<boolean> {
     return Boolean(await this.binding.prepare('SELECT id FROM opportunities WHERE id=?').bind(opportunityId).first());
+  }
+
+  discarded(id: string) {
+    return discardedDraft(this.binding, id);
   }
 
   async updateWithRevision(input: {

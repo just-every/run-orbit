@@ -96,6 +96,18 @@
       ]
     },
     {
+      "name": "orbit.drafts.discard",
+      "scope": "drafts:write",
+      "readOnly": false,
+      "classes": [
+        "destructive"
+      ],
+      "clauses": [
+        "OUT-001",
+        "ACTION-005"
+      ]
+    },
+    {
       "name": "orbit.drafts.read",
       "scope": "drafts:read",
       "readOnly": true,

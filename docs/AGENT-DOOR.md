@@ -45,7 +45,11 @@ is not on the deal, or who must not be contacted, is refused with the reason.
 
 The draft shows at once in the owner's NOW and Brief, with its link
 (`/app/drafts/<draft id>`), and on the deal's Activity as "not sent". It leaves
-NOW and the Brief once it is sent or marked sent by hand. The door cannot approve
+NOW and the Brief once it is discarded, sent or marked sent by hand. An owner
+can use **Discard draft** on the draft page. A manager with `drafts:write` can call
+`orbit.drafts.discard` with `id`, `revision` from `orbit.drafts.read`, and an
+`idempotency_key`. Company policy governs discard. The receipt stays in Activity.
+The door cannot approve
 or send it. Where Orbit has no mail sender the owner copies the message, sends it
 from their own mailbox and presses "I sent this from my own mailbox"; where it
 has one the owner approves and sends.
@@ -206,6 +210,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.capture.address_read` | `capture:read` | standard |
 | `orbit.capture.address_rotate` | `capture:write` | security |
 | `orbit.drafts.create` | `drafts:write` | standard |
+| `orbit.drafts.discard` | `drafts:write` | destructive |
 | `orbit.drafts.read` | `drafts:read` | standard |
 | `orbit.drafts.update` | `drafts:write` | standard |
 | `orbit.events.list` | `events:read` | standard |

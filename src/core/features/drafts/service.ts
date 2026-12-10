@@ -24,6 +24,10 @@ export class DraftsService {
     return this.repository.findDraft(id);
   }
 
+  async wasDiscarded(id: string) {
+    return Boolean(await this.repository.discarded(id));
+  }
+
   async listOpportunityDrafts(opportunityId: string) {
     return this.repository.listOpportunityDrafts(opportunityId);
   }

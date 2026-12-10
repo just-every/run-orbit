@@ -2,7 +2,9 @@ import {obligation} from '../obligations/repository';
 import {defineTool,ToolRefusal,type ResourceDefinition} from '../../../base/modules/agent-door/index.ts';
 import {DraftsRepository} from '../drafts/repository';
 import {DraftsService} from '../drafts/service';
+import {discardDraft} from '../drafts/discard';
 import {RecordMailRepository} from '../outreach/record-mail-repository';
+import {WorkbenchError} from '../workbench/repository';
 import {z} from 'zod';
 import {manualDraftCreateContent,manualDraftEditContent} from '../drafts/input';
 import {objectSchema,outputSchema,standard,string,kindSchema,nativeRecords} from './records';
@@ -39,6 +41,32 @@ export function draftTools(bindings:PlatformBindings) {
       run:async(args,ctx)=>{await fullSeller(bindings,ctx);const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx),saved=await read(String(args.id));
         const result=await new DraftsService(new DraftsRepository(db),{now:()=>new Date(ctx.now())}).updateDraft({id:saved.id,expectedRevision:args.expected_revision as number??saved.revision,recipientEmail:String(args.recipient_email),...content('update',args),actorId:ctx.person.id});
         ctx.emit('draft.updated',`orbit://drafts/${saved.id}`);return {result:{draft:result},resources:[{uri:`orbit://drafts/${saved.id}`,name:'Updated draft'}]};}}),
+    defineTool({
+      name:'orbit.drafts.discard',title:'Discard an unsent draft',
+      description:'Remove an exact unsent draft from the review queue and retain a discard receipt on the record.',
+      scope:'drafts:write',readOnly:false,inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1}}),
+      outputSchema,classes:['destructive'],clauses:['OUT-001','ACTION-005'],
+      target:args=>({kind:'draft',id:String(args.id)}),
+      classify:async(_args,ctx)=>{await fullSeller(bindings,ctx);return [{class:'destructive',facts:{measure:1}}];},
+      summary:async(args,ctx)=>{
+        await fullSeller(bindings,ctx);
+        const draft=await read(String(args.id));
+        if(draft.revision!==args.revision)throw new ToolRefusal('revision_conflict');
+        return {target:{id:draft.id,name:draft.subject},items:[`Discard draft revision ${draft.revision}`]};
+      },
+      run:async(args,ctx)=>{
+        await fullSeller(bindings,ctx);
+        const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx);
+        try {
+          const result=await discardDraft(db,String(args.id),Number(args.revision),ctx.person.id);
+          ctx.emit('draft.discarded',`orbit://drafts/${result.id}`);
+          return {result};
+        } catch(error) {
+          if(error instanceof WorkbenchError)throw new ToolRefusal(error.status===404?'resource_unavailable':'revision_conflict',error.message);
+          throw error;
+        }
+      }
+    }),
   ];
 }
 export function draftResource(bindings:PlatformBindings):ResourceDefinition {

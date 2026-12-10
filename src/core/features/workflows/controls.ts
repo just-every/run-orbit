@@ -3,6 +3,28 @@ import {WorkflowError,type Version} from './contracts';
 import {owner,runById,eventById,workflowAudit,authorityFence} from './repository';
 import {workflowContext} from './planning';
 import {undoRecordWrite} from './record-writes';
+import {uncertainWebhook,workflowResumeStates} from './run-claims';
+
+export async function resumeWorkflowRun(db:D1Database,actor:string,id:string,at:string){
+ const authority=await owner(db,actor), run=await runById(db,id);
+ if(!workflowResumeStates.includes(run.status))throw new WorkflowError(409,'Only a held or failed run can resume.');
+ if(await db.prepare(`SELECT 1 WHERE ${uncertainWebhook('?')}`).bind(id).first()){
+  throw new WorkflowError(409,'Webhook outcome is uncertain. Automatic or manual replay cannot safely resubmit it.');
+ }
+ try{
+  await db.batch([
+   authorityFence(db,actor,authority.version),
+   guard(db,{sql:`EXISTS(SELECT 1 FROM workflow_runs WHERE id=? AND status=? AND attempts=? AND NOT ${uncertainWebhook('workflow_runs.id')})`,args:[id,run.status,run.attempts]}),
+   db.prepare("UPDATE workflow_runs SET status='queued',reason='Manually resumed',updated_at=? WHERE id=?").bind(at,id),
+   workflowAudit(db,actor,'resumed',run.workflow_id,{runId:id},at),
+   clearGuards(db)
+  ]);
+ }catch(error){
+  if(String(error).includes('identity_guards'))throw new WorkflowError(409,'The run or your authority changed. Reload before resuming.');
+  throw error;
+ }
+ return {resumed:true};
+}
 export async function undoWorkflowRun(db:D1Database,actor:string,id:string,at:string){
  const authority=await owner(db,actor),r=await runById(db,id);if(r.status==='undone')return {runId:r.id,results:JSON.parse(r.outcome_json)};
  if(['running','queued'].includes(r.status))throw new WorkflowError(409,'Stop or finish this run before undoing it.');

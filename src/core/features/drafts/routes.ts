@@ -31,7 +31,9 @@ export function createDraftRoutes(service: DraftsService) {
     if (!id.success) return context.json({ error: "That draft does not exist." }, 404);
 
     const draft = await service.readDraft(id.data);
-    return draft ? context.json({ draft }) : context.json({ error: "That draft does not exist." }, 404);
+    if (draft) return context.json({ draft });
+    if (await service.wasDiscarded(id.data)) return context.json({ error: "This draft was discarded." }, 410);
+    return context.json({ error: "That draft does not exist." }, 404);
   });
 
   routes.put("/:id", async (context) => {

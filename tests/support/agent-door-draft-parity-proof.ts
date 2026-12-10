@@ -95,12 +95,25 @@ export async function agentDoorDraftParityProof({bindings,door,cookie,ownerId,op
  assert.ok(deal.stage_name);assert.ok(deal.contacts.some((person:{id:string})=>person.id===contactId));
  const waiting=async()=>({brief:(await native('/today')).brief.accounts.flatMap((account:any)=>account.lines).filter((line:any)=>line.kind==='draft-waiting').map((line:any)=>line.href),
   now:(await native('/today/drafts')).drafts.map((draft:any)=>draft.id)});
- const [first,second]=savedProofs as {agentId:string;nativeId:string}[];
+ const [first,second]=savedProofs as {agentId:string;nativeId:string;revision:number}[];
  const before=await waiting();
  for(const saved of [first!,second!]){assert.ok(before.now.includes(saved.agentId),'an agent draft waits for the owner at once');assert.ok(!before.now.includes(saved.nativeId),'the person\'s own draft is not listed');}
  assert.deepEqual(before.brief.slice().sort(),before.now.map((id:string)=>'/app/drafts/'+id).sort());
  await native('/workbench/drafts/'+first!.agentId+'/sent-by-hand',{});
  const after=await waiting();assert.ok(!after.now.includes(first!.agentId)&&!after.brief.includes('/app/drafts/'+first!.agentId),'a draft marked sent by hand stops waiting');
+ await native('/workbench/drafts/'+first!.agentId+'/discard',{revision:first!.revision},'POST',409);
+ const discard={id:second!.agentId,revision:second!.revision,idempotency_key:'synthetic-orbit-discard'};
+ const staleDiscard=await call('discard',{...discard,revision:discard.revision-1,idempotency_key:'synthetic-orbit-stale-discard'});
+ assert.equal(staleDiscard.body.result._meta['com.runeditrun/error'].code,'revision_conflict');
+ assert.equal((await call('discard',discard,{scope:'drafts:read'})).status,403);
+ const discarded=completed(await call('discard',discard)).structuredContent;
+ assert.equal(discarded.discarded,true);
+ assert.deepEqual(completed(await call('discard',discard)).structuredContent,discarded);
+ const afterDiscard=await waiting();
+ assert.ok(!afterDiscard.now.includes(discard.id)&&!afterDiscard.brief.includes('/app/drafts/'+discard.id));
+ await native('/drafts/'+discard.id,undefined,'GET',410);
+ assert.equal((await events(discard.id)).filter((entry:any)=>entry.kind==='draft.discarded'&&entry.actor_type==='agent').length,1);
+ assert.equal((await audit(discard.id)).filter(row=>row.action==='draft.discarded'&&row.actor_id===ownerId).length,1);
  const createArgs={kind:'opportunity',id:opportunityId,contact_id:contactId,...content,idempotency_key:'synthetic-orbit-draft-limits'};
  // Existing transport ceilings deliberately differ; normalization cannot expand either door.
  const longSubject='x'.repeat(1000);

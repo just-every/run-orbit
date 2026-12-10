@@ -11,6 +11,7 @@ import {OwnershipRepository} from '../ownership/repository';
 import {tables,type RecordKind} from '../records/shared';
 import {WorkflowError,type Action,type Run,type Version} from './contracts';
 import {activeFence,authorityFence,record,workflowAudit} from './repository';
+import {workflowClaim} from './run-claims';
 export interface EffectPlan {action:Action;id:string;ownerId?:string;beforeOwner?:string|null;taskId?:string;batchId?:string;message?:string;rotationCursor?:number}
 export function declaredWebhook(value:string){const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port&&u.port!=='443'||u.hostname.includes(':')||/^\d+(?:\.\d+){3}$/.test(u.hostname)||!u.hostname.includes('.')||/\.(local|localhost|internal|test|invalid)$/.test(u.hostname)||u.hostname==='localhost')throw new WorkflowError(400,'Declare a public HTTPS webhook with no embedded credentials.');return u.toString();}
 export async function planEffect(db:D1Database,action:Action,run:Pick<Run,'record_id'|'record_type'|'workflow_id'>,index:number):Promise<EffectPlan>{
@@ -34,12 +35,13 @@ export async function planEffect(db:D1Database,action:Action,run:Pick<Run,'recor
  return plan;
 }
 export async function applyEffect(db:D1Database,v:Version,run:Run,plan:EffectPlan,index:number,at:string,fetcher:ProviderFetch){
- const action=plan.action,actor=run.owner_id,fences=()=>[authorityFence(db,actor,v.authority_version!),activeFence(db,v)],r=await record(db,run.record_type,run.record_id);if(!r)throw new WorkflowError(409,'Record was erased; this run cannot resume.');
+ const action=plan.action,actor=run.owner_id,claim=workflowClaim(run);
+ const fences=()=>[guard(db,claim),authorityFence(db,actor,v.authority_version!),activeFence(db,v)],r=await record(db,run.record_type,run.record_id);if(!r)throw new WorkflowError(409,'Record was erased; this run cannot resume.');
  if(action.kind==='webhook'){
   const prior=await db.prepare('SELECT status FROM workflow_steps WHERE run_id=? AND ordinal=?').bind(run.id,index).first<string>('status');
   if(prior==='submitting')throw new WorkflowError(409,'Webhook outcome is uncertain. Check the receiving system before resuming.');
   await db.batch([...fences(),db.prepare("UPDATE workflow_steps SET status='submitting' WHERE run_id=? AND ordinal=?").bind(run.id,index)]);
-  try{const response=await fetcher(declaredWebhook(action.url!),{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':plan.id},body:action.body??'{}',redirect:'error',signal:AbortSignal.timeout(10000)});if(!response.ok)throw new WorkflowError(409,`Webhook returned ${response.status}. Inspect and resume this run.`);await response.body?.cancel();return {kind:'webhook',submitted:true,status:response.status};}catch(e){if(e instanceof WorkflowError){await db.prepare("UPDATE workflow_steps SET status='failed' WHERE run_id=? AND ordinal=?").bind(run.id,index).run();throw e;}throw new WorkflowError(409,'Webhook outcome is uncertain. Inspect the receiving system; automatic replay is held.');}
+  try{const response=await fetcher(declaredWebhook(action.url!),{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':plan.id},body:action.body??'{}',redirect:'error',signal:AbortSignal.timeout(10000)});if(!response.ok)throw new WorkflowError(409,`Webhook returned ${response.status}. Inspect and resume this run.`);await response.body?.cancel();return {kind:'webhook',submitted:true,status:response.status};}catch(e){if(e instanceof WorkflowError){await db.prepare(`UPDATE workflow_steps SET status='failed' WHERE run_id=? AND ordinal=? AND ${claim.sql}`).bind(run.id,index,...claim.args).run();throw e;}throw new WorkflowError(409,'Webhook outcome is uncertain. Inspect the receiving system; automatic replay is held.');}
  }
  if(action.kind==='create_task'||action.kind==='remind_task'){
   if(await db.prepare('SELECT id FROM sales_tasks WHERE id=?').bind(plan.taskId).first())return {kind:action.kind,taskId:plan.taskId};
@@ -56,9 +58,9 @@ export async function applyEffect(db:D1Database,v:Version,run:Run,plan:EffectPla
   if(current!==plan.beforeOwner&&current!==plan.ownerId)throw new WorkflowError(409,'Owner changed after the trigger; assignment was skipped.');
   if(current===plan.ownerId)return {kind:'assign_owner',ownerId:plan.ownerId};
   if(run.record_type==='opportunity')throw new WorkflowError(400,'Deal assignment must use the guarded record action.');
-  const repo=new OwnershipRepository(db);let batchId=plan.batchId;if(!batchId){const batch=await repo.review(run.record_type as 'contact'|'company',[run.record_id],plan.ownerId!,actor);batchId=batch.id;await db.prepare('UPDATE workflow_steps SET result_json=? WHERE run_id=? AND ordinal=?').bind(JSON.stringify({batchId}),run.id,index).run();}
+  const repo=new OwnershipRepository(db);let batchId=plan.batchId;if(!batchId){const batch=await repo.review(run.record_type as 'contact'|'company',[run.record_id],plan.ownerId!,actor);batchId=batch.id;await db.prepare(`UPDATE workflow_steps SET result_json=? WHERE run_id=? AND ordinal=? AND ${claim.sql}`).bind(JSON.stringify({batchId}),run.id,index,...claim.args).run();}
   const header=await repo.batch(batchId,actor),items=(await db.prepare('SELECT * FROM ownership_batch_items WHERE batch_id=? ORDER BY ordinal').bind(batchId).all<OwnershipItem>()).results;await db.batch([...fences(),...ownershipFence(db,actor),guard(db,{sql:"EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id))",args:[plan.ownerId!]}),...applyOwnershipStatements(db,header,items,actor),db.prepare("UPDATE notifications SET message=?||COALESCE((SELECT display_name FROM operators WHERE id=?),'Unassigned') WHERE event_key=? AND kind='record.assigned'").bind(`Assigned by workflow ${v.name}, version ${v.version}; previous owner: `,plan.beforeOwner??null,`ownership:${batchId}`)]);const batch=await repo.describe(batchId,actor);if(batch.items.some(x=>x.failure))throw new WorkflowError(409,batch.items.find(x=>x.failure)!.failure!);
-  await db.batch([workflowAudit(db,actor,'owner_assigned',v.workflow_id,{runId:run.id,ownerId:plan.ownerId,mode:action.mode},at)]);return {kind:'assign_owner',ownerId:plan.ownerId,batchId};
+  await db.batch([guard(db,claim),workflowAudit(db,actor,'owner_assigned',v.workflow_id,{runId:run.id,ownerId:plan.ownerId,mode:action.mode},at)]);return {kind:'assign_owner',ownerId:plan.ownerId,batchId};
  }
  throw new WorkflowError(400,'This action is unavailable.');
 }
