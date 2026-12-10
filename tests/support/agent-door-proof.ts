@@ -244,7 +244,8 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     await call('orbit.forecasts.read',{opportunity_id:opportunity.id});
     await call('orbit.reports.read',{id:report.id});
     assert.equal((await door.invoke('orbit.reports.compute',{...privatePeriod,review_hash:privatePreview.reviewHash,idempotency_key:'blocked-private-compute'},principal)).code,'policy_blocked');
-    const events=await call('orbit.events.list',{limit:200});
+    const events:{events:any[]}={events:[]};
+    for(let page=0,after:string|undefined;;page++){const read=await call('orbit.events.list',{limit:200,...(after?{after}:{})});events.events.push(...read.events);if(!read.events.length&&read.cursor===(after??null))break;after=read.cursor;assert.ok(page<100,'the feed cursor settles');}
     assert.ok(events.events.some((event:any)=>event.actor.kind==='agent'&&event.actor.label==='Ari for Morgan Lee'&&event.native_activity_id),'native activity is the retained event source');
     // BASE-AGENT-009.relay: signed pulls use the installation trust without a person session.
     const pullTime=Math.floor(Date.now()/1000);

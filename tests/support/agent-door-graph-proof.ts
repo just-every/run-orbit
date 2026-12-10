@@ -69,10 +69,15 @@ async function graphPolicyProof(input:CaptureSecurityProofContext,mode:'held'|'a
   assert.deepEqual(proposals.map(p=>p.details.label).sort(),['inferred','observed','observed']);
   for(const p of proposals){assert.equal(p.details.evidence.signalId,signal);assert.ok(p.details.evidence.itemId);assert.ok(p.details.evidence.eventId);assert.equal(p.details.evidence.date,occurred);assert.ok(lines.includes(p.details.evidence.quote[0]));assert.equal(p.details.preparedBy.for.id,input.ownerId);assert.equal(p.details.preparedBy.label,client+' for Morgan Lee');}
   assert.deepEqual(await records(),before,'proposing changes no native field, role, sending permission or outbound message');
-  const feed=await call({limit:200},'orbit.events.list');assert.equal(feed.body.result.isError,false);
-  const events=feed.body.result.structuredContent.events;assert.ok(events.length>0);
+  // A call does bounded work and can return a short or empty page while its cursor moves on: read until it stops.
+  const events:any[]=[];
+  for(let page=0,after:string|undefined;;page++){
+   const feed=await call({limit:200,...(after?{after}:{})},'orbit.events.list');assert.equal(feed.body.result.isError,false);
+   const content=feed.body.result.structuredContent;assert.deepEqual(JSON.parse(feed.body.result.content[0].text),content,'the text representation has the same narrowed feed');
+   events.push(...content.events);if(!content.events.length&&content.cursor===(after??null))break;after=content.cursor;assert.ok(page<100,'the feed cursor settles');
+  }
+  assert.ok(events.length>0);
   assert.ok(events.every((event:any)=>event.type==='graph.proposed'&&event.uri===`orbit://records/contact/${contact}`&&event.actor.agent.id===client),'selected event reads expose only this client’s own proposal notices');
-  assert.deepEqual(JSON.parse(feed.body.result.content[0].text),feed.body.result.structuredContent,'the text representation has the same narrowed feed');
   console.log(JSON.stringify({proof:'AGENT-001.proposal-policy',mode,decision:decision.id,disposition:decision.disposition,classes:decision.classes}));
  }
  const review=await native(`/api/v1/capture/proposals?recordType=company&recordId=${company}`);
