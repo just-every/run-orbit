@@ -659,7 +659,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "77e30d23d60dd57ff8072e7b3d78995ba6db437aaf59d2c1288d48dfc0ccde04",
+      "sha256": "26d94ff3e046d8558405c1fc13598a518b080cf36a63cd7126120853873a88ca",
       "executable": false
     },
     "AGENTS.md": {
@@ -2955,7 +2955,7 @@
       "executable": false
     },
     "scripts/agent-surface.ts": {
-      "sha256": "2a4f577b86a34d3b696b4408ae97475146b5ed0c71f5150273d7cc088718da59",
+      "sha256": "395c16569ad0442b217ac861d331ea3b32345e164472b2b3da53277f0724c2b2",
       "executable": false
     },
     "scripts/browser-results.mjs": {

@@ -1421,6 +1421,35 @@
       }
     },
     {
+      "id": "draft_discard",
+      "tool": "orbit.drafts.discard",
+      "args": {
+        "id": {
+          "$from": "draft",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "draft_update",
+          "pointer": "/draft/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "destructive",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "draft",
+        "id": {
+          "$from": "draft",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
       "id": "definition",
       "tool": "orbit.reports.update",
       "args": {
