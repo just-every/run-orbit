@@ -5,11 +5,11 @@
 - A draft made through the agent door shows in NOW ("1 draft waits for you", with its link) and in the Brief under Drafts waiting for you, at once. It leaves both once it is sent or marked sent by hand, and while its contact is Do not contact or its deal is closed. It is no longer a second time listed as an overdue unsent draft.
 - `orbit.records.list` and `orbit.records.read` name a deal's stage (`stage_name`); reading a deal also lists its contacts, primary first.
 - Orbit answers Run Edit Run's signed owner-claim-status read at `/api/rer/owner-claim-status`, so a company's agent can verify the claimed owner before anyone signs in.
-- rer 0.2.224 (from 0.2.191), with Base's agent door at the same release. One additive migration, `0095_agent_installer_grants.sql`.
+- rer 0.2.224 (from 0.2.191), with Base's agent door at the same release. Two additive migrations, `0095_agent_installer_grants.sql` and `0096_owner_local_mail_authority.sql`. Base now trusts the owner's mailbox only with proof written on this installation, so where mail is on the hosted mail check answers unverified until the owner signs in with an emailed link once more.
 
 ### Put back to 0.4.26
 
-Redeploy the signed v0.4.26 on the same D1 and deployment identity. The 0095 table is empty and unread. Before exporting an archive on 0.4.26, drop `agent_door_installer_grants` and delete the `0095_agent_installer_grants.sql` row from `d1_migrations`.
+Redeploy the signed v0.4.26 on the same D1 and deployment identity. The 0095 and 0096 tables are unread by 0.4.26. Before exporting an archive on 0.4.26, drop `agent_door_installer_grants` and delete the `0095_agent_installer_grants.sql` row from `d1_migrations`.
 
 ## 0.4.26 — 2026-12-10
 

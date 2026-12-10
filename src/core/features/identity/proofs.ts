@@ -41,6 +41,10 @@ export function createNativeProofs(store: SessionStore, hostedOwnerEmail?: strin
             SELECT operator_id,authority_version,email,id FROM identity_proofs WHERE hash=?
             ON CONFLICT(operator_id) DO UPDATE SET operator_version=excluded.operator_version,email=excluded.email,proof_id=excluded.proof_id`)
             .bind(digest),
+          db.prepare(`INSERT INTO oa_local_mail_authority(operator_id,operator_version)
+            SELECT operator_id,authority_version FROM identity_proofs WHERE hash=?
+            ON CONFLICT(operator_id) DO UPDATE SET operator_version=excluded.operator_version`)
+            .bind(digest),
         ] : []),
       ] });
     },
