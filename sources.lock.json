@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "dc246901a84b4ddab8095768d9240f5f5b9419e787c397889c1ce5603b74f126",
+      "sha256": "f0df9cdd7ec0d7ccca31edb5dfae76fc289fab019fa3c9c7063b6a301bd5b240",
       "executable": false
     },
     "CLAUDE.md": {
@@ -851,7 +851,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "083394548fa1e5eb91b679426c90f83a72a5523cfef5306bc74304ae5af40e58",
+      "sha256": "baf3da800f618c976878d95fd3f49c799473e0af16afe6559aa221a9dac0dd28",
       "executable": false
     },
     "management/integration/profile.json": {
@@ -1212,6 +1212,10 @@
     },
     "migrations/core/0095_agent_installer_grants.sql": {
       "sha256": "69a0fb99f7ab98fd57da9bfc991b67694cd73571b7d1915effded15f62a24931",
+      "executable": false
+    },
+    "migrations/core/0096_owner_local_mail_authority.sql": {
+      "sha256": "11132ab78974f82b416e3d48f31c45e1245450f2d6df03d0e5d893eab75537e9",
       "executable": false
     },
     "migrations/rewrites.json": {
@@ -2911,11 +2915,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f758eb62d28838e9bdbc2bca0d7199fa3d3e6b2f909b55fe5147248daa4658c2",
+      "sha256": "8e08b1a7efd307a796bff7f112347e3e680a5306e7a75403060f2a0514c1d533",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "579be17f02d4bc04222d1edf1141eeffd369d0bc51b784b5a457ec038e980ee4",
+      "sha256": "6e150f9e57e36b63957f4bccddbf5a0cd75737b857d46e3ba3d1fbdcfda26c60",
       "executable": false
     },
     "rer-project.json": {
@@ -5359,7 +5363,7 @@
       "executable": false
     },
     "src/core/features/identity/proofs.ts": {
-      "sha256": "d21d2a8c96d0647c6be226ff9926acc387b1738ca9a1a2e035a086d1bcdb16c4",
+      "sha256": "8108192081922004aab0faddd59fa0bf33f28264b782215e5562adc08b42831b",
       "executable": false
     },
     "src/core/features/identity/session.ts": {
@@ -9631,7 +9635,7 @@
       "executable": false
     },
     "tests/core/local-owner.test.ts": {
-      "sha256": "23c9b744c4e539f8e4a1bb9e63b0f64aaed64de6b71531472aef2838ddbaf095",
+      "sha256": "ef782ef554768e80b8c359553c9e086a94fb1ff88c9d3d64cb4de6d043a02393",
       "executable": false
     },
     "tests/core/managed-owner.test.ts": {
