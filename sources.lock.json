@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4e7301371ae07f424b14c717d3e394fc4018e64584633cdce07ab793963da1ee",
+      "sha256": "46ba8d4a994a7effb650e0a399bf31b0447b0313f069b61f1372a45831c5dc01",
       "executable": false
     },
     "CLAUDE.md": {
@@ -863,7 +863,7 @@
       "executable": false
     },
     "MIGRATION-RECOVERY.md": {
-      "sha256": "16ae0f719a0333d8c435691be665a6d1a70ff333a44e35b32b2ccc06b6053da4",
+      "sha256": "a4e6d6a3a7df1eb59d7aa61370d1bd2e4f7112bd1ab5fbaa1d666f9cdbc275ed",
       "executable": false
     },
     "migrations/core/0001_orbit_sample_spine.sql": {
@@ -2779,7 +2779,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "7af5655aaaae15a5a312ec0bd9d057c6dbccb47ba481670fc9425f1d834759be",
+      "sha256": "3db8d87001f71d4b36369a23ce4fe8caa3b52fb637983e16c5e6f58cd5dfaaf6",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -2915,11 +2915,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f907a222781c3ec95ffcdf8978d2658707e8ec055c3865a74c7279dbacc891a9",
+      "sha256": "d6a2f2583ba4a263236f4355e834fbdc4b8a7669ecb1a04460ce9c676d4740b9",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "acceabd28a2bc891126d0ad291672516f68b44432548f477fc3ecc74e69274fa",
+      "sha256": "79b06700132cbd921b5851f8ded116f91f9470d035e21641d290372431c2843a",
       "executable": false
     },
     "rer-project.json": {

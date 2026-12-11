@@ -27,6 +27,8 @@ Build output under `dist/` is disposable. Commands refuse a legacy store at `dis
 
 ## Deploy
 
+Before a hosted upgrade or any deployment change, including secret updates, retries and restores, follow [Hosted upgrades and Worker recovery](MIGRATION-RECOVERY.md#hosted-upgrades-and-worker-recovery). Verify the qualified released launcher first on the job’s PATH. Do not follow older instructions to redeploy a previous checkout on the same D1. The receipt alone cannot prove that secrets were inherited.
+
 For current run instructions, open `/run/local` or follow [Local installation](#local-installation).
 
 `rer deploy [--environment NAME]` builds locally, then uses the Base deploy kit against the owner's Cloudflare account. Stop `rer dev` in the checkout first (`rer dev --stop`); deploy refuses while dev holds the local state.
