@@ -1,6 +1,7 @@
 import {ToolRefusal,type ToolDefinition} from '../../../base/modules/agent-door/index.ts';
 import {AccessError} from '../access/errors';
 import {RecordError} from '../records/shared';
+import {MissingStageFields} from '../pipelines/stage-policy';
 import {DelegationError} from '../delegation/protocol';
 import {DraftRevisionConflict} from '../drafts/service';
 import {WorkbenchError} from '../workbench/repository';
@@ -8,6 +9,11 @@ import {WorkbenchError} from '../workbench/repository';
 /** Native refusal semantics survive the shared transport; restricted and absent
  * records have the same public shape. Unknown failures remain failures. */
 function refusal(error:unknown):never {
+  // The native message names custom fields. Keep discovery behind its own read grant.
+  if(error instanceof MissingStageFields)throw new ToolRefusal('invalid_arguments','Missing required deal fields.',{
+    reason:'missing_stage_fields',
+    next:'Use orbit.pipelines.list with records:read to check required_fields for the destination stage. Supply the required values with a new idempotency_key.'
+  });
   if(error instanceof AccessError)throw new ToolRefusal(error.code==='permission'?'resource_unavailable':error.code==='conflict'?'revision_conflict':error.code==='validation'?'invalid_arguments':'native_unavailable');
   if(error instanceof RecordError)throw new ToolRefusal([403,404].includes(error.status)?'resource_unavailable':error.status===409?'revision_conflict':'invalid_arguments');
   if(error instanceof DelegationError)throw new ToolRefusal(({NOT_FOUND:'resource_unavailable',SCOPE_DENIED:'resource_unavailable',DELEGATION_INVALID:'unauthenticated',REVISION_CONFLICT:'revision_conflict',AUDIENCE_CHANGED:'audience_changed',OPERATION_CONFLICT:'idempotency_conflict'} as Record<string,string>)[error.code]??error.code.toLowerCase());

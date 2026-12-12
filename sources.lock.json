@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4e7301371ae07f424b14c717d3e394fc4018e64584633cdce07ab793963da1ee",
+      "sha256": "89285a39f5223600ef465077210d38d4851e62be8d31b239d24bb625b9caeb37",
       "executable": false
     },
     "CLAUDE.md": {
@@ -2787,7 +2787,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "81ce841b1b638cc81736ecdf577164cbe1669842de03aebd3d6130f0d3d3be6d",
+      "sha256": "04c9291ea01eb3682c2563c854eb1cd24ef7b9455978b0ebfa0b1a8cb17c0d05",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -2915,11 +2915,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f907a222781c3ec95ffcdf8978d2658707e8ec055c3865a74c7279dbacc891a9",
+      "sha256": "6f3e4125fcd3c716598aeacaef4b3c0f9aa43006af500ef852046ef3b8da9dc7",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "acceabd28a2bc891126d0ad291672516f68b44432548f477fc3ecc74e69274fa",
+      "sha256": "e7fb99ac57216a7f6dc992ef62dc8b1eb751df8686f57cd02a96868819c8b9db",
       "executable": false
     },
     "rer-project.json": {
@@ -3287,7 +3287,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "7c94f2dac1587f4b5f49bcc7f58a0fbca47a81dfe36f48e0304bf9e4f40c0a74",
+      "sha256": "fb6e3b556f9b47cec57cb02b2b2a2d3dfed99e9948cc7115938fc2139b35ae0c",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
@@ -4379,7 +4379,7 @@
       "executable": false
     },
     "src/core/features/agent-door/errors.ts": {
-      "sha256": "d39d7bb0b22718fb6474a996a3941cb18f72f10a15caa05287470feb2af2f421",
+      "sha256": "985746e05ec19000369d03f5ecccd4ee1d2ecba7736875eb5a5573eb4b4c7cce",
       "executable": false
     },
     "src/core/features/agent-door/event-cursor.ts": {
@@ -6831,7 +6831,7 @@
       "executable": false
     },
     "src/core/features/pipelines/stage-policy.ts": {
-      "sha256": "cd1db6997e6fd1ac94fbff94b14e186d8e371a91d4461bad2f90f8340e8ac998",
+      "sha256": "fa61cc1c4fe739165e79cd543eaacfdb7e5608c38a4e3de6ea31eb6215fdbdf6",
       "executable": false
     },
     "src/core/features/public/demo-story.ts": {

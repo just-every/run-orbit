@@ -1,11 +1,9 @@
-# Orbit 0.4.32
+# Orbit 0.4.33
 
-Date: 2026-12-10
+Date: 2026-12-12
 
-Previous version: 0.4.31
+Previous version: 0.4.32
 
-Owners can discard an unsent draft from its editor. Managers can use `orbit.drafts.discard` at the saved revision under company policy. The draft leaves NOW and Brief, and the discard appears in record activity.
+When a deal lacks fields required by its destination stage, Orbit now returns `invalid_arguments` with the reason `missing_stage_fields`. Managers can check `required_fields` in `orbit.pipelines.list` with `records:read`, supply the missing values and use a new idempotency key. A stale revision still returns `revision_conflict`. Company approvals are unchanged.
 
-Interrupted workflow runs move out of Running after 30 minutes without progress. The owner can inspect the saved actions and resume eligible runs. Orbit holds any webhook whose delivery is uncertain.
-
-No migration or new setting. Update to v0.4.32, run `pnpm install --frozen-lockfile`, and redeploy as usual. To put back, redeploy v0.4.31 on the same database. Discarded drafts remain removed.
+No migration or new setting. Update to v0.4.33 with the usual signed update process. For local rollback, restore v0.4.32 against the same database. Completed moves remain in history.
