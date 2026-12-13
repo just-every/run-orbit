@@ -10,4 +10,12 @@ When the customer requested a phone callback, the agent can prepare the number a
 
 The signed Orbit door can track a native shortlist and dated evidence for fit, role and timing. Archive transfer preserves evidence, holds unresolved sends for review and cancels queued work.
 
-Update from 0.4.34 with the normal signed update and apply both additive D1 migrations, `0097_prospect_evidence.sql` and `0098_prospect_reserved.sql`. Keep the existing bindings and installation identity. Verify the signed agent door and the first enquiry through the company’s approved sender. Use a pre-update D1 bookmark for a database restore only with owner authority. Keep the forward data and migrations when putting back v0.4.34. Use v0.4.35 to make or read portable archives with the new evidence tables.
+## Upgrade and recovery correction
+
+The signed 0.4.35 release files still contain earlier recovery advice. The instructions to return to 0.4.34 or restore a D1 bookmark in place are withdrawn.
+
+The signed update from 0.4.34 to 0.4.35 runs three D1 migrations in order, `0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`. The last replaces the contact erasure trigger to preserve unrelated handoffs on shared deals. Keep the existing installation, bindings and settings. Use 0.4.35 for portable archives with the new evidence tables.
+
+After the schema changes, recovery is forward-only on the same installation. On both releases, rer 0.2.251 refuses `--put-back` before running Orbit’s custom deploy hook. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages.
+
+If validation fails or the installed version is unknown, stop. Preserve the installation identity, serving Worker, settings, bindings, D1, complete migration history, deployment receipts, pending work and private backups for a signed forward fix. MIGRATION-RECOVERY.md describes separate recovery from a verified Records archive in a clean environment with a compatible edition.
