@@ -3,9 +3,7 @@ import {captureRedirects} from './capture-notices.mjs';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cloudflare } from '@runeditrun/rer/modules/deploy-kit/provider';
-import { ownerTarget, ownerPlan, ownerWorkerName, ownerDeploy, settleOwnerState } from '@runeditrun/rer/modules/deploy-kit/owner';
-import { packageBuild } from '@runeditrun/rer/modules/deploy-kit/prepare';
+import { cloudflare, ownerTarget, ownerPlan, ownerWorkerName, ownerDeploy, settleOwnerState, packageBuild } from './owner-kit/index.mjs';
 import { missing, invalid, refuse } from '@runeditrun/rer/errors';
 import { withoutLocalSettings } from '@runeditrun/rer/internal/cli/local-env.mjs';
 
@@ -96,6 +94,5 @@ export function orbitDeploy(lifecycle) {
   // rer reads its kit record from state and redacts the deployed token; it never prints it.
   return { deployed: true, origin: receipt.origin, state: statePath, ...(setupToken ? { setupToken } : {}) };
  };
- // rer refuses `--answers` for a hook that does not say it applies them.
  return Object.assign(deploy, { acceptsDeployAnswers: true });
 }

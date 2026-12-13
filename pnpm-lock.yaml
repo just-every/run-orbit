@@ -105,6 +105,12 @@ importers:
         specifier: 4.129.1
         version: 4.129.1(patch_hash=f4d92bf73c567e1fccd53e6eab99eed7d54d64bb7781a148da7b01fff998f3cb)(@cloudflare/workers-types@5.20260908.1)
 
+  scripts/installer/owner-kit:
+    dependencies:
+      '@runeditrun/rer':
+        specifier: 0.2.247
+        version: 0.2.247
+
 packages:
 
   '@axe-core/playwright@4.13.0':
@@ -844,6 +850,11 @@ packages:
 
   '@runeditrun/rer@0.2.231':
     resolution: {integrity: sha512-UQp//dVywphtPZsfUZrinF9pntte22y6q+wdQFy4uvcY0ViUz+nCShj/l4NxUuiXZxoQ5O9Lzyj9Ytqfk0Yjeg==}
+    engines: {node: '>=22'}
+    hasBin: true
+
+  '@runeditrun/rer@0.2.247':
+    resolution: {integrity: sha512-NDaI8jOuBfpZneTH37Wzt9x3/gsQIn/dA9Zy4AGXjoflVnrDH18GMFVIFPEkAXpQSKI3nWuhmKjSfFiPNBIGQQ==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2534,6 +2545,8 @@ snapshots:
   '@rolldown/pluginutils@1.0.1': {}
 
   '@runeditrun/rer@0.2.231': {}
+
+  '@runeditrun/rer@0.2.247': {}
 
   '@sindresorhus/is@7.2.0': {}
 

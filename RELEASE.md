@@ -1,9 +1,9 @@
-# Orbit 0.4.33
+# Orbit 0.4.34
 
-Date: 2026-12-12
+Date: 2026-12-13
 
-Previous version: 0.4.32
+Previous version: 0.4.33
 
-When a deal lacks fields required by its destination stage, Orbit now returns `invalid_arguments` with the reason `missing_stage_fields`. Managers can check `required_fields` in `orbit.pipelines.list` with `records:read`, supply the missing values and use a new idempotency key. A stale revision still returns `revision_conflict`. Company approvals are unchanged.
+Orbit records the previous Worker version and inherited settings after an acknowledged upload. Keep the deployment record with the installation. Orbit’s ordinary adapter uses the released rer 0.2.247 owner upload kit.
 
-No migration or new setting. Update to v0.4.33 with the usual signed update process. For local rollback, restore v0.4.32 against the same database. Completed moves remain in history.
+No schema change or new setting. Use the normal signed update with the installation’s existing deploy grant. The custom adapter still refuses rer deploy --put-back. Older uploads cannot gain inheritance evidence retroactively.
