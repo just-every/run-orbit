@@ -74,6 +74,17 @@ export class DataRepository {
    statements.push(zoomEvidenceErasure(db,id));
    statements.push(...await capturePrivacyErasureStatements(db,id,identities,match));
    statements.push(db.prepare(`DELETE FROM unlinked_signals WHERE signal_id IN (${signalIds})`).bind(id));
+   // A shared-deal handoff can still be personal when it cites erased evidence.
+   const handoffEvidence = `source='orbit-handoff' AND EXISTS(
+     SELECT 1 FROM json_each(timeline_entries.payload_json,'$.evidence') evidence
+     WHERE evidence.value IN (${signalIds}) OR evidence.value IN (
+       SELECT timeline_entry_id FROM timeline_entry_records WHERE record_type='contact' AND record_id=?
+     )
+   )`;
+   statements.push(db.prepare(`DELETE FROM handoff_tasks WHERE id IN (
+     SELECT json_extract(payload_json,'$.handoffId') FROM timeline_entries WHERE ${handoffEvidence}
+   ) AND NOT EXISTS(SELECT 1 FROM prospect_reserved_acts a WHERE a.handoff_id=handoff_tasks.id)`).bind(id,id),
+   db.prepare(`DELETE FROM timeline_entries WHERE ${handoffEvidence}`).bind(id,id));
    statements.push(db.prepare("UPDATE audit_entries SET entity_id='erased',details_json='{}' WHERE entity_type='contact' AND entity_id IN(SELECT retired_id FROM record_merge_claims WHERE record_type='contact' AND survivor_id=?)").bind(id),db.prepare("UPDATE audit_entries SET details_json='{}' WHERE EXISTS(SELECT 1 FROM record_merge_claims m WHERE m.record_type='contact' AND m.survivor_id=? AND instr(audit_entries.details_json,m.retired_id)>0)").bind(id));
    // Display names are not identities: unrelated customers may share them.
    // Attribute name-bearing content through contact/opportunity links instead.

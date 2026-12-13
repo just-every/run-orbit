@@ -52,8 +52,9 @@ export async function exerciseReservedProspecting() {
     const transport:ReservedRouteAuthority = async target => {
       const state = await db.prepare(authSql).first<string>('value');
       if (state === 'banned' || state === 'agent_eligible') return {state};
-      if (!state || target.assigneeId !== owner || target.contactId !== contactId ||
-        (target.destination !== recipient && target.destination !== '+12025550111')) return {state:'unavailable'};
+      const destinations = target.contactId===contactId ? [recipient,'+12025550111']
+        : target.contactId===otherId ? [otherRecipient,'+12025550112'] : [];
+      if (!state || target.assigneeId !== owner || !destinations.includes(target.destination)) return {state:'unavailable'};
       if (race) {
         const interleave = race;
         race = undefined;
@@ -98,14 +99,20 @@ export async function exerciseReservedProspecting() {
     const {id:contactId} = await json(person('/api/v1/records/contact',{
       name:'Fixture buyer',email:recipient,phone:'+1 (202) 555-0111',
     }),201);
-    const {id:otherId} = await json(person('/api/v1/records/contact',{name:'Fixture other',email:otherRecipient}),201);
+    const {id:otherId} = await json(person('/api/v1/records/contact',{name:'Fixture other',email:otherRecipient,phone:'+12025550112'}),201);
+    async function syntheticContact(name:string, id:string) {
+      return (await json(person('/api/v1/records/contact',{name,email:id+'@example.test'}),201)).id as string;
+    }
+    const survivor = await syntheticContact('Fixture duplicate','surviving');
+    const retired = await syntheticContact('Fixture duplicate','retiring');
+    const erased = await syntheticContact('Fixture erasure','to-erase');
     const {id:opportunityId} = await json(person('/api/v1/workbench/opportunities',{
-      title:'Fixture owned opportunity',ownerId:owner,stageId,valueCents:2500,contactIds:[contactId,otherId],primaryContactId:contactId,
+      title:'Fixture owned opportunity',ownerId:owner,stageId,valueCents:2500,contactIds:[contactId,otherId,survivor,retired,erased],primaryContactId:contactId,
     }),201);
     const {secret} = await json(person('/api/v1/sources/fixture-source',{name:'Fixture external source',enabled:true},ownerCookie,'PUT'),200);
-    async function submitInquiry(eventId:string) {
+    async function submitInquiry(eventId:string, address=recipient) {
       const body=JSON.stringify({eventId,type:'form.submitted',subject:'Synthetic intake',
-        occurredAt:new Date().toISOString(),record:{type:'opportunity',id:opportunityId},email:recipient});
+        occurredAt:new Date().toISOString(),record:{type:'opportunity',id:opportunityId},email:address});
       const timestamp=String(Math.floor(Date.now()/1000));
       const receipt=await json(request('/api/v1/signals/fixture-source',{method:'POST',
         headers:{'content-type':'application/json','x-orbit-timestamp':timestamp,'x-orbit-signature':await signSource(secret,`${timestamp}.${body}`)},
@@ -219,6 +226,45 @@ export async function exerciseReservedProspecting() {
     assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('phone'))).report?.outcome,'no_answer');
 
     const phoneCallback = {channel:'phone',destination:'+12025550111',subject:null,body:'Synthetic callback.'} as const;
+    const dismissed = await propose('dismissed',phoneCallback);
+    assert.equal(dismissed.state,'reserved');
+    async function writeHandoff(id:string, status:'open'|'cancelled', review?:'dismissed') {
+      const target=`opportunities/${opportunityId}/handoffs/${id}`;
+      const before=await snapshot(db,target,true);
+      await json(person('/delegation/handoffs',{
+        operation:'orbit.handoff.upsert',operationKey:random(),target,expectedRevision:before.revision,
+        expectedAudienceRevision:before.audience.audienceRevision,review,
+        content:{title:'Synthetic follow-up',description:'Review the meeting materials',assigneeId:owner,dueAt:null,status},
+      }),200);
+    }
+    await writeHandoff('dismissed','cancelled','dismissed');
+    await assert.rejects(propose('before-unrelated-merge',phoneCallback),code('RESERVED_SOURCE_CHANGED'));
+    const otherSource=await submitInquiry('fixture-other-source',otherRecipient);
+    const other=await proposeReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},transport,{
+      ...await selection('unrelated-open',{...phoneCallback,destination:'+12025550112'}),contactId:otherId,sourceSignalId:otherSource,
+    });
+    assert.equal(other.state,'reserved');
+    await writeHandoff('unrelated-ordinary','open');
+    const retained = async () => (await db.prepare(`SELECT id,status,revision FROM handoff_tasks
+      WHERE id IN('dismissed','phone','unrelated-open','unrelated-ordinary') ORDER BY id`).all()).results;
+    const beforeMerge=await retained();
+    assert.equal(beforeMerge.length,4);
+    const duplicates=(await json<{groups:{id:string;mergeReviewToken:string}[][]}>(person('/api/v1/records/contact/duplicates'),200)).groups;
+    const pair=duplicates.find(group=>group.some(row=>row.id===survivor)&&group.some(row=>row.id===retired))!;
+    const token=(id:string)=>pair.find(row=>row.id===id)!.mergeReviewToken;
+    await json(person('/api/v1/records/contact/merge',{
+      survivorId:survivor,retiredId:retired,confirmed:true,choices:{email:'survivor'},
+      reviewed:{survivor:token(survivor),retired:token(retired)},
+    }),200);
+    assert.deepEqual(await retained(),beforeMerge);
+    await json(person('/api/v1/records/contact/'+erased,{confirmed:true},ownerCookie,'DELETE'),200);
+    assert.deepEqual(await retained(),beforeMerge);
+    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('phone'))).report?.outcome,'no_answer');
+    assert.equal((await person(url('unrelated-open'))).status,200);
+    await assert.rejects(propose('after-unrelated-erasure',phoneCallback),code('RESERVED_SOURCE_CHANGED'));
+    assert.equal((await person(url('after-unrelated-erasure'))).status,404);
+    // Continue the same customer flow from a genuine later enquiry.
+    selectedSource=await submitInquiry('fixture-post-merge-fresh-source');
     const reply = await propose('reply');
     const replyCompetitor = await propose('operator-reply-competitor',phoneCallback);
     assert.equal(replyCompetitor.state,'reserved');
@@ -304,7 +350,8 @@ export async function exerciseReservedProspecting() {
     assert.deepEqual(openedStates,[404,404]);
     for (const id of reopened) assert.equal(await db.prepare('SELECT id FROM handoff_tasks WHERE id=?').bind(id).first(),null);
     await json(person('/api/v1/records/contact/'+contactId,{confirmed:true},ownerCookie,'DELETE'),200);
-    assert.equal(await db.prepare('SELECT count(*) n FROM prospect_reserved_acts').first('n'),0);
+    assert.equal(await db.prepare('SELECT count(*) n FROM prospect_reserved_acts WHERE contact_id=?').bind(contactId).first('n'),0);
+    assert.equal(await db.prepare("SELECT contact_id FROM prospect_reserved_acts WHERE handoff_id='unrelated-open'").first('contact_id'),otherId);
     assert.equal(await db.prepare('SELECT contact_id FROM prospect_follow_up_stops WHERE contact_id=?').bind(contactId).first(),null);
     assert.equal(await db.prepare("SELECT count(*) n FROM timeline_entries WHERE source='prospect-reserved'").first('n'),0);
     await assert.rejects(verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('stop')),code('NOT_FOUND'));

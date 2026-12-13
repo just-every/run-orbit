@@ -1226,6 +1226,10 @@
       "sha256": "00f9e3da2a7629bc69a5f22acd01ef0a159c58718badcd27599a408f849778d8",
       "executable": false
     },
+    "migrations/core/0099_handoff_contact_erasure.sql": {
+      "sha256": "d6a25bb65c9ae41d2b4a995d652718e8df2bc663b2843f364830cc612ed84a7a",
+      "executable": false
+    },
     "migrations/rewrites.json": {
       "sha256": "3ef25c0914487226e6d08d3e587a45d09d2f7a823ab72d255c7d78d3d45467d0",
       "executable": false
@@ -7235,7 +7239,7 @@
       "executable": false
     },
     "src/core/features/records/archive-generations.ts": {
-      "sha256": "db38d4f9bb490d3a9677d0990e000b53c10886cffea5ce419cc61c62cc07c0a3",
+      "sha256": "0822c421abdaad04608e0011a8f5c65b4750a744d69da9795caafb384df3dea8",
       "executable": false
     },
     "src/core/features/records/archive-import-context.ts": {
@@ -7323,7 +7327,7 @@
       "executable": false
     },
     "src/core/features/records/data.ts": {
-      "sha256": "616d8530574b3cb1c8030a41d3a840a931dddd510a322891dd1513ef4cd9a02b",
+      "sha256": "4d7bddbd5035bec103e7e763a9b1a0f7ddea5bdc400929a985e6f6f648510bae",
       "executable": false
     },
     "src/core/features/records/entry-privacy.ts": {
@@ -7347,7 +7351,7 @@
       "executable": false
     },
     "src/core/features/records/import-merge.ts": {
-      "sha256": "cdf781cebf232e66a9cd1da74c7816190e48555a16f6e8a6b8fe9e039d92e38b",
+      "sha256": "be80271171785593f82690be10a9ffc39b480c0eac81680450b4631dff3cb6d4",
       "executable": false
     },
     "src/core/features/records/index.ts": {
@@ -9899,7 +9903,7 @@
       "executable": false
     },
     "tests/delegation/prospect-reserved.scenario.ts": {
-      "sha256": "089c14f2e7f6fb9ce43a6fe2fe51c1f3c71ef04b788a9e61be376f0f38eca667",
+      "sha256": "f5f6a66cf1aaaa356951b8de4bc8424047fd201bf2442aa3f98a8beb87bc383c",
       "executable": false
     },
     "tests/delegation/rate-limit.test.ts": {
