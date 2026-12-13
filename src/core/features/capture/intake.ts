@@ -1,3 +1,4 @@
+import {stopLinkedContactFollowUps} from '../outreach/contact-follow-up-stop';
 import {capturedOwnMailboxMessage} from '../outreach/mailbox/capture-identity';
 import {captureFences} from './fences';
 import {rememberProviderKeys} from './provider-evidence';
@@ -59,13 +60,6 @@ function signalType(fact:Fact,sourceId:string,senderIsOperator:boolean){
  if(fact.autoReply)return `${sourceId}:email.auto_replied`;
  if(fact.forwarded)return `${sourceId}:email.forwarded`;
  return senderIsOperator?'email.sent':'email.replied';
-}
-// A reply or a booked meeting stops outreach to that person at once (OUT-007, ACTION-005); proposals wait.
-function stopStatements(db:D1Database,contactIds:string[],reason:string,at:string){
- return contactIds.flatMap(id=>[
-  db.prepare('UPDATE drafts SET is_stale=1,stale_reason=?,updated_at=? WHERE recipient_contact_id=?').bind(reason,at,id),
-  db.prepare("UPDATE outbound_messages SET state='cancelled',failure=?,updated_at=? WHERE contact_id=? AND state='scheduled'").bind(reason,at,id),
- ]);
 }
 /** Why nobody in a message could be linked; an operator's own address is never a customer, even when a contact shares it. */
 async function unknownReason(db:D1Database,participants:Participant[],operators:Set<string>){
@@ -134,13 +128,13 @@ export async function intake(db:D1Database,source:CaptureSource,fact:Fact,option
  if(attached){
   if(!automatic)attached=[...attached,...await companyTargets(db,attached)];
   statements.push(signal(attached[0]!.basis),item,...await ingestion.linkStatements(signalId,automatic?{...event,email:automatic.email}:event,attached,source.id,at,'source',source.id,evidence),counted);
-  stopped=type==='email.replied'?attached.filter(t=>t.type==='contact').map(t=>t.id):[];
+  stopped=['email.replied','meeting.booked'].includes(type)?attached.filter(t=>t.type==='contact').map(t=>t.id):[];
  }else{
   statements.push(signal('Held for review'),item,counted);
   const senderContact=fact.kind==='message'&&fact.sender?known.find(p=>p.email===fact.sender!.email)?.contact:null;
   if(type==='email.replied'&&senderContact)stopped=[senderContact.id];
   if(type==='meeting.booked')stopped=known.filter(p=>p.contact).map(p=>p.contact!.id);
-  statements.push(...stopStatements(db,stopped,type==='email.replied'?'Customer reply':'Meeting booked',at));
+  statements.push(...stopLinkedContactFollowUps(db,stopped,at,type==='email.replied'?'Customer reply':'Meeting booked'));
  }
  const drafts:ProposalDraft[]=await proposalsFor(db,fact,type,known,attached!==null,bounce,senderIsOperator,stopped);
  statements.push(...await proposalStatements(db,source.id,signalId,fact.eventId,evidence,drafts,at,fact.kind==='event'?fact:undefined));
@@ -187,7 +181,10 @@ async function proposalsFor(db:D1Database,fact:Fact,type:string,known:Known[],at
   const rows=(await db.prepare("SELECT o.id,o.title,o.queue_state,o.queue_reason,o.company_id FROM opportunities o JOIN opportunity_contacts oc ON oc.opportunity_id=o.id WHERE oc.contact_id=? AND o.lifecycle='open' ORDER BY o.id").bind(person.contact!.id).all<{id:string;title:string;queue_state:string;queue_reason:string|null;company_id:string|null}>()).results;
   for(const row of rows.slice(0,5)){
    // A stopped scheduled send returns its opportunity to NOW in the same commit (OUT-009); propose against that state.
-   if(stopped.length&&await db.prepare(`SELECT 1 FROM outbound_messages WHERE opportunity_id=? AND state='scheduled' AND contact_id IN(SELECT value FROM json_each(?))`).bind(row.id,JSON.stringify(stopped)).first())Object.assign(row,{queue_state:'now',queue_reason:type==='email.replied'?'Customer reply':'Meeting booked'});
+   if(stopped.length&&await db.prepare(`SELECT 1 FROM (
+    SELECT opportunity_id,contact_id,scheduled_at,state FROM outbound_messages
+    UNION ALL SELECT opportunity_id,contact_id,scheduled_at,state FROM record_mail_outbound_messages
+   ) WHERE opportunity_id=? AND scheduled_at IS NOT NULL AND state IN('scheduled','queued') AND contact_id IN(SELECT value FROM json_each(?))`).bind(row.id,JSON.stringify(stopped)).first())Object.assign(row,{queue_state:'now',queue_reason:type==='email.replied'?'Customer reply':'Meeting booked'});
    if(row.queue_state!==queue.state||row.queue_reason!==queue.reason)
    drafts.push({kind:'next_action',recordType:'opportunity',recordId:row.id,field:'queue',value:JSON.stringify({...queue,dueAt:queue.state==='next'&&fact.kind==='event'?fact.start:null}),current:JSON.stringify({state:row.queue_state,reason:row.queue_reason}),details:{title:row.title,companyId:row.company_id,quote:fact.quote}});
   }

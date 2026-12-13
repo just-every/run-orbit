@@ -25,6 +25,6 @@ export async function settlementStatements(db:D1Database,id:string,actor:string,
     if(state==='accepted') statements.push(
       db.prepare("UPDATE recommendations SET is_current=0,superseded_at=?,updated_at=? WHERE id=(SELECT d.recommendation_id FROM outbound_messages m JOIN drafts d ON d.id=m.draft_id WHERE m.settlement_id=?)").bind(at,at,settlementId)
     );
-    if(state==='failed'||state==='delivery-unknown'||state==='reconciling') statements.push(db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=?,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open' AND EXISTS(SELECT 1 FROM outbound_messages WHERE settlement_id=?)").bind(state==='failed'?'Delivery failure':'Delivery unresolved',at,message.opportunity_id,settlementId));
+    if(state==='failed'||state==='delivery-unknown'||state==='reconciling') statements.push(db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=?,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open' AND EXISTS(SELECT 1 FROM outbound_messages m JOIN drafts d ON d.id=m.draft_id WHERE m.settlement_id=? AND d.is_stale=0 AND d.revision=m.revision)").bind(state==='failed'?'Delivery failure':'Delivery unresolved',at,message.opportunity_id,settlementId));
     return statements;
 }

@@ -1,3 +1,4 @@
+import {prospectEvidenceProof} from '../support/prospect-evidence';
 import {savedViewsProof} from '../support/saved-views-proof';
 import {typedFieldsProof} from '../support/typed-fields-proof';
 import { testState } from '../support/test-state';
@@ -33,4 +34,5 @@ test('RECORD-013 DATA-002 customer history survives one deal deletion, then cont
  const detail=await records.detail('opportunity',survivor.id);
  assert.equal(detail.record.score,0);
  assert.ok(!JSON.stringify(await data.export()).includes('Personal signal subject'));
+ await prospectEvidenceProof();
 });

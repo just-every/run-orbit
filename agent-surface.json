@@ -246,6 +246,87 @@
       ]
     },
     {
+      "name": "orbit.prospects.callback_status",
+      "scope": "prospects:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROSPECT-004",
+        "PROSPECT-006"
+      ]
+    },
+    {
+      "name": "orbit.prospects.contact",
+      "scope": "outreach:send",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "OUT-001",
+        "PROSPECT-003",
+        "PROSPECT-008"
+      ]
+    },
+    {
+      "name": "orbit.prospects.list",
+      "scope": "prospects:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROSPECT-001"
+      ]
+    },
+    {
+      "name": "orbit.prospects.prepare_callback",
+      "scope": "prospects:write",
+      "readOnly": false,
+      "classes": [
+        "gated"
+      ],
+      "clauses": [
+        "PROSPECT-004",
+        "PROSPECT-008"
+      ]
+    },
+    {
+      "name": "orbit.prospects.record_claim",
+      "scope": "prospects:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROSPECT-002"
+      ]
+    },
+    {
+      "name": "orbit.prospects.select",
+      "scope": "prospects:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROSPECT-001"
+      ]
+    },
+    {
+      "name": "orbit.prospects.withdraw_claim",
+      "scope": "prospects:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROSPECT-002"
+      ]
+    },
+    {
       "name": "orbit.records.create",
       "scope": "records:write",
       "readOnly": false,
@@ -442,6 +523,7 @@
     "orbit://operations/{id}",
     "orbit://opportunities/{id}/risks",
     "orbit://outreach/{id}",
+    "orbit://prospects/{companyId}",
     "orbit://records/{kind}/{id}",
     "orbit://reports/{id}",
     "orbit://reports/{id}/definition/{version}",

@@ -7,6 +7,7 @@ import {launchFixture} from '../support/launch-fixture';
 import {createMailEventRoutes} from '../../src/core/features/outreach/provider-routes';
 import {createId} from '../../src/core/shared/ids';
 import {signedReplies} from '../support/signed-reply';
+import {contactFollowUpStopProof} from '../support/contact-follow-up-stop';
 
 test('OUT-004 OUT-007 DATA-002 signed reply headers cannot impersonate another contact; normalized legitimate threads apply once to their sender only',async()=>{
  const f=await launchFixture();try{
@@ -41,5 +42,6 @@ test('OUT-004 OUT-007 DATA-002 signed reply headers cannot impersonate another c
   assert.equal((await f.db.prepare('SELECT is_stale FROM drafts WHERE id=?').bind(draftA.id).first())!.is_stale,1);assert.equal((await f.db.prepare('SELECT is_stale FROM drafts WHERE id=?').bind(draftB.id).first())!.is_stale,0);
   assert.equal((await f.db.prepare('SELECT queue_state FROM opportunities WHERE id=?').bind(a.opportunityId).first())!.queue_state,'now');
   const data=new TestDataRepository(f.db);await data.remove('contact',a.contactId,f.actor);assert.equal((await f.db.prepare('SELECT count(*) n FROM signals').first())!.n,0);assert.equal(JSON.stringify(await data.export()).includes('Actual reply text'),false);
+  await contactFollowUpStopProof(f);
  }finally{await f.dispose();}
 });

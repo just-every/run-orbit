@@ -59,7 +59,13 @@ export async function currentSalesData(f:CaptureFixture){
  const after=await snapshot(f.db,target);
  await call('/delegation/handoffs',{...effect,operationKey:random(),expectedRevision:after.revision,content:{...effect.content,title:'Reviewed rollout task'},review:'accepted'});
  const scheduledDraft=await new OutreachRepository(f.db).createDraft(f.opportunity,{contactId:f.ana,subject:'Freshly reviewed scheduled follow-up',body:'This needs new receiver authorization'},f.operator);
- const scheduled=await new ApprovalRepository(f.db).approve(scheduledDraft.id,1,f.operator,{scheduledAt:new Date(Date.now()+2*86400000).toISOString()});assert.equal(scheduled.state,'scheduled');
+ const approval=new ApprovalRepository(f.db);
+ const scheduled=await approval.approve(scheduledDraft.id,1,f.operator,{scheduledAt:new Date(Date.now()+2*86400000).toISOString()});assert.equal(scheduled.state,'scheduled');
+ // Save a claimed revision without calling a provider, as if the source stopped during submission.
+ const interruptedDraft=await new OutreachRepository(f.db).createDraft(f.opportunity,{contactId:f.ana,subject:'Interrupted submission',body:'Preserve the exact claimed revision'},f.operator);
+ const claimPreview=await approval.preview(interruptedDraft.id);
+ const interrupted=await approval.approve(interruptedDraft.id,1,f.operator,{quietHoursConfirmation:claimPreview.localTime});
+ assert.equal(interrupted.state,'queued');
  const ai=createApp({database:f.db,assets:{fetch:async()=>new Response(null,{status:404})},aiProvider:{provider:'paid-edge-fixture',model:'account-summary',inputCostPerMillion:2,outputCostPerMillion:4,generate:async(request:any)=>({output:{explanation:'Review the recorded rollout evidence.',subject:'',body:'',evidenceIds:[request.evidence[0].id]},inputTokens:100,outputTokens:50})}});
  const aiCall=async(path:string,body:unknown)=>{const response=await ai.request('https://orbit.test/api/v1/assistance/'+path,{method:'POST',headers:{Cookie:f.cookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:JSON.stringify(body)});assert.equal(response.status,200,await response.clone().text());return response.json() as Promise<any>;};
  const aiPreview=await aiCall('preview',{opportunityId:f.opportunity,contactId:f.ana,feature:'explanation'});await aiCall('generate',{previewId:aiPreview.id});

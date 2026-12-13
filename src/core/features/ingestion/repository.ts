@@ -9,11 +9,13 @@ import { resolveTarget, targetsFor, type SignalTarget } from './linking-reposito
 import { mailboxStopStatements, stopsMailbox } from './stop-repository';
 import { linkTargetFence } from './linking-fence';
 import {isTestEvent,customerSignalSql} from '../signals/test-events';
-import { staleDraftReason, stopReason } from '../outreach/stop-reason';
+import {stopReason} from '../outreach/stop-reason';
+import {stopLinkedContactFollowUps} from '../outreach/contact-follow-up-stop';
 import {formSchema,hiddenValues} from '../forms/definition';
 import {prepareReplyLink,replyEventKey,replyNotificationStatements} from '../notifications/reply-events';
 
 interface SourceAuthority {secret_ciphertext:string|null}
+const contactFollowUpStop=(type:string)=>type==='email.replied'||type==='meeting.booked';
 export class IngestionRepository {
   constructor(readonly db:D1Database){}
   async hasEvent(source:string,event:string){return Boolean(await this.existing(source,event));}
@@ -78,8 +80,19 @@ export class IngestionRepository {
   }
   async prepare(source:string,event:SignalEvent,hash:string,raw:string){
     const test=isTestEvent(event),target=test?null:await resolveTarget(this.db,event),id=createId(),at=new Date().toISOString();
-    const targets=target?await targetsFor(this.db,target):[];
-    const statements=[this.db.prepare('INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,payload_hash,confidence,linking_basis,created_at,payload_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,source,event.eventId,test?`${source}:test`:event.type,event.subject,event.occurredAt,at,hash,test?'inferred':confidence(event.type),test?'Source connection test':target?.basis??'Unlinked',at,raw),
+    const targets=target?await targetsFor(this.db,target):[],identityFences:D1PreparedStatement[]=[];
+    // An explicit deal preserves the source's deal attribution. Its exact
+    // mailbox can still stop this person's competing work on other deals.
+    if(target?.type==='opportunity'&&event.email&&contactFollowUpStop(event.type)&&!isNativeSource(source)){
+      const mailboxEvent={...event,record:undefined},contact=await resolveTarget(this.db,mailboxEvent);
+      const association='SELECT 1 FROM opportunity_contacts WHERE opportunity_id=? AND contact_id=?';
+      if(contact?.type==='contact'&&await this.db.prepare(association).bind(target.id,contact.id).first()){
+        targets.push(contact);
+        identityFences.push(...linkTargetFence(this.db,mailboxEvent,[contact],false),
+          this.db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'follow_up_signal_contact',NULL WHERE NOT EXISTS(${association})`).bind(target.id,contact.id));
+      }
+    }
+    const statements=[...identityFences,this.db.prepare('INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,payload_hash,confidence,linking_basis,created_at,payload_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,source,event.eventId,test?`${source}:test`:event.type,event.subject,event.occurredAt,at,hash,test?'inferred':confidence(event.type),test?'Source connection test':target?.basis??'Unlinked',at,raw),
       this.db.prepare('UPDATE signal_sources SET last_accepted_at=?,updated_at=? WHERE id=?').bind(at,at,source),
       ...(test?[]:await mailboxStopStatements(this.db,event,at)),
       ...await this.linkStatements(id,event,targets,source,at)];
@@ -94,13 +107,19 @@ export class IngestionRepository {
     const statements=linkTargetFence(this.db,event,targets,actorType==='operator'),notificationEventKey=await replyEventKey(id,event);
     if(notificationEventKey)statements.push(prepareReplyLink(this.db,id,notificationEventKey));
     if(targets.length)statements.push(this.db.prepare("INSERT INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json) VALUES(?,'signal.recorded',?,?,?,?,?,?)").bind(id,event.occurredAt,at,actorType,actor,sourceName,JSON.stringify({signalId:id,subject:event.subject,...evidence,...(notificationEventKey?{notificationEventKey}:{})})));
-    for(const target of targets){statements.push(this.db.prepare('INSERT INTO signal_links(signal_id,record_type,record_id,linking_basis,linked_at) VALUES(?,?,?,?,?)').bind(id,target.type,target.id,target.basis,at),this.db.prepare('INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) VALUES(?,?,?)').bind(id,target.type,target.id));if(target.type==='opportunity'&&(weights[event.type]??0)!==0)statements.push(...evaluationStatements(this.db,target.id,actor,'New customer evidence',new Date(at),event.type));}
-    if(event.type==='form.submitted')for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=CASE WHEN queue_state='now' AND queue_reason IN ('Customer reply','Delivery problem') THEN queue_reason ELSE 'Form submitted' END,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'").bind(at,target.id));
     const contacts=targets.filter(target=>target.type==='contact');
-    if((['email.replied','meeting.booked'].includes(event.type)||stopsMailbox(event))&&!(stopsMailbox(event)&&event.email!==undefined))for(const contact of contacts){
-      statements.push(this.db.prepare("UPDATE drafts SET is_stale=1,stale_reason=?,updated_at=? WHERE recipient_contact_id=?").bind(staleDraftReason(stopReason(event.type)),at,contact.id),this.db.prepare("UPDATE outbound_messages SET state='cancelled',failure=?,updated_at=? WHERE contact_id=? AND state='scheduled'").bind(stopReason(event.type),at,contact.id));
-      if(event.type==='email.unsubscribed'||event.permanentBounce)statements.push(...await contactStopStatements(this.db,contact.id));
+    const follows=contactFollowUpStop(event.type),mailboxStop=stopsMailbox(event)&&event.email===undefined;
+    const contactLinks:D1PreparedStatement[]=[];
+    for(const target of targets){
+      const links=target.type==='contact'&&(follows||mailboxStop)?contactLinks:statements;
+      links.push(this.db.prepare('INSERT INTO signal_links(signal_id,record_type,record_id,linking_basis,linked_at) VALUES(?,?,?,?,?)').bind(id,target.type,target.id,target.basis,at),this.db.prepare('INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) VALUES(?,?,?)').bind(id,target.type,target.id));
+      if(target.type==='opportunity'&&(weights[event.type]??0)!==0)statements.push(...evaluationStatements(this.db,target.id,actor,'New customer evidence',new Date(at),event.type));
     }
+    // Preserve the specific stop after evaluation and before contact-link triggers run.
+    if(follows)statements.push(...stopLinkedContactFollowUps(this.db,contacts.map(contact=>contact.id),at,stopReason(event.type)));
+    if(mailboxStop)for(const contact of contacts)statements.push(...await contactStopStatements(this.db,contact.id));
+    statements.push(...contactLinks);
+    if(event.type==='form.submitted')for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=CASE WHEN queue_state='now' AND queue_reason IN ('Customer reply','Delivery problem') THEN queue_reason ELSE 'Form submitted' END,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'").bind(at,target.id));
     if(['email.replied','email.bounced'].includes(event.type))for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=?,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'").bind(event.type==='email.replied'?'Customer reply':'Delivery problem',at,target.id));
     if(notificationEventKey)statements.push(...replyNotificationStatements(this.db,id,notificationEventKey,targets.filter(t=>t.type==='opportunity').map(t=>t.id),at,contacts.map(t=>t.id)));
     return statements;

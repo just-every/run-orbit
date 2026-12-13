@@ -31,12 +31,12 @@
 
 <p align="center">
   <img src=".github/assets/media/screen-3.webp" width="800" alt="Approve and send: the exact message to Maya Chen, the provider footer links, and Approve and send exact revision"><br>
-  <sub>Nothing goes to a customer until you approve the exact message.</sub>
+  <sub>When company policy requires approval, review the exact message before it goes to a customer.</sub>
 </p>
 
 # Orbit
 
-Orbit is the Sales edition for account selling guided by customer evidence. Its interface keeps stage, owner, score, queue and message state separate, and operators review every customer message before it is sent.
+Orbit is the Sales edition for account selling guided by customer evidence. Its interface keeps stage, owner, score, queue and message state separate. Customer outreach follows the company’s policy and the permission for that customer and channel.
 
 This repository is the complete source for Orbit. Public source: [just-every/run-orbit](https://github.com/just-every/run-orbit), licensed under the [MIT License](LICENSE). These instructions describe the current `main` branch. The older `v0.1.0` tag has different setup commands and predates Capture and the current local sign-in flow. Current local sign-in uses the private `RER_OPEN` link described below. Use the README included with the tag if you check it out. Read [ACCEPTANCE.md](ACCEPTANCE.md) for the product's acceptance obligations, [CONTRACT.md](CONTRACT.md) for its clauses and [OPERATIONS.md](OPERATIONS.md) for hosted configuration, mail, data transfer and recovery.
 
@@ -86,6 +86,12 @@ If an unfinished workspace already has saved deals, forecasts or report snapshot
 Open NOW and follow the checklist. Add a company and contact with **Add your first customer**, then open Sources and connect a source. Orbit generates its signing secret and shows it once; copy it into the connected tool's private settings. Each recipe includes the installation's endpoint and an executable example. The website recipe embeds Orbit's reviewed, published contact form. **Send test event** selects your latest contact by default and records a clearly marked test through the signed ingestion path.
 
 Open the opportunity from NOW, choose **Write follow-up**, save the exact message and review **Approve and send**. Sending needs a configured customer mail sender; source setup and manual drafts work without one. **See an example** opens a separate read-only workspace and never adds sample customers to yours.
+
+### Follow up on a website enquiry
+
+In **Settings › Forms**, leave **Optional consent wording** blank to use the one-to-one enquiry notice. Enable opportunity creation, pick its owner, then review and publish the form. When a customer requests a reply, open the resulting opportunity from **NOW** and check its form evidence. A connected company agent can use that evidence to prepare the exact first email and submit it through your configured sender under company policy and Pause. Check Activity for the reply and the outreach receipt for acceptance. A verified reply stops queued follow-ups for that person, including those on other opportunities.
+
+To offer callbacks, add a `phone` field and a visible `preferred_channel` picklist with `Phone` and `Email`, and assign the form’s opportunities to the installation owner. If the customer selects `Phone`, the agent can prepare the number and opener for the installation owner’s configured calling line. The owner opens the handoff and records the outcome. The agent reads it and can check any matching signed call receipt. See [the Orbit agent guide](docs/AGENT-DOOR.md#follow-up-on-a-permitted-enquiry).
 
 ### Capture mail and calendars
 

@@ -49,10 +49,40 @@ NOW and the Brief once it is discarded, sent or marked sent by hand. An owner
 can use **Discard draft** on the draft page. A manager with `drafts:write` can call
 `orbit.drafts.discard` with `id`, `revision` from `orbit.drafts.read`, and an
 `idempotency_key`. Company policy governs discard. The receipt stays in Activity.
-The door cannot approve
-or send it. Where Orbit has no mail sender the owner copies the message, sends it
-from their own mailbox and presses "I sent this from my own mailbox"; where it
-has one the owner approves and sends.
+
+## Follow up on a permitted enquiry
+
+Use `orbit.prospects.list` to review the shortlist. Use
+`orbit.prospects.select` to save an exact company, person and opportunity when
+known. Record dated fit, role, timing and contact eligibility with
+`orbit.prospects.record_claim`. Read the resulting facts and gaps from
+`orbit://prospects/<company id>`. Request `prospects:read` for those reads and
+`prospects:write` for changes.
+
+For an incoming enquiry that explicitly requests a one-to-one reply, read the
+opportunity’s linked form evidence with `orbit.signals.list`. Prepare the
+exact reply as a draft. Call `orbit.prospects.contact` with the draft `id`,
+`revision`, the enquiry’s `evidence_id`, and a stable `idempotency_key`.
+Request `outreach:send` for that call and `drafts:read` to read the returned
+`orbit://outreach/<id>` receipt. The company’s policy may return an approval
+link. Following that link applies to the same saved recipient and message.
+
+Wait for the receipt before preparing another touch. An uncertain receipt
+requires reconciliation before another submission. Use the opportunity’s
+signals and Activity to verify the customer’s actual reply. If the enquiry or
+mail authority is unavailable, retain the evidence and continue research.
+
+When a customer selected a phone callback, the agent can prepare the exact
+number and opener with `orbit.prospects.prepare_callback`. Orbit checks the
+current enquiry and the owner’s calling connection. The owner opens the
+returned handoff to read the exact number and opener. In the opportunity’s
+Activity, use **Log a call**, select the customer and check that the number
+matches the handoff. The existing call confirmation rings the owner first.
+Return to the handoff to record the outcome. The agent resumes
+with `orbit.prospects.callback_status`, which identifies the person’s report
+and can return a related provider observation when an authorized receipt exists.
+An unavailable route calls for further qualifying evidence or a skip.
+
 
 ## Find stages and create a first deal
 
@@ -223,6 +253,13 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.obligations.accept` | `handoffs:write` | standard |
 | `orbit.operations.read` | `operations:read` | standard |
 | `orbit.pipelines.list` | `records:read` | standard |
+| `orbit.prospects.callback_status` | `prospects:read` | standard |
+| `orbit.prospects.contact` | `outreach:send` | external |
+| `orbit.prospects.list` | `prospects:read` | standard |
+| `orbit.prospects.prepare_callback` | `prospects:write` | gated |
+| `orbit.prospects.record_claim` | `prospects:write` | standard |
+| `orbit.prospects.select` | `prospects:write` | standard |
+| `orbit.prospects.withdraw_claim` | `prospects:write` | standard |
 | `orbit.records.create` | `records:write` | standard |
 | `orbit.records.list` | `records:read` | standard, sensitive |
 | `orbit.records.read` | `records:read` | standard, sensitive |
@@ -250,6 +287,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit://operations/{id}` | Source-bound handoff | `handoffs:read` |
 | `orbit://opportunities/{id}/risks` | Opportunity risks | `risks:read` |
 | `orbit://outreach/{id}` | Native delivery receipt | `drafts:read` |
+| `orbit://prospects/{companyId}` | Prospect evidence | `prospects:read` |
 | `orbit://records/{kind}/{id}` | CRM record | `records:read` |
 | `orbit://reports/{id}` | Native report snapshot | `reports:read` |
 | `orbit://reports/{id}/definition/{version}` | Native report definition | `reports:read` |

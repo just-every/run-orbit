@@ -4,6 +4,7 @@ import {createId} from '../../shared/ids';
 import {payloadHash} from '../../platform/source-security';
 import {IngestionRepository} from '../ingestion/repository';
 import {matchingReplyMessages} from './reply-matching';
+import {stopLinkedContactFollowUps} from './contact-follow-up-stop';
 import {providerConflictStatements,recordProviderConflict} from './provider-conflicts';
 import {mailHistoryLinks} from './history-links';
 import {providerReplyEvent,unlinkedAutomaticReply} from './automatic-replies';
@@ -31,17 +32,16 @@ export async function recordProviderReply(db:D1Database,input:ProviderReply,hash
  }
  const messages=await matchingReplyMessages(db,input.sender,input.references),opportunities=new Set(messages.map(message=>message.opportunity_id)),opportunityId=opportunities.size===1?messages[0]!.opportunity_id:null;
  const source='sendgrid-replies',at=new Date().toISOString(),statements=[db.prepare('INSERT INTO mail_provider_events VALUES(?,?,?)').bind(receiptId,hash,at),db.prepare("INSERT OR IGNORE INTO signal_sources(id,name,type,enabled,created_at,updated_at) VALUES(?,'SendGrid authenticated replies','mail_provider',1,?,?)").bind(source,at,at)];
- const event=providerReplyEvent(input,opportunityId);
+ const event=providerReplyEvent(input,opportunityId),contacts=[...new Set(messages.map(message=>message.contact_id))];
+ for(const contact of contacts)statements.push(db.prepare(`INSERT INTO runtime_controls(name,value)
+  SELECT 'provider_reply_recipient',NULL WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE id=? AND lower(trim(email))=?)`).bind(contact,input.sender.trim().toLowerCase()));
 
  if(messages.length&&messages.every(message=>message.record_mail===1)){statements.push(...await recordMailReplyStatements(db,input,messages,hash,at));}
  else if(opportunityId){
   const plan=await new IngestionRepository(db).prepare(source,event,hash,JSON.stringify(event));statements.push(...plan.statements);
-  const contacts=[...new Set(messages.map(message=>message.contact_id))];
   statements.push(...mailHistoryLinks(db,plan.id,opportunityId,contacts));
-  for(const contact of contacts){
-   statements.push(db.prepare("INSERT INTO signal_links VALUES(?,'contact',?,'Verified native reply sender',?)").bind(plan.id,contact,at));
-   if(!input.automatic)statements.push(db.prepare("UPDATE drafts SET is_stale=1,stale_reason='Customer reply',updated_at=? WHERE recipient_contact_id=?").bind(at,contact),db.prepare("UPDATE outbound_messages SET state='cancelled',failure='Customer reply',updated_at=? WHERE contact_id=? AND state='scheduled'").bind(at,contact));
-  }
+  if(!input.automatic)statements.push(...stopLinkedContactFollowUps(db,contacts,at,'Customer reply'));
+  for(const contact of contacts)statements.push(db.prepare("INSERT INTO signal_links VALUES(?,'contact',?,'Verified native reply sender',?)").bind(plan.id,contact,at));
   const notificationEventKey=await replyEventKey(plan.id,event);
   if(notificationEventKey)statements.push(...replyNotificationStatements(db,plan.id,notificationEventKey,[opportunityId],at,contacts));
  }else if(input.automatic)statements.push(...unlinkedAutomaticReply(db,source,event,hash,at));

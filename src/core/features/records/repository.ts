@@ -8,6 +8,7 @@ import {legacyActorContext} from '../access/legacy-database';
 import {reconcileLegacyOwnership} from '../ownership/legacy';
 import {readOwnership,ownershipForRecords} from '../ownership/read';
 import {closedReason,stageChangedReason} from '../outreach/stop-reason';
+import {stopContactFollowUps} from '../outreach/contact-follow-up-stop';
 import {assertRequiredFields,stagePolicy,stagePolicyFence,type StagePolicy} from '../pipelines/stage-policy';
 import {movementHistory,movementPayload} from '../pipelines/movement';
 import {contactPrimaryCompanyActivity} from '../relationships';
@@ -114,6 +115,9 @@ export class RecordsRepository extends RecordSeedRepository {
   // Validation and authority fences still run; an ordinary no-op changes no record or history.
   if(before&&options.ordinaryEdit&&!changes&&!associationsChanged)return {id,statements,key,keyColumn,kind,changed:false};
 
+  if(kind==='contact'&&before)statements.push(...stopContactFollowUps(this.db,
+   `SELECT id FROM contacts WHERE id=? AND (${contactabilityValue(true)})='do_not_contact'`,
+   [id,data.contactability??null],now,'Contact set do-not-contact'));
   if(before)statements.push(this.db.prepare(`UPDATE ${tables[kind]} SET ${columns.map(k=>`${k}=${kind==='contact'&&k==='contactability'?contactabilityValue(true):'?'}`).join(',')} WHERE id=?`).bind(...values,id));
   else {
    if(kind==='opportunity')Object.assign(data,{lifecycle:'open',score:0,band:'low',queue_state:'none'});
@@ -130,7 +134,6 @@ export class RecordsRepository extends RecordSeedRepository {
    if(before&&before.stage_id!==data.stage_id&&!options.undoOf)statements.push(this.db.prepare("UPDATE outbound_messages SET state='cancelled',failure=?,updated_at=? WHERE opportunity_id=? AND state='scheduled'").bind(stageChangedReason,now,id));
   }
   if(kind==='contact'&&before&&Object.hasOwn(data,'company_id'))statements.push(...contactPrimaryCompanyActivity(this.db,actor,id,before.company_id??null,data.company_id??null,now));
-  if(kind==='contact')statements.push(this.db.prepare("UPDATE outbound_messages SET state='cancelled',failure='Contact set do-not-contact',updated_at=? WHERE contact_id=? AND state='scheduled' AND EXISTS(SELECT 1 FROM contacts WHERE id=? AND contactability='do_not_contact')").bind(now,id,id));
   if(kind==='contact')statements.push(this.db.prepare("UPDATE drafts SET is_stale=1,stale_reason='Contact changed',updated_at=? WHERE recipient_contact_id=?").bind(now,id));
   if(explicitClear)statements.push(audit(this.db,actor,'contactability.cleared','contact',id));
   if(associationsChanged)statements.push(...workflowAssociationEvent(this.db,id,now));

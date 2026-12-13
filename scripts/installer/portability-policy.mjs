@@ -2,6 +2,9 @@
 // operator sessions, sign-in proofs and provider bindings (identity_*), rate
 // limits, collaborator authority, delegation and mail-capture credentials stay
 // with an installation, as in the Records archive.
+// Neither restored queued claims nor unresolved receipts can contact the provider.
+const archiveSubmissionClaim = -2;
+const interruptedSubmission = 'Archive transferred an interrupted submission; reconcile before sending again';
 export default {
  product: 'just-every/sales-orbit',
  // record_saved_views carries definitions only; restored opens recheck current native authority.
@@ -22,7 +25,6 @@ export default {
   if(await db.prepare('SELECT 1 FROM api_credentials LIMIT 1').first())throw new Error('Local restore requires an installation without API credentials; they never travel or regain authority.');
   if(tables.api_credentials)await db.prepare('DELETE FROM "'+tables.api_credentials.replaceAll('"','""')+'"').run();
   if(tables.call_credentials)await db.prepare('DELETE FROM "'+tables.call_credentials.replaceAll('"','""')+'"').run();
-  if(tables.record_mail_outbound_messages)await db.prepare(`UPDATE "${tables.record_mail_outbound_messages.replaceAll('"','""')}" SET state='cancelled',failure='Archive transfer requires fresh review and approval before sending' WHERE state IN('draft','scheduled','queued')`).run();
   if(tables.record_mail_drafts)await db.prepare(`UPDATE "${tables.record_mail_drafts.replaceAll('"','""')}" SET is_stale=1,stale_reason='Archive transfer requires fresh review'`).run();
   if(tables.ownership_batches)await db.prepare(`UPDATE "${tables.ownership_batches.replaceAll('"','""')}" SET state='held'`).run();
   if(tables.sales_dashboards)await db.prepare(`UPDATE "${tables.sales_dashboards.replaceAll('"','""')}" SET authority=0`).run();
@@ -33,14 +35,25 @@ export default {
   if(tables.slack_channels)await db.prepare(`UPDATE "${tables.slack_channels.replaceAll('"','""')}" SET enabled=0`).run();
   if(tables.slack_mappings)await db.prepare(`UPDATE "${tables.slack_mappings.replaceAll('"','""')}" SET revoked_at=COALESCE(revoked_at,?)`).bind(new Date().toISOString()).run();
   if(tables.slack_deletions)await db.prepare(`UPDATE "${tables.slack_deletions.replaceAll('"','""')}" SET state='held',error='Restored deletion needs administrator confirmation' WHERE state<>'deleted'`).run();
+  if(tables.handoff_tasks&&tables.prospect_reserved_acts){
+   const handoffs='"'+tables.handoff_tasks.replaceAll('"','""')+'"';
+   const reserved='"'+tables.prospect_reserved_acts.replaceAll('"','""')+'"';
+   await db.prepare(`UPDATE ${handoffs} SET status='cancelled',revision=lower(hex(randomblob(16)))
+    WHERE status='open' AND id IN(SELECT handoff_id FROM ${reserved})`).run();
+  }
   if(tables.follow_up_obligations)await db.prepare(`UPDATE "${tables.follow_up_obligations.replaceAll('"','""')}" SET paused=1 WHERE closed_at IS NULL`).run();
   if(tables.workflow_versions)await db.prepare(`UPDATE "${tables.workflow_versions.replaceAll('"','""')}" SET status='paused',preview_id=NULL,preview_json=NULL WHERE status IN('active','needs_reactivation')`).run();
   if(tables.workflow_runs)await db.prepare(`UPDATE "${tables.workflow_runs.replaceAll('"','""')}" SET status='stopped',reason='Archive restored; fresh activation required' WHERE status NOT IN('completed','undone')`).run();
   if(tables.workflow_approvals)await db.prepare(`UPDATE "${tables.workflow_approvals.replaceAll('"','""')}" SET status='expired' WHERE status='pending'`).run();
-  const table = tables.outbound_messages;
-  if (!table) return; // A supported archive predating outbound mail has no approval to strip.
-  const quoted = '"' + table.replaceAll('"', '""') + '"';
-  await db.prepare(`UPDATE ${quoted} SET state='cancelled',failure='Archive transfer requires fresh review and approval before sending' WHERE state='scheduled'`).run();
+  for(const name of ['outbound_messages','record_mail_outbound_messages']){
+   const table=tables[name];
+   if(!table)continue;
+   const quoted='"'+table.replaceAll('"','""')+'"';
+   await db.prepare(`UPDATE ${quoted} SET state='cancelled',failure='Archive transfer requires fresh review and approval before sending'
+    WHERE state='scheduled' OR (state='draft' AND ?='record_mail_outbound_messages')`).bind(name).run();
+   await db.prepare(`UPDATE ${quoted} SET state=CASE WHEN state='queued' THEN 'delivery-unknown' ELSE state END,
+    mailbox_submission_claimed=?,failure=COALESCE(failure,?) WHERE state IN('queued','reconciling','delivery-unknown')`).bind(archiveSubmissionClaim,interruptedSubmission).run();
+  }
  },
  requiredConfiguration: ['OWNER_EMAIL', 'SESSION_SECRET', 'SETUP_TOKEN'],
  // Dev personas are real operators in local dev only; an archive carries them suspended.
@@ -51,14 +64,17 @@ export default {
   if(table==='workflow_versions')return {...row,status:'paused',preview_id:null,preview_json:null};
   if(table==='workflow_runs'&&!['completed','undone'].includes(row.status))return {...row,status:'stopped',reason:'Archive transfer requires fresh activation'};
   if(table==='workflow_approvals'&&row.status==='pending')return {...row,status:'expired'};
-  if(table==='record_mail_outbound_messages'&&['draft','scheduled','queued'].includes(row.state))return {...row,state:'cancelled',failure:'Archive transfer requires fresh review and approval before sending'};
   if(table==='record_mail_drafts')return {...row,is_stale:1,stale_reason:'Archive transfer requires fresh review'};
   if (table === 'ownership_batches') return {...row,state:'held'};
   if (table === 'sales_dashboards') return {...row,authority:0};
   if (table === 'sales_dashboard_schedules') return {...row,state:'paused'};
   if (table === 'operators' && typeof row.email === 'string' && row.email.toLowerCase().endsWith('@dev.localhost')) return { ...row, status: 'removed' };
-  // Content/history travel; an installation's approval to dispatch later does not.
-  if (table === 'outbound_messages' && row.state === 'scheduled') return { ...row, state: 'cancelled', failure: 'Archive transfer requires fresh review and approval before sending' };
+  if(table==='outbound_messages'||table==='record_mail_outbound_messages'){
+   if(row.state==='scheduled'||(row.state==='draft'&&table==='record_mail_outbound_messages'))
+    return {...row,state:'cancelled',failure:'Archive transfer requires fresh review and approval before sending'};
+   if(['queued','reconciling','delivery-unknown'].includes(row.state))
+    return {...row,state:row.state==='queued'?'delivery-unknown':row.state,mailbox_submission_claimed:archiveSubmissionClaim,failure:row.failure??interruptedSubmission};
+  }
   return row;
  },
 };

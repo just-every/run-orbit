@@ -1,3 +1,4 @@
+import {restoreMailDispatchStatements} from '../outreach/record-mail-archive';
 import {restoreStopFacts} from './archive-restore-holds';
 import {checkArchiveOperators,restoreOperatorStatements} from './archive-operators';
 import {verifyArchiveContentIdentity} from './archive-content-identity';
@@ -201,7 +202,11 @@ async function finish(db: D1Database, job: ImportJob, p: Progress, catalog: Arch
     // Customer history travels; the originating installation's approval to
     // dispatch later does not, even when the operator remains active here.
     if(catalog.some(table=>table.name==='ownership_batches'))statements.push(db.prepare("UPDATE ownership_batches SET state='held'"));
-    statements.push(db.prepare("UPDATE outbound_messages SET state='cancelled',failure='Archive restored; review and approve again before sending',updated_at=? WHERE state='scheduled'").bind(new Date().toISOString()));
+    const restoredAt = new Date().toISOString();
+    if(catalog.some(table=>table.name==='prospect_reserved_acts'))statements.push(
+        db.prepare("UPDATE handoff_tasks SET status='cancelled',revision=lower(hex(randomblob(16))),updated_at=? WHERE status='open' AND id IN(SELECT handoff_id FROM prospect_reserved_acts)").bind(restoredAt)
+    );
+    statements.push(...restoreMailDispatchStatements(db,'outbound_messages',restoredAt));
     statements.push(...invalidateSuppressedWork(db));
     statements.push(db.prepare(`UPDATE owner_bootstrap SET owner_id=(SELECT id FROM operators WHERE setup_owner=1 AND status='active'),email=(SELECT email FROM operators WHERE setup_owner=1 AND status='active'),display_name=(SELECT display_name FROM operators WHERE setup_owner=1 AND status='active'),workspace_name=COALESCE((SELECT name FROM workspace_settings),workspace_name),timezone=COALESCE((SELECT timezone FROM workspace_settings),timezone),currency=COALESCE((SELECT currency FROM workspace_settings),currency),stages_json=(SELECT json_group_array(json_object('id',id,'name',name)) FROM (SELECT id,name FROM pipeline_stages ORDER BY position)) WHERE EXISTS(SELECT 1 FROM operators WHERE setup_owner=1 AND status='active')`));
     const actor = await db.prepare(`SELECT ${cell('id')} AS id FROM ${operators} WHERE ${cell('id')}=? OR lower(${cell('email')})=lower((SELECT email FROM operators WHERE id=?)) LIMIT 1`).bind(job.actor_id,job.actor_id).first<{id:string}>();

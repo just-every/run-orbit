@@ -1,6 +1,7 @@
 import {createId} from '../../shared/ids';
 import {audit,RecordError,timeline} from '../records/shared';
-import {nativeAuthority} from '../delegation/native-authority';
+import {nativeAuthority,nativeMutation} from '../delegation/native-authority';
+import {stopContactFollowUps} from '../outreach/contact-follow-up-stop';
 import type {AcceptObligationInput} from './input';
 
 export type Obligation={id:string;opportunity_id:string;contact_id:string|null;meeting_id:string|null;owner_id:string;goal_stage_id:string|null;goal_stage_name:string;title:string;stop_condition:string;due_at:string;accepted_by:string;accepted_at:string;draft_id:string|null;responded_at:string|null;response_evidence_id:string|null;paused:number;closed_at:string|null;closed_reason:string|null;closed_by:string|null};
@@ -47,8 +48,12 @@ export function bindWorkStatements(db:D1Database,id:string,kind:'handoff'|'task'
 export async function stopObligation(db:D1Database,id:string,reason:string,actor:string){
  await nativeAuthority(db,actor);const saved=await obligation(db,id);if(saved.closed_at)return {id,closedAt:saved.closed_at,reason:saved.closed_reason};
  const at=new Date().toISOString(),why='Stopped: '+reason;
- await db.batch([db.prepare('UPDATE follow_up_obligations SET closed_at=?,closed_reason=?,closed_by=? WHERE id=? AND closed_at IS NULL').bind(at,why,actor,id)]);
- return {id,closedAt:at,reason:why};
+ await nativeMutation(db,actor,[
+  ...stopContactFollowUps(db,'SELECT contact_id FROM follow_up_obligations WHERE id=? AND closed_at IS NULL',[id],at,why),
+  db.prepare('UPDATE follow_up_obligations SET closed_at=?,closed_reason=?,closed_by=? WHERE id=? AND closed_at IS NULL').bind(at,why,actor,id)
+ ]);
+ const closed=await obligation(db,id);
+ return {id,closedAt:closed.closed_at,reason:closed.closed_reason};
 }
 export function advanceObligationsStatements(db:D1Database,opportunityId:string,stageId:string,actor:string,at:string){return [
  db.prepare("UPDATE follow_up_obligations SET closed_at=?,closed_reason='Advancement goal reached: '||goal_stage_name,closed_by=? WHERE opportunity_id=? AND goal_stage_id=? AND closed_at IS NULL AND paused=0").bind(at,actor,opportunityId,stageId),

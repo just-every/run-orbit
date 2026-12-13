@@ -1,3 +1,5 @@
+import {OutreachService} from '../../src/core/features/outreach/service';
+import {createId} from '../../src/core/shared/ids';
 import assert from 'node:assert/strict';
 import type {CaptureFixture} from './capture-fixture';
 import {isolatedDatabase} from './isolated-database';
@@ -17,10 +19,42 @@ export async function proveLocalSalesArchive(source:CaptureFixture,optOut:OptOut
    writes:(await db.prepare('SELECT * FROM workflow_record_writes ORDER BY id').all<Record<string,unknown>>()).results
   });
   const workflowBefore=await workflows(source.db);
+  const callbackId=createId(),at=new Date().toISOString();
+  await source.db.batch([
+   source.db.prepare(`INSERT INTO handoff_tasks(id,opportunity_id,title,description,assignee_id,status,actor_id,revision,created_at,updated_at)
+    VALUES(?,?,'Requested callback','Prepared private material',?,'open',?,'open-callback',?,?)`)
+    .bind(callbackId,source.opportunity,source.operator,source.operator,at,at),
+   source.db.prepare(`INSERT INTO prospect_reserved_acts(handoff_id,contact_id,source_revision,installation_id,owner_id,
+    assignee_id,channel,destination,body,limitation,revision,authority_revision,expires_at)
+    VALUES(?,?,'source','original',?,?,'phone','+12025550131','Synthetic opener','Owner must answer','open-callback','authority',?)`)
+    .bind(callbackId,source.ana,source.operator,source.operator,new Date(Date.now()+86_400_000).toISOString()),
+  ]);
   await localArchiveRoundTrip(source.db,target.db);
+  const callback=(db:D1Database)=>db.prepare(`SELECT h.status,a.body FROM handoff_tasks h JOIN prospect_reserved_acts a
+   ON a.handoff_id=h.id WHERE h.id=?`).bind(callbackId).first();
+  assert.deepEqual(await callback(target.db),{status:'cancelled',body:'Synthetic opener'});
+  assert.deepEqual(await callback(source.db),{status:'open',body:'Synthetic opener'});
   await proveOptOutArchive(source.db,target.db,optOut,setTime,'one-click');
   const after=await messages(target.db);assert.equal(after.length,before.length);
-  for(const row of before){const restored=after.find(candidate=>candidate.id===row.id);assert.ok(restored);if(row.state==='scheduled'){assert.equal(restored.state,'cancelled');assert.ok(String(restored.failure).includes('review'));assert.deepEqual(restored,{...row,state:'cancelled',failure:restored.failure});}else assert.deepEqual(restored,row);}
+  for(const row of before){
+   const restored=after.find(candidate=>candidate.id===row.id);assert.ok(restored);
+   if(row.state==='scheduled'){
+    assert.equal(restored.state,'cancelled');assert.ok(String(restored.failure).includes('review'));
+    assert.deepEqual(restored,{...row,state:'cancelled',failure:restored.failure});
+   }else if(['queued','reconciling','delivery-unknown'].includes(String(row.state))){
+    assert.equal(restored.state,row.state==='queued'?'delivery-unknown':row.state);
+     if(row.state==='queued')assert.match(String(restored.failure),/reconcile/);
+    assert.deepEqual(restored,{...row,state:restored.state,mailbox_submission_claimed:restored.mailbox_submission_claimed,failure:restored.failure});
+   }else assert.deepEqual(restored,row);
+  }
+  let attempts=0;
+  const sender=new OutreachService(target.db,{
+   provider:'sendgrid',async send(){attempts++;throw new Error('Restored work must stay inactive');},
+   async lookup(){attempts++;return null;},
+  });
+  await sender.reconcile(new Date(Date.now()+86_400_000));
+  assert.equal(attempts,0);
+  assert.deepEqual(await messages(target.db),after,'An interrupted archived submission remains historical');
   assert.deepEqual(await messages(source.db),before,'export leaves the source installation approval unchanged');
   const workflowAfter=await workflows(target.db);
   assert.equal(workflowAfter.versions.length,workflowBefore.versions.length);

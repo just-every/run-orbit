@@ -1,0 +1,84 @@
+import {z} from 'zod';
+import {defineTool, type ResourceDefinition} from '../../../base/modules/agent-door/index.ts';
+import type {PlatformBindings} from '../../platform/assets';
+import {ProspectEvidence, prospectEvidenceScopes} from '../prospecting/evidence';
+import {evidenceRecordId, prospectDimensions, selectionInput, shortlistInput, withdrawalInput} from '../prospecting/evidence/model';
+import {objectSchema, outputSchema, standard} from './records';
+
+const target = (args: Record<string, unknown>) => ({kind: 'company', id: String(args.companyId)});
+const companyResource = (id: unknown) => `orbit://prospects/${id}`;
+const input = (schema: z.ZodType) => ({...z.toJSONSchema(schema, {io: 'input'}), type: 'object' as const});
+
+// The transport admits only declared top-level properties. The native claim
+// parser applies the exact dimension and source-specific variant.
+const claimSchema = objectSchema({
+  companyId: z.toJSONSchema(evidenceRecordId),
+  expectedRevision: {type: 'integer', minimum: 1},
+  dimension: {type: 'string', enum: [...prospectDimensions]},
+  value: {type: 'string'},
+  source: {type: 'object'},
+  expiresAt: {type: 'string', format: 'date-time'},
+  note: {type: 'string'},
+}, ['companyId','expectedRevision','dimension','value','source','expiresAt']);
+
+export function prospectEvidenceTools(bindings: PlatformBindings) {
+  return [
+    defineTool({
+      name: 'orbit.prospects.list', title: 'Read the prospect shortlist',
+      description: 'List selected native companies, their CRM owners and their current selected people and opportunities.',
+      scope: prospectEvidenceScopes.read, readOnly: true, classes: ['standard'], untrusted: true,
+      clauses: ['PROSPECT-001'], inputSchema: input(shortlistInput), outputSchema,
+      classify: standard,
+      run: async (args, ctx) => ({result: await (await ProspectEvidence.forAgent(bindings, ctx)).list(args)}),
+    }),
+    defineTool({
+      name: 'orbit.prospects.select', title: 'Save a prospect selection',
+      description: 'Save an owned native company with its exact selected contact and opportunity when known.',
+      scope: prospectEvidenceScopes.write, readOnly: false, classes: ['standard'],
+      clauses: ['PROSPECT-001'], inputSchema: input(selectionInput), outputSchema, target,
+      classify: standard,
+      summary: args => ({target: {id:target(args).id}, items: [
+        `Contact ${args.contactId ?? 'awaiting identification'}`,
+        `Opportunity ${args.opportunityId ?? 'awaiting selection'}`,
+      ]}),
+      run: async (args, ctx) => {
+        const result = await (await ProspectEvidence.forAgent(bindings, ctx)).saveSelection(args);
+        return {result, resources: [{uri: companyResource(result.companyId), name: 'Prospect evidence'}]};
+      },
+    }),
+    defineTool({
+      name: 'orbit.prospects.record_claim', title: 'Record dated prospect evidence',
+      description: 'Record one dated claim with its native signal or external citation. A claim supplies research evidence only.',
+      scope: prospectEvidenceScopes.write, readOnly: false, classes: ['standard'], untrusted: true,
+      clauses: ['PROSPECT-002'], inputSchema: claimSchema, outputSchema, target,
+      classify: standard,
+      summary: args => ({target: {id:target(args).id}, items: [String(args.dimension), String(args.value), String(args.expiresAt)]}),
+      run: async (args, ctx) => ({result: await (await ProspectEvidence.forAgent(bindings, ctx)).recordClaim(args)}),
+    }),
+    defineTool({
+      name: 'orbit.prospects.withdraw_claim', title: 'Withdraw an outdated prospect claim',
+      description: 'Mark the exact claim withdrawn while retaining its history.',
+      scope: prospectEvidenceScopes.write, readOnly: false, classes: ['standard'],
+      clauses: ['PROSPECT-002'], inputSchema: input(withdrawalInput), outputSchema, target,
+      classify: standard,
+      summary: args => ({target: {id:target(args).id}, items: [`Withdraw claim ${args.claimId}`]}),
+      run: async (args, ctx) => ({result: await (await ProspectEvidence.forAgent(bindings, ctx)).withdrawClaim(args)}),
+    }),
+  ];
+}
+
+export function prospectEvidenceResource(bindings: PlatformBindings): ResourceDefinition {
+  return {
+    uriTemplate: 'orbit://prospects/{companyId}', name: 'Prospect evidence',
+    scope: prospectEvidenceScopes.read, classes: ['standard'], classify: standard,
+    async read(uri, ctx) {
+      const id = evidenceRecordId.safeParse(uri.replace(/^orbit:\/\/prospects\//, ''));
+      if (!id.success) return null;
+      try {
+        return {json: await (await ProspectEvidence.forAgent(bindings, ctx)).readCandidate({companyId: id.data}), untrusted: true};
+      } catch {
+        return null;
+      }
+    },
+  };
+}

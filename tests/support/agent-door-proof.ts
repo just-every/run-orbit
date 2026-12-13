@@ -1,3 +1,6 @@
+import {createDependencies} from './dependencies';
+
+import {prospectFirstContactProof, prospectFixtureSender} from './prospect-first-contact-proof';
 import {agentFollowUpProof} from './agent-follow-up-proof';
 import {embeddedRiskAgentProof} from './embedded-risk-agent-proof';
 import type {DraftParityProofContext} from './agent-door-draft-parity-proof';
@@ -99,7 +102,7 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     assert.equal((await operatorFromRequest(new Request(origin+'/agents',{headers:{Cookie:reviewerCookie}}),bindings))?.operatorId,teammate.id);
 
 
-    const door=orbitAgentDoor(bindings);
+    let door=orbitAgentDoor(bindings);
     const metadata=await door.handle(new Request(origin+'/.well-known/oauth-protected-resource/mcp'));
     assert.equal((await metadata!.json() as {resource:string}).resource,origin+'/mcp');
     const prePolicyBearer=await sign('at+jwt',{iss:issuer,aud:origin+'/mcp',sub:'business-owner',email:owner.email,act:{sub:'seller-assistant',name:'Ari'},client_id:'door-test',business:'door-company',scope:'events:read',consent:'consent-test',jti:crypto.randomUUID(),iat:now,exp:now+300});
@@ -310,6 +313,25 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     assert.equal(afterMove.movementHistory[0].currentStageName,stages[1]!.name);
     assert.deepEqual(afterMove.movementHistory,(await new RecordsRepository(fixture.db).detail('opportunity',moveFixture.id)).movementHistory);
     assert.equal((await recordData(['title'])).movementHistory,undefined);
+    // Exercise the actual sending window and signed policy on synthetic business time.
+    const daytime = new Date();
+    daytime.setUTCHours(16,0,0,0);
+    if (daytime.getTime() <= Date.now()) daytime.setUTCDate(daytime.getUTCDate() + 1);
+    while (daytime.getUTCDay() === 0 || daytime.getUTCDay() === 6) daytime.setUTCDate(daytime.getUTCDate() + 1);
+    const originalDoor = door;
+    context.mock.timers.enable({apis:['Date'],now:daytime});
+    try {
+      const prospectBindings = {...bindings,...prospectFixtureSender};
+      door = orbitAgentDoor(prospectBindings);
+      const prospectSession = await createDependencies(fixture.db).auth.createSession(owner.operatorId);
+      await prospectFirstContactProof(context,{
+        bindings:prospectBindings,door,cookie:'__Host-orbit_session='+prospectSession.token,reviewerCookie,
+        ownerId:owner.operatorId,adopt,businessCall,
+      });
+    } finally {
+      door = originalDoor;
+      context.mock.timers.reset();
+    }
     await settingsRepository.remove(teammate.id,owner.operatorId,undefined,owner.sessionId);
     assert.equal((await businessCall('orbit.records.read',{kind:'company',id:companyId},{sub:'business-jamie',email:mappedTeammate!.email,act:{sub:'jamie-assistant',name:'Jules'}})).status,401,'native teammate removal overrides a still-applied Business mapping');
     await agentCapacityProof(context,bindings,{privateKey:keys.privateKey,kid:'test',issuer,installationId:installation},sign);

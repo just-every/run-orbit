@@ -1,4 +1,5 @@
 import { suppressionStatements } from '../records/suppression';
+import {stopExactContactFollowUps} from './contact-follow-up-stop';
 
 export const optOutPath='/unsubscribe/';
 export function optOutOrigin(value?:string){
@@ -30,13 +31,12 @@ export async function findCapability(db:D1Database,token:string,origin:string){
 export async function unsubscribe(db:D1Database,token:string,origin:string){
  const capability=await findCapability(db,token,origin);if(!capability)return false;
  const at=new Date().toISOString(),contact=capability.contact_id;
- const condition='EXISTS(SELECT 1 FROM outbound_opt_out_capabilities WHERE token=? AND origin=? AND contact_id=?)';
- const fence=db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'opt_out_capability',NULL WHERE NOT ${condition}`).bind(token,origin,contact);
+ const condition='EXISTS(SELECT 1 FROM outbound_opt_out_capabilities p JOIN contacts c ON c.id=p.contact_id WHERE p.token=? AND p.origin=? AND p.contact_id=? AND c.email IS ?)';
+ const fence=db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'opt_out_capability',NULL WHERE NOT ${condition}`).bind(token,origin,contact,capability.email);
  try{await db.batch([fence,
   ...await suppressionStatements(db,[capability.email]),
+  ...stopExactContactFollowUps(db,contact,at,'Recipient opted out'),
   db.prepare("UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id=? AND contactability<>'do_not_contact'").bind(at,contact),
-  db.prepare("UPDATE drafts SET is_stale=1,stale_reason='Recipient opted out',updated_at=? WHERE recipient_contact_id=? AND is_stale=0 AND NOT EXISTS(SELECT 1 FROM outbound_messages m WHERE m.draft_id=drafts.id AND m.revision=drafts.revision AND m.state IN('accepted','delivered','bounced','delivery-unknown','reconciling'))").bind(at,contact),
-  db.prepare("UPDATE outbound_messages SET state='cancelled',failure='Recipient opted out',updated_at=? WHERE contact_id=? AND state IN('scheduled','draft','queued')").bind(at,contact),
   db.prepare("INSERT OR IGNORE INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT 'opt-out:'||message_id,NULL,'contact.opted_out','contact',contact_id,'{}',? FROM outbound_opt_out_capabilities WHERE token=? AND origin=?").bind(at,token,origin),
   db.prepare("INSERT OR IGNORE INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json) SELECT 'opt-out:'||message_id,'contact.opted_out',?,?,'feature',NULL,'outreach','{}' FROM outbound_opt_out_capabilities WHERE token=? AND origin=?").bind(at,at,token,origin),
   db.prepare("INSERT OR IGNORE INTO timeline_entry_records(timeline_entry_id,record_type,record_id) SELECT 'opt-out:'||message_id,'contact',contact_id FROM outbound_opt_out_capabilities WHERE token=? AND origin=?").bind(token,origin)

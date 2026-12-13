@@ -1,3 +1,4 @@
+import {archiveSubmissionClaim} from './submission';
 import type {ArchiveTable} from '../records/archive-schema';
 import type {FoldArchiveTable} from '../records/archive-fold-catalog';
 
@@ -22,11 +23,20 @@ export function preRecordMailCatalog(catalog:ArchiveTable[]):ArchiveTable[]{
   };
  });
 }
+export function restoreMailDispatchStatements(db:D1Database, table:'outbound_messages'|'record_mail_outbound_messages',at:string) {
+ return [
+  db.prepare(`UPDATE ${table} SET state='cancelled',failure='Archive restored; review and approve again before sending',updated_at=?
+   WHERE state='scheduled' OR (state='draft' AND ?='record_mail_outbound_messages')`).bind(at,table),
+  db.prepare(`UPDATE ${table} SET state=CASE WHEN state='queued' THEN 'delivery-unknown' ELSE state END,
+   mailbox_submission_claimed=?,failure=COALESCE(failure,'Archive restored; reconcile the interrupted submission before sending again'),updated_at=?
+   WHERE state IN('queued','reconciling','delivery-unknown')`).bind(archiveSubmissionClaim,at),
+ ];
+}
 /** Run under the existing archive-import guard before releasing restored state. */
 export function restoreRecordMailStatements(db:D1Database,at:string){
  return [
   db.prepare("UPDATE record_mail_obligations SET owner_id=operator_id,owner_recorded_at=opened_at WHERE owner_recorded_at IS NULL"),
-  db.prepare("UPDATE record_mail_outbound_messages SET state='cancelled',failure='Archive restored; review and approve again before sending',updated_at=? WHERE state IN('draft','scheduled','queued')").bind(at),
+  ...restoreMailDispatchStatements(db,'record_mail_outbound_messages',at),
   db.prepare("UPDATE record_mail_drafts SET is_stale=1,stale_reason='Archive restored; review before sending',updated_at=?").bind(at)
  ];
 }

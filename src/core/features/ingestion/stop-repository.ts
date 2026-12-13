@@ -1,7 +1,8 @@
 import { contactEmailKey } from '../records/identity';
 import { privacyMatcher, suppressionContextFence, suppressionProof } from '../records/suppression';
 import { eventSchema, IngestionError, type SignalEvent } from './contracts';
-import { doNotContactReason, staleDraftReason } from '../outreach/stop-reason';
+import {doNotContactReason} from '../outreach/stop-reason';
+import {stopContactFollowUps} from '../outreach/contact-follow-up-stop';
 
 export function stopsMailbox(event:SignalEvent){
   return event.type==='email.unsubscribed'||(event.type==='email.bounced'&&event.permanentBounce===true);
@@ -44,8 +45,7 @@ export async function mailboxStopStatements(db:D1Database,event:SignalEvent,at:s
   // A merge introducing an unhashed identity fails atomically and is retryable;
   // deletion/recreation at the same mailbox resolves the replacement at commit.
   statements.push(...tokens.map(token=>suppressionProof(db,token)),
-    db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id IN(${recipients})`).bind(at,...bindings),
-    db.prepare(`UPDATE drafts SET is_stale=1,stale_reason=?,updated_at=? WHERE recipient_contact_id IN(${recipients})`).bind(staleDraftReason(doNotContactReason),at,...bindings),
-    db.prepare(`UPDATE outbound_messages SET state='cancelled',failure=?,updated_at=? WHERE state='scheduled' AND contact_id IN(${recipients})`).bind(doNotContactReason,at,...bindings));
+    ...stopContactFollowUps(db,recipients,bindings,at,doNotContactReason),
+    db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id IN(${recipients})`).bind(at,...bindings));
   return statements;
 }

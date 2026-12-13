@@ -1,3 +1,4 @@
+import {OutreachService} from '../../src/core/features/outreach/service';
 import assert from 'node:assert/strict';
 import {fixtureMailbox,type CaptureFixture} from './capture-fixture';
 import type {launchFixture} from './launch-fixture';
@@ -32,7 +33,20 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
   if(table==='audit_entries'){for(const row of original)assert.ok(restored.some(candidate=>JSON.stringify(candidate)===JSON.stringify(row)),'every original audit row remains');continue;}
   if(table==='signal_sources'){for(const row of original){const actual=restored.find(candidate=>candidate.id===row.id);assert.deepEqual(actual,{...row,enabled:row.type==='fixed_form'?0:row.enabled});}continue;}
   if(table==='publication_operations'){assert.ok(restored.every(row=>row.state!=='published'));for(const row of original){const actual=restored.find(candidate=>candidate.id===row.id);assert.deepEqual(actual,{...row,state:row.state==='published'?'withdrawn':row.state});}continue;}
-  if(table==='outbound_messages'){for(const row of original){const actual=restored.find(candidate=>candidate.id===row.id);assert.ok(actual);if(row.state==='scheduled'){assert.equal(actual.state,'cancelled');assert.ok(String(actual.failure).includes('restore'));assert.deepEqual(actual,{...row,state:'cancelled',failure:actual.failure,updated_at:actual.updated_at});}else assert.deepEqual(actual,row);}continue;}
+  if(table==='outbound_messages'){
+   for(const row of original){
+    const actual=restored.find(candidate=>candidate.id===row.id);assert.ok(actual);
+    if(row.state==='scheduled'){
+     assert.equal(actual.state,'cancelled');assert.ok(String(actual.failure).includes('restore'));
+     assert.deepEqual(actual,{...row,state:'cancelled',failure:actual.failure,updated_at:actual.updated_at});
+    }else if(['queued','reconciling','delivery-unknown'].includes(String(row.state))){
+     assert.equal(actual.state,row.state==='queued'?'delivery-unknown':row.state);
+     if(row.state==='queued')assert.match(String(actual.failure),/reconcile/);
+     assert.deepEqual(actual,{...row,state:actual.state,mailbox_submission_claimed:actual.mailbox_submission_claimed,failure:actual.failure,updated_at:actual.updated_at});
+    }else assert.deepEqual(actual,row);
+   }
+   continue;
+  }
   if(table==='timeline_entries'){
    for(const row of original)assert.ok(restored.some(candidate=>candidate.id===row.id&&JSON.stringify(candidate)===JSON.stringify(row)),'immutable agent, task and customer history survives');continue;
   }
@@ -59,7 +73,16 @@ export async function proveCurrentArchive(source:CaptureFixture,target:Awaited<R
  assert.equal((await request('/api/v1/records',undefined,'GET',data.reader.cookie)).status,401,'source collaborator session never travels');
  assert.equal(await target.db.prepare("SELECT status FROM access_memberships WHERE operator_id=?").bind(data.reader.operator.operatorId).first('status'),'removed','restored collaborator requires renewed authority');
  assert.ok((await request('/api/public/forms/portability-enquiry',{},'POST')).status>=400,'publication is withdrawn until fresh review');
- assert.equal(Number(await target.db.prepare("SELECT count(*) n FROM outbound_messages WHERE state='scheduled'").first('n')),0,'restore never transfers approved scheduled dispatch authority');
+ assert.equal(Number(await target.db.prepare("SELECT count(*) n FROM outbound_messages WHERE state IN('scheduled','queued')").first('n')),0,'restore never transfers scheduled or claimed dispatch authority');
+ let attempts=0;
+ const beforeReconcile=await target.db.prepare('SELECT * FROM outbound_messages ORDER BY id').all();
+ const restoredSender=new OutreachService(target.db,{
+  provider:'sendgrid',async send(){attempts++;throw new Error('Restored work must stay inactive');},
+  async lookup(){attempts++;return null;},
+ });
+ await restoredSender.reconcile(new Date(Date.now()+86_400_000));
+ assert.equal(attempts,0);
+ assert.deepEqual((await target.db.prepare('SELECT * FROM outbound_messages ORDER BY id').all()).results,beforeReconcile.results);
  await proveOptOutArchive(source.db,target.db,data.optOut,setTime,'plain');
  const before=performance.now();await call(`/api/v1/records/contact/${source.ana}`,{confirmed:true},'DELETE');assert.ok(performance.now()-before<300000);
  const absent=(value:unknown)=>{const serialized=JSON.stringify(value);for(const privateValue of data.privateValues)assert.ok(!serialized.includes(privateValue),`erased ${privateValue} absent`);};

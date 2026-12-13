@@ -7,6 +7,7 @@ import {leaseSource,providerSession,type ProviderSource} from '../../capture/pro
 import {messageMailDatabase} from '../record-mail-storage';
 import {MailboxSendError,retryAfter} from './errors';
 import {gmailLookup,gmailSend} from './gmail';
+import {claimProviderSubmission} from '../submission';
 export interface MailboxConfig{security?:SourceSecurity;origin?:string;fetcher?:ProviderFetch}
 /** Every send resolves its immutable approval binding, including after a restart. */
 export function mailboxTransportResolver(db:D1Database,installation:OutboundMail|undefined,config:MailboxConfig):OutboundMail|undefined{
@@ -18,13 +19,10 @@ export function mailboxTransportResolver(db:D1Database,installation:OutboundMail
  }};
  function bound(message:OutboundMailBinding):OutboundMail{
   return {provider:'gmail',optOutOrigin:optOutOrigin(config.origin),messageIdDomain:message.mailbox_address?.split('@')[1],async send(input){return operate(message,async(request,scoped)=>{
-   const claim=await scoped.prepare("UPDATE outbound_messages SET mailbox_submission_claimed=1 WHERE id=? AND state='queued' AND mailbox_submission_claimed=-1").bind(message.id).run();
-   if(claim.meta.changes!==1)throw new MailboxSendError('This approval already attempted submission. Reconcile its Sent copy before any new send.','delivery-unknown');
-   try{
-    const previous=input.reference_ids?await scoped.prepare("SELECT provider_thread_id FROM outbound_messages WHERE message_id=? AND mailbox_source_id=? AND mailbox_address=? AND state IN('accepted','delivered')").bind(input.reference_ids,message.mailbox_source_id,message.mailbox_address).first<string>('provider_thread_id'):null;
-    const result=await gmailSend(request,input,message.mailbox_address!,previous??undefined);
-    await scoped.prepare('UPDATE outbound_messages SET provider_thread_id=? WHERE id=?').bind(result.providerThreadId,message.id).run();return result;
-   }catch(error){if(error instanceof MailboxSendError&&error.outcome==='deferred')await scoped.prepare('UPDATE outbound_messages SET mailbox_submission_claimed=0 WHERE id=?').bind(message.id).run();throw error;}
+   const previous=input.reference_ids?await scoped.prepare("SELECT provider_thread_id FROM outbound_messages WHERE message_id=? AND mailbox_source_id=? AND mailbox_address=? AND state IN('accepted','delivered')").bind(input.reference_ids,message.mailbox_source_id,message.mailbox_address).first<string>('provider_thread_id'):null;
+   const result=await gmailSend(request,input,message.mailbox_address!,previous??undefined);
+   await scoped.prepare('UPDATE outbound_messages SET provider_thread_id=? WHERE id=?').bind(result.providerThreadId,message.id).run();
+   return result;
   });},async lookup(){return operate(message,async(request,scoped)=>{const result=await gmailLookup(request,message.message_id);if(result)await scoped.prepare('UPDATE outbound_messages SET provider_thread_id=? WHERE id=?').bind(result.providerThreadId,message.id).run();return result;},true);}};
  }
  async function operate<T>(message:OutboundMailBinding,run:(request:(url:string,init?:RequestInit)=>Promise<Response>,scoped:D1Database)=>Promise<T>,reconciling=false){
@@ -49,6 +47,7 @@ export function mailboxTransportResolver(db:D1Database,installation:OutboundMail
    const check=async()=>{await session.check();if(!await db.prepare("SELECT 1 FROM mailbox_send_authorizations WHERE source_id=? AND connection_id=? AND operator_id=? AND state='authorized'").bind(source.id,source.connection_id,message.operator_id).first())throw new MailboxSendError('Send authorization was revoked. No alternate transport was used.','failed');};
    const request=async(url:string,init:RequestInit={})=>{
     await check();const token=await session.credential();if(!token.sendConsent||!hasSendScope(source.adapter,token.scope))throw new MailboxSendError('The provider no longer grants send permission.','failed');await check();
+    if(init.method==='POST'&&!await claimProviderSubmission(scoped,message.id,lease))throw new MailboxSendError('Recipient permission changed before submission.','cancelled');
     let response:Response;try{response=await fetcher(url,{...init,method:init.method??'GET',redirect:'error',headers:{'content-type':'application/json',authorization:'Bearer '+token.accessToken},signal:AbortSignal.timeout(20000)});}catch{throw new MailboxSendError('Mailbox delivery is unresolved. Orbit will reconcile Sent without resending.','delivery-unknown');}
     if(response.status===429){const at=retryAfter(response);await response.body?.cancel();await db.prepare('UPDATE mailbox_send_authorizations SET retry_at=? WHERE provider=? AND mailbox_address=?').bind(at,source.adapter,message.mailbox_address).run();if(accepted)throw new MailboxSendError('Sent readback is deferred; delivery remains unresolved without resending.','delivery-unknown');throw new MailboxSendError('This mailbox is deferred until '+at+' by the provider.','deferred',at);}
     if(response.status===401||response.status===403){await response.body?.cancel();await db.prepare("UPDATE mailbox_send_authorizations SET state='paused' WHERE source_id=? AND connection_id=?").bind(source.id,source.connection_id).run();throw new MailboxSendError('The provider refused mailbox authority. Reauthorize in Settings.',accepted?'delivery-unknown':'failed');}

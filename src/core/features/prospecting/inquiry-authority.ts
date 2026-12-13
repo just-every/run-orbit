@@ -1,0 +1,23 @@
+import {inquiryDisclosure} from '../forms/contact-basis';
+
+/** Native inquiry evidence. The form artifact recorded a request for a reply,
+ * and the current Orbit submission still names the same recipient. */
+export const prospectInquirySql = `SELECT s.id, m.contact_id, m.values_json, s.payload_hash, a.expires_at,
+    json_extract(s.payload_json,'$.contactBasis.wording') AS wording, f.body_json AS reviewed_form
+  FROM marketing_form_submissions m
+  JOIN signals s ON s.id=m.signal_id AND s.source_event_id=m.id AND s.source_id='form:'||m.form_id
+  JOIN signal_sources source ON source.id=s.source_id AND source.type='fixed_form'
+  JOIN publication_operations p ON p.id=m.operation_id AND p.form_id=m.form_id
+  JOIN publication_targets published ON published.operation_id=p.id
+  JOIN content_entities current_form ON current_form.id=p.form_id AND current_form.revision=p.form_revision
+  JOIN access_form_authorities a ON a.id=p.authority_id
+  JOIN content_revisions f ON f.id=p.form_id AND f.revision=p.form_revision AND f.kind='form'
+  WHERE s.type='form.submitted' AND s.confidence='observed' AND s.payload_hash=m.payload_hash
+    AND source.enabled=1 AND source.removed_at IS NULL AND p.state='published' AND a.revoked_at IS NULL
+    AND a.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    AND json_extract(s.payload_json,'$.contactBasis.kind')='inquiry'
+    AND json_extract(s.payload_json,'$.contactBasis.accepted')=1
+    AND json_extract(s.payload_json,'$.contactBasis.artifactHash')=p.artifact_hash
+    AND json_extract(s.payload_json,'$.contactBasis.formRevision')=p.form_revision
+    AND EXISTS(SELECT 1 FROM signal_links l WHERE l.signal_id=s.id AND l.record_type='contact' AND l.record_id=m.contact_id)`;
+export {inquiryDisclosure};

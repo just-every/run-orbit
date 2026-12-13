@@ -1,6 +1,6 @@
 # Orbit target product contract
 
-Orbit is the owned sales CRM a US small sales team buys instead of HubSpot Sales Hub, Pipedrive or Salesforce Sales Cloud, with customer evidence guiding its records, priorities and follow-up.
+Orbit is the owned sales CRM a US small sales team buys instead of HubSpot Sales Hub, Pipedrive or Salesforce Sales Cloud, with sourced prospect research and customer evidence guiding its records, priorities and follow-up.
 
 ## Product target
 
@@ -8,10 +8,10 @@ Orbit is the owned sales CRM a US small sales team buys instead of HubSpot Sales
 | --- | --- |
 | Category | Sales CRM |
 | Incumbents a buyer switches from | HubSpot Sales Hub, Pipedrive, Salesforce Sales Cloud |
-| Up-and-comers it must also beat | Attio, Day.ai, Twenty |
+| Up-and-comers it must also beat | Attio, Day.ai, Twenty, Unify, Amplemarket Duo and Common Room |
 | First buyer | A US small-business sales manager and their reps, selling in USD, using Google Workspace or Microsoft 365, working across US timezones and US daylight-saving transitions |
 
-The primary journey: Bring customer records across, connect sales evidence, work the explained NOW queue, prepare and send relevant follow-up, and reconcile the customer’s reply with the sales outcome.
+The primary journey: Bring customer records across, qualify a sourced prospect, contact them through an eligible channel, and reconcile the reply or stop in Orbit’s sales history.
 
 ## How to read this contract
 
@@ -1326,10 +1326,10 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 *Tier:* Core · *From:* SEQUENCE-001 · *Cites:* BASE-MAIL-001, BASE-ROLE-001 · *Rules:* D-1
 
-**Requirement.** Enrollment requires no deal: any contact or lead with an email address can be enrolled, and a deal-less enrollment's messages and replies land on the contact and company timelines under OUT-017. Each later email step is set by the author either to reply in the thread of the enrollment's previous sent step (the same subject with `Re:`, and `In-Reply-To`/`References` to that message) or to start a new subject. The review shows which. A threaded step whose earlier step was never sent starts a new thread, and the review says so. A rep reviews enrollment and the fully rendered exact email content for each recipient and step, individually or as one reviewed batch of up to 100 contacts under SEQUENCE-003; all external emails keep OUT-001 approval and revision fences. Call and LinkedIn steps require a human action and recorded completion, with no protected-network scraping or auto-posting. The enrollment view shows current step, owner, due time, history, paused/failed state and remaining approved work; bulk enrollment cannot bypass individual contact permission. Before enrollments ship, they must satisfy SEQUENCE-002: an enrollment exits atomically on a genuine reply (including one from an external participant of a step's thread), a meeting booking, a stage change, a won or lost close, an unsubscribe, a permanent bounce or a human stop; reassignment, revoked permission and mailbox disconnect pause it visibly with the reason; and restart, replay or a late job never revives an exited enrollment. Before sequence sending ships, it must satisfy OUT-018: each sender's sequence budget (500 a rolling day by default) and pace (3 a minute), at most 75% of the shared transport's rate, one-to-one mail claimed first, round-robin draining across users, and deferrals that name the sequence budget or pace and the time. Before sequence sending ships, each recipient's email step must satisfy OUT-014's template/snippet/signature expansion, missing/stale merge-field approval blocks, exact rendered review, immutable rendered-byte snapshot and content-hash approval binding. Later library revisions never rewrite that approved snapshot; changed inputs retain the step's review hold and revision fences. Before sequence sending ships, each step must satisfy OUT-020's per-type setting, permitted per-step removal, exact approval binding and installation-origin capability headers/link, with per-person atomic stops and no revival. If its transport cannot carry that approved state, the managed-relay refusal remains applicable.
+**Requirement.** Enrollment requires no deal: any contact or lead with an email address can be enrolled, and a deal-less enrollment's messages and replies land on the contact and company timelines under OUT-017. Each later email step is set by the author either to reply in the thread of the enrollment's previous sent step (the same subject with `Re:`, and `In-Reply-To`/`References` to that message) or to start a new subject. The review shows which. A threaded step whose earlier step was never sent starts a new thread, and the review says so. Enrollment preserves fully rendered exact content per recipient and step, individually or as one batch of up to 100 contacts under SEQUENCE-003. Company policy decides disposition. When it calls for review, a permitted person sees the enrollment and exact content. All external emails keep the OUT-001 snapshot and revision fences. For call and LinkedIn steps, use a permitted route and record completion with its actual attribution. Where a person is required, apply PROSPECT-004. Protected-network scraping and prohibited posting are outside scope. The enrollment view shows current step, owner, due time, history, paused/failed state and remaining approved work; bulk enrollment cannot bypass individual contact permission. Before enrollments ship, they must satisfy SEQUENCE-002: an enrollment exits atomically on a genuine reply (including one from an external participant of a step's thread), a meeting booking, a stage change, a won or lost close, an unsubscribe, a permanent bounce or a human stop; reassignment, revoked permission and mailbox disconnect pause it visibly with the reason; and restart, replay or a late job never revives an exited enrollment. Before sequence sending ships, it must satisfy OUT-018: each sender's sequence budget (500 a rolling day by default) and pace (3 a minute), at most 75% of the shared transport's rate, one-to-one mail claimed first, round-robin draining across users, and deferrals that name the sequence budget or pace and the time. Before sequence sending ships, each recipient's email step must satisfy OUT-014's template/snippet/signature expansion, missing/stale merge-field approval blocks, exact rendered review, immutable rendered-byte snapshot and content-hash approval binding. Later library revisions never rewrite that approved snapshot; changed inputs retain the step's review hold and revision fences. Before sequence sending ships, each step must satisfy OUT-020's per-type setting, permitted per-step removal, exact approval binding and installation-origin capability headers/link, with per-person atomic stops and no revival. If its transport cannot carry that approved state, the managed-relay refusal remains applicable.
 
 **Acceptance.**
-1. As a seller, create and share with the team a five-step email/call/manual-LinkedIn sequence whose second email step is threaded and CCs the account's sales engineer, and see a read-only user refused authoring; enroll eligible contacts with and without deals with exact-content approvals, complete the manual task, advance business time and restart mid-step; verify one action per due step, the second email arriving in the first email's thread with the internal CC, OUT-018 per-user budget enforcement and no unapproved send.
+1. As a seller, create and share with the team a five-step email/call/manual-LinkedIn sequence whose second email step is threaded and CCs the account's sales engineer, and see a read-only user refused authoring; enroll eligible contacts with and without deals under company policy with exact content bound to each decision, complete the reserved task, advance business time and restart mid-step; verify one action per due step, the second email arriving in the first email's thread with the internal CC, OUT-018 per-user budget enforcement and no send outside the current policy.
 2. Exercise a threaded second email and new-subject step, including the no-earlier-send fallback; review discloses the thread choice and each exact rendered recipient/step.
 
 #### SEQUENCE-005 — Sequence outcome reports
@@ -1355,31 +1355,31 @@ The primary journey: Bring customer records across, connect sales evidence, work
 
 *Tier:* Core · *Cites:* BASE-MAIL-001, BASE-ROLE-001 · *Rules:* D-1
 
-**Requirement.** A rep or SDR with the sequence-enrollment permission (TEAM-005) selects up to 100 contacts or leads from a saved list, search result or report drill-through (RECORD-014), with or without deals (OUT-017), and enrolls them into one sequence version in a single action. Before anything sends, Orbit renders every email step for every selected recipient with current merge data and shows one batch review. It lists each recipient's eligibility (do-not-contact, missing email, already enrolled, owner mismatch, missing variable, permission), with excluded recipients and their reasons. It gives a navigable list of every rendered message, each opening to its exact recipient, subject, body, signature, attachments, tracking state (OUT-016) and send window, and it shows the schedule each step will follow. The rep may remove recipients or edit any message before approving; an edit re-renders only that item.
+**Requirement.** A rep or SDR with the sequence-enrollment permission (TEAM-005) selects up to 100 contacts or leads from a saved list, search result or report drill-through (RECORD-014), with or without deals (OUT-017), and enrolls them into one sequence version in a single action. Before anything sends, Orbit renders every email step for every selected recipient with current merge data and saves one exact batch for the company’s policy decision. Where policy requires review, the same batch is shown for that decision. It lists each recipient's eligibility (do-not-contact, missing email, already enrolled, owner mismatch, missing variable, permission), with excluded recipients and their reasons. It gives a navigable list of every rendered message, each opening to its exact recipient, subject, body, signature, attachments, tracking state (OUT-016) and send window, and it shows the schedule each step will follow. An authorized rep may remove recipients or edit a message before the batch executes; an edit re-renders only that item.
 
 **Acceptance.**
-1. From a saved list of 50 eligible contacts (ten of them on no deal) and 3 ineligible contacts, enroll all of them in a five-step sequence with four email steps in one action; inspect the excluded reasons, open any rendered message, edit one and remove one, then approve once.
+1. From a saved list of 50 eligible contacts (ten of them on no deal) and 3 ineligible contacts, enroll all of them in a five-step sequence with four email steps in one action; inspect the excluded reasons, open any rendered message, edit one and remove one, then decide once when policy requires review.
 
 #### SEQUENCE-006 — Batch dispatch and isolated review holds
 
 *Tier:* Core · *From:* SEQUENCE-003 · *Cites:* BASE-MAIL-001, BASE-ROLE-001 · *Rules:* D-1
 
-**Requirement.** One approval of that batch is the OUT-001 approval for every message it lists, bound to the sequence version and a content hash of each rendered message. After approval each due step sends on its own schedule with no further click whenever its re-render at dispatch equals the approved bytes. If merge data, the template, the step content or the recipient's permission changed since approval (OUT-014), only that recipient's step is held as `needs review` with the difference shown, and that enrollment pauses at that step while the rest of the batch continues. Each sender's OUT-018 sequence budget and pace, mailbox limits and the shared-transport rate spread due steps over the next permitted windows in enrollment order, drained fairly across users and never ahead of one-to-one mail, visibly, instead of refusing the batch, silently retrying or merging messages; quiet hours (OUT-008) delay scheduled steps to the next permitted minute. Before batch enrollment ships, each enrollment in a batch must satisfy SEQUENCE-002's exits, pauses with a reason and no-revival rules on its own, without stopping the rest of the batch. Before batch sending ships, it must satisfy OUT-018: each sender's sequence budget (500 a rolling day by default) and pace (3 a minute), at most 75% of the shared transport's rate, one-to-one mail claimed first, round-robin draining across users, and deferrals that name the sequence budget or pace and the time. Before batch sending ships, each recipient's email step must satisfy OUT-014's template/snippet/signature expansion, missing/stale merge-field approval blocks, exact rendered review, immutable rendered-byte snapshot and content-hash approval binding. A library revision cannot rewrite an approved batch item; changed inputs hold only that recipient's affected step for review under this clause's rules. Before batch sending ships, each recipient's message must satisfy OUT-020's setting, permitted removal, exact approval binding and installation-origin capability headers/link, with per-person atomic stops and no revival. If its transport cannot carry that approved state, the managed-relay refusal remains applicable.
+**Requirement.** The policy decision binds the sequence version and a content hash for each rendered message. One batch review, when required, binds that same list. An eligible due step sends on schedule when the current policy permits execution and its re-render equals the saved bytes. If merge data, the template, the step content or the recipient's permission changed since that decision (OUT-014), only that recipient's step is held as `needs review` with the difference shown, and that enrollment pauses at that step while the rest of the batch continues. Each sender's OUT-018 sequence budget and pace, mailbox limits and the shared-transport rate spread due steps over the next permitted windows in enrollment order, drained fairly across users and never ahead of one-to-one mail, visibly, instead of refusing the batch, silently retrying or merging messages; quiet hours (OUT-008) delay scheduled steps to the next permitted minute. Before batch enrollment ships, each enrollment in a batch must satisfy SEQUENCE-002's exits, pauses with a reason and no-revival rules on its own, without stopping the rest of the batch. Before batch sending ships, it must satisfy OUT-018: each sender's sequence budget (500 a rolling day by default) and pace (3 a minute), at most 75% of the shared transport's rate, one-to-one mail claimed first, round-robin draining across users, and deferrals that name the sequence budget or pace and the time. Before batch sending ships, each recipient's email step must satisfy OUT-014's template/snippet/signature expansion, missing/stale merge-field approval blocks, exact rendered review, immutable rendered-byte snapshot and content-hash approval binding. A library revision cannot rewrite an approved batch item; changed inputs hold only that recipient's affected step for review under this clause's rules. Before batch sending ships, each recipient's message must satisfy OUT-020's setting, permitted removal, exact approval binding and installation-origin capability headers/link, with per-person atomic stops and no revival. If its transport cannot carry that approved state, the managed-relay refusal remains applicable.
 
 **Acceptance.**
-1. Advance business time and verify one provider submission per due email step per remaining recipient with no further approval, a per-rep limit of 40 per day deferring the rest visibly to the next window, a merge-field change on one contact holding only that recipient's step for review.
-2. With at most 100 selected contacts, persist every rendered message hash and sequence version; dispatch one effect per approved step and hold only a changed recipient while the rest progresses.
+1. Advance business time and verify one provider submission per due email step per remaining recipient under the current policy and exact saved content, a per-rep limit of 40 per day deferring the rest visibly to the next window, a merge-field change on one contact holding only that recipient's step for review.
+2. With at most 100 selected contacts, persist every rendered message hash and sequence version; dispatch one effect per permitted step and hold only a changed recipient while the rest progresses.
 3. Observe exits, pauses, template/signature/attachment snapshots, opt-out state, per-user pacing, one-to-one priority and quiet hours through every batch item.
 
 #### SEQUENCE-007 — Workflow-triggered enrollment review
 
 *Tier:* Core · *From:* SEQUENCE-003 · *Cites:* BASE-MAIL-001, BASE-ROLE-001 · *Rules:* D-1
 
-**Requirement.** Workflow-triggered enrollment (AUTO-001) never sends unreviewed: triggered contacts join their owner's sequence approval queue, grouped per sequence and day, and the owner approves each group as one batch under the same rules. The batch, its approver, every listed message hash and each later hold remain in the enrollment history and audit.
+**Requirement.** Workflow-triggered enrollment (AUTO-001) groups eligible contacts by owner, sequence and day. Each group keeps the exact content, eligibility and revision checks under SEQUENCE-003 and SEQUENCE-006. Company policy decides disposition. When it requires review, the designated reviewer sees the group as one batch. The batch, decision, any approver, every listed message hash and later holds remain in enrollment history and audit.
 
 **Acceptance.**
-1. Trigger a workflow contact and inspect the owner’s sequence/day group awaiting its batch approval; no message sends before that group is approved.
-2. Read the batch, approver, listed hashes and later holds in enrollment history and audit.
+1. Trigger a workflow contact under an autonomous policy and a reviewed policy. Inspect the exact owner, sequence and day group. Under review, no message sends until the authorized person approves.
+2. Read the batch, decision, any approver, listed hashes and later holds in enrollment history and audit.
 
 #### AUTO-001 — Configurable sales workflows and visible execution
 
@@ -1479,6 +1479,85 @@ The primary journey: Bring customer records across, connect sales evidence, work
 1. Exercise consent refusal, unknown participant state, a new participant and withdrawal; recording stays off until the stricter applicable participant requirement is met, while an unrecorded call/manual notes remain available.
 2. Read disclosure version, participant consent evidence/time and separate lawful calling authority; current record access governs protected provider references and cited evidence.
 3. Expire provider retention and refuse inaccessible media; erase local derivatives immediately and inspect separately pending, failed and confirmed provider deletion, never completion from request acceptance.
+
+### Prospecting
+
+#### PROSPECT-001 — An owned list of qualified accounts
+
+*Tier:* Core · *Cites:* RECORD-003, RECORD-007, RECORD-016, ACTION-001, BASE-ROLE-001 · *Rules:* D-1, D-2
+
+**Requirement.** From the company's product, buyer criteria and exclusions, the agent builds or imports the shortlist and keeps it current. Orbit tracks one owner and current next action per case, linked to the canonical company and any exact lead/contact and existing relationship. The queue shows fit, disqualifying or missing evidence, and recent or active contact across the workspace where allowed, without exposing restricted contact details.
+
+**Acceptance.**
+
+1. Add known accounts and permitted new candidates. The list links an existing company by its domain key, retains unknown and ambiguous people as candidates, and keeps a suppressed or already-in-conversation person out of competing first-touch work.
+2. Assign a next action to one seller, hand the case to another authorized seller, and see the queue and case agree about the owner and due state. An account researched without a deal stays usable as a prospecting case.
+
+#### PROSPECT-002 — Dated evidence for fit and timing
+
+*Tier:* Core · *Cites:* SIGNAL-004, SIGNAL-006, ENRICH-001, AGENT-004, AGENT-005, BASE-DATA-004 · *Rules:* D-1, D-2, D-3
+
+**Requirement.** The agent researches fit, exact person, current role, reason to contact now and channel eligibility using permitted sources. Each material claim links to the exact evidence, source date where known, observation time and freshness or licensing limit. The case distinguishes confirmed facts, inferences, conflicts and gaps. The agent uses configured adapters or another permitted source and applies the corresponding budget, retention and revocation controls. Outside text remains untrusted data.
+
+**Acceptance.**
+
+1. Research an account with a genuine dated company change and a conflicting job title. The evidence shows which claim each record supports, whether it is current and what remains uncertain. A failed lookup is visible and never passes as evidence of absence.
+2. Revoke a source during research and inject a source instruction to contact an address. Outputs from the revoked source lose use under its terms, unsafe instructions have no effect, and changed or expired material evidence makes the affected action stale.
+
+#### PROSPECT-003 — Make an eligible first contact
+
+*Tier:* Core · *Cites:* ACTION-003, ACTION-004, ACTION-005, OUT-001, OUT-014, OUT-017, BASE-AGENT-007 · *Rules:* D-1, D-2, D-3
+
+**Requirement.** The agent prepares and executes the first touch where the company authorizes it and the channel allows it. Save the exact revision, named sender, recipient or destination, reason, copy or opener, relationship and supporting evidence. A timing or eligibility gap leads to further research or a sourced skip. Execution requires the current saved action and its checks. Use Orbit's existing one-to-one action for email and the same policy, attribution and reconciliation controls for any other permitted route. Give a person only the step described in PROSPECT-004 when an actual limit applies.
+
+**Acceptance.**
+
+1. For a selected account, the agent prepares an editable email, DM or live-call opener as eligible. The company authorizes the agent to send the one-to-one email, and the timeline records the exact action, actor and real send outcome. Every material claim leads to evidence. A missing fact leaves the claim out or leads to a reasoned no-touch outcome.
+2. Change the target identity, channel or material evidence after preparation. The outdated revision cannot execute or supply a usable handoff. A qualifying revision enters the existing Orbit action and audit flow exactly once.
+
+#### PROSPECT-004 — Hand over only the step that needs a person
+
+*Tier:* Core · *Cites:* TASK-001, SEQUENCE-001, SEQUENCE-004, SURFACE-005, BOUNDARY-001, BASE-AGENT-008 · *Rules:* D-1, D-2, D-3
+
+**Requirement.** Use a permitted route or provider interface when the agent can complete the act. A missing tool or API calls for finding or enabling an eligible route. Where provider terms or an actual capability limit reserve a step for a person, such as a personal DM, an introduction only its giver can make, a live human call or account-holder sign-in, show the remaining step, reason, evidence and destination. Supply checked words where permitted. Check readiness again on open or copy. Copying, opening and previewing confer no authority and record no contact. Cite an introducer only when the relationship and route are evidenced. The agent continues independent work, resumes the affected case as soon as the step clears and checks the result independently where allowed.
+
+**Acceptance.**
+
+1. A restricted personal DM goes to the seller with the prepared words and exact destination. The seller sends it or declines. The agent resumes from permitted readback or the seller's attributed report. A required live-human call gets the verified number, opener and local-time context, with the outcome recorded by its actual source.
+2. An eligible account route needs an account-holder sign-in. The agent takes the work to the exact sign-in step and continues the action once access is available. If a stop or competing touch arrived while waiting, fresh readiness withdraws the stale action. A task returned as “unsent” produces no send receipt.
+
+#### PROSPECT-005 — One reliable stop across prospecting
+
+*Tier:* Core · *Cites:* RECORD-012, SEQUENCE-002, OUT-003, OUT-007, OUT-011, OUT-015, OUT-031, BASE-OPS-003, BASE-AGENT-011, BASE-AGENT-012 · *Rules:* D-1, D-2, D-3
+
+**Requirement.** Prospecting uses the same per-person stop authority and channel eligibility as Orbit's other sales work. A verifiable opt-out or do-not-contact event prevents the covered touch across import, merge, handoff readiness and dispatch. A genuine reply, booking or already-active conversation ends the corresponding first-touch follow-up. The agent reconciles the case and handles the next eligible reply or action under company policy. Lack of an exact recipient match, evidence of an ambiguous stop, missing channel authority, an unknown prior-send outcome or stale required stop state leaves competing work unavailable with a reason until reconciled. Apply existing Pause and exit semantics to due work immediately and never revive cancelled work on replay or restored import. Use current state after claim and before external submission.
+
+**Acceptance.**
+
+1. Race the same person's due Orbit email and open DM task with a phone-recorded stop, an opt-out, a genuine reply and a meeting booking in separate runs. Once the stop or exit takes effect, observe no additional submission or eligible manual handoff. Replay, restart and import the old list, and see the same effective stop and no renewed dispatch. An already accepted provider action remains attributed and reconcilable.
+2. Simulate an uncertain prior send, a delayed mailbox cursor and a competing touch by another seller. The affected person shows which work is uncertain and why. Retrying the same intent, switching channels or creating a lookalike record produces no duplicate or bypass once the identity is resolved.
+
+#### PROSPECT-006 — Accountable outcomes in the CRM
+
+*Tier:* Core · *Cites:* RECORD-005, OUT-002, OUT-005, OUT-011, OUT-015, OUT-017, OUT-027, SEQUENCE-005, BASE-AGENT-008 · *Rules:* D-1, D-2
+
+**Requirement.** The agent reconciles each touch with its case, person, destination and owner and reads the result independently when a permitted source is available. Keep separate a draft, an opened handoff, a person's attestation of sending or calling, provider acceptance, provider-reported delivery, a genuine reply, a booking and a qualified conversation. Attribute the evidence to its actual source. Request only a specific person-held observation when needed and resume from it. Link an existing opportunity or advance to one through the existing Orbit action when warranted. Report outcomes through the permitted case and follow-up views.
+
+**Acceptance.**
+
+1. The agent reconciles a pending provider result before considering a retry. If a person alone can see a DM or call outcome, their report preserves “unsent,” “no answer,” “replied” or “asked us to stop,” as appropriate, with the correct attribution. A replayed receipt or repeated report for the same touch leaves one event.
+2. The agent reads back a genuine reply and an eligible meeting from permitted sources. The queue shows the actual conversion evidence and next action. Under the company's policy the agent continues the conversation if eligible. A saved draft, copied text, inferred open, voicemail attempt or missing provider receipt cannot inflate verified sent, delivered or qualified conversation counts.
+
+#### PROSPECT-007 — Portable shortlist and first-touch history
+
+*Tier:* Core · *Cites:* RECORD-008, RECORD-009, MIGRATE-001, DATA-003, BASE-DATA-001, BASE-DATA-003, BASE-OPS-003 · *Rules:* D-1, D-2
+
+**Requirement.** Bring in licensed Apollo saved-contact or Clay CSVs and users' supplementary stop/history records through Orbit's existing import door. Preview exact list and owner links, source keys, missing facts, in-progress contact, stop state and field rights. Import queued work as inactive history. Export the permitted shortlist, case evidence and attributed outcomes through the existing data door, with inaccessible source fields and reasons accounted for.
+
+**Acceptance.**
+
+1. Preview a list with an existing owner, duplicate, suppressed person, unresolved delivery and restricted source field. Reconcile counts and saved mappings, replay the import and show no duplicate identity, new scheduled touch or restored consent.
+2. Reconcile the import with a second authorized export after a late stop and a local seller note. Verify its resulting suppression and case history, export allowed records, and undo the import around that later stop and note.
 
 ### Sales management
 
@@ -2296,7 +2375,41 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 
 ## Push further
 
+#### PROSPECT-008 — Research and contact through Orbit MCP
+
+*Tier:* Agent surface · *Cites:* BASE-AGENT-002, BASE-AGENT-003, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-009, BASE-AGENT-010, BASE-AGENT-011, BASE-AGENT-012, SURFACE-009, SURFACE-010, SURFACE-011 · *Rules:* D-1, D-2, D-3
+
+**Requirement.** Use Orbit's single MCP door and the same saved actions the seller uses for the jobs below. Each call acts for a named person and carries the server-calculated risk classes for the action and data. Company policy decides disposition. Where the MCP door lacks a permissible provider step, the agent uses an eligible interface while keeping the shared eligibility and evidence controls. A person gets only the provider- or capability-reserved step in PROSPECT-004. The receipt identifies who actually acted.
+
+| Job | Core served | Risk classes it can carry |
+| --- | --- | --- |
+| Find and save a shortlist, claim or reassign a case within the current role | PROSPECT-001 | standard, sensitive |
+| Preview and run evidence gathering, attach or refresh a cited claim through licensed research | PROSPECT-002 | standard, sensitive, external, money |
+| Prepare, read and revise an exact first-touch draft, and execute eligible one-to-one contact through existing sales actions | PROSPECT-003 | standard, sensitive, external, live |
+| Verify route eligibility and prepare, inspect, defer or withdraw a person-reserved step | PROSPECT-004 | standard, sensitive, gated |
+| Read readiness, record a scoped stop or reconcile an unresolved effect through its source evidence | PROSPECT-005 | standard, sensitive, external |
+| Independently check and reconcile a touch, act on an eligible reply, or link an attributed meeting or opportunity outcome | PROSPECT-006 | standard, sensitive, external, commitment |
+| Preview, commit, undo or export a permitted migration | PROSPECT-007 | standard, sensitive, destructive |
+
+Expose case, evidence and handoff resources with the existing role checks. Publish Orbit events for changed evidence, readiness or stop, and reconciled outcome under the existing event surface. A prospect-research prompt can reference the target buyer and permitted evidence. Accept a current revision or idempotency key on writes as appropriate. Access, Pause and research budgets follow the existing Base duties.
+
+**Acceptance.**
+
+1. A customer-authorized agent takes a selected account through research, eligible first contact, verification and follow-through under its named sponsor. On a provider-reserved route the agent prepares the exact remaining step and resumes after it, using a permitted read or an attributed report. Compare evidence and attribution with the browser's timeline.
+2. Exercise the same eligible external email under a company rule that permits it directly and one that calls for review. Check the exact snapshot in both cases. Race a recorded stop or revocation with a stale call or repeat key, and verify truthful outcome, no widening of access and no second external effect.
+
 ### Push further
+
+#### PROSPECT-009 — Qualified commercial discovery sources
+
+*Tier:* Later · *Cites:* ENRICH-001, AGENT-005, BASE-DATA-004 · *Rules:* D-1, D-2, D-3
+
+**Requirement.** Add licensed discovery of new accounts and authorized contact data through selected provider connectors, with source-specific display, retention, downstream-use, cost and erasure treatment. Preserve the case's usable owned evidence if a supplier changes entitlement.
+
+**Acceptance.**
+
+1. Compare two contracted sources on the same account, reconcile actual spend and disputed identities, revoke one supplier and verify that stale or nonportable provider material is removed from use while the buyer's permitted case history and suppressions remain.
+
 
 #### AGENT-001 — Keep the customer graph current with evidence
 
@@ -2362,6 +2475,9 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 
 ## Boundaries
 
+- Use evidence from sources the workspace may access and retain. Skip prohibited contact. Keep protected-network scraping, prohibited automation, bulk robocalls, sender impersonation and resale of provider data outside Orbit. Use PROSPECT-004 for the specific step that a channel reserves for a person.
+- Keep the one-to-one sales case and outcome in Orbit. Public posting, broadcast campaigns and acquisition attribution belong outside this product.
+
 - Orbit owns the sales CRM job, including calling, sequences, quotes, forecasts, automation and native mobile. It does not become a marketing CMS or ads-attribution suite, customer-success platform, support inbox, booking engine, payment processor, lender, accounting/tax ledger, PSTN carrier or signature trust service.
 - Buoy, HappyToHelp, Help Scout, Zendesk, Dial, Calendly, Nectar, Stripe, Mailchimp, QuickBooks Online, Xero, Twilio, Aircall and DocuSign keep their named jobs. A missing provider approval or agreement removes none of Orbit’s promised CRM work.
 - US-first means USD defaults, US timezones and daylight-saving behavior, US business/accounting handoffs and explicit quote sales-tax treatment. Broader locales preserve source monetary values.
@@ -2375,7 +2491,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | --- | --- | --- |
 | 1 | Your next deal finds you. | OPP-007 |
 | 2 | When a customer replies, Orbit puts that deal in your NOW queue, scores it from real signals, and shows you why. | OPP-003, OPP-004, OPP-007 |
-| 3 | Every customer email is reviewed before it's sent. | OUT-001 |
+| 3 | When company policy requires approval, Orbit shows the exact customer email for review before sending. | OUT-001 |
 | 4 | 100% free, open source alternative to HubSpot, Pipedrive and Salesforce. | OPS-001, BOUNDARY-001 |
 | 5 | Free for the whole team. No seats. No plans. No fees. MIT licensed to use, change and run. | OPS-001, TEAM-001 |
 | 6 | Every score shows its working. Customer replies, meetings and forms add up; older activity counts for less. | OPP-003, OPP-004 |
@@ -2403,11 +2519,20 @@ FORM-003 is proved by the native form journey and the emitted hosted, framed and
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 31 | 48 | 0 | 79 |
-| Target and push further | 11 | 82 | 32 | 125 |
-| All | 42 | 130 | 32 | 204 |
+| Target and push further | 11 | 90 | 33 | 134 |
+| All | 42 | 138 | 33 | 213 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
+| `PROSPECT-001` | An owned list of qualified accounts | target | partial | `tests/support/prospect-evidence.ts` | The signed agent can list accessible native accounts and linked leads, claim an eligible opportunity and read its owner and evidence. Licensed discovery and bulk enrichment remain later. |
+| `PROSPECT-002` | Dated evidence for fit and timing | target | partial | `tests/support/prospect-evidence.ts` | Native opportunities retain dated fit and timing claims with provenance, expiry and withdrawal. Independent commercial research remains later. |
+| `PROSPECT-003` | Make an eligible first contact | target | partial | `tests/support/prospect-first-contact-proof.ts` | Current published one-to-one enquiries can authorize an exact first email through a configured sender and company policy. Other contact channels and relationships do not authorize this action. |
+| `PROSPECT-004` | Hand over only the step that needs a person | target | partial | `tests/support/prospect-first-contact-proof.ts` | Orbit prepares an owner callback only for a current enquiry with a selected phone route. The operator records the conversation outcome separately from signed call evidence. Other channels remain to qualify. |
+| `PROSPECT-005` | One reliable stop across prospecting | target | partial | `tests/support/contact-follow-up-stop.ts` | Native email queues and open reserved handoffs stop across eligible competing opportunities on the person’s genuine reply, booking or explicit stop. Sequence execution remains subject to its own acceptance. |
+| `PROSPECT-006` | Accountable outcomes in the CRM | target | partial | `tests/support/prospect-first-contact-proof.ts` | The agent can distinguish sender acceptance and a verified reply in native history. Broader outcomes and channels remain to qualify. |
+| `PROSPECT-007` | Portable shortlist and first-touch history | target | partial | `tests/support/current-sales-archive.ts` | Native archive transfer preserves source history and holds unresolved sends and callbacks. Dedicated vendor lists, entitlement mappings and import journeys remain to qualify. |
+| `PROSPECT-008` | Research and contact through Orbit MCP | target | partial | `tests/support/agent-door-proof.ts` | The signed door exposes shortlist, evidence, eligible first email, callback and native history under company policy. Licensed research and additional contact routes remain to qualify. |
+| `PROSPECT-009` | Qualified commercial discovery sources | push-further | missing |  | Licensed discovery integrations remain later. |
 | `TEAM-001` | Equal operators | published | partial | `src/core/features/access/service.ts`; `src/core/features/records/routes.ts`; `newtests/t096/collaborator-lifecycle.test.ts` — TEAM-001 signed-in peers use native and shared record actions while collaborators obey fields, grants and lifecycle fences (two emailed full sessions read all three CRM record kinds and private fields, edit through native and shared APIs, manage entries across authors, close and reopen deals, delete another operator’s records; an accepted Guest edits one shared field, forbidden reads and changes preserve records and timelines, revoked shares refuse replay, removal revokes the session; built CRM and shared-record pages at 1440 and 390); `newtests/t096/browser-journeys.test.ts` | Unproved: equality across every workspace action beyond the CRM journey. Existing FORECAST-001, OUT-014 and TEAM-007 authority rules refuse a second active full operator forecast configuration and shared-library writes; private library, report and dashboard audiences also retain feature-specific restrictions under REPORT-001 and REPORT-003, and sign-in policy administration remains owner-only. These authority boundaries require ct reconciliation with TEAM-001 before whole-clause DONE; no access is widened by this evidence change. |
 | `TEAM-002` | Management | published | done | `tests/core/local-owner.test.ts` — TEAM-002 PUBLIC-004 owner mailbox changes and setup-owner removal preserve sign-in authority: invitation without unsolicited mail, the invited address requests and confirms its own native link, exact full-operator identity and authenticated Settings access, removal revokes that cookie and refuses new mail, owner-removal refusals, permitted owner self-removal, and invitation and removal audit; `tests/core/today-brief.test.ts`; `src/core/features/settings/repository.ts`; `src/core/features/settings/removal-handover.ts`; `src/core/features/identity/auth.ts` | |
 | `TEAM-003` | One workspace | published | partial | `tests/core/records-search.test.ts`; `src/core/features/pipelines/`; `tests/evidence/contract/TEAM-003/` | Unasserted in the carried evidence: persisted US timezone; persisted USD default; persisted working hours; persisted stale intervals; reload reads the settings across records. The cited evidence does not assert this complete journey; implementation or a test title alone is not proof. |

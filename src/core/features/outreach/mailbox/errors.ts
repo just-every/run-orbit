@@ -1,6 +1,6 @@
 /** Definite provider refusals may be retried; uncertain submissions never are. */
 export class MailboxSendError extends Error {
- constructor(message:string,readonly outcome:'failed'|'delivery-unknown'|'deferred',readonly retryAt?:string){super(message);}
+ constructor(message:string,readonly outcome:'failed'|'delivery-unknown'|'deferred'|'cancelled',readonly retryAt?:string){super(message);}
 }
 export function retryAfter(response:Response,now=Date.now()){
  const value=response.headers.get('Retry-After'),seconds=value&&/^\d+$/.test(value)?Number(value):NaN;
