@@ -375,11 +375,10 @@ settings and policy after moving an installation.
 
 The source declaration is `agent-surface.json`; `pnpm exec tsx
 scripts/agent-surface.ts` regenerates it from the runtime registry. The Base
-runtime copy and the installed CLI are separate pins. The published CLI is
-pinned to `@runeditrun/rer` 0.2.93. Its installed
-conformance entry runs against the production build in the existing source
-verification stage, and normal `rer verify` runs the same harness after the
-product checks. Base-delivered clauses are synchronized with `rer door clauses
+runtime copy and the installed CLI are separate pins. The source stage of
+`rer run verify:app` runs the released conformance harness from the
+verification workspace against the production build with isolated fixtures.
+Base-delivered clauses are synchronized with `rer door clauses
 --write`; existing clause judgments remain unchanged.
 
 The door and Business settings copies refresh from the published release's

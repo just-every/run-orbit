@@ -1,6 +1,8 @@
 # Orbit verification
 
-Run `rer verify` after `rer install`, with Node 22.20.0 and pnpm 10.12.4.
+Run `rer run verify:app` after `rer install`, with Node 22.20.0 and pnpm 10.12.4.
+The CLI's `rer verify` also performs its own development, browser and
+served-build checks.
 Stop `dev` and `preview` first. Verification uses temporary state and never
 reads or changes the owner's `.wrangler/state`.
 
@@ -19,7 +21,7 @@ node scripts/verification-inventory.mjs
 `scripts/verification-plan.mjs` is the one plan for local and CI verification.
 GitHub Actions runs its shards in parallel, each sized to about ten minutes from
 measured CI times, so a push Verify finishes within fifteen minutes; local
-`rer verify` runs them all in sequence:
+`rer run verify:app` runs them all in sequence:
 
 - `source`: source lock, the first-party RER contract and Base provenance,
   boundaries, manifest, build, deployment-spec drift against the emitted
@@ -44,7 +46,7 @@ measured CI times, so a push Verify finishes within fifteen minutes; local
 - `journeys`: the README install-and-lifecycle clone journey
   (`tests/rer/journey.test.mjs`), which drives the shipped `rer export`,
   `rer reset --yes`, `rer import` and a second `rer export` and compares their content
-  hashes. It runs on every push, release tags, the nightly schedule and local `rer verify`.
+  hashes. It runs on every push, release tags, the nightly schedule and local `rer run verify:app`.
 
 Every retained test file is discovered and scheduled exactly once. The final
 aggregate requires every shard on the current commit, reconciles individual

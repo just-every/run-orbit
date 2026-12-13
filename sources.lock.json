@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "d5ca65a1573f7392fb09ea509597c39331f5b7c90d7f76c8c988c72bdf9a5e9c",
+      "sha256": "a50af9d0ab3d78d7ce7ee98e20981c449550181a7f12cad541cf8fc7f3608723",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -2891,7 +2891,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "4dfaa7b9cb3df6c6456af4005865e1669bdb67418155265a8dbb94581b91cf5b",
+      "sha256": "a9ebf33c01d80f612bc9e46e916fc4d3696f35150b5e35d2671a90939c73af38",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -9503,7 +9503,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "58c5441fed0e01dc69e019413ca339db61a0cfe1fee49e6ffbe52b8d72fb80f0",
+      "sha256": "72d22b0fd87c1fb6d0f0de957c3c8e7ab7d8107d84fe2c8b529d26db9ab3eabf",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
