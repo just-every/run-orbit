@@ -96,7 +96,11 @@ export async function taskActivityJourney(browser, info) {
   await expect(evidence).toHaveAttribute('href',`/app/opportunities/${deal}#entry-${details.event.id.split(':')[0]}`);
   await evidence.click();await expect(page.locator(`#entry-${details.event.id.split(':')[0]}`)).toBeVisible();
   await page.goBack();await settingsPanel.getByRole('button',{name:'Execution history',exact:true}).click();await run.locator(':scope > summary').click();
-  await run.getByRole('link',{name:workflowTitle,exact:true}).click();await expect(page).toHaveURL(new RegExp(`/app/tasks/${created.id}$`));await expect(page.getByRole('heading',{name:workflowTitle,exact:true})).toBeVisible();
+  await run.getByRole('link',{name:workflowTitle,exact:true}).click();await expect(page).toHaveURL(new RegExp(`/app/tasks/${created.id}$`));
+  await expect(page.locator('.tasks-page__list')).toHaveAttribute('aria-busy','false');
+  const openedTask=page.getByRole('heading',{name:workflowTitle,exact:true});
+  await expect(openedTask).toHaveCount(1);
+  await expect(openedTask).toBeVisible();
   await page.goBack();await settingsPanel.getByRole('button',{name:'Execution history',exact:true}).click();await run.locator(':scope > summary').click();await noRaw();
   await run.getByText('Technical details',{exact:true}).click();await expect(run.locator('pre')).toContainText(listed.id);await run.getByText('Technical details',{exact:true}).click();
   for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await run.screenshot({path:info.outputPath(`workflow-outcome-${width}.png`)});}

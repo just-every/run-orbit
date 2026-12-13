@@ -2,7 +2,7 @@ import {TEST_SESSION_SECRET} from '../../tests/support/worker-identity.mjs';
 import {execFileSync} from 'node:child_process';
 import {mkdtemp,mkdir,readdir,readFile,writeFile,rm,symlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join,dirname,resolve} from 'node:path';
+import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {getPlatformProxy} from 'wrangler';
 
@@ -25,12 +25,26 @@ export async function releasedDatabase(){
  },async dispose(){await platform?.dispose();platform=undefined;await rm(directory,{recursive:true,force:true});}};
 }
 
+async function releasedSource(directory:string,tag:string){
+ const source=join(directory,tag);
+ await mkdir(source);
+ const contents=execFileSync('git',['archive',tag,'src'],{maxBuffer:33554432,timeout:30000});
+ execFileSync('tar',['-xf','-','-C',source],{input:contents,timeout:30000});
+ await writeFile(join(source,'package.json'),'{"type":"module"}');
+ await symlink(resolve('node_modules'),join(source,'node_modules'),'dir');
+ return source;
+}
+
+/** Use the released catalog before the current growth tables became required. */
+export async function preGrowthArchiveCatalog(directory:string,db:D1Database){
+ const source=await releasedSource(directory,'v0.4.34');
+ const {foldInstalledCatalog}=await import(pathToFileURL(join(source,'src/core/features/records/archive-fold-catalog.ts')).href) as typeof import('../../src/core/features/records/archive-fold-catalog');
+ return foldInstalledCatalog(db);
+}
+
 /** Run the release's own HTTP and identity code against its pre-migration store. */
 export async function releasedRuntime(directory:string,db:D1Database){
- const source=join(directory,'released-source'),git=(args:string[])=>execFileSync('git',args,{maxBuffer:16777216});
- await mkdir(source);await writeFile(join(source,'package.json'),'{"type":"module"}');await symlink(resolve('node_modules'),join(source,'node_modules'),'dir');
- const files=git(['ls-tree','-r','--name-only','v0.3.0','src']).toString().trim().split('\n');
- for(const file of files){const path=join(source,file);await mkdir(dirname(path),{recursive:true});await writeFile(path,git(['show',`v0.3.0:${file}`]));}
+ const source=await releasedSource(directory,'v0.3.0');
  const {createApp}=await import(pathToFileURL(join(source,'src/core/app/app.ts')).href),{createOrbitIdentity}=await import(pathToFileURL(join(source,'src/core/features/identity/auth.ts')).href),{operatorFromRequest,requireStepUp}=await import(pathToFileURL(join(source,'src/core/features/identity/session.ts')).href);
  const bindings=(request:Request)=>({DB:db,AUTH_ORIGIN:new URL(request.url).origin,AUTH_LOCAL:'false',SESSION_SECRET:TEST_SESSION_SECRET,OWNER_EMAIL:'owner@orbit.test'});
  return {app:createApp({database:db,assets:{fetch:async()=>new Response(null,{status:404})},authenticate:(request:Request)=>operatorFromRequest(request,bindings(request)),stepUp:(request:Request,action:unknown,returnTo?:string)=>requireStepUp(request,bindings(request),action,returnTo)}),createOrbitIdentity};

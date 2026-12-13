@@ -2735,11 +2735,11 @@
       "executable": false
     },
     "newtests/t096/released-database.ts": {
-      "sha256": "79ac0e5b6b0b0ba22c7d7a04dfe5b8b672a906ef12b70cb15f6541de77552ded",
+      "sha256": "342b24325953965a7e18d47f0c95958ed0cfc70af9eccc7e0ee90a0586128bfb",
       "executable": false
     },
     "newtests/t096/released-forecast-upgrade.ts": {
-      "sha256": "6c310c153c77fb0e4379138363aef608f89b575539ab2919125c6e7e7b42ac3b",
+      "sha256": "4c9bd698170fe44ab778a43f0bc626642e68c9041ee530a4c220159cd405745d",
       "executable": false
     },
     "newtests/t096/renamed-tables.ts": {
@@ -8083,7 +8083,7 @@
       "executable": false
     },
     "src/core/shared/archive-lineage.ts": {
-      "sha256": "6e428052317bf7f2badb941392ac056317048edfd20e1718d8448087137ba981",
+      "sha256": "e1dd9d2b45f8bf1705bc95e2914047067f06ff18934e8bfdc71b2357063e4e72",
       "executable": false
     },
     "src/core/shared/archive-lines.ts": {
@@ -8103,7 +8103,7 @@
       "executable": false
     },
     "src/core/shared/archive-transfer-profile.ts": {
-      "sha256": "fe13bd89fa8df2267ca9dcd60c4231bd8869852ef451dbffe6381585ba7b8549",
+      "sha256": "a2a676046b6c29239eb551c15ef15544582ff5cf3024bbae7c322e17c05dfe8b",
       "executable": false
     },
     "src/core/shared/csv.ts": {
@@ -9751,7 +9751,7 @@
       "executable": false
     },
     "tests/core/onboarding-archive.test.ts": {
-      "sha256": "d356cd535b436445f3992f64579907902272c89fad9c538e7483b9b260b1f1c4",
+      "sha256": "4a78fb71d33cf7ed56943478f119597a544029324aee780b4a87ede888f738be",
       "executable": false
     },
     "tests/core/operator-erasure.test.ts": {
@@ -9999,7 +9999,7 @@
       "executable": false
     },
     "tests/e2e/task-activity.mjs": {
-      "sha256": "fa9d54a5258847b922bda4b957e0e44f6a3a315a6bdf91edcddb3d04f8f56a89",
+      "sha256": "a5843758af3757df71cfd570ac755c00c9b22b0458f20f644de30a573581d6be",
       "executable": false
     },
     "tests/e2e/workbench.spec.mjs": {
