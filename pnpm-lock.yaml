@@ -62,9 +62,6 @@ importers:
       '@runeditrun/rer':
         specifier: 0.2.231
         version: 0.2.231
-      '@runeditrun/rer-conformance':
-        specifier: npm:@runeditrun/rer@0.2.250
-        version: '@runeditrun/rer@0.2.250'
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(vite@8.2.4(@types/node@22.19.17)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0))
@@ -113,6 +110,12 @@ importers:
       '@runeditrun/rer':
         specifier: 0.2.247
         version: 0.2.247
+
+  tests/agent-door/verification-kit:
+    devDependencies:
+      '@runeditrun/rer':
+        specifier: 0.2.250
+        version: 0.2.250
 
 packages:
 

@@ -2799,7 +2799,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "42e8d7905c9c4c33881ea07931a3199e06178712339cff3af94354b36f499cc8",
+      "sha256": "123b291222d35930e53121b576dac070da597cf1c10ea6803d23a8a2dd7a08ff",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -2819,11 +2819,11 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "9d2002f95f41fa3f8c2597f08633a531db36fcbfdcc496384f5ce570a13d2b2b",
+      "sha256": "3a94850fc55143ffca7bc60378d886fbe3a05b00e63c84c9b76091951a9b4dce",
       "executable": false
     },
     "pnpm-workspace.yaml": {
-      "sha256": "4feb68100f87c6a0745137a935d5ac8dbcc26c04fceaa42dd16d287f8b04ca2c",
+      "sha256": "0a315f0e5a19c242fe1c20b74b94f706a23f866868c83eb838d1268a2a45d5fa",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -9571,7 +9571,7 @@
       "executable": false
     },
     "tests/agent-door/conformance-clock.mjs": {
-      "sha256": "c0e170d41bf1339772bae55e97a1378d8177deed7afcc604895c71010c92cd2b",
+      "sha256": "ac2f9cf9323ff3dafc723c5749537932c3f1fa07133d50bb4558c73bf54814ac",
       "executable": false
     },
     "tests/agent-door/graph-browser-journey.mjs": {
@@ -9600,6 +9600,10 @@
     },
     "tests/agent-door/prospect-fixture.mjs": {
       "sha256": "aa60708a91855cf235bf594e8dd5c1483737eb3b4d67e743db41612e8a316d60",
+      "executable": false
+    },
+    "tests/agent-door/verification-kit/package.json": {
+      "sha256": "9a1274f90fe098269f3205993a4096c86b5f2aa04d49aeda22afb71e3d64378f",
       "executable": false
     },
     "tests/agent-door/workflow-fixture.mjs": {

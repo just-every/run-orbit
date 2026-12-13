@@ -1,0 +1,7 @@
+{
+  "name": "@orbit/verification-kit",
+  "private": true,
+  "devDependencies": {
+    "@runeditrun/rer": "0.2.250"
+  }
+}
