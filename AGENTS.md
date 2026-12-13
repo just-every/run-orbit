@@ -173,9 +173,12 @@ native approvals and delivery limits. Follow the [scheduled work guidance](https
 
 Keep source identity, event identity, occurred and received times, and
 immutable evidence on signals. Stage, owner, score, queue and delivery are
-independent. Every customer send needs a person to approve the exact saved
-revision. Retain recipient permission, staleness checks and ambiguous
-delivery records. Use synthetic fixtures at provider boundaries in tests.
+independent. Native customer sends require a person's exact-revision review.
+For an eligible first email answering a published enquiry, the paired
+Business agent follows the company's current policy and Pause on the exact
+saved revision. Require a person's approval when that policy calls for it.
+Retain recipient permission, staleness checks and ambiguous delivery
+records. Use synthetic fixtures at provider boundaries in tests.
 
 Lander-Regenerate: node src/base/contract-docs.mjs write
 

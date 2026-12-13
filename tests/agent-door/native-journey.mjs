@@ -160,6 +160,27 @@ export default async function sellerDay({tool,request,origin,cookie}) {
 
 /** Read back the conformance save through the unchanged native owner door. */
 export async function afterStep({step,args,result,request,origin,cookie}){
+ if(step.id==='prospect_email'){
+  assert.equal(result.state,'accepted','The simulated mail edge acknowledged one stored submission');
+  return;
+ }
+ if(step.id==='prospect_callback'){
+  const page=await request(new URL(result.url,origin).href,{headers:{Cookie:cookie,Accept:'text/html'}});
+  assert.equal(page.status,200);
+  assert.ok((await page.text()).includes(args.destination));
+  const report=await request(new URL(result.url,origin).href,{
+   method:'POST',headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams({revision:result.revision,outcome:'unsent'}),
+  });
+  assert.equal(report.status,200);
+  return;
+ }
+ if(step.id==='prospect_callback_status'){
+  assert.equal(result.state,'completed');
+  assert.equal(result.report.outcome,'unsent');
+  assert.equal(result.providerEvidence,null);
+  return;
+ }
  if(step.tool!=='orbit.workflows.save_draft')return;
  const response=await request(new URL('/api/workflows',origin).href,{headers:{Cookie:cookie}});
  assert.equal(response.status,200);

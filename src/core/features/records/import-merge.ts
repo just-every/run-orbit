@@ -37,6 +37,9 @@ export class ImportMergeRepository {
   else {
    statements.push(...await marketingContactMerge(this.db,survivorId,retiredId,actor));
    statements.push(...obligationContactMergeStatements(this.db,retiredId,survivorId),...recordMailContactMerge(this.db,retiredId,survivorId,values.updated_at));
+   statements.push(this.db.prepare(`INSERT INTO prospect_follow_up_stops(contact_id,stopped_at)
+    SELECT ?,stopped_at FROM prospect_follow_up_stops WHERE contact_id=?
+    ON CONFLICT(contact_id) DO UPDATE SET stopped_at=max(stopped_at,excluded.stopped_at)`).bind(survivorId,retiredId));
    statements.push(this.db.prepare('DELETE FROM ai_previews WHERE recipient_contact_id IN(?,?)').bind(survivorId,retiredId),this.db.prepare('UPDATE opportunity_contacts SET is_primary=0 WHERE contact_id=?').bind(retiredId),this.db.prepare('INSERT OR IGNORE INTO opportunity_contacts SELECT opportunity_id,?,is_primary,created_at FROM opportunity_contacts WHERE contact_id=?').bind(survivorId,retiredId),this.db.prepare('UPDATE drafts SET recipient_contact_id=?,is_stale=1,stale_reason=\'Contact merged\' WHERE recipient_contact_id=?').bind(survivorId,retiredId),this.db.prepare('UPDATE outbound_messages SET contact_id=? WHERE contact_id=?').bind(survivorId,retiredId));
   }
   statements.push(...relationships.transfers);

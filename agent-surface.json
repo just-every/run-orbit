@@ -2182,6 +2182,305 @@
       "client": "graph"
     },
     {
+      "id": "prospect_selection",
+      "tool": "orbit.prospects.select",
+      "args": {
+        "companyId": {
+          "$fixture": "prospects",
+          "pointer": "/email/companyId"
+        },
+        "contactId": {
+          "$fixture": "prospects",
+          "pointer": "/email/contactId"
+        },
+        "opportunityId": {
+          "$fixture": "prospects",
+          "pointer": "/email/opportunityId"
+        },
+        "expectedRevision": 0
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "company",
+        "id": {
+          "$fixture": "prospects",
+          "pointer": "/email/companyId"
+        }
+      }
+    },
+    {
+      "id": "prospect_list",
+      "tool": "orbit.prospects.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "prospect_claim",
+      "tool": "orbit.prospects.record_claim",
+      "args": {
+        "companyId": {
+          "$fixture": "prospects",
+          "pointer": "/email/companyId"
+        },
+        "expectedRevision": {
+          "$from": "prospect_selection",
+          "pointer": "/revision"
+        },
+        "dimension": "email_eligibility",
+        "value": "supports",
+        "source": {
+          "kind": "signal",
+          "id": {
+            "$fixture": "prospects",
+            "pointer": "/email/signalId"
+          },
+          "link": "contact",
+          "basis": "observed"
+        },
+        "expiresAt": {
+          "$fixture": "prospects",
+          "pointer": "/expiresAt"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "company",
+        "id": {
+          "$fixture": "prospects",
+          "pointer": "/email/companyId"
+        }
+      }
+    },
+    {
+      "id": "prospect_withdraw",
+      "tool": "orbit.prospects.withdraw_claim",
+      "args": {
+        "companyId": {
+          "$fixture": "prospects",
+          "pointer": "/email/companyId"
+        },
+        "claimId": {
+          "$from": "prospect_claim",
+          "pointer": "/claimId"
+        },
+        "expectedRevision": {
+          "$from": "prospect_claim",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "company",
+        "id": {
+          "$fixture": "prospects",
+          "pointer": "/email/companyId"
+        }
+      }
+    },
+    {
+      "id": "prospect_draft",
+      "tool": "orbit.drafts.create",
+      "args": {
+        "kind": "opportunity",
+        "id": {
+          "$fixture": "prospects",
+          "pointer": "/email/opportunityId"
+        },
+        "contact_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/contactId"
+        },
+        "subject": "Your reporting enquiry",
+        "body": "Here are the reporting options you asked about."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "prospect_draft_read",
+      "tool": "orbit.drafts.read",
+      "args": {
+        "id": {
+          "$from": "prospect_draft",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "prospect_email",
+      "tool": "orbit.prospects.contact",
+      "args": {
+        "id": {
+          "$from": "prospect_draft",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "prospect_draft_read",
+          "pointer": "/draft/revision"
+        },
+        "evidence_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/signalId"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "new"
+          }
+        }
+      ],
+      "target": {
+        "kind": "contact",
+        "id": {
+          "$fixture": "prospects",
+          "pointer": "/email/contactId"
+        }
+      }
+    },
+    {
+      "id": "prospect_callback",
+      "tool": "orbit.prospects.prepare_callback",
+      "args": {
+        "opportunity_id": {
+          "$fixture": "prospects",
+          "pointer": "/phone/opportunityId"
+        },
+        "handoff_id": {
+          "$fixture": "prospects",
+          "pointer": "/phone/handoffId"
+        },
+        "contact_id": {
+          "$fixture": "prospects",
+          "pointer": "/phone/contactId"
+        },
+        "evidence_id": {
+          "$fixture": "prospects",
+          "pointer": "/phone/signalId"
+        },
+        "destination": {
+          "$fixture": "prospects",
+          "pointer": "/phone/destination"
+        },
+        "opener": "You asked about reporting."
+      },
+      "expect": [
+        {
+          "class": "gated",
+          "facts": {
+            "measure": 1,
+            "provider": "twilio",
+            "step": "live callback"
+          }
+        }
+      ],
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$fixture": "prospects",
+          "pointer": "/phone/opportunityId"
+        }
+      }
+    },
+    {
+      "id": "prospect_callback_status",
+      "tool": "orbit.prospects.callback_status",
+      "args": {
+        "opportunity_id": {
+          "$fixture": "prospects",
+          "pointer": "/phone/opportunityId"
+        },
+        "handoff_id": {
+          "$fixture": "prospects",
+          "pointer": "/phone/handoffId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
       "id": "witness",
       "tool": "orbit.operations.read",
       "args": {},
@@ -2253,6 +2552,10 @@
         "RER_MANAGEMENT_ORIGIN": "issuer",
         "RER_INSTALLATION_ID": "installationId",
         "MAIL_FROM": "email",
+        "MAIL_REPLY_TO": "email",
+        "SENDGRID_UNSUBSCRIBE_GROUP_ID": {
+          "module": "tests/agent-door/mail-group.mjs"
+        },
         "ORBIT_ENCRYPTION_KEY": {
           "module": "tests/agent-door/capture-encryption.mjs"
         },

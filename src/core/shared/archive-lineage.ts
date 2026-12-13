@@ -3,7 +3,7 @@ export interface LineageManifest {format:'orbit-export';version:2;exportedAt:str
 export interface LineageSchema {schemaObjects?:{type:'view'|'trigger';name:string;sql:string}[];name:string;columns:{name:string;type:string;notnull:number;pk:number;dflt_value:string|null}[];objects:{type:string;name:string;sql:string|null}[]}
 export interface LegacyLineage {version:1;sourceManifest:LineageManifest;missingNative:('privacy_matching_contexts'|'mail_provider_conflicts')[];baselineSchema:LineageSchema[];schemaHash:string;parts:{index:number;sha256:string;rows:number}[];receiptHash:string}
 export const prospectEvidenceArchiveTables=['prospect_candidates','prospect_evidence_claims'] as const;
-export const reservedProspectArchiveTables=['prospect_reserved_acts'] as const;
+export const reservedProspectArchiveTables=['prospect_reserved_acts','prospect_follow_up_stops'] as const;
 export const zoomArchiveTables=['zoom_meetings','zoom_deliveries','zoom_plan_actions'] as const;
 export const obligationArchiveTables=['follow_up_obligations','follow_up_work'] as const;
 export const personalSlackArchiveTables=['slack_personal_preferences','slack_personal_notices'] as const;

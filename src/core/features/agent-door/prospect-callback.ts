@@ -28,7 +28,7 @@ export function prospectCallbackTools(bindings: PlatformBindings) {
       prepared: {channel: 'phone' as const, destination: String(args.destination), subject: null, body: String(args.opener)},
     };
     const permission = await authority({...input,channel: 'phone',destination:input.prepared.destination,sourceRevision:'',preparedRevision:''});
-    if (permission.state !== 'human_reserved') throw new ToolRefusal('resource_unavailable', undefined, {reason:'A current customer request for this number and the owner’s calling connection are required.'});
+    if (permission.state !== 'human_reserved') throw new ToolRefusal('resource_unavailable', undefined, {reason:'A current callback request for this number and the owner’s calling connection are required. A later reply or booking ends the request.'});
     return {db, input, permission};
   }
   return [

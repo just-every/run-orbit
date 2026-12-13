@@ -1,3 +1,4 @@
+import {prospectFollowUpOpen} from '../outreach/contact-follow-up-stop';
 import {defineTool, ToolRefusal, type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import {digest} from '../../../base/modules/agent-door/execution.ts';
 import type {PlatformBindings} from '../../platform/assets';
@@ -57,6 +58,7 @@ function candidateSql(db:D1Database) {
     JOIN signal_links sourced ON sourced.signal_id=s.id AND sourced.record_type='opportunity' AND sourced.record_id=o.id
     WHERE d.id=?1 AND o.owner_id=?2 AND d.revision=?3 AND d.is_stale=0 AND o.lifecycle='open'
     AND c.contactability='contactable' AND lower(trim(c.email))=lower(trim(d.recipient_email))
+    AND ${prospectFollowUpOpen('c.id','s.received_at')}
     AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND inquiry.wording=?6
     AND COALESCE(NULLIF(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email'
     AND (d.recommendation_id IS NULL OR EXISTS(SELECT 1 FROM recommendations r WHERE r.id=d.recommendation_id AND r.is_current=1))

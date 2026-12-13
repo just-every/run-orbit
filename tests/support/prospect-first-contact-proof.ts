@@ -216,6 +216,17 @@ export async function prospectFirstContactProof(context: TestContext, {
     assert.equal(observed.report.reportedBy,ownerId);
     assert.equal(observed.report.outcome,'unsent');
     assert.equal(observed.providerEvidence,null);
+
+    context.mock.timers.tick(1);
+    await native('/workbench/opportunities/'+callback.opportunityId+'/events',{
+      type:'meeting.booked',subject:'Synthetic booked follow-up',
+      occurredAt:new Date().toISOString(),eventId:'synthetic-callback-meeting',contactId:callback.contactId,
+    },201);
+    const ended = await call('orbit.prospects.prepare_callback',{
+      ...callbackArgs,handoff_id:'new-id-same-callback',idempotency_key:'synthetic-ended-callback',
+    });
+    assert.equal(ended.body.result?._meta?.['com.runeditrun/error']?.code,'resource_unavailable',JSON.stringify(ended.body));
+    assert.equal(await db.prepare("SELECT id FROM handoff_tasks WHERE id='new-id-same-callback'").first(),null);
     assert.equal(sends.length, 1);
   } finally {
     sendEdge.mock.restore();

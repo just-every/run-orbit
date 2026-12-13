@@ -1,3 +1,4 @@
+import { prospectFollowUpOpen } from '../outreach/contact-follow-up-stop';
 import { z } from 'zod';
 import type { Fence } from '../identity/store';
 import { phonePattern } from '../calls/provider';
@@ -96,4 +97,16 @@ export const currentReservedSource = `SELECT json_array(s.source_id,s.source_eve
     s.occurred_at,s.received_at,l.linking_basis,l.linked_at) AS source_revision
   FROM signals s JOIN signal_sources src ON src.id=s.source_id
   JOIN signal_links l ON l.signal_id=s.id
-  WHERE s.id=? AND l.record_type='opportunity' AND l.record_id=? AND s.confidence='observed' AND src.enabled=1 AND src.removed_at IS NULL`;
+  JOIN contacts recipient ON recipient.id=?
+  WHERE s.id=? AND l.record_type='opportunity' AND l.record_id=? AND s.confidence='observed' AND src.enabled=1 AND src.removed_at IS NULL
+    AND ${prospectFollowUpOpen('recipient.id','s.received_at')}
+    AND NOT EXISTS(
+      SELECT 1 FROM prospect_reserved_acts a JOIN handoff_tasks h ON h.id=a.handoff_id
+      WHERE a.contact_id=recipient.id AND a.source_signal_id=s.id AND h.status='cancelled'
+    )
+    AND NOT EXISTS(
+      SELECT 1 FROM signal_links related JOIN signals follow_up ON follow_up.id=related.signal_id
+      WHERE related.record_type='contact' AND related.record_id=recipient.id
+        AND follow_up.type IN('email.replied','meeting.booked') AND follow_up.confidence='observed'
+        AND follow_up.received_at>=s.received_at
+    )`;

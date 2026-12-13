@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { Hono } from 'hono';
-import { getPlatformProxy } from 'wrangler';
 import { createApp, identityBindings } from '../support/app';
 import { createDependencies } from '../support/dependencies';
-import { testState } from '../support/test-state';
+import { isolatedDatabase } from '../support/isolated-database';
 import { mailTransportKeys } from '../support/mail-transport-client';
+import { eml } from '../support/capture-mail';
 import { createId } from '../../src/core/shared/ids';
 import { createSourceSecurity } from '../../src/core/platform/source-security';
 import { orbitAgentDoor } from '../../src/core/features/agent-door';
@@ -18,14 +17,10 @@ import { signSource } from '../../src/core/features/ingestion/booking-webhooks';
 import { completeReservedAct, openReservedAct, proposeReservedAct, verifyReservedAct } from '../../src/core/features/prospecting/reserved';
 import type { ReservedReport, ReservedRouteAuthority, ReservedSelection } from '../../src/core/features/prospecting/reserved-authority';
 
-// Apply the checkout migrations locally to an empty ORBIT_TEST_STATE and run this file explicitly.
-test('PROSPECT-004 native reserved work keeps exact material private and separates people’s reports from signed provider evidence', async () => {
-  const platform = await getPlatformProxy<{DB:D1Database}>({
-    configPath:'wrangler.jsonc', envFiles:['tests/support/no-local-settings.env'],
-    persist:{path:testState()+'/v3'}, remoteBindings:false,
-  });
+export async function exerciseReservedProspecting() {
+  const state = await isolatedDatabase();
   try {
-    const db = platform.env.DB, deps = createDependencies(db);
+    const db = state.db, deps = createDependencies(db);
     const origin = 'https://orbit.test', owner = createId(), peer = createId(), stageId = createId();
     const recipient = 'buyer@example.test', otherRecipient = 'other@example.test';
     await deps.auth.ensureOperator({id:owner,email:'owner@orbit.test',displayName:'Fixture owner'});
@@ -108,19 +103,24 @@ test('PROSPECT-004 native reserved work keeps exact material private and separat
       title:'Fixture owned opportunity',ownerId:owner,stageId,valueCents:2500,contactIds:[contactId,otherId],primaryContactId:contactId,
     }),201);
     const {secret} = await json(person('/api/v1/sources/fixture-source',{name:'Fixture external source',enabled:true},ownerCookie,'PUT'),200);
-    const sourceBody = JSON.stringify({eventId:'fixture-source-event',type:'form.submitted',subject:'Synthetic intake',
-      occurredAt:new Date().toISOString(),record:{type:'opportunity',id:opportunityId},email:recipient});
-    const timestamp = String(Math.floor(Date.now()/1000));
-    const {id:sourceSignalId,linked} = await json(request('/api/v1/signals/fixture-source',{method:'POST',
-      headers:{'content-type':'application/json','x-orbit-timestamp':timestamp,'x-orbit-signature':await signSource(secret,`${timestamp}.${sourceBody}`)},
-      body:sourceBody,
-    }),201);
-    assert.equal(linked,true);
+    async function submitInquiry(eventId:string) {
+      const body=JSON.stringify({eventId,type:'form.submitted',subject:'Synthetic intake',
+        occurredAt:new Date().toISOString(),record:{type:'opportunity',id:opportunityId},email:recipient});
+      const timestamp=String(Math.floor(Date.now()/1000));
+      const receipt=await json(request('/api/v1/signals/fixture-source',{method:'POST',
+        headers:{'content-type':'application/json','x-orbit-timestamp':timestamp,'x-orbit-signature':await signSource(secret,`${timestamp}.${body}`)},
+        body,
+      }),201);
+      assert.equal(receipt.linked,true);
+      return receipt.id as string;
+    }
+    const sourceSignalId=await submitInquiry('fixture-source-event');
+    let selectedSource=sourceSignalId;
     assert.equal((await form('/delegation/clients',{id:'fixture-agent',redirect_uri:'https://agent.example.test/callback'})).status,303);
     const agent = await grant('crm.evidence.read crm.handoff.write',[`opportunities/${opportunityId}`]);
     const otherScope = await grant('crm.evidence.read',[`contacts/${otherId}`]);
     const selection = async (handoffId:string, prepared?:ReservedSelection['prepared']):Promise<ReservedSelection> => ({
-      opportunityId,contactId,assigneeId:owner,sourceSignalId,handoffId,
+      opportunityId,contactId,assigneeId:owner,sourceSignalId:selectedSource,handoffId,
       opportunityRevision:(await snapshot(db,`opportunities/${opportunityId}`)).revision,
       prepared:prepared??{channel:'email',destination:recipient,subject:'Synthetic introduction',body:'Exactly this prepared material.\nNo provider call.'},
     });
@@ -218,11 +218,17 @@ test('PROSPECT-004 native reserved work keeps exact material private and separat
     assert.deepEqual(reports.map(response=>response.status).sort(),[200,409]);
     assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('phone'))).report?.outcome,'no_answer');
 
+    const phoneCallback = {channel:'phone',destination:'+12025550111',subject:null,body:'Synthetic callback.'} as const;
     const reply = await propose('reply');
+    const replyCompetitor = await propose('operator-reply-competitor',phoneCallback);
+    assert.equal(replyCompetitor.state,'reserved');
     if (reply.state !== 'reserved') assert.fail('Expected reserved reply fixture');
     await json(report('reply',reply.revision,'reply'),200);
     assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('reply'))).providerEvidence,null);
     assert.deepEqual(submissions,[]);
+    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('operator-reply-competitor'))).state,'cancelled');
+    const afterOperator = await propose('after-operator-reply',phoneCallback).catch(error => error);
+    selectedSource=await submitInquiry('fixture-post-operator-reply');
 
     async function draft(id:string,subject:string) {
       return (await json(person(`/api/v1/workbench/opportunities/${opportunityId}/drafts`,{contactId:id,subject,body:'Synthetic unrelated draft'}),201)).id;
@@ -252,6 +258,26 @@ test('PROSPECT-004 native reserved work keeps exact material private and separat
     assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('competing-callback'))).state,'cancelled');
     assert.equal((await person(url('competing-callback'))).status,409);
 
+    await assert.rejects(propose('revived-callback',{
+      channel:'phone',destination:'+12025550111',subject:null,body:'Same enquiry under a new ID.',
+    }),code('RESERVED_SOURCE_CHANGED'));
+    assert.equal(await db.prepare("SELECT id FROM handoff_tasks WHERE id='revived-callback'").first(),null);
+    selectedSource=await submitInquiry('fixture-unthreaded-enquiry');
+    const beforeHeld = await propose('before-held-reply',phoneCallback);
+    assert.equal(beforeHeld.state,'reserved');
+    const heldMail = new FormData();
+    heldMail.append('files',new File([eml({
+      From:recipient,To:'owner@orbit.test',Subject:'Synthetic unthreaded answer',
+      Date:new Date().toUTCString(),'Message-ID':'<unthreaded-case@capture.test>',
+    },'The synthetic customer replied.')],'answer.eml',{type:'message/rfc822'}));
+    await json(request('/api/v1/capture/imports',{method:'POST',headers:{cookie:ownerCookie,origin},body:heldMail}),201);
+    const held = await db.prepare(`SELECT s.id FROM signals s WHERE s.type='email.replied' AND s.confidence='observed'
+      AND s.linking_basis='Held for review' AND json_extract(s.payload_json,'$.email')=?
+      AND NOT EXISTS(SELECT 1 FROM signal_links WHERE signal_id=s.id)`).bind(recipient).first();
+    assert.ok(held);
+    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('before-held-reply'))).state,'cancelled');
+    const afterCapture = await propose('after-held-reply',phoneCallback).catch(error => error);
+    selectedSource=await submitInquiry('fixture-fresh-source-event');
     const stopped = await propose('stop'), competing = await propose('competing');
     if (stopped.state !== 'reserved' || competing.state !== 'reserved') assert.fail('Expected two native handoffs');
     const nextAt = new Date(Date.now()+2*86400000);
@@ -271,11 +297,18 @@ test('PROSPECT-004 native reserved work keeps exact material private and separat
     assert.equal(await db.prepare('SELECT contactability FROM contacts WHERE id=?').bind(contactId).first('contactability'),'do_not_contact');
     assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('stop'))).report?.outcome,'stop');
     assert.deepEqual(submissions,[recipient]);
+    const reopened = ['after-operator-reply','after-held-reply'];
+    const openedStates = await Promise.all(reopened.map(async id=>(await person(url(id))).status));
+    assert.ok(code('RESERVED_SOURCE_CHANGED')(afterOperator));
+    assert.ok(code('RESERVED_SOURCE_CHANGED')(afterCapture));
+    assert.deepEqual(openedStates,[404,404]);
+    for (const id of reopened) assert.equal(await db.prepare('SELECT id FROM handoff_tasks WHERE id=?').bind(id).first(),null);
     await json(person('/api/v1/records/contact/'+contactId,{confirmed:true},ownerCookie,'DELETE'),200);
     assert.equal(await db.prepare('SELECT count(*) n FROM prospect_reserved_acts').first('n'),0);
+    assert.equal(await db.prepare('SELECT contact_id FROM prospect_follow_up_stops WHERE contact_id=?').bind(contactId).first(),null);
     assert.equal(await db.prepare("SELECT count(*) n FROM timeline_entries WHERE source='prospect-reserved'").first('n'),0);
     await assert.rejects(verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('stop')),code('NOT_FOUND'));
   } finally {
-    await platform.dispose();
+    await state.dispose();
   }
-});
+}

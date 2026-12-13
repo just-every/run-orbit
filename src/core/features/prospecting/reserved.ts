@@ -66,7 +66,7 @@ async function nativeFacts(db: D1Database, target: RouteSelection) {
       .bind(target.contactId,'*'+target.destination.slice(1).split('').join('*')+'*').all<{id:string;phone:string}>();
     if (candidates.results.some(candidate => normalizedPhone(candidate.phone) === target.destination)) deny(409,'RESERVED_TARGET_CHANGED');
   }
-  const sourceArgs = [target.sourceSignalId,target.opportunityId];
+  const sourceArgs = [target.contactId,target.sourceSignalId,target.opportunityId];
   const source = await db.prepare(currentReservedSource).bind(...sourceArgs).first<{source_revision:string}>();
   if (!source) return deny(409,'RESERVED_SOURCE_CHANGED');
   const sourceRevision = source.source_revision;

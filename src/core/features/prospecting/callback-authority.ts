@@ -1,6 +1,6 @@
 import {revision} from '../delegation/protocol';
 import {inquiryDisclosure, prospectInquirySql} from './inquiry-authority';
-import type {ReservedRouteAuthority} from './reserved-authority';
+import {currentReservedSource,type ReservedRouteAuthority} from './reserved-authority';
 
 const customerCallback = `SELECT i.payload_hash,i.expires_at,configured.ciphertext,json_extract(policy.envelope,'$.revision') AS policy_revision
   FROM (${prospectInquirySql}) i JOIN call_credentials configured ON configured.id=1
@@ -12,7 +12,7 @@ const customerCallback = `SELECT i.payload_hash,i.expires_at,configured.cipherte
   AND json_extract(policy.envelope,'$.exp')>unixepoch('now')
   AND i.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')
   AND json_extract(i.values_json,'$.phone')=? AND json_extract(i.values_json,'$.preferred_channel')='Phone'
-  AND EXISTS(SELECT 1 FROM signal_links l WHERE l.signal_id=i.id AND l.record_type='opportunity' AND l.record_id=deal.id)
+  AND EXISTS(${currentReservedSource})
   AND EXISTS(SELECT 1 FROM json_each(i.reviewed_form,'$.form.fields') field
     WHERE json_extract(field.value,'$.id')='preferred_channel'
     AND json_extract(field.value,'$.type')='picklist' AND json_extract(field.value,'$.hidden') IS NULL)`;
@@ -20,7 +20,8 @@ const customerCallback = `SELECT i.payload_hash,i.expires_at,configured.cipherte
 export function reservedCallbackAuthority(db: D1Database): ReservedRouteAuthority {
   return async target => {
     if (target.channel !== 'phone') return {state: 'unavailable'};
-    const args = [target.opportunityId, target.assigneeId, target.sourceSignalId, target.contactId, inquiryDisclosure, target.destination];
+    const args = [target.opportunityId, target.assigneeId, target.sourceSignalId, target.contactId, inquiryDisclosure, target.destination,
+      target.contactId, target.sourceSignalId, target.opportunityId];
     const row = await db.prepare(customerCallback).bind(...args).first<{payload_hash:string;expires_at:string;ciphertext:string;policy_revision:number}>();
     if (!row) return {state: 'unavailable'};
     return {

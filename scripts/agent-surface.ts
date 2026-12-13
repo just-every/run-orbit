@@ -79,9 +79,35 @@ journey.find(item=>item.id==='accept_meeting_obligation').target={kind:'opportun
 step('graph_proposals','graph.propose',{$fixture:'graph',pointer:''});
 journey.find(item=>item.id==='graph_proposals').args={company_id:{$fixture:'graph',pointer:'/company_id'},signal_id:{$fixture:'graph',pointer:'/signal_id'},job_change:{$fixture:'graph',pointer:'/job_change'},close_date:{$fixture:'graph',pointer:'/close_date'},question:{$fixture:'graph',pointer:'/question'}};
 journey.find(item=>item.id==='graph_proposals').client='graph';
+const prospect=(pointer:string)=>({$fixture:'prospects',pointer});
+const emailProspect=(field:string)=>prospect('/email/'+field);
+const phoneProspect=(field:string)=>prospect('/phone/'+field);
+const companyId=emailProspect('companyId');
+step('prospect_selection','prospects.select',{companyId,contactId:emailProspect('contactId'),opportunityId:emailProspect('opportunityId'),expectedRevision:0});
+journey.find(item=>item.id==='prospect_selection').target={kind:'company',id:companyId};
+step('prospect_list','prospects.list',{});
+step('prospect_claim','prospects.record_claim',{companyId,expectedRevision:from('prospect_selection','/revision'),
+ dimension:'email_eligibility',value:'supports',source:{kind:'signal',id:emailProspect('signalId'),link:'contact',basis:'observed'},expiresAt:prospect('/expiresAt')});
+journey.find(item=>item.id==='prospect_claim').target={kind:'company',id:companyId};
+step('prospect_withdraw','prospects.withdraw_claim',{companyId,claimId:from('prospect_claim','/claimId'),expectedRevision:from('prospect_claim','/revision')});
+journey.find(item=>item.id==='prospect_withdraw').target={kind:'company',id:companyId};
+for(const id of ['prospect_selection','prospect_claim','prospect_withdraw'])delete journey.find(item=>item.id===id).inject;
+step('prospect_draft','drafts.create',{kind:'opportunity',id:emailProspect('opportunityId'),contact_id:emailProspect('contactId'),
+ subject:'Your reporting enquiry',body:'Here are the reporting options you asked about.'});
+step('prospect_draft_read','drafts.read',{id:from('prospect_draft','/id')});
+step('prospect_email','prospects.contact',{id:from('prospect_draft','/id'),revision:from('prospect_draft_read','/draft/revision'),evidence_id:emailProspect('signalId')},
+ [{class:'external',facts:{measure:1,counterparty:'new'}}]);
+journey.find(item=>item.id==='prospect_email').target={kind:'contact',id:emailProspect('contactId')};
+delete journey.find(item=>item.id==='prospect_email').inject;
+step('prospect_callback','prospects.prepare_callback',{opportunity_id:phoneProspect('opportunityId'),handoff_id:phoneProspect('handoffId'),
+ contact_id:phoneProspect('contactId'),evidence_id:phoneProspect('signalId'),destination:phoneProspect('destination'),opener:'You asked about reporting.'},
+ [{class:'gated',facts:{measure:1,provider:'twilio',step:'live callback'}}]);
+journey.find(item=>item.id==='prospect_callback').target={kind:'opportunity',id:phoneProspect('opportunityId')};
+delete journey.find(item=>item.id==='prospect_callback').inject;
+step('prospect_callback_status','prospects.callback_status',{opportunity_id:phoneProspect('opportunityId'),handoff_id:phoneProspect('handoffId')});
 step('witness','operations.read',{});
 step('events','events.list',{limit:200});
-const surface={schema:'rer-agent-surface/1',seed:'orbit',specialist:'sales rep',tools,resources:orbitResources(bindings).map(item=>item.uriTemplate).sort(),notTools:orbitNotTools(),witness:{tool:'orbit.operations.read',args:{}},escalations:[],journey,verification:{network:{module:'tests/agent-door/ai-network.mjs',origins:['https://api.openai.com']},fixtures:{module:'tests/agent-door/workflow-fixture.mjs'},owner:{bindings:{OPENAI_API_KEY:{module:'tests/agent-door/ai-binding.mjs'},AI_MODEL:{module:'tests/agent-door/ai-binding.mjs'},AI_INPUT_COST_PER_MILLION:{module:'tests/agent-door/ai-rate.mjs'},AI_OUTPUT_COST_PER_MILLION:{module:'tests/agent-door/ai-rate.mjs'},RER_MANAGEMENT_ORIGIN:'issuer',RER_INSTALLATION_ID:'installationId',MAIL_FROM:'email',ORBIT_ENCRYPTION_KEY:{module:'tests/agent-door/capture-encryption.mjs'},CAPTURE_MAIL_ADDRESS:{module:'tests/agent-door/capture-mailbox.mjs'}},initializer:'tests/agent-door/initialize-owner.mjs'},journey:'tests/agent-door/native-journey.mjs',replayAdmission:{prepare:['public_company','public_read','public_update']},reviewers:[{label:'sales-review',email:'jamie-review@example.test',initializer:'tests/agent-door/initialize-reviewer.mjs'}]}};
+const surface={schema:'rer-agent-surface/1',seed:'orbit',specialist:'sales rep',tools,resources:orbitResources(bindings).map(item=>item.uriTemplate).sort(),notTools:orbitNotTools(),witness:{tool:'orbit.operations.read',args:{}},escalations:[],journey,verification:{network:{module:'tests/agent-door/ai-network.mjs',origins:['https://api.openai.com']},fixtures:{module:'tests/agent-door/workflow-fixture.mjs'},owner:{bindings:{OPENAI_API_KEY:{module:'tests/agent-door/ai-binding.mjs'},AI_MODEL:{module:'tests/agent-door/ai-binding.mjs'},AI_INPUT_COST_PER_MILLION:{module:'tests/agent-door/ai-rate.mjs'},AI_OUTPUT_COST_PER_MILLION:{module:'tests/agent-door/ai-rate.mjs'},RER_MANAGEMENT_ORIGIN:'issuer',RER_INSTALLATION_ID:'installationId',MAIL_FROM:'email',MAIL_REPLY_TO:'email',SENDGRID_UNSUBSCRIBE_GROUP_ID:{module:'tests/agent-door/mail-group.mjs'},ORBIT_ENCRYPTION_KEY:{module:'tests/agent-door/capture-encryption.mjs'},CAPTURE_MAIL_ADDRESS:{module:'tests/agent-door/capture-mailbox.mjs'}},initializer:'tests/agent-door/initialize-owner.mjs'},journey:'tests/agent-door/native-journey.mjs',replayAdmission:{prepare:['public_company','public_read','public_update']},reviewers:[{label:'sales-review',email:'jamie-review@example.test',initializer:'tests/agent-door/initialize-reviewer.mjs'}]}};
 const encoded=JSON.stringify(surface,null,2)+'\n';
 if(process.argv.includes('--check')) {if(await readFile('agent-surface.json','utf8')!==encoded)throw new Error('Agent surface drift: run pnpm exec tsx scripts/agent-surface.ts');}
 else await writeFile('agent-surface.json',encoded);

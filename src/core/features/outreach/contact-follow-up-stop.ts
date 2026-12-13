@@ -2,6 +2,12 @@ import {createId} from '../../shared/ids';
 import {nativeMailDatabase,recordMailDatabase} from './record-mail-storage';
 import {staleDraftReason} from './stop-reason';
 
+/** Stop evidence is committed even if no follow-up was queued at the time. */
+export function prospectFollowUpOpen(contact:string,sourceReceivedAt:string){
+ return `NOT EXISTS(SELECT 1 FROM prospect_follow_up_stops stop
+  WHERE stop.contact_id=${contact} AND stop.stopped_at>=${sourceReceivedAt})`;
+}
+
 /** The caller supplies the exact recipient selection from its authorized stop. */
 export function stopContactFollowUps(db:D1Database,recipients:string,bindings:unknown[],at:string,reason:string){
  const native=nativeMailDatabase(db),record=recordMailDatabase(native),stopId=createId();
@@ -34,6 +40,9 @@ export function stopContactFollowUps(db:D1Database,recipients:string,bindings:un
     ${cancelled} AND m.opportunity_id IN(SELECT id FROM opportunities WHERE lifecycle='open')`).bind(at,stopId,...bindings),
   ];
  }).concat(
+  native.prepare(`INSERT INTO prospect_follow_up_stops(contact_id,stopped_at)
+   SELECT id,? FROM contacts WHERE id IN(${recipients})
+   ON CONFLICT(contact_id) DO UPDATE SET stopped_at=max(stopped_at,excluded.stopped_at)`).bind(at,...bindings),
   record.prepare(`UPDATE record_mail_obligations SET closed_at=?,closed_reason=?
    WHERE closed_at IS NULL AND contact_id IN(${recipients})`).bind(at,reason,...bindings),
   native.prepare(`UPDATE handoff_tasks SET status='cancelled',revision=lower(hex(randomblob(16))),updated_at=?

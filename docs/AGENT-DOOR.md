@@ -8,13 +8,17 @@ Orbit exposes its current agent tools through `/mcp`. Discovery supports MCP
 under the company's signed policy. A token's email address never selects a
 person or grants a sales role.
 
-This adoption currently supports CRM reads and edits, cited internal handoffs,
-private drafts, native report measurements, exact saved-report deletion, reasoned forecasts
-and private Capture address rotation. Customer
-sending, scheduling, calling, marketing handoff, provider sync, public-form
-activation, access administration and broader erasure are not exposed by this registry.
-Use their existing native screens and admission requirements. This is a limited
-surface, not completion of Orbit's full agent adoption.
+The registry supports CRM reads and edits, cited internal handoffs, private
+drafts, native report measurements, exact saved-report deletion, reasoned
+forecasts and private Capture address rotation. The prospecting tools can
+submit an exact first email in response to an eligible published enquiry
+under current company policy and Pause. They can also prepare an owner
+callback when the customer selects Phone. The owner takes the conversation
+through the installation’s existing calling connection.
+
+Use the native screens and their admission requirements for other customer
+sending, scheduling and calling, marketing handoff, provider sync, public
+form activation, access administration and broader erasure.
 
 ## Prepare a seller's day
 
@@ -28,8 +32,7 @@ seller authority.
 Edit a permitted CRM field at its actual revision. Keep deal amount and forecast
 estimates separate from payment, legal acceptance and independently observed
 customer events. Prepare and revise an exact saved draft, then inspect it. Draft
-preparation does not approve, schedule or send a message. Customer-send tools
-still need native integration with the aligned company-policy contract.
+preparation does not approve, schedule or send a message.
 
 ## Follow up a deal that has gone quiet
 

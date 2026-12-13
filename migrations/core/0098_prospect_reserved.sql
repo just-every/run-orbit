@@ -1,3 +1,9 @@
+-- The latest exact-person stop also closes earlier first-touch sources that had no queued work.
+CREATE TABLE prospect_follow_up_stops (
+  contact_id TEXT PRIMARY KEY REFERENCES contacts(id) ON DELETE CASCADE,
+  stopped_at TEXT NOT NULL
+);
+
 -- Private material and attributed outcomes for an existing native handoff.
 CREATE TABLE prospect_reserved_acts (
   handoff_id TEXT PRIMARY KEY REFERENCES handoff_tasks(id) ON DELETE CASCADE,
