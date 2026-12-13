@@ -7,6 +7,12 @@ let callbackSuffix = 0;
 
 export async function prepareProspects({request,origin,cookie,database}, ownerId) {
  const db = await database('DB');
+ // Different policy phases share the disposable installation and its loopback
+ // network. Wait for its public form rate window when it cannot fit two more.
+ const expiry = await db.prepare(`SELECT max(expires_at) AS expires_at FROM public_rate_limits
+  WHERE bucket LIKE 'form-network:%' AND count>8`).first('expires_at');
+ const remaining = Number(expiry)-Date.now();
+ if(remaining>0) await wait(remaining+5);
  async function native(path, body, {authenticated = true, method = body ? 'POST' : 'GET'} = {}) {
   const response = await request(new URL(path,origin).href,{
    method, headers:{Origin:origin,'Content-Type':'application/json',...(authenticated?{Cookie:cookie}:{})},

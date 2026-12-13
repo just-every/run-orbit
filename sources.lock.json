@@ -9595,7 +9595,7 @@
       "executable": false
     },
     "tests/agent-door/prospect-fixture.mjs": {
-      "sha256": "6fad35506752442efa22c213624a8f5a276a1fa524a9e5f0a3e0c2ab56847fe1",
+      "sha256": "aa60708a91855cf235bf594e8dd5c1483737eb3b4d67e743db41612e8a316d60",
       "executable": false
     },
     "tests/agent-door/workflow-fixture.mjs": {
