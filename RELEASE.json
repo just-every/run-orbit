@@ -4,17 +4,66 @@
   "date": "2026-12-13",
   "publicReleaseNotes": "A company agent can prepare and send the exact first email for a current website enquiry that permits a one-to-one reply. Orbit uses the company’s configured sender, policy and Pause. A verified reply stops queued follow-ups for that person, including on other opportunities. Activity retains the reply and the sender’s acceptance receipt. When the customer requested a phone callback, the agent can prepare the number and opener for the installation owner’s configured calling line. The owner takes the call and records the outcome. The agent can verify any matching signed call receipt. The signed Orbit door can track a native shortlist and dated evidence for fit, role and timing. Archive transfer preserves evidence, holds unresolved sends for review and cancels queued work. Shared deals keep unrelated handoffs when a contact is merged or erased. The review list can continue to older authorized decisions.",
   "contractChanges": {
-    "added": [
-      "PROSPECT-001",
-      "PROSPECT-002",
-      "PROSPECT-003",
-      "PROSPECT-004",
-      "PROSPECT-005",
-      "PROSPECT-006",
-      "PROSPECT-007",
-      "PROSPECT-008",
-      "PROSPECT-009"
-    ]
+    "PROSPECT-001": {
+      "change": "added",
+      "summary": "The shortlist links each prospecting case to its account, owner, next action and permitted evidence of fit or competing contact."
+    },
+    "PROSPECT-002": {
+      "change": "added",
+      "summary": "Research links claims about fit, role, timing and channel eligibility to dated, permitted evidence and flags uncertainty, conflicts and stale sources."
+    },
+    "PROSPECT-003": {
+      "change": "added",
+      "summary": "First contact requires a current, authorized revision with the exact sender, destination, message or opener and supporting evidence."
+    },
+    "PROSPECT-004": {
+      "change": "added",
+      "summary": "The agent hands off only steps a person must perform, rechecks readiness and resumes with an attributed result."
+    },
+    "PROSPECT-005": {
+      "change": "added",
+      "summary": "Person-level stops and exits apply across channels, block competing work while outcomes are uncertain and survive replay and import."
+    },
+    "PROSPECT-006": {
+      "change": "added",
+      "summary": "The case history attributes each outcome to its source and distinguishes drafts, human reports, provider receipts, replies, bookings and qualified conversations."
+    },
+    "PROSPECT-007": {
+      "change": "added",
+      "summary": "Licensed list imports preserve stops and history without activating queued work, and exports include permitted evidence and attributed outcomes."
+    },
+    "PROSPECT-008": {
+      "change": "added",
+      "summary": "Orbit’s MCP tools use the same saved sales actions, access checks and company policy as the seller, with server-assessed risk and receipts identifying the actor."
+    },
+    "PROSPECT-009": {
+      "change": "added",
+      "summary": "The later discovery target requires licensed connectors to enforce supplier limits on use, retention, cost and erasure while preserving permitted owned evidence."
+    },
+    "SEQUENCE-003": {
+      "change": "changed",
+      "summary": "Company policy determines whether a rendered enrollment batch requires review.",
+      "was": "A rep reviewed each recipient’s eligibility and rendered messages together before approving enrollment in one batch.",
+      "now": "Orbit saves the exact batch for the policy decision and shows it for review when required, retaining eligibility checks and per-item edits."
+    },
+    "SEQUENCE-004": {
+      "change": "changed",
+      "summary": "Sequence enrollment follows company policy and reserves only necessary call or LinkedIn steps for a person.",
+      "was": "A rep reviewed exact email content for every recipient and step, and a person performed and recorded every call and LinkedIn step.",
+      "now": "Enrollment preserves exact content and revision checks, requires review when policy calls for it and records who performed each permitted step."
+    },
+    "SEQUENCE-006": {
+      "change": "changed",
+      "summary": "Batch dispatch requires a current policy decision and matching rendered content for each step.",
+      "was": "One approval bound the sequence version and each message hash, allowing unchanged due steps to send on schedule without another approval.",
+      "now": "The decision binds the version and hashes, with review when required, and dispatch rechecks policy and saved bytes while isolating changed recipients for review."
+    },
+    "SEQUENCE-007": {
+      "change": "changed",
+      "summary": "Company policy determines whether a workflow enrollment group needs a reviewer.",
+      "was": "Workflow enrollments waited for the owner to review and approve each group of contacts by sequence and day before sending.",
+      "now": "Each owner, sequence and day group retains eligibility and exact revision checks, records the decision and any approver, and waits for designated review when required."
+    }
   },
   "proseChanges": [],
   "extensionPointChanges": [],
