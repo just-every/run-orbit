@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "60f13cfaeb353e8cdf960af6a8092a6db0bdd2c06c95c5881f1fa68b3d83dec9",
+      "sha256": "a14fbe0b267b808607af8a9e164eba1c18131a5a5f32a12b4a19436c590c5a41",
       "executable": false
     },
     "CLAUDE.md": {
@@ -2915,11 +2915,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "7d02a1e742ae36a0c40a0c62f435d493c55bece870d6cbcaaf8cbecd908db41f",
+      "sha256": "0be82c9db88c98436225f67a91cecd5db8260ce4a99a325059bde1df60f4d1ae",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "55719d07d64f30d59a2026daf49cdd71a3387b3fe163e525da04a331b1ee0adc",
+      "sha256": "d16aa46a4f6ff8dfadc9f6d35590227d1d6215dcbf00539456f3340230ba1557",
       "executable": false
     },
     "rer-project.json": {
@@ -3139,7 +3139,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "c44d930794c9bf73bee54af45b4709b8addb3c24f449e1356a0704635007f7a4",
+      "sha256": "4e2856d610e4816213c687d6beb0176f2f0de824f4696ad99922727f23a3b019",
       "executable": false
     },
     "scripts/installer/hosted-deploy.mjs": {
@@ -3155,7 +3155,7 @@
       "executable": false
     },
     "scripts/installer/owner-kit/index.mjs": {
-      "sha256": "7b6130e22e80041c471684492e920e28be78264016b75055e4110450842abbe4",
+      "sha256": "e0e45ab77bbdf96de4828e03ab74a4fb72d389b9fd22a9d16dd236ba5f4eb5e5",
       "executable": false
     },
     "scripts/installer/owner-kit/package.json": {

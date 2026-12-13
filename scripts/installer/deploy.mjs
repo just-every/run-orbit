@@ -3,7 +3,7 @@ import {captureRedirects} from './capture-notices.mjs';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cloudflare, ownerTarget, ownerPlan, ownerWorkerName, ownerDeploy, settleOwnerState, ownerCommand, packageBuild } from './owner-kit/index.mjs';
+import { cloudflare, ownerTarget, ownerPlan, ownerWorkerName, ownerDeploy, settleOwnerState, packageBuild } from './owner-kit/index.mjs';
 import { missing, invalid, refuse } from '@runeditrun/rer/errors';
 import { withoutLocalSettings } from '@runeditrun/rer/internal/cli/local-env.mjs';
 
@@ -39,10 +39,6 @@ export async function declaration(root, env = process.env) {
 export function orbitDeploy(lifecycle) {
  const deploy = async ({ root, options, store, signal, operationToken, answerInput }) => {
   const environment = options.environment ?? 'production';
-  if (options.putBack && !options.dryRun) {
-   return ownerCommand(['put-back', '--declaration', 'deploy.json', '--environment', environment, '--version', options.putBack],
-    process.env, { cwd: root, signal, notice: line => store.report(line) });
-  }
   // rer puts `--answers` values for declared secrets in the environment; the address of a sign-in provider is a variable.
   const provider = answerInput?.answers.IDENTITY_PROVIDER;
   const plan = await declaration(root, { ...(provider ? { IDENTITY_PROVIDER: provider } : {}), ...process.env });
@@ -98,6 +94,5 @@ export function orbitDeploy(lifecycle) {
   // rer reads its kit record from state and redacts the deployed token; it never prints it.
   return { deployed: true, origin: receipt.origin, state: statePath, ...(setupToken ? { setupToken } : {}) };
  };
- // Expose the custom actions that this adapter actually handles.
- return Object.assign(deploy, { acceptsDeployAnswers: true, acceptsPutBackVersion: true });
+ return Object.assign(deploy, { acceptsDeployAnswers: true });
 }

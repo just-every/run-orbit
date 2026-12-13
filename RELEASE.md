@@ -4,6 +4,6 @@ Date: 2026-12-13
 
 Previous version: 0.4.33
 
-Orbit’s ordinary hosted uploader now records the acknowledged previous Worker and the settings it inherited. A supported rer launcher can request a put-back to that recorded adjacent version. Missing or stale evidence, changed settings and changed resources still stop recovery.
+Orbit records the previous Worker version and inherited settings after an acknowledged upload. Keep the deployment record with the installation. Orbit’s ordinary adapter uses the released rer 0.2.247 owner upload kit.
 
-No schema change or new setting. Use the normal signed update. Orbit uses the released rer 0.2.247 owner deployment kit for uploads and guarded put-back. Preserve the deployment record. Existing settings evidence cannot be reconstructed from an older upload.
+No schema change or new setting. Use the normal signed update with the installation’s existing deploy grant. The custom adapter still refuses rer deploy --put-back. Older uploads cannot gain inheritance evidence retroactively.
