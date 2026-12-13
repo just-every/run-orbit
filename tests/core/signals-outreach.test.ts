@@ -245,9 +245,20 @@ test('BASE-OPS-004 OUT-006 provider retry expiry fails before quiet-hours deferr
 
 test('OUT-017 record mail preserves exact approval, sender promises, custody and OUT-004 header-only reply matching',async context=>{
  const {ProviderRepository}=await import('../../src/core/features/outreach/provider-repository');const f=await fixture(),outreach=new OutreachRepository(db),approval=new ApprovalRepository(db),provider=new ProviderRepository(db);
+ const now=new Date('2032-01-05T10:00:00Z');
+ const first=await outreach.createDraft(f.opportunityId,{contactId:f.contactId,subject:'First message',body:'Reviewed first message'},f.actor);
+ const reviewed=await approval.approve(first.id,1,f.actor,{now});
+ const service=new OutreachService(db,{send:async()=>({providerMessageId:createId()})});
+ assert.equal((await service.submit(reviewed)).state,'accepted');
+ const sent=await approval.message(reviewed.id);
  const draft=await outreach.createDraft(f.opportunityId,{contactId:f.contactId,subject:'Same subject',body:'Reviewed'},f.actor);
- const message=await approval.approve(draft.id,1,f.actor,{now:new Date('2032-01-05T10:00:00Z'),scheduledAt:'2032-01-05T11:00:00Z'});
- const reply={id:createId(),sender:f.email,subject:'Same subject',body:'Customer reply',messageId:`<${createId()}@customer.example>`,references:message.message_id,occurredAt:f.at};
+ const message=await approval.approve(draft.id,1,f.actor,{now,scheduledAt:'2032-01-05T11:00:00Z'});
+ const reply={id:createId(),sender:f.email,subject:'Same subject',body:'Customer reply',messageId:`<${createId()}@customer.example>`,references:sent.message_id,occurredAt:new Date().toISOString()};
+ const unsentReference={...reply,id:createId(),subject:'Unsent reference only',messageId:`<${createId()}@customer.example>`,references:message.message_id};
+ await provider.reply(unsentReference,await payloadHash(JSON.stringify(unsentReference)));
+ assert.ok((await provider.unlinkedReplies()).some(row=>row.subject===unsentReference.subject&&row.sender===f.email));
+ assert.equal(await db.prepare('SELECT id FROM signals WHERE source_event_id=?').bind(unsentReference.id).first(),null);
+ assert.equal((await approval.message(message.id)).state,'scheduled');
  await provider.reply(reply,await payloadHash(JSON.stringify(reply)));await provider.reply(reply,await payloadHash(JSON.stringify(reply)));
  assert.equal((await approval.message(message.id)).state,'cancelled');const count=await db.prepare('SELECT COUNT(*) AS n FROM signals WHERE source_event_id=?').bind(reply.id).first<{n:number}>();assert.equal(count?.n,1);
  const unmatched={...reply,id:createId(),messageId:`<${createId()}@customer.example>`,references:''};await provider.reply(unmatched,await payloadHash(JSON.stringify(unmatched)));
