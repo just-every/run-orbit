@@ -671,7 +671,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "42d4efca182c316ae54d1a2172953313f7f72cf6b950dedb98e7c37df235766b",
+      "sha256": "88388842a5f15e9103e1c57a9f2cef63645919a09609d8b2b71213a67f95477f",
       "executable": false
     },
     "BASELINE.md": {
@@ -2799,7 +2799,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "123b291222d35930e53121b576dac070da597cf1c10ea6803d23a8a2dd7a08ff",
+      "sha256": "42e8d7905c9c4c33881ea07931a3199e06178712339cff3af94354b36f499cc8",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -2819,7 +2819,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "600c7b0425602bea7ce8c9e5e7306e5228df71ae380926056ed11f79a1d8c652",
+      "sha256": "9d2002f95f41fa3f8c2597f08633a531db36fcbfdcc496384f5ce570a13d2b2b",
       "executable": false
     },
     "pnpm-workspace.yaml": {
@@ -3747,7 +3747,7 @@
       "executable": false
     },
     "src/base/modules/agent-door/reviews.ts": {
-      "sha256": "42f498ae5d0e0ff91d5837824ae169945a224a22502476de3eebfebbab87aa16",
+      "sha256": "99a7efd46489da478cfc8f4db57bc8b4b34a5827560cba0e4afa78954f320a52",
       "executable": false
     },
     "src/base/modules/agent-door/schema/agent-door.sql": {
@@ -9571,7 +9571,7 @@
       "executable": false
     },
     "tests/agent-door/conformance-clock.mjs": {
-      "sha256": "40a16da1a46d4cd6dc608238e5c589656cf41e640ec58122e82a849810fd5f45",
+      "sha256": "c0e170d41bf1339772bae55e97a1378d8177deed7afcc604895c71010c92cd2b",
       "executable": false
     },
     "tests/agent-door/graph-browser-journey.mjs": {

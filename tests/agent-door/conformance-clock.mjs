@@ -1,6 +1,6 @@
 import {readFile,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {checkAgentDoor} from '../../node_modules/@runeditrun/rer/cli/agent-door.mjs';
+import {checkAgentDoor} from '../../node_modules/@runeditrun/rer-conformance/cli/agent-door.mjs';
 
 function installTrialClock(offset) {
  const RealDate = globalThis.Date;
