@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "89285a39f5223600ef465077210d38d4851e62be8d31b239d24bb625b9caeb37",
+      "sha256": "60f13cfaeb353e8cdf960af6a8092a6db0bdd2c06c95c5881f1fa68b3d83dec9",
       "executable": false
     },
     "CLAUDE.md": {
@@ -2787,7 +2787,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "04c9291ea01eb3682c2563c854eb1cd24ef7b9455978b0ebfa0b1a8cb17c0d05",
+      "sha256": "789047daf35057f012d5e479e20888a2e9936b48744f3da00d9a4657040b1d26",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -2807,11 +2807,11 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "399d537cae7fe34cc50cc1b577cf000c69dc410d299eac34cc9d7925e82f78b6",
+      "sha256": "600c7b0425602bea7ce8c9e5e7306e5228df71ae380926056ed11f79a1d8c652",
       "executable": false
     },
     "pnpm-workspace.yaml": {
-      "sha256": "226909e7726c235c6b854540949bc8144625420ccdd6298fca1f7885d8bfe524",
+      "sha256": "4feb68100f87c6a0745137a935d5ac8dbcc26c04fceaa42dd16d287f8b04ca2c",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -2915,11 +2915,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "6f3e4125fcd3c716598aeacaef4b3c0f9aa43006af500ef852046ef3b8da9dc7",
+      "sha256": "7d02a1e742ae36a0c40a0c62f435d493c55bece870d6cbcaaf8cbecd908db41f",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "e7fb99ac57216a7f6dc992ef62dc8b1eb751df8686f57cd02a96868819c8b9db",
+      "sha256": "55719d07d64f30d59a2026daf49cdd71a3387b3fe163e525da04a331b1ee0adc",
       "executable": false
     },
     "rer-project.json": {
@@ -3139,7 +3139,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "47364584aa0f80ed93cba966e20c777356f87b97b67147e7e6781421f901822d",
+      "sha256": "c44d930794c9bf73bee54af45b4709b8addb3c24f449e1356a0704635007f7a4",
       "executable": false
     },
     "scripts/installer/hosted-deploy.mjs": {
@@ -3152,6 +3152,14 @@
     },
     "scripts/installer/local.mjs": {
       "sha256": "24ad0ec60e532236147533c60e072b7b77ddfd4198a5744a8663d8f99e820f21",
+      "executable": false
+    },
+    "scripts/installer/owner-kit/index.mjs": {
+      "sha256": "7b6130e22e80041c471684492e920e28be78264016b75055e4110450842abbe4",
+      "executable": false
+    },
+    "scripts/installer/owner-kit/package.json": {
+      "sha256": "4548a25641a97bb712969de8f2a363bc16bb782c8b3df70936b6c6afd8582388",
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
@@ -3287,7 +3295,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "fb6e3b556f9b47cec57cb02b2b2a2d3dfed99e9948cc7115938fc2139b35ae0c",
+      "sha256": "f9668ad9bd6bb072b7b8efe6b7b0ef29d45569c8a947a11ed20c9abaf79061c5",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {

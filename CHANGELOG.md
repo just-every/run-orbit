@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.34 — 2026-12-13
+
+- Orbit’s ordinary hosted uploader now records the acknowledged previous Worker and the settings it inherited. A supported rer launcher can request a put-back to that recorded adjacent version. Missing or stale evidence, changed settings and changed resources still stop recovery.
+- No schema change or new setting. Use the normal signed update. Orbit uses the released rer 0.2.247 owner deployment kit for uploads and guarded put-back. Preserve the deployment record. Existing settings evidence cannot be reconstructed from an older upload.
+
 ## 0.4.33 — 2026-12-12
 
 - When a deal lacks fields required by its destination stage, Orbit now returns `invalid_arguments` with the reason `missing_stage_fields`. Managers can check `required_fields` in `orbit.pipelines.list` with `records:read`, supply the missing values and use a new idempotency key. A stale revision still returns `revision_conflict`. Company approvals are unchanged.

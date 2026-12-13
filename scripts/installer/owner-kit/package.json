@@ -1,0 +1,8 @@
+{
+  "name": "@orbit/owner-kit",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@runeditrun/rer": "0.2.247"
+  }
+}
