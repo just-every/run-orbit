@@ -91,7 +91,7 @@ Open the opportunity from NOW, choose **Write follow-up**, save the exact messag
 
 In **Settings › Forms**, leave **Optional consent wording** blank to use the one-to-one enquiry notice. Enable opportunity creation, pick its owner, then review and publish the form. When a customer requests a reply, open the resulting opportunity from **NOW** and check its form evidence. A connected company agent can use that evidence to prepare the exact first email and submit it through your configured sender under company policy and Pause. Check Activity for the reply and the outreach receipt for acceptance. A verified reply stops queued follow-ups for that person, including those on other opportunities.
 
-For a local trial, sign in with `RER_OPEN`, then open the enquiry in NOW and save a draft from its opportunity. The agent path requires a paired Business installation and an `app.access` bearer with the current prospect and outreach scopes. Run the managed journey through the isolated verification below to exercise the signed path with synthetic enquiries and an isolated mail provider edge. [Orbit agent guide](docs/AGENT-DOOR.md#follow-up-on-a-permitted-enquiry)
+For a local trial, sign in with `RER_OPEN`, then open the enquiry in NOW and save a draft from its opportunity. The agent path requires a paired Business installation and an `app.access` bearer with the current prospect and outreach scopes. Run `rer run verify:app` to exercise the signed path with synthetic enquiries and an isolated mail provider edge. [Orbit agent guide](docs/AGENT-DOOR.md#follow-up-on-a-permitted-enquiry)
 
 To offer callbacks, add a `phone` field and a visible `preferred_channel` picklist with `Phone` and `Email`, and assign the form’s opportunities to the installation owner. If the customer selects `Phone` and the installation owner has connected Twilio under **Settings › Integrations**, the agent can prepare the number and opener for the owner’s configured line. The owner opens the handoff and records the outcome. The agent reads it and can check any matching signed call receipt. See [the Orbit agent guide](docs/AGENT-DOOR.md#follow-up-on-a-permitted-enquiry).
 
@@ -112,7 +112,7 @@ The installation owner can create a named, expiring API credential for selected 
 Stop `dev` and `preview` before CLI export, import, reset, build or verification (`rer dev --stop` and `rer preview --stop`).
 
 ```sh
-rer verify
+rer run verify:app
 rer reset --yes
 rer export --output exports/orbit.rer
 rer import --input exports/orbit.rer
