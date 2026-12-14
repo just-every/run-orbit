@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "47925d618fd51c026724bccbcaf715051fe8d64b33851a89daa1edfd5bc6a94b",
+      "sha256": "5fe5400f694b0b23b612f92dd89b66673056c72e44c0009957fb5522c2c3cb1d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "a50af9d0ab3d78d7ce7ee98e20981c449550181a7f12cad541cf8fc7f3608723",
+      "sha256": "7fb613b75fa9a5e864315ab277e67597ecec1df797f175bf617ec93d14c6cf55",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -2799,7 +2799,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "54720bbea40f260b028a19fb1aaf21cc899f0beb928b53f52a315583ec34a0ab",
+      "sha256": "1db6746beae3d45cf4d6f84d4ad4f936dec3301d25a4d45670c99b6ba7b3617c",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -2927,11 +2927,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b511162e93637d8ecd78cec3b23ab61499bb5289191d84718e061cfeb8295377",
+      "sha256": "b977b83f05824a70ddd8316d688c129d0654835fff15a8ab8cd676977c6b8c5a",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "9d2ff84b99ea9d2d2981e8ac6dcd2852e83348b6625ea1b5c8da8416f5e88c78",
+      "sha256": "d7d79ec28b4da6a3479febb8ed55264e3b275d6188f0ba99ed01edbefe66e6ea",
       "executable": false
     },
     "rer-project.json": {
@@ -3307,7 +3307,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "6ed63bad4e99165eab250be969cb43a46af4dbcba6513d95fc9165cda394beb7",
+      "sha256": "e03c9e1e04f1a41b384b0ea13b085217ecb4a5466ca55415b95e3bcc7af549e3",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
@@ -4467,7 +4467,7 @@
       "executable": false
     },
     "src/core/features/agent-door/prospect-evidence.ts": {
-      "sha256": "03ef492bf9e1eab722b383d3c0ece459b3436ada19e983998e0480f58f945eb7",
+      "sha256": "0bbab96639633bd85c610e1784c5b732ef1da09094b175115d2553e0fc7371a6",
       "executable": false
     },
     "src/core/features/agent-door/records.ts": {

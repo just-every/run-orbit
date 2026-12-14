@@ -62,6 +62,13 @@ known. Record dated fit, role, timing and contact eligibility with
 `orbit://prospects/<company id>`. Request `prospects:read` for those reads and
 `prospects:write` for changes.
 
+The `evidence` summary covers the whole company. A conflict can span several
+pages of `claims`. When `nextClaim` has a value, use `resources/read` again with
+`orbit://prospects/<company id>;beforeClaim=<nextClaim>`. Keep the company ID
+and replace the cursor with each page’s `nextClaim` until it is `null`.
+Compare the fresh claims’ sources, observation dates and expiry dates before
+drawing a conclusion.
+
 For an incoming enquiry that explicitly requests a one-to-one reply, read the
 opportunity’s linked form evidence with `orbit.signals.list`. Prepare the
 exact reply as a draft. Call `orbit.prospects.contact` with the draft `id`,

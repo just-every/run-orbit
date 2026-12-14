@@ -70,12 +70,14 @@ export function prospectEvidenceTools(bindings: PlatformBindings) {
 export function prospectEvidenceResource(bindings: PlatformBindings): ResourceDefinition {
   return {
     uriTemplate: 'orbit://prospects/{companyId}', name: 'Prospect evidence',
+    description: 'Read dated claims and the full evidence summary. For older claims, append ;beforeClaim=<nextClaim> to the company URI until nextClaim is null.',
     scope: prospectEvidenceScopes.read, classes: ['standard'], classify: standard,
     async read(uri, ctx) {
-      const id = evidenceRecordId.safeParse(uri.replace(/^orbit:\/\/prospects\//, ''));
-      if (!id.success) return null;
+      // Keep the cursor in the same path segment. The door matches a single template variable.
+      const [companyId, beforeClaim, extra] = uri.replace(/^orbit:\/\/prospects\//, '').split(';beforeClaim=');
+      if (extra !== undefined) return null;
       try {
-        return {json: await (await ProspectEvidence.forAgent(bindings, ctx)).readCandidate({companyId: id.data}), untrusted: true};
+        return {json: await (await ProspectEvidence.forAgent(bindings, ctx)).readCandidate({companyId, beforeClaim}), untrusted: true};
       } catch {
         return null;
       }
