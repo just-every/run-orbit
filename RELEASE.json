@@ -1,86 +1,12 @@
 {
-  "version": "0.4.35",
-  "previousVersion": "0.4.34",
-  "date": "2026-12-13",
-  "publicReleaseNotes": "A company agent can prepare and send the exact first email for a current website enquiry that permits a one-to-one reply. Orbit uses the company’s configured sender, policy and Pause. A verified reply stops queued follow-ups for that person, including on other opportunities. Activity retains the reply and the sender’s acceptance receipt. When the customer requested a phone callback, the agent can prepare the number and opener for the installation owner’s configured calling line. The owner takes the call and records the outcome. The agent can verify any matching signed call receipt. The signed Orbit door can track a native shortlist and dated evidence for fit, role and timing. Archive transfer preserves evidence, holds unresolved sends for review and cancels queued work. Shared deals keep unrelated handoffs when a contact is merged or erased. The review list can continue to older authorized decisions.",
-  "contractChanges": {
-    "PROSPECT-001": {
-      "change": "added",
-      "summary": "The shortlist links each prospecting case to its account, owner, next action and permitted evidence of fit or competing contact."
-    },
-    "PROSPECT-002": {
-      "change": "added",
-      "summary": "Research links claims about fit, role, timing and channel eligibility to dated, permitted evidence and flags uncertainty, conflicts and stale sources."
-    },
-    "PROSPECT-003": {
-      "change": "added",
-      "summary": "First contact requires a current, authorized revision with the exact sender, destination, message or opener and supporting evidence."
-    },
-    "PROSPECT-004": {
-      "change": "added",
-      "summary": "The agent hands off only steps a person must perform, rechecks readiness and resumes with an attributed result."
-    },
-    "PROSPECT-005": {
-      "change": "added",
-      "summary": "Person-level stops and exits apply across channels, block competing work while outcomes are uncertain and survive replay and import."
-    },
-    "PROSPECT-006": {
-      "change": "added",
-      "summary": "The case history attributes each outcome to its source and distinguishes drafts, human reports, provider receipts, replies, bookings and qualified conversations."
-    },
-    "PROSPECT-007": {
-      "change": "added",
-      "summary": "Licensed list imports preserve stops and history without activating queued work, and exports include permitted evidence and attributed outcomes."
-    },
-    "PROSPECT-008": {
-      "change": "added",
-      "summary": "Orbit’s MCP tools use the same saved sales actions, access checks and company policy as the seller, with server-assessed risk and receipts identifying the actor."
-    },
-    "PROSPECT-009": {
-      "change": "added",
-      "summary": "The later discovery target requires licensed connectors to enforce supplier limits on use, retention, cost and erasure while preserving permitted owned evidence."
-    },
-    "SEQUENCE-003": {
-      "change": "changed",
-      "summary": "Company policy determines whether a rendered enrollment batch requires review.",
-      "was": "A rep reviewed each recipient’s eligibility and rendered messages together before approving enrollment in one batch.",
-      "now": "Orbit saves the exact batch for the policy decision and shows it for review when required, retaining eligibility checks and per-item edits."
-    },
-    "SEQUENCE-004": {
-      "change": "changed",
-      "summary": "Sequence enrollment follows company policy and reserves only necessary call or LinkedIn steps for a person.",
-      "was": "A rep reviewed exact email content for every recipient and step, and a person performed and recorded every call and LinkedIn step.",
-      "now": "Enrollment preserves exact content and revision checks, requires review when policy calls for it and records who performed each permitted step."
-    },
-    "SEQUENCE-006": {
-      "change": "changed",
-      "summary": "Batch dispatch requires a current policy decision and matching rendered content for each step.",
-      "was": "One approval bound the sequence version and each message hash, allowing unchanged due steps to send on schedule without another approval.",
-      "now": "The decision binds the version and hashes, with review when required, and dispatch rechecks policy and saved bytes while isolating changed recipients for review."
-    },
-    "SEQUENCE-007": {
-      "change": "changed",
-      "summary": "Company policy determines whether a workflow enrollment group needs a reviewer.",
-      "was": "Workflow enrollments waited for the owner to review and approve each group of contacts by sequence and day before sending.",
-      "now": "Each owner, sequence and day group retains eligibility and exact revision checks, records the decision and any approver, and waits for designated review when required."
-    }
-  },
+  "version": "0.4.36",
+  "previousVersion": "0.4.35",
+  "date": "2026-12-14",
+  "publicReleaseNotes": "In Reports → Sales forecast → Deals and reps, each deal now shows the amount multiplied by probability separately from its contribution to the weighted total. Won deals add zero to that total. Their bookings follow the actual close date, shown alongside the expected date. Forecast calculations and saved reports are unchanged.",
+  "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [
-    {
-      "id": "0097_prospect_evidence.sql",
-      "buyerSteps": "Apply during the normal update. It adds linked native shortlist and sourced evidence tables."
-    },
-    {
-      "id": "0098_prospect_reserved.sql",
-      "buyerSteps": "Apply after 0097. It adds attributed callback records and guards on existing handoffs and contact permissions."
-    },
-    {
-      "id": "0099_handoff_contact_erasure.sql",
-      "buyerSteps": "Apply after 0098. The contact erasure trigger preserves unrelated shared-deal handoffs and removes personal evidence."
-    }
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "The signed 0.4.35 release files still contain earlier recovery advice. The instructions to return to 0.4.34 or restore a D1 bookmark in place are withdrawn. The signed update from 0.4.34 to 0.4.35 runs three D1 migrations in order, `0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`. The last replaces the contact erasure trigger to preserve unrelated handoffs on shared deals. Keep the existing installation, bindings and settings. Use 0.4.35 for portable archives with the new evidence tables. After the schema changes, recovery is forward-only on the same installation. On both releases, rer 0.2.251 refuses `--put-back` before running Orbit’s custom deploy hook. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages. If validation fails or the installed version is unknown, stop. Preserve the installation identity, serving Worker, settings, bindings, D1, complete migration history, deployment receipts, pending work and private backups for a signed forward fix. MIGRATION-RECOVERY.md describes separate recovery from a verified Records archive in a clean environment with a compatible edition."
+  "agentUpdateInstructions": "Use the normal signed update from 0.4.35 on the existing installation. This release adds no migrations or settings. The instructions in the signed 0.4.35 files to return to 0.4.34 or restore a D1 bookmark in place are withdrawn. After the 0.4.35 schema changes (`0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`), recovery is forward-only on the same installation. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages. If validation fails or the installed version is unknown, stop. Preserve the installation identity, serving Worker, settings, bindings, D1, complete migration history, deployment receipts, pending work and private backups for a signed forward fix. MIGRATION-RECOVERY.md describes separate recovery from a verified Records archive in a clean environment with a compatible edition."
 }
