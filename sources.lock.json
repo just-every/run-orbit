@@ -9995,7 +9995,7 @@
       "executable": false
     },
     "tests/e2e/stale-review.spec.mjs": {
-      "sha256": "1bd7395d820d160242d70ffa727873fe624e1c59ad547e4c2d98e61f5722b5b3",
+      "sha256": "75b0e2c795db41ffd17eebf21803ea70e5f1d0c3de789bdc5a8aec57e6a69f83",
       "executable": false
     },
     "tests/e2e/task-activity.mjs": {

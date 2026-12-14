@@ -35,20 +35,40 @@ contract('ACTION-005','an operator sees new evidence and confirms a stale draft 
  });
  const history=async()=>(await (await page.request.get(`/api/v1/workbench/opportunities/${unscheduled.dealId}/messages`)).json()).messages;
  expect(await history()).toEqual([]);
- const subject=`Re: Team plan ${unscheduled.unique}`;
- const reply=['From: Maya Chen <'+unscheduled.email+'>','To: seller@orbit.test','Subject: '+subject,'Date: '+new Date().toUTCString(),'Message-ID: <'+unscheduled.unique+'@example.test>','MIME-Version: 1.0','Content-Type: text/plain; charset=utf-8','','Thanks, can we talk next week?'].join('\r\n');
+ const subject=`Re: Team plan ${unscheduled.unique}`,quote='Thanks, can we talk next week?';
+ const reply=['From: Maya Chen <'+unscheduled.email+'>','To: seller@orbit.test','Subject: '+subject,'Date: '+new Date().toUTCString(),'Message-ID: <'+unscheduled.unique+'@example.test>','MIME-Version: 1.0','Content-Type: text/plain; charset=utf-8','',quote].join('\r\n');
  await page.goto('/app/settings/capture/connect/files');
  await page.getByLabel('Mail (.eml or mbox) and calendar (.ics) files').setInputFiles({name:'reply.eml',mimeType:'message/rfc822',buffer:Buffer.from(reply)});
  await page.getByRole('button',{name:'Add files',exact:true}).click();
  await expect(page.getByRole('region',{name:'Import result'})).toBeVisible();
  const proposals=(await (await page.request.get('/api/v1/capture/proposals')).json()).proposals.filter(proposal=>proposal.details.evidence.subject===subject);
- expect(proposals.some(proposal=>proposal.kind==='link_signal')).toBe(true);
- expect(proposals.some(proposal=>proposal.kind==='next_action')).toBe(true);
+ const links=proposals.filter(p=>p.kind==='link_signal'),actions=proposals.filter(p=>p.kind==='next_action');
+ expect(links).toHaveLength(1);expect(actions).toHaveLength(1);
+ const [link]=links,[next]=actions;
+ expect(next.record_id).toBe(unscheduled.dealId);
  await page.goto('/app/review');
- for(const proposal of proposals.filter(proposal=>['link_signal','next_action'].includes(proposal.kind))){
-  const accepted=page.waitForResponse(response=>response.url().endsWith(`/proposals/${proposal.id}/accept`));
-  await page.locator(`#proposal-${proposal.id}`).getByRole('button',{name:'Accept',exact:true}).click();expect((await accepted).ok()).toBe(true);
+ async function reviewEvidence(id,target){
+  const card=page.locator(`#proposal-${id}`);
+  await expect(card.getByRole('heading').filter({hasText:target})).toBeVisible();
+  await expect(card.getByText(subject).filter({hasText:unscheduled.email})).toBeVisible();
+  await expect(card.getByText(quote,{exact:true})).toBeVisible();
+  return card;
  }
+ const replyCard=await reviewEvidence(link.id,'Maya Chen');
+ const linked=page.waitForResponse(response=>response.url().endsWith(`/proposals/${link.id}/accept`));
+ await replyCard.getByRole('button',{name:'Accept',exact:true}).click();
+ expect((await linked).ok()).toBe(true);
+
+ // Linking changes the queue. Review keeps the old cards until the refreshed list renders.
+ await expect(replyCard).toHaveCount(0);
+ const actionCard=await reviewEvidence(next.id,'Imported reply review');
+ await expect(actionCard.getByRole('cell')).toHaveText(['NOW · Customer reply','NOW · Customer reply']);
+ const accepted=page.waitForResponse(response=>response.url().endsWith(`/proposals/${next.id}/accept`));
+ await actionCard.getByRole('button',{name:'Accept',exact:true}).click();
+ const decision=await accepted;
+ expect(decision.ok()).toBe(true);
+ expect(decision.request().postDataJSON().revision).not.toBe(next.revision);
+ await expect(actionCard).toHaveCount(0);
  await page.goto(`/app/drafts/${unscheduled.draftId}`);
  const review=page.getByTestId('stale-review');await expect(review).toBeVisible();
  expect.soft(await review.locator('p').first().innerText()).toMatch(/repl|respond/i);
