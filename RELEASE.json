@@ -1,8 +1,8 @@
 {
-  "version": "0.4.36",
+  "version": "0.4.37",
   "previousVersion": "0.4.35",
   "date": "2026-12-14",
-  "publicReleaseNotes": "In Reports → Sales forecast → Deals and reps, each deal now shows the amount multiplied by probability separately from its contribution to the weighted total. Won deals add zero to that total. Their bookings follow the actual close date, shown alongside the expected date. Forecast calculations and saved reports are unchanged.",
+  "publicReleaseNotes": "In Reports → Sales forecast → Deals and reps, each deal now shows the amount multiplied by probability separately from its contribution to the weighted total. Won deals add zero to that total. Their bookings follow the actual close date, shown alongside the expected date. Forecast calculations and saved reports are unchanged. Version 0.4.36 was never published. The release check now reviews the refreshed next action after linking a reply and requires a new decision.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],

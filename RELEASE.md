@@ -1,10 +1,12 @@
-# Orbit 0.4.36
+# Orbit 0.4.37
 
 Date: 2026-12-14
 
 Previous version: 0.4.35
 
 In Reports → Sales forecast → Deals and reps, each deal now shows the amount multiplied by probability separately from its contribution to the weighted total. Won deals add zero to that total. Their bookings follow the actual close date, shown alongside the expected date. Forecast calculations and saved reports are unchanged.
+
+Version 0.4.36 was never published. The release check now reviews the refreshed next action after linking a reply and requires a new decision.
 
 ## Upgrade and recovery
 
