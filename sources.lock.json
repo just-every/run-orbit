@@ -9843,7 +9843,7 @@
       "executable": false
     },
     "tests/delegation-browser/records-layout-journey.mjs": {
-      "sha256": "7cad4ebd800d46501182b476e7a664171f5ee25610fee7213ba259f8e288a5a8",
+      "sha256": "4fe4e1e3878f0351f11d2cb8a4fbccd5219155a0a03b650380b324b48291b8f2",
       "executable": false
     },
     "tests/delegation-browser/records-layout.test.ts": {
@@ -9967,7 +9967,7 @@
       "executable": false
     },
     "tests/e2e/operator.spec.mjs": {
-      "sha256": "f1f2ad94eac9d8bf7aa1c25c618e5dcbf8ab3ea540d6140e271a9e707f49e158",
+      "sha256": "5c7619a96f3385117f0e14824720f25b705ba0b41aff4f3c4393f41c28885ef6",
       "executable": false
     },
     "tests/e2e/opportunity-defaults.mjs": {

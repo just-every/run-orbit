@@ -60,7 +60,8 @@ export async function nativeLongRecordLayoutJourney(page) {
     expect(now.opportunities.length).toBeGreaterThan(0);
     const target = now.opportunities[0];
     const multipleOwners = new Set(now.opportunities.map(item => item.ownerId)).size > 1;
-    const expectedMeta = [editedCompanyName, target.stage, ...(multipleOwners ? [target.ownerName ?? 'Unassigned'] : [])].filter(Boolean).join(' · ');
+    const expectedCompany = [editedCompanyName, ...(multipleOwners || !target.ownerId ? [target.ownerName ?? 'Unassigned'] : [])].join(' · ');
+    expect(target.stage).toBe('Qualified');
 
     // OR3+OR4: a deal's company and people are values in its Details; each choice saves its relationships at once.
     await editRecordThroughKeyboard(page, 'opportunity', target.title, 'Opportunity title', editedOpportunityTitle, async () => {
@@ -96,8 +97,12 @@ export async function nativeLongRecordLayoutJourney(page) {
       const row = page.getByRole('link', { name: `Open ${editedOpportunityTitle}`, exact: true });
       await expect(row).toBeVisible();
       const companyLine = row.locator('.operator-queue-card__headline p');
-      await expect(companyLine).toHaveText(expectedMeta);
-      await assertWrappedText(companyLine, expectedMeta);
+      await expect(companyLine).toBeVisible();
+      await expect(companyLine).toHaveText(expectedCompany);
+      await assertWrappedText(companyLine, expectedCompany);
+      const stage = row.locator('.now-stage');
+      await expect(stage).toBeVisible();
+      await expect(stage).toHaveText(target.stage);
       const metrics = await assertReadablePage(page, viewport, row.getByRole('heading', { name: editedOpportunityTitle, exact: true }), editedOpportunityTitle);
       diagnostics.viewportChecks.push({ name: viewport.name, surface: 'now', ...metrics });
       await page.screenshot({ path: `${evidence}/now-${viewport.name}.png`, fullPage: true });

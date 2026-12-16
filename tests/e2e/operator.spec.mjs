@@ -105,8 +105,17 @@ test.describe("authenticated operator UI", () => {
     const failures = watchFailures(page);
     await page.goto("/app", { waitUntil: "networkidle" });
 
-    await expect(page.getByText("Observed form submission and meeting booking")).toBeVisible();
-    await expect(page.getByText("Why NOW").first()).toBeVisible();
+    const queue = page.getByTestId("now-queue");
+    const row = queue.getByRole("link", { name: "Open Fieldhouse Studio workspace", exact: true });
+    const reason = row.locator(".operator-queue-card__reason");
+    await expect(reason.getByText("Observed form submission and meeting booking", { exact: true })).toBeVisible();
+    const label = reason.getByText("Why NOW", { exact: true });
+    await expect(label).toBeVisible();
+    await expect(label).toHaveCSS("clip-path", "none");
+    await expectNoHorizontalOverflow(page);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(queue.locator(".now-columns").getByText("Why NOW", { exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);
     expect(failures).toEqual([]);
   });
