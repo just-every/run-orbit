@@ -67,12 +67,15 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
   const change = (field: string, value: string) => setFilters({ ...filters, [field]: value });
 
   return (
-    <OperatorShell title="NOW">
+    <OperatorShell
+      title="NOW"
+      heading={<div className="now-queue__head">
+        <h1>NOW</h1>
+        <p role="status">{resource.data ? `${countLine(opportunities.length, total.current, resource.data.filtersKey !== "::")} · highest score first` : null}</p>
+      </div>}
+      action={<FilterButton panel={panel} applied={Object.values(filters).filter(Boolean).length} />}
+    >
       <section className="operator-queue now-queue" aria-label="NOW" data-testid="now-queue">
-        <div className="now-queue__head">
-          <p role="status">{resource.data ? `${countLine(opportunities.length, total.current, resource.data.filtersKey !== "::")} · highest score first` : null}</p>
-          <FilterButton panel={panel} applied={Object.values(filters).filter(Boolean).length} />
-        </div>
         <FilterPanel panel={panel} fields={fields} values={filters} onChange={change} className="now-queue__filters" />
         {filtered ? <div className="now-queue__chips"><FilterChips fields={fields} values={filters} onChange={change} valueName={label} /><button type="button" className="operator-text-button" onClick={() => setFilters({})}>Clear filters</button></div> : null}
         <DraftsLine drafts={drafts.data} />
@@ -81,19 +84,26 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
         {onboarding.error ? <OperatorState kind="error">{onboarding.error.message}</OperatorState> : <SetupLine state={onboarding.data} />}
         {resource.error ? <OperatorState kind="error">{resource.error.message}</OperatorState> : null}
         {!loading && !resource.error && opportunities.length === 0 ? <div className="operator-state">{filtered ? <><h2>No customers match these filters</h2><button type="button" onClick={() => setFilters({})}>Clear filters</button></> : <><h2>No customers need attention yet</h2>{onboarding.data ? <>{onboarding.data.records ? <a href="/app/opportunities">View customer records</a> : <a href="/app/opportunities/new">Add your first customer</a>} · </> : null}<a href="/demo">See an example</a></>}</div> : null}
+        {opportunities.length > 0 && <div className="now-columns" aria-hidden="true">
+          <span>Rank</span><span>Opportunity</span><span>Stage</span><span>Why NOW</span><span>Latest signal</span><span>Score ↓</span>
+        </div>}
         <ol className="operator-queue__list" aria-busy={loading}>
           {opportunities.map((opportunity, index) => (
             <li className="operator-queue-card" key={opportunity.id}>
-              <Link aria-label={`Open ${opportunity.title}`} to="/app/opportunities/$id" params={{ id: opportunity.id }}>
-                <span className="operator-queue-card__rank">{String(index + 1).padStart(2, "0")}</span>
-                <div className="operator-queue-card__headline">
-                  <h2>{opportunity.title}</h2>
-                  <p>{[opportunity.companyName ?? "No company", opportunity.stage, ...(showOwners || !opportunity.ownerId ? [opportunity.ownerName ?? "Unassigned"] : [])].filter(Boolean).join(" · ")}</p>
-                </div>
-                <div className="operator-queue-card__reason">
-                  <strong>Why NOW</strong>
-                  <span>{opportunity.queueReason ? reasonWords(opportunity.queueReason) : "No queue reason recorded."}</span>
-                  <small>Latest signal: <span>{resource.data ? formatDateTime(opportunity.lastContributingSignalAt, resource.data.presentation) : "Not recorded"}</span></small>
+              <Link aria-label={`Open ${opportunity.title}`} aria-describedby={`deal-${opportunity.id}`} to="/app/opportunities/$id" params={{ id: opportunity.id }}>
+                <div className="now-row" id={`deal-${opportunity.id}`}>
+                  <span className="operator-queue-card__rank">{String(index + 1).padStart(2, "0")}</span>
+                  <div className="operator-queue-card__headline">
+                    <h2>{opportunity.title}</h2>
+                    <p>{[opportunity.companyName ?? "No company", ...(showOwners || !opportunity.ownerId ? [opportunity.ownerName ?? "Unassigned"] : [])].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <span className="now-stage">{opportunity.stage}</span>
+                  <div className="operator-queue-card__reason">
+                    <strong className="now-label">Why NOW</strong>
+                    <span>{opportunity.queueReason ? reasonWords(opportunity.queueReason) : "No queue reason recorded."}</span>
+                  </div>
+                  <span className="now-signal"><span className="now-label">Latest signal: </span>{resource.data ? formatDateTime(opportunity.lastContributingSignalAt, resource.data.presentation) : "Not recorded"}</span>
+                  <span className="now-score"><span className="now-label">Score </span>{opportunity.score}</span>
                 </div>
               </Link>
             </li>

@@ -6087,11 +6087,11 @@
       "executable": false
     },
     "src/core/features/operator/ui/now-page.css": {
-      "sha256": "315810146216a1d0f935399dd69868ac02a2a41913f8cacbe9c17b3bf82f3f4c",
+      "sha256": "63048edb8fbea80112beb44a3b220173b889a8e59e0158c4e085afa86dc6a67d",
       "executable": false
     },
     "src/core/features/operator/ui/now-page.tsx": {
-      "sha256": "b73f31faa438fdd30d2370f171c5cb75714afb970dd7e7fb79552ad9fe0b2b02",
+      "sha256": "0c11317e9286ecf5ffa1e303b2a87c24c6715bdae92edffefc535ce2614c5ae9",
       "executable": false
     },
     "src/core/features/operator/ui/operator-api.ts": {
@@ -6107,7 +6107,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/operator-menu-sheet.css": {
-      "sha256": "607e01712fd48208563074c41ce0c873922ffc2e817857e6f6bc4d820580cacb",
+      "sha256": "646d1878e43ce32917dee86f6c1df159f9b5c1780fa19e3df062272795284139",
       "executable": false
     },
     "src/core/features/operator/ui/operator-menu-sheet.tsx": {
@@ -6127,7 +6127,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/operator.css": {
-      "sha256": "a95de15981854d2c5df199950dab77a74ac3b4ff34d986b6e82ed4300b0aaa3d",
+      "sha256": "7612a4d5fedf7d38b614407dd61c83bb96604af7a0bf36b1bebdf2a8524e8aab",
       "executable": false
     },
     "src/core/features/operator/ui/opt-out-settings.tsx": {
@@ -6319,7 +6319,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/record.css": {
-      "sha256": "19485d67134dd4ff4699ecd68d2cdc35cfb3613898575147de1751f63e400e93",
+      "sha256": "7b48f7e5d074f7837b2170a377d333bb9c0fe102bf29a1a210fdde8967af425e",
       "executable": false
     },
     "src/core/features/operator/ui/record/recorded-details.tsx": {
