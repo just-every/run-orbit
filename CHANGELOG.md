@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.42 — 2026-12-20
+
+- Orbit now counts qualified conversations by lead source. A customer reply and a subsequent qualifying stage change must belong to the supplied deal. Full sellers can read the linked reply. Adding a batch keeps earlier evidence valid. Refusals explain the next step, and Business can retire an individual access token.
+
+### Upgrade and recovery
+
+Use the signed update from 0.4.41. Apply `0100_agent_access_revocations.sql` before serving requests. Keep the revocation table and migration history during recovery. For a put-back, release a signed forward fix that reverts the reporting change while retaining token retirement. The recovery restrictions in 0.4.41 still apply. See RELEASE.md.
+
 ## 0.4.41 — 2026-12-20
 
 - An agent can now supply its own leads: one `orbit.prospects.add` call takes up to 50 leads from any source it names; each lead carries the source and as-of time as a signal that its fit and eligibility claims cite, duplicates are skipped, suppressed addresses are refused and not stored, and the returned `firstEmailEvidenceId` goes to `orbit.prospects.contact` as-is. `orbit.prospects.list` returns supply numbers by source.
