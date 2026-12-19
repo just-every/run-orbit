@@ -1977,7 +1977,7 @@ Core · target · **partial** · Cites ACTION-003, ACTION-004, ACTION-005, OUT-0
 2. Change the target identity, channel or material evidence after preparation. The outdated revision cannot execute or supply a usable handoff. A qualifying revision enters the existing Orbit action and audit flow exactly once.
 
 **Evidence.** `tests/support/prospect-first-contact-proof.ts`
-**Gap.** Current published one-to-one enquiries can authorize an exact first email through a configured sender and company policy. Other contact channels and relationships do not authorize this action.
+**Gap.** A current published one-to-one enquiry, or the seller's own cited, current fit and email eligibility research on a saved prospect selection, can authorize an exact first email through a configured sender and company policy. Changed selection, expired, withdrawn or conflicting research, and any prior stop, reply, send or open reserved step on the person refuse it. Other contact channels do not authorize this action.
 
 #### PROSPECT-004 — Hand over only the step that needs a person
 

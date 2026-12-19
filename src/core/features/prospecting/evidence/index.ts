@@ -92,6 +92,46 @@ export class ProspectEvidence {
     return new ProspectEvidence(bindings.DB,access,actor,clock,writer,canRead);
   }
 
+  /** The outreach door reads the cited research without a prospect scope:
+   * the send tool admits its own seller authority and never writes evidence. */
+  static async forOutreach(bindings:PlatformBindings, ctx:ToolContext) {
+    const access = new AgentAccess(bindings,ctx);
+    const actor = await access.fullOperator();
+    return new ProspectEvidence(bindings.DB,access,actor,{now:()=>new Date(ctx.now())},null,true);
+  }
+
+  /** PROSPECT-003: a sourced first touch needs the cited, fresh email
+   * eligibility claim on the saved contact and one current fit claim, with
+   * neither dimension in conflict. Returns the reason the touch cannot go. */
+  async firstTouchBasis(claimId:string) {
+    const owner = await this.db.prepare('SELECT company_id FROM prospect_evidence_claims WHERE id=?').bind(claimId).first<string>('company_id');
+    if (!owner) return null;
+    const asOf = this.clock.now().toISOString();
+    const [record,claims] = await this.read(
+      this.query(oneCandidate+' SELECT * FROM current_records',owner),
+      this.query(oneCandidate+activeSignals+claimStates+` SELECT * FROM claim_states
+        WHERE dimension IN ('fit','email_eligibility') AND (stale_reason IS NULL OR id=?) ORDER BY id`,owner,asOf,claimId)
+    );
+    const row = record!.results[0] as CandidateRow|undefined;
+    const rows = claims!.results as ClaimRow[];
+    const cited = rows.find(item=>item.id===claimId);
+    const fresh = rows.filter(item=>!item.stale_reason);
+    const values = (dimension:ProspectDimension) => new Set(fresh.filter(item=>item.dimension===dimension).map(item=>item.value));
+    const fit = fresh.filter(item=>item.dimension==='fit' && item.value==='fit');
+    const refusal = !row || !cited || cited.dimension!=='email_eligibility' || cited.value!=='supports'
+        ? 'Cite a recorded email_eligibility claim with the value supports for the selected contact.'
+      : cited.stale_reason ? `The cited eligibility claim is stale (${cited.stale_reason}). Refresh the research before contact.`
+      : !row.live_contact_id || cited.contact_id!==row.live_contact_id ? 'The cited claim is not on the currently selected contact.'
+      : values('email_eligibility').size>1 ? 'Current email eligibility evidence conflicts. Resolve it before contact.'
+      : values('fit').size!==1 || !fit.length ? 'A first touch needs one current fit claim with the value fit and no conflicting claim.'
+      : null;
+    const used = [cited,...fit].filter(Boolean).map(item=>claim(item!));
+    return {
+      companyId:owner,contactId:row?.live_contact_id??null,opportunityId:row?.live_opportunity_id??null,
+      refusal,claims:used,expiresAt:used.reduce((earliest,item)=>item.expiresAt<earliest ? item.expiresAt : earliest,'9999')
+    };
+  }
+
   async list(raw:unknown = {}) {
     if (!this.canRead) deny('Prospect read scope required.');
     const {after,limit} = parse(shortlistInput,raw);

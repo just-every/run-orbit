@@ -16,6 +16,7 @@ import {deferral} from '../outreach/sending-limits';
 import {nextPermitted, permitted} from '../outreach/time';
 import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../records/suppression';
 import {WorkbenchError} from '../workbench/repository';
+import {ProspectEvidence} from '../prospecting/evidence';
 import {fullSeller} from './evidence';
 import {AgentAccess, agentDatabase} from './native-access';
 import {objectSchema, outputSchema, string} from './records';
@@ -37,30 +38,65 @@ interface Candidate {
   timezone: string;
   opportunity_id: string;
   contact_id: string;
-  signal_id: string;
+  evidence_id: string;
   snapshot: string;
+}
+
+type Basis = 'inquiry'|'research';
+
+/** A published one-to-one enquiry from the person, or the seller's own saved
+ * research: the selection names this contact and deal, and the cited
+ * eligibility claim is still current. Research reaches nobody already in
+ * conversation, stopped, or holding an open reserved or unsettled touch. */
+function basisSql(basis:Basis) {
+  if (basis==='inquiry') return {
+    evidence:'s.id',version:'s.id,s.source_id,s.payload_hash',
+    join:`JOIN signals s ON s.id=?5
+    JOIN (${prospectInquirySql}) inquiry ON inquiry.id=s.id AND inquiry.contact_id=c.id
+    JOIN signal_links sourced ON sourced.signal_id=s.id AND sourced.record_type='opportunity' AND sourced.record_id=o.id`,
+    where:`AND ${prospectFollowUpOpen('c.id','s.received_at')}
+    AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND inquiry.wording=?6
+    AND COALESCE(NULLIF(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email'`,
+  };
+  // Both bases bind the same six values; ?6 (the enquiry wording) has no role here.
+  return {
+    evidence:'pe.id',version:'pe.id,pe.expires_at,pc.revision,cg.revision',
+    join:`JOIN prospect_evidence_claims pe ON pe.id=?5 AND pe.contact_id=c.id
+      AND pe.dimension='email_eligibility' AND pe.value='supports' AND pe.invalidation IS NULL
+    JOIN prospect_candidates pc ON pc.company_id=pe.company_id AND pc.contact_id=c.id AND pc.opportunity_id=o.id
+    JOIN graph_records cg ON cg.kind='contact' AND cg.id=c.id AND cg.retired_into_id IS NULL`,
+    where:`AND ?6 IS NOT NULL AND o.company_id=pc.company_id AND ${prospectFollowUpOpen('c.id',"''")}
+    AND NOT EXISTS(SELECT 1 FROM prospect_reserved_acts r JOIN handoff_tasks h ON h.id=r.handoff_id
+      WHERE r.contact_id=c.id AND h.status='open')
+    AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals prior ON prior.id=l.signal_id
+      WHERE l.record_type='contact' AND l.record_id=c.id AND prior.type IN('email.sent','email.replied'))
+    AND NOT EXISTS(SELECT 1 FROM (
+        SELECT id,contact_id,state,first_attempt_at FROM outbound_messages
+        UNION ALL
+        SELECT id,contact_id,state,first_attempt_at FROM record_mail_outbound_messages
+      ) touch WHERE touch.id IS NOT ?4 AND touch.contact_id=c.id AND
+        (touch.state IN('scheduled','queued','accepted','delivered','reconciling','delivery-unknown')
+          OR touch.state='cancelled' AND touch.first_attempt_at IS NOT NULL))`,
+  };
 }
 
 /** First email for the opportunity, with native evidence and an exact saved recipient.
  * A scheduled follow-up can coexist, but an attempted or in-flight first send cannot. */
-function candidateSql(db:D1Database) {
+function candidateSql(db:D1Database, basis:Basis) {
   const drafts = isRecordMailDatabase(db) ? 'record_mail_drafts' : 'drafts';
+  const source = basisSql(basis);
   return `SELECT d.recipient_email AS recipient,COALESCE(c.timezone,w.timezone) AS timezone,
-    o.id AS opportunity_id,c.id AS contact_id,s.id AS signal_id,
+    o.id AS opportunity_id,c.id AS contact_id,${source.evidence} AS evidence_id,
     json_array(o.id,o.stage_id,d.updated_at,d.recommendation_id,c.id,c.contactability_revision,
-      COALESCE(c.timezone,w.timezone),s.id,s.source_id,s.payload_hash) AS snapshot
+      COALESCE(c.timezone,w.timezone),${source.version}) AS snapshot
     FROM ${drafts} d JOIN opportunities o ON o.id=d.opportunity_id
     JOIN contacts c ON c.id=d.recipient_contact_id
     JOIN opportunity_contacts oc ON oc.opportunity_id=o.id AND oc.contact_id=c.id
     JOIN workspace_settings w ON w.id='workspace'
-    JOIN signals s ON s.id=?5
-    JOIN (${prospectInquirySql}) inquiry ON inquiry.id=s.id AND inquiry.contact_id=c.id
-    JOIN signal_links sourced ON sourced.signal_id=s.id AND sourced.record_type='opportunity' AND sourced.record_id=o.id
+    ${source.join}
     WHERE d.id=?1 AND o.owner_id=?2 AND d.revision=?3 AND d.is_stale=0 AND o.lifecycle='open'
     AND c.contactability='contactable' AND lower(trim(c.email))=lower(trim(d.recipient_email))
-    AND ${prospectFollowUpOpen('c.id','s.received_at')}
-    AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND inquiry.wording=?6
-    AND COALESCE(NULLIF(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email'
+    ${source.where}
     AND (d.recommendation_id IS NULL OR EXISTS(SELECT 1 FROM recommendations r WHERE r.id=d.recommendation_id AND r.is_current=1))
     ${recordMailRecipientScope(db)}${openDraftFence()}
     AND NOT EXISTS(SELECT 1 FROM crm_import_reviews WHERE safety_pending=1)
@@ -124,10 +160,14 @@ export function prospectContactTools(bindings:PlatformBindings) {
     await admit(ctx);
     const id = String(args.id), revision = Number(args.revision), actor = ctx.person.id;
     const db = await draftMailDatabase(root,id);
-    const sql = candidateSql(db);
+    const research = await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(String(args.evidence_id));
+    if (research?.refusal) throw new ToolRefusal('resource_unavailable',undefined,{reason:research.refusal});
+    const sql = candidateSql(db,research ? 'research' : 'inquiry');
     const candidate = await root.prepare(sql).bind(id,actor,revision,null,String(args.evidence_id),inquiryDisclosure).first<Candidate>();
     if (!candidate || !email.safeParse(candidate.recipient).success) {
-      throw new ToolRefusal('resource_unavailable',undefined,{reason:'An eligible first email needs a current saved draft for a permitted recipient on your open opportunity with a current one-to-one inquiry from that person.'});
+      throw new ToolRefusal('resource_unavailable',undefined,{reason:research
+        ? 'A researched first email needs a current saved draft to the selected contact on your open selected opportunity. The person must have no stop, reply, earlier send, unsettled or scheduled email, or open reserved step.'
+        : 'An eligible first email needs a current saved draft for a permitted recipient on your open opportunity with a current one-to-one inquiry from that person.'});
     }
     // A check must not create a matching context during discovery or approval.
     const tokens = await (await privacyMatcher(root,[]))(candidate.recipient);
@@ -144,12 +184,12 @@ export function prospectContactTools(bindings:PlatformBindings) {
     const optOut = await draftOptOut(db,id,optOutTransport);
     if (optOut.refusal) throw new ToolRefusal('native_unavailable',undefined,{reason:optOut.refusal});
     if (rendered.review.revision!==revision||rendered.review.recipientEmail!==candidate.recipient) throw new ToolRefusal('revision_conflict');
-    return {id,revision,db,sql,candidate,tokens,mail,optOutTransport,rendered,optOut};
+    return {id,revision,db,sql,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
   }
 
   type Prepared = Awaited<ReturnType<typeof prepare>>;
   async function summary(prepared:Prepared) {
-    const {id,revision,candidate,rendered:{review},mail,optOut} = prepared;
+    const {id,revision,candidate,research,rendered:{review},mail,optOut} = prepared;
     const sender = bindings.MAIL_FROM!;
     const fingerprint = await digest({candidate,render:review.reviewHash,optOut,sender,provider:mail.provider,
       replyTo:bindings.MAIL_REPLY_TO??null,optOutOrigin:mail.optOutOrigin??null,
@@ -158,10 +198,12 @@ export function prospectContactTools(bindings:PlatformBindings) {
     return {
       target:{id,name:review.subject},recipients:[review.recipientEmail],
       items:[
-        'First one-to-one email on the cited opportunity.',
+        research ? 'First one-to-one email from saved prospect research on the cited opportunity.' : 'First one-to-one email on the cited opportunity.',
         `Draft revision: ${revision}`,
         `Opportunity: ${candidate.opportunity_id}`,
-        `Linked enquiry: ${candidate.signal_id}`,
+        ...(research ? research.claims.map(item=>`Evidence ${item.dimension} ${item.value}: ${
+          item.source.kind==='external' ? `${item.source.url} (${item.source.version})` : `signal ${item.source.id}`
+        }, observed ${item.observedAt}, ${item.basis}, expires ${item.expiresAt}`) : [`Linked enquiry: ${candidate.evidence_id}`]),
         `Installation sender: ${sender}`,
         ...(bindings.MAIL_REPLY_TO?[`Reply-to: ${bindings.MAIL_REPLY_TO}`]:[]),
         `Opt-out: ${optOut.carries?'Included':'Off under the saved one-to-one settings'}`,
@@ -175,7 +217,7 @@ export function prospectContactTools(bindings:PlatformBindings) {
     const {id,revision,candidate,sql,tokens} = prepared;
     const allowed = `EXISTS(SELECT 1 FROM (${sql}) current WHERE current.snapshot=?7)
       AND NOT ${suppressionPredicate(tokens)} AND ${runningPolicy}`;
-    const values = [id,ctx.person.id,revision,messageId,candidate.signal_id,inquiryDisclosure,candidate.snapshot,ctx.operationId,ctx.agent.id,ctx.consent!,now,name];
+    const values = [id,ctx.person.id,revision,messageId,candidate.evidence_id,inquiryDisclosure,candidate.snapshot,ctx.operationId,ctx.agent.id,ctx.consent!,now,name];
     return {allowed,values};
   }
 
@@ -189,7 +231,7 @@ export function prospectContactTools(bindings:PlatformBindings) {
 
   return [defineTool({
     name,scope,title:'Contact a prospect using the exact saved email draft',
-    description:'Submit the exact saved first email on an open opportunity you own when the current one-to-one enquiry permits email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
+    description:'Submit the exact saved first email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim. Use the installation sender and company policy. Read the outreach receipt afterwards.',
     readOnly:false,classes:['external'],clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],untrusted:true,
     inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),outputSchema,
     target:async(args,ctx)=>{
@@ -206,7 +248,7 @@ export function prospectContactTools(bindings:PlatformBindings) {
     summary:async(args,ctx)=>summary(await prepare(args,ctx)),
     run:async(args,ctx)=>{
       const prepared = await prepare(args,ctx);
-      const {db,id,revision,candidate,tokens,mail,optOutTransport,optOut,rendered:{review,guards}} = prepared;
+      const {db,id,revision,candidate,research,tokens,mail,optOutTransport,optOut,rendered:{review,guards}} = prepared;
       const {person:{id:actor}} = ctx;
       const now = new Date(ctx.now());
       await sendingWindow(prepared,actor,now);
@@ -236,6 +278,8 @@ export function prospectContactTools(bindings:PlatformBindings) {
       const admitSubmission = async () => {
         const at = ctx.now();
         if (!permitted(new Date(at),candidate.timezone)) return false;
+        // Cited research that expires before submission no longer supports the touch.
+        if (research && new Date(at).toISOString()>=research.expiresAt) return false;
         const final = fence(prepared,ctx,message.id,at);
         const [optOutGuard] = bindOptOut(mailWrite,message.id,id,optOut);
         // This is the same provider claim used by native sends, with the

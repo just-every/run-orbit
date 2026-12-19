@@ -10,6 +10,7 @@ import {createOutboundMail} from '../../src/core/platform/outbound-mail';
 import {autonomousPolicy, heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {mailTransportKeys} from './mail-transport-client';
 import {submitProspectInquiry} from './prospect-inquiry-fixture';
+import {prospectResearchTouchProof} from './prospect-research-touch-proof';
 import type {CaptureSecurityProofContext} from './agent-door-capture-security-proof';
 
 export const prospectFixtureSender = {
@@ -24,7 +25,7 @@ export async function prospectFirstContactProof(context: TestContext, {
   bindings, door, cookie, reviewerCookie, ownerId, adopt, businessCall,
 }: CaptureSecurityProofContext) {
   const db = bindings.DB, origin = bindings.AUTH_ORIGIN!;
-  const sends: Array<{subject: string; content: Array<{value: string}>}> = [];
+  const sends: Array<{subject: string; content: Array<{value: string}>; personalizations?: Array<{to: Array<{email: string}>}>}> = [];
   const providerKeys = mailTransportKeys();
   const sendEdge = context.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     assert.equal(String(input), 'https://api.sendgrid.com/v3/mail/send');
@@ -228,6 +229,9 @@ export async function prospectFirstContactProof(context: TestContext, {
     assert.equal(ended.body.result?._meta?.['com.runeditrun/error']?.code,'resource_unavailable',JSON.stringify(ended.body));
     assert.equal(await db.prepare("SELECT id FROM handoff_tasks WHERE id='new-id-same-callback'").first(),null);
     assert.equal(sends.length, 1);
+
+    await prospectResearchTouchProof({bindings, door, cookie, ownerId, adopt, call, native, done, sends, providerKeys,
+      read: (name, args, scope) => businessCall(name, args, {act: actor, scope}, name ? 'tools/call' : 'resources/read', ++rpc)});
   } finally {
     sendEdge.mock.restore();
   }

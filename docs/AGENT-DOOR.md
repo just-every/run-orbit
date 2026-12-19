@@ -53,7 +53,7 @@ can use **Discard draft** on the draft page. A manager with `drafts:write` can c
 `orbit.drafts.discard` with `id`, `revision` from `orbit.drafts.read`, and an
 `idempotency_key`. Company policy governs discard. The receipt stays in Activity.
 
-## Follow up on a permitted enquiry
+## Make a first contact
 
 Use `orbit.prospects.list` to review the shortlist. Use
 `orbit.prospects.select` to save an exact company, person and opportunity when
@@ -76,6 +76,19 @@ exact reply as a draft. Call `orbit.prospects.contact` with the draft `id`,
 Request `outreach:send` for that call and `drafts:read` to read the returned
 `orbit://outreach/<id>` receipt. The company’s policy may return an approval
 link. Following that link applies to the same saved recipient and message.
+
+For an outbound first touch with no enquiry, use the company’s existing CRM
+records. Save the selection with the exact person and the open opportunity you
+own. Record a dated `fit` claim with the value `fit` and an `email_eligibility`
+claim with the value `supports` for that person, each citing its source. Then
+call `orbit.prospects.contact` with the eligibility claim’s ID as
+`evidence_id`. Orbit refuses the touch when either dimension is missing,
+conflicting, withdrawn or expired, when the selection changed, or when the person
+already has a stop, a reply, an earlier send, an unsettled or scheduled email,
+or an open reserved step. The person approving under a held policy sees each
+cited source. A reply to the email lands on the same opportunity as an
+`email.replied` signal, cancels the deal’s scheduled follow-ups and puts the deal
+in NOW with the reason `Customer reply`.
 
 Wait for the receipt before preparing another touch. An uncertain receipt
 requires reconciliation before another submission. Use the opportunity’s
