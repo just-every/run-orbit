@@ -26,6 +26,8 @@ export const orbitAnswers = {
     next:'Leave record state out, or name opportunities/<deal id>/handoffs/<handoff id>, then resend.'},
   unsupported_record_state_schema: {message:'Orbit does not offer the requested record state schema.',
     next:'Leave the record state schema out and resend.'},
+  reserved_act_unavailable: {message:'Orbit cannot prepare this callback while agents are paused or records are being restored.',
+    next:'Wait for access to resume, then check the customer request and the current handoff before trying again.'},
   unavailable: {message:'Orbit is restoring an archive, so this call did not run.',
     next:'Resend the same call with the same idempotency_key in a minute; carry on with other work meanwhile.'},
 } satisfies Record<string,AnswerEntry>;
