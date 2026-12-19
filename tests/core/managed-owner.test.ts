@@ -85,7 +85,8 @@ async function rejectedNativeReportProof(context: RejectedReportProofContext) {
   assert.equal(retry.body.error,undefined);
   assert.equal(retry.body.result.resultType,'complete');assert.equal(retry.body.result.isError,true);
   assert.equal(retry.body.result._meta['com.runeditrun/error'].code,'approval_rejected');
-  assert.deepEqual(retry.body.result.content,[{type:'text',text:JSON.stringify({code:'approval_rejected'})}]);
+  const said=JSON.parse(retry.body.result.content[0].text);assert.equal(retry.body.result.content.length,1);
+  assert.deepEqual(Object.keys(said),['code','message','next']);assert.equal(said.code,'approval_rejected');
   assert.equal(retry.body.result.structuredContent,undefined,'a rejected retry returns no successful native snapshot');
   assert.equal(retry.body.result.requestState,undefined,'a rejection is terminal, without a new pending handle');
   assert.equal(retry.body.result._meta['com.runeditrun/approval'],undefined);

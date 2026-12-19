@@ -87,7 +87,8 @@ export async function agentAuditRetentionProof(input: {
     const state = await nativeState();
     const refused = await call('orbit.records.update', {...update, fields: {name: 'Must not be written'}, idempotency_key: agent.id + '-revoked'});
     assert.equal(refused.response.status, 401, 'the same outstanding Business token loses write authority');
-    assert.equal(refused.body.error.message, 'Unauthorized');
+    assert.equal(refused.body.error.data.code, 'unauthenticated');
+    assert.ok(refused.body.error.message && refused.body.error.data.next, 'the refusal says what happened and what to do next');
     assert.equal(refused.body.result, undefined);
     assert.deepEqual(await nativeState(), state, 'revoked authority changes neither records nor native attribution');
 

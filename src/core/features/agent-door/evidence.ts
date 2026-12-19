@@ -1,4 +1,5 @@
 import {defineTool, ToolRefusal, type ToolContext, type ResourceDefinition} from '../../../base/modules/agent-door/index.ts';
+import {refused,reread} from './answers';
 import {buildBrief} from '../today/brief';
 import {buildMeetingPlan} from '../today/meeting-plan';
 import {dealRisks} from '../risks/findings';
@@ -8,7 +9,7 @@ import type {PlatformBindings} from '../../platform/assets';
 import {objectSchema,outputSchema,standard,string} from './records';
 
 export async function fullSeller(bindings:PlatformBindings,ctx:{person:{id:string};clientId?:string}) {
-  if(ctx.clientId?.startsWith('orbit-delegation:'))throw new ToolRefusal('insufficient_scope');
+  if(ctx.clientId?.startsWith('orbit-delegation:'))throw new ToolRefusal('insufficient_scope','A record-sharing grant reads only the records it names; this tool needs a full seller.',{next:'Use the records and handoffs the grant names; a person does the rest in Orbit.'});
   await nativeAuthority(bindings.DB,ctx.person.id);
 }
 
@@ -21,7 +22,7 @@ async function readRisks(bindings:PlatformBindings,id:string) {
 
 async function readSignal(bindings:PlatformBindings,id:string) {
   const signal=await bindings.DB.prepare('SELECT id,source_id,source_event_id,type,subject,occurred_at,received_at FROM signals WHERE id=?').bind(id).first();
-  if(!signal)throw new ToolRefusal('resource_unavailable');
+  if(!signal)throw refused('resource_unavailable');
   const links=(await bindings.DB.prepare('SELECT record_type,record_id FROM signal_links WHERE signal_id=? ORDER BY record_type,record_id').bind(id).all()).results;
   return {signal,links};
 }

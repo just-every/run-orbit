@@ -1,5 +1,6 @@
 import {prospectFollowUpOpen} from '../outreach/contact-follow-up-stop';
 import {defineTool, ToolRefusal, type ToolContext} from '../../../base/modules/agent-door/index.ts';
+import {refused,reread} from './answers';
 import {digest} from '../../../base/modules/agent-door/execution.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {createOutboundMail, transientSubmission, type OutboundMail} from '../../platform/outbound-mail';
@@ -152,7 +153,7 @@ export function prospectContactTools(bindings:PlatformBindings) {
   async function admit(ctx:ToolContext) {
     // Orbit's local credentials carry no customer send scope. An embedded
     // invocation supplies no signed Business transport authority.
-    if (ctx.door!=='mcp'||!ctx.consent||!bindings.RER_OWNER_CLAIM_ISSUER) throw new ToolRefusal('insufficient_scope');
+    if (ctx.door!=='mcp'||!ctx.consent||!bindings.RER_OWNER_CLAIM_ISSUER) throw new ToolRefusal('insufficient_scope','This tool runs only for an agent paired through the company\'s Business door with consent; this credential cannot use it.',{next:'Call it through the Business door (rer business call app.access with the scope the tool names), or leave this step to a person in Orbit and carry on with other work.'});
     await fullSeller(bindings,ctx);
   }
 
@@ -161,29 +162,30 @@ export function prospectContactTools(bindings:PlatformBindings) {
     const id = String(args.id), revision = Number(args.revision), actor = ctx.person.id;
     const db = await draftMailDatabase(root,id);
     const research = await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(String(args.evidence_id));
-    if (research?.refusal) throw new ToolRefusal('resource_unavailable',undefined,{reason:research.refusal});
+    if (research?.refusal) throw new ToolRefusal('resource_unavailable',research.refusal,{reason:research.refusal});
     const sql = candidateSql(db,research ? 'research' : 'inquiry');
     const candidate = await root.prepare(sql).bind(id,actor,revision,null,String(args.evidence_id),inquiryDisclosure).first<Candidate>();
     if (!candidate || !email.safeParse(candidate.recipient).success) {
-      throw new ToolRefusal('resource_unavailable',undefined,{reason:research
+      const reason=research
         ? 'A researched first email needs a current saved draft to the selected contact on your open selected opportunity. The person must have no stop, reply, earlier send, unsettled or scheduled email, or open reserved step.'
-        : 'An eligible first email needs a current saved draft for a permitted recipient on your open opportunity with a current one-to-one inquiry from that person.'});
+        : 'An eligible first email needs a current saved draft for a permitted recipient on your open opportunity with a current one-to-one inquiry from that person.';
+      throw new ToolRefusal('resource_unavailable',reason,{reason});
     }
     // A check must not create a matching context during discovery or approval.
     const tokens = await (await privacyMatcher(root,[]))(candidate.recipient);
     if (await root.prepare(`SELECT 1 WHERE ${suppressionPredicate(tokens)}`).first()) {
-      throw new ToolRefusal('resource_unavailable',undefined,{reason:'The recipient is suppressed for email.'});
+      throw new ToolRefusal('resource_unavailable','The recipient is suppressed for email. Nothing was sent.',{reason:'The recipient is suppressed for email.',next:'Do not email this person; carry on with other prospects.'});
     }
     const mail = createOutboundMail(bindings);
     if (!mail || mail.provider==='development') {
-      throw new ToolRefusal('native_unavailable',undefined,{reason:'There is no authorized installation customer-mail sender.'});
+      throw new ToolRefusal('native_unavailable','There is no authorized installation customer-mail sender. Nothing was sent.',{reason:'There is no authorized installation customer-mail sender.'});
     }
     const optOutTransport = mail.provider!=='rer'||Boolean(mail.optOutOrigin);
     const rendered = await renderDraft(db,id,actor);
     requireRendered(rendered.review);
     const optOut = await draftOptOut(db,id,optOutTransport);
-    if (optOut.refusal) throw new ToolRefusal('native_unavailable',undefined,{reason:optOut.refusal});
-    if (rendered.review.revision!==revision||rendered.review.recipientEmail!==candidate.recipient) throw new ToolRefusal('revision_conflict');
+    if (optOut.refusal) throw new ToolRefusal('native_unavailable',optOut.refusal,{reason:optOut.refusal});
+    if (rendered.review.revision!==revision||rendered.review.recipientEmail!==candidate.recipient) throw new ToolRefusal('revision_conflict','The draft or its recipient changed after that revision. Nothing was sent.',{current_revision:rendered.review.revision,next:`Read the draft with orbit.drafts.read, then resend with revision ${rendered.review.revision} if it is still the email to send.`});
     return {id,revision,db,sql,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
   }
 
@@ -223,10 +225,10 @@ export function prospectContactTools(bindings:PlatformBindings) {
 
   async function sendingWindow({db,candidate}:Prepared, actor:string, now:Date) {
     if (!permitted(now,candidate.timezone)) {
-      throw new ToolRefusal('outside_sending_hours',undefined,{retry_at:nextPermitted(now,candidate.timezone).toISOString()});
+      throw refused('outside_sending_hours',{retry_at:nextPermitted(now,candidate.timezone).toISOString()});
     }
     const pace = await deferral(db,actor,now);
-    if (pace) throw new ToolRefusal('sending_limit',undefined,{reason:pace.failure,retry_at:pace.retryAt});
+    if (pace) throw refused('sending_limit',{reason:pace.failure,retry_at:pace.retryAt});
   }
 
   return [defineTool({
@@ -256,7 +258,7 @@ export function prospectContactTools(bindings:PlatformBindings) {
         const expected = (await summary(prepared)).items.at(-1);
         const exact = await root.prepare(`SELECT 1 FROM agent_door_approvals a,json_each(a.saved,'$.summary.items') item
           WHERE a.state='executing' AND json_extract(a.saved,'$.decision_id')=? AND item.value=?`).bind(ctx.operationId,expected).first();
-        if (!exact) throw new ToolRefusal('approval_evidence_changed');
+        if (!exact) throw refused('approval_evidence_changed');
       }
       const access = new AgentAccess(bindings,ctx), nativeActor = await access.fullOperator();
       const write = agentDatabase(root,access,nativeActor,ctx);

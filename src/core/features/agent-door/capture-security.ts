@@ -1,4 +1,5 @@
 import {defineTool,ToolRefusal,type ToolContext} from '../../../base/modules/agent-door/index.ts';
+import {refused,reread} from './answers';
 import {createSourceSecurity} from '../../platform/source-security';
 import type {PlatformBindings} from '../../platform/assets';
 import {CaptureError} from '../capture/contracts';
@@ -11,9 +12,9 @@ export function captureSecurityTools(bindings:PlatformBindings){
  const current=async(ctx:ToolContext)=>{
   const access=new AgentAccess(bindings,ctx),actor=await access.fullOperator();
   const config=mailboxConfig(bindings.CAPTURE_MAIL_ADDRESS),security=createSourceSecurity(bindings);
-  if(!config||!security)throw new ToolRefusal('native_unavailable');
+  if(!config||!security)throw new ToolRefusal('native_unavailable','Forwarded-mail capture is not configured for Orbit.',{next:'Report this to the person you work for; a person configures capture. Carry on with other tools.'});
   try{return {access,actor,config,security,revision:await forwardAddressRevision(bindings.DB,config)};}
-  catch(error){if(error instanceof CaptureError)throw new ToolRefusal('resource_unavailable');throw error;}
+  catch(error){if(error instanceof CaptureError)throw refused('resource_unavailable');throw error;}
  };
  return [
   defineTool({name:'orbit.capture.address_read',title:'Read the Orbit address revision',description:'Read only the current native address revision. The private address and forwarding confirmations stay in Capture.',scope:'capture:read',readOnly:true,
@@ -32,7 +33,7 @@ export function captureSecurityTools(bindings:PlatformBindings){
     try{
      const result=await rotateForwardAddress(db,security,config,ctx.person.id,String(args.source_revision));
      ctx.emit('capture.address_rotated','orbit://capture/address');return {result};
-    }catch(error){if(error instanceof CaptureError)throw new ToolRefusal(error.status===409?'revision_conflict':'native_unavailable');throw error;}
+    }catch(error){if(error instanceof CaptureError)throw new ToolRefusal(error.status===409?'revision_conflict':'native_unavailable',error.message,error.status===409?{next:reread}:{});throw error;}
    }}),
  ];
 }

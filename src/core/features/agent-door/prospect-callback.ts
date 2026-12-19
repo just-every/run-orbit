@@ -14,7 +14,7 @@ export function prospectCallbackTools(bindings: PlatformBindings) {
   const ids = (args: Record<string, unknown>) => ({opportunityId: String(args.opportunity_id), handoffId: String(args.handoff_id)});
   const agent = (ctx: ToolContext) => ({actor: ctx.person.id, client: ctx.agent.id});
   async function access(ctx: ToolContext) {
-    if (ctx.door !== 'mcp' || !ctx.consent || !bindings.RER_OWNER_CLAIM_ISSUER) throw new ToolRefusal('insufficient_scope');
+    if (ctx.door !== 'mcp' || !ctx.consent || !bindings.RER_OWNER_CLAIM_ISSUER) throw new ToolRefusal('insufficient_scope','This tool runs only for an agent paired through the company\'s Business door with consent; this credential cannot use it.',{next:'Call it through the Business door (rer business call app.access with the scope the tool names), or leave this step to a person in Orbit and carry on with other work.'});
     const service = new AgentAccess(bindings,ctx);
     const actor = await service.fullOperator();
     return agentDatabase(bindings.DB,service,actor,ctx);
@@ -28,7 +28,7 @@ export function prospectCallbackTools(bindings: PlatformBindings) {
       prepared: {channel: 'phone' as const, destination: String(args.destination), subject: null, body: String(args.opener)},
     };
     const permission = await authority({...input,channel: 'phone',destination:input.prepared.destination,sourceRevision:'',preparedRevision:''});
-    if (permission.state !== 'human_reserved') throw new ToolRefusal('resource_unavailable', undefined, {reason:'A current callback request for this number and the owner’s calling connection are required. A later reply or booking ends the request.'});
+    if (permission.state !== 'human_reserved') {const reason='A current callback request for this number and the owner’s calling connection are required. A later reply or booking ends the request.';throw new ToolRefusal('resource_unavailable', reason, {reason});}
     return {db, input, permission};
   }
   return [

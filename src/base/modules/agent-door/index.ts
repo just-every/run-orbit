@@ -1,4 +1,6 @@
-import type { AgentDoor, AgentDoorOptions, Runtime } from './types.ts'
+import { ACCESS_REVOCATION_PATH, revokeAccess } from '../agent-access-revocation/index.ts'
+import type { AgentDoor, AgentDoorOptions, CallResult, Runtime } from './types.ts'
+import { explain } from './explain.ts'
 import { capabilitySet, offers } from './capabilities.mjs'
 import { registry } from './registry.ts'
 import { eventsTool, appendEvents } from './events.ts'
@@ -22,6 +24,7 @@ export { defineTool } from './registry.ts'
 export { preparedRead } from './prepared-read.ts'
 export { INSTALLER_GRANT_PATH, INSTALLER_GRANT_TYPE } from './installer-grants.ts'
 export { ToolRefusal } from './errors.ts'
+export { answerFor, doorAnswers, type AnswerEntry, type DoorAnswer } from './answers.ts'
 export { operatorAuthPeople, operatorPolicyRefs } from './operator-people.ts'
 export type * from './types.ts'
 export type { ClassId, ClassFacts } from './policy/catalogue.ts'
@@ -45,6 +48,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       const path = new URL(request.url).pathname
       if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'] })
       if (path === '/api/rer/agent-decisions') return relayDecisions(rt, request)
+      if (path === ACCESS_REVOCATION_PATH) return revokeAccess(rt, request)
       if (path === INSTALLER_GRANT_PATH) return issueInstallerGrant(rt, request)
       if (path === '/api/rer/agent-policy') {
         const response = await adoptPolicy(rt, request)
@@ -64,13 +68,18 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       return null
     },
     async invoke(name, args, who, proofReference) {
+      const answered = async (result: CallResult): Promise<CallResult> => {
+        const words = await explain(rt, result)
+        return words ? { ...result, ...(words.message === undefined ? {} : { message: words.message }), ...(words.next === undefined ? {} : { next: words.next }) } : result
+      }
       const person = await options.people.person(who.person.id)
-      if (!person?.active || person.id !== who.person.id) return { outcome: 'refused', code: 'unauthenticated', decision: null }
+      if (!person?.active || person.id !== who.person.id) return answered({ outcome: 'refused', code: 'unauthenticated', decision: null })
       const principal = { person, agent: who.agent, consent: who.consent, scopes: [...who.scopes], clientId: who.clientId }
-      if (revoked(await policyState(rt), { agent: principal.agent })) return { outcome: 'refused', code: 'unauthenticated', decision: null }
+      if (revoked(await policyState(rt), { agent: principal.agent })) return answered({ outcome: 'refused', code: 'unauthenticated', decision: null })
       const capacity = await admit(rt, principal)
-      if (capacity !== null) return { outcome: 'refused', code: capacity === 'revoked' ? 'unauthenticated' : 'rate_limited', decision: null }
-      return (await callTool(rt, name, args, principal, 'embedded', undefined, undefined, undefined, proofReference, who.operationId)).result
+      if (capacity !== null) return answered(capacity === 'revoked' ? { outcome: 'refused', code: 'unauthenticated', decision: null }
+        : { outcome: 'refused', code: 'rate_limited', decision: null, fields: { retry_after: capacity, limit: rt.options.limits!.requestsPerMinute } })
+      return answered((await callTool(rt, name, args, principal, 'embedded', undefined, undefined, undefined, proofReference, who.operationId)).result)
     },
     async emit(event) {
       await appendEvents(rt, [{ type: event.type, uri: event.uri, actor: { kind: 'person', person: { id: event.person.id, name: event.person.name } }, data: event.data }])

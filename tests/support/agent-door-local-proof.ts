@@ -63,7 +63,8 @@ export async function localAgentCredentialProof(bindings:PlatformBindings,cookie
   const unselected=await resource(foreignUri),missing=await resource(missingUri);
   assert.equal(unselected.status,200);assert.equal(missing.status,unselected.status);
   assert.equal(unselected.text,missing.text,mode+': an existing unselected company and a missing company have identical complete public bodies');
-  assert.deepEqual(unselected.body,{jsonrpc:'2.0',id:2,error:{code:-32602,message:'Resource unavailable',data:{code:'resource_unavailable'}}});
+  assert.equal(unselected.body.error.code,-32602);assert.equal(unselected.body.error.data.code,'resource_unavailable');
+  assert.ok(unselected.body.error.message&&unselected.body.error.data.next,'the refusal says what happened and what to do next');
   assert.equal(unselected.body.error.data.code,'resource_unavailable');
   assert.equal(unselected.body.result,undefined,'a refused resource exposes no content or review receipt');
   assert.deepEqual(await nativeState(),beforeResources,'resource reads and refusals leave native records and write effects unchanged');

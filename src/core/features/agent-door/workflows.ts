@@ -1,4 +1,5 @@
 import {defineTool,ToolRefusal,type ToolContext} from '../../../base/modules/agent-door/index.ts';
+import {refused,reread} from './answers';
 import {z} from 'zod';
 import type {PlatformBindings} from '../../platform/assets';
 import {draftInput,saveWorkflowDraft} from '../workflows/authoring';
@@ -9,8 +10,8 @@ import {AgentAccess,agentDatabase} from './native-access';
 
 async function nativeWorkflow<T>(work:()=>Promise<T>):Promise<T>{
  try{return await work();}catch(error){
-  if(error instanceof WorkflowError)throw new ToolRefusal(error.status===409?'revision_conflict':[403,404].includes(error.status)?'resource_unavailable':'invalid_arguments');
-  if(error instanceof z.ZodError)throw new ToolRefusal('invalid_arguments');
+  if(error instanceof WorkflowError)throw [403,404].includes(error.status)?refused('resource_unavailable'):new ToolRefusal(error.status===409?'revision_conflict':'invalid_arguments',error.message,error.status===409?{next:reread}:{});
+  if(error instanceof z.ZodError)throw refused('invalid_arguments',{field:error.issues[0]?.path.join('.')||undefined});
   throw error;
  }
 }

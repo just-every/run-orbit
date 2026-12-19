@@ -1,4 +1,5 @@
 import {defineTool,ToolRefusal,type ToolContext,type ResourceContext,type ResourceDefinition,type ClassAndFacts} from '../../../base/modules/agent-door/index.ts';
+import {refused,reread} from './answers';
 import {AnalyticsMetrics,metricDefinition} from '../analytics/metrics';
 import {NativeAnalyticsSources} from '../analytics/native-sources';
 import {OperationsStore} from '../operations/store';
@@ -34,7 +35,7 @@ async function reportRisk(bindings:PlatformBindings,value:any,workspaceId:string
 async function readForecast(bindings:PlatformBindings,args:Record<string,unknown>,ctx:ToolContext|ResourceContext) {
   const {actor,forecast}=await nativeReports(bindings,ctx);
   if(args.id&&args.id!=='current') {
-    if(args.opportunity_id)throw new ToolRefusal('invalid_arguments');
+    if(args.opportunity_id)throw new ToolRefusal('invalid_arguments','A saved forecast snapshot covers every deal; opportunity_id applies only to the current forecast.',{field:'opportunity_id',next:'Leave opportunity_id out to read the snapshot, or pass id current with it.'});
     return forecast.snapshot(actor,String(args.id));
   }
   const state=await forecast.read(actor);
@@ -76,7 +77,7 @@ export function reportTools(bindings:PlatformBindings) {
         const {actor,metrics}=await nativeReports(bindings,ctx);
         if(completed){await metrics.sales.removalReplay(actor,String(args.id),String(args.review_hash));return completed.map(item=>({...item,facts:{...item.facts}}));}
         const scope=await metrics.sales.removalPreview(actor,String(args.id));
-        if(scope.revision!==args.review_hash)throw new ToolRefusal('revision_conflict');
+        if(scope.revision!==args.review_hash)throw new ToolRefusal('revision_conflict','The report changed after that review_hash. Nothing was deleted.',{current_revision:scope.revision,next:'Read the deletion preview again with orbit.reports.deletion_preview, then resend with its review_hash if it is still to go.'});
         return [{class:'destructive',facts:{measure:scope.affectedItemCount}}] satisfies ClassAndFacts[];
       },
       summary:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx),scope=await metrics.sales.removalPreview(actor,String(args.id));return {target:{id:scope.id},items:[`Reports: ${scope.reportCount}`,`Snapshots: ${scope.snapshotCount}`,`Affected items: ${scope.affectedItemCount}`,`Definition versions: ${scope.definitionVersions.join(', ')}`,`Snapshot identities: ${scope.snapshotIds.join(', ')}`,`Native review: ${scope.revision}`]};},

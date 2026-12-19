@@ -1,4 +1,5 @@
 import {defineTool,ToolRefusal,type ToolContext,type ClassAndFacts} from '../../../base/modules/agent-door/index.ts';
+import {refused,reread} from './answers';
 import {buildPreview} from '../assistance/preview';
 import {createAIProvider} from '../assistance/provider';
 import {generateAssistance} from '../assistance/generation';
@@ -34,7 +35,7 @@ export function assistanceTools(bindings:PlatformBindings) {
       const previewHash=await hash(JSON.stringify(preview));
       const revision=await hash(JSON.stringify({previewHash,provider:provider?.provider??null,model:provider?.model??null}));
       return {preview,previewHash,revision,configured:Boolean(provider),provider:provider?.provider??null,model:provider?.model??null};
-    }catch(error){if(error instanceof WorkbenchError)throw new ToolRefusal(error.status===404?'resource_unavailable':'revision_conflict');throw error;}
+    }catch(error){if(error instanceof WorkbenchError)throw error.status===404?refused('resource_unavailable'):new ToolRefusal('revision_conflict',error.message,{next:reread});throw error;}
   };
   const required=['opportunity_id','feature'];
   return [
@@ -50,8 +51,8 @@ export function assistanceTools(bindings:PlatformBindings) {
         await fullSeller(bindings,ctx);
         if(completed)return [...completed];
         const current=await read(args,ctx);
-        if(!current.configured)throw new ToolRefusal('native_unavailable');
-        if(args.source_revision!==current.revision)throw new ToolRefusal('revision_conflict');
+        if(!current.configured)throw new ToolRefusal('native_unavailable','No AI provider is configured for Orbit, so nothing was generated.',{next:'Report this to the person you work for; a person configures the provider. Carry on with other tools.'});
+        if(args.source_revision!==current.revision)throw new ToolRefusal('revision_conflict','The deal\'s input changed after that source_revision. Nothing was generated.',{current_revision:current.revision,next:'Read the input again with orbit.assistance.preview, then resend with its source_revision.'});
         return [{class:'external',facts:{measure:1,counterparty:'known',provider:current.provider!}},...inputRisk(current.preview)];
       },
       summary:async(args,ctx)=>{
@@ -65,8 +66,8 @@ export function assistanceTools(bindings:PlatformBindings) {
       },
       run:async(args,ctx)=>{
         const current=await read(args,ctx),provider=createAIProvider(bindings);
-        if(!provider)throw new ToolRefusal('native_unavailable');
-        if(args.source_revision!==current.revision)throw new ToolRefusal('revision_conflict');
+        if(!provider)throw new ToolRefusal('native_unavailable','No AI provider is configured for Orbit, so nothing was generated.',{next:'Report this to the person you work for; a person configures the provider. Carry on with other tools.'});
+        if(args.source_revision!==current.revision)throw new ToolRefusal('revision_conflict','The deal\'s input changed after that source_revision. Nothing was generated.',{current_revision:current.revision,next:'Read the input again with orbit.assistance.preview, then resend with its source_revision.'});
         const access=new AgentAccess(bindings,ctx),actor=await access.fullOperator(),db=agentDatabase(bindings.DB,access,actor,ctx);
         const result=await generateAssistance(db,provider,ctx.person.id,current.preview,async()=>{
           await fullSeller(bindings,ctx);await access.providerAdmission(actor);

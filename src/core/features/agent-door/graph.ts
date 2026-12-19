@@ -1,4 +1,5 @@
 import {defineTool,ToolRefusal,type ToolContext} from '../../../base/modules/agent-door/index.ts';
+import {refused,reread} from './answers';
 import {checkpointAt} from '../../../base/modules/agent-door/events.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {proposalStatements,type ProposalDraft} from '../capture/proposals';
@@ -32,14 +33,14 @@ async function prepared(bindings:PlatformBindings,args:Record<string,unknown>,ct
     OR EXISTS(SELECT 1 FROM capture_proposals p WHERE p.signal_id=s.id AND json_extract(p.details_json,'$.companyId')=?))`)
   .bind(input.signal_id,input.job_change.id,input.company_id,input.close_date.id,input.company_id,input.company_id,input.company_id)
   .first<{item_id:string;captured_at:string;last_success_at:string|null;body:string;headers:string;id:string;source_id:string;source_event_id:string;occurred_at:string;subject:string;name:string;connection_id:string|null}>();
- if(!row)throw new ToolRefusal('resource_unavailable');
+ if(!row)throw refused('resource_unavailable');
  const lines=row.body.replace(/\r\n?/g,'\n').split('\n');
- for(const cite of [input.job_change.citation,input.close_date.citation,input.question])if(!lines.includes(cite.quote))throw new ToolRefusal('invalid_arguments');
+ for(const cite of [input.job_change.citation,input.close_date.citation,input.question])if(!lines.includes(cite.quote))throw new ToolRefusal('invalid_arguments','A cited quote is not a whole line of the signal\'s text.',{next:'Quote whole lines exactly as the signal shows them (orbit.signals.list), then resend.'});
  const contact=await db.prepare('SELECT job_title FROM contacts WHERE id=?').bind(input.job_change.id).first<{job_title:string|null}>();
  const deal=await db.prepare('SELECT expected_close_at FROM opportunities WHERE id=?').bind(input.close_date.id).first<{expected_close_at:string|null}>();
- if(!contact||!deal)throw new ToolRefusal('resource_unavailable');
- if(await db.prepare("SELECT 1 FROM opportunity_stakeholder_roles roles,json_each(roles.roles_json) role WHERE roles.opportunity_id=? AND role.value='decision_maker' LIMIT 1").bind(input.close_date.id).first())throw new ToolRefusal('revision_conflict');
- if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(input.close_date.value)||!Number.isFinite(Date.parse(input.close_date.value)))throw new ToolRefusal('invalid_arguments');
+ if(!contact||!deal)throw refused('resource_unavailable');
+ if(await db.prepare("SELECT 1 FROM opportunity_stakeholder_roles roles,json_each(roles.roles_json) role WHERE roles.opportunity_id=? AND role.value='decision_maker' LIMIT 1").bind(input.close_date.id).first())throw new ToolRefusal('revision_conflict','This deal already has a decision maker. Nothing was proposed.',{next:'Read the deal with orbit.records.read and carry on with its current stakeholders.'});
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(input.close_date.value)||!Number.isFinite(Date.parse(input.close_date.value)))throw new ToolRefusal('invalid_arguments','close_date.value must be an ISO time like 2027-01-31T00:00:00.000Z.',{field:'close_date.value',next:'Correct close_date.value to that form and resend.'});
  return {input,access,actor,row,contact,deal};
 }
 export function graphTools(bindings:PlatformBindings){
@@ -69,7 +70,7 @@ export function graphTools(bindings:PlatformBindings){
     .bind(input.job_change.id,input.close_date.id,row.item_id,row.id,row.body,input.company_id,input.company_id,contact.job_title,deal.expected_close_at);
    try {await db.batch([...captureFences(db,{id:row.source_id,name:row.name,connection_id:row.connection_id}),fence,...statements,
     audit(db,ctx.person.id,'capture.graph_proposed','contact',input.job_change.id,{signalId:row.id,companyId:input.company_id})]);}
-   catch(error){if(/runtime_controls|FOREIGN KEY constraint/.test(String(error)))throw new ToolRefusal('revision_conflict');throw error;}
+   catch(error){if(/runtime_controls|FOREIGN KEY constraint/.test(String(error)))throw new ToolRefusal('revision_conflict','The records behind this proposal changed or Orbit holds writes right now. Nothing was proposed.',{next:reread});throw error;}
    const keys=await Promise.all(drafts.map(draft=>proposalKey(row.source_id,identity,draft)));
    const proposals=(await bindings.DB.prepare(`SELECT id,kind,field,current_value,proposed_value,status,details_json FROM capture_proposals
     WHERE signal_id=? AND proposal_key IN(SELECT value FROM json_each(?)) ORDER BY id`).bind(row.id,JSON.stringify(keys)).all<{details_json:string}>()).results;

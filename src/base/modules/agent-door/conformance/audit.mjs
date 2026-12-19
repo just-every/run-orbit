@@ -4,6 +4,7 @@ import { classIds } from './protocol.mjs';
 import { AGENT_CLASSES } from './surface.mjs';
 import { targetIdentity } from './target.mjs';
 import { auditRows } from './audit-rows.mjs';
+import { reviewPages } from './review-pages.mjs';
 import { readEvents } from './event-witness.mjs';
 import { redactedAudit, redactedReview } from './erasure.mjs';
 
@@ -34,7 +35,9 @@ function reviewProblem(c, calls, index, row, reviews) {
  if (!['done', 'replayed'].includes(row.outcome)) return `the audit outcome ${row.outcome} is neither completed nor refused`;
  if (row.code != null || call.code || call.result?.isError) return 'the completed audit row contradicts the returned refusal code';
  if (!row.review?.id) return 'the completed call is missing its review row';
- if (!reviews.some(review => review.id === row.review.id && review.decision_id === (row.replay_of ?? row.id))) return 'the review row is not linked to the completed call';
+ const review = reviews.find(item => item.id === row.review.id);
+ if (!review) return 'the linked review row is missing from the review list';
+ if (review.decision_id !== (row.replay_of ?? row.id)) return 'the review row is not linked to the completed call';
 }
 
 function continuationReplay(row, original) {
@@ -92,9 +95,8 @@ export async function auditPhase(c) {
   c.add(`BASE-AGENT-009.erasure.${row.id}`, redactedAudit(row, original), 'Native erasure must retain the exact audit sequence and value-free decision/outcome while removing personal evidence.');
   return original ?? row;
  });
- let reviews = expected.some(call => call.decision?.disposition === 'review') ? (await c.personJson('/agents/api/reviews')).reviews : [];
- if (!Array.isArray(reviews)) throw new Error('Reviews API must return reviews');
- reviews = reviews.map(review => {
+ const listedReviews = expected.some(call => call.decision?.disposition === 'review') ? await reviewPages(c, { verify: true }) : [];
+ const reviews = listedReviews.map(review => {
   if (!review.tombstone) return review;
   const original = c.erasureReviews?.get(review.id);
   c.add(`BASE-AGENT-009.4.erasure.${review.id}`, redactedReview(review, original), 'An erased review must remain present with its value-free outcome and no personal payload.');

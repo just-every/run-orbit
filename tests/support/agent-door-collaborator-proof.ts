@@ -66,7 +66,8 @@ export async function agentDoorCollaboratorProof({bindings,door,cookie,setPolicy
     assert.equal(answer.status,200);assert.equal(answer.body.error,undefined);
     assert.equal(answer.body.result.isError,true);
     assert.equal(answer.body.result._meta['com.runeditrun/error'].code,'resource_unavailable');
-    assert.deepEqual(answer.body.result.content,[{type:'text',text:JSON.stringify({code:'resource_unavailable'})}]);
+    const said=JSON.parse(answer.body.result.content[0].text);assert.equal(answer.body.result.content.length,1);
+    assert.deepEqual(Object.keys(said),['code','message','next'],'a refused read says what to do and names nothing hidden');assert.equal(said.code,'resource_unavailable');
     assert.equal(answer.body.result.structuredContent,undefined);
     assert.equal(answer.body.result.requestState,undefined);
     assert.equal(answer.body.result._meta['com.runeditrun/approval'],undefined);

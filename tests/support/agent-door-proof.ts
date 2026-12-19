@@ -151,7 +151,8 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     const changedEmailCall=await teammateRead();
     assert.equal(changedEmailCall.status,401,'the same outstanding token must be refused after a native email change');
     assert.equal(changedEmailCall.body.error.code,-32001);
-    assert.equal(changedEmailCall.body.error.message,'Unauthorized');
+    assert.equal(changedEmailCall.body.error.data.code,'unauthenticated');
+    assert.ok(changedEmailCall.body.error.message&&changedEmailCall.body.error.data.next,'the refusal says what happened and what to do next');
     assert.equal(changedEmailCall.body.result,undefined);
     await fixture.db.prepare('UPDATE operators SET email=? WHERE id=?').bind(mappedTeammate!.email,teammate.id).run();
     const read=await door.invoke('orbit.records.read',{kind:'company',id:companyId},principal);

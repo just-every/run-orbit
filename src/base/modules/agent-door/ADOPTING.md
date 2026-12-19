@@ -6,6 +6,8 @@ Keep the edition's existing interface and authorization decisions authoritative.
 
 A review-disposition call that completes must retain its linked review; a native refusal must audit `refused` with the returned code, open no review, and preserve any bracketing native witness.
 
+Conformance reads the whole review history by following the review list's `Link: rel="next"` cursor. A seed with a vendored `reviews.ts` takes the paged list from this module's `reviews.ts`; an unpaged copy shows only its newest 200 stored reviews, so a journey that opens more than 200 reviews loses its earliest links.
+
 ## Declare a native company-policy decision
 
 A seed may pass `companyPolicy: { decide }` to `createAgentDoor`. Omit it to keep
@@ -104,6 +106,16 @@ inventory, add its exact path to the `ignore` array in `base-copies.json`. This
 covers migrations removed from the inventory to preserve applied SQL and
 one-time forward migrations. Preserve the migration's filename and bytes. See
 the [exact-path ignore rule](../catalogue-ordering/ADOPTING.md#fresh-schema-and-populated-cutover).
+
+## Retiring a Business access token
+
+Route `POST /api/rer/agent-access/revoke` to the agent door. Copy the shared
+`modules/agent-access-revocation` module and apply its `schema.sql` as a new migration
+on existing installations before switching Workers. The fresh agent-door schema includes it.
+Keep the table in same-installation backups. Preserve all active denials when restoring older
+data or keep Business bearer access closed until every outstanding denied token expires.
+An older Worker can accept a token its successor already acknowledged as retired.
+Keep enforcement in service through the last such expiry before returning to that Worker.
 
 ## Refreshing a copy older than 0.2.96
 

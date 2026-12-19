@@ -1,0 +1,41 @@
+import {answerFor,ToolRefusal,type AnswerEntry,type doorAnswers} from '../../../base/modules/agent-door/index.ts';
+
+/** Orbit's own refusal codes, added to the door's table: what happened, and what the agent can do next. */
+export const orbitAnswers = {
+  native_unavailable: {message:'Orbit cannot do this here yet: the connection or setting it needs is not in place. Nothing ran.',
+    next:'Report this to the person you work for; a person sets it up in Orbit. Carry on with other tools.'},
+  audience_changed: {message:'Who can see this handoff changed after you read it. Nothing was written.',
+    next:'Read the handoff again with orbit.handoffs.read, then resend with its current audience revision and a new idempotency_key.'},
+  outside_sending_hours: f=>({message:`It is outside the recipient's sending hours, so the email was not sent.`,
+    next:`Resend the same call with the same idempotency_key at or after ${f.retry_at}; carry on with other work meanwhile.`}),
+  sending_limit: f=>({message:`Orbit's sending pace holds this email for now${f.reason?`: ${f.reason}`:''}. Nothing was sent.`,
+    next:`Resend the same call with the same idempotency_key at or after ${f.retry_at}; carry on with other work meanwhile.`}),
+  operation_not_found: {message:'No handoff operation matches what this call named.',
+    next:'Read the deal\'s handoffs with orbit.handoffs.read for current ids, then resend with one of them.'},
+  unsupported_operation: {message:'Handoff writes target only opportunities/<deal id>/handoffs/<handoff id>. Nothing was written.',
+    next:'Resend with a target in that form; orbit.handoffs.read lists the deal\'s handoffs.'},
+  evidence_not_on_record: {message:'A cited signal is not on this deal. Nothing was written.',
+    next:'Cite only signals orbit.signals.list returns for this deal, then resend with a new idempotency_key.'},
+  mention_ambiguous: {message:'A mention in the text matches more than one teammate. Nothing was written.',
+    next:'Name the teammate unambiguously (full name or email), then resend with a new idempotency_key.'},
+  mention_without_access: {message:'A mentioned teammate cannot see this deal. Nothing was written.',
+    next:'Remove that mention, or ask a person to share the deal with them first, then resend with a new idempotency_key.'},
+  source_too_large: {message:'The evidence this call cites is larger than 2 MB, so it cannot be snapshotted. Nothing was written.',
+    next:'Cite a smaller record or fewer items, then resend.'},
+  unsupported_record_state_kind: {message:'Record state is offered only for a deal\'s handoff targets.',
+    next:'Leave record state out, or name opportunities/<deal id>/handoffs/<handoff id>, then resend.'},
+  unsupported_record_state_schema: {message:'Orbit does not offer the requested record state schema.',
+    next:'Leave the record state schema out and resend.'},
+  unavailable: {message:'Orbit is restoring an archive, so this call did not run.',
+    next:'Resend the same call with the same idempotency_key in a minute; carry on with other work meanwhile.'},
+} satisfies Record<string,AnswerEntry>;
+
+export type OrbitCode = keyof typeof orbitAnswers|keyof typeof doorAnswers;
+export const isOrbitCode = (code:string):code is OrbitCode => answerFor(code,{},orbitAnswers)!==null;
+
+/** A refusal with the table's words for the code, naming the fields it uses. */
+export const refused = (code:OrbitCode,details:Record<string,unknown>={}) =>
+  new ToolRefusal(code,answerFor(code,details,orbitAnswers)!.message,details);
+
+/** What to do after a revision conflict whose current revision the refusal cannot name. */
+export const reread = 'Read the record again for its current revision, then resend with that revision and a new idempotency_key.';

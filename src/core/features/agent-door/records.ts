@@ -1,4 +1,5 @@
 import {defineTool, ToolRefusal, type ToolContext, type ResourceContext, type ClassAndFacts, type ResourceDefinition, type JsonSchema} from '../../../base/modules/agent-door/index.ts';
+import {refused,reread} from './answers';
 import {GraphRecords} from '../graph/repository';
 import {RecordsRepository} from '../records/repository';
 import {schemas} from '../records/schema';
@@ -81,7 +82,7 @@ export function recordTools(bindings:PlatformBindings) {
   const list = async(args:Record<string,unknown>,ctx:ToolContext) => {
     if(ctx.clientId?.startsWith('orbit-delegation:')) {
       const grant=await currentGrant(bindings.DB,ctx.clientId.slice('orbit-delegation:'.length)),items:RecordProjection[]=[];
-      if(grant.principal_id!==ctx.person.id)throw new ToolRefusal('unauthenticated');
+      if(grant.principal_id!==ctx.person.id)throw refused('unauthenticated');
       for(const target of JSON.parse(grant.targets_json) as string[]) {
         const match=/^(companies|contacts|opportunities)\/([^/]+)$/.exec(target);if(!match)continue;
         const kind=({companies:'company',contacts:'contact',opportunities:'opportunity'} as const)[match[1] as 'companies'|'contacts'|'opportunities'];
