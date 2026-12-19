@@ -1949,7 +1949,7 @@ Core · target · **partial** · Cites RECORD-003, RECORD-007, RECORD-016, ACTIO
 2. Assign a next action to one seller, hand the case to another authorized seller, and see the queue and case agree about the owner and due state. An account researched without a deal stays usable as a prospecting case.
 
 **Evidence.** `tests/support/prospect-evidence.ts`
-**Gap.** The signed agent can list accessible native accounts and linked leads, claim an eligible opportunity and read its owner and evidence. Licensed discovery and bulk enrichment remain later.
+**Gap.** The signed agent can list accessible native accounts and linked leads, claim an eligible opportunity and read its owner and evidence. It can add leads from a source it names, with dates and as-of times. Orbit links existing companies by domain, skips known and repeated people and refuses suppressed addresses. The agent reads supply numbers by source (`tests/support/prospect-lead-supply-proof.ts`). Licensed discovery and bulk enrichment remain later.
 
 #### PROSPECT-002 — Dated evidence for fit and timing
 

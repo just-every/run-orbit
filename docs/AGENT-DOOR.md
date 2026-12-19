@@ -53,6 +53,47 @@ can use **Discard draft** on the draft page. A manager with `drafts:write` can c
 `orbit.drafts.discard` with `id`, `revision` from `orbit.drafts.read`, and an
 `idempotency_key`. Company policy governs discard. The receipt stays in Activity.
 
+## Bring in your own leads
+
+Use `orbit.prospects.add` with `prospects:write` to bring up to 50 leads per call
+into the CRM from any source you choose. Examples are a list the owner pasted, a
+list you fetched, a public directory or site you read, or another tool's export.
+Describe the source once as `source: {name, asOf, kind?, url?}`. Use `asOf` for
+when the source was read or dated. Each lead takes `company: {name, domain?}`,
+an optional `person: {name?, email?, jobTitle?}`, a `fit: {value, reason}`
+claim and, when you have the basis, `eligibility: {value: "supports" |
+"raises_concern", basis}`. Fit and eligibility take an optional `expiresAt`. The
+default is 90 days after `asOf`. `stageId` sets the stage of new deals. The
+default is the first stage of the default pipeline.
+
+Each result reports one `outcome`:
+
+- `added`: Orbit created the company, or linked an existing one by domain key. It
+  also created the person, an open deal owned by your sponsor and the prospect
+  selection. It recorded an immutable `orbit-leads:added` signal, which carries
+  the source and its as-of time, and the fit and eligibility claims citing it.
+  `firstEmailEvidenceId` is the `evidence_id` for `orbit.prospects.contact` when
+  fit is `fit` and eligibility `supports`. When the company already has a
+  selected person, the new person is only added to it (`selected: false`).
+- `existing`: the person, or a company-only lead's company, is already in the
+  CRM. Nothing was written. Use the returned IDs with the tools above.
+- `duplicate`: the same lead was already added from this source, or appears
+  earlier in the call.
+- `suppressed`: the address unsubscribed, bounced permanently or was erased,
+  or the person is do-not-contact. Nothing about the person was stored.
+- `refused` or `failed`: the reason says what to fix. Leads before it are kept.
+
+`orbit.prospects.list` returns `supply` with each page. These are the numbers
+per source name for leads added in `[supplyFrom, supplyTo)`:
+
+- `added` and `withPerson`.
+- `eligible`: ready for a first email now and not yet contacted.
+- `suppressed`: the person is do-not-contact now.
+- `contacted`: the provider accepted an email.
+- `replied`: a reply arrived after the lead was added.
+
+Addresses refused at intake appear only in that call's answer.
+
 ## Make a first contact
 
 Use `orbit.prospects.list` to review the shortlist. Use
@@ -276,6 +317,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.obligations.accept` | `handoffs:write` | standard |
 | `orbit.operations.read` | `operations:read` | standard |
 | `orbit.pipelines.list` | `records:read` | standard |
+| `orbit.prospects.add` | `prospects:write` | standard |
 | `orbit.prospects.callback_status` | `prospects:read` | standard |
 | `orbit.prospects.contact` | `outreach:send` | external |
 | `orbit.prospects.list` | `prospects:read` | standard |

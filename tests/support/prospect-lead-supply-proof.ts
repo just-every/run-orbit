@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import {createMailEventRoutes} from '../../src/core/features/outreach/provider-routes';
+import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import type {ResearchTouchContext} from './prospect-research-touch-proof';
+
+const day = 86_400_000;
+const at = (local: string, domain: string) => [local, domain].join('@');
+
+/** PROSPECT-001/002: an agent supplies its own leads from sources it chose,
+ * deduped and with suppression honoured; a lead it added takes the first email
+ * as-is, and the supply numbers by source follow it to the reply. */
+export async function prospectLeadSupplyProof({bindings, adopt, call, read, native, done, sends, providerKeys}: ResearchTouchContext) {
+  const db = bindings.DB, origin = bindings.AUTH_ORIGIN!;
+  const sentBefore = sends.length;
+  await adopt(autonomousPolicy());
+  await native('/records/contact', {name: 'Rae Stone', email: at('rae', 'quarry-stone.example.test'), contactability: 'do_not_contact'}, 201);
+
+  const asOf = new Date(Date.now() - day).toISOString();
+  const pasted = {name: 'Owner pasted list', kind: 'pasted', asOf};
+  const fit = {value: 'fit', reason: 'Runs field crews and posts weekly route schedules.'};
+  const supports = {value: 'supports', basis: 'Published as the sales contact on the company contact page.'};
+  const ines = at('ines', 'harbor-kiln.example.test');
+  const first = done(await call('orbit.prospects.add', {source: pasted, idempotency_key: 'leads-pasted-1', leads: [
+    {company: {name: 'Harbor Kiln', domain: 'https://www.harbor-kiln.example.test/about'}, person: {name: 'Ines Ward', email: ines, jobTitle: 'Operations lead'}, fit, eligibility: supports},
+    {company: {name: 'Harbor Kiln'}, person: {email: ines.toUpperCase()}, fit},
+    {company: {name: 'Northwind Field Analytics'}, person: {email: at('dana.ops', 'northwind-field.example.test')}, fit},
+    {company: {name: 'Quarry Stone'}, person: {email: at('rae', 'quarry-stone.example.test')}, fit, eligibility: supports},
+    {company: {name: 'Copperline Bakery'}, fit},
+    {company: {name: 'Northwind Field Analytics'}, person: {name: 'Sam Lee', email: at('sam.lee', 'northwind-field.example.test')}, fit},
+    {company: {name: 'Juniper Loom', domain: 'juniper-loom.example.test'}, person: {name: 'Ola Berg', email: at('ola', 'juniper-loom.example.test')}, fit, eligibility: supports},
+    {company: {name: 'No Address Ltd'}, person: {name: 'Kim'}, fit, eligibility: supports},
+  ]}));
+  const outcomes = first.results.map((item: any) => item.outcome);
+  assert.deepEqual(outcomes, ['added', 'duplicate', 'existing', 'suppressed', 'added', 'added', 'added', 'refused'], JSON.stringify(first.results));
+  const [harbor, , , , copperline, northwindPerson, juniper] = first.results;
+  assert.ok(juniper.firstEmailEvidenceId, JSON.stringify(juniper));
+  assert.ok(harbor.opportunityId && harbor.firstEmailEvidenceId && harbor.claims.fit, JSON.stringify(harbor));
+  assert.equal(copperline.opportunityId, undefined);
+  assert.equal(copperline.firstEmailEvidenceId, null);
+  assert.equal(northwindPerson.selected, false);
+  assert.equal(await db.prepare("SELECT count(*) n FROM contacts WHERE email_key LIKE 'rae@%'").first('n'), 1);
+
+  // The source is an immutable, dated signal on the lead, and the claims cite it.
+  const evidence = JSON.parse((await read('', {uri: `orbit://prospects/${harbor.companyId}`}, 'prospects:read')).body.result.contents[0].text);
+  assert.deepEqual(Object.fromEntries(evidence.evidence.map((row: any) => [row.dimension, row.status])),
+    {fit: 'current', role: 'gap', timing: 'gap', email_eligibility: 'current'});
+  assert.ok(evidence.claims.every((claim: any) => claim.source.kind === 'signal' && claim.source.id === harbor.leadId && claim.observedAt === asOf));
+  const leadSignal = done(await read('orbit.signals.list', {opportunity_id: harbor.opportunityId}, 'signals:read')).signals.find((row: any) => row.id === harbor.leadId);
+  assert.ok(leadSignal, 'lead signal on the deal');
+
+  // A second source: a person already in the CRM is skipped; the same lead from the same source is a duplicate.
+  const directory = {name: 'Trade directory', kind: 'directory', url: 'https://directory.example.test/kilns?page=2', asOf};
+  const second = done(await call('orbit.prospects.add', {source: directory, idempotency_key: 'leads-directory-1', leads: [
+    {company: {name: 'Harbor Kiln'}, person: {email: ines}, fit},
+    {company: {name: 'Pine Forge', domain: 'pine-forge.example.test'}, person: {name: 'Tove Lind', email: at('tove', 'pine-forge.example.test')}, fit,
+      eligibility: {value: 'raises_concern', basis: 'Directory marks the listing as no unsolicited mail.'}},
+  ]}));
+  assert.deepEqual(second.results.map((item: any) => item.outcome), ['existing', 'added']);
+  const replay = done(await call('orbit.prospects.add', {source: pasted, idempotency_key: 'leads-pasted-2', leads: [{company: {name: 'Copperline Bakery'}, fit}]}));
+  assert.equal(replay.results[0].outcome, 'duplicate');
+  assert.equal(replay.results[0].leadId, copperline.leadId);
+  done(await call('orbit.records.update', {kind: 'contact', id: second.results[1].contactId, fields: {contactability: 'do_not_contact'}, idempotency_key: 'leads-stop-tove'}, 'records:write'));
+
+  // The existing first-email tool acts on an added lead with no further research.
+  const subject = 'Route schedules at Harbor Kiln';
+  const draft = done(await call('orbit.drafts.create', {
+    kind: 'opportunity', id: harbor.opportunityId, contact_id: harbor.contactId, subject, body: 'Would a weekly route view help your crews?', idempotency_key: 'leads-draft',
+  }));
+  const revision = done(await call('orbit.drafts.read', {id: draft.id})).draft.revision;
+  const sent = done(await call('orbit.prospects.contact', {id: draft.id, revision, evidence_id: harbor.firstEmailEvidenceId, idempotency_key: 'leads-touch'}));
+  assert.equal(sent.state, 'accepted', JSON.stringify(sent));
+  assert.equal(sends.length, sentBefore + 1);
+  assert.equal(sends.at(-1)!.personalizations?.[0]?.to[0]?.email, ines);
+
+  const message = await db.prepare('SELECT message_id FROM record_mail_outbound_messages WHERE id=?').bind(sent.id).first<string>('message_id');
+  const form = new FormData();
+  form.set('from', ines);
+  form.set('subject', 'Re: ' + subject);
+  form.set('text', 'Yes, show me.');
+  form.set('headers', [`Message-ID: <${at('harbor-reply', 'example.invalid')}>`, `Date: ${new Date().toUTCString()}`,
+    `In-Reply-To: ${message}`, `References: ${message}`].join('\r\n'));
+  const reply = new Request(origin + '/reply', {method: 'POST', body: form});
+  const raw = new Uint8Array(await reply.arrayBuffer());
+  const answer = await createMailEventRoutes(db, {parseKey: providerKeys.bindings.SENDGRID_PARSE_PUBLIC_KEY}).request(origin + '/reply', {
+    method: 'POST', headers: {...await providerKeys.headers('reply', raw, '192.0.2.41'), 'Content-Type': reply.headers.get('content-type')!}, body: raw,
+  });
+  assert.equal(answer.status, 200, await answer.clone().text());
+
+  // Supply numbers by source.
+  const supply = done(await call('orbit.prospects.list', {limit: 1})).supply;
+  const bySource = Object.fromEntries(supply.bySource.map(({source, ...row}: any) => [source, row]));
+  assert.deepEqual(bySource, {
+    'Owner pasted list': {added: 4, withPerson: 3, eligible: 1, suppressed: 0, contacted: 1, replied: 1},
+    'Trade directory': {added: 1, withPerson: 1, eligible: 0, suppressed: 1, contacted: 0, replied: 0},
+  }, JSON.stringify(supply));
+  assert.equal(supply.total.added, 5);
+  const later = done(await call('orbit.prospects.list', {supplyFrom: new Date(Date.now() + day).toISOString()})).supply;
+  assert.equal(later.total.added, 0);
+  assert.equal(sends.length, sentBefore + 1);
+  console.log(JSON.stringify({proof: 'PROSPECT-001.lead-supply', sources: supply.bySource, outcomes}));
+}

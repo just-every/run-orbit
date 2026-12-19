@@ -3,6 +3,7 @@ import {createMailEventRoutes} from '../../src/core/features/outreach/provider-r
 import {autonomousPolicy, heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import type {CaptureSecurityProofContext} from './agent-door-capture-security-proof';
 import type {mailTransportKeys} from './mail-transport-client';
+import {prospectLeadSupplyProof} from './prospect-lead-supply-proof';
 
 type Answer = {status: number; body: any};
 export interface ResearchTouchContext extends Pick<CaptureSecurityProofContext, 'bindings' | 'door' | 'cookie' | 'ownerId' | 'adopt'> {
@@ -158,6 +159,7 @@ export async function prospectResearchTouchProof({bindings, door, cookie, ownerI
   console.log(JSON.stringify({proof: 'PROSPECT-003.researched-first-touch', opportunity: opportunity.id, message: sent.id,
     refusals: ['no-fit', 'conflict', 'stale-identity', 'competing-deal', 'after-reply'], sends: sends.length - sentBefore,
     reply: 'email.replied on the same opportunity', nextAction: deal.queue_reason}));
+  await prospectLeadSupplyProof({bindings, door, cookie, ownerId, adopt, call, read, native, done, sends, providerKeys});
 }
 
 async function approve(door: CaptureSecurityProofContext['door'], origin: string, cookie: string, id: string) {

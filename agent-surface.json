@@ -246,6 +246,18 @@
       ]
     },
     {
+      "name": "orbit.prospects.add",
+      "scope": "prospects:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROSPECT-001",
+        "PROSPECT-002"
+      ]
+    },
+    {
       "name": "orbit.prospects.callback_status",
       "scope": "prospects:read",
       "readOnly": true,
@@ -2214,6 +2226,45 @@
           "pointer": "/email/companyId"
         }
       }
+    },
+    {
+      "id": "prospect_add",
+      "tool": "orbit.prospects.add",
+      "args": {
+        "source": {
+          "name": "Synthetic conformance list",
+          "kind": "pasted",
+          "asOf": "2025-12-01T00:00:00Z"
+        },
+        "leads": [
+          {
+            "company": {
+              "name": "Synthetic lead supply company",
+              "domain": "lead-supply.example.invalid"
+            },
+            "person": {
+              "name": "Synthetic lead",
+              "email": "lead@lead-supply.example.invalid"
+            },
+            "fit": {
+              "value": "fit",
+              "reason": "Synthetic conformance lead."
+            },
+            "eligibility": {
+              "value": "supports",
+              "basis": "Synthetic published business address."
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
     },
     {
       "id": "prospect_list",

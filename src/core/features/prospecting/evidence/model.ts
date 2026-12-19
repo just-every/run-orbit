@@ -43,7 +43,10 @@ export const claimInput = z.discriminatedUnion('dimension',[
   z.strictObject({...provenance,dimension:z.literal('email_eligibility'),value:z.enum(['supports','raises_concern'])})
 ]);
 export const withdrawalInput = z.strictObject({companyId:evidenceRecordId,expectedRevision:revision,claimId:evidenceRecordId});
-export const shortlistInput = z.strictObject({after:evidenceRecordId.optional(),limit:z.number().int().min(1).max(50).default(25)});
+export const shortlistInput = z.strictObject({
+  after:evidenceRecordId.optional(),limit:z.number().int().min(1).max(50).default(25),
+  supplyFrom:timestamp.optional(),supplyTo:timestamp.optional()
+});
 export const detailInput = z.strictObject({companyId:evidenceRecordId,beforeClaim:evidenceRecordId.optional()});
 
 export function parse<T>(schema:z.ZodType<T>, raw:unknown):T {

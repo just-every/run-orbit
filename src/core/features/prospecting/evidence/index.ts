@@ -15,6 +15,8 @@ import {
 import {
   activeSignals,claimStates,draftReferences,evidenceContext,oneCandidate,targetQuery,type CandidateRow,type ClaimRow,type NativeSignal
 } from './queries';
+import {leadSupplySourceId} from '../../ingestion/source-authority';
+import {leadSignalType,supplyMeaning,supplySql,supplyTotals,type SupplyRow} from '../leads/supply';
 
 export const prospectEvidenceScopes = {read:'prospects:read',write:'prospects:write'} as const;
 const claimPageSize = 40;
@@ -134,12 +136,18 @@ export class ProspectEvidence {
 
   async list(raw:unknown = {}) {
     if (!this.canRead) deny('Prospect read scope required.');
-    const {after,limit} = parse(shortlistInput,raw);
+    const {after,limit,supplyFrom,supplyTo} = parse(shortlistInput,raw);
+    const asOf = this.clock.now().toISOString(), from = supplyFrom??null, to = supplyTo??null;
     const query = evidenceContext('SELECT * FROM prospect_candidates WHERE company_id>?');
-    const [result] = await this.read(this.query(query+' SELECT * FROM current_records ORDER BY company_id LIMIT ?',after??'',limit+1));
+    const [result,supply] = await this.read(
+      this.query(query+' SELECT * FROM current_records ORDER BY company_id LIMIT ?',after??'',limit+1),
+      this.query(supplySql,leadSupplySourceId,leadSignalType,from,from,to,to,asOf,asOf,asOf,asOf)
+    );
     const rows = result!.results as CandidateRow[];
     const page = rows.slice(0,limit);
-    return {items:page.map(candidate),next:rows.length>limit ? page.at(-1)!.company_id : null};
+    const bySource = (supply!.results as SupplyRow[]).map(row=>({...row,source:String(row.source)}));
+    return {items:page.map(candidate),next:rows.length>limit ? page.at(-1)!.company_id : null,
+      supply:{asOf,window:{from,to,end:'exclusive'},total:supplyTotals(bySource),bySource,meaning:supplyMeaning}};
   }
 
   async readCandidate(raw:unknown) {
