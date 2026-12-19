@@ -487,7 +487,8 @@
       "scope": "signals:read",
       "readOnly": true,
       "classes": [
-        "standard"
+        "standard",
+        "sensitive"
       ],
       "clauses": [
         "SIGNAL-001"
@@ -1029,6 +1030,43 @@
         {
           "class": "standard",
           "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "signal_correspondence",
+      "tool": "orbit.signals.read",
+      "args": {
+        "id": {
+          "$from": "signals",
+          "pointer": "/signals/0/id"
+        },
+        "reply_opportunity_id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "kind": "customer_correspondence",
             "measure": 1
           }
         }

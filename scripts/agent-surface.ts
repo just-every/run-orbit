@@ -26,6 +26,8 @@ step('protected_read','records.read',{kind:'company',id:from('protected_company'
 step('protected_list','records.list',{kind:'company',query:'Protected seller context',limit:1},sensitive);
 step('signals','signals.list',{opportunity_id:from('fixture','/items/0/ref/id')});
 step('signal','signals.read',{id:from('signals','/signals/0/id')});
+step('signal_correspondence','signals.read',{id:from('signals','/signals/0/id'),reply_opportunity_id:from('fixture','/items/0/ref/id')},
+ [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
 step('meeting','meetings.read',{id:from('signals','/signals/0/id')});
 step('brief','briefs.read',{});
 step('risks','risks.read',{id:from('opportunity','/id')});

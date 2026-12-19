@@ -136,18 +136,18 @@ export class ProspectEvidence {
 
   async list(raw:unknown = {}) {
     if (!this.canRead) deny('Prospect read scope required.');
-    const {after,limit,supplyFrom,supplyTo} = parse(shortlistInput,raw);
+    const {after,limit,supplyFrom,supplyTo,qualifiedStageId} = parse(shortlistInput,raw);
     const asOf = this.clock.now().toISOString(), from = supplyFrom??null, to = supplyTo??null;
     const query = evidenceContext('SELECT * FROM prospect_candidates WHERE company_id>?');
     const [result,supply] = await this.read(
       this.query(query+' SELECT * FROM current_records ORDER BY company_id LIMIT ?',after??'',limit+1),
-      this.query(supplySql,leadSupplySourceId,leadSignalType,from,from,to,to,asOf,asOf,asOf,asOf)
+      this.query(supplySql,qualifiedStageId??null,leadSupplySourceId,leadSignalType,from,from,to,to,asOf,asOf,asOf,asOf)
     );
     const rows = result!.results as CandidateRow[];
     const page = rows.slice(0,limit);
     const bySource = (supply!.results as SupplyRow[]).map(row=>({...row,source:String(row.source)}));
     return {items:page.map(candidate),next:rows.length>limit ? page.at(-1)!.company_id : null,
-      supply:{asOf,window:{from,to,end:'exclusive'},total:supplyTotals(bySource),bySource,meaning:supplyMeaning}};
+      supply:{asOf,qualifiedStageId:qualifiedStageId??null,window:{from,to,end:'exclusive'},total:supplyTotals(bySource),bySource,meaning:supplyMeaning}};
   }
 
   async readCandidate(raw:unknown) {

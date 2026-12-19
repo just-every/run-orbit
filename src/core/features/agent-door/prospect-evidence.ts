@@ -25,7 +25,7 @@ export function prospectEvidenceTools(bindings: PlatformBindings) {
   return [
     defineTool({
       name: 'orbit.prospects.list', title: 'Read the prospect shortlist',
-      description: 'List selected native companies, their CRM owners and their current selected people and opportunities, with lead supply numbers by source (added, eligible, suppressed, contacted, replied) for leads added in [supplyFrom, supplyTo).',
+      description: 'List selected native companies, their CRM owners and their current selected people and opportunities, with lead supply numbers by source (added, eligible, suppressed, contacted, replied, qualified) for leads added in [supplyFrom, supplyTo). A supplied deal qualifies once it receives a reply from that person and then moves to Qualified. For another qualification stage pass qualifiedStageId from orbit.pipelines.list.',
       scope: prospectEvidenceScopes.read, readOnly: true, classes: ['standard'], untrusted: true,
       clauses: ['PROSPECT-001'], inputSchema: input(shortlistInput), outputSchema,
       classify: standard,

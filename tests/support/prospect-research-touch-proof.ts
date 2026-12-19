@@ -7,6 +7,7 @@ import {prospectLeadSupplyProof} from './prospect-lead-supply-proof';
 
 type Answer = {status: number; body: any};
 export interface ResearchTouchContext extends Pick<CaptureSecurityProofContext, 'bindings' | 'door' | 'cookie' | 'ownerId' | 'adopt'> {
+  tick: (ms: number) => void;
   call: (name: string, args: Record<string, unknown>, scope?: string) => Promise<Answer>;
   read: (name: string, args: Record<string, unknown>, scope: string) => Promise<Answer>;
   native: (path: string, body?: object, status?: number) => Promise<any>;
@@ -21,7 +22,7 @@ const code = (answer: Answer) => answer.body.result?._meta?.['com.runeditrun/err
 /** PROSPECT-001–006: an outbound first touch from the seller's own research on
  * existing CRM records, with no enquiry from the person, reconciled into the
  * same opportunity when they reply. */
-export async function prospectResearchTouchProof({bindings, door, cookie, ownerId, adopt, call, read, native, done, sends, providerKeys}: ResearchTouchContext) {
+export async function prospectResearchTouchProof({tick, bindings, door, cookie, ownerId, adopt, call, read, native, done, sends, providerKeys}: ResearchTouchContext) {
   const db = bindings.DB, origin = bindings.AUTH_ORIGIN!;
   const sentBefore = sends.length;
   const company = await native('/records/company', {name: 'Northwind Field Analytics', primary_domain: 'northwind-field.example.test'}, 201);
@@ -159,7 +160,7 @@ export async function prospectResearchTouchProof({bindings, door, cookie, ownerI
   console.log(JSON.stringify({proof: 'PROSPECT-003.researched-first-touch', opportunity: opportunity.id, message: sent.id,
     refusals: ['no-fit', 'conflict', 'stale-identity', 'competing-deal', 'after-reply'], sends: sends.length - sentBefore,
     reply: 'email.replied on the same opportunity', nextAction: deal.queue_reason}));
-  await prospectLeadSupplyProof({bindings, door, cookie, ownerId, adopt, call, read, native, done, sends, providerKeys});
+  await prospectLeadSupplyProof({tick, bindings, door, cookie, ownerId, adopt, call, read, native, done, sends, providerKeys});
 }
 
 async function approve(door: CaptureSecurityProofContext['door'], origin: string, cookie: string, id: string) {

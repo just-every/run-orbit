@@ -9,7 +9,7 @@ const at = (local: string, domain: string) => [local, domain].join('@');
 /** PROSPECT-001/002: an agent supplies its own leads from sources it chose,
  * deduped and with suppression honoured; a lead it added takes the first email
  * as-is, and the supply numbers by source follow it to the reply. */
-export async function prospectLeadSupplyProof({bindings, adopt, call, read, native, done, sends, providerKeys}: ResearchTouchContext) {
+export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read, native, done, sends, providerKeys}: ResearchTouchContext) {
   const db = bindings.DB, origin = bindings.AUTH_ORIGIN!;
   const sentBefore = sends.length;
   await adopt(autonomousPolicy());
@@ -49,6 +49,7 @@ export async function prospectLeadSupplyProof({bindings, adopt, call, read, nati
   assert.ok(leadSignal, 'lead signal on the deal');
 
   // A second source: a person already in the CRM is skipped; the same lead from the same source is a duplicate.
+  tick(1000); // A later batch must leave earlier leads eligible for first contact.
   const directory = {name: 'Trade directory', kind: 'directory', url: 'https://directory.example.test/kilns?page=2', asOf};
   const second = done(await call('orbit.prospects.add', {source: directory, idempotency_key: 'leads-directory-1', leads: [
     {company: {name: 'Harbor Kiln'}, person: {email: ines}, fit},
@@ -86,12 +87,23 @@ export async function prospectLeadSupplyProof({bindings, adopt, call, read, nati
   });
   assert.equal(answer.status, 200, await answer.clone().text());
 
+  const replyId = done(await read('orbit.signals.list', {opportunity_id: harbor.opportunityId}, 'signals:read')).signals.find((s: any) => s.type === 'email.replied').id;
+  const text = async (deal: string) => done(await read('orbit.signals.read', {id: replyId, reply_opportunity_id: deal}, 'signals:read')).reply;
+  assert.equal((await text(harbor.opportunityId)).body, form.get('text'));
+  assert.equal(await text(juniper.opportunityId), null);
+  assert.equal(done(await call('orbit.prospects.list', {})).supply.total.qualified, 0);
+  const stages = done(await read('orbit.pipelines.list', {}, 'records:read')).pipelines.find((p: any) => p.is_default).stages;
+  const qualified = stages.find((stage: any) => stage.name === 'Qualified');
+  const move = {kind: 'opportunity', id: harbor.opportunityId, fields: {stage_id: qualified.id}, idempotency_key: 'qualify-lead'};
+  done(await call('orbit.records.update', move, 'records:write'));
+  done(await call('orbit.records.update', move, 'records:write'));
+
   // Supply numbers by source.
   const supply = done(await call('orbit.prospects.list', {limit: 1})).supply;
   const bySource = Object.fromEntries(supply.bySource.map(({source, ...row}: any) => [source, row]));
   assert.deepEqual(bySource, {
-    'Owner pasted list': {added: 4, withPerson: 3, eligible: 1, suppressed: 0, contacted: 1, replied: 1},
-    'Trade directory': {added: 1, withPerson: 1, eligible: 0, suppressed: 1, contacted: 0, replied: 0},
+    'Owner pasted list': {added: 4, withPerson: 3, eligible: 1, suppressed: 0, contacted: 1, replied: 1, qualified: 1},
+    'Trade directory': {added: 1, withPerson: 1, eligible: 0, suppressed: 1, contacted: 0, replied: 0, qualified: 0},
   }, JSON.stringify(supply));
   assert.equal(supply.total.added, 5);
   const later = done(await call('orbit.prospects.list', {supplyFrom: new Date(Date.now() + day).toISOString()})).supply;

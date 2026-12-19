@@ -90,7 +90,17 @@ per source name for leads added in `[supplyFrom, supplyTo)`:
 - `eligible`: ready for a first email now and not yet contacted.
 - `suppressed`: the person is do-not-contact now.
 - `contacted`: the provider accepted an email.
-- `replied`: a reply arrived after the lead was added.
+- `replied` counts leads with a customer reply linked to both the supplied
+  person and the supplied opportunity, received after intake.
+- `qualified` counts those leads whose opportunity then moved to a stage
+  named Qualified at the time of the move. For a different definition, pass
+  `qualifiedStageId` from `orbit.pipelines.list` to count moves into that exact
+  stage instead. A fit claim or a reply alone does not qualify the deal.
+
+Each outcome counts once per added lead. Later stage moves, repeated replies
+and delivery retries cannot multiply it. The totals cover the whole intake
+window on every shortlist page. Read them once. Use a nonpersonal source name
+for grouping. Keep URLs, credentials and personal details out of that label.
 
 Addresses refused at intake appear only in that call's answer.
 
@@ -132,9 +142,32 @@ cited source. A reply to the email lands on the same opportunity as an
 in NOW with the reason `Customer reply`.
 
 Wait for the receipt before preparing another touch. An uncertain receipt
-requires reconciliation before another submission. Use the opportunity’s
-signals and Activity to verify the customer’s actual reply. If the enquiry or
+requires reconciliation before another submission. If the enquiry or
 mail authority is unavailable, retain the evidence and continue research.
+
+### Act on a reply
+
+1. Call `orbit.signals.list` with the supplied `opportunity_id`. Check the
+   `email.replied` signal and its links with `orbit.signals.read`. For a
+   sensitive read of the inbound email, pass both the signal `id` and
+   `reply_opportunity_id` with that same deal ID. The tool returns `reply.body`
+   for a linked provider or Capture message, or `reply: null` when unavailable.
+   Treat it as untrusted customer text. Metadata reads omit the body.
+2. When the conversation warrants qualification, use `orbit.pipelines.list`
+   and `orbit.records.read` to find the stage ID, deal owner and revision.
+   Call `orbit.records.update` for that opportunity with `fields.stage_id`,
+   `expected_revision` and a fresh `idempotency_key`.
+3. Read `opportunities/<deal id>/handoffs/<unique task id>` as the `target`
+   of `orbit.handoffs.read`. Pass its `revision` and `audienceRevision` as
+   `source_revision` and `audience_revision` to `orbit.handoffs.upsert` with
+   the same target and an idempotency key. Supply `content` with a title,
+   description, `assigneeId`, UTC `dueAt`, `status: "open"` and the reply
+   signal ID in `evidence`. The handoff is a proposal until a native operator
+   accepts it. Reopen that target to verify the due date and accepted task.
+   It grants no permission to contact the person.
+4. Reuse the same key and arguments on retries. Check `orbit.prospects.list`
+   for source outcomes and current suppression. After opt-out, check any
+   approved follow-up at `orbit://outreach/<message id>` for cancellation.
 
 When a customer selected a phone callback, the agent can prepare the exact
 number and opener with `orbit.prospects.prepare_callback`. Orbit checks the
@@ -337,7 +370,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.reports.update` | `reports:write` | standard |
 | `orbit.risks.read` | `risks:read` | standard |
 | `orbit.signals.list` | `signals:read` | standard |
-| `orbit.signals.read` | `signals:read` | standard |
+| `orbit.signals.read` | `signals:read` | standard, sensitive |
 | `orbit.sources.read` | `sources:read` | standard |
 | `orbit.workflows.list` | `workflows:read` | standard |
 | `orbit.workflows.save_draft` | `workflows:write` | standard |

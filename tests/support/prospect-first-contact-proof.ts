@@ -230,7 +230,7 @@ export async function prospectFirstContactProof(context: TestContext, {
     assert.equal(await db.prepare("SELECT id FROM handoff_tasks WHERE id='new-id-same-callback'").first(),null);
     assert.equal(sends.length, 1);
 
-    await prospectResearchTouchProof({bindings, door, cookie, ownerId, adopt, call, native, done, sends, providerKeys,
+    await prospectResearchTouchProof({tick: ms => context.mock.timers.tick(ms), bindings, door, cookie, ownerId, adopt, call, native, done, sends, providerKeys,
       read: (name, args, scope) => businessCall(name, args, {act: actor, scope}, name ? 'tools/call' : 'resources/read', ++rpc)});
   } finally {
     sendEdge.mock.restore();

@@ -168,7 +168,8 @@ export class LeadIntake {
       this.db.prepare("INSERT OR IGNORE INTO signal_sources(id,name,type,enabled,created_at,updated_at) VALUES(?,'Lead supply','lead_supply',1,?,?)").bind(leadSupplySourceId,at,at),
       this.db.prepare('INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,payload_hash,confidence,linking_basis,created_at,payload_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
         .bind(id,leadSupplySourceId,eventId,leadSignalType,event.subject,source.asOf,at,await payloadHash(payload),'observed','Added from lead source',at,payload),
-      this.db.prepare('UPDATE signal_sources SET last_accepted_at=?,updated_at=? WHERE id=?').bind(at,at,leadSupplySourceId),
+      // updated_at versions the source for every cited claim. Intake only changes its activity.
+      this.db.prepare('UPDATE signal_sources SET last_accepted_at=? WHERE id=?').bind(at,leadSupplySourceId),
       ...await new IngestionRepository(this.db).linkStatements(id,event,targets,this.operatorId,at,'operator','Lead supply'),
     ]);
     return id;
