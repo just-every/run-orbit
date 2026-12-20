@@ -123,7 +123,11 @@ Migration `0101_form_capture_terms.sql` preserves the previous counters,
 deadlines and revocations. It adds installation-local delegation evidence.
 For rollback, stop traffic and jobs and keep a private snapshot with that
 evidence. The previous Worker cannot enforce delegated terms and its
-positional inserts require the old nine-column table. On a disposable copy
+positional inserts require the old nine-column table. For a signed forward fix, retain the full schema and use explicit column names
+for the previous Worker’s authority inserts. Apply only the UPDATE below
+before resuming traffic. Preserve all grant rows, including delegation evidence.
+
+To rehearse the unmodified previous Worker on a disposable copy
 of the retained database, run these two statements in one transaction before
 starting that Worker. They revoke incompatible grants without removing any
 submissions.

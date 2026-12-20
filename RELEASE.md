@@ -1,14 +1,14 @@
-# Orbit 0.4.45
+# Orbit 0.4.46
 
 Date: 2026-12-20
 
-Previous version: 0.4.44
+Previous version: 0.4.45
 
-Give each new lead a unique deliveryKey within its source. After a lost acknowledgement, a full operator with prospects:read can call orbit.prospects.read_delivery with sourceName and deliveryKey. Use the original opportunityId as supplyOpportunityId in orbit.prospects.list to check the linked reply and strictly later qualification separately from current lifecycle. Existing matches and suppressed leads create no delivery evidence. A match grants no contact permission and proves neither attribution nor payment.
+A full operator can delegate enquiry forms to a Business agent. Use separate scopes to prepare a page, inspect it, publish or withdraw it, and read submission receipts. Company policy determines whether publication needs approval. Choose a new-contact limit and expiry independently. A blank field leaves that term open. Renew exhausted capture with fresh authority. Existing grants keep their terms. Tool discovery follows the current grant. A submission does not override a contact stop.
 
 ## Upgrade and recovery
 
-Use the signed update from 0.4.44. No migration is required. To undo, restore the 0.4.44 code in a signed forward release on the same installation. Keep 0100_agent_access_revocations.sql, the complete migration ledger, all data, delivery keys and token retirements. Never redeliver leads or replay messages.
+Back up privately and pause traffic and jobs. Apply 0101_form_capture_terms.sql before starting 0.4.46. To undo, ship a signed forward fix with 0.4.45 behavior and named columns for authority inserts. Keep 0101, the migration ledger, delegation evidence, grants, receipts, keys, submissions and token retirements. Revoke delegated and incompatible grants as described in OPERATIONS.md before serving. Never start the old Worker directly on this schema or replay intake or messages.
 
 The instructions in the signed 0.4.35 files to return to 0.4.34 or restore a D1 bookmark in place are withdrawn. After the 0.4.35 schema changes (`0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`), recovery is forward-only on the same installation. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages.
 

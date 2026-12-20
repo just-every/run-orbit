@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.46 — 2026-12-20
+
+- A full operator can delegate enquiry forms to a Business agent. Use separate scopes to prepare a page, inspect it, publish or withdraw it, and read submission receipts. Company policy determines whether publication needs approval. Choose a new-contact limit and expiry independently. A blank field leaves that term open. Renew exhausted capture with fresh authority. Existing grants keep their terms. Tool discovery follows the current grant. A submission does not override a contact stop.
+
+### Upgrade and recovery
+
+Back up privately and pause traffic and jobs. Apply 0101_form_capture_terms.sql before starting 0.4.46. To undo, ship a signed forward fix with 0.4.45 behavior and named columns for authority inserts. Keep 0101, the migration ledger, delegation evidence, grants, receipts, keys, submissions and token retirements. Revoke delegated and incompatible grants as described in OPERATIONS.md before serving. Never start the old Worker directly on this schema or replay intake or messages. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.45 — 2026-12-20
 
 - Give each new lead a unique deliveryKey within its source. After a lost acknowledgement, a full operator with prospects:read can call orbit.prospects.read_delivery with sourceName and deliveryKey. Use the original opportunityId as supplyOpportunityId in orbit.prospects.list to check the linked reply and strictly later qualification separately from current lifecycle. Existing matches and suppressed leads create no delivery evidence. A match grants no contact permission and proves neither attribution nor payment.
