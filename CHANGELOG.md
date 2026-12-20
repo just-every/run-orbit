@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.48 — 2026-12-20
+
+- Follow a new form enquiry from its submission receipt to a private draft and a matched reply. The agent guide explains how to distinguish signed inbound text from an operator’s observation, decide whether to qualify the open opportunity and hand off its current Orbit reference for booking. No booking or payment is made.
+
+### Upgrade and recovery
+
+No migration or new permissions are required from 0.4.47. To undo, pause traffic and jobs, take a private snapshot and rehearse the signed 0.4.47 build on a disposable copy. Keep the same installation, bindings, schema through 0101, migration ledger, capture terms, deadlines, ongoing grants, revocations, Stop state, records, approvals and receipts. Verify the retained state before resuming. Never replay intake or resend mail. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.47 — 2026-12-20
 
 - Give a connected application access to the CRM records you choose for 30 days or until you revoke it. Keep selections across search pages, review the names and read more than 100 records in batches. Select related contacts, companies, meetings and handoffs individually. Older grants keep their existing access and deadlines. Reopen any unfinished consent form. Signed Business access, enquiry capture terms and the ten-minute single-use code are independent.

@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "251f0e27c682e1c62ad33bcd58aee22040aa333df73b5b0e3b2281ac3b601ad5",
+      "sha256": "c27aacb8289391be0ff8ace88f49eb7e08c7eb97e0a20405356e660703052a63",
       "executable": false
     },
     "CLAUDE.md": {
@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "52dc032ae9aba603c808a7562ac1f140f82664c5f13298399a529502866e8435",
+      "sha256": "f4f7eac65bcea644b3fc0bc5e34dce3638e1314777ff04baf795c957fa744e22",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -2807,7 +2807,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "b0d29508a3c868bddd8013b4cc9ae7e5194801cc3fb72244efca3d93147d994f",
+      "sha256": "46c1eaef62e7d4a8986c87a75254d2c17390f0a9222eeb3a226a71efcb9b753c",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -2935,11 +2935,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "2699072fbc6c2afd149a51b481c2422314e982fc75c0d4876ec337f7a8e837c4",
+      "sha256": "757a8b9659723d843cec856a4b26c21f7e743fcc205566c9c9d310457a4fea4e",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "37691751f2cf5872819afc2f34ee02fdc90615c42df23c48fdf43a984c48246b",
+      "sha256": "188d3850d21ffc989c2510239dd249c7c9497434f02054d96bb96cd857f038e7",
       "executable": false
     },
     "rer-project.json": {
@@ -3315,7 +3315,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "734ecd5ae49940a5cd9640d3e9f2b5a5db0e81d31866b672e7f22c3f449701a7",
+      "sha256": "ccb7a683f8bc8d2aad84a6c9ef20972c63b155e76d50b5035c1ec76c1e94057f",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
@@ -9647,11 +9647,11 @@
       "executable": false
     },
     "tests/agent-door/form-first.mjs": {
-      "sha256": "e0b41587d00cb57973f9d2e9739a94f74b3dbaf05c9c800068e285625d15c903",
+      "sha256": "b53a2140af21373c7a3d246163ed656ef56c65a294ffabfbfd28ebac7e58ab94",
       "executable": false
     },
     "tests/agent-door/form-reply.mjs": {
-      "sha256": "c5e985260e97b40bf39a1f559d276cc490bbbd4fd0d47ba5ac312bbaf74723e5",
+      "sha256": "edcb713e2c56a5bc652cfe00f2998d60f314bb34706eef16a7e57d4227361b5b",
       "executable": false
     },
     "tests/agent-door/forms-policy.mjs": {

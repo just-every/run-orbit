@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {reviewedConsent} from '../support/delegation-consent.mjs';
 import {random} from '../../src/core/features/delegation/protocol.ts';
 import {challenge} from '../../src/core/features/delegation/token.ts';
@@ -26,6 +27,18 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   const contact = (args = exact, scope = 'outreach:send') => call('orbit.prospects.contact', args, scope);
   assert.equal((await contact(exact, 'drafts:write')).status, 403);
   assert.equal((await contact({...exact, evidence_id: receipt.id, idempotency_key: crypto.randomUUID()})).code, 'resource_unavailable');
+  // Deny a correctly linked request even during permitted recipient hours.
+  const restricted = autonomousPolicy();
+  restricted.rules.push({id: 'deny-send', class: 'external', do: 'blocked'});
+  await worker.adopt(restricted);
+  const path = '/api/v1/workbench/drafts/' + exact.id;
+  const previewTime = async () => (await native(path + '/approval-preview')).json();
+  const beforeCall = await previewTime();
+  const denial = await contact();
+  const afterCall = await previewTime();
+  const expected = [beforeCall, afterCall].map(p => p.quietHours ? 'outside_sending_hours' : 'policy_blocked');
+  assert.ok(expected.includes(denial.code), denial.code);
+  console.log('PASS denied exact outreach', denial.code);
   await worker.adopt(undefined, {revoked: {agents: [], consents: ['forms-consent']}});
   assert.equal((await contact()).status, 401);
   assert.equal(sends.length, 0);
@@ -38,8 +51,7 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   assert.equal(review.subject, privateDraft.subject);
   assert.equal(review.body, privateDraft.body);
   assert.equal((await native(render, {revision, reviewHash: review.reviewHash})).status, 200);
-  const path = '/api/v1/workbench/drafts/' + exact.id;
-  const preview = await (await native(path + '/approval-preview')).json();
+  const preview = await previewTime();
   assert.equal(preview.available, true);
   const approval = {revision, quietHoursConfirmation: preview.localTime};
   assert.equal((await worker.agentPost(path + '/approve', approval)).status, 401);
@@ -49,6 +61,7 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   assert.equal(approved.status, 200);
   const message = await approved.json();
   assert.equal(message.state, 'accepted');
+  assert.equal((await native(path + '/approve', approval)).status, 409);
   assert.equal(sends.length, 1);
   const [sent] = sends;
   assert.deepEqual(sent.personalizations.map(p => p.to.map(t => t.email)), [[recipientEmail]]);
@@ -57,6 +70,8 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   const reference = sent.headers['Message-ID'];
   assert.ok(reference);
   await worker.adopt();
+  assert.equal((await contact({...exact, idempotency_key: crypto.randomUUID()})).code, 'resource_unavailable');
+  assert.equal(sends.length, 1);
   const resource = await call('', {uri: 'orbit://outreach/' + message.id}, 'drafts:read');
   const delivery = JSON.parse(resource.contents[0].text);
   assert.equal(delivery.id, message.id);
@@ -103,6 +118,12 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   assert.ok(!JSON.stringify([reply, found]).includes(body));
   const sensitive = {id: reply.signal.id, reply_opportunity_id: id};
   assert.equal((await call('orbit.signals.read', sensitive, 'records:read')).status, 403);
+  const limited = autonomousPolicy();
+  limited.rules.push({id: 'deny-body', class: 'sensitive', do: 'blocked'});
+  await worker.adopt(limited);
+  assert.deepEqual(await signal(reply.signal.id), reply);
+  assert.equal((await call('orbit.signals.read', sensitive, 'signals:read')).code, 'policy_blocked');
+  await worker.adopt();
   const correspondence = args => manager('signals.read', args, 'signals:read');
   assert.equal((await correspondence({...sensitive, reply_opportunity_id: crypto.randomUUID()})).reply, null);
   assert.equal((await correspondence(sensitive)).reply.body, body);

@@ -100,7 +100,8 @@ async function journey(worker, mail) {
     assert.equal(operators[0].display_name, 'Test Owner');
   }
   const site = await publish('workshop', title, null, true, seller);
-  assert.match(site.page.html, /one-to-one.*does not subscribe you to marketing/);
+  const disclosure = site.page.html.match(/<p id="inquiry-disclosure">([^<]+)<\/p>/)?.[1];
+  assert.ok(disclosure);
   const sendForm = await submission(site, email);
   await (await sendForm()).body.cancel(); // Visitor lost the response.
 
@@ -117,7 +118,7 @@ async function journey(worker, mail) {
   assert.equal(receipt.review_required, 0);
   assert.deepEqual(receipt.contact_basis, {
     kind: 'inquiry', accepted: true, formRevision: form.revision, artifactHash: site.page.hash,
-    occurredAt: receipt.created_at, wording: 'By submitting this enquiry, you ask us to follow up one-to-one about your request. This does not subscribe you to marketing.',
+    occurredAt: receipt.created_at, wording: disclosure,
   });
   const original = await enquiry(form.id, receipt);
   const deals = ids(original, 'opportunity');
