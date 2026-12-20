@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.43 — 2026-12-20
+
+- Full operators with prospects:read can use orbit.prospects.list to count won, lost and open deals by lead source. Each lead follows only the opportunity linked at intake. Reopening a deal moves it back to open. A win does not establish payment or revenue.
+
+### Upgrade and recovery
+
+Use the signed update from 0.4.42. No migration is required. To undo, restore the 0.4.42 reporting code in a signed forward release on the same installation. Keep 0100_agent_access_revocations.sql, all token retirements, data and the migration ledger. Never replay messages. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.42 — 2026-12-20
 
 - Orbit now counts qualified conversations by lead source. A customer reply and a subsequent qualifying stage change must belong to the supplied deal. Full sellers can read the linked reply. Adding a batch keeps earlier evidence valid. Refusals explain the next step, and Business can retire an individual access token.
