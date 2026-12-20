@@ -9607,7 +9607,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "7748e81332cc3daa4e817f9cd9e61537808eb9dfb685d61fcc8ba1e90432a137",
+      "sha256": "ae69b877970a8aed420220d71159c90413ce15e2972fce0814c9c4197654eec7",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
@@ -9676,6 +9676,10 @@
     },
     "tests/agent-door/conformance-clock.mjs": {
       "sha256": "ac2f9cf9323ff3dafc723c5749537932c3f1fa07133d50bb4558c73bf54814ac",
+      "executable": false
+    },
+    "tests/agent-door/contact-erasure.mjs": {
+      "sha256": "6fce14397b352c02c17f531881f0d832832f9160a02ec966504fbc5861de225c",
       "executable": false
     },
     "tests/agent-door/form-cohort.mjs": {

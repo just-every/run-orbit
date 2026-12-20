@@ -174,3 +174,39 @@ limit, append `--single-contact` to the focused test command. Concentrating
 all 1,120 linked activities on the erased contact exceeds the import layer's
 1,000-statement erasure budget on the base and candidate. That diagnostic
 retains the successful-deletion assertion and fails at the native DELETE.
+
+## Native contact erasure with many activities
+
+After the pinned install and `build:app` above, run these from the seed root.
+Each command starts the emitted Worker with a fresh local D1. All contact
+and note writes go through the signed-in Records API. The fixture uses the
+signed Business door for event and search checks and refuses network egress.
+
+```sh
+export WRANGLER_LOG=error
+corepack pnpm@10.12.4 exec tsx tests/agent-door/contact-erasure.mjs --activities=442
+corepack pnpm@10.12.4 exec tsx tests/agent-door/contact-erasure.mjs --activities=443
+corepack pnpm@10.12.4 exec tsx tests/agent-door/contact-erasure.mjs
+corepack pnpm@10.12.4 exec tsx tests/agent-door/contact-erasure.mjs --activities=442 --preview
+corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-pages.mjs --single-contact
+```
+
+The default is 1,120 notes, zero import jobs and zero workflow versions.
+Every run requires a confirmed HTTP 200 deletion. After restart the contact,
+activities and snapshots must be gone, the anonymous audit and event positions
+must survive, and a cursor on the erased contact must advance to the neighbour
+without replay. `--preview` adds a native review before deletion and requires
+409 on the old preview and no fresh matches after restart. If DELETE fails,
+the test first checks the retained data for partial changes, then fails.
+
+On `95f300e1` a name-only contact passes at 442 notes and fails at 443 with
+HTTP 500 `IMPORT_D1_REQUEST_LIMIT`. These are local observations for this
+fixture. The record creation and each note produce a receipt through
+`orbit_native_record_event` in migration 0074. Base's
+`modules/agent-door/erasure.ts` (`agentErasureStatements`) emits a snapshot
+guard and an update for each fresh matching event. At 1,120 notes the 1,121
+receipts alone need 2,242 statements. Orbit passes the guarded statements
+through `records/data.ts` and `imports/erasure.ts` to Import Kit's
+`eraseD1ImportTarget`, which admits at most 1,000 statements including reads.
+The shared agent door needs to bound that work while preserving exact row
+and selection checks, tombstones and the checkpoint in the same transaction.
