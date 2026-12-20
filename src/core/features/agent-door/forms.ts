@@ -1,3 +1,4 @@
+import {signedExecution} from './signed-execution';
 import {z} from 'zod';
 import {defineTool,type ClassAndFacts,type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
@@ -47,23 +48,10 @@ async function admitted(bindings:PlatformBindings,ctx:ToolContext,tool?:string){
  if(tool){
   // Approved reads re-run on collection under their original completed execution.
   const collecting=ctx.approvers.length>0&&['list','publications','inspect','submissions'].includes(tool);
-  const guard=crypto.randomUUID();
+  const guard=crypto.randomUUID(),execution=signedExecution(ctx,'orbit.forms.'+tool,collecting);
   access.addDependencyFences(actor,[{sql:`INSERT INTO access_write_guards VALUES(?,CASE WHEN EXISTS(
-    SELECT 1 FROM agent_door_state s JOIN agent_door_audit d ON d.agent=?
-    JOIN agent_door_usage u ON u.decision_id=d.id
-    JOIN agent_door_agents agent ON agent.id=d.agent AND agent.sponsor=? AND agent.revoked=0
-    JOIN bs_settings b ON b.singleton=1 AND b.stopped=0 AND length(b.owner_id)>0
-    JOIN operators sponsor ON sponsor.id=agent.sponsor
-    WHERE s.id=1 AND s.local_paused=0 AND json_extract(s.envelope,'$.paused')=0
-     AND (sponsor.setup_owner=1 OR EXISTS(SELECT 1 FROM bs_team member
-      WHERE member.operator_id=sponsor.id AND member.state='active' AND member.business_id IS NOT NULL))
-     AND json_extract(s.envelope,'$.exp')>unixepoch('now')
-     AND json_extract(s.envelope,'$.revision')=json_extract(d.row,'$.revision')
-     AND json_extract(d.row,'$.operation_id')=? AND json_extract(d.row,'$.tool')=?
-     AND json_extract(d.row,'$.outcome') IN ('running'${collecting?", 'done'":''}) AND json_extract(d.row,'$.tombstone') IS NULL
-     AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.agents') WHERE value=agent.id)
-     AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.consents') WHERE value=?)
-   ) THEN 1 ELSE 0 END)`,bindings:[guard,ctx.agent.id,ctx.person.id,ctx.operationId,'orbit.forms.'+tool,ctx.consent]},
+    ${execution.sql}
+   ) THEN 1 ELSE 0 END)`,bindings:[guard,...execution.bindings]},
    {sql:'DELETE FROM access_write_guards WHERE id=?',bindings:[guard]}],'forms-policy');
  }
  return {actor,forms};

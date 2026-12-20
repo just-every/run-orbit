@@ -99,6 +99,15 @@ try {
   });
   const bouncedAt = await report(email,bounce,'bounce',before);
   const outcome = await supply();
+  const reach = async () => {
+    const cutoff = new Date().toISOString();
+    return (await tool('prospects.list', {supplyFrom:intake.addedAt, supplyTo:initial.created_at,
+      supplyReach:{asOf:cutoff}}, 'prospects:read records:read drafts:read signals:read')).supply;
+  };
+  const earlierBounce = await reach();
+  assert.deepEqual(earlierBounce.reach.total,
+    {leads:1,opportunities:1,reached:0,delivered:0,replied:0,matchedReplies:0});
+  assert.equal(earlierBounce.leads[0].evidence.firstOutreach,null);
   assert.equal(outcome.total.contacted, 1);
   assert.equal(outcome.leads[0].replySignalId, null);
   const input = (await preview()).preview;
@@ -172,6 +181,14 @@ try {
   const earlierInput = await preview();
   assert.equal((await exact(ids.delivered)).state,'accepted');
   const deliveredAt = await report(email,ids.delivered,'delivered',again.created_at);
+  // In this retained store the acceptance entries lack the exact recipient
+  // link. A current delivered state and a later report cannot fill that gap.
+  const incomplete = await reach();
+  assert.deepEqual(incomplete.reach.total,earlierBounce.reach.total);
+  assert.equal(incomplete.reach.coverage.complete,false);
+  assert.equal(incomplete.reach.coverage.withoutAcceptance,5);
+  assert.equal(incomplete.leads[0].evidence.firstDelivery,null);
+  console.log('PASS earlier B bounce and incomplete A acceptances in both stores');
   const first = await history({limit:2});
   const second = await history({after_message_id:first.next_message_id});
   assert.equal(first.messages.length, 2);

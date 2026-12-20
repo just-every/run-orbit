@@ -7,7 +7,7 @@ export const evidenceLimit = 5000;
 // Exclude entire receipts before grouping, even when just one of several
 // links is restricted. Otherwise a hidden link could change a visible count
 // or turn an ambiguous enquiry into an apparently exact match.
-const visibility = `
+export const visibility = `
 restricted AS (
   SELECT kind,id FROM graph_records
   WHERE tenant_id<>?1 OR workspace_id<>?2 OR visibility<>'workspace' OR retired_into_id IS NOT NULL
@@ -20,7 +20,7 @@ excluded AS (
     JOIN restricted g ON g.kind='contact' AND g.id=oc.contact_id
 )`;
 
-const visibleLinks = (signal:string) => `NOT EXISTS (
+export const visibleLinks = (signal:string) => `NOT EXISTS (
   SELECT 1 FROM signal_links l JOIN excluded g ON g.kind=l.record_type AND g.id=l.record_id
   WHERE l.signal_id=${signal}
 )`;
@@ -79,22 +79,25 @@ pairs AS (
 )`;
 
 const outbound = (table:'outbound_messages'|'record_mail_outbound_messages') => `
-  SELECT p.contact_id,p.deal,m.id,m.draft_id,m.revision,m.message_id,m.recipient_email,m.approved_at
+  SELECT p.contact_id,p.deal,m.id,m.draft_id,m.revision,m.message_id,m.recipient_email,m.approved_at,
+    '${table==='outbound_messages'?'opportunity':'record'}' AS store
   FROM pairs p JOIN ${table} m ON m.opportunity_id=p.deal AND m.contact_id=p.contact_id
   WHERE m.approved_at>=p.start AND m.approved_at<=?6`;
 
 // updated_at and state can include later delivery changes. Use the recorded
 // acceptance and provider events for this exact message, on the same deal.
-const outreach = `
+// Both cohorts provide pairs(contact_id, deal, start) and bind the cutoff at ?6.
+export const outreach = (historyFilter='') => `
 outbound AS (${outbound('outbound_messages')} UNION ALL ${outbound('record_mail_outbound_messages')}),
 history AS (
-  SELECT p.deal,p.contact_id,json_extract(t.payload_json,'$.messageId') AS message,t.kind,t.recorded_at
+  SELECT p.deal,p.contact_id,json_extract(t.payload_json,'$.messageId') AS message,
+    t.kind,t.recorded_at,t.occurred_at,t.id AS entry_id
   FROM pairs p
   JOIN timeline_entry_records l ON l.record_type='opportunity' AND l.record_id=p.deal
   JOIN timeline_entry_records recipient ON recipient.timeline_entry_id=l.timeline_entry_id
     AND recipient.record_type='contact' AND recipient.record_id=p.contact_id
   JOIN timeline_entries t ON t.id=l.timeline_entry_id
-  WHERE t.recorded_at<=?6 AND (
+  WHERE t.recorded_at<=?6 ${historyFilter} AND (
     (t.kind='message.accepted' AND t.source IN ('workbench','outreach')) OR
     (t.kind IN ('provider.delivered','provider.bounce','provider.dropped') AND t.source='sendgrid'
       AND EXISTS (SELECT 1 FROM mail_provider_events e
@@ -104,7 +107,12 @@ history AS (
 mail AS (
   SELECT m.*,CASE WHEN count(*) FILTER (WHERE h.kind='message.accepted')=1
       THEN min(h.recorded_at) FILTER (WHERE h.kind='message.accepted') END AS accepted,
+    CASE WHEN count(*) FILTER (WHERE h.kind='message.accepted')=1
+      THEN min(h.entry_id) FILTER (WHERE h.kind='message.accepted') END AS acceptance_entry,
     min(h.recorded_at) FILTER (WHERE h.kind='provider.delivered') AS delivered,
+    /* Canonical UTC timestamps sort first, then the stable entry ID breaks
+       a tie. Keep the provider clock with the exact first recorded report. */
+    min(json_array(h.recorded_at,h.entry_id,h.occurred_at)) FILTER (WHERE h.kind='provider.delivered') AS delivery,
     min(h.recorded_at) FILTER (WHERE h.kind IN ('provider.bounce','provider.dropped')) AS failed
   FROM outbound m LEFT JOIN history h ON h.deal=m.deal AND h.contact_id=m.contact_id
     AND h.message=m.id AND h.recorded_at>=m.approved_at
@@ -114,7 +122,7 @@ mail AS (
 // A receipt alone also exists for unlinked mail. Require the observed human
 // signal, its exact two links, sender, thread and original provider hash.
 // Keep the inbound event ID internal for checking the hashed receipt ID.
-const replies = `
+export const replies = (replyFilter='') => `
 replies AS (
   SELECT p.contact_id,p.deal,s.id,s.received_at,s.occurred_at,
     s.source_id LIKE 'operator:%' AS testimony,
@@ -135,22 +143,26 @@ replies AS (
   LEFT JOIN mail m ON m.contact_id=p.contact_id AND m.deal=p.deal AND m.accepted<s.received_at
     AND lower(trim(m.recipient_email))=lower(trim(json_extract(s.payload_json,'$.email')))
     AND m.message_id LIKE '<%>' AND instr(json_extract(s.payload_json,'$.data.references'),m.message_id)>0
-  WHERE ${visibleLinks('s.id')}
+  WHERE ${visibleLinks('s.id')} ${replyFilter}
   GROUP BY p.contact_id,p.deal,s.id,e.id LIMIT ${evidenceLimit+1}
 )`;
 
-export const enquiryEvidenceSql = `WITH ${visibility},${submissions},${outreach},${replies}
+export const conversationRows = `UNION ALL
+SELECT 'mail',json_object('contact_id',contact_id,'opportunityId',deal,'messageId',id,'draftId',draft_id,
+  'revision',revision,'store',store,'approvedAt',approved_at,'acceptedAt',accepted,'acceptanceEntryId',acceptance_entry,
+  'deliveredAt',delivered,'deliveryEntryId',json_extract(delivery,'$[1]'),
+  'deliveryOccurredAt',json_extract(delivery,'$[2]'),'failedAt',failed) FROM mail
+UNION ALL
+SELECT 'reply',json_object('contact_id',contact_id,'opportunityId',deal,'signalId',id,'receivedAt',received_at,
+  'occurredAt',occurred_at,'testimony',testimony,'links',links,'eventId',event_id,'receipt',receipt,
+  'matches',matches,'messageId',message) FROM replies
+LIMIT ${evidenceLimit+1}`;
+
+export const enquiryEvidenceSql = `WITH ${visibility},${submissions},${outreach()},${replies()}
 SELECT 'submission' AS kind,json_object(
   'id',id,'operation_id',operation_id,'created_at',created_at,'review_required',review_required,
   'signal_id',signal_id,'contact_id',contact_id,'link',link,'opportunityId',CASE WHEN link='linked' THEN deal END,
   'formRevision',form_revision,'publicationStateNow',publication_state,'createOpportunity',creates_deal,
   'createdOpportunity',CASE WHEN link='linked' THEN created_deal END,
   'basisAccepted',accepted_basis,'contactabilityNow',contactability) AS data FROM intake
-UNION ALL
-SELECT 'mail',json_object('contact_id',contact_id,'opportunityId',deal,'messageId',id,'draftId',draft_id,
-  'revision',revision,'acceptedAt',accepted,'deliveredAt',delivered,'failedAt',failed) FROM mail
-UNION ALL
-SELECT 'reply',json_object('contact_id',contact_id,'opportunityId',deal,'signalId',id,'receivedAt',received_at,
-  'occurredAt',occurred_at,'testimony',testimony,'links',links,'eventId',event_id,'receipt',receipt,
-  'matches',matches,'messageId',message) FROM replies
-LIMIT ${evidenceLimit+1}`;
+${conversationRows}`;

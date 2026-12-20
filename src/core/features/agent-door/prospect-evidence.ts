@@ -2,7 +2,8 @@ import {z} from 'zod';
 import {defineTool, type ResourceDefinition} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {ProspectEvidence, prospectEvidenceScopes} from '../prospecting/evidence';
-import {evidenceRecordId, prospectDimensions, selectionInput, shortlistInput, withdrawalInput} from '../prospecting/evidence/model';
+import {evidenceRecordId, prospectDimensions, selectionInput, withdrawalInput} from '../prospecting/evidence/model';
+import {classifyReach,listInput,readReach} from './prospect-reach';
 import {objectSchema, outputSchema, standard} from './records';
 
 const target = (args: Record<string, unknown>) => ({kind: 'company', id: String(args.companyId)});
@@ -25,11 +26,13 @@ export function prospectEvidenceTools(bindings: PlatformBindings) {
   return [
     defineTool({
       name: 'orbit.prospects.list', title: 'Read the prospect shortlist',
-      description: 'List selected native companies, their CRM owners and their current selected people and opportunities, with supply by source for leads added in [supplyFrom, supplyTo). Counts include added, eligible, suppressed, contacted, replied and qualified leads, plus the current lifecycle of deals linked at intake (won, lost, open). Contacted is contact-wide across all dates and deals, including bounces. Use orbit.drafts.read with opportunity_id and contact_id for that pair. A supplied deal qualifies once it receives a reply from that person and then moves to Qualified. Pass supplyOpportunityId for exact intake, reply and qualification references and times in supply.leads, or includeLeads for all leads (page with afterLead using supply.nextLead). For another qualification stage pass qualifiedStageId from orbit.pipelines.list.',
-      scope: prospectEvidenceScopes.read, readOnly: true, classes: ['standard'], untrusted: true,
-      clauses: ['PROSPECT-001'], inputSchema: input(shortlistInput), outputSchema,
-      classify: standard,
-      run: async (args, ctx) => ({result: await (await ProspectEvidence.forAgent(bindings, ctx)).list(args)}),
+      description: 'List selected native companies, their CRM owners and their current selected people and opportunities, with supply by source for leads added in [supplyFrom, supplyTo). Counts include added, eligible, suppressed, contacted, replied and qualified leads, plus the current lifecycle of deals linked at intake (won, lost, open). Contacted is contact-wide across all dates and deals, including bounces. Use orbit.drafts.read with opportunity_id and contact_id for that pair. A supplied deal qualifies once it receives a reply from that person and then moves to Qualified. Pass supplyOpportunityId for exact intake, reply and qualification references and times in supply.leads, or includeLeads for all leads (page with afterLead using supply.nextLead). For another qualification stage pass qualifiedStageId from orbit.pipelines.list. For a comparison only, add supplyReach {asOf} with UTC supplyFrom < supplyTo <= asOf <= now. Requires signed records:read, drafts:read and signals:read too. Read supply.reach whole-window totals and coverage once. Page supply.leads by afterLead to check distinct deals reached, reported delivered and answered by a matched human reply.',
+      scope: prospectEvidenceScopes.read, readOnly: true, classes: ['standard','sensitive'], untrusted: true,
+      clauses: ['PROSPECT-001','PROSPECT-006'], inputSchema: input(listInput), outputSchema,
+      classify: (args,ctx) => args.supplyReach===undefined ? standard() : classifyReach(bindings,ctx,args),
+      run: async (args,ctx) => ({result:args.supplyReach===undefined
+        ? await (await ProspectEvidence.forAgent(bindings,ctx)).list(args)
+        : await readReach(bindings,ctx,args)}),
     }),
     defineTool({
       name: 'orbit.prospects.select', title: 'Save a prospect selection',

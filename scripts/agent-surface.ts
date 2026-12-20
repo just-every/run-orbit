@@ -93,6 +93,9 @@ step('prospect_add','prospects.add',{source:{name:'Synthetic conformance list',k
 delete journey.find(item=>item.id==='prospect_add').inject;
 step('prospect_delivery','prospects.read_delivery',{sourceName:'Synthetic conformance list',deliveryKey:'supply-001'});
 step('prospect_list','prospects.list',{});
+step('prospect_reach','prospects.list',{supplyFrom:'2025-10-01T00:00:00Z',supplyTo:'2025-11-01T00:00:00Z',
+ supplyReach:{asOf:'2025-12-01T00:00:00Z'},limit:1},
+ [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:0}}]);
 step('prospect_claim','prospects.record_claim',{companyId,expectedRevision:from('prospect_selection','/revision'),
  dimension:'email_eligibility',value:'supports',source:{kind:'signal',id:emailProspect('signalId'),link:'contact',basis:'observed'},expiresAt:prospect('/expiresAt')});
 journey.find(item=>item.id==='prospect_claim').target={kind:'company',id:companyId};

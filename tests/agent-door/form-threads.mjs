@@ -59,9 +59,11 @@ async function submit({formId, operationId, slug, revision}) {
   const path = '/api/public/forms/' + slug, idempotencyKey = crypto.randomUUID();
   const proof = await request(path + '/challenge', {idempotencyKey});
   assert.equal(proof.status, 200);
+  const {token: fillToken} = await proof.json();
+  assert.ok(fillToken);
   await wait(2100);
   const from = now();
-  const result = await request(path, {idempotencyKey, operationId, revision, values: {email}, fillToken: (await proof.json()).token});
+  const result = await request(path, {idempotencyKey, operationId, revision, values: {email}, fillToken});
   assert.equal(result.status, 200);
   return {formId, from, to: now()};
 }

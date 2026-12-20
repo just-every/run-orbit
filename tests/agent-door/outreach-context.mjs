@@ -78,5 +78,8 @@ export async function selectedRecordOnly({native,formPost,request},opportunity_i
   }
   assert.equal((await read('orbit.records.read',{kind:'opportunity',id:opportunity_id},200)).ref.id,opportunity_id);
   await read('orbit.drafts.read',{opportunity_id,message_id},403);
+  const cutoff = new Date().toISOString();
+  await read('orbit.prospects.list',{supplyFrom:'2025-01-01T00:00:00Z',supplyTo:cutoff,
+    supplyReach:{asOf:cutoff},supplyOpportunityId:opportunity_id},403);
   await read('orbit.assistance.preview',{opportunity_id,feature:'explanation'},403);
 }

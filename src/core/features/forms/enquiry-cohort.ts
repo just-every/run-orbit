@@ -15,8 +15,9 @@ interface Receipt {
 }
 interface Pair {contact_id:string; opportunityId:string}
 interface Message extends Pair {
-  messageId:string; draftId:string|null; revision:number;
+  messageId:string; draftId:string|null; revision:number; store:'opportunity'|'record'; approvedAt:string;
   acceptedAt:string|null; deliveredAt:string|null; failedAt:string|null;
+  acceptanceEntryId:string|null; deliveryEntryId:string|null; deliveryOccurredAt:string|null;
 }
 interface Reply extends Pair {
   signalId:string; receivedAt:string; occurredAt:string; testimony:number; links:number;
@@ -24,12 +25,12 @@ interface Reply extends Pair {
 }
 
 const flag = (value:Flag) => value===null ? null : value===1;
-const pairKey = ({contact_id,opportunityId}:Pair) => JSON.stringify([contact_id,opportunityId]);
-function conversation() {
+export const pairKey = ({contact_id,opportunityId}:Pair) => JSON.stringify([contact_id,opportunityId]);
+export function conversation() {
   return {messages:[] as Message[], replies:[] as Reply[]};
 }
 
-async function outcomes({messages,replies}:ReturnType<typeof conversation>) {
+export async function outcomes({messages,replies}:ReturnType<typeof conversation>) {
   const accepted = messages.filter(m=>m.acceptedAt!==null).sort((a,b)=>a.acceptedAt!.localeCompare(b.acceptedAt!));
   const ambiguousFirst = accepted.length>1 && accepted[0].acceptedAt===accepted[1].acceptedAt;
   const first = ambiguousFirst ? null : accepted[0];
