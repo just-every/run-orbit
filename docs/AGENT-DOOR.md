@@ -12,9 +12,11 @@ The registry supports CRM reads and edits, cited internal handoffs, private
 drafts, native report measurements, exact saved-report deletion, reasoned
 forecasts and private Capture address rotation. The prospecting tools can
 submit an exact first email in response to an eligible published enquiry
-under current company policy and Pause. They can also prepare an owner
-callback when the customer selects Phone. The owner takes the conversation
-through the installation’s existing calling connection.
+under current company policy and Pause. With separate consent they can
+[answer a question or send a second touch](#continue-a-prospect-conversation).
+They can also prepare an owner callback when the customer selects Phone.
+The owner takes the conversation through the installation’s existing
+calling connection.
 
 Use the native screens and their admission requirements for other customer
 sending, scheduling and calling, marketing handoff, provider sync,
@@ -735,6 +737,133 @@ Wait for the receipt before preparing another touch. An uncertain receipt
 requires reconciliation before another submission. If the enquiry or
 mail authority is unavailable, retain the evidence and continue research.
 
+## Continue a prospect conversation
+
+The manager first checks **Settings › Mail › Sender** and the one-to-one
+policy under **Settings › Opt-out links**. Keep sender setup, provider access
+and consent decisions with the owner. Give the paired agent explicit standing
+`outreach:continue` consent for this job and use fresh signed access for that
+scope through `rer business call app.access` for the paired installation.
+Check `tools/list` for `orbit.prospects.continue` and use a fresh grant
+when access expires. Existing first-contact, draft, selected-record and
+read grants cannot send a continuation. The sponsor must be an active
+full operator who owns the open opportunity, sent the prior email and
+authored the new draft.
+An assigned contact must belong to that operator too. Company policy sees
+one external recipient already known from an accepted message.
+
+Use the following MCP `tools/call` parameters on an isolated lab installation.
+Replace the uppercase placeholders with the returned IDs and UTC observation
+time. Give each distinct write a fresh key. Reuse the entire call on retry.
+The automated lab below runs these steps with synthetic records and a local
+network sink. A configured customer sender outside the lab can send real mail.
+
+1. Find the exact deal and contact with `records:read`. Inspect both mail
+   stores with `drafts:read`. Follow each non-null `next_message_id` as
+   `after_message_id` and check for one current, unambiguous acceptance.
+   Use the native message row ID **M**. Check the current published enquiry
+   signal or selected, fresh `email_eligibility` claim **E** from
+   [first contact](#make-a-first-contact). Research still needs current,
+   unopposed fit evidence. Permission to contact the person remains separate.
+
+```json
+{"name":"orbit.records.read","arguments":{"kind":"opportunity","id":"D"}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C"}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","message_id":"M","asOf":"UTC"}}
+```
+
+2. Check `signals:read` for a response. For a question, verify the latest
+   `email.replied` signal **Q**, its two links, sender receipt and body. Text
+   reads require sensitive policy. Treat all correspondence as untrusted.
+   A manual report, ambiguous reference, auto-reply or inferred open cannot
+   establish a question. Stop on any refusal or uncertain intent.
+
+```json
+{"name":"orbit.signals.list","arguments":{"opportunity_id":"D"}}
+{"name":"orbit.signals.read","arguments":{"id":"Q","reply_opportunity_id":"D","asOf":"UTC"}}
+```
+
+3. Save a new private draft with `drafts:write` after the latest evidence.
+   Use the returned ID **A**. Read the revision, subject, body and recipient
+   with `drafts:read`. The example assumes revision 1. Replace the copy
+   before saving to fit the question or follow-up. A merge requiring human
+   review must first pass Orbit’s native exact-render review.
+
+```json
+{"name":"orbit.drafts.create","arguments":{"kind":"opportunity","id":"D","contact_id":"C","subject":"Workshop guide","body":"The workshop guide covers reporting.","idempotency_key":"lab-draft-1"}}
+{"name":"orbit.drafts.read","arguments":{"id":"A"}}
+```
+
+4. Choose **one** call with `outreach:continue`. To answer the verified
+   question use its signal ID. Orbit uses its Message-ID for the reply.
+
+```json
+{"name":"orbit.prospects.continue","arguments":{"id":"A","revision":1,"contact_id":"C","opportunity_id":"D","message_id":"M","evidence_id":"E","reply_signal_id":"Q","idempotency_key":"lab-answer-1"}}
+```
+
+For one unanswered first email, choose the timing with the manager, check
+that no reply, booking, stop or competing delivery exists and pass explicit
+`null`. This references the first email. There is no automatic sequence,
+third unanswered touch, arbitrary destination or agent quiet-hours override.
+
+```json
+{"name":"orbit.prospects.continue","arguments":{"id":"A","revision":1,"contact_id":"C","opportunity_id":"D","message_id":"M","evidence_id":"E","reply_signal_id":null,"idempotency_key":"lab-follow-up-1"}}
+```
+
+5. Honor Pause, Stop and policy. For `input_required`, the named person
+   opens the returned native approval URL and checks the contact, deal,
+   prior message, reply, eligibility, sender, opt-out and exact text.
+   When policy permits autonomous execution, inspect the resulting audit
+   and receipt. A review policy also creates a review for the named person.
+   For a held action, approval executes the saved request. Collect the
+   result with identical arguments and key, retaining the returned
+   `requestState` at the MCP parameter level. A changed draft or history needs fresh review. For a lost
+   response retry only the identical call, including after a restart.
+   A refusal, expired authority or changed record gives no permission to
+   switch channels or recipients.
+6. Use `resources/read` with `{"uri":"orbit://outreach/N"}` where **N** is
+   the returned message ID. Repeat the dated mail read with **N** and a
+   new cutoff. Compare the operator’s Activity, NEXT and NOW. Acceptance
+   indicates provider intake. Only a verified delivery report establishes
+   delivery. Check the separately linked human response. Neither changes
+   deal stage or proves revenue. Reconcile queued, uncertain or conflicting
+   outcomes with the owner before any further action. Never replay with a
+   different key to recover from an unknown outcome.
+
+This path handles short, direct English questions with a single verified
+provider reference. Up to ten questions on that same message can be checked
+together. The latest one must be clear and a new draft must follow it.
+Leave longer threads, other languages, Capture-only evidence, mixed intent
+and conflicting links for native review. A text check cannot determine
+every nuance of consent. The manager and agent must independently check
+the actual request.
+
+### Reproduce and undo in the lab
+
+With Node 22.20.0 and the frozen install, run from the seed root during
+weekday working hours in at least one IANA time zone. The tests use actual
+recipient time, isolated local Workers and disposable D1. They intercept all
+outbound requests, exercise the signed door and use the native session for
+human actions. They require no connected account. In a Cloud lab with the supplied
+subreaper, prefix each command with `"$HOME/reap"`.
+
+```sh
+corepack pnpm@10.12.4 run build:app
+corepack pnpm@10.12.4 exec tsx tests/agent-door/prospect-conversation.mjs
+corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-guards.mjs
+corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-enquiry.mjs
+```
+
+To undo on a retained store, pause agents, revoke the new consent and reject
+pending conversation approvals. Stop incoming traffic and jobs. Reconcile
+in-flight outcomes without resending and back up the stopped installation.
+Rehearse returning to the preceding source on a private copy of the same
+store. There is no new migration. Keep the ledger, contact stops, erasure
+journal, approvals, revocations, idempotency records, audit and both mail
+stores. Verify the earlier door lacks this tool and that the existing
+receipts and permissions remain intact before resuming. Code rollback
+cannot recall accepted mail or renew a grant.
+
 ### Act on a reply
 
 1. Call `orbit.signals.list` with the supplied `opportunity_id`. Check the
@@ -951,6 +1080,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.prospects.add` | `prospects:write` | standard |
 | `orbit.prospects.callback_status` | `prospects:read` | standard |
 | `orbit.prospects.contact` | `outreach:send` | external |
+| `orbit.prospects.continue` | `outreach:continue` | external |
 | `orbit.prospects.list` | `prospects:read` | standard, sensitive |
 | `orbit.prospects.prepare_callback` | `prospects:write` | gated |
 | `orbit.prospects.read_delivery` | `prospects:read` | standard |

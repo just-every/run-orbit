@@ -5,7 +5,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/bas
 import {isolatedDatabase} from './isolated-database';
 
 /** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
-export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]},eventKey=mail?.eventKey){
+export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; respond?:()=>Promise<Response>},eventKey=mail?.eventKey){
  const port=await availablePort(),origin='https://127.0.0.1:'+port,issuer='https://business.example.test',installationId='orbit-forms',business='test-business';
  const {privateKey,publicKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
  const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},email='owner@orbit.example.test';
@@ -27,6 +27,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    outboundService:async request=>{
     if(mail && request.method==='POST' && request.url==='https://api.sendgrid.com/v3/mail/send'){
      mail.sends.push(await request.json());
+     if(mail.respond)return mail.respond();
      return new Response(null,{status:202,headers:{'x-message-id':'synthetic-workshop'}});
     }
     outbound++;throw Error('unexpected outbound request');
@@ -50,10 +51,20 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   method:'POST',body,headers,redirect:'manual'});
  const signed=(scope:string)=>accessToken(ctx,{scope});
  const agentPost=async(path:string,body:object)=>request(path,body,{Authorization:'Bearer '+await signed('forms:publish')});
- async function call(name:string,args:object,scope:string,requestState?:string){
+ async function sendCall(name:string,args:object,scope:string,requestState?:string){
   const method=name?'tools/call':'resources/read',version='2026-07-28';
-  const response=await request('/mcp',{jsonrpc:'2.0',id:++rpc,method,params:{...(name?{name,arguments:args,requestState}:args),_meta:{'io.modelcontextprotocol/protocolVersion':version}}},
+  return request('/mcp',{jsonrpc:'2.0',id:++rpc,method,params:{...(name?{name,arguments:args,requestState}:args),_meta:{'io.modelcontextprotocol/protocolVersion':version}}},
    {Authorization:'Bearer '+await signed(scope),'MCP-Method':method,'MCP-Name':name||String((args as {uri:string}).uri),'MCP-Protocol-Version':version});
+ }
+ async function discover(scope:string){
+  const method='tools/list',version='2026-07-28';
+  const response=await request('/mcp',{jsonrpc:'2.0',id:++rpc,method,params:{_meta:{'io.modelcontextprotocol/protocolVersion':version}}},
+   {Authorization:'Bearer '+await signed(scope),'MCP-Method':method,'MCP-Protocol-Version':version});
+  assert.equal(response.status,200);
+  return (await response.json() as any).result.tools;
+ }
+ async function call(name:string,args:object,scope:string,requestState?:string){
+  const response=await sendCall(name,args,scope,requestState);
   const {result,error}=await response.json() as any;
   return {status:response.status,contents:result?.contents,data:result?.structuredContent,requestState:result?.requestState,meta:result?._meta,code:result?._meta?.['com.runeditrun/error']?.code??error?.data?.code};
  }
@@ -70,7 +81,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   const claim=await request('/auth/owner-claim',{token,displayName:'Test Owner',returnTo:'/setup'});
   assert.equal(claim.status,303);
   cookie=claim.headers.get('set-cookie')!.split(';')[0];
-  assert.equal((await native('/api/v1/setup',{ownerName:'Test Owner',name:'Test Business',timezone:'UTC',currency:'USD',stages:'Open\nQualified\nProposal'})).status,200);
+  assert.equal((await native('/api/v1/setup',{ownerName:'Test Owner',name:'Test Business',timezone:mail?.timezone??'UTC',currency:'USD',stages:'Open\nQualified\nProposal'})).status,200);
   async function settings(rev:number,detached=false){
    const settings=await signJws(privateKey,'test','rer-business-settings+jwt',{...claims,sub:installationId,business,jti:crypto.randomUUID(),
     rev,values:{display_name:'Test Business'},logo:null,team:[],owner_id:ctx.person.sub,...(detached?{detached}:{})});
@@ -83,6 +94,6 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    try{await inspect(fixture.db);}finally{await fixture.close();}
    runtime=new unstable_DevEnv();worker=await start();
   }
-  return {request,native,formPost,inbound,agentPost,call,adopt,dispose,restart,stop:()=>settings(2,true)};
+  return {request,native,formPost,inbound,agentPost,call,sendCall,discover,adopt,dispose,restart,stop:()=>settings(2,true)};
  }catch(error){await dispose();throw error;}
 }

@@ -377,6 +377,22 @@
       ]
     },
     {
+      "name": "orbit.prospects.continue",
+      "scope": "outreach:continue",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "OUT-001",
+        "OUT-003",
+        "OUT-004",
+        "PROSPECT-005",
+        "PROSPECT-006",
+        "PROSPECT-008"
+      ]
+    },
+    {
       "name": "orbit.prospects.list",
       "scope": "prospects:read",
       "readOnly": true,
@@ -2789,6 +2805,112 @@
           "standard"
         ],
         "policy": "autonomous"
+      }
+    },
+    {
+      "id": "conversation_draft",
+      "tool": "orbit.drafts.create",
+      "args": {
+        "kind": "opportunity",
+        "id": {
+          "$fixture": "prospects",
+          "pointer": "/email/opportunityId"
+        },
+        "contact_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/contactId"
+        },
+        "subject": "Reporting options",
+        "body": "Would a sample report help?"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "conversation_review",
+      "tool": "orbit.drafts.read",
+      "args": {
+        "id": {
+          "$from": "conversation_draft",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "conversation_follow_up",
+      "tool": "orbit.prospects.continue",
+      "args": {
+        "id": {
+          "$from": "conversation_draft",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "conversation_review",
+          "pointer": "/draft/revision"
+        },
+        "opportunity_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/opportunityId"
+        },
+        "contact_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/contactId"
+        },
+        "message_id": {
+          "$from": "prospect_email",
+          "pointer": "/id"
+        },
+        "evidence_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/signalId"
+        },
+        "reply_signal_id": null
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "contact",
+        "id": {
+          "$fixture": "prospects",
+          "pointer": "/email/contactId"
+        }
       }
     },
     {

@@ -1,6 +1,8 @@
 import {prospectFollowUpOpen} from '../outreach/contact-follow-up-stop';
 import {defineTool, ToolRefusal, type ToolContext} from '../../../base/modules/agent-door/index.ts';
-import {refused,reread} from './answers';
+import {refused} from './answers';
+import {conversation,conversationTool} from './prospect-conversation';
+import {unavailable} from './conversation-history';
 import {digest} from '../../../base/modules/agent-door/execution.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {createOutboundMail, transientSubmission, type OutboundMail} from '../../platform/outbound-mail';
@@ -23,8 +25,6 @@ import {AgentAccess, agentDatabase} from './native-access';
 import {objectSchema, outputSchema, string} from './records';
 import {z} from 'zod';
 
-const name = 'orbit.prospects.contact';
-const scope = 'outreach:send';
 const email = z.email();
 
 /** The shared approval page renders items as plain HTML text. Escape
@@ -41,6 +41,7 @@ interface Candidate {
   contact_id: string;
   evidence_id: string;
   snapshot: string;
+  thread?: string;
 }
 
 type Basis = 'inquiry'|'research';
@@ -126,6 +127,9 @@ const runningPolicy = `EXISTS(
     AND json_extract(state.envelope,'$.exp')*1000>?11
     AND json_extract(state.envelope,'$.revision')=json_extract(admission.row,'$.revision')
     AND json_extract(admission.row,'$.operation_id')=?8 AND json_extract(admission.row,'$.tool')=?12
+    AND json_extract(admission.row,'$.consent')=?10
+    AND EXISTS(SELECT 1 FROM operators sponsor WHERE sponsor.id=?2 AND (sponsor.setup_owner=1
+      OR EXISTS(SELECT 1 FROM bs_team member WHERE member.operator_id=sponsor.id AND member.state='active' AND member.business_id IS NOT NULL)))
     AND json_extract(admission.row,'$.outcome')='running' AND json_extract(admission.row,'$.tombstone') IS NULL
     AND NOT EXISTS(SELECT 1 FROM json_each(state.envelope,'$.revoked.agents') WHERE value=?9)
     AND NOT EXISTS(SELECT 1 FROM json_each(state.envelope,'$.revoked.consents') WHERE value=?10)
@@ -149,6 +153,11 @@ function outcomeDatabase(db:D1Database, ctx:ToolContext):D1Database {
 
 /** PROSPECT-003 and PROSPECT-008 use the published OUT-001 send boundary. */
 export function prospectContactTools(bindings:PlatformBindings) {
+  return [prospectMailTool(bindings,false),prospectMailTool(bindings,true)];
+}
+
+function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
+  const name = continuing ? conversationTool.name : 'orbit.prospects.contact';
   const root = bindings.DB;
   async function admit(ctx:ToolContext) {
     // Orbit's local credentials carry no customer send scope. An embedded
@@ -163,9 +172,13 @@ export function prospectContactTools(bindings:PlatformBindings) {
     const db = await draftMailDatabase(root,id);
     const research = await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(String(args.evidence_id));
     if (research?.refusal) throw new ToolRefusal('resource_unavailable',research.refusal,{reason:research.refusal});
-    const sql = candidateSql(db,research ? 'research' : 'inquiry');
-    const candidate = await root.prepare(sql).bind(id,actor,revision,null,String(args.evidence_id),inquiryDisclosure).first<Candidate>();
+    const history = continuing
+      ? await conversation(db,root,args,await new AgentAccess(bindings,ctx).fullOperator(),research) : null;
+    const sql = history?.sql ?? candidateSql(db,research ? 'research' : 'inquiry');
+    const input = history?.input ?? inquiryDisclosure;
+    const candidate = await root.prepare(sql).bind(id,actor,revision,null,String(args.evidence_id),input).first<Candidate>();
     if (!candidate || !email.safeParse(candidate.recipient).success) {
+      if (continuing) unavailable('This needs a fresh draft on your open deal, an exact permitted recipient, current evidence and an unambiguous accepted message. Check for a newer reply, stop or competing delivery.');
       const reason=research
         ? 'A researched first email needs a current saved draft to the selected contact on your open selected opportunity. The person must have no stop, reply, earlier send, unsettled or scheduled email, or open reserved step.'
         : 'An eligible first email needs a current saved draft for a permitted recipient on your open opportunity with a current one-to-one inquiry from that person.';
@@ -186,21 +199,26 @@ export function prospectContactTools(bindings:PlatformBindings) {
     const optOut = await draftOptOut(db,id,optOutTransport);
     if (optOut.refusal) throw new ToolRefusal('native_unavailable',optOut.refusal,{reason:optOut.refusal});
     if (rendered.review.revision!==revision||rendered.review.recipientEmail!==candidate.recipient) throw new ToolRefusal('revision_conflict','The draft or its recipient changed after that revision. Nothing was sent.',{current_revision:rendered.review.revision,next:`Read the draft with orbit.drafts.read, then resend with revision ${rendered.review.revision} if it is still the email to send.`});
-    return {id,revision,db,sql,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
+    const thread = history?.thread(candidate.thread);
+    return {id,revision,db,sql,input,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
   }
 
   type Prepared = Awaited<ReturnType<typeof prepare>>;
   async function summary(prepared:Prepared) {
-    const {id,revision,candidate,research,rendered:{review},mail,optOut} = prepared;
+    const {id,revision,candidate,research,rendered:{review},mail,optOut,thread} = prepared;
     const sender = bindings.MAIL_FROM!;
-    const fingerprint = await digest({candidate,render:review.reviewHash,optOut,sender,provider:mail.provider,
+    const fingerprint = await digest({candidate,...(thread?{thread}:{}),render:review.reviewHash,optOut,sender,provider:mail.provider,
       replyTo:bindings.MAIL_REPLY_TO??null,optOutOrigin:mail.optOutOrigin??null,
       unsubscribeGroup:mail.provider==='sendgrid'&&optOut.carries?bindings.SENDGRID_UNSUBSCRIBE_GROUP_ID:null,
       relay:mail.provider==='rer'?bindings.MAIL_RELAY_URL:null});
     return {
       target:{id,name:review.subject},recipients:[review.recipientEmail],
       items:[
-        research ? 'First one-to-one email from saved prospect research on the cited opportunity.' : 'First one-to-one email on the cited opportunity.',
+        ...(thread ? [
+          thread.replySignalId ? `Answer inbound question: ${thread.replySignalId}` : 'Second touch after one unanswered email.',
+          `Prior accepted message: ${thread.messageId}`,`Contact: ${candidate.contact_id}`,
+          `Thread reference: ${thread.reference}`,
+        ] : [research ? 'First one-to-one email from saved prospect research on the cited opportunity.' : 'First one-to-one email on the cited opportunity.']),
         `Draft revision: ${revision}`,
         `Opportunity: ${candidate.opportunity_id}`,
         ...(research ? research.claims.map(item=>`Evidence ${item.dimension} ${item.value}: ${
@@ -215,12 +233,12 @@ export function prospectContactTools(bindings:PlatformBindings) {
     };
   }
 
-  function fence(prepared:Prepared, ctx:ToolContext, messageId:string|null, now:number) {
+  function fence(write:D1Database, prepared:Prepared, ctx:ToolContext, messageId:string|null, now:number) {
     const {id,revision,candidate,sql,tokens} = prepared;
     const allowed = `EXISTS(SELECT 1 FROM (${sql}) current WHERE current.snapshot=?7)
       AND NOT ${suppressionPredicate(tokens)} AND ${runningPolicy}`;
-    const values = [id,ctx.person.id,revision,messageId,candidate.evidence_id,inquiryDisclosure,candidate.snapshot,ctx.operationId,ctx.agent.id,ctx.consent!,now,name];
-    return {allowed,values};
+    const values = [id,ctx.person.id,revision,messageId,candidate.evidence_id,prepared.input,candidate.snapshot,ctx.operationId,ctx.agent.id,ctx.consent!,now,name];
+    return write.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'prospect_contact_claim',NULL WHERE NOT (${allowed})`).bind(...values);
   }
 
   async function sendingWindow({db,candidate}:Prepared, actor:string, now:Date) {
@@ -231,11 +249,17 @@ export function prospectContactTools(bindings:PlatformBindings) {
     if (pace) throw refused('sending_limit',{reason:pace.failure,retry_at:pace.retryAt});
   }
 
-  return [defineTool({
-    name,scope,title:'Contact a prospect using the exact saved email draft',
-    description:'Submit the exact saved first email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim. Use the installation sender and company policy. Read the outreach receipt afterwards.',
-    readOnly:false,classes:['external'],clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],untrusted:true,
-    inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),outputSchema,
+  // The shared door rechecks the display summary on approval. Keep the same
+  // exact review through run() for immediate and review dispositions too.
+  const reviews = new WeakMap<Record<string,unknown>,string>();
+  return defineTool({
+    ...(continuing ? conversationTool : {
+      name,scope:'outreach:send',title:'Contact a prospect using the exact saved email draft',
+      description:'Submit the exact saved first email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim. Use the installation sender and company policy. Read the outreach receipt afterwards.',
+      clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
+      inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
+    }),
+    readOnly:false,classes:['external'],untrusted:true,outputSchema,
     target:async(args,ctx)=>{
       await admit(ctx);
       const id = String(args.id), db = await draftMailDatabase(root,id);
@@ -243,17 +267,28 @@ export function prospectContactTools(bindings:PlatformBindings) {
       return contactId ? {kind:'contact',id:contactId} : null;
     },
     classify:async(args,ctx,completed)=>{
-      if (completed) {await admit(ctx);return [...completed];}
+      if (completed) {
+        await admit(ctx);
+        if (continuing && !await root.prepare(`SELECT 1 FROM opportunities o JOIN opportunity_contacts oc ON oc.opportunity_id=o.id
+          WHERE o.id=? AND o.owner_id=? AND oc.contact_id=?`).bind(args.opportunity_id,ctx.person.id,args.contact_id).first())
+          throw refused('resource_unavailable');
+        return [...completed];
+      }
       await sendingWindow(await prepare(args,ctx),ctx.person.id,new Date(ctx.now()));
-      return [{class:'external',facts:{measure:1,counterparty:'new'}}];
+      return [{class:'external',facts:{measure:1,counterparty:continuing?'known':'new'}}];
     },
-    summary:async(args,ctx)=>summary(await prepare(args,ctx)),
+    summary:async(args,ctx)=>{
+      const display = await summary(await prepare(args,ctx));
+      if (continuing) reviews.set(args,display.items.at(-1)!);
+      return display;
+    },
     run:async(args,ctx)=>{
       const prepared = await prepare(args,ctx);
       const {db,id,revision,candidate,research,tokens,mail,optOutTransport,optOut,rendered:{review,guards}} = prepared;
       const {person:{id:actor}} = ctx;
       const now = new Date(ctx.now());
       await sendingWindow(prepared,actor,now);
+      if (continuing && reviews.get(args)!==(await summary(prepared)).items.at(-1)) throw refused('approval_evidence_changed');
       if (ctx.approvers.length) {
         const expected = (await summary(prepared)).items.at(-1);
         const exact = await root.prepare(`SELECT 1 FROM agent_door_approvals a,json_each(a.saved,'$.summary.items') item
@@ -263,13 +298,13 @@ export function prospectContactTools(bindings:PlatformBindings) {
       const access = new AgentAccess(bindings,ctx), nativeActor = await access.fullOperator();
       const write = agentDatabase(root,access,nativeActor,ctx);
       const mailWrite = isRecordMailDatabase(db) ? recordMailDatabase(write) : write;
-      const claim = fence(prepared,ctx,null,ctx.now());
       const approval = new ApprovalRepository(mailWrite);
       const message = await approval.approve(id,revision,actor,{
         now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin,
-        immediateReview:{renderHash:review.reviewHash,optOut,guards:[
+        immediateReview:{renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
+          ...(prepared.history?.guards(write,ctx.now())??[]),
           ...suppressionContextFence(write,tokens),
-          write.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'prospect_contact_claim',NULL WHERE NOT (${claim.allowed})`).bind(...claim.values)
+          fence(write,prepared,ctx,null,ctx.now())
         ]}
       });
 
@@ -282,17 +317,23 @@ export function prospectContactTools(bindings:PlatformBindings) {
         if (!permitted(new Date(at),candidate.timezone)) return false;
         // Cited research that expires before submission no longer supports the touch.
         if (research && new Date(at).toISOString()>=research.expiresAt) return false;
-        const final = fence(prepared,ctx,message.id,at);
+        if (prepared.thread && (message.reference_ids!==prepared.thread.reference || message.subject!==review.subject
+          || message.body!==review.body || message.opportunity_id!==candidate.opportunity_id || message.operator_id!==actor)) return false;
         const [optOutGuard] = bindOptOut(mailWrite,message.id,id,optOut);
-        // This is the same provider claim used by native sends, with the
-        // current inquiry, policy and saved review in its final transaction.
-        const native = write.prepare(`UPDATE ${messageTable} SET mailbox_submission_claimed=1,updated_at=?13
-          WHERE id=?4 AND state='queued' AND mailbox_submission_claimed=-1
-          AND (${final.allowed}) AND ${currentSubmission(db,messageTable,draftTable)}`)
-          .bind(...final.values,new Date(at).toISOString());
+        // Keep the history assertion and provider claim in one D1 batch.
+        // Separate statements keep the combined record-mail and conversation
+        // predicates within D1's expression-depth limit.
+        const native = write.prepare(`UPDATE ${messageTable} SET mailbox_submission_claimed=1,updated_at=?
+          WHERE id=? AND state='queued' AND mailbox_submission_claimed=-1
+          AND ${currentSubmission(db,messageTable,draftTable)}
+          ${prepared.thread?`AND draft_id=? AND operator_id=? AND revision=? AND opportunity_id=? AND contact_id=?
+            AND recipient_email=? AND subject=? AND body=? AND reference_ids=?`:''}`)
+          .bind(new Date(at).toISOString(),message.id,...(prepared.thread?[id,actor,revision,candidate.opportunity_id,
+            candidate.contact_id,review.recipientEmail,review.subject,review.body,prepared.thread.reference]:[]));
         try {
           const committed = await mailWrite.batch([
-            ...guards,optOutGuard!,...suppressionContextFence(write,tokens),native
+            ...guards,optOutGuard!,...suppressionContextFence(write,tokens),
+            ...(prepared.history?.guards(write,at)??[]),fence(write,prepared,ctx,message.id,at),native
           ]);
           return Boolean(committed.at(-1)?.meta.changes);
         } catch (error) {
@@ -305,12 +346,12 @@ export function prospectContactTools(bindings:PlatformBindings) {
           return await mail.send(input);
         } catch (error) {
           // A known rate-limit refusal cannot become an unattended scheduled
-          // retry. A fresh first-contact call needs live policy admission.
+          // retry. A fresh outreach call needs live policy admission.
           if (transientSubmission(error)) throw new MailboxSendError('The provider rate-limited this submission. No message was accepted.','failed');
           throw error;
         }
       }};
-      if (message.state!=='queued') throw new WorkbenchError(409,'This first email could not be claimed for immediate submission.');
+      if (message.state!=='queued') throw new WorkbenchError(409,'This email could not be claimed for immediate submission.');
       const submitted = await new OutreachService(receiptDb,transport).submit(message,admitSubmission);
       if (submitted.state==='cancelled') {
         await db.prepare(`UPDATE outbound_messages SET claimed_at=NULL,first_attempt_at=NULL,attempt_count=0
@@ -320,8 +361,10 @@ export function prospectContactTools(bindings:PlatformBindings) {
       const uri = `orbit://outreach/${receipt.id}`;
       ctx.emit(`message.${receipt.state}`,uri,{draftId:id,opportunityId:candidate.opportunity_id,contactId:candidate.contact_id});
       return {result:{id:receipt.id,draft_id:id,contact_id:candidate.contact_id,revision,state:receipt.state,
+        ...(prepared.thread?{opportunity_id:candidate.opportunity_id,prior_message_id:prepared.thread.messageId,
+          reply_signal_id:prepared.thread.replySignalId}:{}),
         provider_message_id:receipt.provider_message_id,failure:receipt.failure},
         resources:[{uri,name:'Native delivery receipt'}]};
     }
-  })];
+  });
 }
