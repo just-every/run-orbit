@@ -17,7 +17,23 @@ export const contentSchema=z.object({title:z.string().min(1).max(300).refine(v=>
 export const effectSchema=z.object({operationKey:z.string().regex(/^[A-Za-z0-9_-]{1,160}$/),operation:z.literal('orbit.handoff.upsert'),target:targetSchema,expectedRevision:z.string().regex(/^[a-f0-9]{64}$/),expectedAudienceRevision:z.string().regex(/^[a-f0-9]{64}$/),content:contentSchema}).strict();
 export type Effect=z.infer<typeof effectSchema>;
 export type Grant={id:string;client_id:string;principal_id:string;account_id:string;scopes_json:string;targets_json:string;expires_at:string;revoked_at:string|null;token_hash:string|null};
-export function scoped(g:Grant,target:string,scope:string){if(!JSON.parse(g.scopes_json).includes(scope))deny(403,'SCOPE_DENIED');const targets:string[]=JSON.parse(g.targets_json);if(!targets.includes(target)&&!targets.some(t=>/^opportunities\/[^/]+$/.test(t)&&target.startsWith(t+'/handoffs/')))deny(404,'NOT_FOUND');}
+// Grant IDs are opaque and generated only here. The version distinguishes
+// reviewed, exact selections from the original hex IDs without rewriting any
+// retained row. Duration is independent of the record boundary.
+const selectionPrefix='selected-';
+export const grantId=(exact:boolean)=>(exact?selectionPrefix:'')+random();
+export const exactSelection=(g:Pick<Grant,'id'>)=>g.id.startsWith(selectionPrefix);
+
+export function scoped(g:Grant,target:string,scope:string){
+ if(!JSON.parse(g.scopes_json).includes(scope))deny(403,'SCOPE_DENIED');
+ const targets:string[]=JSON.parse(g.targets_json);
+ if(targets.includes(target))return;
+ // Legacy grants retain opportunity-level handoffs. A reviewed read needs
+ // the specific task. Proposing a task still needs its own write scope.
+ if((!exactSelection(g)||scope==='crm.handoff.write')&&
+    targets.some(t=>/^opportunities\/[^/]+$/.test(t)&&target.startsWith(t+'/handoffs/')))return;
+ deny(404,'NOT_FOUND');
+}
 
 export const recordStateSchema='crm.handoff-state/1';
 export function requestedRecordState(header:string|undefined){if(header!==undefined&&header!==recordStateSchema)deny(422,'UNSUPPORTED_RECORD_STATE_SCHEMA');return header!==undefined;}

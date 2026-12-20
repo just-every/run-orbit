@@ -34,3 +34,18 @@ export async function foreignEvidence(db:D1Database,opportunityId:string,ids:str
    OR EXISTS(SELECT 1 FROM drafts d WHERE d.id=j.value AND d.opportunity_id=?1)
    OR EXISTS(SELECT 1 FROM handoff_tasks h WHERE h.id=j.value AND h.opportunity_id=?1))`).bind(opportunityId,JSON.stringify(ids)).all<{id:string}>()).results.map(row=>row.id);
 }
+
+/** Keep the full native revision for conditional writes. Selected evidence
+ * must not disclose a newly linked record through an opportunity snapshot. */
+export function evidenceText(source:Awaited<ReturnType<typeof snapshot>>,selected:Set<string>){
+ if(!source.value.opportunity)return source.text;
+ const {opportunity,contacts,company}=source.value as {
+  opportunity:{id:string};contacts:{id:string}[];company:{id:string}|null;
+ };
+ return canonical({
+  ...source.value,
+  opportunity:selected.has('opportunities/'+opportunity.id)?opportunity:null,
+  contacts:contacts.filter(contact=>selected.has('contacts/'+contact.id)),
+  company:company&&selected.has('companies/'+company.id)?company:null,
+ });
+}

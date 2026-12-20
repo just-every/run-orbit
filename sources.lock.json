@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "99859997defaf7370349358395118ed6c8b976605046e8f1ad87ebf2666a0551",
+      "sha256": "14d816904140ec6721bc4f2346a507f5977c385e4e36db327ac92d7de832bb8c",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1637481c50b454dfb8aa2932442a8038524207cd068863af71890d710f29ebaf",
+      "sha256": "5be8c8783c4ab8095709ffcc9d9a79fa1af2310cb7c98e8b2a85e65c4035e4df",
       "executable": false
     },
     "DEMO.md": {
@@ -755,7 +755,7 @@
       "executable": false
     },
     "docs/CONNECTED-APPLICATIONS.md": {
-      "sha256": "ee5ef2404816325ee8a8aaa257cb36b14418f8d070fbcc69d91908e2f9e1c416",
+      "sha256": "cd2f1d75add2deb225d3f40507887acae8b34b8891e90f5b364f0ff0a87ed6b0",
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
@@ -771,11 +771,11 @@
       "executable": false
     },
     "docs/contract/MECHANISM.md": {
-      "sha256": "4687b12a9e96d4383f50a02391de37cd70e78632e42bbd4b8faf5e221e708826",
+      "sha256": "4be95d40a90138bef278af978d213a49b7f907cd9c3f7afa35313dd824fc84c9",
       "executable": false
     },
     "docs/DELEGATION-PROTOCOL.md": {
-      "sha256": "8d36a64cbecede8785dce1195757c9d6ad3bbf4d1006e3fa979506ed0e5ea1b6",
+      "sha256": "574dedd104b820706783608cdbfe7c8dbd36e684e9273be1efea61f6e8310d21",
       "executable": false
     },
     "docs/delegation-record-state.md": {
@@ -5051,11 +5051,15 @@
       "executable": false
     },
     "src/core/features/delegation/authority.ts": {
-      "sha256": "d8b53dc1ca469aeec430effcd979870799c239bb1a321fcac80c144cb7d44a99",
+      "sha256": "7f8845926700e2e1c221509b2abe5c264f6fb6c4d3ca2e0054f5b4233dae6bfe",
       "executable": false
     },
     "src/core/features/delegation/brief-routes.ts": {
-      "sha256": "779d76e300c4010e0eac0e705d3b73d848ed92b38f7ba58d90bcfd9c42802121",
+      "sha256": "284c1652cac07bddc3e2239943d2f1f37b12d297be5b5508abded8b5c74df967",
+      "executable": false
+    },
+    "src/core/features/delegation/consent.ts": {
+      "sha256": "3fd5ba71fbeff2e5344f5baddc49ef34e7ba8eed32d75ed6f206cd6bd2011c8a",
       "executable": false
     },
     "src/core/features/delegation/effects.ts": {
@@ -5063,15 +5067,19 @@
       "executable": false
     },
     "src/core/features/delegation/evidence.ts": {
-      "sha256": "4a11d245aaaccecb5ee4bfc44a616c23f6f4836324f4e5eedaafe6df021f5ab9",
+      "sha256": "6d318619b0ad926c60f69b6beb47acb8d9c6d905a06c69e4f0fe472f599cad3b",
+      "executable": false
+    },
+    "src/core/features/delegation/lifetime.ts": {
+      "sha256": "857bce6b2609d114f237c652c4b322e48a27f60af7e1e838eae051453fdffc0f",
       "executable": false
     },
     "src/core/features/delegation/listing.ts": {
-      "sha256": "8dad4db53273ac2a92fde80c885a631126cfcb5a60aa08ebcefa89ac5e2b2aa3",
+      "sha256": "b5a9dedbda26114eaaf51daf55ec3ac77add52b62c8add4b2a42082fc2e47f97",
       "executable": false
     },
     "src/core/features/delegation/manual-connection.ts": {
-      "sha256": "2ddf4115bc2185b86b5ffd76f9e7ede3597a66b4210993beae7d4fa88a511938",
+      "sha256": "5e54e7dd2b260145739d966b4de3d68bf3a87570c57fa599223746fb10f69190",
       "executable": false
     },
     "src/core/features/delegation/native-authority.ts": {
@@ -5083,23 +5091,23 @@
       "executable": false
     },
     "src/core/features/delegation/native.ts": {
-      "sha256": "cdb0e986d38af4e2a9a8ba55b6da95ffc4ab88128cff12952880dd66d10c180e",
+      "sha256": "5310d5e28405c911400a27951542e6efc5686883fb99c414e1485ff951bb8a40",
       "executable": false
     },
     "src/core/features/delegation/protocol.ts": {
-      "sha256": "bb80293bbfcc266440927da393d35f8d91994a88c0c5bb9ef5934545a800e580",
+      "sha256": "e6f975a491c8436981838266d059b537b77327d8be20628808338a803500285b",
       "executable": false
     },
     "src/core/features/delegation/routes.ts": {
-      "sha256": "10699f6b4a543ee4e231bb7bf5143e749cc5d5bfcb411c948770d1c739b59188",
+      "sha256": "0ee6f9ed2f522390bac64b490759cc6f0e3e8c8ad7cd9a501d901432376fdeca",
       "executable": false
     },
     "src/core/features/delegation/settings-page.ts": {
-      "sha256": "1c5aaecf300213628e014b41bcd18e6fd33e2057d8148dec64b361482a13db72",
+      "sha256": "80f8cb8023c0fe58fc0355e42283e1e2e84e0f2cff6d3f2578af8d1a3996dfbe",
       "executable": false
     },
     "src/core/features/delegation/token.ts": {
-      "sha256": "cc03a52a65f108e19e0125941603cb4a4f3f8981c320415148283e6ad3f12783",
+      "sha256": "0e54f3825a161bc80f7d46abeed98c2e75669b532afb148ed1770affdd838f9e",
       "executable": false
     },
     "src/core/features/drafts/discard.ts": {
@@ -9940,6 +9948,10 @@
     },
     "tests/delegation-browser/saved-deal-value-journey.mjs": {
       "sha256": "ebcf09bf661959e84b01b2916c30422cb34f61809bab990ea4760a9f329210a4",
+      "executable": false
+    },
+    "tests/delegation-browser/selected-grants.test.ts": {
+      "sha256": "40cc5aba3632e44ae2692f8b229d4e79178293f6ad51149db41df91c1a991540",
       "executable": false
     },
     "tests/delegation-browser/today-brief.test.ts": {

@@ -7,9 +7,9 @@ Every call below is under `/api/delegation/v1/` on the Orbit installation's own 
 ## Getting an access token
 
 1. The owner registers the application's client identifier and exact callback URL in Orbit.
-2. The application opens `/delegation/authorize` in the owner's browser with `client_id`, `redirect_uri` (exactly as registered), `response_type=code`, `state` (16 to 1024 characters), `code_challenge` and `code_challenge_method=S256` (PKCE), `account_id=workspace`, `scope` (space-separated) and `targets` (a JSON array of 1 to 100 targets, below).
-3. The owner reviews the consent page, chooses Allow and confirms the emailed link. Orbit redirects to the callback with `code` and `state`.
-4. Within 10 minutes the application posts a form to `POST /api/delegation/v1/token` with `grant_type=authorization_code`, `client_id`, `redirect_uri`, `code` and `code_verifier`. The answer is `{access_token, token_type: "Bearer", expires_in, scope}`. The token lasts at most 30 days and is shown once.
+2. The application opens `/delegation/authorize` in the person's browser with `client_id`, `redirect_uri` (exactly as registered), `response_type=code`, `state` (16 to 1024 characters), `code_challenge` and `code_challenge_method=S256` (PKCE), `account_id=workspace`, `scope` (space-separated) and `targets` (a nonempty JSON array of distinct, existing target IDs). The application cannot set a duration.
+3. The signed-in person reviews the records and actions, chooses **30 days** or **Until revoked** and allows access. Orbit requires fresh proof in that session and redirects to the callback with `code` and `state`. Verify the returned state before exchange.
+4. Within 10 minutes the application posts a form to `POST /api/delegation/v1/token` with `grant_type=authorization_code`, `client_id`, `redirect_uri`, `code` and `code_verifier`. The answer is `{access_token, token_type: "Bearer", expires_in, scope}`. The token is shown once. For timed grants, `expires_in` is the remaining seconds and `/identity` returns the original UTC deadline in `expiresAt`. Both values are JSON `null` for **Until revoked**. Honor 401 for either choice. The single-use code, signed Business access and form publication terms retain their own lifetimes.
 
 An application with no callback of its own can use Orbit's (`/delegation/callback`): the owner chooses Connect in Orbit, and Orbit makes the exchange and shows the token to copy.
 
@@ -20,7 +20,9 @@ An application with no callback of its own can use Orbit's (`/delegation/callbac
 | `crm.evidence.read` | Reading the selected targets: `/evidence`, `/check`, `/audience`, `/records`, `/brief`, `/plan` |
 | `crm.handoff.write` | `orbit.handoff.upsert` through `/effects` on handoffs under selected opportunities |
 
-A target is `opportunities/{id}`, `contacts/{id}`, `companies/{id}`, `signals/{id}` or `opportunities/{id}/handoffs/{id}`. Selecting an opportunity also selects the handoffs on it. Nothing outside the selected targets is readable.
+A target is `opportunities/{id}`, `contacts/{id}`, `companies/{id}`, `signals/{id}` or `opportunities/{id}/handoffs/{id}`. Wildcards, future IDs, search rules and empty selections are refused. The selection has a 48 KiB budget for the URL-encoded `targets` field in compact JSON. The whole native form must fit 64 KiB. Browser and upstream URL limits may be smaller. The native picker posts selections across 25-result search pages.
+
+For either duration, select each related record explicitly, including handoffs, contacts, companies and meeting signals. A new link gives no additional read access. A handoff proposal on a chosen opportunity still requires `crm.handoff.write` and the current source and audience revisions. Read the proposal receipt via `/effects/{operationKey}`. Pre-update grants keep their existing opportunity context, including linked contacts, company and handoffs. Old consent forms without a duration still issue 30-day grants within the original selection rules. Each new approval creates a separate grant. Revoke the old one when replacing it.
 
 ## Calls
 
@@ -40,7 +42,7 @@ Optional handoff state on `/evidence` and `/check` is described in [Optional han
 
 ## Listing records by name
 
-`GET /api/delegation/v1/records` lets an application show the person a list of names to pick from instead of asking for IDs. It needs `crm.evidence.read` and returns only what that delegation may read: its selected targets, plus the handoffs on its selected opportunities. Each item has the target, its kind and its name, nothing else.
+`GET /api/delegation/v1/records` needs `crm.evidence.read` and lists only readable targets by kind, ID and name. Start with `?limit=100`, pass each `nextCursor` as `cursor` with the same filters until it is null, then URL-encode the chosen target and call `/evidence?target=…`. The page limit never truncates the grant.
 
 | Parameter | Meaning |
 | --- | --- |
@@ -67,3 +69,26 @@ A selected record that no longer exists is left out. Read a listed target with `
 ## Errors
 
 Errors are `{"error": {"code", "message"}}` with these codes: `INVALID_REQUEST` (400), `DELEGATION_INVALID` (401: missing, expired, revoked or replaced token), `SCOPE_DENIED` (403), `NOT_FOUND` (404, also for targets outside the delegation), `REVISION_CONFLICT` or `AUDIENCE_CHANGED` (409), `SOURCE_TOO_LARGE` (413), `UNSUPPORTED_OPERATION`, `UNSUPPORTED_RECORD_STATE_SCHEMA` or `EVIDENCE_NOT_ON_RECORD` (422), and `UNAVAILABLE` (503, for example while Orbit restores an archive). A restore ends every delegation; the owner connects the application again.
+
+## Retained-store rollback
+
+This change needs no schema migration. Existing `delegation_grants.expires_at`
+values stay intact. New reviews use opaque `selected-` grant IDs and ongoing grants store the literal `until-revoked`.
+The previous Worker compares dates as text and would treat that marker as a
+future date. It would also apply its older opportunity permissions to both durations.
+
+Before returning to 0.4.46, stop traffic and jobs, take a private snapshot and
+rehearse on a disposable copy. Revoke incompatible grants before starting the
+older Worker. Keep the grant rows, approvals, revocations, receipts and CRM data.
+
+```sql
+UPDATE delegation_grants
+SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+WHERE revoked_at IS NULL
+  AND id GLOB 'selected-*';
+```
+
+Confirm those keys return 401 on both `/records` and `/evidence`, a still-current
+pre-update timed grant keeps its original deadline and selection, and handoffs and
+history remain. Leave revoked rows closed when moving forward. Reconnect with
+fresh consent where needed.

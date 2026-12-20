@@ -60,7 +60,7 @@ An outbound customer message that carries opt-out under OUT-020 carries `List-Un
 
 ## 15 — BRIEF-005
 
-Within the scoped application delegation below and with no new scope: `crm.evidence.read` also reads the brief, narrowed to lines resting on selected records, and the plan of a meeting that is selected or linked to a selected record, narrowed to the selected records and the contacts and company of selected opportunities; a line or interaction resting only on opportunities outside the grant is left out even when it shares a contact or company, records outside the grant are left off the lines shown, and unresolved attendees show only their address. A line seen only through a signal selected by id keeps only selected records; one left with none is listed apart from the accounts and links to that signal's evidence read. A held line names a proposed contact or company only when it is selected, and a selected contact's line is filed under its company only when that company is selected too. `orbit.handoff.upsert` content may cite evidence IDs; each must be a signal, timeline entry, draft or task on that opportunity, its contacts or its company, or the write is refused with 422. An application handoff carries standard and the company's policy decides its filing; under the held company policy it remains a proposal in the brief and on the opportunity with cited evidence (or the statement that it cites none) until a person accepts, edits or dismisses it; that review appends one timeline entry attributed to the person and naming the application. A handoff supplies evidence rather than message authority; an agent's separate sending call carries external under the company's policy (OUT-001). Without consent, without the write scope or after revocation an application cannot write, and revocation stops its reads at once.
+Within the scoped application delegation below and with no new scope: `crm.evidence.read` also reads the brief, narrowed to lines resting on selected records, and the plan of a selected meeting narrowed to selected records. Earlier grants retain linked meetings and the contacts and company of selected opportunities. A line or interaction resting only on opportunities outside the grant is left out even when it shares a contact or company, records outside the grant are left off the lines shown, and unresolved attendees show only their address. A line seen only through a signal selected by id keeps only selected records; one left with none is listed apart from the accounts and links to that signal's evidence read. A held line names a proposed contact or company only when it is selected, and a selected contact's line is filed under its company only when that company is selected too. `orbit.handoff.upsert` content may cite evidence IDs; each must be a signal, timeline entry, draft or task on that opportunity, its contacts or its company, or the write is refused with 422. An application handoff carries standard and the company's policy decides its filing; under the held company policy it remains a proposal in the brief and on the opportunity with cited evidence (or the statement that it cites none) until a person accepts, edits or dismisses it; that review appends one timeline entry attributed to the person and naming the application. A handoff supplies evidence rather than message authority; an agent's separate sending call carries external under the company's policy (OUT-001). Without consent, without the write scope or after revocation an application cannot write, and revocation stops its reads at once.
 
 ## 16 — PUBLIC-001
 
@@ -75,12 +75,15 @@ While no sign-in mail is configured, `GET /signin` answers without an operator s
 The 27 September native delegation outcome supersedes BASE-ACCESS-002 and
 BASE-ACCESS-004 only for `/api/delegation/v1/`: an allowlisted application exchanges
 a single-use consent code bound to the native operator, workspace, exact callback,
-PKCE challenge, scopes and selected targets for a bearer credential expiring within
-30 days. Ambient cookies confer no authority there. Every operation rechecks scope,
+PKCE challenge, scopes and selected targets for a bearer credential. The person chooses
+30 days or Until revoked. Neither choice updates an earlier grant. Ambient cookies confer no authority there. Every operation rechecks scope,
 expiry, active operator, enabled application and revocation; restore invalidates
 authority. Native consent, settings and task editing still require the operator session.
 
-`crm.evidence.read` reads only selected records, and lists them (with the handoffs on selected opportunities) by name and target ID only, so an application can offer them by name. `crm.handoff.write` permits only
+`crm.evidence.read` lists selected records by kind, name and target ID. The
+100-item page limit applies independently of the complete selection. New
+access requires explicit selection of each related record. Earlier grants retain
+the existing opportunity context including handoffs. `crm.handoff.write` permits only
 `orbit.handoff.upsert`, an internal task with title, description, assignee, due time
 and open/completed/canceled status. It confers no outreach or account-activation
 authority. Writes bind current source and audience revisions and commit task,

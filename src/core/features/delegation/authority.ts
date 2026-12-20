@@ -1,3 +1,4 @@
+import {withinLifetime} from './lifetime';
 import {devAdmitted} from '@runeditrun/rer/modules/operator-auth/dev-admission';
 import {deny,hash,type Grant} from './protocol';
 
@@ -6,7 +7,7 @@ import {deny,hash,type Grant} from './protocol';
 export const nativeFullPredicate="o.status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators x WHERE x.operator_id=o.id)";
 export const nativeActorPredicate=`EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND ${nativeFullPredicate})`;
 const grantJoins='delegation_grants g JOIN operators o ON o.id=g.principal_id JOIN delegation_clients c ON c.id=g.client_id JOIN workspace_settings w ON w.id=g.account_id';
-const grantCurrent=`g.revoked_at IS NULL AND g.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND c.enabled=1 AND ${nativeFullPredicate}`;
+const grantCurrent=`g.revoked_at IS NULL AND ${withinLifetime} AND c.enabled=1 AND ${nativeFullPredicate}`;
 const authorityFields=['principal_id','client_id','account_id','scopes_json','targets_json','expires_at','token_hash'] as const;
 export const grantMatchPredicate=authorityFields.map(field=>`g.${field} IS ?`).join(' AND ');
 export const grantBindings=(grant:Grant)=>authorityFields.map(field=>grant[field]);
@@ -33,6 +34,6 @@ export function guard(db:D1Database,id:string,epoch:number,grant?:Grant,actor?:s
 }
 
 export async function revoke(db:D1Database,g:Grant){
- const result=await db.prepare(`UPDATE delegation_grants AS g SET revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE g.id=? AND ${grantMatchPredicate} AND EXISTS(SELECT 1 FROM operators o WHERE o.id=g.principal_id AND ${nativeFullPredicate}) AND g.revoked_at IS NULL AND g.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND EXISTS(SELECT 1 FROM delegation_clients WHERE id=g.client_id AND enabled=1) AND EXISTS(SELECT 1 FROM workspace_settings WHERE id=g.account_id) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name='archive_import')`).bind(g.id,...grantBindings(g)).run();
+ const result=await db.prepare(`UPDATE delegation_grants AS g SET revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE g.id=? AND ${grantMatchPredicate} AND EXISTS(SELECT 1 FROM operators o WHERE o.id=g.principal_id AND ${nativeFullPredicate}) AND g.revoked_at IS NULL AND ${withinLifetime} AND EXISTS(SELECT 1 FROM delegation_clients WHERE id=g.client_id AND enabled=1) AND EXISTS(SELECT 1 FROM workspace_settings WHERE id=g.account_id) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name='archive_import')`).bind(g.id,...grantBindings(g)).run();
  if(!result.meta.changes)deny(401,'DELEGATION_INVALID');
 }

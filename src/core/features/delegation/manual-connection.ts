@@ -2,13 +2,13 @@ import {Hono} from 'hono';
 import {getCookie,setCookie,deleteCookie} from 'hono/cookie';
 import type {AuthenticatedOperator} from '../identity';
 import {escapeHtml as esc,nativePage as page} from './native-page';
-import {deny,hash,random,scopes,targetSchema} from './protocol';
+import {deny,hash,random,revision,scopes} from './protocol';
 import {challenge,exchange} from './token';
 import {audience,installation} from './evidence';
-import {recordsFor} from './listing';
-import {day,ownCallback,recordList,scopeList,scopeWords} from './settings-page';
+import {grantRecords,pickerKinds as kinds,recordsFor} from './listing';
+import {reviewConsent,selection} from './consent';
+import {connectionSummary,ownCallback,recordList,scopeList,scopeWords} from './settings-page';
 
-const kinds={opportunities:{label:'Opportunities',name:'title'},contacts:{label:'Contacts',name:"COALESCE(NULLIF(name,''),email)"},companies:{label:'Companies',name:'name'}} as const;
 const cookie='orbit_delegation_connect';
 const all=(value:string|string[]|undefined)=>value===undefined?[]:Array.isArray(value)?value:[value];
 
@@ -17,38 +17,63 @@ const all=(value:string|string[]|undefined)=>value===undefined?[]:Array.isArray(
 export function manualConnectionRoutes(db:D1Database){
  const app=new Hono<{Variables:{operator:AuthenticatedOperator}}>();
  const client=async(id:string,origin:string)=>{const row=await db.prepare('SELECT id FROM delegation_clients WHERE id=? AND redirect_uri=? AND enabled=1').bind(id,ownCallback(origin)).first<{id:string}>();if(!row)deny(400,'INVALID_REQUEST');return row!.id;};
- app.get('/connect',async c=>{
-  const origin=new URL(c.req.url).origin,id=await client(c.req.query('client')??'',origin),kind=(c.req.query('kind')??'opportunities') as keyof typeof kinds,q=(c.req.query('q')??'').slice(0,200);
-  if(!Object.hasOwn(kinds,kind))deny(400,'INVALID_REQUEST');
-  const picked=all(c.req.queries('picked')).filter(t=>targetSchema.safeParse(t).success).slice(0,100),chosen=all(c.req.queries('scope')),wanted=chosen.length?chosen:['crm.evidence.read'];
-  const named=await recordsFor(db,picked),found=(await db.prepare(`SELECT id,${kinds[kind].name} AS name FROM ${kind} WHERE instr(lower(${kinds[kind].name}),lower(?))>0 ORDER BY ${kinds[kind].name} LIMIT 25`).bind(q).all<{id:string;name:string|null}>()).results.filter(r=>!picked.includes(`${kind}/${r.id}`));
-  const box=(target:string,label:string,checked:boolean)=>`<label class="check"><input type="checkbox" name="picked" value="${esc(target)}"${checked?' checked':''}>${esc(label)}</label>`;
-  return c.html(page(`Connect ${id}`,`<p class="lead">Choose the records ${esc(id)} may use. Search by name, tick each record, then choose Continue. Ticked records stay ticked when you search again.</p>
-<form method="get" action="/delegation/connect"><input type="hidden" name="client" value="${esc(id)}">
+ app.on(['GET','POST'],'/connect',async c=>{
+  const origin=new URL(c.req.url).origin;
+  const form=c.req.method==='POST'?await c.req.parseBody({all:true}):c.req.queries();
+  const values=(name:string)=>Object.hasOwn(form,name)?all(form[name] as string|string[]):[];
+  const field=(name:string,fallback='')=>{
+   const entries=values(name);
+   if(entries.length>1||typeof (entries[0]??fallback)!=='string')deny(400,'INVALID_REQUEST');
+   return entries[0]??fallback;
+  };
+  const id=await client(field('client'),origin),kind=field('kind','opportunities') as keyof typeof kinds;
+  const q=field('q'),offset=Number(field('offset','0')),size=25;
+  if(!Object.hasOwn(kinds,kind)||q.length>200||!Number.isSafeInteger(offset)||offset<0)deny(400,'INVALID_REQUEST');
+  const picked=selection(values('picked')),chosen=values('scope');
+  if(chosen.some(s=>!scopes.includes(s as typeof scopes[number])))deny(400,'INVALID_REQUEST');
+  const wanted=c.req.method==='GET'&&!chosen.length?['crm.evidence.read']:chosen;
+  const continuing=c.req.method==='POST'&&!values('offset').length;
+  if(continuing&&picked.length&&chosen.length){
+   const state=random(),verifier=random();
+   const consent=await reviewConsent(db,c.get('operator'),{
+    client_id:id,redirect_uri:ownCallback(origin),response_type:'code',state,
+    code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',
+    scope:chosen.join(' '),targets:JSON.stringify(picked),
+   });
+   const binding=await revision([c.get('operator').sessionId,id,state,verifier]);
+   setCookie(c,cookie,`${id}.${state}.${verifier}.${binding}`,{httpOnly:true,secure:origin.startsWith('https:'),sameSite:'Lax',path:'/delegation',maxAge:1800});
+   return c.html(consent.render());
+  }
+  const named=await recordsFor(db,picked);
+  if(named.length!==picked.length)deny(404,'NOT_FOUND');
+  const source=kinds[kind];
+  const target=kind==='handoff_tasks'?"'opportunities/'||opportunity_id||'/handoffs/'||id":`'${kind}/'||id`;
+  const found=(await db.prepare(`SELECT ${target} AS target,${source.name} AS name FROM ${kind}
+   WHERE instr(lower(${source.name}),lower(?))>0 ORDER BY ${source.name},id LIMIT ? OFFSET ?`)
+   .bind(q,size+1,offset).all<{target:string;name:string|null}>()).results;
+  const box=(target:string,label:string,checked:boolean)=>`<label class="check"><input type="checkbox" name="picked" value="${esc(target)}"${checked?' checked':''}><span>${esc(label)} <small>${esc(target)}</small></span></label>`;
+  const matches=found.slice(0,size).filter(r=>!picked.includes(r.target));
+  const move=(label:string,start:number)=>`<button class="secondary" name="offset" value="${start}">${label}</button>`;
+  return c.html(page(`Connect ${id}`,`<p class="lead">Choose the records ${esc(id)} may use. Tick each record. Search and page changes keep your choices. Untick a chosen record to remove it.</p>
+${continuing?'<p role="alert">Tick at least one record and at least one action to continue.</p>':''}
+<form method="post" action="/delegation/connect"><input type="hidden" name="client" value="${esc(id)}">
 <label for="kind">Record type</label><select id="kind" name="kind">${Object.entries(kinds).map(([value,k])=>`<option value="${value}"${value===kind?' selected':''}>${k.label}</option>`).join('')}</select>
-<label for="q">Name contains</label><input id="q" name="q" type="search" value="${esc(q)}"><button class="secondary">Search</button>
-<fieldset><legend>Chosen records</legend>${named.filter(r=>picked.includes(r.target)).map(r=>box(r.target,r.name,true)).join('')||'<p>None chosen yet.</p>'}</fieldset>
-<fieldset><legend>${esc(kinds[kind].label)} matching “${esc(q)}”</legend>${found.map(r=>box(`${kind}/${r.id}`,r.name??r.id,false)).join('')||'<p>No matches.</p>'}</fieldset>
+<label for="q">Name contains</label><input id="q" name="q" type="search" maxlength="200" value="${esc(q)}">${move('Search',0)}
+<fieldset><legend>${esc(source.label)} matching “${esc(q)}”</legend>
+${matches.map(r=>box(r.target,r.name??r.target,false)).join('')||(found.length?'<p>All matches on this page are chosen.</p>':'<p>No matches.</p>')}
+${offset?move('Previous page',Math.max(0,offset-size)):''}${found.length>size?move('Next page',offset+size):''}</fieldset>
+<fieldset><legend>Chosen records (${named.length})</legend>${named.map(r=>box(r.target,r.name,true)).join('')||'<p>None chosen yet.</p>'}</fieldset>
 <fieldset><legend>What it may do</legend>${scopes.map(s=>`<label class="check"><input type="checkbox" name="scope" value="${s}"${wanted.includes(s)?' checked':''}>${esc(scopeWords[s])}</label>`).join('')}</fieldset>
-<button formmethod="post" formaction="/delegation/connect">Continue to consent</button></form><a href="/delegation/settings">Cancel</a>`));
- });
- app.post('/connect',async c=>{
-  const body=await c.req.parseBody({all:true}),origin=new URL(c.req.url).origin,id=await client(String(body.client??''),origin);
-  const targets=all(body.picked as string|string[]),chosen=all(body.scope as string|string[]);
-  if(!targets.length||targets.length>100||targets.some(t=>!targetSchema.safeParse(t).success)||!chosen.length||chosen.some(s=>!scopes.includes(s as typeof scopes[number])))return c.html(page('Choose records and what it may do',`<p role="alert">Tick at least one record and at least one thing ${esc(id)} may do, then choose Continue again.</p><a href="/delegation/connect?client=${encodeURIComponent(id)}">Back to choosing records</a>`),400);
-  const state=random(),verifier=random();
-  setCookie(c,cookie,`${id}.${state}.${verifier}`,{httpOnly:true,secure:origin.startsWith('https:'),sameSite:'Lax',path:'/delegation',maxAge:1800});
-  const consent=new URLSearchParams({client_id:id,redirect_uri:ownCallback(origin),response_type:'code',state,code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope:[...new Set(chosen)].join(' '),targets:JSON.stringify([...new Set(targets)])});
-  return c.redirect(`/delegation/authorize?${consent}`,303);
+<button>Continue to consent</button></form><a href="/delegation/settings">Cancel</a>`),continuing?400:200);
  });
  app.get('/callback',async c=>{
-  const origin=new URL(c.req.url).origin,[id,state,verifier]=(getCookie(c,cookie)??'').split('.');
-  if(!id||!state||!verifier||c.req.query('state')!==state)return c.html(page('Connection not finished',`<p role="alert">This page opens after you allow an application from this browser. Start again from <a href="/delegation/settings">Connected applications</a>.</p>`),400);
+  const origin=new URL(c.req.url).origin,[id,state,verifier,binding]=(getCookie(c,cookie)??'').split('.');
+  if(!id||!state||!verifier||c.req.query('state')!==state||binding!==await revision([c.get('operator').sessionId,id,state,verifier]))return c.html(page('Connection not finished',`<p role="alert">This page opens after you allow an application from this browser. Start again from <a href="/delegation/settings">Connected applications</a>.</p>`),400);
   const minted=await exchange(db,{grant_type:'authorization_code',client_id:id,redirect_uri:ownCallback(origin),code:c.req.query('code')??'',code_verifier:verifier});deleteCookie(c,cookie,{path:'/delegation'});
   const grant=(await db.prepare('SELECT g.*,o.display_name FROM delegation_grants g JOIN operators o ON o.id=g.principal_id WHERE g.token_hash=?').bind(await hash(minted.access_token)).first<{id:string;targets_json:string;scopes_json:string;expires_at:string;display_name:string}>())!;
-  const records=await recordsFor(db,JSON.parse(grant.targets_json)),i=await installation(db),readers=await audience(db);
+  const records=await grantRecords(db,grant),i=await installation(db),readers=await audience(db);
   const section={origin,token:minted.access_token,installationId:i.id,audiencePrincipalIds:readers.principalIds,readCostMicros:0};
-  return c.html(page(`${id} is connected`,`<p class="lead" role="status">Test passed: ${esc(id)} can read ${records.length} ${records.length===1?'record':'records'} as ${esc(grant.display_name)}, until ${esc(day(grant.expires_at))}.</p>${recordList(records)}<h2>It may</h2>${scopeList(JSON.parse(grant.scopes_json))}
+  return c.html(page(`${id} is connected`,`${connectionSummary(id,grant.display_name,grant,records)}${recordList(records)}<h2>It may</h2>${scopeList(JSON.parse(grant.scopes_json))}
 <h2>Copy this into ${esc(id)} now</h2><p>Orbit shows the access key only once. Anyone holding it can do what you allowed, so paste it only into the application's private settings.</p>
 <label for="orbit-origin">Orbit address</label><input id="orbit-origin" readonly value="${esc(origin)}">
 <label for="access-key">Access key</label><input id="access-key" readonly value="${esc(minted.access_token)}">
