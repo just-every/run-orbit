@@ -1,9 +1,9 @@
 import type {ProviderFetch} from '../capture/providers/config';
 import {createId} from '../../shared/ids';
-import {tables} from '../records/shared';
+import {scheduledEvents} from './schedule';
 import {clearGuards,guard} from '../identity/store';
 import {archiveImportActive} from '../../platform/archive-maintenance';
-import {owner,record,matches,currentVersion,eventById,authorityFence,activeFence,sourceAvailable,rateFence,writeAllowance} from './repository';
+import {owner,record,matches,eventById,authorityFence,activeFence,sourceAvailable,rateFence,writeAllowance} from './repository';
 import {planActions,workflowContext,type PlannedAction} from './planning';
 import {applyEffect} from './effects';
 import {approvalFields} from './record-types';
@@ -14,15 +14,27 @@ import {type Event,type Run,type Version,type Definition} from './contracts';
 import {recoverInterruptedRuns,workflowClaim,workflowDeadLetterAttempts} from './run-claims';
 export async function collectWorkflowRuns(db:D1Database,at=new Date().toISOString()){
  if(await archiveImportActive(db))return;
- const versions=(await db.prepare("SELECT * FROM workflow_versions WHERE status='active' ORDER BY CAST(json_extract(definition_json,'$.order') AS INTEGER),workflow_id").all<Version>()).results;
+ // Keep partial reviews out of the active-version list. A journal position
+ // distinguishes events already present at activation from new clock ties.
+ const versions=(await db.prepare(`SELECT workflow_id,version,name,definition_json,status,created_by,created_at,
+  activated_by,activated_at,authority_version,preview_id,NULL AS preview_json,
+  json_extract(preview_json,'$.scheduleAfter') AS scheduleAfter,
+  COALESCE(json_extract(preview_json,'$.activatedThrough'),0) AS activatedThrough
+  FROM workflow_versions WHERE status='active'
+  ORDER BY CAST(json_extract(definition_json,'$.order') AS INTEGER),workflow_id`)
+  .all<Version&{scheduleAfter:string|null;activatedThrough:number}>()).results;
  for(const v of versions){const d=JSON.parse(v.definition_json) as Definition;
-  if(d.trigger.kind==='schedule'){
-   const day=at.slice(0,10),rows=(await db.prepare(`SELECT id FROM ${tables[d.trigger.recordType]} WHERE updated_at<=? ORDER BY id LIMIT 1000`).bind(new Date(Date.parse(at)-(d.trigger.staleDays??14)*86400000).toISOString()).all<{id:string}>()).results;
-   if(rows.length)await db.batch(rows.map(row=>db.prepare("INSERT OR IGNORE INTO workflow_events VALUES(?,'schedule',?,?,?,?, '[]')").bind(`schedule:${v.workflow_id}:${v.version}:${day}:${row.id}`,d.trigger.recordType,row.id,at,'Scheduled stale check')));
-  }
   // Late-logged activities retain a skipped receipt, without planning any actions.
   // Activities already recorded before activation are never replayed.
-  const events=(await db.prepare('SELECT * FROM workflow_events e WHERE kind=? AND record_type=? AND (occurred_at>=? OR (e.kind=\'activity_logged\' AND EXISTS(SELECT 1 FROM timeline_entries t WHERE t.id=substr(e.id,1,instr(e.id,\':\')-1) AND t.recorded_at>=?))) AND NOT EXISTS(SELECT 1 FROM workflow_runs r WHERE r.workflow_id=? AND r.version=? AND r.event_id=e.id) ORDER BY occurred_at,id LIMIT 100').bind(d.trigger.kind,d.trigger.recordType,v.activated_at,v.activated_at,v.workflow_id,v.version).all<Event>()).results;
+  const events=d.trigger.kind==='schedule'?await scheduledEvents(db,v,d,at,v.scheduleAfter):
+   (await db.prepare(`SELECT * FROM workflow_events e WHERE kind=? AND record_type=?
+    AND (occurred_at>? OR (occurred_at=? AND e.rowid>?) OR (e.kind='activity_logged' AND EXISTS(
+     SELECT 1 FROM timeline_entries t WHERE t.id=substr(e.id,1,instr(e.id,':')-1)
+     AND (t.recorded_at>? OR (t.recorded_at=? AND e.rowid>?)))))
+    AND NOT EXISTS(SELECT 1 FROM workflow_runs r WHERE r.workflow_id=? AND r.version=? AND r.event_id=e.id)
+    ORDER BY occurred_at,id LIMIT 100`)
+    .bind(d.trigger.kind,d.trigger.recordType,v.activated_at,v.activated_at,v.activatedThrough,
+     v.activated_at,v.activated_at,v.activatedThrough,v.workflow_id,v.version).all<Event>()).results;
   for(const e of events){const row=await record(db,e.record_type,e.record_id),saved=await db.prepare('SELECT values_json FROM workflow_event_snapshots WHERE event_id=? AND record_type=? AND record_id=?').bind(e.id,e.record_type,e.record_id).first<string>('values_json');const eligible=!!row&&!!saved&&matches(JSON.parse(saved),d,e.occurred_at)&&await sourceAvailable(db,e,v.activated_by!,d);const id=createId(),chain=JSON.parse(e.chain_json) as string[],loop=chain.includes(v.workflow_id)||chain.length>=5,beforeActivation=e.occurred_at<v.activated_at!,plans=loop||!eligible||beforeActivation?[]:await planActions(db,v,e,id,at);
    const rotations=plans.flatMap((p,index)=>p.effect?.rotationCursor===undefined?[]:[{index,cursor:p.effect.rotationCursor}]);
    await db.batch([...rotations.map(r=>guard(db,{sql:'COALESCE((SELECT cursor FROM workflow_rotation WHERE workflow_id=? AND action_index=?),0)=?',args:[v.workflow_id,r.index,r.cursor]})),db.prepare("INSERT OR IGNORE INTO workflow_runs(id,workflow_id,version,event_id,record_type,record_id,owner_id,status,reason,due_at,created_at,updated_at,plan_json,chain_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,v.workflow_id,v.version,e.id,e.record_type,e.record_id,v.activated_by,!eligible?'ignored':beforeActivation?'skipped':loop?'stopped':'queued',!eligible?'Trigger conditions or evidence did not qualify':beforeActivation?'Activity occurred before this workflow version was activated. Older activities are not replayed.':loop?'Workflow loop stopped':null,new Date(Date.parse(e.occurred_at)+d.delayMinutes*60000).toISOString(),at,at,JSON.stringify(plans),JSON.stringify([...chain,v.workflow_id])),...rotations.map(r=>db.prepare('INSERT INTO workflow_rotation SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM workflow_runs WHERE id=?) ON CONFLICT(workflow_id,action_index) DO UPDATE SET cursor=excluded.cursor').bind(v.workflow_id,r.index,r.cursor+1,id))]);

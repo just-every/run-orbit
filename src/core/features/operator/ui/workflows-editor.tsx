@@ -48,7 +48,23 @@ export function WorkflowsEditor({initial,metadata,onSaved,onAction}:{initial?:Wo
   const timer=setTimeout(()=>{void persist().catch(()=>{});},1200);
   return ()=>clearTimeout(timer);
  },[payload,valid]);
- async function review(){setBusy(true);setError('');try{await persist();if(!identity.current)return;const reviewedPayload=current.current.payload;const result=await workflowRequest<WorkflowPreview>(`/${encodeURIComponent(identity.current.id)}/preview`,{});if(current.current.payload!==reviewedPayload){setError('The workflow changed while the preview was loading. Preview it again.');return;}setPreview(result);}catch(caught){setError((caught as Error).message);}finally{setBusy(false);}}
+ async function review(){
+  setBusy(true);setError('');setPreview(undefined);
+  try{
+   await persist();
+   if(!identity.current)return;
+   const reviewedPayload=current.current.payload,version=identity.current.version,path=`/${encodeURIComponent(identity.current.id)}/preview`;
+   let continuation:string|undefined;
+   while(mounted.current){
+    const result=await workflowRequest<{version:number}&(WorkflowPreview|{complete:false;continuation:string})>(path,{continuation});
+    if(result.version!==version||current.current.payload!==reviewedPayload)throw new Error('The workflow changed while the preview was loading. Preview it again.');
+    if('previewId' in result){setPreview(result);setStatus('Preview ready');return;}
+    continuation=result.continuation;
+    setStatus('Checking more records and journal entries…');
+   }
+  }catch(caught){setStatus('Preview unavailable');setError((caught as Error).message);}
+  finally{setBusy(false);}
+ }
  async function activate(){if(!preview||!identity.current)return;setBusy(true);setError('');try{await workflowRequest(`/${encodeURIComponent(identity.current.id)}/activate`,{previewId:preview.previewId});setSaved({...identity.current,status:'active'});setPreview(undefined);setStatus('Workflow activated');await onAction();}catch(caught){setError((caught as Error).message);}finally{setBusy(false);}}
  const change=(patch:Partial<WorkflowDefinition>)=>setDefinition({...definition,...patch});
  return <div className="workflows-editor workbench-form"><div className="workflows-heading"><h3>{saved?'Edit workflow':'New workflow'}</h3><span className="workflows-meta" role="status">{status||`Version ${saved?.version??1} · Draft`}</span></div>

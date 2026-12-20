@@ -44,7 +44,8 @@ async function proposed(context:WorkflowContext,action:WorkflowRecordAction,kind
   const sources=await resolveRecordTargets(context,action,action.sourceTarget??'trigger');
   if(sources.length!==1)throw new RecordError(400,'Copy actions require exactly one source record.');
   const source=sources[0],row=await requireRecord(context.db,source.kind,source.id);
-  value=fieldValue(plannedRecord(context,source.kind,source.id,row),canonicalField(action.sourceField!));
+  const saved=context.previewHistorical?context.triggerSnapshots?.get(`${source.kind}:${source.id}`):undefined;
+  value=fieldValue(plannedRecord(context,source.kind,source.id,saved??row),canonicalField(action.sourceField!));
  }
  if(value===null||value===undefined)return null;
  if(spec.type==='number'&&typeof value==='string'&&value.trim()&&Number.isFinite(Number(value)))return Number(value);
