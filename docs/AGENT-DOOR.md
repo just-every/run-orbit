@@ -470,7 +470,10 @@ first report's recording time. The reply can reference a later email. Compare
 `firstReply.signalId` for the signal. `occurredAt` is the sender's clock.
 These IDs and timestamps convey no contact permission.
 
-Check `coverage.complete` before comparing. Link gaps count intakes,
+Check `coverage.complete` before comparing. If `reach` is missing, stop.
+When totals coexist with gaps, report only the verified observations and
+name the gaps. If `total` is null, there are no counts to report.
+Link gaps count intakes,
 `ambiguousFirst` counts tied first acceptances by pair, and delivery gaps
 and `withoutAcceptance` count messages. Operator, ambiguous and unmatched
 reply counts describe excluded observations. `noRecordedOutreach` and
@@ -488,8 +491,9 @@ built Worker with synthetic data and isolated mail edges.
 
 To undo on a retained store, suspend comparison calls and resolve or cancel
 pending approvals. Stop traffic and jobs, take a private backup, and rehearse
-the previous checkout on a disposable copy. Keep the migration ledger,
-receipts, audit, erasures, stops, grants and revocations intact. No migration
+signed 0.4.49 on a disposable copy. Keep the migration ledger through
+0101, receipts, approvals, audit, erasures, Stop, grants, deadlines and
+revocations intact. No migration
 or backfill is required. Resume ordinary reads without `supplyReach` and
 verify access before resuming work. Never replay intake or sends.
 

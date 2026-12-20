@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.50 — 2026-12-20
+
+- Use supplyReach on orbit.prospects.list to compare supplied deals by source at a fixed cutoff. Count distinct deals with accepted email, reported delivery and matched human replies separately. Check coverage and follow the receipt IDs across both mail stores. The comparison returns no message text and grants no permission to send.
+
+### Upgrade and recovery
+
+No migration from 0.4.49. Check the current full operator sponsor, prospects:read, records:read, drafts:read, signals:read and sensitive correspondence policy together. Ordinary supply and enquiry reads keep their existing requirements. To undo, suspend comparisons and resolve or cancel pending requests. Pause traffic and jobs, take a private snapshot and rehearse signed 0.4.49 on a disposable copy. Keep the installation, bindings, schema through 0101, migration ledger, capture terms, key deadlines, ongoing grants, revocations, Stop, erasures, records, approvals and receipts. Omit supplyReach and verify access and retained data before resuming ordinary work. Never replay intake or resend mail. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.49 — 2026-12-20
 
 - Count the deals that received a verified human reply for one form and time window. Check coverage and follow the evidence to the exact opportunity and approved email. A contact-wide outreach count can include a bounce on another deal. Acceptance, delivery reports and replies are separate observations. None proves causation.
