@@ -33,6 +33,7 @@ export function WorkflowsPreview({preview,version,metadata,disabled,onActivate}:
   <h3>Review version {version}</h3><p className="workflows-note">Activation authorizes this version’s internal changes. Changes marked “Needs approval” wait for a decision on each record.</p>
   <WorkflowActivityRule/>
   {preview.asOf&&<p className="workflows-meta">Previewed {workflowTime(preview.asOf)}</p>}
+  {preview.historyCoverage?.complete===false&&<p className="workflows-note">The journal covers only part of the requested history. Review the available events below. Activation will not replay them.</p>}
   <PreviewCounts counts={preview.counts}/>
   {!preview.records.length&&<p>No records currently match this preview.</p>}
   {preview.records.map(record=><article className="workflows-card" key={record.recordId}><h4>{record.label||record.recordId}</h4><RecordPreviewBody record={record} metadata={metadata}/></article>)}

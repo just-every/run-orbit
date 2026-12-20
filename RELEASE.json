@@ -1,19 +1,43 @@
 {
-  "version": "0.4.51",
-  "previousVersion": "0.4.50",
+  "version": "0.4.52",
+  "previousVersion": "0.4.51",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Pass the same inclusive UTC asOf to orbit.drafts.read and orbit.signals.read to check a form or supply comparison. Match the contact and deal on retained approvals, receipts and dated signal links. Late reports stay out. Visibility and suppression are current. Missing records or clocks leave gaps.",
+  "publicReleaseNotes": "Review a narrow workflow across more than 1,000 records and retained events. The owner can activate a complete, current preview. Scheduled checks resume across passes and avoid repeat writes. Confirmed contact deletion now redacts large groups of event receipts in the same guarded transaction, preserving anonymous cursor positions.",
   "contractChanges": {
-    "PROSPECT-006": {
+    "AUTO-001": {
       "change": "changed",
-      "summary": "Check retained mail and signal evidence at an inclusive UTC cutoff.",
-      "was": "The two evidence reads returned current results even when given asOf.",
-      "now": "An optional cutoff limits mail and signal evidence to recorded observations while enforcing current access and suppression."
+      "summary": "Page workflow candidates.",
+      "was": "Large candidate sets could block preview.",
+      "now": "The editor follows bounded continuations for narrow rules."
+    },
+    "AUTO-002": {
+      "change": "changed",
+      "summary": "Plan changes across pages.",
+      "was": "A late match could be missed.",
+      "now": "Review includes changes and approval counts across pages."
+    },
+    "AUTO-003": {
+      "change": "changed",
+      "summary": "Require a complete current review.",
+      "was": "A schedule could miss late records.",
+      "now": "Scheduled checks persist progress and deduplicate by day, version and record."
+    },
+    "AUTO-004": {
+      "change": "changed",
+      "summary": "Recheck approval requirements.",
+      "was": "A policy edit could invalidate planned changes.",
+      "now": "The owner must preview again after a field policy change."
+    },
+    "DATA-002": {
+      "change": "changed",
+      "summary": "Group event guards and redactions.",
+      "was": "Busy histories could exceed the statement budget.",
+      "now": "Bounded groups preserve exact checks and anonymous event positions in the final batch."
     }
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "No migration from 0.4.50. Keep the existing full operator, read scopes and sensitive policy. Before undo, suspend cutoff reads and reconcile held requests. Signed 0.4.50 silently ignores asOf on these two tools. Pause traffic and jobs, take a private backup and rehearse 0.4.50 on a disposable copy. Keep the installation, settings, bindings, schema and migration ledger through 0101, capture terms, key deadlines, ongoing grants, revocations, Stop, erasures, holds, approvals, history and receipts. Verify retained data and access before resuming ordinary reads. Never replay intake or mail. The instructions in the signed 0.4.35 files to return to 0.4.34 or restore a D1 bookmark in place are withdrawn. After the 0.4.35 schema changes (`0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`), recovery is forward-only on the same installation. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages. If validation fails or the installed version is unknown, stop. Preserve the installation identity, serving Worker, settings, bindings, D1, complete migration history, deployment receipts, pending work and private backups for a signed forward fix. MIGRATION-RECOVERY.md describes separate recovery from a verified Records archive in a clean environment with a compatible edition."
+  "agentUpdateInstructions": "No migration from 0.4.51. Preview drafts again. Resolve held requests and pause affected workflows, traffic and timers before rollback. Back up privately and rehearse signed 0.4.51 on a disposable copy of the retained store. Keep the same installation, bindings, migration ledger through 0101, jobs, cursors, checkpoints, erasure markers, Stop, grants, revocations, approvals and receipts. Check access and data before resuming ordinary work. Keep busy erasures and affected schedules paused on 0.4.51. Never replay work or restore erased data. The instructions in the signed 0.4.35 files to return to 0.4.34 or restore a D1 bookmark in place are withdrawn. After the 0.4.35 schema changes (`0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`), recovery is forward-only on the same installation. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages. If validation fails or the installed version is unknown, stop. Preserve the installation identity, serving Worker, settings, bindings, D1, complete migration history, deployment receipts, pending work and private backups for a signed forward fix. MIGRATION-RECOVERY.md describes separate recovery from a verified Records archive in a clean environment with a compatible edition."
 }

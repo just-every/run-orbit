@@ -114,3 +114,96 @@ authorized origin and private provider inputs; it is never an ordinary local tes
 CAPTURE-010 keeps its one existing provider scope/rule/correction/custody case in `tests/core/capture-mail-rules.test.ts`; the other provider cases remain in `capture-providers.test.ts`. No case is added or removed. The plan weights the extended case at eleven minutes from its local execution and updates the mapped-form, record-mail, browser and populated-upgrade weights from their measured local paths, preserving the same shard counts and test budget.
 
 Current-install archive fixtures use the production folded generation and streamed reader. The transfer erasure case preserves its export/paused-stream and uploaded-restore assertions in consecutive passes because Records admits one retained transfer at a time. Failure triggers are installed before upload and armed by a runtime-control row, so the immutable schema fence remains exercised.
+
+## Narrow workflows on a large sales book
+
+Use Node 22.20.0 from the repository root. The focused proof starts the built
+Worker on loopback with a fresh migrated D1, signs synthetic Business requests
+in memory, uses the native owner session and refuses outbound requests.
+
+```sh
+export COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
+corepack pnpm@10.12.4 install --frozen-lockfile
+corepack pnpm@10.12.4 run build:app
+corepack pnpm@10.12.4 run typecheck
+WRANGLER_LOG=error corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-pages.mjs
+node src/base/contract-docs.mjs check
+corepack pnpm@10.12.4 run agent:surface
+corepack pnpm@10.12.4 run source:check
+git diff --check
+```
+
+The proof saves a draft with `orbit.workflows.save_draft` and reads active
+versions with `orbit.workflows.list`. Only the native owner previews and
+activates. It checks one eligible historical snapshot behind 1,120 newer
+events and one eligible contact beyond 1,120 nonmatches. After two unchanged
+passes, the contact's workflow field history must contain exactly one write.
+A second fixture extends the book to 3,360 earlier IDs and tests interruption,
+stale inputs, ties, private activities, approval and hourly limits.
+
+For a manual synthetic trial in **Settings → Workflows**, choose the scheduled
+contact trigger, zero stale days and one exact job title. Set a private field.
+The editor follows the same native requests as the proof.
+
+1. POST `{}` to `/api/workflows/{id}/preview`. While `complete` is false, POST
+   `{"continuation":"<returned value>"}` to that same route. Each continuation
+   is single-use. A 409 requires a fresh preview. Only a finished scan returns
+   a `previewId`. Check all changes, errors and approval counts. The separate
+   `historyCoverage` describes the retained 30-day journal. Earlier history
+   cannot be inferred. Historical entries are dry runs only.
+2. After review, POST `{"previewId":"<reviewed ID>"}` to
+   `/api/workflows/{id}/activate`. Use an isolated installation with only the
+   synthetic rules active. POST `{}` to `/api/workflows/process` repeatedly
+   and read `/api/workflows/records/contact/{contactId}/history`. Each pass
+   evaluates up to eight pages of 160 candidates per schedule, with fewer
+   when planning work fills the pass. Subsequent passes resume by record ID.
+   One version can trigger once per record per UTC day. No missed days run.
+3. To undo on the retained store, pause the active version with POST `{}`
+   to `/api/workflows/{id}/pause`, inspect `GET /api/workflows/runs/{runId}`
+   and use POST `{}` to `/api/workflows/runs/{runId}/undo` for reversible
+   internal writes. Respect skipped edits and do-not-contact decisions.
+   For code rollback, stop workers and timers, take a private snapshot and
+   return to the previous code with the same store. There is no migration.
+   Keep receipts, approvals, revocations and erasure history. Leave the
+   affected rules paused until a fresh complete review is possible.
+
+The result limit is 1,000 qualifying records and 1,000 qualifying events.
+An oversized saved scan is refused. The proof does not qualify broad related
+record fan-out or hosted capacity. Append `--single-contact` to concentrate
+all 1,120 linked activities on the contact erased at the end of the proof.
+
+## Native contact erasure with many activities
+
+After the pinned install and `build:app` above, run these from the seed root.
+Each command starts the emitted Worker with a fresh local D1. All contact
+and note writes go through the signed-in Records API. The fixture uses the
+signed Business door for event and search checks and refuses network egress.
+
+```sh
+export WRANGLER_LOG=error
+corepack pnpm@10.12.4 exec tsx tests/agent-door/contact-erasure.mjs --activities=442
+corepack pnpm@10.12.4 exec tsx tests/agent-door/contact-erasure.mjs --activities=443
+corepack pnpm@10.12.4 exec tsx tests/agent-door/contact-erasure.mjs
+corepack pnpm@10.12.4 exec tsx tests/agent-door/contact-erasure.mjs --activities=443 --preview
+corepack pnpm@10.12.4 exec tsx tests/agent-door/contact-erasure.mjs --activities=1120 --preview
+corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-pages.mjs --single-contact
+```
+
+The default is 1,120 notes, zero import jobs and zero workflow versions.
+Every run requires a confirmed HTTP 200 deletion. After restart the contact,
+activities and snapshots must be gone, the anonymous audit and event positions
+must survive, and a cursor on the erased contact must advance to the neighbour
+without replay. `--preview` adds a native review before deletion and requires
+409 on the old preview and no fresh matches after restart. If DELETE fails,
+the test first checks the retained data for partial changes, then fails.
+
+On `95f300e1` a name-only contact passes at 442 notes and fails at 443 with
+HTTP 500 `IMPORT_D1_REQUEST_LIMIT`. These are local observations for this
+fixture. The record creation and each note produce a receipt through
+`orbit_native_record_event` in migration 0074. The adapted Base helper from runeditrun/base #978 groups
+up to 20 five-cell event guards or 50 redactions per statement. It checks
+exact membership and row contents before advancing the checkpoint. The
+redactions and native deletion share one final batch. Earlier import-copy
+withdrawal is separate. Import Kit still limits the operation to 1,000
+statements including reads. Large rows and other related data can exhaust
+that budget earlier. These local examples do not establish hosted capacity.

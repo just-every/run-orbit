@@ -888,6 +888,43 @@ separate native trigger that still executes the old active version. The existing
 agent conformance registration also saves and reads back a fresh workflow
 through `tests/agent-door/native-journey.mjs`.
 
+## Review a scheduled workflow
+
+With `workflows:write`, replace the example ID and version with the current
+native draft and use a fresh key for each intended edit.
+
+```json
+{
+  "name": "orbit.workflows.save_draft",
+  "arguments": {
+    "id": "01MAANJGW3G6BRFJZ5RDQ5SPK3",
+    "source_version": 1,
+    "expected_revision": 1,
+    "idempotency_key": "review-operations-01",
+    "name": "Review operations contacts",
+    "definition": {
+      "trigger": {"kind": "schedule", "recordType": "contact", "staleDays": 14},
+      "conditions": [{"field": "job_title", "operator": "equals", "value": "Operations lead"}],
+      "actions": [{"kind": "set", "field": "timezone", "value": "UTC"}],
+      "writeLimitPerHour": 1
+    }
+  }
+}
+```
+
+Ask the owner to open **Settings → Workflows** and choose **Preview changes**.
+The editor follows each continuation. Review the proposed values, approvals,
+errors and 30-day history coverage. A missing snapshot leaves a gap. Only a
+complete, current preview can activate. Start over after a conflict. Narrow
+the rule if either set exceeds 1,000 matches or the saved review is too large.
+
+Scheduled checks can take several passes. A record can trigger once per
+version per UTC day. Check execution history before acting on a delay.
+After a confirmed native erasure, discard old previews. With `events:read`
+and `records:read`, continue `orbit.events.list` from the last event ID.
+Anonymous positions can be skipped. Keep the returned cursor even if the
+next page is empty. Never replay deleted activity.
+
 ## Delete a saved report
 
 Call `orbit.reports.deletion_preview` with the report definition ID. A current

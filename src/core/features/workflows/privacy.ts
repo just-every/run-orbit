@@ -3,7 +3,11 @@ import {tables,type RecordKind} from '../records/shared';
 import {identityMatch,identityPatterns} from '../records/erasure-identity';
 /** Erasure withdraws private plans and cached previews before their source links disappear. */
 export async function workflowContactErasure(db:D1Database,id:string,identities:string[]){
- const statements:D1PreparedStatement[]=[db.prepare('UPDATE workflow_versions SET preview_id=NULL,preview_json=NULL')];
+ // Withdraw every review and record cursor. Only the numeric journal
+ // boundary survives so erasure cannot replay a pre-activation clock tie.
+ const statements:D1PreparedStatement[]=[db.prepare(`UPDATE workflow_versions SET preview_id=NULL,
+  preview_json=CASE WHEN status='active' AND json_type(preview_json,'$.activatedThrough')='integer'
+   THEN json_object('activatedThrough',json_extract(preview_json,'$.activatedThrough')) END`)];
  const identity=mailboxPattern(identities);
  const fromErasedContact=(p:any,field:string)=>p.sources?.[field]?.some((source:any)=>source.recordType==='contact'&&source.recordId===id)??false;
  const derived=(await db.prepare("SELECT plan_json FROM workflow_record_writes WHERE EXISTS(SELECT 1 FROM json_each(plan_json,'$.relatedRecords') WHERE json_extract(value,'$.recordType')='contact' AND json_extract(value,'$.recordId')=?) ORDER BY occurred_at DESC,rowid DESC").bind(id).all<{plan_json:string}>()).results;

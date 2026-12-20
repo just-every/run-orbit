@@ -1,14 +1,14 @@
-# Orbit 0.4.51
+# Orbit 0.4.52
 
 Date: 2026-12-20
 
-Previous version: 0.4.50
+Previous version: 0.4.51
 
-Pass the same inclusive UTC asOf to orbit.drafts.read and orbit.signals.read to check a form or supply comparison. Match the contact and deal on retained approvals, receipts and dated signal links. Late reports stay out. Visibility and suppression are current. Missing records or clocks leave gaps.
+Review a narrow workflow across more than 1,000 records and retained events. The owner can activate a complete, current preview. Scheduled checks resume across passes and avoid repeat writes. Confirmed contact deletion now redacts large groups of event receipts in the same guarded transaction, preserving anonymous cursor positions.
 
 ## Upgrade and recovery
 
-No migration from 0.4.50. Keep the existing full operator, read scopes and sensitive policy. Before undo, suspend cutoff reads and reconcile held requests. Signed 0.4.50 silently ignores asOf on these two tools. Pause traffic and jobs, take a private backup and rehearse 0.4.50 on a disposable copy. Keep the installation, settings, bindings, schema and migration ledger through 0101, capture terms, key deadlines, ongoing grants, revocations, Stop, erasures, holds, approvals, history and receipts. Verify retained data and access before resuming ordinary reads. Never replay intake or mail.
+No migration from 0.4.51. Preview drafts again. Resolve held requests and pause affected workflows, traffic and timers before rollback. Back up privately and rehearse signed 0.4.51 on a disposable copy of the retained store. Keep the same installation, bindings, migration ledger through 0101, jobs, cursors, checkpoints, erasure markers, Stop, grants, revocations, approvals and receipts. Check access and data before resuming ordinary work. Keep busy erasures and affected schedules paused on 0.4.51. Never replay work or restore erased data.
 
 The instructions in the signed 0.4.35 files to return to 0.4.34 or restore a D1 bookmark in place are withdrawn. After the 0.4.35 schema changes (`0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`), recovery is forward-only on the same installation. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages.
 

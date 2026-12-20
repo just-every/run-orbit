@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.52 — 2026-12-20
+
+- Review a narrow workflow across more than 1,000 records and retained events. The owner can activate a complete, current preview. Scheduled checks resume across passes and avoid repeat writes. Confirmed contact deletion now redacts large groups of event receipts in the same guarded transaction, preserving anonymous cursor positions.
+
+### Upgrade and recovery
+
+No migration from 0.4.51. Preview drafts again. Resolve held requests and pause affected workflows, traffic and timers before rollback. Back up privately and rehearse signed 0.4.51 on a disposable copy of the retained store. Keep the same installation, bindings, migration ledger through 0101, jobs, cursors, checkpoints, erasure markers, Stop, grants, revocations, approvals and receipts. Check access and data before resuming ordinary work. Keep busy erasures and affected schedules paused on 0.4.51. Never replay work or restore erased data. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.51 — 2026-12-20
 
 - Pass the same inclusive UTC asOf to orbit.drafts.read and orbit.signals.read to check a form or supply comparison. Match the contact and deal on retained approvals, receipts and dated signal links. Late reports stay out. Visibility and suppression are current. Missing records or clocks leave gaps.
