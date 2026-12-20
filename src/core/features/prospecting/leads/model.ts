@@ -20,8 +20,13 @@ export const leadSource = z.strictObject({
   asOf:timestamp,
 });
 
+// An opaque, case-sensitive correlation value. Never trim or fold it.
+const deliveryKey = z.string().min(1).max(200).regex(/^[!-~]+$/);
+export const deliveryInput = z.strictObject({sourceName:leadSource.shape.name,deliveryKey});
+
 /** One lead as read from the source. Only the company is required. */
 export const leadInput = z.strictObject({
+  deliveryKey:deliveryKey.optional(),
   company:z.strictObject({name:text(200),domain:text(253).optional()}),
   person:z.strictObject({
     name:text(200).optional(),

@@ -306,6 +306,18 @@
       ]
     },
     {
+      "name": "orbit.prospects.read_delivery",
+      "scope": "prospects:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROSPECT-001",
+        "PROSPECT-002"
+      ]
+    },
+    {
       "name": "orbit.prospects.record_claim",
       "scope": "prospects:write",
       "readOnly": false,
@@ -2276,6 +2288,7 @@
         },
         "leads": [
           {
+            "deliveryKey": "supply-001",
             "company": {
               "name": "Synthetic lead supply company",
               "domain": "lead-supply.example.invalid"
@@ -2303,6 +2316,30 @@
           }
         }
       ]
+    },
+    {
+      "id": "prospect_delivery",
+      "tool": "orbit.prospects.read_delivery",
+      "args": {
+        "sourceName": "Synthetic conformance list",
+        "deliveryKey": "supply-001"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
     },
     {
       "id": "prospect_list",

@@ -157,6 +157,9 @@ export class LeadIntake {
     const source = this.source;
     // No personal detail is kept here: the person's own fields live on the contact, which erasure removes.
     const payload = JSON.stringify({source:{name:source.name,kind:source.kind??null,url:source.url??null,asOf:source.asOf},
+      // Bind the original target in the same immutable signal as its links.
+      // Delivery identity never replaces the source/person deduplication key.
+      ...(lead.deliveryKey ? {delivery:{key:lead.deliveryKey,...ids}} : {}),
       fit:{value:lead.fit.value,reason:lead.fit.reason},eligibility:lead.eligibility?{value:lead.eligibility.value,basis:lead.eligibility.basis}:null});
     const event = {eventId,type:leadSignalType,subject:`Lead from ${source.name}`,occurredAt:source.asOf,record:{type:'company' as const,id:ids.companyId}};
     const targets:SignalTarget[] = [

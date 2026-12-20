@@ -17,6 +17,8 @@ import {
 } from './queries';
 import {leadSupplySourceId} from '../../ingestion/source-authority';
 import {leadSignalType,supplyDetailsSql,supplyMeaning,supplySql,supplyTotals,type SuppliedLead,type SupplyRow} from '../leads/supply';
+import {deliveryInput} from '../leads/model';
+import {deliverySql,deliveryResult,type DeliveryRow} from '../leads/delivery';
 
 export const prospectEvidenceScopes = {read:'prospects:read',write:'prospects:write'} as const;
 const claimPageSize = 40;
@@ -132,6 +134,13 @@ export class ProspectEvidence {
       companyId:owner,contactId:row?.live_contact_id??null,opportunityId:row?.live_opportunity_id??null,
       refusal,claims:used,expiresAt:used.reduce((earliest,item)=>item.expiresAt<earliest ? item.expiresAt : earliest,'9999')
     };
+  }
+
+  async readDelivery(raw:unknown) {
+    if (!this.canRead) deny('Prospect read scope required.');
+    const {sourceName,deliveryKey} = parse(deliveryInput,raw);
+    const [matches] = await this.read(this.query(deliverySql,leadSupplySourceId,leadSignalType,sourceName,deliveryKey));
+    return deliveryResult(matches!.results as DeliveryRow[]);
   }
 
   async list(raw:unknown = {}) {

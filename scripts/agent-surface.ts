@@ -88,9 +88,10 @@ const companyId=emailProspect('companyId');
 step('prospect_selection','prospects.select',{companyId,contactId:emailProspect('contactId'),opportunityId:emailProspect('opportunityId'),expectedRevision:0});
 journey.find(item=>item.id==='prospect_selection').target={kind:'company',id:companyId};
 step('prospect_add','prospects.add',{source:{name:'Synthetic conformance list',kind:'pasted',asOf:'2025-12-01T00:00:00Z'},leads:[{
- company:{name:'Synthetic lead supply company',domain:'lead-supply.example.invalid'},person:{name:'Synthetic lead',email:'lead@lead-supply.example.invalid'},
+ deliveryKey:'supply-001',company:{name:'Synthetic lead supply company',domain:'lead-supply.example.invalid'},person:{name:'Synthetic lead',email:'lead@lead-supply.example.invalid'},
  fit:{value:'fit',reason:'Synthetic conformance lead.'},eligibility:{value:'supports',basis:'Synthetic published business address.'}}]});
 delete journey.find(item=>item.id==='prospect_add').inject;
+step('prospect_delivery','prospects.read_delivery',{sourceName:'Synthetic conformance list',deliveryKey:'supply-001'});
 step('prospect_list','prospects.list',{});
 step('prospect_claim','prospects.record_claim',{companyId,expectedRevision:from('prospect_selection','/revision'),
  dimension:'email_eligibility',value:'supports',source:{kind:'signal',id:emailProspect('signalId'),link:'contact',basis:'observed'},expiresAt:prospect('/expiresAt')});
