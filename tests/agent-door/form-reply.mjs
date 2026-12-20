@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {conversationCohort, stoppedCohort} from './form-cohort.mjs';
 import {reviewedConsent} from '../support/delegation-consent.mjs';
 import {random} from '../../src/core/features/delegation/protocol.ts';
 import {challenge} from '../../src/core/features/delegation/token.ts';
 
-async function inbound(worker, provider, from, reference, messageId, text) {
+export async function inbound(worker, provider, from, reference, messageId, text, extraHeaders = []) {
   const form = new FormData();
   form.set('from', from);
   form.set('subject', 'Re: Your workshop enquiry');
   form.set('text', text);
   form.set('headers', [`Message-ID: ${messageId}`, `Date: ${new Date().toUTCString()}`,
-    `In-Reply-To: ${reference}`, `References: ${reference}`].join('\r\n'));
+    `In-Reply-To: ${reference}`, `References: ${reference}`, ...extraHeaders].join('\r\n'));
   const request = new Request('https://orbit.example.test/', {method: 'POST', body: form});
   const raw = new Uint8Array(await request.arrayBuffer());
   const type = {'Content-Type': request.headers.get('content-type')};
@@ -19,7 +20,7 @@ async function inbound(worker, provider, from, reference, messageId, text) {
   return () => worker.inbound(raw, headers);
 }
 
-export async function matchedReply({worker, mail, manager, read, signals, signal, ids, form, receipt, id, privateDraft, catalogue}) {
+export async function matchedReply({worker, mail, manager, read, signals, signal, ids, form, receipt, id, privateDraft, catalogue, submitAgain}) {
   const {call, native} = worker;
   const {sends, provider} = mail;
   const {revision, recipientEmail} = privateDraft;
@@ -86,10 +87,16 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   const namesake = await inbound(worker, provider, 'lee2@workshop.example.test', reference, '<namesake@example.test>', 'Other sender');
   assert.equal((await namesake()).status, 200);
   assert.deepEqual(await replies(), []);
+  const automatic = await inbound(worker, provider, recipientEmail, reference, '<auto@example.test>',
+    'Out of office', ['Auto-Submitted: auto-replied']);
+  assert.equal((await automatic()).status, 200);
+  assert.equal((await signals(id)).filter(row => row.type === 'sendgrid-replies:email.auto_replied').length, 1);
+  assert.deepEqual(await replies(), []);
   const event = '<buyer-reply@example.test>';
   const body = 'We have twelve participants. Could we book a Tuesday workshop?';
   const submit = await inbound(worker, provider, recipientEmail, reference, event, body);
   assert.deepEqual(await replies(), []);
+  const beforeReply = new Date().toISOString();
   const lost = await submit();
   assert.equal(lost.status, 200);
   await lost.body.cancel();
@@ -168,11 +175,13 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   await connector.revoke();
   assert.equal((await correspondence(sensitive)).reply.body, body);
   assert.deepEqual(await signal(reply.signal.id), reply);
+  await conversationCohort(worker, {form, receipt, message, sent, reply: reply.signal, beforeReply, provider, submitAgain});
   await worker.stop();
   await worker.restart(async db => {
     assert.equal(await db.prepare('SELECT count(*) n FROM record_mail_outbound_messages').first('n'), 1);
     assert.equal(await db.prepare("SELECT count(*) n FROM signals WHERE type='email.replied'").first('n'), 1);
   });
+  await stoppedCohort(worker, form, receipt);
   assert.equal((await contact()).status, 401);
   assert.equal((await call('orbit.signals.read', sensitive, 'signals:read')).status, 401);
   assert.equal((await call('orbit.records.update', qualify, 'records:write')).status, 401);

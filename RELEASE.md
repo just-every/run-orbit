@@ -1,14 +1,14 @@
-# Orbit 0.4.48
+# Orbit 0.4.49
 
 Date: 2026-12-20
 
-Previous version: 0.4.47
+Previous version: 0.4.48
 
-Follow a new form enquiry from its submission receipt to a private draft and a matched reply. The agent guide explains how to distinguish signed inbound text from an operator’s observation, decide whether to qualify the open opportunity and hand off its current Orbit reference for booking. No booking or payment is made.
+Count the deals that received a verified human reply for one form and time window. Check coverage and follow the evidence to the exact opportunity and approved email. A contact-wide outreach count can include a bounce on another deal. Acceptance, delivery reports and replies are separate observations. None proves causation.
 
 ## Upgrade and recovery
 
-No migration or new permissions are required from 0.4.47. To undo, pause traffic and jobs, take a private snapshot and rehearse the signed 0.4.47 build on a disposable copy. Keep the same installation, bindings, schema through 0101, migration ledger, capture terms, deadlines, ongoing grants, revocations, Stop state, records, approvals and receipts. Verify the retained state before resuming. Never replay intake or resend mail.
+No migration from 0.4.48. Before upgrading, review current drafts:read grants, full operator sponsors and sensitive policy for rendered mail from both stores. Review signals:read separately for inbound text. Revoke unwanted access first. To undo, pause traffic and jobs, take a private snapshot and rehearse signed 0.4.48 on a disposable copy. Keep the installation, bindings, schema through 0101, migration ledger, capture terms, key deadlines, ongoing grants, revocations, Stop, erasures, records, approvals and receipts. Suspend per-deal comparisons and preview use because the older preview can mix deals. Verify retained access and data before resuming. Never replay intake or resend mail.
 
 The instructions in the signed 0.4.35 files to return to 0.4.34 or restore a D1 bookmark in place are withdrawn. After the 0.4.35 schema changes (`0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`), recovery is forward-only on the same installation. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages.
 

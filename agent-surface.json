@@ -244,7 +244,8 @@
       ],
       "clauses": [
         "FORM-003",
-        "FORM-004"
+        "FORM-004",
+        "PROSPECT-006"
       ]
     },
     {
@@ -2984,6 +2985,38 @@
         "formId": {
           "$from": "form_create",
           "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "form_cohort",
+      "tool": "orbit.forms.submissions",
+      "args": {
+        "formId": {
+          "$from": "form_create",
+          "pointer": "/id"
+        },
+        "limit": 1,
+        "cohort": {
+          "from": "2025-10-01T00:00:00Z",
+          "to": "2025-11-01T00:00:00Z",
+          "asOf": "2025-12-01T00:00:00Z"
         }
       },
       "expect": [

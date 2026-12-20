@@ -13,17 +13,19 @@ import {AgentAccess,agentDatabase} from './native-access';
 type Preview=Awaited<ReturnType<typeof buildPreview>>;
 /** Match actual identifier values in the exact input, never a sensitivity or
  * destination claim. Ordinary CRM names, addresses and estimates do not match. */
-function regulatedRecords(preview:Preview) {
-  const records=[preview.workspace,preview.opportunity,preview.contact,preview.company,...preview.evidence,...preview.messages,...preview.replies];
-  return records.filter(record=>{
+function hasIdentifier(record:unknown) {
     const text=JSON.stringify(record);
     return /\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/.test(text)
       || /\b(?:EIN|tax(?:payer)?[ _-]?(?:id|identification number))\s*[:=]?\s*\d{2}-\d{7}\b/i.test(text);
-  }).length;
+}
+function regulatedRecords(preview:Preview) {
+  return [preview.workspace,preview.opportunity,preview.contact,preview.company,...preview.evidence,...preview.replies].filter(hasIdentifier).length;
 }
 function inputRisk(preview:Preview):ClassAndFacts[] {
+  // Count every rendered message once, including those that also contain identifiers.
   const count=regulatedRecords(preview);
-  if(count)return [{class:'sensitive',facts:{kind:'regulated_identifiers',measure:count}}];
+  const hasRegulatedMail=preview.messages.some(hasIdentifier);
+  if(count || hasRegulatedMail)return [{class:'sensitive',facts:{kind:'regulated_identifiers',measure:count+preview.messages.length}}];
   return preview.messages.length?[{class:'sensitive',facts:{kind:'customer_correspondence',measure:preview.messages.length}}]:[];
 }
 export function assistanceTools(bindings:PlatformBindings) {

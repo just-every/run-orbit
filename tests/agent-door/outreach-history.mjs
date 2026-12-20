@@ -301,7 +301,7 @@ try {
   assert.equal((await getText()).status,401);
   await worker.adopt();
   assert.deepEqual((await getText()).data.message,delivered);
-  assert.equal((await worker.remove('/api/v1/records/contact/'+person)).status,200);
+  assert.equal((await native('/api/v1/records/contact/'+person,{confirmed:true},'DELETE')).status,200);
   assert.equal(await exact(ids.delivered),null);
   assert.deepEqual((await history()).messages,[]);
   assert.deepEqual((await read({opportunity_id:a,message_id:separate})).message,otherRecipient);

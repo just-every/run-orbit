@@ -5,7 +5,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/bas
 import {isolatedDatabase} from './isolated-database';
 
 /** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
-export async function formsWorker(mail?:{parseKey:string; sends:unknown[]},eventKey?:string){
+export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]},eventKey=mail?.eventKey){
  const port=await availablePort(),origin='https://127.0.0.1:'+port,issuer='https://business.example.test',installationId='orbit-forms',business='test-business';
  const {privateKey,publicKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
  const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},email='owner@orbit.example.test';
@@ -36,11 +36,9 @@ export async function formsWorker(mail?:{parseKey:string; sends:unknown[]},event
   return instance;
  };
  let worker:Awaited<ReturnType<typeof start>>;
- const request=(path:string,body?:unknown,headers:Record<string,string>={})=>worker.fetch(origin+path,{
-  ...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)}),headers:{Origin:origin,'Content-Type':'application/json',...headers},redirect:'manual'});
- const native=(path:string,body?:unknown)=>request(path,body,{Cookie:cookie});
- const remove=(path:string)=>worker.fetch(origin+path,{method:'DELETE',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
-  body:JSON.stringify({confirmed:true}),redirect:'manual'});
+ const request=(path:string,body?:unknown,headers:Record<string,string>={},method='POST')=>worker.fetch(origin+path,{
+  ...(body===undefined?{}:{method,body:JSON.stringify(body)}),headers:{Origin:origin,'Content-Type':'application/json',...headers},redirect:'manual'});
+ const native=(path:string,body?:unknown,method?:string)=>request(path,body,{Cookie:cookie},method);
  const formPost=(path:string,fields:Record<string,string>,operator=false)=>worker.fetch(origin+path,{
   method:'POST',headers:{Origin:origin,...(operator?{Cookie:cookie}:{})},body:new URLSearchParams(fields),redirect:'manual'});
  const inbound=(body:Uint8Array<ArrayBuffer>,headers:Record<string,string>)=>worker.fetch(origin+'/api/v1/mail/events/reply',{
@@ -80,6 +78,6 @@ export async function formsWorker(mail?:{parseKey:string; sends:unknown[]},event
    try{await inspect(fixture.db);}finally{await fixture.close();}
    runtime=new unstable_DevEnv();worker=await start();
   }
-  return {request,native,remove,formPost,inbound,agentPost,call,adopt,dispose,restart,stop:()=>settings(2,true)};
+  return {request,native,formPost,inbound,agentPost,call,adopt,dispose,restart,stop:()=>settings(2,true)};
  }catch(error){await dispose();throw error;}
 }

@@ -21,6 +21,19 @@ function parse<T extends z.ZodType>(input:T,args:unknown){
  if(!parsed.success)throw refused('invalid_arguments',{field:parsed.error.issues[0]?.path.join('.')});
  return parsed.data;
 }
+const timestamp=z.iso.datetime().regex(/T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/);
+const cohort=z.object({from:timestamp,to:timestamp,asOf:timestamp}).strict();
+const cohortScopes=['forms:read','records:read','drafts:read','signals:read'];
+function readWindow(input:unknown,ctx:ToolContext){
+ if(input===undefined)return;
+ const missing=cohortScopes.filter(scope=>!ctx.scopes.includes(scope));
+ if(missing.length)throw refused('insufficient_scope',{scope:missing.join(' ')});
+ const {from,to,asOf}=parse(cohort,input);
+ if(!(Date.parse(from)<Date.parse(to)&&Date.parse(to)<=Date.parse(asOf)&&Date.parse(asOf)<=ctx.now()))
+  throw refused('invalid_arguments',{field:'cohort',next:'Use UTC instants with from < to <= asOf <= now.'});
+ return {from:new Date(from).toISOString(),to:new Date(to).toISOString(),asOf:new Date(asOf).toISOString()};
+}
+
 const target=(args:Record<string,unknown>)=>({kind:'publication',id:String(args.operationId)});
 const live:ClassAndFacts={class:'live',facts:{measure:1,service:'public_forms'}};
 const external:ClassAndFacts={class:'external',facts:{measure:1,counterparty:'public'}};
@@ -83,11 +96,15 @@ export function formTools(bindings:PlatformBindings){
     return {result:await forms.reviewPublication(actor,String(args.operationId))};
    }}),
   defineTool({...routine,name:'orbit.forms.submissions',title:'Read submission receipts',
-   scope:'forms:submissions',clauses:['FORM-003','FORM-004'],
-   description:'Read accepted submission IDs, linked contact and signal IDs, consent basis and review status. No field values or spam. CRM reads require their own scopes. Pass nextBefore as before for older receipts.',
-   inputSchema:objectSchema({formId:{type:'string',format:'uuid'},before:{type:'string',minLength:1},limit:{type:'integer',minimum:1,maximum:100}},['formId']),
+   scope:'forms:submissions',clauses:['FORM-003','FORM-004','PROSPECT-006'],
+   description:'Read accepted submission IDs, linked contact and signal IDs, consent basis and review status. No field values or spam. CRM reads require their own scopes. Pass nextBefore as before for older receipts. With forms:read, records:read, drafts:read and signals:read add cohort {from,to,asOf} in UTC for enquiry evidence in [from,to) observed through asOf. Read whole-window totals once. Check coverage and distinguish provider acceptance, delivery and matched human replies.',
+   inputSchema:objectSchema({formId:{type:'string',format:'uuid'},before:{type:'string',minLength:1},limit:{type:'integer',minimum:1,maximum:100},
+    cohort:schema(cohort)},['formId']),
+   classify:async(args,ctx)=>{readWindow(args.cohort,ctx);return classify(args,ctx);},
    run:async(args,ctx)=>{
     const {forms,actor}=await admitted(bindings,ctx,'submissions'),limit=Number(args.limit??25);
+    const window=readWindow(args.cohort,ctx);
+    if(window)return {result:await forms.cohort(actor,String(args.formId),window,limit,args.before as string|undefined)};
     const rows=await forms.submissions(actor,String(args.formId),{before:args.before as string|undefined,limit:limit+1});
     return {result:{submissions:rows.slice(0,limit),nextBefore:rows.length>limit?rows[limit-1].id:null}};
    }}),
