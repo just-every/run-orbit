@@ -1,3 +1,5 @@
+import {utc,visibleRecords} from '../agent-door/evidence-cutoff';
+import {enquiryHistory,visibleSignal} from './enquiry-history';
 import {customerSignalSql} from '../signals/test-events';
 
 // A window is read in one fenced D1 snapshot. Never report a truncated
@@ -29,7 +31,7 @@ export const visibleLinks = (signal:string) => `NOT EXISTS (
 // withdrawn pages. A returning person may have zero or many deals.
 const submissions = `
 receipts AS (
-  SELECT m.id,m.operation_id,m.created_at,m.review_required,m.contact_id,s.id AS signal_id,
+  SELECT m.id,m.operation_id,${utc('m.created_at')} AS created_at,m.review_required,m.contact_id,s.id AS signal_id,
     p.form_revision,p.state AS publication_state,
     CASE WHEN f.id IS NOT NULL THEN coalesce(json_extract(f.body_json,'$.form.createOpportunity'),1) END AS creates_deal,
     CASE WHEN json_extract(s.payload_json,'$.contactBasis.formRevision')=p.form_revision
@@ -48,18 +50,22 @@ receipts AS (
   LEFT JOIN content_revisions f ON f.id=m.form_id AND f.revision=p.form_revision AND f.kind='form'
   LEFT JOIN signals s ON s.id=m.signal_id AND s.type='form.submitted' AND s.confidence='observed'
     AND s.source_id='form:'||m.form_id AND s.source_event_id=m.id AND s.payload_hash=m.payload_hash
-    AND s.received_at=m.created_at AND json_extract(s.payload_json,'$.operationId')=m.operation_id
+    AND ${utc('s.received_at')}=${utc('m.created_at')} AND ${utc('s.created_at')}<=?6
+    AND json_extract(s.payload_json,'$.operationId')=m.operation_id
     AND json_extract(s.payload_json,'$.formId')=m.form_id AND ${customerSignalSql()}
-  LEFT JOIN signal_links l ON l.signal_id=s.id AND l.linked_at<=?6 AND l.record_type IN ('contact','opportunity')
-  WHERE m.form_id=?3 AND m.created_at>=?4 AND m.created_at<?5
-    AND ${visibleLinks('m.signal_id')}
-    AND NOT EXISTS (SELECT 1 FROM excluded g WHERE g.id=m.contact_id AND g.kind='contact')
+  LEFT JOIN signal_links l ON l.signal_id=s.id AND ${utc('l.linked_at')}<=?6 AND l.record_type IN ('contact','opportunity')
+  WHERE m.form_id=?3 AND ${utc('m.created_at')}>=?4 AND ${utc('m.created_at')}<?5
+    AND ${visibleSignal('m.signal_id')}
+    AND (m.contact_id IS NULL OR EXISTS (SELECT 1 FROM visible_contacts c WHERE c.id=m.contact_id))
   GROUP BY m.id LIMIT ${evidenceLimit+1}
 ),
 intake AS (
   SELECT r.*,c.contactability,
     CASE WHEN creates_deal IS NULL THEN 'missing_publication'
       WHEN signal_id IS NULL THEN 'missing_signal'
+      WHEN EXISTS (SELECT 1 FROM signal_links uncertain WHERE uncertain.signal_id=r.signal_id
+        AND uncertain.record_type IN ('contact','opportunity') AND ${utc('uncertain.linked_at')} IS NULL)
+        THEN 'missing_relationship'
       WHEN people>1 THEN 'ambiguous_contact'
       WHEN people<>1 OR c.id IS NULL OR person<>r.contact_id THEN 'missing_contact'
       WHEN deals>1 THEN 'ambiguous_opportunity'
@@ -67,12 +73,9 @@ intake AS (
       WHEN op.id IS NULL OR oc.contact_id IS NULL THEN 'missing_relationship'
       ELSE 'linked' END AS link
   FROM receipts r
-  LEFT JOIN graph_records person_record ON person_record.kind='contact' AND person_record.id=r.contact_id
-    AND person_record.tenant_id=?1 AND person_record.workspace_id=?2 AND person_record.retired_into_id IS NULL
-  LEFT JOIN contacts c ON c.id=person_record.id
-  LEFT JOIN graph_records op ON op.kind='opportunity' AND op.id=r.deal
-    AND op.tenant_id=?1 AND op.workspace_id=?2 AND op.retired_into_id IS NULL
-  LEFT JOIN opportunity_contacts oc ON oc.opportunity_id=op.id AND oc.contact_id=c.id
+  LEFT JOIN visible_contacts c ON c.id=r.contact_id
+  LEFT JOIN visible op ON op.kind='opportunity' AND op.id=r.deal
+  LEFT JOIN opportunity_contacts oc ON oc.opportunity_id=op.id AND oc.contact_id=c.id AND ${utc('oc.created_at')}<=?6
 ),
 pairs AS (
   SELECT contact_id,deal,min(created_at) AS start FROM intake WHERE link='linked' GROUP BY contact_id,deal
@@ -158,7 +161,7 @@ SELECT 'reply',json_object('contact_id',contact_id,'opportunityId',deal,'signalI
   'matches',matches,'messageId',message) FROM replies
 LIMIT ${evidenceLimit+1}`;
 
-export const enquiryEvidenceSql = `WITH ${visibility},${submissions},${outreach()},${replies()}
+export const enquiryEvidenceSql = `WITH ${visibleRecords('?1','?2')},${submissions},${enquiryHistory(evidenceLimit)}
 SELECT 'submission' AS kind,json_object(
   'id',id,'operation_id',operation_id,'created_at',created_at,'review_required',review_required,
   'signal_id',signal_id,'contact_id',contact_id,'link',link,'opportunityId',CASE WHEN link='linked' THEN deal END,

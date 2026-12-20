@@ -1,6 +1,6 @@
 import {signedExecution} from './signed-execution';
 import {z} from 'zod';
-import {defineTool,type ClassAndFacts,type ToolContext} from '../../../base/modules/agent-door/index.ts';
+import {defineTool,ToolRefusal,type ClassAndFacts,type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {FormService} from '../forms/service';
 import {captureAuthorizationSchema,compileSchema,formSchema,landingSchema} from '../forms/definition';
@@ -23,16 +23,18 @@ function parse<T extends z.ZodType>(input:T,args:unknown){
  return parsed.data;
 }
 const timestamp=z.iso.datetime().regex(/T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/);
-const cohort=z.object({from:timestamp,to:timestamp,asOf:timestamp}).strict();
+const fingerprint=z.string().regex(/^[0-9a-f]{64}$/);
+const expectedSnapshot=z.strictObject({roster:fingerprint,evidence:fingerprint});
+const cohort=z.strictObject({from:timestamp,to:timestamp,asOf:timestamp,expected:expectedSnapshot.optional()});
 const cohortScopes=['forms:read','records:read','drafts:read','signals:read'];
 function readWindow(input:unknown,ctx:ToolContext){
  if(input===undefined)return;
  const missing=cohortScopes.filter(scope=>!ctx.scopes.includes(scope));
  if(missing.length)throw refused('insufficient_scope',{scope:missing.join(' ')});
- const {from,to,asOf}=parse(cohort,input);
+ const {from,to,asOf,expected}=parse(cohort,input);
  if(!(Date.parse(from)<Date.parse(to)&&Date.parse(to)<=Date.parse(asOf)&&Date.parse(asOf)<=ctx.now()))
   throw refused('invalid_arguments',{field:'cohort',next:'Use UTC instants with from < to <= asOf <= now.'});
- return {from:new Date(from).toISOString(),to:new Date(to).toISOString(),asOf:new Date(asOf).toISOString()};
+ return {expected,window:{from:new Date(from).toISOString(),to:new Date(to).toISOString(),asOf:new Date(asOf).toISOString()}};
 }
 
 const target=(args:Record<string,unknown>)=>({kind:'publication',id:String(args.operationId)});
@@ -55,6 +57,19 @@ async function admitted(bindings:PlatformBindings,ctx:ToolContext,tool?:string){
    {sql:'DELETE FROM access_write_guards WHERE id=?',bindings:[guard]}],'forms-policy');
  }
  return {actor,forms};
+}
+
+// Bind a held read to the entire visible comparison, independently of the
+// requested page. The signed door includes this opaque target in the review.
+// Collection also rechecks it, since completed reads run again under live access.
+const cohortId=(snapshot:z.infer<typeof expectedSnapshot>|null)=>snapshot?.evidence??'over-limit';
+async function checkApproval(ctx:ToolContext,id:string){
+ if(!ctx.approvers.length)return;
+ const same=await ctx.db.prepare(`SELECT 1 FROM agent_door_approvals
+  WHERE state IN ('executing','executed') AND json_extract(saved,'$.decision_id')=?
+   AND json_extract(saved,'$.summary.nativeTarget.kind')='form_cohort'
+   AND json_extract(saved,'$.summary.nativeTarget.id')=?`).bind(ctx.operationId,id).first();
+ if(!same)throw refused('approval_evidence_changed');
 }
 
 export function formTools(bindings:PlatformBindings){
@@ -85,14 +100,28 @@ export function formTools(bindings:PlatformBindings){
    }}),
   defineTool({...routine,name:'orbit.forms.submissions',title:'Read submission receipts',
    scope:'forms:submissions',clauses:['FORM-003','FORM-004','PROSPECT-006'],
-   description:'Read accepted submission IDs, linked contact and signal IDs, consent basis and review status. No field values or spam. CRM reads require their own scopes. Pass nextBefore as before for older receipts. With forms:read, records:read, drafts:read and signals:read add cohort {from,to,asOf} in UTC for enquiry evidence in [from,to) observed through asOf. Read whole-window totals once. Check coverage and distinguish provider acceptance, delivery and matched human replies.',
+   description:'Read accepted submission IDs, linked contact and signal IDs, consent basis and review status. No field values or spam. CRM reads require their own scopes. Pass nextBefore as before for older receipts. With forms:read, records:read, drafts:read and signals:read add cohort {from,to,asOf} in UTC for enquiry evidence in [from,to) observed through asOf. Keep cohort.snapshot as cohort.expected across pages and re-reads. Read whole-window totals once. Check coverage.visibleComplete. Retained history cannot prove silence. Verify humanReplies via signals.read even without unique message credit. Honor current stops.',
    inputSchema:objectSchema({formId:{type:'string',format:'uuid'},before:{type:'string',minLength:1},limit:{type:'integer',minimum:1,maximum:100},
     cohort:schema(cohort)},['formId']),
+   target:async(args,ctx)=>{
+    const query=readWindow(args.cohort,ctx);
+    if(!query)return null;
+    const {forms,actor}=await admitted(bindings,ctx);
+    const {snapshot}=await forms.cohort(actor,String(args.formId),query.window);
+    return {kind:'form_cohort',id:cohortId(snapshot)};
+   },
    classify:async(args,ctx)=>{readWindow(args.cohort,ctx);return classify(args,ctx);},
    run:async(args,ctx)=>{
     const {forms,actor}=await admitted(bindings,ctx,'submissions'),limit=Number(args.limit??25);
-    const window=readWindow(args.cohort,ctx);
-    if(window)return {result:await forms.cohort(actor,String(args.formId),window,limit,args.before as string|undefined)};
+    const query=readWindow(args.cohort,ctx);
+    if(query){
+     const {snapshot,page}=await forms.cohort(actor,String(args.formId),query.window);
+     await checkApproval(ctx,cohortId(snapshot));
+     const {expected}=query;
+     if(expected && (expected.roster!==snapshot?.roster || expected.evidence!==snapshot.evidence))
+      throw new ToolRefusal('revision_conflict','The comparison changed. Discard these pages and start a fresh read.');
+     return {result:await page(limit,args.before as string|undefined)};
+    }
     const rows=await forms.submissions(actor,String(args.formId),{before:args.before as string|undefined,limit:limit+1});
     return {result:{submissions:rows.slice(0,limit),nextBefore:rows.length>limit?rows[limit-1].id:null}};
    }}),

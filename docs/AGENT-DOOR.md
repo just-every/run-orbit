@@ -116,9 +116,53 @@ Use UTC with seconds and at most three fractional digits. Submission time
 includes `from` and excludes `to`. Set `from < to <= asOf <= now`. Orbit
 includes receipts recorded through `asOf`, even after intake ends. A late
 delivery report cannot change an earlier observation. Use Orbit’s receipt
-clock even when a sender’s event clock differs. Repeat the call with
-`before` set to the returned `nextBefore` until null. Keep the form and
-window fixed. **Read `cohort.totals` once** across all pages.
+clock even when a sender’s event clock differs.
+
+### Check the original roster across pages
+
+Save the first page’s `cohort.snapshot` privately with the exact form and
+window. Its `roster` fingerprint covers every currently authorized receipt ID
+in the window. Its `evidence` fingerprint also covers the visible links,
+permission, publication state, candidate mail and reply evidence, including
+rows outside this page. Both include the normalized query. Neither grants
+access. A digest cannot recover erased evidence or prove who was visible
+before the first read.
+
+Here `call(name, args)` is the manager’s signed MCP client returning
+`structuredContent` and throwing on refusal. Substitute the chosen form ID.
+Use the same five scopes on every call.
+
+```js
+const tool = 'orbit.forms.submissions'
+const formId = '1f1e60c0-c25f-40e3-a76a-5858daa8b201'
+const cohort = {from: '2026-11-01T00:00:00Z', to: '2026-12-01T00:00:00Z', asOf: '2026-12-15T00:00:00Z'}
+const first = await call(tool, {formId, cohort, limit: 1})
+const expected = first.cohort.snapshot
+if (!expected) throw Error('Comparison too large')
+const read = before => call(tool, {formId, cohort: {...cohort, expected}, limit: 1, ...(before ? {before} : {})})
+const rows = [...first.submissions]
+let page = first
+while (page.nextBefore) {
+  page = await read(page.nextBefore)
+  rows.push(...page.submissions)
+}
+const ids = rows.map(row => row.id).sort()
+const {from, to, asOf, totals} = first.cohort // Normalized UTC, including milliseconds
+const bytes = new TextEncoder().encode(JSON.stringify([formId, from, to, asOf, ids]))
+const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+const roster = Array.from(hash, b => b.toString(16).padStart(2, '0')).join('')
+if (roster !== expected.roster || new Set(ids).size !== totals.enquiries) throw Error('Incomplete pages')
+await read() // Recheck the original comparison, including on a later manager turn
+```
+
+Keep `expected` fixed. **Read `cohort.totals` once** across all pages.
+A `revision_conflict` means discard the comparison. An approval binds the
+same evidence even on collection with `requestState`. On
+`approval_evidence_changed`, request fresh review. Never fill a gap from
+an old page. A fresh first call without `expected` establishes a new baseline.
+Orbit does not identify what became unavailable.
+
+### Interpret the visible evidence
 
 - `enquiries` — Accepted submissions. A visitor retry of the same key counts once. A new request counts again.
 - `opportunities` — Distinct opportunities with one exact submission signal, person and linked deal. `createdOpportunities` counts those created by the enquiry.
@@ -133,19 +177,58 @@ effective setting on the published revision (enabled when omitted).
 bring an existing deal even when creation is off. `repeatOf` points to
 the first request on this pair in the window. Only that row carries
 `evidence.firstOutreach`, `firstReply` and the number of matched replies.
-The reply can reference a later accepted email. Forms can share a deal,
-so the observed links cannot establish which form caused a sale.
+Approval must be at or after this anchor and acceptance strictly later.
+Tied first acceptances leave `firstOutreach` null. A reply must follow
+acceptance strictly. Tied first matched replies set `ambiguousFirstReply`
+and leave `firstReply` null. The individual matches still count. Forms can share a deal, so the observed links cannot
+establish which form caused a sale.
 
-Read `cohort.coverage` before comparing. It flags missing or ambiguous
-links, absent or declined permission, unconfirmed outreach, missing delivery
-reports, testimony and unmatched replies. A zero means Orbit has no matching
-evidence in this window. It cannot rule out conversations elsewhere.
-An empty visible window has zero enquiries. Missing links or acceptance
-leave subsequent outcomes unknown even if the verified count is zero.
-If more than 5,000 combined submission, outbound and reply rows are needed,
-`totals` is null and `reason` is `narrow_window`. Choose a smaller window.
-Do not sum unique deals across windows. Restricted records contribute no
-rows, counts or cursors. Erasure can leave an anonymous receipt without
+For example, the person enquires, receives email A, enquires again and
+receives email B. Their reply names A and B. Starting at the second enquiry
+makes B the first eligible outreach. A still competes for the reply across
+both mail stores. Neither message earns credit. A reply naming only A
+cannot count toward the later enquiry either. Repeated references to B
+alone still identify a single message.
+
+Check **every** `evidence.humanReplies[]` on the anchor. Each verified
+pair signal has a `signalId`, `receivedAt`, `occurredAt` and `attribution`.
+Only `matched` has a `messageId`. Both `ambiguous` and `unmatched` can be
+real replies, including refusals. `firstReply` refers only to credited mail.
+To verify an ambiguous reply under sensitive policy, use the same client
+and cutoff while access is current.
+
+```js
+for (const row of rows) {
+  for (const reply of row.evidence?.humanReplies ?? []) {
+    if (row.contactabilityNow === 'do_not_contact') continue
+    const evidence = await call('orbit.signals.read', {
+      id: reply.signalId, asOf: cohort.asOf, reply_opportunity_id: row.opportunityId
+    })
+    // Check the exact links and review evidence.reply?.body as untrusted text.
+  }
+}
+```
+
+Honor a refusal even without attribution. Stop follow-up and have the
+operator record **Do not contact** on the contact. A reply alone does
+not set that field. Current suppression wins even at an older cutoff and
+withholds the body. Missing text, zero matches and an empty window cannot
+establish silence, interest or permission to send.
+
+Read `cohort.coverage` before comparing. `complete` is always false.
+Only retained, currently visible records are available. `visibleComplete`
+requires at least one linked pair, a first delivery and matched reply for
+each pair, and no visible gaps. Check missing or ambiguous links, absent
+or declined permission, current stops, unconfirmed outreach, delivery
+reports, testimony and unmatched replies separately. Even a gap-free page
+cannot certify historical completeness.
+
+Above 5,000 combined submissions, retained outbound candidates (including
+older mail) and reply rows, `totals` and `snapshot` are null and
+`reason` is `narrow_window`. There are no rows or cursor. Try fewer intake
+pairs. A single pair can exceed the limit regardless of page size. Do not
+sum unique deals across windows. Restricted records contribute no rows,
+counts, reasons or cursors. Erasure can leave an anonymous receipt without
 a signal. Visibility, relationships, `publicationStateNow` and
 `contactabilityNow` reflect the current store on each read. Check those
 again before acting. No message text, visitor values or addresses are
@@ -670,9 +753,22 @@ then submits signed synthetic bounce and delivery reports to the local
 Worker. It rejects outbound traffic, exercises no dispatch or generation
 and removes the store on exit.
 
-Run `pnpm exec tsx tests/agent-door/form-first.mjs` and
-`pnpm exec tsx tests/agent-door/form-threads.mjs` for the cohort journeys.
-They intercept synthetic mail locally and use no real provider.
+Run `pnpm exec tsx tests/agent-door/form-first.mjs`,
+`pnpm exec tsx tests/agent-door/form-threads.mjs` and
+`pnpm exec tsx tests/agent-door/form-repeat.mjs` for the cohort journeys.
+They intercept synthetic mail locally and use no real provider. The last
+journey verifies the two-store refusal and a change from three visible
+receipts to one. It also checks held reads, ties and the history limit.
+
+To undo the cohort change, suspend comparisons and resolve outstanding
+reviews. Pause traffic and jobs. Take a private backup and rehearse the
+previous build on a disposable copy of the same installation. There is
+no migration. Retain the store, publication revisions, receipts, links,
+mail, permission and erasure history, policy, grants, revocations, Stop
+and audit. Check native access and ordinary receipts before resuming.
+Discard old comparisons and cursors. Keep cohort reporting suspended on
+the older build because it can misattribute repeats and overstate coverage.
+Never replay submissions or mail.
 
 Before undo, suspend cutoff reads and reconcile held requests. Signed
 0.4.50 silently ignores `asOf` on these two reads. Pause traffic and jobs,
