@@ -60,7 +60,9 @@ test('AUTH-5 prior-data upgrade keeps operator ids, access rows, invitations, gr
         db.prepare("DELETE FROM runtime_controls WHERE name='restore'")]);
 
       // Every operator id and foreign key survives; no row moved.
-      // Expiries were re-dated above; every other column of every row is byte-equal.
+      // Legacy capture grants must remain native after the upgrade.
+      before.access_form_authorities = before.access_form_authorities.map(row => ({ ...row, delegation_json: null }));
+      // Expiries were re-dated above. Compare every other column, including the new grant evidence.
       const comparable = (rows: Record<string, unknown>[]) => rows.map(({ expires_at: _, ...row }) => row);
       for (const table of ['operators', ...FOREIGN_KEYED])
         assert.deepEqual(comparable((await db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()).results), comparable(before[table] as Record<string, unknown>[]), table);

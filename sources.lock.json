@@ -9843,7 +9843,7 @@
       "executable": false
     },
     "tests/core/prior-auth-upgrade.test.ts": {
-      "sha256": "b7e7c64be7e2ba2b224e85729c413243f546cdec9ab4cb8d74ca1ed5def16ae2",
+      "sha256": "762b77e9cf5293716b0bebb2943ac78e109f190806ba8b0a5028b39a45132cae",
       "executable": false
     },
     "tests/core/provider-redirects.test.ts": {
