@@ -18,7 +18,7 @@ import { preparedBy } from './people.ts'
 import type { ToolDefinition } from './types.ts'
 import { nativeTarget } from './target.ts'
 import { nativeProof } from './native-proof.ts'
-import { narrowPrincipal } from './principal.ts'
+import { hasToolScope, narrowPrincipal } from './principal.ts'
 import { continuationItem, operationKey, resumeOperation, UnfinishedOperation } from './operation.ts'
 import { auditUnfinishedContinuation } from './continuation-audit.ts'
 
@@ -48,7 +48,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (erased) {
         privateRefusal = true
         const current = await narrowPrincipal(rt, principal), state = await policyState(rt)
-        if (tool.scope && !current.scopes.includes(tool.scope)) { status = 403; scope = tool.scope; return refuse('insufficient_scope', { scope: tool.scope }) }
+        if (!hasToolScope(current, tool)) { status = 403; scope = tool.scope; return refuse('insufficient_scope', { scope: tool.scope }) }
         const agent = await rt.options.db.prepare('SELECT revoked,sponsor FROM agent_door_agents WHERE id=?').bind(principal.agent.id).first<{ revoked: number; sponsor: string }>()
         if (revoked(state, principal) || agent?.revoked || agent && agent.sponsor !== current.person.id) { status = 401; return refuse('unauthenticated') }
         const refusal = policyRefusal(rt, state, tool.classes)
@@ -76,7 +76,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (operationId !== undefined && principal.scopes.some(scope => !current.scopes.includes(scope))) return refuse('insufficient_scope', { scope: principal.scopes.filter(scope => !current.scopes.includes(scope)).join(' ') })
     principal = { ...current, operationId: row.operation_id, idempotencyKey: key }
     row.scopes = [...principal.scopes]
-    if (tool.scope && !principal.scopes.includes(tool.scope)) { status = 403; scope = tool.scope; return refuse('insufficient_scope', { scope: tool.scope }) }
+    if (!hasToolScope(principal, tool)) { status = 403; scope = tool.scope; return refuse('insufficient_scope', { scope: tool.scope }) }
     let state = await policyState(rt)
     row.revision = state.revision
     if (principal.consent && state.revoked.consents.includes(principal.consent)) { if (door === 'mcp') { status = 401; return refuse('unauthenticated') }; return refuse('consent_revoked') }
@@ -183,7 +183,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (operationId !== undefined && principal.scopes.some(scope => !current.scopes.includes(scope))) return refuse('insufficient_scope', { scope: principal.scopes.filter(scope => !current.scopes.includes(scope)).join(' ') })
       principal = current
       row.scopes = [...principal.scopes]
-      if (tool.scope && !principal.scopes.includes(tool.scope)) { status = 403; scope = tool.scope; return refuse('insufficient_scope', { scope: tool.scope }) }
+      if (!hasToolScope(principal, tool)) { status = 403; scope = tool.scope; return refuse('insufficient_scope', { scope: tool.scope }) }
       const refusal = policyRefusal(rt, state, tool.classes)
       if (refusal) return refuse(refusal.code, refusal.fields)
       ctx = context(rt, principal, door, [], approvers)
