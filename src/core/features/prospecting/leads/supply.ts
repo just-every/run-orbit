@@ -92,7 +92,7 @@ export const supplyMeaning = {
   withPerson:'Of those, leads with a named person.',
   eligible:'Ready for a first email now: contactable person with an address, selected with an open deal, a current fit claim and a current email-eligibility claim that supports contact, no conflicting claim, not yet contacted.',
   suppressed:'The person is now do-not-contact (stop, unsubscribe or bounce). Addresses already suppressed at intake are refused and not stored, so they appear only in the intake answer.',
-  contacted:'The mail provider accepted at least one email to the person.',
+  contacted:'Contact-wide, all time. Either mail store has an accepted, delivered or bounced message for this person, including before intake, on other opportunities or with no deal. This does not establish outreach on the supplied deal or delivery. For deal history use orbit.drafts.read with opportunity_id and contact_id.',
   replied:'A customer reply arrived for this person on the supplied deal after intake. Each lead counts once.',
   won:'Leads whose supplied opportunity is currently won. A win does not establish payment or revenue.',
   lost:'Leads whose supplied opportunity is currently lost.',

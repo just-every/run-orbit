@@ -106,6 +106,9 @@ step('prospect_email','prospects.contact',{id:from('prospect_draft','/id'),revis
  [{class:'external',facts:{measure:1,counterparty:'new'}}]);
 journey.find(item=>item.id==='prospect_email').target={kind:'contact',id:emailProspect('contactId')};
 delete journey.find(item=>item.id==='prospect_email').inject;
+step('prospect_mail','drafts.read',{opportunity_id:emailProspect('opportunityId'),contact_id:emailProspect('contactId')});
+step('prospect_mail_text','drafts.read',{opportunity_id:emailProspect('opportunityId'),message_id:from('prospect_email','/id')},
+ [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
 step('prospect_callback','prospects.prepare_callback',{opportunity_id:phoneProspect('opportunityId'),handoff_id:phoneProspect('handoffId'),
  contact_id:phoneProspect('contactId'),evidence_id:phoneProspect('signalId'),destination:phoneProspect('destination'),opener:'You asked about reporting.'},
  [{class:'gated',facts:{measure:1,provider:'twilio',step:'live callback'}}]);

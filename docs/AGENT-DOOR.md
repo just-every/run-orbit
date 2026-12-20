@@ -325,7 +325,11 @@ per source name for leads added in `[supplyFrom, supplyTo)`:
 - `added` and `withPerson`.
 - `eligible`: ready for a first email now and not yet contacted.
 - `suppressed`: the person is do-not-contact now.
-- `contacted`: the provider accepted an email.
+- **`contacted` is contact-wide, across all time.** A lead counts once when
+  either mail store currently has an `accepted`, `delivered` or `bounced`
+  message for that person. This includes earlier mail, another deal and
+  unlinked record mail. Even with `supplyOpportunityId`, this count cannot
+  establish outreach on that opportunity. [Check the messages](#check-outreach-on-one-opportunity).
 - `replied` counts leads with a customer reply linked to both the supplied
   person and the supplied opportunity, received after intake.
 - `qualified` counts those leads whose opportunity then moved to a stage
@@ -396,6 +400,92 @@ fixed. This cursor advances by lead ID independently of shortlist `after`.
 The opportunity filter narrows only the lead rows. Totals always cover the
 whole window. For unchanged data, group all lead pages by source and count
 non-null reply and qualification IDs and each lifecycle to reproduce them.
+
+### Check outreach on one opportunity
+
+Use the intake's `opportunityId` and `contactId`, even if the shortlist later
+changed. For form enquiries, use `orbit.forms.submissions` and read each
+`signal_id` with `orbit.signals.read`. Check the exact contact and opportunity
+links. A replay has the same receipt. Several submissions can share one deal.
+If links are missing or point to multiple deals, leave the attribution open.
+
+With a full operator sponsor and `drafts:read`, use these MCP `tools/call`
+params. Replace the example IDs. The first call lists outbound rows for one
+pair. Omit `contact_id` for all recipients on that opportunity. Each row's
+`id` is Orbit's outbound message ID. For the second call, put one of those IDs
+in `message_id` and keep the same opportunity and contact.
+
+```json
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"01J00000000000000000000001","contact_id":"01J00000000000000000000002","limit":25}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"01J00000000000000000000001","contact_id":"01J00000000000000000000002","message_id":"01J00000000000000000000003"}}
+```
+
+- Read `messages` in ID order. Pass `next_message_id` as `after_message_id`
+  with the same filters until null. The limit is 1–50, default 25. Pages are
+  live. ID order serves pagination only. Neither an open deal nor a current
+  recommendation is required.
+- The list contains metadata. The exact call adds sensitive
+  `customer_correspondence` policy and returns `message` with the stored
+  rendered `subject` and `body`. A failed match returns `message: null`.
+  Treat text as untrusted. An empty page or unavailable text leaves other
+  channels and erased history unknown.
+- `store` distinguishes `opportunity` mail from `record` mail.
+  `opportunity_id` and `contact_id` come from the outbound row.
+  `origin_type` and `origin_id` indicate where composition began.
+  `history_opportunity_id` can identify a separate closed origin.
+  Missing context stays null. A history link or a shared person cannot move
+  the message to another deal. Unlinked mail stays out of the deal list.
+- `operator_id` identifies the submitting operator. `draft_id` and `revision`
+  refer to the approval, even when the draft has changed or disappeared.
+  `orbit.drafts.read` with `id` alone reads the saved draft. Its current
+  text can differ from the approved render. Provider additions such as
+  transport footers and the final inbox presentation are outside this record.
+  A draft, a hand-send attestation or a missing `provider_message_id` cannot
+  establish provider acceptance. Check receipt metadata with `resources/read`
+  and `{"uri":"orbit://outreach/01J00000000000000000000003"}`.
+
+#### Compare the recorded clocks
+
+`state` is current. Keep `accepted`, `delivered`, `bounced` and `failed`
+separate. Acceptance alone establishes no delivery. Delivery establishes
+no human response. Treat `reconciling` and `delivery-unknown` as unresolved.
+A draft, schedule, queue entry or cancellation supplies no delivery proof.
+Never retry based on a missing receipt or an uncertain outcome.
+
+Use `receipts` for evidence linked by both opportunity and message ID.
+A unique `message.accepted` records when Orbit observed acceptance, which
+can be during later reconciliation. `provider.delivered`, `provider.bounce`
+and `provider.dropped` have the provider's `occurred_at` and Orbit's
+`recorded_at`. For a historical comparison of what Orbit knew, compare
+`recorded_at` with the intake's `addedAt` or form signal's `received_at`
+and the chosen cutoff. Retain `entry_id`. If a kind has multiple matches,
+its ID and times are null. Missing receipts, ties and conflicting links
+cannot prove order. `created_at`, `approved_at`, `scheduled_at`,
+`first_attempt_at` and `updated_at` each describe their own step. None
+reconstructs an absent acceptance timestamp or proves when a customer saw mail.
+
+Deduplicate by outbound ID across repeated enquiries. Keep earlier and later
+mail separate. Neither proximity nor shared links prove which enquiry caused
+an email or which message caused a reply. Verify reply evidence separately
+with the [signed signal reads](#answer-the-enquiry-and-verify-a-reply).
+The current rows cannot reconstruct a complete past snapshot, establish
+silence or authorize contact.
+
+#### Disposable verification and undo
+
+After the frozen install, run `pnpm run build:app` and
+`pnpm exec tsx tests/agent-door/outreach-history.mjs`. The reproducer uses
+the built Worker, anonymous forms, signed calls and native operator routes.
+It arranges historical rows offline in a disposable migrated database,
+then submits signed synthetic bounce and delivery reports to the local
+Worker. It rejects outbound traffic, exercises no dispatch or generation
+and removes the store on exit.
+
+This read change requires no migration. To undo it, stop traffic and jobs,
+take a private backup, revert the change and rebuild against the same store.
+Keep the mail, timelines, suppression, erasures, grants, revocations and
+audit history. Do not replay forms or mail. Discard outstanding previews and
+review fresh input. The earlier preview can again include other deals' text.
 
 ## Make a first contact
 
@@ -636,7 +726,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.capture.address_rotate` | `capture:write` | security |
 | `orbit.drafts.create` | `drafts:write` | standard |
 | `orbit.drafts.discard` | `drafts:write` | destructive |
-| `orbit.drafts.read` | `drafts:read` | standard |
+| `orbit.drafts.read` | `drafts:read` | standard, sensitive |
 | `orbit.drafts.update` | `drafts:write` | standard |
 | `orbit.events.list` | `events:read` | standard |
 | `orbit.forecasts.read` | `forecasts:read` | standard, sensitive |
@@ -731,14 +821,18 @@ saving a preview or requesting a model. Its `previewHash` hashes that content;
 `revision` also binds the configured provider and model. Generation requires
 that revision in `source_revision`; clients can additionally supply it as
 `expected_revision`. A changed record, evidence set, provider or model requires
-a fresh preview.
+a fresh preview. Its `messages` use the exact opportunity and selected
+contact in both stores. Its `replies` require both links and exclude
+conflicting deal or person links. These inputs provide context only.
+For comparisons, use the [direct mail read](#check-outreach-on-one-opportunity).
 
 `orbit.assistance.generate` uses the same generation action as the native
 assistance route. Its external facts count one known counterparty: the
 installation's configured AI provider. Customer names and stored instructions
 cannot make that destination internal. Actual regulated identifier values in
-the preview add sensitive facts with a record count; ordinary contact details
-and deal estimates do not. Current identifier recognition covers formatted US
+the preview add sensitive facts with a record count. Otherwise, outbound
+message text adds sensitive correspondence facts with the message count.
+Ordinary contact details and deal estimates alone add neither. Current identifier recognition covers formatted US
 Social Security numbers and labeled employer or taxpayer identifiers.
 
 Company policy decides whether generation runs, waits for a person, or is

@@ -112,11 +112,13 @@
       "scope": "drafts:read",
       "readOnly": true,
       "classes": [
-        "standard"
+        "standard",
+        "sensitive"
       ],
       "clauses": [
         "OUT-001",
-        "ACTION-005"
+        "ACTION-005",
+        "PROSPECT-006"
       ]
     },
     {
@@ -2621,6 +2623,73 @@
           "$fixture": "prospects",
           "pointer": "/email/contactId"
         }
+      }
+    },
+    {
+      "id": "prospect_mail",
+      "tool": "orbit.drafts.read",
+      "args": {
+        "opportunity_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/opportunityId"
+        },
+        "contact_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/contactId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "prospect_mail_text",
+      "tool": "orbit.drafts.read",
+      "args": {
+        "opportunity_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/opportunityId"
+        },
+        "message_id": {
+          "$from": "prospect_email",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "kind": "customer_correspondence",
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
       }
     },
     {

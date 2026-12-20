@@ -1,3 +1,5 @@
+import {previewMessages} from '../workbench/opportunity-mail';
+import {customerSignalSql} from '../signals/test-events';
 import { WorkbenchError } from '../workbench/repository';
 import {outreachInstructions as instructions} from "../../app/mounts/assistance";
 export async function buildPreview(db:D1Database,opportunityId:string,contactId:string|undefined,feature:'draft'|'explanation') {
@@ -10,8 +12,17 @@ export async function buildPreview(db:D1Database,opportunityId:string,contactId:
  const [company,evidence,messages,replies,workspace]=await Promise.all([
   contact?.company_id?db.prepare('SELECT id,name,primary_domain FROM companies WHERE id=?').bind(contact.company_id).first():null,
   db.prepare('SELECT s.id,s.type,s.subject,s.occurred_at,s.confidence,s.source_id FROM signals s JOIN recommendation_evidence e ON e.signal_id=s.id WHERE e.recommendation_id=? ORDER BY s.id').bind(recommendation.id).all(),
-  contact?db.prepare('SELECT m.subject,m.body,m.state,m.created_at FROM outbound_messages m JOIN drafts d ON d.id=m.draft_id WHERE d.recipient_contact_id=? ORDER BY m.created_at,m.id').bind(contact.id).all():{results:[]},
-  contact?db.prepare("SELECT s.id,s.subject,s.occurred_at,s.source_id FROM signals s JOIN signal_links l ON l.signal_id=s.id WHERE l.record_type='contact' AND l.record_id=? AND s.type='email.replied' ORDER BY s.occurred_at,s.id").bind(contact.id).all():{results:[]},
+  contact?previewMessages(db,opportunityId,String(contact.id)):{results:[]},
+  contact?db.prepare(`SELECT s.id,s.subject,s.occurred_at,s.received_at,s.source_id,
+      deal.record_id AS opportunity_id,person.record_id AS contact_id
+    FROM signals s JOIN signal_links person ON person.signal_id=s.id
+    JOIN signal_links deal ON deal.signal_id=s.id
+    WHERE person.record_type='contact' AND person.record_id=? AND deal.record_type='opportunity' AND deal.record_id=?
+      AND s.type='email.replied' AND ${customerSignalSql()}
+      AND NOT EXISTS(SELECT 1 FROM signal_links other WHERE other.signal_id=s.id
+        AND ((other.record_type='opportunity' AND other.record_id<>deal.record_id)
+          OR (other.record_type='contact' AND other.record_id<>person.record_id)))
+    ORDER BY s.occurred_at,s.id`).bind(contact.id,opportunityId).all():{results:[]},
   db.prepare('SELECT name,currency FROM workspace_settings LIMIT 1').first()
  ]);
  return {instructions,feature,workspace,opportunity,recommendation,contact,company,evidence:evidence.results,messages:messages.results,replies:replies.results};

@@ -23,7 +23,8 @@ function regulatedRecords(preview:Preview) {
 }
 function inputRisk(preview:Preview):ClassAndFacts[] {
   const count=regulatedRecords(preview);
-  return count?[{class:'sensitive',facts:{kind:'regulated_identifiers',measure:count}}]:[];
+  if(count)return [{class:'sensitive',facts:{kind:'regulated_identifiers',measure:count}}];
+  return preview.messages.length?[{class:'sensitive',facts:{kind:'customer_correspondence',measure:preview.messages.length}}]:[];
 }
 export function assistanceTools(bindings:PlatformBindings) {
   const properties={opportunity_id:string,contact_id:string,feature:{type:'string',enum:['draft','explanation']}};
@@ -37,12 +38,23 @@ export function assistanceTools(bindings:PlatformBindings) {
       return {preview,previewHash,revision,configured:Boolean(provider),provider:provider?.provider??null,model:provider?.model??null};
     }catch(error){if(error instanceof WorkbenchError)throw error.status===404?refused('resource_unavailable'):new ToolRefusal('revision_conflict',error.message,{next:reread});throw error;}
   };
+  // Bind this execution to the input classified by the door. A concurrent
+  // settlement must not introduce correspondence after the policy decision.
+  const classified = new WeakMap<object,string>();
   const required=['opportunity_id','feature'];
   return [
-    defineTool({name:'orbit.assistance.preview',title:'Preview opportunity AI input',description:'Read the exact native AI input, its hash and the configured provider and model. No preview is saved and no provider is contacted.',scope:'drafts:read',readOnly:true,
+    defineTool({name:'orbit.assistance.preview',title:'Preview opportunity AI input',description:'Read the exact native AI input, its hash and the configured provider and model. Messages and replies are scoped to the opportunity and selected contact. Use orbit.drafts.read with opportunity_id for history without a recommendation. No preview is saved and no provider is contacted.',scope:'drafts:read',readOnly:true,
       inputSchema:objectSchema(properties,required),outputSchema,classes:['standard','sensitive'],clauses:['SURFACE-003','AI-001','ACTION-003'],untrusted:true,
-      classify:async(args,ctx)=>[...standard(),...inputRisk((await read(args,ctx)).preview)],
-      run:async(args,ctx)=>({result:await read(args,ctx)})}),
+      classify:async(args,ctx)=>{
+        const current=await read(args,ctx);
+        classified.set(args,current.revision);
+        return [...standard(),...inputRisk(current.preview)];
+      },
+      run:async(args,ctx)=>{
+        const result=await read(args,ctx);
+        if(classified.get(args)!==result.revision)throw refused('revision_conflict',{next:reread});
+        return {result};
+      }}),
     defineTool({name:'orbit.assistance.generate',title:'Generate an unsent opportunity result',description:'Send the exact reviewed native input to the configured AI provider under company policy. Save only an unsent draft or current recommendation explanation with cited evidence; no customer submission.',scope:'drafts:write',readOnly:false,
       inputSchema:objectSchema({...properties,source_revision:{type:'string',pattern:'^[a-f0-9]{64}$'}},[...required,'source_revision']),outputSchema,classes:['external','sensitive'],clauses:['SURFACE-003','AI-001','ACTION-003'],untrusted:true,revisionType:'string',
       target:async(args,ctx)=>{await fullSeller(bindings,ctx);return {kind:'opportunity',id:String(args.opportunity_id)};},
