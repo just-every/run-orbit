@@ -2,82 +2,104 @@
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 import {formsWorker} from '../support/forms-worker.ts';
+import {mailTransportKeys} from '../support/mail-transport-client.ts';
+import {matchedReply} from './form-reply.mjs';
 
-const worker = await formsWorker();
-const {native, request, call} = worker;
-const forms = '/api/v2/workspaces/workspace/forms';
-const title = 'Workshop enquiry';
-const question = 'Please follow up about a workshop for our team.';
-const name = 'Lee Park';
-const email = 'lee@workshop.example.test';
+const provider = mailTransportKeys();
+await run({provider, parseKey: provider.bindings.SENDGRID_PARSE_PUBLIC_KEY, sends: []});
+await run();
 
-async function operator(path, body) {
-  const response = await native(path, body);
-  assert.ok(response.ok, path + ' HTTP ' + response.status);
-  return response.json();
+async function run(mail) {
+  const worker = await formsWorker(mail);
+  try {
+    await journey(worker, mail);
+  } finally {
+    await worker.dispose();
+  }
 }
 
-async function publish(slug, title, consentWording, createOpportunity = true) {
-  const saved = await operator(forms, {
-    form: {title, consentWording, createOpportunity, companyByEmailDomain: true,
-      assignment: {mode: 'unassigned', operatorIds: []},
-      fields: ['name', 'email', 'message'].map(id => ({id, label: id, required: true}))},
-    landing: {title, heading: title, paragraphs: ['Tell us what you need.']},
-  });
-  const capture = {maxRecords: 5, expiresAt: new Date(Date.now() + 3600000).toISOString()};
-  const page = await operator(forms + '/compile', {
-    formId: saved.id, revision: saved.revision, reviewedHash: saved.hash, slug, ...capture,
-  });
-  const operation = forms + '/publications/' + page.operationId;
-  await operator(operation + '/approve', {artifactHash: page.hash, formRevision: page.formRevision, capture});
-  await operator(operation + '/publish', {});
-  const published = await request(page.path);
-  assert.equal(published.status, 200);
-  assert.equal(await published.text(), page.html);
-  return {slug, page};
-}
+async function journey(worker, mail) {
+  const {native, request, call} = worker;
+  const forms = '/api/v2/workspaces/workspace/forms';
+  const title = 'Workshop enquiry';
+  const question = 'Please follow up about a workshop for our team.';
+  const name = 'Lee Park';
+  const email = 'lee@workshop.example.test';
 
-// Anonymous visitor. No operator cookie, agent credentials or direct database setup.
-async function submission({slug, page}, address, consent) {
-  const path = '/api/public/forms/' + slug, idempotencyKey = crypto.randomUUID();
-  const challenge = await request(path + '/challenge', {idempotencyKey});
-  assert.equal(challenge.status, 200);
-  const input = {operationId: page.operationId, revision: page.formRevision, idempotencyKey,
-    values: {name, email: address, message: question}, consent, fillToken: (await challenge.json()).token};
-  await wait(2100);
-  return async () => {
-    const response = await request(path, input);
-    assert.equal(response.status, 200);
-    return response;
-  };
-}
+  async function operator(path, body) {
+    const response = await native(path, body);
+    assert.ok(response.ok, path + ' HTTP ' + response.status);
+    return response.json();
+  }
 
-async function manager(tool, args, scope) {
-  const result = await call('orbit.' + tool, args, scope);
-  assert.ok(result.data, tool + ' HTTP ' + result.status + ' ' + result.code);
-  return result.data;
-}
-const submissions = (formId, page = {}) => manager('forms.submissions', {formId, ...page}, 'forms:submissions');
-const read = (kind, id) => manager('records.read', {kind, id}, 'records:read');
-const signals = async id => (await manager('signals.list', {opportunity_id: id}, 'signals:read')).signals;
-const signal = id => manager('signals.read', {id}, 'signals:read');
-const draft = async id => (await manager('drafts.read', {id}, 'drafts:read')).draft;
-const ids = (evidence, kind) => evidence.links.filter(link => link.record_type === kind).map(link => link.record_id);
+  async function publish(slug, title, consentWording, createOpportunity = true, seller) {
+    const saved = await operator(forms, {
+      form: {title, consentWording, createOpportunity, companyByEmailDomain: true,
+        assignment: seller ? {mode: 'fixed', operatorIds: [seller]} : {mode: 'unassigned', operatorIds: []},
+        fields: ['name', 'email', 'message'].map(id => ({id, label: id, required: true}))},
+      landing: {title, heading: title, paragraphs: ['Tell us what you need.']},
+    });
+    const capture = {maxRecords: 5, expiresAt: new Date(Date.now() + 3600000).toISOString()};
+    const page = await operator(forms + '/compile', {
+      formId: saved.id, revision: saved.revision, reviewedHash: saved.hash, slug, ...capture,
+    });
+    const operation = forms + '/publications/' + page.operationId;
+    await operator(operation + '/approve', {artifactHash: page.hash, formRevision: page.formRevision, capture});
+    await operator(operation + '/publish', {});
+    const published = await request(page.path);
+    assert.equal(published.status, 200);
+    assert.equal(await published.text(), page.html);
+    return {slug, page};
+  }
 
-async function enquiry(formId, receipt) {
-  const evidence = await signal(receipt.signal_id);
-  assert.equal(evidence.signal.type, 'form.submitted');
-  assert.equal(evidence.signal.source_id, 'form:' + formId);
-  assert.equal(evidence.signal.source_event_id, receipt.id);
-  assert.equal(evidence.signal.received_at, receipt.created_at);
-  assert.deepEqual(ids(evidence, 'contact'), [receipt.contact_id]);
-  assert.doesNotMatch(JSON.stringify([receipt, evidence]), /@|Please follow up/);
-  return evidence;
-}
+  // Anonymous visitor. No operator cookie, agent credentials or direct database setup.
+  async function submission({slug, page}, address, consent) {
+    const path = '/api/public/forms/' + slug, idempotencyKey = crypto.randomUUID();
+    const challenge = await request(path + '/challenge', {idempotencyKey});
+    assert.equal(challenge.status, 200);
+    const input = {operationId: page.operationId, revision: page.formRevision, idempotencyKey,
+      values: {name, email: address, message: question}, consent, fillToken: (await challenge.json()).token};
+    await wait(2100);
+    return async () => {
+      const response = await request(path, input);
+      assert.equal(response.status, 200);
+      return response;
+    };
+  }
 
-try {
+  async function manager(tool, args, scope) {
+    const result = await call('orbit.' + tool, args, scope);
+    assert.ok(result.data, tool + ' HTTP ' + result.status + ' ' + result.code);
+    return result.data;
+  }
+  const submissions = (formId, page = {}) => manager('forms.submissions', {formId, ...page}, 'forms:submissions');
+  const read = (kind, id) => manager('records.read', {kind, id}, 'records:read');
+  const signals = async id => (await manager('signals.list', {opportunity_id: id}, 'signals:read')).signals;
+  const signal = id => manager('signals.read', {id}, 'signals:read');
+  const draft = async id => (await manager('drafts.read', {id}, 'drafts:read')).draft;
+  const ids = (evidence, kind) => evidence.links.filter(link => link.record_type === kind).map(link => link.record_id);
+
+  async function enquiry(formId, receipt) {
+    const evidence = await signal(receipt.signal_id);
+    assert.equal(evidence.signal.type, 'form.submitted');
+    assert.equal(evidence.signal.source_id, 'form:' + formId);
+    assert.equal(evidence.signal.source_event_id, receipt.id);
+    assert.equal(evidence.signal.received_at, receipt.created_at);
+    assert.deepEqual(ids(evidence, 'contact'), [receipt.contact_id]);
+    assert.doesNotMatch(JSON.stringify([receipt, evidence]), /@|Please follow up/);
+    return evidence;
+  }
+
   await worker.adopt();
-  const site = await publish('workshop', title, null);
+  let seller;
+  if (mail) {
+    const {operators} = await manager('forms.list', {}, 'forms:read');
+    assert.equal(operators.length, 1);
+    seller = operators[0].id;
+    assert.ok(seller);
+    assert.equal(operators[0].display_name, 'Test Owner');
+  }
+  const site = await publish('workshop', title, null, true, seller);
   assert.match(site.page.html, /one-to-one.*does not subscribe you to marketing/);
   const sendForm = await submission(site, email);
   await (await sendForm()).body.cancel(); // Visitor lost the response.
@@ -109,7 +131,7 @@ try {
   assert.equal(person.fields.company_id, deal.fields.company_id);
   assert.deepEqual(deal.contacts, [{id: contact, primary: true}]);
   assert.equal(deal.fields.lifecycle, 'open');
-  assert.equal(deal.fields.owner_id, null);
+  assert.equal(deal.fields.owner_id, seller ?? null);
   assert.equal(deal.stage_name, 'Open');
   assert.deepEqual(deal.movementHistory, []);
   assert.deepEqual((await signals(id)).map(row => row.id), [receipt.signal_id]);
@@ -120,6 +142,7 @@ try {
   assert.equal((await call('orbit.drafts.create', prepare, 'drafts:write')).status, 200);
   await worker.restart(async db => {
     assert.equal(await db.prepare('SELECT count(*) n FROM record_mail_drafts').first('n'), 1);
+    assert.equal(await db.prepare('SELECT count(*) n FROM record_mail_outbound_messages').first('n'), 0);
   });
   const retry = await (await sendForm()).json();
   assert.equal(retry.replayed, true);
@@ -140,6 +163,12 @@ try {
   assert.deepEqual((await signals(id)).map(row => row.type), ['form.submitted']);
   assert.deepEqual((await read('opportunity', id)).movementHistory, []);
   console.log('PASS anonymous form, signed discovery and private draft recovered after restart');
+
+  if (mail) {
+    assert.equal(seller, privateDraft.authorId);
+    await matchedReply({worker, mail, manager, read, signals, signal, ids, form, receipt, id, privateDraft, catalogue});
+    return;
+  }
 
   // Later, an operator independently records a customer observation on the exact pair.
   const events = '/api/v1/workbench/opportunities/' + id + '/events';
@@ -349,6 +378,4 @@ try {
   assert.equal((await call('orbit.records.update', undoMove, 'records:write')).status, 401);
   assert.deepEqual((await operator('/api/v1/records/opportunity/' + id)).movementHistory, [move]);
   console.log('PASS suppression, no lead supply, scope removal, revocation, durable Stop and no outbound work');
-} finally {
-  await worker.dispose();
 }

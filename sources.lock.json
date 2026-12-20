@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "d5f7d7861ca4cf4734fd3381a682a924d1451a5f63749ca26d10a1d26105fa30",
+      "sha256": "52dc032ae9aba603c808a7562ac1f140f82664c5f13298399a529502866e8435",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -9647,7 +9647,11 @@
       "executable": false
     },
     "tests/agent-door/form-first.mjs": {
-      "sha256": "6996df4c8cef3a36b571df23debf7954d1c3393c556e321827d88e21a6e3dba4",
+      "sha256": "e0b41587d00cb57973f9d2e9739a94f74b3dbaf05c9c800068e285625d15c903",
+      "executable": false
+    },
+    "tests/agent-door/form-reply.mjs": {
+      "sha256": "c5e985260e97b40bf39a1f559d276cc490bbbd4fd0d47ba5ac312bbaf74723e5",
       "executable": false
     },
     "tests/agent-door/forms-policy.mjs": {
@@ -11019,7 +11023,7 @@
       "executable": false
     },
     "tests/support/forms-worker.ts": {
-      "sha256": "e1617d333c5f61103008323d2fbb859a421a2a5e88f23c91e8df8d3ff183af92",
+      "sha256": "2234c42657b7a94e17ab532794c81bad9e36a2e0c78d8838ba8494c38816d724",
       "executable": false
     },
     "tests/support/http-listener-fixture.ts": {

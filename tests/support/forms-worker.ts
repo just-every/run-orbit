@@ -5,7 +5,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/bas
 import {isolatedDatabase} from './isolated-database';
 
 /** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
-export async function formsWorker(){
+export async function formsWorker(mail?:{parseKey:string; sends:unknown[]}){
  const port=await availablePort(),origin='https://127.0.0.1:'+port,issuer='https://business.example.test',installationId='orbit-forms',business='test-business';
  const {privateKey,publicKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
  const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},email='owner@orbit.example.test';
@@ -13,7 +13,10 @@ export async function formsWorker(){
   signer:{issuer,installationId,privateKey,kid:'test'},surface:{specialist:'sales rep',tools:[]},seq:0,revision:0};
  const fixture=await isolatedDatabase();
  await fixture.close();
- const values={AUTH_ORIGIN:origin,OWNER_EMAIL:email,SETUP_TOKEN:crypto.randomUUID().repeat(2),SESSION_SECRET:crypto.randomUUID()+crypto.randomUUID(),
+ const values={...(mail?{
+   MAIL_PROVIDER:'sendgrid',MAIL_FROM:'seller@orbit.example.test',MAIL_REPLY_TO:'reply@orbit.example.test',
+   SENDGRID_UNSUBSCRIBE_GROUP_ID:'1',SENDGRID_API_KEY:crypto.randomUUID(),SENDGRID_PARSE_PUBLIC_KEY:mail.parseKey,
+ }:{}),AUTH_ORIGIN:origin,OWNER_EMAIL:email,SETUP_TOKEN:crypto.randomUUID().repeat(2),SESSION_SECRET:crypto.randomUUID()+crypto.randomUUID(),
    RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,
    RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,keys})};
  const bindings=Object.fromEntries(Object.entries(values).map(([name,value])=>[name,{type:'secret_text' as const,value}]));
@@ -21,7 +24,13 @@ export async function formsWorker(){
  const start=async()=>{
   const instance=await runtime.startWorker({config:'dist/server/wrangler.json',bindings,dev:{
    remote:false,persist:fixture.directory,watch:false,inspector:false,origin:{secure:true},server:{hostname:'127.0.0.1',port},
-   outboundService:async()=>{outbound++;throw Error('unexpected outbound request');}
+   outboundService:async request=>{
+    if(mail && request.method==='POST' && request.url==='https://api.sendgrid.com/v3/mail/send'){
+     mail.sends.push(await request.json());
+     return new Response(null,{status:202,headers:{'x-message-id':'synthetic-workshop'}});
+    }
+    outbound++;throw Error('unexpected outbound request');
+   }
   }});
   await instance.ready;
   return instance;
@@ -30,14 +39,18 @@ export async function formsWorker(){
  const request=(path:string,body?:unknown,headers:Record<string,string>={})=>worker.fetch(origin+path,{
   ...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)}),headers:{Origin:origin,'Content-Type':'application/json',...headers},redirect:'manual'});
  const native=(path:string,body?:unknown)=>request(path,body,{Cookie:cookie});
+ const formPost=(path:string,fields:Record<string,string>,operator=false)=>worker.fetch(origin+path,{
+  method:'POST',headers:{Origin:origin,...(operator?{Cookie:cookie}:{})},body:new URLSearchParams(fields),redirect:'manual'});
+ const inbound=(body:Uint8Array<ArrayBuffer>,headers:Record<string,string>)=>worker.fetch(origin+'/api/v1/mail/events/reply',{
+  method:'POST',body,headers,redirect:'manual'});
  const signed=(scope:string)=>accessToken(ctx,{scope});
  const agentPost=async(path:string,body:object)=>request(path,body,{Authorization:'Bearer '+await signed('forms:publish')});
  async function call(name:string,args:object,scope:string,requestState?:string){
-  const method='tools/call',version='2026-07-28';
-  const response=await request('/mcp',{jsonrpc:'2.0',id:++rpc,method,params:{name,arguments:args,requestState,_meta:{'io.modelcontextprotocol/protocolVersion':version}}},
-   {Authorization:'Bearer '+await signed(scope),'MCP-Method':method,'MCP-Name':name,'MCP-Protocol-Version':version});
+  const method=name?'tools/call':'resources/read',version='2026-07-28';
+  const response=await request('/mcp',{jsonrpc:'2.0',id:++rpc,method,params:{...(name?{name,arguments:args,requestState}:args),_meta:{'io.modelcontextprotocol/protocolVersion':version}}},
+   {Authorization:'Bearer '+await signed(scope),'MCP-Method':method,'MCP-Name':name||String((args as {uri:string}).uri),'MCP-Protocol-Version':version});
   const {result,error}=await response.json() as any;
-  return {status:response.status,data:result?.structuredContent,requestState:result?.requestState,meta:result?._meta,code:result?._meta?.['com.runeditrun/error']?.code??error?.data?.code};
+  return {status:response.status,contents:result?.contents,data:result?.structuredContent,requestState:result?.requestState,meta:result?._meta,code:result?._meta?.['com.runeditrun/error']?.code??error?.data?.code};
  }
  async function adopt(document=autonomousPolicy(),flags={}){
   const envelope=await policyEnvelope(ctx,document,flags);
@@ -65,6 +78,6 @@ export async function formsWorker(){
    try{await inspect(fixture.db);}finally{await fixture.close();}
    runtime=new unstable_DevEnv();worker=await start();
   }
-  return {request,native,agentPost,call,adopt,dispose,restart,stop:()=>settings(2,true)};
+  return {request,native,formPost,inbound,agentPost,call,adopt,dispose,restart,stop:()=>settings(2,true)};
  }catch(error){await dispose();throw error;}
 }

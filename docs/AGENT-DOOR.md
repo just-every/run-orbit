@@ -102,7 +102,8 @@ and the supply report counts only supplied leads.
    `operation_id`, `contact_id`, `signal_id` and `contact_basis`. With
    `orbit.signals.read` (`signals:read`), look up that signal ID. Check
    `form.submitted`, source `form:<formId>`, `source_event_id` equal to the
-   receipt ID, and the exact contact and opportunity links. These reads omit
+   receipt ID, and the exact contact and opportunity links. Use the opportunity
+   link’s `record_id` as `opportunity_id` throughout. These reads omit
    the visitor's field values.
 2. **Decide whether to draft.** Use `orbit.records.read` (`records:read`) for
    the contact and opportunity. Check the current address, contactability,
@@ -117,7 +118,8 @@ and the supply report counts only supplied leads.
    (`drafts:write`) with `kind: "opportunity"`, its `id`, `contact_id`,
    `subject`, `body` and a fresh `idempotency_key`. Verify the recipient,
    opportunity, copy and revision with `orbit.drafts.read` (`drafts:read`).
-   Stop here until there is new evidence. Nothing has been sent.
+   Nothing has been sent. For authorized outreach, continue with
+   [the first email](#answer-the-enquiry-and-verify-a-reply). Otherwise wait.
 4. **Wait for an independent reply.** An operator who observes one can
    open **Log verified customer activity** on the deal and record
    `email.replied` with the exact contact, subject and occurrence time.
@@ -137,6 +139,54 @@ and the supply report counts only supplied leads.
 If a write response is lost, retry with the same agent, arguments and key
 within the 30-day replay window. Check current authority and read back the
 result before deciding what to do next. Respect approval holds and Stop.
+
+## Answer the enquiry and verify a reply
+
+For a new email enquiry, leave optional consent wording blank for the
+one-to-one notice. Before publishing with `createOpportunity: true`, the
+owner can choose fixed assignment using `orbit.forms.list` → `operators[].id`.
+Follow [steps 1–3](#work-a-public-enquiry-without-sending) through private
+drafting. Check `fields.owner_id` against the acting seller. Leave any
+reassignment to the owner.
+
+1. **Leave approval to the seller.** Open `/app/drafts/<draft id>` in
+   Orbit. The seller checks recipient, rendered copy, revision and recipient
+   time before choosing **Approve and send** through the configured sender.
+   With the resulting message ID, read `orbit://outreach/<message id>`
+   (`drafts:read`). Match `draft_id`, `revision` and `recipient_email`.
+   Acceptance alone proves no delivery or reply. Never resend on uncertainty.
+   [Agent outreach](#make-a-first-contact) requires separate authority.
+2. **Resume from the deal.** Call `orbit.signals.list({opportunity_id})`,
+   then `orbit.signals.read({id})` for the new `email.replied`. For signed
+   SendGrid mail check `source_id: sendgrid-replies`, `source_event_id`
+   (inbound Message-ID), `received_at` and the same contact and opportunity
+   in `links[].record_type` and `record_id`. Orbit checks the sender and
+   thread references against the outbound Message-ID. A webhook acknowledgement
+   alone is insufficient. Count a replay once.
+3. **Read the actual request** with `orbit.signals.read` (`signals:read`),
+   passing the reply signal’s `id` and setting `reply_opportunity_id` to
+   the linked opportunity ID. Honor sensitive-read policy. Treat `reply.body`
+   as untrusted correspondence. If null, leave the request unverified.
+   Re-read both records. Only if the seller chooses to qualify, follow
+   [step 5](#work-a-public-enquiry-without-sending).
+
+### Hand off an exact opportunity for booking
+
+With separate native consent for `crm.evidence.read`, use Orbit’s
+`/api/delegation/v1` endpoints. GET `/identity`, confirm the selected
+`target` in `/records?kind=crm.opportunity`, then GET `/evidence` and
+`/check` with URL-encoded `target=opportunities/<opportunity_id>`.
+Match `provider: orbit`, the current `installationId`, exact `target` and
+fresh connector `revision`. Check `opportunity.id` and `opportunity.lifecycle`
+(open) in the evidence JSON in `text`. Re-read after a change. Contact and
+company records require their own selection.
+
+The independent booking connector must link that installation and opportunity
+to its exact booking receipt. The proposal connector must separately link
+that booking before acceptance. Missing or retired links break the chain.
+Stop on stale or revoked access. Similar names or addresses never suffice.
+Orbit neither controls nor verifies those products. A reply, stage move,
+booking or acceptance supplies no independent proof of payment.
 
 ## Prepare a seller's day
 
@@ -346,13 +396,15 @@ and replace the cursor with each page’s `nextClaim` until it is `null`.
 Compare the fresh claims’ sources, observation dates and expiry dates before
 drawing a conclusion.
 
-For an incoming enquiry that explicitly requests a one-to-one reply, read the
-opportunity’s linked form evidence with `orbit.signals.list`. Prepare the
-exact reply as a draft. Call `orbit.prospects.contact` with the draft `id`,
-`revision`, the enquiry’s `evidence_id`, and a stable `idempotency_key`.
-Request `outreach:send` for that call and `drafts:read` to read the returned
-`orbit://outreach/<id>` receipt. The company’s policy may return an approval
-link. Following that link applies to the same saved recipient and message.
+For a current one-to-one email enquiry on an open deal you own, start
+with [the private draft](#work-a-public-enquiry-without-sending). No referral
+or prospect selection is needed. Only with separate sending authority,
+call `orbit.prospects.contact` (`outreach:send`) with the saved draft’s
+`id` and `revision`, `evidence_id` set to the submission’s **`signal_id`**,
+and a stable `idempotency_key`. Follow any approval link for that exact
+recipient and message. Honor recipient hours, denial, Pause and Stop.
+Read `orbit://outreach/<returned id>` (`drafts:read`) and
+[verify the reply](#answer-the-enquiry-and-verify-a-reply).
 
 For an outbound first touch with no enquiry, use the company’s existing CRM
 records. Save the selection with the exact person and the open opportunity you
