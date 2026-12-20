@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "695e1beb6c8cef66b7f57fccec03071ca71d5745fa7291307965ab4bb95fe710",
+      "sha256": "d5f7d7861ca4cf4734fd3381a682a924d1451a5f63749ca26d10a1d26105fa30",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -9644,6 +9644,10 @@
     },
     "tests/agent-door/conformance-clock.mjs": {
       "sha256": "ac2f9cf9323ff3dafc723c5749537932c3f1fa07133d50bb4558c73bf54814ac",
+      "executable": false
+    },
+    "tests/agent-door/form-first.mjs": {
+      "sha256": "6996df4c8cef3a36b571df23debf7954d1c3393c556e321827d88e21a6e3dba4",
       "executable": false
     },
     "tests/agent-door/forms-policy.mjs": {

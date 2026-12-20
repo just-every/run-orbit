@@ -89,6 +89,55 @@ Check suspected spam in Settings › Forms. Only a person releases a held entry.
 The owner handles provider sign-ins and approvals, account creation, payments,
 paid plans and legal commitments.
 
+## Work a public enquiry without sending
+
+For a new buyer who needs a deal, choose
+`createOpportunity: true` before publication. The example above leaves it off.
+Keep the form as the source. `orbit.prospects.add` skips existing contacts
+and the supply report counts only supplied leads.
+
+1. **Find the enquiry.** Use `orbit.forms.list` (`forms:read`) to discover the
+   form ID and stages. Page through `orbit.forms.submissions`
+   (`forms:submissions`) for that `formId`. Keep the receipt's `id`,
+   `operation_id`, `contact_id`, `signal_id` and `contact_basis`. With
+   `orbit.signals.read` (`signals:read`), look up that signal ID. Check
+   `form.submitted`, source `form:<formId>`, `source_event_id` equal to the
+   receipt ID, and the exact contact and opportunity links. These reads omit
+   the visitor's field values.
+2. **Decide whether to draft.** Use `orbit.records.read` (`records:read`) for
+   the contact and opportunity. Check the current address, contactability,
+   open deal and membership in `contacts`. Respect `review_required` and
+   resolve missing or multiple links with the operator. Returning contacts
+   keep their existing deals. With no linked deal there is no stage to move.
+   Never choose by name, domain or recency.
+   An inquiry disclosure covers only the requested one-to-one follow-up.
+   Check the actual wording and acceptance. A later submission cannot lift
+   do-not-contact.
+3. **Save only the private draft** if appropriate. Call `orbit.drafts.create`
+   (`drafts:write`) with `kind: "opportunity"`, its `id`, `contact_id`,
+   `subject`, `body` and a fresh `idempotency_key`. Verify the recipient,
+   opportunity, copy and revision with `orbit.drafts.read` (`drafts:read`).
+   Stop here until there is new evidence. Nothing has been sent.
+4. **Wait for an independent reply.** An operator who observes one can
+   open **Log verified customer activity** on the deal and record
+   `email.replied` with the exact contact, subject and occurrence time.
+   The agent cannot record that observation. On a later turn, use
+   `orbit.signals.list` with `opportunity_id` and `orbit.signals.read` for
+   the candidate reply. Check the same person and deal, source, event ID
+   and later `received_at`. An `operator:` source identifies an attestation.
+   It supplies no provider body or proof of sending. Recheck draft staleness.
+5. **Decide whether to qualify.** A reply leaves the stage unchanged. If
+   warranted, re-read the opportunity and use the chosen stage ID in its
+   pipeline. Check required fields with `orbit.pipelines.list` if needed.
+   Call `orbit.records.update` (`records:write`) with `kind: "opportunity"`,
+   `id`, `fields.stage_id`, `expected_revision` from `ref.revision` and a new
+   key. Verify the same deal's `movementHistory` entry, actor, destination
+   and time after receipt. A stage alone proves neither a reply nor a sale.
+
+If a write response is lost, retry with the same agent, arguments and key
+within the 30-day replay window. Check current authority and read back the
+result before deciding what to do next. Respect approval holds and Stop.
+
 ## Prepare a seller's day
 
 Find the permitted company, contact and opportunity. Read immutable signal
