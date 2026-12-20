@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "a309f5766c3302801a087b13025e7eee2ab42deb756639ff0af18cec44716f81",
+      "sha256": "aec493547163f06cee5f180b25172e0972c48959f590426fe0e6650a306c7bde",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -4495,7 +4495,7 @@
       "executable": false
     },
     "src/core/features/agent-door/prospect-evidence.ts": {
-      "sha256": "ab9c18bc0261dbf5557caa701cef5c490cfe4a7ab6a203de5c0868362cfa7c96",
+      "sha256": "d81dab88ed886b730f64f5ce720034268ec52c7af943370de89c27c6742acc26",
       "executable": false
     },
     "src/core/features/agent-door/prospect-leads.ts": {
@@ -6911,11 +6911,11 @@
       "executable": false
     },
     "src/core/features/prospecting/evidence/index.ts": {
-      "sha256": "10d2d49c9028fd71bee890ec5665640ee02148ff2a120670e85bd22ce2c740f2",
+      "sha256": "632e84815e2f00777bd593016146eec55b36f2b580f55fa1861c343e89ebd166",
       "executable": false
     },
     "src/core/features/prospecting/evidence/model.ts": {
-      "sha256": "3bcfdaa1c1936f243fed1606378691664ba2450bfe2a8ce96cca304d7e4eed7b",
+      "sha256": "3a6f0a282374eb724c44ad24a3560ab13932002f57f8fe25141590be7ab87ce3",
       "executable": false
     },
     "src/core/features/prospecting/evidence/queries.ts": {
@@ -6935,7 +6935,7 @@
       "executable": false
     },
     "src/core/features/prospecting/leads/supply.ts": {
-      "sha256": "e3d0d7e07811726bc73534f1322a1266d52a226a9ad62e29521bfaa19e006dd6",
+      "sha256": "e6d3b16d5a3979b3d5209640bc65eba58747f279f505c62938bc0949f5b8f362",
       "executable": false
     },
     "src/core/features/prospecting/reserved-authority.ts": {
@@ -9646,6 +9646,10 @@
       "sha256": "aa60708a91855cf235bf594e8dd5c1483737eb3b4d67e743db41612e8a316d60",
       "executable": false
     },
+    "tests/agent-door/qualification.ts": {
+      "sha256": "1379a3e75071226a9412a16065b0c2a77f8eb260c2e36fb5011301819e1595f0",
+      "executable": false
+    },
     "tests/agent-door/verification-kit/package.json": {
       "sha256": "9a1274f90fe098269f3205993a4096c86b5f2aa04d49aeda22afb71e3d64378f",
       "executable": false
@@ -11131,7 +11135,7 @@
       "executable": false
     },
     "tests/support/prospect-lead-supply-proof.ts": {
-      "sha256": "e586709d79ae962a12da0d2fc7f2bd34d7883726187b2992ddceb4a772b61166",
+      "sha256": "cbba2292762822b30fd49fec1847317532f6eccd8ec68f3d422b778b5928f234",
       "executable": false
     },
     "tests/support/prospect-research-touch-proof.ts": {

@@ -94,12 +94,19 @@ export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read
   assert.equal(done(await call('orbit.prospects.list', {})).supply.total.qualified, 0);
   const stages = done(await read('orbit.pipelines.list', {}, 'records:read')).pipelines.find((p: any) => p.is_default).stages;
   const qualified = stages.find((stage: any) => stage.name === 'Qualified');
+  tick(1); // The frozen clock must put this move strictly after receipt.
   const move = {kind: 'opportunity', id: harbor.opportunityId, fields: {stage_id: qualified.id}, idempotency_key: 'qualify-lead'};
   done(await call('orbit.records.update', move, 'records:write'));
   done(await call('orbit.records.update', move, 'records:write'));
 
   // Supply numbers by source.
   const supply = done(await call('orbit.prospects.list', {limit: 1})).supply;
+  const detail = done(await read('orbit.prospects.list', {supplyOpportunityId: harbor.opportunityId}, 'prospects:read')).supply;
+  assert.deepEqual(detail.total, supply.total);
+  assert.equal(detail.leads.length, 1);
+  assert.equal(detail.leads[0].replySignalId, replyId);
+  assert.equal(detail.leads[0].qualifiedStageId, qualified.id);
+  assert.ok(detail.leads[0].qualifiedAt > detail.leads[0].replyReceivedAt);
   const bySource = Object.fromEntries(supply.bySource.map(({source, ...row}: any) => [source, row]));
   assert.deepEqual(bySource, {
     'Owner pasted list': {added: 4, withPerson: 3, eligible: 1, suppressed: 0, contacted: 1, replied: 1, qualified: 1, won: 0, lost: 0, open: 2},

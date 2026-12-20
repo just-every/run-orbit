@@ -16,7 +16,7 @@ import {
   activeSignals,claimStates,draftReferences,evidenceContext,oneCandidate,targetQuery,type CandidateRow,type ClaimRow,type NativeSignal
 } from './queries';
 import {leadSupplySourceId} from '../../ingestion/source-authority';
-import {leadSignalType,supplyMeaning,supplySql,supplyTotals,type SupplyRow} from '../leads/supply';
+import {leadSignalType,supplyDetailsSql,supplyMeaning,supplySql,supplyTotals,type SuppliedLead,type SupplyRow} from '../leads/supply';
 
 export const prospectEvidenceScopes = {read:'prospects:read',write:'prospects:write'} as const;
 const claimPageSize = 40;
@@ -136,18 +136,23 @@ export class ProspectEvidence {
 
   async list(raw:unknown = {}) {
     if (!this.canRead) deny('Prospect read scope required.');
-    const {after,limit,supplyFrom,supplyTo,qualifiedStageId} = parse(shortlistInput,raw);
+    const {after,limit,supplyFrom,supplyTo,qualifiedStageId,includeLeads,afterLead,supplyOpportunityId} = parse(shortlistInput,raw);
     const asOf = this.clock.now().toISOString(), from = supplyFrom??null, to = supplyTo??null;
     const query = evidenceContext('SELECT * FROM prospect_candidates WHERE company_id>?');
-    const [result,supply] = await this.read(
+    const window = [qualifiedStageId??null,leadSupplySourceId,leadSignalType,from,from,to,to];
+    const deal = supplyOpportunityId??null;
+    const [result,supply,details] = await this.read(
       this.query(query+' SELECT * FROM current_records ORDER BY company_id LIMIT ?',after??'',limit+1),
-      this.query(supplySql,qualifiedStageId??null,leadSupplySourceId,leadSignalType,from,from,to,to,asOf,asOf,asOf,asOf)
+      this.query(supplySql,...window,asOf,asOf,asOf,asOf),
+      ...(includeLeads || afterLead || deal ? [this.query(supplyDetailsSql,...window,afterLead??'',deal,deal,limit+1)] : [])
     );
     const rows = result!.results as CandidateRow[];
     const page = rows.slice(0,limit);
     const bySource = (supply!.results as SupplyRow[]).map(row=>({...row,source:String(row.source)}));
+    const leads = details?.results.slice(0,limit) as SuppliedLead[]|undefined;
     return {items:page.map(candidate),next:rows.length>limit ? page.at(-1)!.company_id : null,
-      supply:{asOf,qualifiedStageId:qualifiedStageId??null,window:{from,to,end:'exclusive'},total:supplyTotals(bySource),bySource,meaning:supplyMeaning}};
+      supply:{asOf,qualifiedStageId:qualifiedStageId??null,window:{from,to,end:'exclusive'},total:supplyTotals(bySource),bySource,meaning:supplyMeaning,
+        ...(details && leads ? {leads,nextLead:details.results.length>limit ? leads.at(-1)!.leadId : null} : {})}};
   }
 
   async readCandidate(raw:unknown) {

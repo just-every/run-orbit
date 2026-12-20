@@ -123,6 +123,44 @@ for grouping. Keep URLs, credentials and personal details out of that label.
 
 Addresses refused at intake appear only in that call's answer.
 
+### Check one supplied opportunity
+
+With the same full operator sponsor and `prospects:read`, pass the opportunity
+ID you already have. Replace the example IDs in these MCP `tools/call` params.
+
+```json
+{"name":"orbit.prospects.list","arguments":{"supplyOpportunityId":"01J00000000000000000000001"}}
+```
+
+Read `supply.leads`. An empty page with no next cursor means no matching
+intake in this window. Each row gives the intake signal `leadId`, `addedAt`,
+`source`, `companyId`, `contactId` and `opportunityId` independently of the
+company's current selection. A null field means unknown.
+
+- `replySignalId` identifies the first linked customer reply received strictly
+  after intake. `replyOccurredAt` gives its event time. Orbit uses
+  `replyReceivedAt` to order the evidence.
+- `qualificationEntryId` identifies the first matching stage change strictly
+  after that receipt. `qualifiedAt` and `qualifiedStageId` describe that move.
+  Equal timestamps cannot prove order. Moving on leaves this evidence intact.
+- `lifecycle` shows the deal now, including loss and reopening. These references
+  grant no contact permission and contain no correspondence.
+
+To reconcile all leads, request `includeLeads`. For a custom stage, use its
+ID from `orbit.pipelines.list` (requires `records:read`). For example, these
+calls fetch two successive pages with the same custom definition.
+
+```json
+{"name":"orbit.prospects.list","arguments":{"includeLeads":true,"qualifiedStageId":"01J00000000000000000000002","limit":1}}
+{"name":"orbit.prospects.list","arguments":{"includeLeads":true,"qualifiedStageId":"01J00000000000000000000002","limit":1,"afterLead":"01J00000000000000000000003"}}
+```
+
+Use the returned `supply.nextLead` as `afterLead` until null. Keep filters
+fixed. This cursor advances by lead ID independently of shortlist `after`.
+The opportunity filter narrows only the lead rows. Totals always cover the
+whole window. For unchanged data, group all lead pages by source and count
+non-null reply and qualification IDs and each lifecycle to reproduce them.
+
 ## Make a first contact
 
 Use `orbit.prospects.list` to review the shortlist. Use
