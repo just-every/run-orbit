@@ -1,21 +1,18 @@
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
-import {chromium,expect} from '@playwright/test';
-import {isolateBrowserTemp} from '../support/browser-temp.mjs';
+import {type Browser,expect} from '@playwright/test';
 import {isolatedDatabase} from '../support/isolated-database';
 import {emittedMailWorker} from '../support/emitted-mail-worker';
 import {authorityFixture} from '../delegation/authority-fixture';
 import {hash,random} from '../../src/core/features/delegation/protocol';
 import {challenge} from '../../src/core/features/delegation/token';
 
-isolateBrowserTemp();
 const day=86400000;
 const prefix='/api/delegation/v1/';
 const target=(i:number)=>'contacts/selected-'+String(i).padStart(3,'0');
 
-test('DELEGATE-001 native selection across five pages, independent lifetimes and current evidence after Worker restart',async()=>{
+// DELEGATE-001 exercises both terms and five pages on a separate retained store.
+export async function selectedGrantsJourney(browser:Browser){
  const fixture=await isolatedDatabase(),worker=await emittedMailWorker(fixture.directory,{}),{origin}=worker;
- let browser:Awaited<ReturnType<typeof chromium.launch>>|undefined;
  try{
   const {cookie,auth}=await authorityFixture(fixture.db);
   const peer=await auth.createSession('peer');
@@ -87,7 +84,6 @@ test('DELEGATE-001 native selection across five pages, independent lifetimes and
   const before=await read(legacy,'identity');
   assert.ok(Date.parse(before.expiresAt)>Date.now()+29*day);
   assert.equal((await form('/delegation/clients',{id:'reader',redirect_uri:origin+'/delegation/callback'})).status,303);
-  browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
   const context=await browser.newContext({baseURL:origin,viewport:{width:390,height:844}});
   const [name,value]=cookie.split('=');
   await context.addCookies([{name,value,domain:'127.0.0.1',path:'/',secure:true,httpOnly:true}]);
@@ -226,9 +222,9 @@ test('DELEGATE-001 native selection across five pages, independent lifetimes and
   assert.equal((await request(independent,'records')).status,200);
   await restart(async db=>{await db.prepare("UPDATE operators SET status='removed' WHERE id='owner'").run();});
   for(const path of ['identity','records','evidence?target='+target(103)])assert.equal((await request(independent,path)).status,401);
+  await context.close();
  }finally{
-  await browser?.close();
   await worker.stop();
   await fixture.dispose();
  }
-});
+}
