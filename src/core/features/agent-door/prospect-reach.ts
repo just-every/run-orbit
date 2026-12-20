@@ -2,7 +2,7 @@ import {z} from 'zod';
 import type {ToolContext} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {deny} from '../access/errors';
-import {shortlistInput,parse} from '../prospecting/evidence/model';
+import {evidenceRecordId,shortlistInput,parse} from '../prospecting/evidence/model';
 import {reachBindings,reachEvidenceSql,reachMeasureSql} from '../prospecting/leads/reach-evidence';
 import {supplyReach,type ReachRow} from '../prospecting/leads/reach';
 import {AgentAccess} from './native-access';
@@ -12,7 +12,12 @@ import {standard} from './records';
 
 const instant=z.iso.datetime().regex(/T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/)
   .transform(value=>new Date(value).toISOString());
-const cutoff=z.strictObject({asOf:instant});
+const cutoff=z.strictObject({
+  asOf:instant,
+  includeReplies:z.literal(true).optional(),
+  afterReply:evidenceRecordId.optional(),
+  evidenceVersion:z.string().regex(/^[a-f0-9]{64}$/).optional(),
+});
 export const listInput=shortlistInput.extend({supplyReach:cutoff.optional()});
 const comparison=shortlistInput.pick({limit:true,afterLead:true,supplyOpportunityId:true})
   .extend({supplyFrom:instant,supplyTo:instant,supplyReach:cutoff,includeLeads:z.literal(true).optional()});
@@ -23,7 +28,10 @@ async function admission(bindings:PlatformBindings,ctx:ToolContext,args:unknown)
     throw refused('insufficient_scope');
   const missing=scopes.filter(scope=>!ctx.scopes.includes(scope));
   if (missing.length) throw refused('insufficient_scope',{scope:missing.join(' ')});
-  const {supplyFrom:from,supplyTo:to,supplyReach:{asOf},...page}=parse(comparison,args);
+  const {supplyFrom:from,supplyTo:to,supplyReach:{asOf,...replies},...page}=parse(comparison,args);
+  const continuing=replies.includeReplies && (page.afterLead || replies.afterReply);
+  if ((continuing && !replies.evidenceVersion) || (!replies.includeReplies && (replies.afterReply || replies.evidenceVersion)))
+    throw refused('invalid_arguments',{field:'supplyReach',next:'Start with includeReplies true and use the returned evidenceVersion on each continuation.'});
   if (!(from<to && to<=asOf && Date.parse(asOf)<=ctx.now()))
     throw refused('invalid_arguments',{field:'supplyReach',next:'Use UTC instants with supplyFrom < supplyTo <= asOf <= now.'});
 
@@ -38,7 +46,7 @@ async function admission(bindings:PlatformBindings,ctx:ToolContext,args:unknown)
       throw error;
     }
   }
-  return {read,query,page,window:{from,to,asOf}};
+  return {read,query,page:{...page,...replies},window:{from,to,asOf}};
 }
 
 export async function classifyReach(bindings:PlatformBindings,ctx:ToolContext,args:unknown) {

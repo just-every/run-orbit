@@ -1,4 +1,4 @@
-import {conversationRows,evidenceLimit,outreach,replies,visibility,visibleLinks} from '../../forms/enquiry-evidence';
+import {evidenceLimit,outreach,replies,visibility,visibleLinks} from '../../forms/enquiry-evidence';
 import {customerSignalSql} from '../../signals/test-events';
 import {leadSupplySourceId} from '../../ingestion/source-authority';
 import {leadSignalType} from './supply';
@@ -16,13 +16,14 @@ receipts AS (
     max(l.record_id) FILTER (WHERE l.record_type='opportunity') AS deal
   FROM signals s JOIN signal_links l ON l.signal_id=s.id AND l.linked_at<=?6
   WHERE s.source_id=?3 AND s.type=?7 AND s.confidence='observed' AND ${customerSignalSql()}
-    AND s.received_at>=?4 AND s.received_at<?5 AND ${visibleLinks('s.id')}
+    AND s.received_at>=?4 AND s.received_at<?5 AND s.created_at<=?6 AND ${visibleLinks('s.id')}
   GROUP BY s.id HAVING count(*) FILTER (WHERE l.record_type='company')=1
 ),
 intake AS (
   SELECT r.*,c.id AS contact_id,
     CASE WHEN people>1 THEN 'ambiguous_contact'
       WHEN people=0 OR c.id IS NULL THEN 'missing_contact'
+      WHEN c.contactability='do_not_contact' THEN 'suppressed'
       WHEN deals>1 THEN 'ambiguous_opportunity'
       WHEN deals=0 THEN 'no_opportunity'
       WHEN original IS NOT NULL AND (json_extract(original,'$.companyId') IS NOT r.company_id
@@ -42,17 +43,20 @@ intake AS (
   LIMIT ${evidenceLimit+1}
 ),
 pairs AS (
-  SELECT contact_id,deal,company_id,min(received_at) AS start FROM intake
+  -- The shared mail query takes a lower bound on approval. For supply
+  -- search all retained approvals for this exact pair through the cutoff.
+  -- Only candidate replies need to follow the first intake in the window.
+  SELECT contact_id,deal,company_id,'' AS start,min(received_at) AS added_at FROM intake
   WHERE link='linked' GROUP BY contact_id,deal,company_id
 )`;
 
-const historyFilter = `AND t.recorded_at>p.start AND NOT EXISTS (
+const historyFilter = `AND NOT EXISTS (
   SELECT 1 FROM timeline_entry_records other WHERE other.timeline_entry_id=t.id
     AND ((other.record_type='contact' AND other.record_id<>p.contact_id)
       OR (other.record_type='opportunity' AND other.record_id<>p.deal)
       OR (other.record_type='company' AND other.record_id<>p.company_id))
 )`;
-const replyFilter = `AND NOT EXISTS (
+const replyFilter = `AND s.received_at>p.added_at AND s.created_at<=?6 AND NOT EXISTS (
   SELECT 1 FROM signal_links other WHERE other.signal_id=s.id AND other.record_type='company'
     AND other.record_id<>p.company_id AND other.linked_at<=?6
 )`;
@@ -65,12 +69,45 @@ export const reachMeasureSql = `${evidence}
 SELECT count(*) AS records FROM (
   SELECT 1 FROM intake UNION ALL SELECT 1 FROM mail UNION ALL SELECT 1 FROM replies LIMIT ${evidenceLimit+1}
 )`;
+
+// A missing or non-unique acceptance on a referenced, earlier approval
+// leaves that reference unresolved. It cannot establish another match.
+// Keep these comparisons inside D1 so no addresses or headers leave it.
+const matchCount = `CASE
+  WHEN r.matches<>1 THEN r.matches
+  WHEN json_type(s.payload_json,'$.data.references') IS NOT 'text'
+    OR json_type(s.payload_json,'$.email') IS NOT 'text' OR trim(json_extract(s.payload_json,'$.email'))=''
+    OR EXISTS (
+      SELECT 1 FROM mail m WHERE m.contact_id=r.contact_id AND m.deal=r.deal
+        AND m.approved_at<r.received_at AND m.accepted IS NULL
+        AND lower(trim(m.recipient_email))=lower(trim(json_extract(s.payload_json,'$.email')))
+        AND m.message_id LIKE '<%>' AND instr(json_extract(s.payload_json,'$.data.references'),m.message_id)>0
+    ) THEN 0
+  ELSE 1 END`;
+
 export const reachEvidenceSql = `${evidence}
 SELECT 'lead' AS kind,json_object(
   'leadId',id,'source',source,'addedAt',received_at,'companyId',company_id,'link',link,
-  'contactId',CASE WHEN people=1 AND link<>'changed_link' THEN contact_id END,
+  'contactId',CASE WHEN people=1 AND link NOT IN ('changed_link','suppressed') THEN contact_id END,
   'opportunityId',CASE WHEN link='linked' THEN deal END) AS data FROM intake
-${conversationRows}`;
+UNION ALL
+SELECT 'mail',json_object('contact_id',m.contact_id,'opportunityId',m.deal,'messageId',m.id,'draftId',m.draft_id,
+  'revision',m.revision,'store',m.store,'approvedAt',m.approved_at,'acceptedAt',m.accepted,
+  'acceptanceEntryId',m.acceptance_entry,'acceptanceOccurredAt',t.occurred_at,
+  'deliveredAt',m.delivered,'deliveryEntryId',json_extract(m.delivery,'$[1]'),
+  'deliveryOccurredAt',json_extract(m.delivery,'$[2]'),'failedAt',m.failed)
+FROM mail m LEFT JOIN timeline_entries t ON t.id=m.acceptance_entry
+UNION ALL
+SELECT 'reply',json_object('contact_id',r.contact_id,'opportunityId',r.deal,'signalId',r.id,
+  'receivedAt',r.received_at,'occurredAt',r.occurred_at,'receiptRecordedAt',e.created_at,
+  'contactLinkedAt',person.linked_at,'opportunityLinkedAt',deal.linked_at,
+  'testimony',r.testimony,'links',r.links,'eventId',r.event_id,'receipt',r.receipt,
+  'matches',${matchCount},'messageId',CASE WHEN r.matches=1 THEN r.message END)
+FROM replies r JOIN signals s ON s.id=r.id
+LEFT JOIN mail_provider_events e ON e.id=r.receipt
+JOIN signal_links person ON person.signal_id=r.id AND person.record_type='contact' AND person.record_id=r.contact_id
+JOIN signal_links deal ON deal.signal_id=r.id AND deal.record_type='opportunity' AND deal.record_id=r.deal
+LIMIT ${evidenceLimit+1}`;
 
 export function reachBindings(from:string,to:string,asOf:string) {
   return [leadSupplySourceId,from,to,asOf,leadSignalType];
