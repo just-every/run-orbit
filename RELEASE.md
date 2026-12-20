@@ -1,14 +1,14 @@
-# Orbit 0.4.44
+# Orbit 0.4.45
 
 Date: 2026-12-20
 
-Previous version: 0.4.43
+Previous version: 0.4.44
 
-Full operators with prospects:read can pass supplyOpportunityId to orbit.prospects.list to trace a supplied deal to its first linked customer reply and the first qualifying stage change after receipt. The current lifecycle is separate, so reopening the deal keeps its qualification history. Details and source counts require strictly ordered timestamps. Missing or simultaneous events cannot establish that sequence.
+Give each new lead a unique deliveryKey within its source. After a lost acknowledgement, a full operator with prospects:read can call orbit.prospects.read_delivery with sourceName and deliveryKey. Use the original opportunityId as supplyOpportunityId in orbit.prospects.list to check the linked reply and strictly later qualification separately from current lifecycle. Existing matches and suppressed leads create no delivery evidence. A match grants no contact permission and proves neither attribution nor payment.
 
 ## Upgrade and recovery
 
-Use the signed update from 0.4.43. No migration is required. To undo, restore the 0.4.43 reporting code in a signed forward release on the same installation. Keep 0100_agent_access_revocations.sql, all token retirements, data and the migration ledger. Never replay messages.
+Use the signed update from 0.4.44. No migration is required. To undo, restore the 0.4.44 code in a signed forward release on the same installation. Keep 0100_agent_access_revocations.sql, the complete migration ledger, all data, delivery keys and token retirements. Never redeliver leads or replay messages.
 
 The instructions in the signed 0.4.35 files to return to 0.4.34 or restore a D1 bookmark in place are withdrawn. After the 0.4.35 schema changes (`0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`), recovery is forward-only on the same installation. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages.
 
