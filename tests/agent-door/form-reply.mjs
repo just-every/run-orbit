@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {conversationCohort, stoppedCohort} from './form-cohort.mjs';
+import {replyCutoff} from './reply-cutoff.mjs';
 import {reviewedConsent} from '../support/delegation-consent.mjs';
 import {random} from '../../src/core/features/delegation/protocol.ts';
 import {challenge} from '../../src/core/features/delegation/token.ts';
@@ -130,6 +131,7 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   await worker.adopt(limited);
   assert.deepEqual(await signal(reply.signal.id), reply);
   assert.equal((await call('orbit.signals.read', sensitive, 'signals:read')).code, 'policy_blocked');
+  assert.equal((await call('orbit.signals.read', {...sensitive, asOf:reply.signal.received_at}, 'signals:read')).code, 'policy_blocked');
   await worker.adopt();
   const correspondence = args => manager('signals.read', args, 'signals:read');
   assert.equal((await correspondence({...sensitive, reply_opportunity_id: crypto.randomUUID()})).reply, null);
@@ -176,6 +178,7 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   assert.equal((await correspondence(sensitive)).reply.body, body);
   assert.deepEqual(await signal(reply.signal.id), reply);
   await conversationCohort(worker, {form, receipt, message, sent, reply: reply.signal, beforeReply, provider, submitAgain});
+  await replyCutoff(worker, {receipt, message, sensitive, beforeReply, signal:reply.signal, body, stage});
   await worker.stop();
   await worker.restart(async db => {
     assert.equal(await db.prepare('SELECT count(*) n FROM record_mail_outbound_messages').first('n'), 1);
@@ -184,6 +187,8 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   await stoppedCohort(worker, form, receipt);
   assert.equal((await contact()).status, 401);
   assert.equal((await call('orbit.signals.read', sensitive, 'signals:read')).status, 401);
+  assert.equal((await call('orbit.signals.read', {...sensitive, asOf:reply.signal.received_at}, 'signals:read')).status, 401);
+  assert.equal((await call('orbit.drafts.read', {opportunity_id:id, asOf:beforeReply}, 'drafts:read')).status, 401);
   assert.equal((await call('orbit.records.update', qualify, 'records:write')).status, 401);
   assert.equal(sends.length, 1);
   console.log('PASS separate qualification, exact connector, revocation and Stop', {

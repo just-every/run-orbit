@@ -1,11 +1,12 @@
 /** The approved row owns the deal, recipient and rendered copy. A record's
  * composition origin (including closed-deal history) is a separate fact.
  * Never substitute a draft, a timeline body or today's contact links. */
-function mailRows(projection:'metadata'|'message'|'preview') {
+export function mailRows(projection:'metadata'|'message'|'preview',view:'current'|'approval'='current') {
   const text = projection==='metadata' ? '' : ',m.subject,m.body';
   const sender = projection==='preview' ? '' : ',m.operator_id,m.provider_message_id';
-  const columns = `m.id,m.opportunity_id,m.contact_id,m.draft_id,m.revision,m.state,
-    m.created_at,m.approved_at,m.scheduled_at,m.first_attempt_at,m.updated_at${sender}${text}`;
+  const facts = view==='approval' ? 'm.created_at,m.approved_at,m.operator_id'
+    : `m.state,m.created_at,m.approved_at,m.scheduled_at,m.first_attempt_at,m.updated_at${sender}`;
+  const columns = `m.id,m.opportunity_id,m.contact_id,m.draft_id,m.revision,${facts}${text}`;
   const match = 'm.opportunity_id=?1 AND (?2 IS NULL OR m.contact_id=?2)';
   return `SELECT ${columns},'opportunity' AS store,'opportunity' AS origin_type,
       m.opportunity_id AS origin_id,NULL AS history_opportunity_id

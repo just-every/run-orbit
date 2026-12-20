@@ -4,6 +4,7 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {formsWorker} from '../support/forms-worker.ts';
 import {mailTransportKeys} from '../support/mail-transport-client.ts';
 import {inbound} from './form-reply.mjs';
+import {incompleteReplies} from './reply-cutoff.mjs';
 import {readCohort} from './form-cohort.mjs';
 
 const provider = mailTransportKeys(), sends = [];
@@ -66,6 +67,52 @@ async function submit({formId, operationId, slug, revision}) {
   return {formId, from, to: now()};
 }
 
+// Exercise the other correspondence store and a real operator correction.
+// The deleted link cannot be reconstructed from the current association.
+async function capturedReply(deal,contactId,reference) {
+  const before = now(), subject = 'Captured workshop reply', body = 'Please reserve an afternoon.';
+  const raw = ['From: '+email,'To: owner@orbit.example.test','Subject: '+subject,
+    'Date: '+new Date(Date.now()-60000).toUTCString(),'Message-ID: <capture@threads.example.test>',
+    'In-Reply-To: '+reference,'Content-Type: text/plain; charset=utf-8','',body].join('\r\n');
+  const files = new FormData();
+  files.append('files',new File([raw],'reply.eml',{type:'message/rfc822'}));
+  const upload = await native('/api/v1/capture/imports',files);
+  assert.equal(upload.status,201,await upload.text());
+  const {signals} = (await call('orbit.signals.list',{opportunity_id:deal},'signals:read')).data;
+  const {id,received_at:asOf} = signals.find(s=>s.subject===subject);
+  const read = (reply_opportunity_id,through=asOf) =>
+    call('orbit.signals.read',{id,asOf:through,reply_opportunity_id},'signals:read');
+  assert.equal((await read(deal,before)).code,'resource_unavailable');
+  assert.ok(!JSON.stringify(await read()).includes(body));
+  const linked = (await read(deal)).data;
+  assert.deepEqual(linked.replyReceipt,{source:'capture',recorded_at:asOf});
+  assert.equal(linked.reply.body,body);
+
+  const stage_id = (await call('orbit.records.read',{kind:'opportunity',id:deal},'records:read')).data.fields.stage_id;
+  const saved = await native('/api/v1/records/opportunity',{title:'Other project',stage_id,value_cents:0,
+    contact_ids:[contactId],primary_contact_id:contactId});
+  assert.equal(saved.status,201);
+  const {id:other} = await saved.json();
+  const path = '/api/v1/capture/signals/'+id+'/deal-links';
+  const {revision} = await (await native(path)).json();
+  assert.equal((await native(path,{opportunityId:other,revision,requestId:crypto.randomUUID()})).status,200);
+  const old = (await read(other)).data;
+  assert.ok(!old.links.some(l=>l.record_type==='opportunity'));
+  assert.equal(old.reply,null);
+  assert.equal(old.coverage.complete,false);
+  assert.equal((await read(deal)).data.reply,null);
+  const corrected = (await read(other,now())).data;
+  const changed = corrected.links.find(l=>l.record_id===other).linked_at;
+  assert.ok(changed>asOf);
+  assert.equal((await read(other,changed)).data.reply.body,body);
+  assert.equal((await native('/api/v1/records/contact/'+contactId,
+    {base:{contactability:'contactable'},changes:{contactability:'do_not_contact'}},'PATCH')).status,200);
+  const suppressed = (await read(other,changed)).data;
+  assert.equal(suppressed.reply,null);
+  assert.equal(suppressed.links.find(l=>l.record_id===contactId).contactabilityNow,'do_not_contact');
+  console.log('PASS capture receipt, native relink, missing old link, inclusive new link and later stop');
+}
+
 try {
   await worker.adopt();
   const {formId, from, to} = await submit(await publish('threads', true));
@@ -125,6 +172,12 @@ try {
   assert.equal(later.cohort.totals.firstOutreach, 0);
   assert.equal(later.cohort.totals.matchedReplies, 0);
   assert.deepEqual((await check()).cohort.totals, cohort.totals);
+  const mail = await call('orbit.drafts.read', {opportunity_id:deal,contact_id:contactId,asOf:receipt.evidence.firstOutreach.acceptedAt}, 'drafts:read');
+  assert.deepEqual(mail.data.messages.map(m=>[m.store,m.id,m.acceptedAt,m.delivery]),
+    [['opportunity',first,receipt.evidence.firstOutreach.acceptedAt,'unknown']]);
+  await incompleteReplies(worker,deal);
+  await capturedReply(deal,contactId,a);
+  assert.equal(sends.length,2);
   console.log('PASS an existing deal on a second form inherits no prior outreach or replies');
   console.log('PASS native deal mail, by-hand exclusion, ambiguous references and two unique replies on one deal');
 } finally {
