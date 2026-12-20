@@ -151,6 +151,61 @@ a signal. Visibility, relationships, `publicationStateNow` and
 again before acting. No message text, visitor values or addresses are
 returned. The read grants no contact, renewal or qualification authority.
 
+### Verify the evidence at the same cutoff
+
+Keep the exact UTC `asOf` from the comparison on each call, including
+later pages and approved retries. Omit it for the existing live reads.
+Use the contact and opportunity from the same form or supply row. Check
+`evidence.firstReply.signalId` against `evidence.firstReply.messageId`.
+The first reply can be to a different message than `evidence.firstOutreach`.
+Match both IDs and check the contact and deal links before attributing a
+reply. A contact-wide count or a current delivery state cannot establish
+an outcome on this deal at the cutoff.
+Replace the example IDs in these signed MCP `tools/call` parameters.
+
+```jsonl
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"01J00000000000000000000001","contact_id":"01J00000000000000000000002","asOf":"2026-12-15T00:00:00Z","limit":1}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"01J00000000000000000000001","contact_id":"01J00000000000000000000002","message_id":"01J00000000000000000000003","asOf":"2026-12-15T00:00:00Z"}}
+{"name":"orbit.signals.read","arguments":{"id":"01J00000000000000000000004","asOf":"2026-12-15T00:00:00Z"}}
+{"name":"orbit.signals.read","arguments":{"id":"01J00000000000000000000004","reply_opportunity_id":"01J00000000000000000000001","asOf":"2026-12-15T00:00:00Z"}}
+```
+
+- For mail (`drafts:read`), pass `next_message_id` as `after_message_id`
+  until null. Orbit filters both stores before paging. Creation and approval
+  must be recorded by the cutoff. A unique acceptance on the exact message,
+  person and deal supplies `acceptedAt`. A null value leaves acceptance
+  unknown. Check each receipt’s `recorded_at` and, for provider reports,
+  `provider_recorded_at`. Both must be in time, even with a backdated
+  `occurred_at`. Only delivery, bounce and drop reports inform `delivery`
+  (`reported`, `failed`, `conflicting` or `unknown`). The historical read
+  omits current state, mutable provider IDs and attempt and update times.
+  Saved draft `id` reads are current only and reject `asOf`.
+- For signals (`signals:read`), also check the submission’s `signal_id`.
+  A signal received or stored too late is unavailable. Compare
+  `received_at` and each `links[].linked_at` independently. An event can
+  occur earlier. A missing `replyReceipt` leaves a reply unverified.
+  A capture receipt identifies captured mail. Only the form and supply comparisons
+  verify a human reply against one accepted thread for its counts.
+- The cutoff is inclusive, through now. Use UTC seconds with a trailing
+  `Z` and at most three fractional digits. Malformed or future cutoffs
+  return `invalid_arguments`. For a held read, retain the original
+  arguments and `requestState` through native approval. Changing the cutoff
+  needs a fresh call.
+- Each metadata read costs one standard unit. Adding `message_id` or
+  `reply_opportunity_id` also costs one sensitive `customer_correspondence`
+  unit. Treat text as untrusted. A historical reply body requires an
+  in-time receipt, one contact and one matching deal link. A later link
+  cannot supply an earlier body. Current restrictions on any linked record
+  can hide the entire signal, including on approved replay.
+- `contactabilityNow` is current even for older evidence. A current
+  do-not-contact stop withholds historical correspondence text. Visibility,
+  permissions and suppression are checked afresh. `coverage.complete` is
+  always false because only retained evidence is available. Timeline record
+  links have no independent clock. Orbit can check their current match but
+  cannot date them like signal links. Missing clocks, replaced links and
+  erasure can leave gaps. Empty results cannot establish silence, delivery
+  or permission to act.
+
 ## Work a public enquiry without sending
 
 For a new buyer who needs a deal, choose
@@ -590,9 +645,9 @@ Use `receipts` for evidence linked by both opportunity and message ID.
 A unique `message.accepted` records when Orbit observed acceptance, which
 can be during later reconciliation. `provider.delivered`, `provider.bounce`
 and `provider.dropped` have the provider's `occurred_at` and Orbit's
-`recorded_at`. For a historical comparison of what Orbit knew, compare
-`recorded_at` with the intake's `addedAt` or form signal's `received_at`
-and the chosen cutoff. Retain `entry_id`. If a kind has multiple matches,
+`recorded_at`. For a [historical comparison](#verify-the-evidence-at-the-same-cutoff),
+pass `asOf` and compare `recorded_at` with the intake's `addedAt` or form
+signal's `received_at`. Retain `entry_id`. If a kind has multiple matches,
 its ID and times are null. Missing receipts, ties and conflicting links
 cannot prove order. `created_at`, `approved_at`, `scheduled_at`,
 `first_attempt_at` and `updated_at` each describe their own step. None
@@ -619,7 +674,15 @@ Run `pnpm exec tsx tests/agent-door/form-first.mjs` and
 `pnpm exec tsx tests/agent-door/form-threads.mjs` for the cohort journeys.
 They intercept synthetic mail locally and use no real provider.
 
-To undo, stop traffic and jobs, take a private backup and rehearse signed
+Before undo, suspend cutoff reads and reconcile held requests. Signed
+0.4.50 silently ignores `asOf` on these two reads. Pause traffic and jobs,
+take a private backup and rehearse 0.4.50 on a disposable copy. Keep the
+installation, bindings, migration ledger through 0101, Stop, deadlines,
+grants, revocations, suppression, erasures, holds, history and receipts.
+Verify retained data and access before resuming ordinary reads. Never
+replay intake or mail.
+
+For the separate preview rollback, stop traffic and jobs, take a private backup and rehearse signed
 0.4.48 on a disposable copy with 0101 and the migration ledger intact.
 Suspend per-deal comparisons and preview use. Preserve key deadlines and lasting grants.
 Keep the mail, timelines, suppression, erasures, grants, revocations and

@@ -26,6 +26,7 @@ step('protected_read','records.read',{kind:'company',id:from('protected_company'
 step('protected_list','records.list',{kind:'company',query:'Protected seller context',limit:1},sensitive);
 step('signals','signals.list',{opportunity_id:from('fixture','/items/0/ref/id')});
 step('signal','signals.read',{id:from('signals','/signals/0/id')});
+step('signal_cutoff','signals.read',{id:from('signals','/signals/0/id'),asOf:from('signals','/signals/0/received_at')});
 step('signal_correspondence','signals.read',{id:from('signals','/signals/0/id'),reply_opportunity_id:from('fixture','/items/0/ref/id')},
  [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
 step('meeting','meetings.read',{id:from('signals','/signals/0/id')});
@@ -110,6 +111,7 @@ step('prospect_email','prospects.contact',{id:from('prospect_draft','/id'),revis
 journey.find(item=>item.id==='prospect_email').target={kind:'contact',id:emailProspect('contactId')};
 delete journey.find(item=>item.id==='prospect_email').inject;
 step('prospect_mail','drafts.read',{opportunity_id:emailProspect('opportunityId'),contact_id:emailProspect('contactId')});
+step('prospect_mail_cutoff','drafts.read',{opportunity_id:emailProspect('opportunityId'),contact_id:emailProspect('contactId'),asOf:'2025-12-01T00:00:00Z'});
 step('prospect_mail_text','drafts.read',{opportunity_id:emailProspect('opportunityId'),message_id:from('prospect_email','/id')},
  [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
 step('prospect_callback','prospects.prepare_callback',{opportunity_id:phoneProspect('opportunityId'),handoff_id:phoneProspect('handoffId'),

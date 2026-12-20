@@ -6,8 +6,10 @@ import {domainEventStatements} from '../effects/event-statements';
 import {GraphRecords} from '../graph/repository';
 import {AgentAccess} from './native-access';
 import {objectSchema,string} from './records';
+import {asOfInput,cutoff,observation} from './evidence-cutoff';
+import {historicalMailSql,mailEvidence} from './mail-evidence';
 
-const scope = {opportunity_id:string,contact_id:string};
+const scope = {opportunity_id:string,contact_id:string,asOf:asOfInput};
 const page = {after_message_id:string,limit:{type:'integer',minimum:1,maximum:50}};
 export const draftReadInput = {
   ...objectSchema({id:string,...scope,...page,message_id:string},[]),
@@ -27,10 +29,14 @@ export async function outreachHistory(bindings:PlatformBindings,ctx:ToolContext,
   const deal = await graph.getRecord(actor,{...actor,type:'opportunity',id},['id']);
   access.addDependencyFences(actor,revisionGuard('graph_records',id,actor.workspaceId,deal.ref.revision,'opportunity'),'outreach-history');
   const limit = Number(args.limit??25);
-  const {results} = await graph.read<{id:string;receipts:string}>(actor,opportunityMailSql(message===null ? 'metadata' : 'message'),
-    [id,contact,message,args.after_message_id??'',limit+1]);
-  const rows = results.slice(0,limit).map(row=>({...row,receipts:JSON.parse(row.receipts)}));
-  if (message!==null) return {message:rows.length===1 ? rows[0] : null};
-  return {opportunity_id:id,contact_id:contact,messages:rows,
+  const asOf = cutoff(args.asOf,ctx), projection = message===null ? 'metadata' : 'message';
+  const sql = asOf ? historicalMailSql(projection) : opportunityMailSql(projection);
+  const params = [id,contact,message,args.after_message_id??'',limit+1];
+  if (asOf) params.push(asOf,actor.tenantId,actor.workspaceId);
+  const {results} = await graph.read<{id:string;receipts:string}>(actor,sql,params);
+  const rows = results.slice(0,limit).map(row=>asOf ? mailEvidence(row) : {...row,receipts:JSON.parse(row.receipts)});
+  const window = asOf ? observation(asOf) : {};
+  if (message!==null) return {...window,message:rows.length===1 ? rows[0] : null};
+  return {...window,opportunity_id:id,contact_id:contact,messages:rows,
     next_message_id:results.length>limit ? rows.at(-1)!.id : null};
 }

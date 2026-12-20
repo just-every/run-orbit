@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {repeatEnquiry,selectedRecordOnly} from './outreach-context.mjs';
+import {mailCutoff} from './mail-cutoff.mjs';
 import {createId} from '../../src/core/shared/ids.ts';
 import {mailTransportKeys} from '../support/mail-transport-client.ts';
 import {formsWorker} from '../support/forms-worker.ts';
@@ -22,9 +23,9 @@ async function tool(name, args, scope) {
 
 // Exercise signature verification, correlation, local receipt times and replay
 // in the built Worker. The network edge signs only synthetic delivery events.
-async function report(email, id, event, at) {
+async function report(email, id, event, at, type) {
   const timestamp = Math.floor(Date.parse(at)/1000);
-  const body = [{sg_event_id:crypto.randomUUID(),event,timestamp,email,rer_delivery_id:id,rer_product:'orbit'}];
+  const body = [{sg_event_id:crypto.randomUUID(),event,type,timestamp,email,rer_delivery_id:id,rer_product:'orbit'}];
   const headers = await provider.headers('sendgrid',Buffer.from(JSON.stringify(body)),'192.0.2.20');
   const path = '/api/v1/mail/events/sendgrid';
   assert.equal((await worker.request(path,body)).status,401);
@@ -296,6 +297,10 @@ try {
   restricted.rules.push({id:'deny-body',class:'sensitive',do:'blocked'});
   await worker.adopt(restricted);
   assert.equal((await getText()).code,'policy_blocked');
+  const past = {...messageArgs,asOf:at};
+  const historical = () => call('orbit.drafts.read',past,'drafts:read');
+  assert.equal((await historical()).code,'policy_blocked');
+  assert.equal((await history({asOf:at})).messages.length,all.length);
   assert.equal((await call('orbit.assistance.preview',previewArgs,'drafts:read')).code,'policy_blocked');
   assert.deepEqual((await history()).messages,all);
   await operator('records/opportunity/'+a+'/lifecycle',{state:'lost',reason:'Synthetic close'});
@@ -306,8 +311,10 @@ try {
   assert.ok(held.meta?.['com.runeditrun/approval']?.id);
   await worker.adopt(autonomousPolicy(),{paused:true});
   assert.equal((await getText()).code,'agents_paused');
+  assert.equal((await historical()).code,'agents_paused');
   await worker.adopt(autonomousPolicy(),{revoked:{agents:[],consents:['forms-consent']}});
   assert.equal((await getText()).status,401);
+  assert.equal((await historical()).status,401);
   assert.equal((await call('orbit.assistance.preview',previewArgs,'drafts:read')).status,401);
   assert.equal((await call('',{uri},'drafts:read')).status,401);
   await worker.restart(async db=>{
@@ -318,13 +325,18 @@ try {
   assert.equal((await getText()).status,401);
   await worker.adopt();
   assert.deepEqual((await getText()).data.message,delivered);
+  await mailCutoff(worker,{a,b,person,secondPerson,ids,bounce,later,separate,at,between,reportRow,
+    linked,initial,bounced,receipt,permanentBounce:()=>report(email,ids.delivered,'bounce',between,'bounce')});
   assert.equal((await native('/api/v1/records/contact/'+person,{confirmed:true},'DELETE')).status,200);
   assert.equal(await exact(ids.delivered),null);
+  assert.equal((await historical()).data.message,null);
+  assert.equal((await call('orbit.signals.read',{id:initial.signal_id,asOf:at},'signals:read')).code,'resource_unavailable');
   assert.deepEqual((await history()).messages,[]);
   assert.deepEqual((await read({opportunity_id:a,message_id:separate})).message,otherRecipient);
   assert.equal((await call('',{uri},'drafts:read')).contents,undefined);
   await worker.stop();
   assert.equal((await getText()).status,401);
+  assert.equal((await historical()).status,401);
   console.log('PASS scopes, record sharing, policy, pause, revocation, restart, erasure and Stop');
 } finally {
   await worker.dispose();

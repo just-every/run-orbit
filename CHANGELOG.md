@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.51 — 2026-12-20
+
+- Pass the same inclusive UTC asOf to orbit.drafts.read and orbit.signals.read to check a form or supply comparison. Match the contact and deal on retained approvals, receipts and dated signal links. Late reports stay out. Visibility and suppression are current. Missing records or clocks leave gaps.
+
+### Upgrade and recovery
+
+No migration from 0.4.50. Keep the existing full operator, read scopes and sensitive policy. Before undo, suspend cutoff reads and reconcile held requests. Signed 0.4.50 silently ignores asOf on these two tools. Pause traffic and jobs, take a private backup and rehearse 0.4.50 on a disposable copy. Keep the installation, settings, bindings, schema and migration ledger through 0101, capture terms, key deadlines, ongoing grants, revocations, Stop, erasures, holds, approvals, history and receipts. Verify retained data and access before resuming ordinary reads. Never replay intake or mail. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.50 — 2026-12-20
 
 - Use supplyReach on orbit.prospects.list to compare supplied deals by source at a fixed cutoff. Count distinct deals with accepted email, reported delivery and matched human replies separately. Check coverage and follow the receipt IDs across both mail stores. The comparison returns no message text and grants no permission to send.

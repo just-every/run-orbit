@@ -1152,6 +1152,36 @@
       }
     },
     {
+      "id": "signal_cutoff",
+      "tool": "orbit.signals.read",
+      "args": {
+        "id": {
+          "$from": "signals",
+          "pointer": "/signals/0/id"
+        },
+        "asOf": {
+          "$from": "signals",
+          "pointer": "/signals/0/received_at"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
       "id": "signal_correspondence",
       "tool": "orbit.signals.read",
       "args": {
@@ -2675,6 +2705,37 @@
           "$fixture": "prospects",
           "pointer": "/email/contactId"
         }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "prospect_mail_cutoff",
+      "tool": "orbit.drafts.read",
+      "args": {
+        "opportunity_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/opportunityId"
+        },
+        "contact_id": {
+          "$fixture": "prospects",
+          "pointer": "/email/contactId"
+        },
+        "asOf": "2025-12-01T00:00:00Z"
       },
       "expect": [
         {

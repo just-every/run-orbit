@@ -38,7 +38,12 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
  let worker:Awaited<ReturnType<typeof start>>;
  const request=(path:string,body?:unknown,headers:Record<string,string>={},method='POST')=>worker.fetch(origin+path,{
   ...(body===undefined?{}:{method,body:JSON.stringify(body)}),headers:{Origin:origin,'Content-Type':'application/json',...headers},redirect:'manual'});
- const native=(path:string,body?:unknown,method?:string)=>request(path,body,{Cookie:cookie},method);
+ const native=async(path:string,body?:unknown,method?:string)=>{
+  if(!(body instanceof FormData))return request(path,body,{Cookie:cookie},method);
+  const upload=new Request(origin+path,{method:method??'POST',body});
+  return worker.fetch(upload.url,{method:upload.method,body:new Uint8Array(await upload.arrayBuffer()),redirect:'manual',
+    headers:{Origin:origin,Cookie:cookie,'Content-Type':upload.headers.get('content-type')!}});
+ };
  const formPost=(path:string,fields:Record<string,string>,operator=false)=>worker.fetch(origin+path,{
   method:'POST',headers:{Origin:origin,...(operator?{Cookie:cookie}:{})},body:new URLSearchParams(fields),redirect:'manual'});
  const inbound=(body:Uint8Array<ArrayBuffer>,headers:Record<string,string>)=>worker.fetch(origin+'/api/v1/mail/events/reply',{
