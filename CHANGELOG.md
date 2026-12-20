@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.44 — 2026-12-20
+
+- Full operators with prospects:read can pass supplyOpportunityId to orbit.prospects.list to trace a supplied deal to its first linked customer reply and the first qualifying stage change after receipt. The current lifecycle is separate, so reopening the deal keeps its qualification history. Details and source counts require strictly ordered timestamps. Missing or simultaneous events cannot establish that sequence.
+
+### Upgrade and recovery
+
+Use the signed update from 0.4.43. No migration is required. To undo, restore the 0.4.43 reporting code in a signed forward release on the same installation. Keep 0100_agent_access_revocations.sql, all token retirements, data and the migration ledger. Never replay messages. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.43 — 2026-12-20
 
 - Full operators with prospects:read can use orbit.prospects.list to count won, lost and open deals by lead source. Each lead follows only the opportunity linked at intake. Reopening a deal moves it back to open. A win does not establish payment or revenue.
