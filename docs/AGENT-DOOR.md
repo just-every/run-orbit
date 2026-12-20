@@ -120,14 +120,12 @@ clock even when a sender’s event clock differs. Repeat the call with
 `before` set to the returned `nextBefore` until null. Keep the form and
 window fixed. **Read `cohort.totals` once** across all pages.
 
-| Measure | What counts |
-| --- | --- |
-| `enquiries` | Accepted submissions. A visitor retry of the same key counts once. A new request counts again. |
-| `opportunities` | Distinct opportunities with one exact submission signal, person and linked deal. `createdOpportunities` counts those created by the enquiry. |
-| `firstOutreach` | Distinct deals with a recorded email acceptance for that enquirer after intake. Drafts, manual reports and pending sends supply no acceptance. |
-| `pairs`, `firstOutreachDeliveredPairs` | Distinct person/deal pairs and those with a delivery report on their first accepted email. |
-| `matchedReplies` | Distinct observed human SendGrid reply signals with a verified receipt, exact person and deal, sender and one matching accepted message reference. |
-| `repliedOpportunities` | Distinct deals with at least one such reply. Use this for conversations per linked deal or per reached deal when the denominator is positive. |
+- `enquiries` — Accepted submissions. A visitor retry of the same key counts once. A new request counts again.
+- `opportunities` — Distinct opportunities with one exact submission signal, person and linked deal. `createdOpportunities` counts those created by the enquiry.
+- `firstOutreach` — Distinct deals with a recorded email acceptance for that enquirer after intake. Drafts, manual reports and pending sends supply no acceptance.
+- `pairs`, `firstOutreachDeliveredPairs` — Distinct person/deal pairs and those with a delivery report on their first accepted email.
+- `matchedReplies` — Distinct observed human SendGrid reply signals with a verified receipt, exact person and deal, sender and one matching accepted message reference.
+- `repliedOpportunities` — Distinct deals with at least one such reply. Use this for conversations per linked deal or per reached deal when the denominator is positive.
 
 Check `submissions[].link` and the receipt IDs. `createOpportunity` is the
 effective setting on the published revision (enabled when omitted).
