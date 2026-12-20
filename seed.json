@@ -1,7 +1,7 @@
 {
   "id": "orbit",
   "name": "Orbit",
-  "version": "0.4.46",
+  "version": "0.4.47",
   "maturity": "complete-workflow-implementation; acceptance requires pinned runtime and native receipts",
   "capabilities": [
     {

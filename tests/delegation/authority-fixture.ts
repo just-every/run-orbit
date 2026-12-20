@@ -1,3 +1,4 @@
+import {reviewedConsent} from '../support/delegation-consent.mjs';
 import assert from 'node:assert/strict';
 import { testAuth } from '../support/test-auth';
 import {nativeDelegation} from '../support/app';
@@ -17,9 +18,9 @@ export async function authorityFixture(db:D1Database){
  const session=await auth.createSession('owner'),cookie=`__Host-orbit_session=${session.token}`,native=nativeDelegation(db),api=delegationRoutes(db);
  const form=(path:string,body:Record<string,string>)=>native.request('https://orbit.test'+path,{method:'POST',headers:{Cookie:cookie,Origin:'https://orbit.test'},body:new URLSearchParams(body)});
  assert.equal((await form('/clients',{id:'slate',redirect_uri:'https://slate.test/callback'})).status,303);
- async function grant(scope='crm.evidence.read crm.handoff.write',targets=['opportunities/opp']){
+ async function grant(scope='crm.evidence.read crm.handoff.write',targets=['opportunities/opp'],duration='30-days'){
   const verifier=random(),input={client_id:'slate',redirect_uri:'https://slate.test/callback',response_type:'code',state:random(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope,targets:JSON.stringify(targets)};
-  const consent=await form('/authorize',input);assert.equal(consent.status,303,await consent.clone().text());
+  const consent=await form('/authorize',{...await reviewedConsent(input,(path:string)=>native.request('https://orbit.test'+path.slice('/delegation'.length),{headers:{Cookie:cookie}})),duration});assert.equal(consent.status,303,await consent.clone().text());
   const code=new URL(consent.headers.get('Location')!).searchParams.get('code')!;
   const exchange=await api.request('https://orbit.test/token',{method:'POST',body:new URLSearchParams({grant_type:'authorization_code',client_id:'slate',redirect_uri:input.redirect_uri,code,code_verifier:verifier})});
   assert.equal(exchange.status,200);const token=(await exchange.json()).access_token as string;

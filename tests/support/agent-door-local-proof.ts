@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {reviewedConsent} from './delegation-consent.mjs';
 import {Hono} from 'hono';
 import {nativeDelegationRoutes} from '../../src/core/features/delegation/native';
 import {delegationRoutes} from '../../src/core/features/delegation/routes';
@@ -13,7 +14,9 @@ export async function localAgentCredentialProof(bindings:PlatformBindings,cookie
  const app=new Hono();app.route('/delegation',nativeDelegationRoutes(bindings.DB,request=>operatorFromRequest(request,bindings),(request,action,returnTo)=>requireStepUp(request,bindings,action,returnTo)));app.route('/api/delegation/v1',delegationRoutes(bindings.DB));
  const form=(path:string,body:Record<string,string>)=>app.request(origin+path,{method:'POST',headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(body)});
  assert.equal((await form('/delegation/clients',{id:client,redirect_uri:callback})).status,303);
- const consent=await form('/delegation/authorize',{client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.handoff.write',targets:JSON.stringify(['opportunities/'+opportunityId])});
+ const query={client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.handoff.write',targets:JSON.stringify(['opportunities/'+opportunityId])};
+ const approval=await reviewedConsent(query,(path:string)=>app.request(origin+path,{headers:{Cookie:cookie}}));
+ const consent=await form('/delegation/authorize',approval);
  assert.equal(consent.status,303,await consent.clone().text());
  const code=new URL(consent.headers.get('location')!).searchParams.get('code')!;
  const exchanged=await form('/api/delegation/v1/token',{grant_type:'authorization_code',client_id:client,redirect_uri:callback,code,code_verifier:verifier});assert.equal(exchanged.status,200);

@@ -52,15 +52,16 @@ export function nativeDelegationRoutes(db:D1Database,authenticate:(request:Reque
  });
  app.route('/',manualConnectionRoutes(db));
  app.post('/clients',async c=>{const p=z.object({id:z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),redirect_uri:z.string().url(),allow_loopback:z.literal('1').optional()}).strict().safeParse(await c.req.parseBody());if(!p.success)deny(400,'INVALID_REQUEST');const x=p.data!,url=new URL(x.redirect_uri),loopback=url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)&&(Boolean(x.allow_loopback)||url.href===ownCallback(new URL(c.req.url).origin));if(url.username||url.password||url.hash||!(url.protocol==='https:'||loopback))deny(400,'INVALID_REQUEST');await nativeMutation(db,c.get('operator').operatorId,[db.prepare('INSERT INTO delegation_clients(id,redirect_uri,origin,allow_loopback) VALUES(?,?,?,?)').bind(x.id,url.href,url.origin,loopback?1:0)]);return c.redirect('/delegation/settings',303);});
- app.post('/clients/:id/disable',async c=>{await nativeMutation(db,c.get('operator').operatorId,[db.prepare('UPDATE delegation_clients SET enabled=0 WHERE id=?').bind(c.req.param('id')),db.prepare('UPDATE delegation_grants SET revoked_at=? WHERE client_id=?').bind(new Date().toISOString(),c.req.param('id'))]);return c.redirect('/delegation/settings',303);});
- app.post('/grants/:id/revoke',async c=>{await nativeMutation(db,c.get('operator').operatorId,[db.prepare('UPDATE delegation_grants SET revoked_at=? WHERE id=?').bind(new Date().toISOString(),c.req.param('id'))]);return c.redirect('/delegation/settings',303);});
+ app.post('/clients/:id/disable',async c=>{await nativeMutation(db,c.get('operator').operatorId,[db.prepare('UPDATE delegation_clients SET enabled=0 WHERE id=?').bind(c.req.param('id')),db.prepare('UPDATE delegation_grants SET revoked_at=? WHERE client_id=? AND revoked_at IS NULL').bind(new Date().toISOString(),c.req.param('id'))]);return c.redirect('/delegation/settings',303);});
+ app.post('/grants/:id/revoke',async c=>{await nativeMutation(db,c.get('operator').operatorId,[db.prepare('UPDATE delegation_grants SET revoked_at=? WHERE id=? AND revoked_at IS NULL').bind(new Date().toISOString(),c.req.param('id'))]);return c.redirect('/delegation/settings',303);});
  app.get('/authorize',async c=>{
   const consent=await reviewConsent(db,c.get('operator'),c.req.query());
   return c.html(consent.render());
  });
  app.post('/authorize',async c=>{
   const operator=c.get('operator');
-  const {x,selected,targets,epoch,exact,duration,render}=await reviewConsent(db,operator,await c.req.parseBody({all:true}),true);
+  const {x,selected,targets,epoch,duration,render}=await reviewConsent(db,operator,await c.req.parseBody({all:true}),true);
+  if(!duration)return deny(400,'INVALID_REQUEST');
   // A large selection cannot fit Base's 2048-character sign-in return path.
   // Keep the review in this tab and require Allow again after fresh proof.
   const returnTo='/delegation/authorize?'+new URLSearchParams(x);
@@ -69,7 +70,7 @@ export function nativeDelegationRoutes(db:D1Database,authenticate:(request:Reque
    ?'Orbit sent a confirmation link to your email address. Open it in this browser, then return here, choose the duration and allow again within 10 minutes.'
    :'The confirmation email could not be sent. Try again later.'),refused.status as 403);
 
-  const now=Date.now(),id=grantId(exact),code=random(),consentKey=await hash(operator.sessionId+'|'+x.client_id+'|'+x.state);
+  const now=Date.now(),id=grantId(),code=random(),consentKey=await hash(operator.sessionId+'|'+x.client_id+'|'+x.state);
   const committed=await nativeMutation(db,operator.operatorId,[
    db.prepare(`INSERT INTO delegation_grants(id,client_id,principal_id,account_id,scopes_json,targets_json,expires_at,consent_key)
     SELECT ?,?,?,?,?,?,?,? WHERE (SELECT epoch FROM delegation_installation)=?

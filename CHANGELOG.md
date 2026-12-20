@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.47 — 2026-12-20
+
+- Give a connected application access to the CRM records you choose for 30 days or until you revoke it. Keep selections across search pages, review the names and read more than 100 records in batches. Select related contacts, companies, meetings and handoffs individually. Older grants keep their existing access and deadlines. Reopen any unfinished consent form. Signed Business access, enquiry capture terms and the ten-minute single-use code are independent.
+
+### Upgrade and recovery
+
+No migration is required from 0.4.46. Before returning to the signed 0.4.46 code, pause traffic and jobs and take a private snapshot. Follow docs/DELEGATION-PROTOCOL.md to revoke every new grant of either duration and drain all outstanding codes before restarting. Keep 0101, the complete migration ledger, installation identity, prior deadlines and revocations, records, forms, receipts and history. Check retained and revoked keys on a disposable copy first. Never replay messages or intake. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.46 — 2026-12-20
 
 - A full operator can delegate enquiry forms to a Business agent. Use separate scopes to prepare a page, inspect it, publish or withdraw it, and read submission receipts. Company policy determines whether publication needs approval. Choose a new-contact limit and expiry independently. A blank field leaves that term open. Renew exhausted capture with fresh authority. Existing grants keep their terms. Tool discovery follows the current grant. A submission does not override a contact stop.

@@ -22,7 +22,7 @@ An application with no callback of its own can use Orbit's (`/delegation/callbac
 
 A target is `opportunities/{id}`, `contacts/{id}`, `companies/{id}`, `signals/{id}` or `opportunities/{id}/handoffs/{id}`. Wildcards, future IDs, search rules and empty selections are refused. The selection has a 48 KiB budget for the URL-encoded `targets` field in compact JSON. The whole native form must fit 64 KiB. Browser and upstream URL limits may be smaller. The native picker posts selections across 25-result search pages.
 
-For either duration, select each related record explicitly, including handoffs, contacts, companies and meeting signals. A new link gives no additional read access. A handoff proposal on a chosen opportunity still requires `crm.handoff.write` and the current source and audience revisions. Read the proposal receipt via `/effects/{operationKey}`. Pre-update grants keep their existing opportunity context, including linked contacts, company and handoffs. Old consent forms without a duration still issue 30-day grants within the original selection rules. Each new approval creates a separate grant. Revoke the old one when replacing it.
+For either duration, select each related record explicitly, including handoffs, contacts, companies and meeting signals. A new link gives no additional read access. A handoff proposal on a chosen opportunity still requires `crm.handoff.write` and the current source and audience revisions. Read the proposal receipt via `/effects/{operationKey}`. Pre-update grants keep their existing opportunity context, including linked contacts, company and handoffs. Older forms cannot create grants. Reopen consent if a name changes during review or a form is missing its review or duration. Each new approval creates a separate grant. Revoke the old one when replacing it.
 
 ## Calls
 
@@ -79,13 +79,17 @@ future date. It would also apply its older opportunity permissions to both durat
 
 Before returning to 0.4.46, stop traffic and jobs, take a private snapshot and
 rehearse on a disposable copy. Revoke incompatible grants before starting the
-older Worker. Keep the grant rows, approvals, revocations, receipts and CRM data.
+older Worker. Drain every outstanding one-use code, including codes from before the upgrade. Keep the grant rows, approvals, revocations, receipts and CRM data.
 
 ```sql
 UPDATE delegation_grants
 SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
 WHERE revoked_at IS NULL
-  AND id GLOB 'selected-*';
+  AND (id GLOB 'selected-*' OR expires_at = 'until-revoked');
+
+UPDATE delegation_codes
+SET consumed_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+WHERE consumed_at IS NULL;
 ```
 
 Confirm those keys return 401 on both `/records` and `/evidence`, a still-current

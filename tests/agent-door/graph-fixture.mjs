@@ -1,4 +1,5 @@
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
+import {reviewedConsent} from '../support/delegation-consent.mjs';
 
 /** Genuine native consent and uploaded mail for each conformance policy phase. */
 export async function graphFixture({request,origin,cookie}){
@@ -23,7 +24,9 @@ export async function graphFixture({request,origin,cookie}){
  if(!signal)throw new Error('Native graph fixture evidence absent');
  const callback='https://assistant.example.test/callback',verifier=randomBytes(32).toString('hex');
  await send('/delegation/clients',{id:tag,redirect_uri:callback},true);
- const consent=await send('/delegation/authorize',{client_id:tag,redirect_uri:callback,response_type:'code',state:randomUUID(),code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`])},true,'manual');
+ const query={client_id:tag,redirect_uri:callback,response_type:'code',state:randomUUID(),code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`])};
+ const approval=await reviewedConsent(query,path=>request(new URL(path,origin).href,{headers:{Cookie:cookie}}));
+ const consent=await send('/delegation/authorize',approval,true,'manual');
  if(consent.status!==303)throw new Error('Native graph fixture consent refused');
  const code=new URL(consent.headers.get('location')).searchParams.get('code');
  const credential=await (await send('/api/delegation/v1/token',{grant_type:'authorization_code',client_id:tag,redirect_uri:callback,code,code_verifier:verifier},true)).json();

@@ -1,5 +1,6 @@
 import {expect} from '@playwright/test';
 import {randomBytes,createHash} from 'node:crypto';
+import {readConsentForm} from '../support/delegation-consent.mjs';
 
 export async function nativeHandoffJourney(page){
  await page.goto('/app');
@@ -24,7 +25,7 @@ export async function nativeHandoffJourney(page){
  await expect(page.getByRole('heading',{name:'Allow this application?',exact:true})).toBeVisible();
  await expect(page.getByText('Propose handoff tasks on the chosen opportunities, for a person to accept or dismiss',{exact:true})).toBeVisible();
  await expect(page.getByText('Opportunity: Delegation '+nonce,{exact:true})).toBeVisible();
- const consent=await api.post('/delegation/authorize',{headers:{Origin:origin},form:query,maxRedirects:0});expect(consent.status()).toBe(303);
+ const consent=await api.post('/delegation/authorize',{headers:{Origin:origin},form:await readConsentForm(page),maxRedirects:0});expect(consent.status()).toBe(303);
  const code=new URL(consent.headers().location).searchParams.get('code');
  const exchanged=await api.post('/api/delegation/v1/token',{form:{grant_type:'authorization_code',client_id:client,redirect_uri:callback,code,code_verifier:verifier}});expect(exchanged.status()).toBe(200);
  const token=(await exchanged.json()).access_token,headers={Authorization:'Bearer '+token};

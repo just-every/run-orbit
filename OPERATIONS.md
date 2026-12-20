@@ -119,32 +119,19 @@ terms, approve the reviewed page and publish again. A paired agent can do
 this through the [signed forms tools](docs/AGENT-DOOR.md#publish-and-renew-an-enquiry-form).
 A stored publication receipt alone never establishes current availability.
 
-Migration `0101_form_capture_terms.sql` preserves the previous counters,
-deadlines and revocations. It adds installation-local delegation evidence.
-For rollback, stop traffic and jobs and keep a private snapshot with that
-evidence. The previous Worker cannot enforce delegated terms and its
-positional inserts require the old nine-column table. For a signed forward fix, retain the full schema and use explicit column names
-for the previous Worker’s authority inserts. Apply only the UPDATE below
-before resuming traffic. Preserve all grant rows, including delegation evidence.
+Keep migration `0101_form_capture_terms.sql` and all counters, deadlines,
+revocations and installation-local delegation evidence. Versions before
+0.4.46 cannot enforce these terms. Never drop the delegation column.
 
-To rehearse the unmodified previous Worker on a disposable copy
-of the retained database, run these two statements in one transaction before
-starting that Worker. They revoke incompatible grants without removing any
-submissions.
+### Connected application rollback
 
-```sql
-UPDATE access_form_authorities
-SET revoked_at=coalesce(revoked_at,strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-WHERE delegation_json IS NOT NULL OR max_records IS NULL
-   OR max_records>1000 OR expires_at IS NULL;
-ALTER TABLE access_form_authorities DROP COLUMN delegation_json;
-```
-
-Check that those pages stay closed, a still-authorized native page works,
-submissions are readable and a new native publication succeeds. Keep the
-original database and migration history intact. Before returning a rolled-back
-copy to this Worker, restore the nullable `delegation_json` column with the
-same constraint in a new forward migration. Leave the revoked rows closed.
+Before returning to signed 0.4.46, stop traffic and jobs and take a private
+snapshot. Rehearse on a disposable copy of the same installation. Follow the
+[revocation and code drain procedure](docs/DELEGATION-PROTOCOL.md#retained-store-rollback)
+for **both** durations. Check that no incompatible grant or pending code
+remains. Keep the installation identity, complete migration history, settings,
+prior deadlines, revocations, records, publications and receipts. Reconnect
+only with fresh consent. Never replay intake or messages.
 
 ### Optional form challenge
 

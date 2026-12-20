@@ -26,13 +26,13 @@ export function delegationRoutes(db:D1Database){
  for(const path of ['evidence','check','audience'])app.get('/'+path,async c=>{
   const withState=requestedRecordState(c.req.header('X-RER-Record-State-Schema'));
   const g=c.get('grant'),target=c.req.query('target')??'',operation=c.req.query('operation');
+  if(path==='audience'&&operation&&operation!=='orbit.handoff.upsert')deny(422,'UNSUPPORTED_OPERATION');
   const selected=exactSelection(g)?new Set<string>(JSON.parse(g.targets_json)):undefined;
   // A new proposal needs a revision for an absent handoff. A write scope
   // never makes a different application's unselected task readable.
   const proposing=path==='check'&&selected&&!selected.has(target)&&JSON.parse(g.scopes_json).includes('crm.handoff.write');
   if(proposing&&!JSON.parse(g.scopes_json).includes('crm.evidence.read'))deny(403,'SCOPE_DENIED');
   scoped(g,target,proposing||path==='audience'&&operation==='orbit.handoff.upsert'?'crm.handoff.write':'crm.evidence.read');
-  if(path==='audience'&&operation&&operation!=='orbit.handoff.upsert')deny(422,'UNSUPPORTED_OPERATION');
   const s=await snapshot(db,target,path!=='evidence',withState&&path!=='audience');
   if(proposing&&s.value.handoff)deny(404,'NOT_FOUND');
   await currentGrant(db,g.id,g);

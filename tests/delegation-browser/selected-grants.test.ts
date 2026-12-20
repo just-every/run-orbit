@@ -5,6 +5,7 @@ import {isolateBrowserTemp} from '../support/browser-temp.mjs';
 import {isolatedDatabase} from '../support/isolated-database';
 import {emittedMailWorker} from '../support/emitted-mail-worker';
 import {authorityFixture} from '../delegation/authority-fixture';
+import {hash,random} from '../../src/core/features/delegation/protocol';
 import {challenge} from '../../src/core/features/delegation/token';
 
 isolateBrowserTemp();
@@ -21,6 +22,11 @@ test('DELEGATE-001 native selection across five pages, independent lifetimes and
   await fixture.db.prepare(`WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<103)
     INSERT INTO contacts(id,name,contactability,created_at,updated_at)
     SELECT printf('selected-%03d',i),printf('Example %03d',i),'do_not_contact',datetime('now'),datetime('now') FROM n`).run();
+  // A retained pre-upgrade grant, never minted through a new approval.
+  const legacy=random();
+  await fixture.db.prepare(`INSERT INTO delegation_grants(id,client_id,principal_id,account_id,scopes_json,targets_json,expires_at,token_hash)
+    VALUES(?,'slate','owner','workspace','["crm.evidence.read"]','["opportunities/opp"]',?,?)`)
+   .bind(random(),new Date(Date.now()+30*day).toISOString(),await hash(legacy)).run();
   await fixture.close();
   await worker.start();
   const form=(path:string,values:Record<string,string>,session=cookie)=>fetch(origin+path,{
@@ -33,7 +39,7 @@ test('DELEGATE-001 native selection across five pages, independent lifetimes and
    assert.equal(response.headers.get('cache-control'),'no-store');
    return response.json();
   };
-  const connect=async(client:string,targets:string[],duration?:'30-days'|'until-revoked',scope='crm.evidence.read',session=cookie)=>{
+  const connect=async(client:string,targets:string[],duration:'30-days'|'until-revoked',scope='crm.evidence.read',session=cookie)=>{
    const verifier=crypto.randomUUID()+crypto.randomUUID(),callback=`https://${client}.test/callback`;
    const fields={client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),
     code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',
@@ -44,13 +50,16 @@ test('DELEGATE-001 native selection across five pages, independent lifetimes and
    assert.equal(page.status,200);
    const proof=(await page.text()).match(/name="review" value="([a-f0-9]+)"/)?.[1];
    assert.ok(proof);
-   const approval={...fields,...(duration?{duration,review:proof}:{})};
+   const approval={...fields,duration,review:proof};
    if(duration==='until-revoked'&&client==='other'&&targets[0]===target(103)){
     assert.equal((await review({...fields,duration})).status,400,'an app cannot set the duration');
     for(const targets of [[],['contacts/*'],['contacts/missing'],['opportunities/opp/handoffs/future'],[target(0),target(0)]]){
      assert.equal((await review({...fields,targets:JSON.stringify(targets)})).status,targets[0]?.match(/missing|future/)?404:400);
     }
-    assert.equal((await form(path,{...fields,duration})).status,400,'lasting access requires a native review');
+    for(const incomplete of [fields,{...fields,review:proof},{...fields,duration},{...fields,duration:'30-days'},
+     {...fields,targets:JSON.stringify(['opportunities/opp'])}]){
+     assert.equal((await form(path,incomplete)).status,400,'every approval needs both duration and current review');
+    }
     assert.equal((await form(path,{...approval,targets:JSON.stringify([target(0)])})).status,400);
     assert.equal((await form(path,{...approval,scope:'crm.evidence.read crm.handoff.write'})).status,400);
     assert.equal((await form(path,{...approval,client_id:'slate',redirect_uri:'https://slate.test/callback'})).status,400);
@@ -75,11 +84,10 @@ test('DELEGATE-001 native selection across five pages, independent lifetimes and
    return access_token as string;
   };
 
-  const legacy=await connect('slate',['opportunities/opp']);
   const before=await read(legacy,'identity');
   assert.ok(Date.parse(before.expiresAt)>Date.now()+29*day);
   assert.equal((await form('/delegation/clients',{id:'reader',redirect_uri:origin+'/delegation/callback'})).status,303);
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
   const context=await browser.newContext({baseURL:origin,viewport:{width:390,height:844}});
   const [name,value]=cookie.split('=');
   await context.addCookies([{name,value,domain:'127.0.0.1',path:'/',secure:true,httpOnly:true}]);

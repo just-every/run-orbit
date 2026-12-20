@@ -1,4 +1,5 @@
 import {expect} from '@playwright/test';
+import {authorizeInBrowser} from '../support/delegation-consent.mjs';
 import {join} from 'node:path';
 import {createHash,randomBytes} from 'node:crypto';
 import {eml} from '../support/capture-mail.ts';
@@ -23,7 +24,7 @@ export async function graphProposalScreens({page,screenshots}){
  expect(signal).toBeTruthy();
  const client=tag,callback=origin+'/delegation/callback',verifier=randomBytes(32).toString('hex'),challenge=createHash('sha256').update(verifier).digest('base64url');
  await post('/delegation/clients',{id:client,redirect_uri:callback},true);
- const consent=await page.request.post('/delegation/authorize',{maxRedirects:0,headers:{Origin:origin},form:{client_id:client,redirect_uri:callback,response_type:'code',state:tag,code_challenge:challenge,code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`])}});
+ const consent=await authorizeInBrowser(page.request,origin,{client_id:client,redirect_uri:callback,response_type:'code',state:tag,code_challenge:challenge,code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`])});
  expect(consent.status(),await consent.text()).toBe(303);
  const code=new URL(consent.headers()['location']).searchParams.get('code');
  const token=await (await post('/api/delegation/v1/token',{grant_type:'authorization_code',client_id:client,redirect_uri:callback,code,code_verifier:verifier},true)).json();

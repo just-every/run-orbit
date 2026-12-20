@@ -1,3 +1,4 @@
+import {reviewedConsent} from '../support/delegation-consent.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {isolatedDatabase} from '../support/isolated-database';
@@ -14,7 +15,7 @@ test('negotiated read-only current handoff states preserve legacy evidence and i
   const db=f.db;await exercise(db);await db.prepare("UPDATE operators SET status='active' WHERE id='operator'").run();
   const auth=testAuth(db,{now:()=>new Date()}),native=nativeDelegation(db),api=delegationRoutes(db),session=await auth.createSession('operator');
   const verifier=random(),body={client_id:'slate',redirect_uri:'https://slate.test/callback',response_type:'code',state:random(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read',targets:JSON.stringify([target])};
-  const consent=await native.request('https://orbit.test/authorize',{method:'POST',headers:{Cookie:`__Host-orbit_session=${session.token}`,Origin:'https://orbit.test','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(body)});assert.equal(consent.status,303);
+  const consent=await native.request('https://orbit.test/authorize',{method:'POST',headers:{Cookie:`__Host-orbit_session=${session.token}`,Origin:'https://orbit.test','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(await reviewedConsent(body,(path:string)=>native.request('https://orbit.test'+path.slice('/delegation'.length),{headers:{Cookie:`__Host-orbit_session=${session.token}`}})))});assert.equal(consent.status,303);
   const code=new URL(consent.headers.get('Location')!).searchParams.get('code')!;
   const exchange=await api.request('https://orbit.test/token',{method:'POST',body:new URLSearchParams({grant_type:'authorization_code',client_id:'slate',redirect_uri:body.redirect_uri,code,code_verifier:verifier})});assert.equal(exchange.status,200);const token=(await exchange.json()).access_token;
   const request=(path:string,extension:string|undefined=schema)=>api.request('https://orbit.test'+path,{headers:{Authorization:`Bearer ${token}`,...(extension?{'X-RER-Record-State-Schema':extension}:{})}});
@@ -35,8 +36,9 @@ test('negotiated read-only current handoff states preserve legacy evidence and i
 
 test('typed snapshot state and revision share one row; post-read grant and installation epoch changes deny disclosure',async()=>{
  const f=await isolatedDatabase();try{
-  const {authorityFixture}=await import('./authority-fixture');const a=await authorityFixture(f.db),g=await a.grant();const target='opportunities/opp/handoffs/race';const before=await snapshot(f.db,target,true);
+  const {authorityFixture}=await import('./authority-fixture');const a=await authorityFixture(f.db),target='opportunities/opp/handoffs/race';const before=await snapshot(f.db,target,true);
   assert.equal((await a.native.request('https://orbit.test/handoffs',{method:'POST',headers:{Cookie:a.cookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:JSON.stringify({operationKey:'native-race-setup',operation:'orbit.handoff.upsert',target,expectedRevision:before.revision,expectedAudienceRevision:before.audience.audienceRevision,content:{title:'Race source',description:'',assigneeId:null,dueAt:null,status:'open'}})})).status,200);
+  const g=await a.grant('crm.evidence.read',[target]);
   let hook=async()=>{},fired=false;
   const wrapped={prepare(sql:string){const statement=f.db.prepare(sql);const wrap=(value:D1PreparedStatement):D1PreparedStatement=>new Proxy(value,{get(object,key){if(key==='bind')return(...values:unknown[])=>wrap(object.bind(...values));if(key==='first')return async(...args:any[])=>{const result=await object.first(...args);if(sql.startsWith('SELECT * FROM handoff_tasks WHERE id=')&&!fired){fired=true;await hook();}return result;};const result=Reflect.get(object,key);return typeof result==='function'?result.bind(object):result;}});return wrap(statement);},batch:f.db.batch.bind(f.db)} as D1Database;
   const api=delegationRoutes(wrapped),read=()=>api.request('https://orbit.test/evidence?target='+target,{headers:{Authorization:'Bearer '+g.token,'X-RER-Record-State-Schema':schema}});

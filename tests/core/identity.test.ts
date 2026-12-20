@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {reviewedConsent} from '../support/delegation-consent.mjs';
 import { after, before, test } from 'node:test';
 import { isolatedDatabase } from '../support/isolated-database';
 import { createApp as testApp, identityBindings } from '../support/app';
@@ -132,7 +133,11 @@ test('AUTH-5 step-up guards export, delete and minting delegation credentials wi
   assert.equal((await call(`/api/v1/settings/operators/${createId()}/erase`, { body: { confirmed: true } })).status, 403, 'permanent erasure needs the proof');
   await fixture.db.prepare("INSERT INTO delegation_clients(id,redirect_uri,origin) VALUES('slate-step-up','https://slate.test/callback','https://slate.test')").run();
   const consent = { client_id: 'slate-step-up', redirect_uri: 'https://slate.test/callback', response_type: 'code', state: 'x'.repeat(16), code_challenge: 'x'.repeat(43), code_challenge_method: 'S256', account_id: 'workspace', scope: 'crm.evidence.read', targets: JSON.stringify([`opportunities/${opportunity}`]) };
-  const minting = await call('/delegation/authorize', { form: consent });
+  const authorize = async (query: Record<string, string>) => {
+    const form = await reviewedConsent(query, (path: string) => app.request(mail.origin + path, { headers: { Cookie: cookie, 'CF-Connecting-IP': '192.0.2.10' } }));
+    return call('/delegation/authorize', { form });
+  };
+  const minting = await authorize(consent);
   assert.equal(minting.status, 403);
   assert.match(await minting.text(), /sent a confirmation link/, 'no delegation credential is minted without the proof');
   assert.equal(await fixture.db.prepare("SELECT count(*) n FROM delegation_grants WHERE client_id='slate-step-up'").first('n'), 0);
@@ -146,7 +151,7 @@ test('AUTH-5 step-up guards export, delete and minting delegation credentials wi
   assert.equal(confirmed!.status, 303);
   assert.equal(confirmed!.headers.get('set-cookie'), null);
   assert.equal((await call('/api/v1/records/archive/exports')).status, 201, 'the proven session may export');
-  assert.equal((await call('/delegation/authorize', { form: { ...consent, state: 'y'.repeat(16) } })).status, 303, 'and mint the delegation credential');
+  assert.equal((await authorize({ ...consent, state: 'y'.repeat(16) })).status, 303, 'and mint the delegation credential');
 });
 
 test('AUTH-5 dev sessions and the credentials they mint count only behind the checkout key', async () => {

@@ -4,6 +4,7 @@ import {fullOperatorFence,isFullOperator} from '../access/identity-class';
 import type {ActorContext, SqlStatement} from '../../shared/expansion-contracts';
 import type {ResourceContext, ToolContext} from '../../../base/modules/agent-door/index.ts';
 import {orbitPeople,nativePersonAdmission} from './people';
+import {withinLifetime} from '../delegation/lifetime';
 import {currentGrant,grantMatchPredicate,grantBindings} from '../delegation/authority';
 import {scoped,type Grant} from '../delegation/protocol';
 import type {PlatformBindings} from '../../platform/assets';
@@ -71,7 +72,7 @@ export class AgentAccess extends AccessService {
       WHERE w.id=? AND w.tenant_id=? AND w.policy_epoch=? AND o.id=? AND o.status='active' AND m.status='active'
       AND ${nativePersonAdmission})
       AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))
-      ${grant?`AND EXISTS(SELECT 1 FROM delegation_grants g JOIN delegation_clients client ON client.id=g.client_id WHERE g.id=? AND client.enabled=1 AND g.revoked_at IS NULL AND g.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND ${grantMatchPredicate})`:''}
+      ${grant?`AND EXISTS(SELECT 1 FROM delegation_grants g JOIN delegation_clients client ON client.id=g.client_id WHERE g.id=? AND client.enabled=1 AND g.revoked_at IS NULL AND ${withinLifetime} AND ${grantMatchPredicate})`:''}
       AND (SELECT count(*) FROM access_grants WHERE id IN(SELECT value FROM json_each(?)) AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>max(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))))=?
       THEN 1 ELSE 0 END)`,bindings:[id,c.workspaceId,c.tenantId,c.policyEpoch,person,...(grant?[grant.id,...grantBindings(grant)]:[]),JSON.stringify(nativeGrants),now,nativeGrants.length]}, {sql:'DELETE FROM access_write_guards WHERE id=?',bindings:[id]},...this.dependencyFences(c)];
   }

@@ -57,7 +57,7 @@ async function opportunitiesFor(db:D1Database,ids:string[]){
  return (await db.prepare('SELECT o.id,o.title,o.lifecycle,o.value_cents AS valueCents,o.stage_id AS stageId,o.owner_id AS ownerId,p.name AS stage,op.display_name AS owner FROM opportunities o JOIN pipeline_stages p ON p.id=o.stage_id LEFT JOIN operators op ON op.id=o.owner_id WHERE o.id IN (SELECT value FROM json_each(?)) ORDER BY o.title,o.id').bind(JSON.stringify(ids)).all<{id:string;title:string;lifecycle:string;valueCents:number;stageId:string;ownerId:string|null;stage:string;owner:string|null}>()).results.map(row=>({...row,href:recordHref({type:'opportunity',id:row.id})}));
 }
 
-async function interactions(db:D1Database,refs:RecordRef[],allowed:(ref:RecordRef)=>boolean):Promise<PlanLine[]>{
+async function interactions(db:D1Database,refs:RecordRef[],allowed:(ref:RecordRef)=>boolean,selection?:ReadonlySet<string>):Promise<PlanLine[]>{
  const keys=new Set(refs.map(refKey));
  const rows=(await db.prepare(`SELECT t.id,t.kind,t.occurred_at AS occurredAt,t.payload_json AS payload,(SELECT json_group_array(json_object('type',a.record_type,'id',a.record_id)) FROM timeline_entry_records a WHERE a.timeline_entry_id=t.id) AS records FROM timeline_entries t
   WHERE EXISTS(SELECT 1 FROM timeline_entry_records r WHERE r.timeline_entry_id=t.id AND r.record_type||':'||r.record_id IN (SELECT value FROM json_each(?))) AND ${interactionKinds} ORDER BY t.occurred_at DESC,t.id LIMIT 200`).bind(JSON.stringify([...keys])).all<{id:string;kind:string;occurredAt:string;payload:string;records:string}>()).results;
@@ -66,6 +66,13 @@ async function interactions(db:D1Database,refs:RecordRef[],allowed:(ref:RecordRe
   const records=JSON.parse(row.records) as RecordRef[],record=records.find(ref=>keys.has(refKey(ref))&&allowed(ref));
   if(!record||!withinGrant(records,allowed))continue;
   const payload=JSON.parse(row.payload) as Record<string,unknown>,text=typeof payload.text==='string'?payload.text.split('\n')[0]:null;
+  // A timeline entry can repeat the subject or title of an unselected record.
+  if(selection){
+   if(row.kind==='signal.recorded'&&!selection.has('signals/'+payload.signalId))continue;
+   if(row.kind.startsWith('handoff.')&&!records.some(ref=>ref.type==='opportunity'&&selection.has(`opportunities/${ref.id}/handoffs/${payload.handoffId}`)))continue;
+   const meeting=(payload.plan as {meetingSignalId?:string}|undefined)?.meetingSignalId;
+   if(meeting&&!selection.has('signals/'+meeting))continue;
+  }
   lines.push({id:`entry:${row.id}`,title:(typeof payload.subject==='string'&&payload.subject)||text||kindLabel(row.kind),detail:kindLabel(row.kind),occurredAt:row.occurredAt,href:entryHref(record,row.id),evidence:{type:'timeline',id:row.id},record});
   if(lines.length===8)break;
  }
@@ -80,7 +87,7 @@ export async function planNote(db:D1Database,signalId:string,target:RecordRef){
 }
 
 /** Everything a person needs before a meeting, each line citing the record or timeline entry it rests on. */
-export async function buildMeetingPlan(db:D1Database,signalId:string,input:{operatorId:string;now?:Date;allowed?:(ref:RecordRef)=>boolean}){
+export async function buildMeetingPlan(db:D1Database,signalId:string,input:{operatorId:string;now?:Date;allowed?:(ref:RecordRef)=>boolean;selection?:ReadonlySet<string>}){
  const context=await meetingContext(db,signalId),{signal}=context,allowed=input.allowed??(()=>true),links=context.links.filter(allowed);
  // An application sees only its granted records: no company guessed from an unknown address, none it was not granted.
  const zoom=await meetingRow(db,signalId),attendance=zoom?JSON.parse(zoom.attendance_json) as {email:string}[]:[];
@@ -101,7 +108,7 @@ export async function buildMeetingPlan(db:D1Database,signalId:string,input:{oper
   attendees:people.resolved,unresolved:people.unresolved,opportunities,primaryOpportunityId:links.find(ref=>ref.type==='opportunity')?.id??null,
   openValueCents:opportunities.filter(row=>row.lifecycle==='open').reduce((sum,row)=>sum+row.valueCents,0),
   obligations:!input.allowed&&links.some(ref=>ref.type==='opportunity')?(await readObligations(db,links.find(ref=>ref.type==='opportunity')!.id)).filter(item=>item.meeting_id===signalId):[],
-  interactions:await interactions(db,refs,allowed),promises,noteTarget,note,
+  interactions:await interactions(db,refs,allowed,input.selection),promises,noteTarget,note,
  };
 }
 export type MeetingPlan=Awaited<ReturnType<typeof buildMeetingPlan>>;

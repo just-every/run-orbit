@@ -1,3 +1,4 @@
+import {reviewedConsent} from '../support/delegation-consent.mjs';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
 import { createApp, identityBindings } from '../support/app';
@@ -84,9 +85,9 @@ export async function exerciseReservedProspecting() {
     });
     async function grant(scopes:string, targets:string[]) {
       const verifier = random(), redirect = 'https://agent.example.test/callback';
-      const consent = await form('/delegation/authorize',{client_id:'fixture-agent',redirect_uri:redirect,response_type:'code',
+      const consent = await form('/delegation/authorize',await reviewedConsent({client_id:'fixture-agent',redirect_uri:redirect,response_type:'code',
         state:random(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',
-        scope:scopes,targets:JSON.stringify(targets)});
+        scope:scopes,targets:JSON.stringify(targets)},(path:string)=>person(path)));
       assert.equal(consent.status,303,await consent.clone().text());
       const code = new URL(consent.headers.get('location')!).searchParams.get('code')!;
       const {access_token} = await json<{access_token:string}>(form('/api/delegation/v1/token',{
@@ -132,6 +133,16 @@ export async function exerciseReservedProspecting() {
       prepared:prepared??{channel:'email',destination:recipient,subject:'Synthetic introduction',body:'Exactly this prepared material.\nNo provider call.'},
     });
     const task = (handoffId:string) => ({opportunityId,handoffId});
+    const readers=new Map<string,Awaited<ReturnType<typeof grant>>>();
+    async function verifySelected(target:ReturnType<typeof task>,signal?:string){
+      let reader=readers.get(target.handoffId);
+      if(!reader){
+        reader=await grant('crm.evidence.read',[`opportunities/${target.opportunityId}/handoffs/${target.handoffId}`]);
+        readers.set(target.handoffId,reader);
+      }
+      const {native}=reader;
+      return verifyReservedAct(db,{actor:native.principal_id,client:native.client_id,grant:native},target,signal);
+    }
     const url = (handoffId:string) => `/delegation/handoffs/${opportunityId}/reserved/${handoffId}`;
     const code = (expected:string) => (error:unknown) => error instanceof DelegationError && error.code === expected;
     const propose = async (handoffId:string, prepared?:ReservedSelection['prepared']) =>
@@ -208,13 +219,15 @@ export async function exerciseReservedProspecting() {
     assert.ok(!(await revokedOpen.text()).includes(opened.prepared.body));
 
     const unsent = await json(report('first',first.revision,'unsent'),200);
-    const observed = await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('first'));
+    const observed = await verifySelected(task('first'));
     assert.equal(observed.state,'completed');
     assert.deepEqual(observed.report,{kind:'operator_report',entryId:unsent.entryId,reportedBy:owner,reportedAt:unsent.report.reportedAt,outcome:'unsent'});
     assert.equal(observed.providerEvidence,null);
     assert.equal((await report('first',first.revision,'unsent')).status,409);
+    assert.equal((await request('/api/delegation/v1/evidence?target='+first.target,{headers:agent.headers})).status,404);
+    const selectedTask = readers.get('first')!;
     const exact = await json(request('/api/delegation/v1/evidence?target='+first.target,{
-      headers:{...agent.headers,'x-rer-record-state-schema':'crm.handoff-state/1'},
+      headers:{...selectedTask.headers,'x-rer-record-state-schema':'crm.handoff-state/1'},
     }),200);
     assert.equal(exact.recordState.state,'completed');
     assert.ok(JSON.parse(exact.text).handoff.evidence.includes(unsent.entryId));
@@ -223,7 +236,7 @@ export async function exerciseReservedProspecting() {
     if (phone.state !== 'reserved') assert.fail('Expected reserved phone fixture');
     const reports = await Promise.all([report('phone',phone.revision,'no_answer'),report('phone',phone.revision,'no_answer')]);
     assert.deepEqual(reports.map(response=>response.status).sort(),[200,409]);
-    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('phone'))).report?.outcome,'no_answer');
+    assert.equal((await verifySelected(task('phone'))).report?.outcome,'no_answer');
 
     const phoneCallback = {channel:'phone',destination:'+12025550111',subject:null,body:'Synthetic callback.'} as const;
     const dismissed = await propose('dismissed',phoneCallback);
@@ -259,7 +272,7 @@ export async function exerciseReservedProspecting() {
     assert.deepEqual(await retained(),beforeMerge);
     await json(person('/api/v1/records/contact/'+erased,{confirmed:true},ownerCookie,'DELETE'),200);
     assert.deepEqual(await retained(),beforeMerge);
-    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('phone'))).report?.outcome,'no_answer');
+    assert.equal((await verifySelected(task('phone'))).report?.outcome,'no_answer');
     assert.equal((await person(url('unrelated-open'))).status,200);
     await assert.rejects(propose('after-unrelated-erasure',phoneCallback),code('RESERVED_SOURCE_CHANGED'));
     assert.equal((await person(url('after-unrelated-erasure'))).status,404);
@@ -270,9 +283,9 @@ export async function exerciseReservedProspecting() {
     assert.equal(replyCompetitor.state,'reserved');
     if (reply.state !== 'reserved') assert.fail('Expected reserved reply fixture');
     await json(report('reply',reply.revision,'reply'),200);
-    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('reply'))).providerEvidence,null);
+    assert.equal((await verifySelected(task('reply'))).providerEvidence,null);
     assert.deepEqual(submissions,[]);
-    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('operator-reply-competitor'))).state,'cancelled');
+    assert.equal((await verifySelected(task('operator-reply-competitor'))).state,'cancelled');
     const afterOperator = await propose('after-operator-reply',phoneCallback).catch(error => error);
     selectedSource=await submitInquiry('fixture-post-operator-reply');
 
@@ -296,12 +309,12 @@ export async function exerciseReservedProspecting() {
     }}),200);
     const signedSignal = await db.prepare("SELECT id FROM signals WHERE source_id='sendgrid-replies' AND source_event_id=?").bind(replyId).first<string>('id');
     assert.ok(signedSignal);
-    const verified = await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('reply'),signedSignal);
+    const verified = await verifySelected(task('reply'),signedSignal);
     assert.equal(verified.report?.outcome,'reply');
     assert.deepEqual(verified.providerEvidence,{kind:'related_provider_reply',signalId:signedSignal,
       occurredAt:await db.prepare('SELECT occurred_at FROM signals WHERE id=?').bind(signedSignal).first('occurred_at')});
-    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('reply'),sourceSignalId)).providerEvidence,null);
-    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('competing-callback'))).state,'cancelled');
+    assert.equal((await verifySelected(task('reply'),sourceSignalId)).providerEvidence,null);
+    assert.equal((await verifySelected(task('competing-callback'))).state,'cancelled');
     assert.equal((await person(url('competing-callback'))).status,409);
 
     await assert.rejects(propose('revived-callback',{
@@ -321,7 +334,7 @@ export async function exerciseReservedProspecting() {
       AND s.linking_basis='Held for review' AND json_extract(s.payload_json,'$.email')=?
       AND NOT EXISTS(SELECT 1 FROM signal_links WHERE signal_id=s.id)`).bind(recipient).first();
     assert.ok(held);
-    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('before-held-reply'))).state,'cancelled');
+    assert.equal((await verifySelected(task('before-held-reply'))).state,'cancelled');
     const afterCapture = await propose('after-held-reply',phoneCallback).catch(error => error);
     selectedSource=await submitInquiry('fixture-fresh-source-event');
     const stopped = await propose('stop'), competing = await propose('competing');
@@ -338,10 +351,10 @@ export async function exerciseReservedProspecting() {
     await json(report('stop',stopped.revision,'stop'),200);
     const messageState = (id:string) => db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(id).first<string>('state');
     assert.deepEqual(await Promise.all([queued,scheduled,unaffected,sent.id].map(messageState)),['cancelled','cancelled','scheduled','accepted']);
-    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('competing'))).state,'cancelled');
+    assert.equal((await verifySelected(task('competing'))).state,'cancelled');
     assert.equal((await person(url('competing'))).status,409);
     assert.equal(await db.prepare('SELECT contactability FROM contacts WHERE id=?').bind(contactId).first('contactability'),'do_not_contact');
-    assert.equal((await verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('stop'))).report?.outcome,'stop');
+    assert.equal((await verifySelected(task('stop'))).report?.outcome,'stop');
     assert.deepEqual(submissions,[recipient]);
     const reopened = ['after-operator-reply','after-held-reply'];
     const openedStates = await Promise.all(reopened.map(async id=>(await person(url(id))).status));
@@ -354,7 +367,7 @@ export async function exerciseReservedProspecting() {
     assert.equal(await db.prepare("SELECT contact_id FROM prospect_reserved_acts WHERE handoff_id='unrelated-open'").first('contact_id'),otherId);
     assert.equal(await db.prepare('SELECT contact_id FROM prospect_follow_up_stops WHERE contact_id=?').bind(contactId).first(),null);
     assert.equal(await db.prepare("SELECT count(*) n FROM timeline_entries WHERE source='prospect-reserved'").first('n'),0);
-    await assert.rejects(verifyReservedAct(db,{actor:agent.native.principal_id,client:agent.native.client_id,grant:agent.native},task('stop')),code('NOT_FOUND'));
+    await assert.rejects(verifySelected(task('stop')),code('NOT_FOUND'));
   } finally {
     await state.dispose();
   }

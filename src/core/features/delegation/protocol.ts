@@ -21,7 +21,7 @@ export type Grant={id:string;client_id:string;principal_id:string;account_id:str
 // reviewed, exact selections from the original hex IDs without rewriting any
 // retained row. Duration is independent of the record boundary.
 const selectionPrefix='selected-';
-export const grantId=(exact:boolean)=>(exact?selectionPrefix:'')+random();
+export const grantId=()=>selectionPrefix+random();
 export const exactSelection=(g:Pick<Grant,'id'>)=>g.id.startsWith(selectionPrefix);
 
 export function scoped(g:Grant,target:string,scope:string){

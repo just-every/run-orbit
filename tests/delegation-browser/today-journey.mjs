@@ -1,4 +1,5 @@
 import {expect} from '@playwright/test';
+import {authorizeInBrowser} from '../support/delegation-consent.mjs';
 import AxeBuilder from '@axe-core/playwright';
 import {mkdirSync} from 'node:fs';
 import {randomBytes,createHash} from 'node:crypto';
@@ -67,7 +68,7 @@ export async function todayJourney({first,second,colleague,evidence}){
  await expect(page.getByRole('button',{name:/Summarise .* with AI/})).toHaveCount(0);
 
  // Meeting plan: attendees, unresolved attendee, notes that persist after sign-out, a next action from a plan line.
- const acmeContact=(await(await api.get(`/api/v1/opportunities/${acme}`)).json()).opportunity.contacts[0].id;
+ const acmeDeal=(await(await api.get(`/api/v1/opportunities/${acme}`)).json()).opportunity,acmeContact=acmeDeal.contacts[0].id;
  const planDraft=await post(`/api/v1/workbench/opportunities/${acme}/drafts`,{contactId:acmeContact,subject:'Renewal usage report',body:'The usage figures for our meeting.'});
 
  await page.goto(meeting.planHref);
@@ -91,8 +92,10 @@ export async function todayJourney({first,second,colleague,evidence}){
  // An authorised application reads the brief and plan and proposes a cited handoff; the person accepts it.
  const agent=again.request,nonce=randomBytes(12).toString('hex'),client='agent-'+nonce,callback='https://agent.example.test/callback';
  expect((await agent.post('/delegation/clients',{headers:{Origin:origin},form:{id:client,redirect_uri:callback},maxRedirects:0})).status()).toBe(303);
- const verifier=randomBytes(32).toString('hex'),query={client_id:client,redirect_uri:callback,response_type:'code',state:nonce,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.handoff.write',targets:JSON.stringify(['opportunities/'+acme])};
- const consent=await agent.post('/delegation/authorize',{headers:{Origin:origin},form:query,maxRedirects:0});expect(consent.status()).toBe(303);
+ const targets=[`opportunities/${acme}`,`companies/${acmeDeal.companyId}`,`signals/${meeting.evidence.id}`,
+  `signals/${reply}`,`signals/${form}`,`opportunities/${acme}/handoffs/${taskId}`];
+ const verifier=randomBytes(32).toString('hex'),query={client_id:client,redirect_uri:callback,response_type:'code',state:nonce,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.handoff.write',targets:JSON.stringify(targets)};
+ const consent=await authorizeInBrowser(agent,origin,query);expect(consent.status()).toBe(303);
  const code=new URL(consent.headers().location).searchParams.get('code');
  const token=(await(await agent.post('/api/delegation/v1/token',{form:{grant_type:'authorization_code',client_id:client,redirect_uri:callback,code,code_verifier:verifier}})).json()).access_token,headers={Authorization:'Bearer '+token};
  const read=(await(await agent.get('/api/delegation/v1/brief',{headers})).json()).brief;expect(read.accounts.map(a=>a.name)).toEqual(['Acme Logistics']);

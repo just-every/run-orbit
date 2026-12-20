@@ -1,3 +1,4 @@
+import {reviewedConsent} from '../support/delegation-consent.mjs';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {test} from 'node:test';
@@ -24,7 +25,7 @@ test('BRIEF-005 OUT-001 SIGNAL-009 an application reads the brief and a meeting 
   assert.equal((await form('/clients',{id:'agent',redirect_uri:'https://agent.test/callback'})).status,303);
   async function grant(scope:string,targets=[`opportunities/${selected}`]){
    const verifier=random(),input={client_id:'agent',redirect_uri:'https://agent.test/callback',response_type:'code',state:random(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope,targets:JSON.stringify(targets)};
-   const consent=await form('/authorize',input);assert.equal(consent.status,303,await consent.clone().text());
+   const consent=await form('/authorize',await reviewedConsent(input,(path:string)=>native.request('https://orbit.test'+path.slice('/delegation'.length),{headers:{Cookie:cookie}})));assert.equal(consent.status,303,await consent.clone().text());
    const code=new URL(consent.headers.get('Location')!).searchParams.get('code')!;
    const token=(await(await api.request('https://orbit.test/token',{method:'POST',body:new URLSearchParams({grant_type:'authorization_code',client_id:'agent',redirect_uri:input.redirect_uri,code,code_verifier:verifier})})).json()).access_token as string;
    const request=(path:string,body?:unknown)=>api.request('https://orbit.test'+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
@@ -45,7 +46,10 @@ test('BRIEF-005 OUT-001 SIGNAL-009 an application reads the brief and a meeting 
   }
 
   // Read scope: the brief and the plan, narrowed to the selected opportunity; no write.
-  const reader=await grant('crm.evidence.read');
+  const dealOnly=await grant('crm.evidence.read');
+  assert.equal((await dealOnly.request(`/plan?target=signals/${meeting}`)).status,404);
+  assert.equal((await (await dealOnly.request('/brief')).json()).brief.counts.meetings,0);
+  const reader=await grant('crm.evidence.read',[`opportunities/${selected}`,`signals/${reply}`,`signals/${meeting}`]);
   const read=await(await reader.request('/brief')).json() as {brief:Brief};
   const evidence=read.brief.accounts.flatMap(a=>a.lines).map(l=>l.evidence.id);
   assert.ok(evidence.includes(reply)&&evidence.includes(meeting));assert.ok(!evidence.includes(secret)&&!read.brief.accounts.some(a=>a.name==='Hidden Co'));
@@ -62,7 +66,9 @@ test('BRIEF-005 OUT-001 SIGNAL-009 an application reads the brief and a meeting 
   await t.json('/api/v1/capture/imports',{form:files},201);
   const shared=(await db.prepare("SELECT id FROM signals WHERE subject='Shared review'").first<{id:string}>())!.id;
   await t.json(`/api/v1/capture/proposals/${(await db.prepare("SELECT id FROM capture_proposals WHERE signal_id=? AND kind='link_signal'").bind(shared).first<{id:string}>())!.id}/accept`,{body:{}},200);
-  const sharedPlan=await reader.request(`/plan?target=signals/${shared}`),sharedText=await sharedPlan.clone().text();assert.equal(sharedPlan.status,200,sharedText);
+  assert.equal((await reader.request(`/plan?target=signals/${shared}`)).status,404);
+  const sharedReader=await grant('crm.evidence.read',[`opportunities/${selected}`,`contacts/${ana}`,`signals/${shared}`]);
+  const sharedPlan=await sharedReader.request(`/plan?target=signals/${shared}`),sharedText=await sharedPlan.clone().text();assert.equal(sharedPlan.status,200,sharedText);
   for(const leak of [hidden,hiddenCompany,draft,'Confidential acquisition terms','Hidden Co'])assert.ok(!sharedText.includes(leak),`the plan discloses nothing outside the grant: ${leak}`);
   assert.deepEqual((await sharedPlan.json()).plan.unresolved,[{email:'cy@hidden.test',company:null}]);
 
@@ -75,7 +81,7 @@ test('BRIEF-005 OUT-001 SIGNAL-009 an application reads the brief and a meeting 
   const endedAt=new Date().toISOString(),timestamp=String(Math.floor(Date.now()/1000)),raw=JSON.stringify({event:'meeting.ended',event_ts:Date.now(),payload:{object:{id:Number(selection.meetingId),uuid:preview.meeting.uuid,end_time:endedAt}}});
   const completed=await t.app.request('https://orbit.test/api/v1/signals/zoom',{method:'POST',headers:{'content-type':'application/json','x-zm-request-timestamp':timestamp,'x-zm-signature':'v0='+createHmac('sha256',zoom.credentials.webhookSecret).update(`v0:${timestamp}:${raw}`).digest('hex')},body:raw});
   assert.equal(completed.status,200,await completed.clone().text());
-  const contactReader=await grant('crm.evidence.read',[`contacts/${ana}`]),zoomResponse=await contactReader.request(`/plan?target=signals/${zoomSignal}`),zoomText=await zoomResponse.text();
+  const contactReader=await grant('crm.evidence.read',[`contacts/${ana}`,`signals/${zoomSignal}`]),zoomResponse=await contactReader.request(`/plan?target=signals/${zoomSignal}`),zoomText=await zoomResponse.text();
   assert.equal(zoomResponse.status,200,zoomText);
   for(const leak of [ben,'ben@hidden.test','Ben Hale','cy@hidden.test',hidden,hiddenCompany,'Private deal','Hidden Co','Confidential acquisition terms','Private deal preparation',saved.entryId])assert.ok(!zoomText.includes(leak),`a contact grant discloses no other Zoom identity or deal, even in nested fields: ${leak}`);
   const limited=JSON.parse(zoomText).plan;
@@ -92,7 +98,7 @@ test('BRIEF-005 OUT-001 SIGNAL-009 an application reads the brief and a meeting 
   assert.equal(owner.note.agenda,'Confidential acquisition terms');assert.ok(owner.zoom.recap.summary.includes('3 attendance records'));
   assert.equal(owner.zoom.hostId,preview.meeting.hostId);assert.equal(owner.zoom.joinUrl,preview.meeting.joinUrl);
   assert.ok(owner.zoom.recap.citations.find((citation:any)=>citation.kind==='completion').href.startsWith(`/app/opportunities/${hidden}#entry-`));
-  const dealReader=await grant('crm.evidence.read',[`opportunities/${hidden}`]),dealPlan=(await(await dealReader.request(`/plan?target=signals/${zoomSignal}`)).json()).plan;
+  const dealReader=await grant('crm.evidence.read',[`opportunities/${hidden}`,`signals/${zoomSignal}`,`contacts/${ana}`,`contacts/${ben}`]),dealPlan=(await(await dealReader.request(`/plan?target=signals/${zoomSignal}`)).json()).plan;
   assert.deepEqual(dealPlan.zoom.attendance.map((person:any)=>person.match.contactId).sort(),[ana,ben].sort());
   assert.equal(dealPlan.primaryOpportunityId,hidden);assert.equal(dealPlan.note.agenda,owner.note.agenda);assert.deepEqual(dealPlan.zoom.recap.citations,owner.zoom.recap.citations);
   const signalReader=await grant('crm.evidence.read',[`signals/${zoomSignal}`]),signalResponse=await signalReader.request(`/plan?target=signals/${zoomSignal}`),signalText=await signalResponse.text();assert.equal(signalResponse.status,200,signalText);
@@ -115,6 +121,9 @@ test('BRIEF-005 OUT-001 SIGNAL-009 an application reads the brief and a meeting 
   const proposal=await handoff(writer.request,'cited',{evidence:[reply,meeting]});assert.equal(proposal.status,200,await proposal.clone().text());
   const target=(await proposal.json()).receipt.target as string,taskId=target.split('/')[3]!;
   assert.deepEqual((await(await writer.request('/effects/cited')).json()).observed.content.evidence,[reply,meeting]);
+  const filtered=await reader.request(`/plan?target=signals/${meeting}`);
+  assert.equal(filtered.status,200);
+  assert.doesNotMatch(await filtered.text(),/Shared review|Send the renewal summary/);
   const proposed=(await t.brief()).accounts.flatMap(a=>a.lines).filter(l=>l.kind==='handoff-proposed');
   assert.deepEqual(proposed.map(l=>[l.evidence.id,l.detail]),[[taskId,'Proposed by agent; cites 2 evidence items; accept, edit or dismiss']]);
 

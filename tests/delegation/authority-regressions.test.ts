@@ -21,7 +21,8 @@ test('API-002 native credential lifecycle and delegation D1 reject ambient cooki
   assert.equal(selected.status,200);
   const evidence=await selected.json();
   assert.equal(evidence.target,'opportunities/opp');assert.equal(evidence.title,'Onboarding');
-  assert.equal(JSON.parse(evidence.text).contacts[0].id,'contact','The contact remains linked to the selected opportunity');
+  assert.equal(await db.prepare("SELECT contact_id FROM opportunity_contacts WHERE opportunity_id='opp'").first('contact_id'),'contact');
+  assert.deepEqual(JSON.parse(evidence.text).contacts,[],'The linked contact was not selected');
   const unselected=await g.request('/evidence?target=contacts/contact');
   assert.equal(unselected.status,404,'Selecting an opportunity grants no independent read of its unselected contact');
   assert.equal((await unselected.json()).error.code,'NOT_FOUND');

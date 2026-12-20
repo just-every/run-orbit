@@ -1,3 +1,4 @@
+import {reviewedConsent} from '../support/delegation-consent.mjs';
 import assert from 'node:assert/strict';
 import {canonical,hash,random,revision,effectSchema} from '../../src/core/features/delegation/protocol';
 import {challenge} from '../../src/core/features/delegation/token';
@@ -22,8 +23,9 @@ export async function exercise(db:D1Database){
  assert.equal((await native.request('https://orbit.test/authorize?'+new URLSearchParams({...input,redirect_uri:'https://evil.test'}),{headers:{Cookie:cookie}})).status,400);
  const view=await native.request('https://orbit.test/authorize?'+new URLSearchParams(input),{headers:{Cookie:cookie}});assert.equal(view.status,200);assert.match(await view.text(),/Allow selected access/);
  assert.equal((await db.prepare('SELECT count(*) n FROM delegation_codes').first<{n:number}>())!.n,0);
- const consent=await form('/authorize',input);assert.equal(consent.status,303);const code=new URL(consent.headers.get('Location')!).searchParams.get('code')!;
- assert.equal((await form('/authorize',input)).status,400);
+ const approval=await reviewedConsent(input,(path:string)=>native.request('https://orbit.test'+path.slice('/delegation'.length),{headers:{Cookie:cookie}}));
+ const consent=await form('/authorize',approval);assert.equal(consent.status,303);const code=new URL(consent.headers.get('Location')!).searchParams.get('code')!;
+ assert.equal((await form('/authorize',approval)).status,400);
  const tokenBody={grant_type:'authorization_code',client_id:'slate',redirect_uri:input.redirect_uri,code,code_verifier:verifier};
  const exchange=(body:Record<string,string>)=>api.request('https://orbit.test/token',{method:'POST',body:new URLSearchParams(body)});
  assert.equal((await exchange({...tokenBody,code_verifier:random()})).status,401);

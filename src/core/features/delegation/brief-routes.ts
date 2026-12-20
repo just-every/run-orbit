@@ -62,7 +62,7 @@ export function briefReadRoutes(db:D1Database){
       WHERE id IN (SELECT value FROM json_each(?1)) AND company_id IS NOT NULL`).bind(JSON.stringify(opportunities)).all<{t:string}>();
     for(const row of related.results)scope.add(row.t);
    }
-   const plan=await buildMeetingPlan(db,signalId!,{operatorId:g.principal_id,allowed:ref=>scope.has(delegationTarget(ref))});
+   const plan=await buildMeetingPlan(db,signalId!,{operatorId:g.principal_id,allowed:ref=>scope.has(delegationTarget(ref)),selection:exactSelection(g)?scope:undefined});
    if(exactSelection(g))plan.promises=plan.promises.filter(selectedEvidence(scope));
    await currentGrant(db,g.id,g);
    return c.json({provider:'orbit',principalId:g.principal_id,target,observedAt:new Date().toISOString(),plan});

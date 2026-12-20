@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {expect} from '@playwright/test';
 import {browserAPI} from './browser-api.mjs';
 import {notificationAutomation} from '../support/notification-automation.mjs';
+import {readConsentForm} from '../support/delegation-consent.mjs';
 
 // Browser fetch supplies the session cookie and the native Origin on mutations.
 export async function request(page,path,data,method='POST'){return browserAPI(page,path,method,data);}
@@ -55,8 +56,8 @@ export async function prepareOperatorFixture(page,browser,origin,key,ownerEmail)
  await nativeForm(page,'/delegation/clients',{id:'operator-browser',redirect_uri:origin+'/callback',allow_loopback:'1'});
  const authorize='/delegation/authorize?'+new URLSearchParams({client_id:'operator-browser',redirect_uri:origin+'/callback',response_type:'code',state:crypto.randomUUID(),code_challenge:'x'.repeat(43),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read',targets:JSON.stringify([`opportunities/${created.id}`])});
  // Save consent through the public form handler without following the callback.
- const consent=Object.fromEntries(new URLSearchParams(authorize.split('?')[1]));
- await nativeForm(page,'/delegation/authorize',consent);
+ await page.goto(authorize);
+ await nativeForm(page,'/delegation/authorize',await readConsentForm(page));
  await page.goto(origin+'/app/reports');await page.getByRole('link',{name:'Open opportunities',exact:true}).click();await page.getByRole('button',{name:'Save result',exact:true}).click();await expect(page.getByText(/^Saved result · measured /)).toBeVisible();
  const openFullOperator=async()=>{
   const context=await browser.newContext({baseURL:origin,extraHTTPHeaders:{'x-rer-dev-key':key},viewport:{width:1440,height:900}}),operator=settled(await context.newPage());

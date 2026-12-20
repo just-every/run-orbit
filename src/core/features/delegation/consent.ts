@@ -41,18 +41,15 @@ export async function reviewConsent(db:D1Database,operator:AuthenticatedOperator
  try{raw=JSON.parse(x.targets);}catch{deny(400,'INVALID_REQUEST');}
  const targets=selection(raw);
  if(!targets.length)deny(400,'INVALID_REQUEST');
- const {epoch}=await installation(db);
+ const {id,epoch}=await installation(db);
  const records=await recordsFor(db,targets);
  const present=new Set(records.map(r=>r.target));
  if(targets.some(target=>!present.has(target)))deny(404,'NOT_FOUND');
 
  // Only the signed-in person's approval can choose a term. Bind the displayed
- // names and exact request to that session. Old forms can only mint 30 days.
- const proof=await revision([operator.sessionId,operator.operatorId,x,records]);
- if(approving&&(duration!==undefined||review!==undefined)&&(review!==proof||!duration))deny(400,'INVALID_REQUEST');
+ // names and exact request to that session and installation.
+ const proof=await revision([id,operator.sessionId,operator.operatorId,operator.displayName,x,records]);
+ if(approving&&(review!==proof||!duration))deny(400,'INVALID_REQUEST');
  const render=(message?:string)=>consentPage(x.client_id,client.origin,operator.displayName,selected,records,{...x,review:proof},message);
- // Only legacy consent forms within the original range keep their original
- // opportunity context. Neither the picker nor API page size limits a grant.
- const exact=review!==undefined||targets.length>100;
- return {x,selected,targets,epoch,exact,duration:duration??'30-days' as const,render};
+ return {x,selected,targets,epoch,duration,render};
 }

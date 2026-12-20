@@ -1,4 +1,5 @@
 import {expect} from '@playwright/test';
+import {authorizeInBrowser} from '../support/delegation-consent.mjs';
 import AxeBuilder from '@axe-core/playwright';
 import {randomBytes,createHash} from 'node:crypto';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -43,7 +44,7 @@ export async function nativeOpportunityViewportJourney(page){
   const registered=await api.post('/delegation/clients',{headers:{Origin:origin},form:{id:client,redirect_uri:callback},maxRedirects:0});expect(registered.status()).toBe(303);
   const verifier=randomBytes(32).toString('hex'),challenge=createHash('sha256').update(verifier).digest('base64url');
   const query={client_id:client,redirect_uri:callback,response_type:'code',state:nonce,code_challenge:challenge,code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.handoff.write',targets:JSON.stringify(['opportunities/'+opportunity.id])};
-  const consent=await api.post('/delegation/authorize',{headers:{Origin:origin},form:query,maxRedirects:0});expect(consent.status()).toBe(303);
+  const consent=await authorizeInBrowser(api,origin,query);expect(consent.status()).toBe(303);
   const code=new URL(consent.headers().location).searchParams.get('code');
   const exchanged=await api.post('/api/delegation/v1/token',{form:{grant_type:'authorization_code',client_id:client,redirect_uri:callback,code,code_verifier:verifier}});expect(exchanged.status()).toBe(200);
   const token=(await exchanged.json()).access_token,headers={Authorization:'Bearer '+token};

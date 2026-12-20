@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {reviewedConsent} from './delegation-consent.mjs';
 import {createApp} from '../../src/core/app/app';
 import {operatorFromRequest,requireStepUp} from '../../src/core/features/identity';
 import {challenge} from '../../src/core/features/delegation/token';
@@ -39,13 +40,14 @@ async function graphPolicyProof(input:CaptureSecurityProofContext,mode:'held'|'a
  const client='synthetic-orbit-graph-client-'+mode,callback='https://assistant.example.test/callback',verifier=crypto.randomUUID()+crypto.randomUUID();
  const form=(path:string,body:Record<string,string>)=>app.request(origin+path,{method:'POST',headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(body)});
  assert.equal((await form('/delegation/clients',{id:client,redirect_uri:callback})).status,303);
- const consent=await form('/delegation/authorize',{client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`,`signals/${secondSignal}`,`contacts/${foreign}`])});
+ const authorize=async(query:Record<string,string>)=>form('/delegation/authorize',await reviewedConsent(query,request));
+ const consent=await authorize({client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`,`signals/${secondSignal}`,`contacts/${foreign}`])});
  assert.equal(consent.status,303,await consent.clone().text());
  const code=new URL(consent.headers.get('location')!).searchParams.get('code')!;
  const exchange=await form('/api/delegation/v1/token',{grant_type:'authorization_code',client_id:client,redirect_uri:callback,code,code_verifier:verifier});assert.equal(exchange.status,200);
  const token=(await exchange.json() as any).access_token;
  const readVerifier=crypto.randomUUID()+crypto.randomUUID();
- const readConsent=await form('/delegation/authorize',{client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),code_challenge:await challenge(readVerifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`])});
+ const readConsent=await authorize({client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),code_challenge:await challenge(readVerifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read',targets:JSON.stringify([`companies/${company}`,`contacts/${contact}`,`opportunities/${deal}`,`signals/${signal}`])});
  assert.equal(readConsent.status,303);
  const readCode=new URL(readConsent.headers.get('location')!).searchParams.get('code')!;
  const readExchange=await form('/api/delegation/v1/token',{grant_type:'authorization_code',client_id:client,redirect_uri:callback,code:readCode,code_verifier:readVerifier});assert.equal(readExchange.status,200);
@@ -129,7 +131,7 @@ async function graphPolicyProof(input:CaptureSecurityProofContext,mode:'held'|'a
  assert.equal((await importErased()).status,201);
  const erasedSignal=await db.prepare('SELECT id FROM signals WHERE subject=?').bind('Synthetic erasure '+mode).first<string>('id');assert.ok(erasedSignal);
  const erasedVerifier=crypto.randomUUID()+crypto.randomUUID();
- const erasedConsent=await form('/delegation/authorize',{client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),code_challenge:await challenge(erasedVerifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${erasedContact}`,`opportunities/${erasedDeal}`,`signals/${erasedSignal}`])});
+ const erasedConsent=await authorize({client_id:client,redirect_uri:callback,response_type:'code',state:crypto.randomUUID(),code_challenge:await challenge(erasedVerifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.graph.propose',targets:JSON.stringify([`companies/${company}`,`contacts/${erasedContact}`,`opportunities/${erasedDeal}`,`signals/${erasedSignal}`])});
  assert.equal(erasedConsent.status,303);
  const erasedCode=new URL(erasedConsent.headers.get('location')!).searchParams.get('code')!;
  const erasedExchange=await form('/api/delegation/v1/token',{grant_type:'authorization_code',client_id:client,redirect_uri:callback,code:erasedCode,code_verifier:erasedVerifier});assert.equal(erasedExchange.status,200);

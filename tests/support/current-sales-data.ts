@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {reviewedConsent} from './delegation-consent.mjs';
 import type {CaptureFixture} from './capture-fixture';
 import {createId} from '../../src/core/shared/ids';
 import {emailLinkSignIn} from './email-link';
@@ -50,7 +51,8 @@ export async function currentSalesData(f:CaptureFixture){
  // Agent proposal + human review history survives; its bearer execution authority does not.
  const form=(path:string,body:Record<string,string>)=>f.request('/delegation'+path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(body)});
  assert.equal((await form('/clients',{id:'portability-agent',redirect_uri:'https://agent.test/callback'})).status,303);
- const verifier=random(),consent=await form('/authorize',{client_id:'portability-agent',redirect_uri:'https://agent.test/callback',response_type:'code',state:random(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.handoff.write',targets:JSON.stringify([`opportunities/${f.opportunity}`])});assert.equal(consent.status,303);
+ const verifier=random(),query={client_id:'portability-agent',redirect_uri:'https://agent.test/callback',response_type:'code',state:random(),code_challenge:await challenge(verifier),code_challenge_method:'S256',account_id:'workspace',scope:'crm.evidence.read crm.handoff.write',targets:JSON.stringify([`opportunities/${f.opportunity}`])};
+ const consent=await form('/authorize',await reviewedConsent(query,f.request));assert.equal(consent.status,303);
  const code=new URL(consent.headers.get('Location')!).searchParams.get('code')!;
  const exchanged=await f.app.request('https://orbit.test/api/delegation/v1/token',{method:'POST',body:new URLSearchParams({grant_type:'authorization_code',client_id:'portability-agent',redirect_uri:'https://agent.test/callback',code,code_verifier:verifier})});assert.equal(exchanged.status,200);
  const token=(await exchanged.json() as any).access_token,target=`opportunities/${f.opportunity}/handoffs/${createId()}`,state=await snapshot(f.db,target,true);
