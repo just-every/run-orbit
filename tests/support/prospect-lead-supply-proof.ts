@@ -102,12 +102,44 @@ export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read
   const supply = done(await call('orbit.prospects.list', {limit: 1})).supply;
   const bySource = Object.fromEntries(supply.bySource.map(({source, ...row}: any) => [source, row]));
   assert.deepEqual(bySource, {
-    'Owner pasted list': {added: 4, withPerson: 3, eligible: 1, suppressed: 0, contacted: 1, replied: 1, qualified: 1},
-    'Trade directory': {added: 1, withPerson: 1, eligible: 0, suppressed: 1, contacted: 0, replied: 0, qualified: 0},
+    'Owner pasted list': {added: 4, withPerson: 3, eligible: 1, suppressed: 0, contacted: 1, replied: 1, qualified: 1, won: 0, lost: 0, open: 2},
+    'Trade directory': {added: 1, withPerson: 1, eligible: 0, suppressed: 1, contacted: 0, replied: 0, qualified: 0, won: 0, lost: 0, open: 1},
   }, JSON.stringify(supply));
   assert.equal(supply.total.added, 5);
   const later = done(await call('orbit.prospects.list', {supplyFrom: new Date(Date.now() + day).toISOString()})).supply;
   assert.equal(later.total.added, 0);
+  assert.deepEqual([later.total.won, later.total.lost, later.total.open], [0, 0, 0]);
+
+  // The same person and company can have a different deal. Only the one
+  // linked by intake contributes, even after another deal wins.
+  const pine = second.results[1];
+  const other = await native('/records/opportunity', {
+    title: 'Separate order', stage_id: qualified.id, company_id: pine.companyId, value_cents: 50000,
+    contact_ids: [pine.contactId], primary_contact_id: pine.contactId,
+  }, 201);
+  const moveDeal = (id: string, state: string) =>
+    native('/records/opportunity/' + id + '/lifecycle', {state, reason: 'Private closing reason'});
+  await moveDeal(other.id, 'won');
+  await moveDeal(pine.opportunityId, 'lost');
+  await moveDeal(harbor.opportunityId, 'won');
+  const list = async (after?: string) => done(await read('orbit.prospects.list', {limit: 1, after}, 'prospects:read'));
+  const page = await list();
+  assert.ok(page.next);
+  assert.deepEqual(page.supply.bySource, [
+    {source: pasted.name, ...bySource[pasted.name], won: 1, open: 1},
+    {source: directory.name, ...bySource[directory.name], lost: 1, open: 0},
+  ]);
+  assert.deepEqual(page.supply.total, {...supply.total, won: 1, lost: 1, open: 1});
+  assert.deepEqual((await list(page.next)).supply.bySource, page.supply.bySource);
+  assert.doesNotMatch(JSON.stringify(page.supply), /Private closing reason|Separate order|@|example.test/);
+  assert.equal((await read('orbit.prospects.list', {}, 'records:read')).status, 403);
+  await native('/workbench/opportunities/' + harbor.opportunityId + '/events', {
+    type: 'meeting.booked', subject: 'Later meeting', occurredAt: new Date().toISOString(),
+    eventId: 'later-harbor-meeting', contactId: harbor.contactId,
+  }, 201);
+  assert.deepEqual((await list()).supply.total, page.supply.total);
+  await moveDeal(harbor.opportunityId, 'open');
+  assert.deepEqual((await list()).supply.total, {...page.supply.total, won: 0, open: 2});
   assert.equal(sends.length, sentBefore + 1);
   console.log(JSON.stringify({proof: 'PROSPECT-001.lead-supply', sources: supply.bySource, outcomes}));
 }

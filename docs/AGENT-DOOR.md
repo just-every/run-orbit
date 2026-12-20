@@ -96,6 +96,25 @@ per source name for leads added in `[supplyFrom, supplyTo)`:
   named Qualified at the time of the move. For a different definition, pass
   `qualifiedStageId` from `orbit.pipelines.list` to count moves into that exact
   stage instead. A fit claim or a reply alone does not qualify the deal.
+- `won`, `lost` and `open` count the current lifecycle of the opportunity
+  linked at intake. A lead without a live linked opportunity contributes to
+  none of these three. Another deal at the company cannot substitute. A reply
+  or qualification is unnecessary. Later evidence leaves a closed deal closed.
+  Explicitly reopening it moves its count back to `open`.
+
+With `prospects:read` and a full operator sponsor, call the signed MCP tool
+once for the intake window. This call compares November introductions.
+
+```json
+{"name":"orbit.prospects.list","arguments":{"supplyFrom":"2026-11-01T00:00:00Z","supplyTo":"2026-12-01T00:00:00Z","limit":1}}
+```
+
+Compare `supply.bySource` and use `supply.total` for all sources. The window
+filters when Orbit received leads. A December win on a November lead counts
+when you read in December. The counts reflect the lifecycle at `supply.asOf`.
+For wins per supplied deal, divide
+`won` by `won + lost + open` when that sum is positive. Wins and
+pipeline value do not establish payment or revenue.
 
 Each outcome counts once per added lead. Later stage moves, repeated replies
 and delivery retries cannot multiply it. The totals cover the whole intake

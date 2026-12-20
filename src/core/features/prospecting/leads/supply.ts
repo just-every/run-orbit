@@ -33,7 +33,7 @@ conversations AS (
   JOIN scope USING(tenant_id,workspace_id)
 ),
 lead_state AS (
-  SELECT l.source,ct.id IS NOT NULL AS with_person,
+  SELECT l.source,op.lifecycle,ct.id IS NOT NULL AS with_person,
     COALESCE(ct.contactability='do_not_contact',0) AS suppressed,
     (EXISTS(SELECT 1 FROM outbound_messages m WHERE m.contact_id=l.contact_id AND m.state IN ${sent})
       OR EXISTS(SELECT 1 FROM record_mail_outbound_messages m WHERE m.contact_id=l.contact_id AND m.state IN ${sent})) AS contacted,
@@ -51,13 +51,20 @@ lead_state AS (
       AND ${freshClaim('company_id','fit','fit')}
       AND NOT ${freshClaim('company_id','fit','not_fit')},0) AS eligible
   FROM conversations l CROSS JOIN scope LEFT JOIN contacts ct ON ct.id=l.contact_id
+  -- Keep leads without a live supplied deal in the intake counts only.
+  LEFT JOIN graph_records g ON g.kind='opportunity' AND g.id=l.opportunity_id
+    AND g.tenant_id=scope.tenant_id AND g.workspace_id=scope.workspace_id AND g.retired_into_id IS NULL
+  LEFT JOIN opportunities op ON op.id=g.id
 )
 SELECT source,count(*) AS added,sum(with_person) AS withPerson,
   sum(eligible AND NOT suppressed AND NOT contacted AND NOT replied) AS eligible,
-  sum(suppressed) AS suppressed,sum(contacted) AS contacted,sum(replied) AS replied,sum(qualified) AS qualified
+  sum(suppressed) AS suppressed,sum(contacted) AS contacted,sum(replied) AS replied,sum(qualified) AS qualified,
+  count(*) FILTER (WHERE lifecycle='won') AS won,
+  count(*) FILTER (WHERE lifecycle='lost') AS lost,
+  count(*) FILTER (WHERE lifecycle='open') AS open
 FROM lead_state GROUP BY source ORDER BY added DESC,source`;
 
-export interface SupplyRow {source:string;added:number;withPerson:number;eligible:number;suppressed:number;contacted:number;replied:number;qualified:number}
+export interface SupplyRow {source:string;added:number;withPerson:number;eligible:number;suppressed:number;contacted:number;replied:number;qualified:number;won:number;lost:number;open:number}
 
 export const supplyMeaning = {
   added:'Leads brought in from the source in the window (by when they were added).',
@@ -66,10 +73,13 @@ export const supplyMeaning = {
   suppressed:'The person is now do-not-contact (stop, unsubscribe or bounce). Addresses already suppressed at intake are refused and not stored, so they appear only in the intake answer.',
   contacted:'The mail provider accepted at least one email to the person.',
   replied:'A customer reply arrived for this person on the supplied deal after intake. Each lead counts once.',
+  won:'Leads whose supplied opportunity is currently won. A win does not establish payment or revenue.',
+  lost:'Leads whose supplied opportunity is currently lost.',
+  open:'Leads whose supplied opportunity is currently open, including reopened deals.',
   qualified:'A replied lead whose deal then entered Qualified, or the stage selected by qualifiedStageId. Later moves do not remove or repeat the outcome.',
 };
 
 export function supplyTotals(rows:SupplyRow[]) {
-  const keys = ['added','withPerson','eligible','suppressed','contacted','replied','qualified'] as const;
+  const keys = ['added','withPerson','eligible','suppressed','contacted','replied','qualified','won','lost','open'] as const;
   return Object.fromEntries(keys.map(key=>[key,rows.reduce((sum,row)=>sum+Number(row[key]??0),0)])) as Record<typeof keys[number],number>;
 }

@@ -85,6 +85,8 @@ export async function agentDoorCollaboratorProof({bindings,door,cookie,setPolicy
     assert.ok(!JSON.stringify(browser.body).includes(hidden));assert.ok(!JSON.stringify(agent.body).includes(hidden));
     assert.equal(browser.body.fields.custom_fields_json,undefined);
     assert.equal(agent.body.result._meta['com.runeditrun/decision'].disposition,mode==='held'?'review':'autonomous');
+    // A company grant and the read scope cannot expose workspace supply.
+    refused(await mcp('orbit.prospects.list',{limit:1}));
     const fields={name:'Synthetic unauthorized company edit'};
     const nativeWrite=await native(path,collaboratorCookie,'PUT',fields);
     assert.equal(nativeWrite.status,403);assert.equal(nativeWrite.body.error,'This operation is not permitted.');
@@ -107,5 +109,5 @@ export async function agentDoorCollaboratorProof({bindings,door,cookie,setPolicy
     assert.ok(!JSON.stringify(browser.body).includes(name));assert.ok(!JSON.stringify(browser.body).includes(hidden));
     assert.deepEqual(await state(),before,mode+': revoking only the record grant exposes no record or native write effect');
   }
-  console.log(JSON.stringify({proof:'BASE-AGENT-005.1.collaborator-record-parity',policies:['autonomous','held'],toolScopes:['records:read','records:write'],fields:['name','primary_domain'],nativeRead:200,nativeWrite:403,revokedNativeRead:403,revokedMcpCode:'resource_unavailable',sameBearer:true,sameNativeSession:true,unchangedNativeState:true}));
+  console.log(JSON.stringify({proof:'BASE-AGENT-005.1.collaborator-record-parity',policies:['autonomous','held'],toolScopes:['records:read','records:write','prospects:read'],supplyRefused:true,fields:['name','primary_domain'],nativeRead:200,nativeWrite:403,revokedNativeRead:403,revokedMcpCode:'resource_unavailable',sameBearer:true,sameNativeSession:true,unchangedNativeState:true}));
 }

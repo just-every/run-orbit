@@ -269,7 +269,7 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
         assert.equal(applied!.status,200,await applied!.clone().text());
         const sponsor=await people.sponsor({sub:subject});
         assert.equal(sponsor?.id,operatorId);assert.equal(sponsor?.role,'member');
-        return sign('at+jwt',{iss:issuer,aud:origin+'/mcp',sub:subject,email,act:{sub:'synthetic-orbit-reader',name:'Synthetic reader'},client_id:'synthetic-orbit-collaborator',business:'door-company',scope:'records:read records:write',consent:'synthetic-orbit-record-consent',jti:crypto.randomUUID(),iat:issued,exp:issued+300});
+        return sign('at+jwt',{iss:issuer,aud:origin+'/mcp',sub:subject,email,act:{sub:'synthetic-orbit-reader',name:'Synthetic reader'},client_id:'synthetic-orbit-collaborator',business:'door-company',scope:'records:read records:write prospects:read',consent:'synthetic-orbit-record-consent',jti:crypto.randomUUID(),iat:issued,exp:issued+300});
       }});
     // This long journey must obtain fresh native authority instead of depending on its original sign-in's age.
     const freshMail:Array<{text?:string}>=[],freshBindings={...bindings,MAIL_FROM:['synthetic-orbit-auth','sender.test'].join('@')};
