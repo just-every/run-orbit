@@ -112,6 +112,27 @@ step('prospect_callback','prospects.prepare_callback',{opportunity_id:phoneProsp
 journey.find(item=>item.id==='prospect_callback').target={kind:'opportunity',id:phoneProspect('opportunityId')};
 delete journey.find(item=>item.id==='prospect_callback').inject;
 step('prospect_callback_status','prospects.callback_status',{opportunity_id:phoneProspect('opportunityId'),handoff_id:phoneProspect('handoffId')});
+step('form_create','forms.create',{
+ form:{title:'Enquiry',fields:[{id:'email',label:'Email',required:true}],consentWording:null,createOpportunity:false},
+ landing:{title:'Sales enquiry',heading:'Get in touch',paragraphs:['Ask the team a question.']}});
+step('form_list','forms.list',{});
+const formId=from('form_create','/id'),operationId=from('form_compile','/operationId');
+const capture={maxRecords:null,expiresAt:null};
+step('form_compile','forms.compile',{formId,revision:from('form_create','/revision'),reviewedHash:from('form_create','/hash'),slug:'synthetic-conformance',...capture});
+journey.at(-1).target={kind:'form',id:formId};
+step('form_publications','forms.publications',{formId});
+step('form_inspect','forms.inspect',{operationId});
+const liveForm={class:'live',facts:{measure:1,service:'public_forms'}};
+step('form_publish','forms.publish',{operationId,authorityId:from('form_inspect','/authorityId'),state:from('form_inspect','/state'),
+ artifactHash:from('form_inspect','/hash'),formRevision:from('form_inspect','/formRevision'),capture},
+ [{class:'external',facts:{measure:1,counterparty:'public'}},liveForm]);
+step('form_submissions','forms.submissions',{formId});
+step('form_withdraw','forms.withdraw',{operationId,authorityId:from('form_publish','/authorityId')},[liveForm]);
+for(const id of ['form_publish','form_withdraw']){
+ const item=journey.find(item=>item.id===id);
+ item.target={kind:'publication',id:operationId};
+ delete item.inject;
+}
 step('witness','operations.read',{});
 step('events','events.list',{limit:200});
 const surface={schema:'rer-agent-surface/1',seed:'orbit',specialist:'sales rep',tools,resources:orbitResources(bindings).map(item=>item.uriTemplate).sort(),notTools:orbitNotTools(),witness:{tool:'orbit.operations.read',args:{}},escalations:[],journey,verification:{network:{module:'tests/agent-door/ai-network.mjs',origins:['https://api.openai.com']},fixtures:{module:'tests/agent-door/workflow-fixture.mjs'},owner:{bindings:{OPENAI_API_KEY:{module:'tests/agent-door/ai-binding.mjs'},AI_MODEL:{module:'tests/agent-door/ai-binding.mjs'},AI_INPUT_COST_PER_MILLION:{module:'tests/agent-door/ai-rate.mjs'},AI_OUTPUT_COST_PER_MILLION:{module:'tests/agent-door/ai-rate.mjs'},RER_MANAGEMENT_ORIGIN:'issuer',RER_INSTALLATION_ID:'installationId',MAIL_FROM:'email',MAIL_REPLY_TO:'email',SENDGRID_UNSUBSCRIBE_GROUP_ID:{module:'tests/agent-door/mail-group.mjs'},ORBIT_ENCRYPTION_KEY:{module:'tests/agent-door/capture-encryption.mjs'},CAPTURE_MAIL_ADDRESS:{module:'tests/agent-door/capture-mailbox.mjs'}},initializer:'tests/agent-door/initialize-owner.mjs'},journey:'tests/agent-door/native-journey.mjs',replayAdmission:{prepare:['public_company','public_read','public_update']},reviewers:[{label:'sales-review',email:'jamie-review@example.test',initializer:'tests/agent-door/initialize-reviewer.mjs'}]}};

@@ -1,3 +1,4 @@
+import {currentAuthority} from '../forms/capture-authority';
 import {inquiryDisclosure} from '../forms/contact-basis';
 
 /** Native inquiry evidence. The form artifact recorded a request for a reply,
@@ -13,8 +14,9 @@ export const prospectInquirySql = `SELECT s.id, m.contact_id, m.values_json, s.p
   JOIN access_form_authorities a ON a.id=p.authority_id
   JOIN content_revisions f ON f.id=p.form_id AND f.revision=p.form_revision AND f.kind='form'
   WHERE s.type='form.submitted' AND s.confidence='observed' AND s.payload_hash=m.payload_hash
-    AND source.enabled=1 AND source.removed_at IS NULL AND p.state='published' AND a.revoked_at IS NULL
-    AND a.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    AND source.enabled=1 AND source.removed_at IS NULL AND p.state='published' AND ${currentAuthority}
+    -- A fresh capture window cannot renew a past visitor's contact authority.
+    AND json_extract(s.payload_json,'$.contactBasis.occurredAt')>=p.published_at
     AND json_extract(s.payload_json,'$.contactBasis.kind')='inquiry'
     AND json_extract(s.payload_json,'$.contactBasis.accepted')=1
     AND json_extract(s.payload_json,'$.contactBasis.artifactHash')=p.artifact_hash

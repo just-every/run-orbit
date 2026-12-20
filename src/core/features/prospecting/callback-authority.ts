@@ -2,7 +2,9 @@ import {revision} from '../delegation/protocol';
 import {inquiryDisclosure, prospectInquirySql} from './inquiry-authority';
 import {currentReservedSource,type ReservedRouteAuthority} from './reserved-authority';
 
-const customerCallback = `SELECT i.payload_hash,i.expires_at,configured.ciphertext,json_extract(policy.envelope,'$.revision') AS policy_revision
+// The reserved act needs a finite deadline even on an open form. Its
+// existing signed policy window bounds the owner's callback handoff.
+const customerCallback = `SELECT i.payload_hash,coalesce(i.expires_at,strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(policy.envelope,'$.exp'),'unixepoch')) AS expires_at,configured.ciphertext,json_extract(policy.envelope,'$.revision') AS policy_revision
   FROM (${prospectInquirySql}) i JOIN call_credentials configured ON configured.id=1
   JOIN agent_door_state policy ON policy.id=1 AND policy.local_paused=0 AND json_extract(policy.envelope,'$.paused')=0
   JOIN bs_settings business ON business.singleton=1 AND business.stopped=0 AND length(business.owner_id)>0
@@ -10,7 +12,6 @@ const customerCallback = `SELECT i.payload_hash,i.expires_at,configured.cipherte
   JOIN operators assigned ON assigned.id=deal.owner_id AND assigned.setup_owner=1 AND assigned.status='active'
   WHERE i.id=? AND i.contact_id=? AND i.wording=?
   AND json_extract(policy.envelope,'$.exp')>unixepoch('now')
-  AND i.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')
   AND json_extract(i.values_json,'$.phone')=? AND json_extract(i.values_json,'$.preferred_channel')='Phone'
   AND EXISTS(${currentReservedSource})
   AND EXISTS(SELECT 1 FROM json_each(i.reviewed_form,'$.form.fields') field

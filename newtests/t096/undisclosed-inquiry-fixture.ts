@@ -14,7 +14,7 @@ export async function undisclosedInquiry(f:Awaited<ReturnType<typeof fixture>>,s
  const hash=await sha256(html);
  await f.db.batch([
   f.db.prepare("INSERT INTO content_entities VALUES(?,'artifact',1,?,?,?,?)").bind(artifactId,JSON.stringify({html}),hash,f.operator.operatorId,now),
-  f.db.prepare('INSERT INTO access_form_authorities VALUES(?,?,?,?,?,?,0,?,NULL)').bind(authorityId,saved.id,saved.revision,f.operator.operatorId,hash,10,new Date(Date.now()+86400000).toISOString()),
+  f.db.prepare('INSERT INTO access_form_authorities(id,form_id,form_revision,custodian_id,artifact_hash,max_records,expires_at) VALUES(?,?,?,?,?,?,?)').bind(authorityId,saved.id,saved.revision,f.operator.operatorId,hash,10,new Date(Date.now()+86400000).toISOString()),
   f.db.prepare("INSERT INTO publication_operations VALUES(?,?,?,?,?,?,?,'compiled',NULL,NULL,NULL,NULL)").bind(operationId,slug,saved.id,saved.revision,artifactId,hash,authorityId),
  ]);
  await forms.approve(await f.nativeContext(),operationId,{artifactHash:hash,formRevision:saved.revision});

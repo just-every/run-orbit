@@ -171,6 +171,13 @@ Follow the [paired Business door](https://github.com/runeditrun/agent-harness/bl
 Scheduled work uses the company's standing access and honors its holds,
 native approvals and delivery limits. Follow the [scheduled work guidance](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/manage-on-schedule/SKILL.md#scheduled-authority).
 
+Use the [form publication journey](docs/AGENT-DOOR.md#publish-and-renew-an-enquiry-form)
+for a delegated enquiry page. Inspect the exact compiled operation before
+publishing or renewing it under company policy. Choose each term explicitly.
+Never assume open capture or infer permission to send from a submission.
+Keep provider approvals, account creation, paid plans, payments and legal
+commitments with the owner.
+
 Keep source identity, event identity, occurred and received times, and
 immutable evidence on signals. Stage, owner, score, queue and delivery are
 independent. Native customer sends require a person's exact-revision review.

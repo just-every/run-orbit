@@ -19,6 +19,13 @@ export const landingSchema=z.object({title:z.string().trim().min(1).max(160),hea
 export type LandingDefinition=z.infer<typeof landingSchema>;
 export const intakeSchema=z.object({revision:z.number().int().positive(),operationId:z.string().uuid(),idempotencyKey:z.string().uuid(),values:z.record(fixedField,z.string().max(4000)),consent:z.boolean().optional(),honeypot:z.string().max(4000).optional(),fillToken:z.string().max(2000).optional(),turnstileToken:z.string().max(4000).optional()}).strict();
 export type FormIntake=z.infer<typeof intakeSchema>;
-export const captureAuthorizationSchema=z.object({maxRecords:z.number().int().min(1).max(1000),expiresAt:z.iso.datetime()}).strict();
+// Both choices are required. Only explicit null means open.
+export const captureAuthorizationSchema=z.object({maxRecords:z.number().int().positive().nullable(),expiresAt:z.iso.datetime().nullable()}).strict();
+export type CaptureTerms=z.infer<typeof captureAuthorizationSchema>;
+export const compileSchema=captureAuthorizationSchema.extend({
+ formId:z.string().uuid(),revision:z.number().int().positive(),reviewedHash:z.string().regex(/^[a-f0-9]{64}$/),
+ slug:z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/)
+});
+export type CompileInput=z.infer<typeof compileSchema>;
 export const publicationApprovalSchema=z.object({artifactHash:z.string().regex(/^[a-f0-9]{64}$/),formRevision:z.number().int().positive(),capture:captureAuthorizationSchema.optional()}).strict();
 export type PublicationApproval=z.infer<typeof publicationApprovalSchema>;

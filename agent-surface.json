@@ -166,6 +166,97 @@
       ]
     },
     {
+      "name": "orbit.forms.compile",
+      "scope": "forms:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FORM-001"
+      ]
+    },
+    {
+      "name": "orbit.forms.create",
+      "scope": "forms:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FORM-001"
+      ]
+    },
+    {
+      "name": "orbit.forms.inspect",
+      "scope": "forms:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FORM-001"
+      ]
+    },
+    {
+      "name": "orbit.forms.list",
+      "scope": "forms:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FORM-001"
+      ]
+    },
+    {
+      "name": "orbit.forms.publications",
+      "scope": "forms:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FORM-001"
+      ]
+    },
+    {
+      "name": "orbit.forms.publish",
+      "scope": "forms:publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "FORM-001",
+        "SURFACE-003"
+      ]
+    },
+    {
+      "name": "orbit.forms.submissions",
+      "scope": "forms:submissions",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FORM-003",
+        "FORM-004"
+      ]
+    },
+    {
+      "name": "orbit.forms.withdraw",
+      "scope": "forms:publish",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "FORM-001"
+      ]
+    },
+    {
       "name": "orbit.graph.propose",
       "scope": "graph:write",
       "readOnly": false,
@@ -2604,6 +2695,273 @@
           "standard"
         ],
         "policy": "autonomous"
+      }
+    },
+    {
+      "id": "form_create",
+      "tool": "orbit.forms.create",
+      "args": {
+        "form": {
+          "title": "Enquiry",
+          "fields": [
+            {
+              "id": "email",
+              "label": "Email",
+              "required": true
+            }
+          ],
+          "consentWording": null,
+          "createOpportunity": false
+        },
+        "landing": {
+          "title": "Sales enquiry",
+          "heading": "Get in touch",
+          "paragraphs": [
+            "Ask the team a question."
+          ]
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "form_list",
+      "tool": "orbit.forms.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "form_compile",
+      "tool": "orbit.forms.compile",
+      "args": {
+        "formId": {
+          "$from": "form_create",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "form_create",
+          "pointer": "/revision"
+        },
+        "reviewedHash": {
+          "$from": "form_create",
+          "pointer": "/hash"
+        },
+        "slug": "synthetic-conformance",
+        "maxRecords": null,
+        "expiresAt": null
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "form",
+        "id": {
+          "$from": "form_create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "form_publications",
+      "tool": "orbit.forms.publications",
+      "args": {
+        "formId": {
+          "$from": "form_create",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "form_inspect",
+      "tool": "orbit.forms.inspect",
+      "args": {
+        "operationId": {
+          "$from": "form_compile",
+          "pointer": "/operationId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "form_publish",
+      "tool": "orbit.forms.publish",
+      "args": {
+        "operationId": {
+          "$from": "form_compile",
+          "pointer": "/operationId"
+        },
+        "authorityId": {
+          "$from": "form_inspect",
+          "pointer": "/authorityId"
+        },
+        "state": {
+          "$from": "form_inspect",
+          "pointer": "/state"
+        },
+        "artifactHash": {
+          "$from": "form_inspect",
+          "pointer": "/hash"
+        },
+        "formRevision": {
+          "$from": "form_inspect",
+          "pointer": "/formRevision"
+        },
+        "capture": {
+          "maxRecords": null,
+          "expiresAt": null
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
+          }
+        },
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "public_forms"
+          }
+        }
+      ],
+      "target": {
+        "kind": "publication",
+        "id": {
+          "$from": "form_compile",
+          "pointer": "/operationId"
+        }
+      }
+    },
+    {
+      "id": "form_submissions",
+      "tool": "orbit.forms.submissions",
+      "args": {
+        "formId": {
+          "$from": "form_create",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "form_withdraw",
+      "tool": "orbit.forms.withdraw",
+      "args": {
+        "operationId": {
+          "$from": "form_compile",
+          "pointer": "/operationId"
+        },
+        "authorityId": {
+          "$from": "form_publish",
+          "pointer": "/authorityId"
+        }
+      },
+      "expect": [
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "public_forms"
+          }
+        }
+      ],
+      "target": {
+        "kind": "publication",
+        "id": {
+          "$from": "form_compile",
+          "pointer": "/operationId"
+        }
       }
     },
     {

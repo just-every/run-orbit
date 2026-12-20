@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import {unstable_DevEnv} from 'wrangler';
+import {availablePort} from './available-port';
+import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {isolatedDatabase} from './isolated-database';
+
+/** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
+export async function formsWorker(){
+ const port=await availablePort(),origin='https://127.0.0.1:'+port,issuer='https://business.example.test',installationId='orbit-forms',business='test-business';
+ const {privateKey,publicKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+ const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},email='owner@orbit.example.test';
+ const ctx={origin,business,person:{sub:'company-owner',email},agentId:'forms-agent',consent:'forms-consent',
+  signer:{issuer,installationId,privateKey,kid:'test'},surface:{specialist:'sales rep',tools:[]},seq:0,revision:0};
+ const fixture=await isolatedDatabase();
+ await fixture.close();
+ const values={AUTH_ORIGIN:origin,OWNER_EMAIL:email,SETUP_TOKEN:crypto.randomUUID().repeat(2),SESSION_SECRET:crypto.randomUUID()+crypto.randomUUID(),
+   RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,
+   RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,keys})};
+ const bindings=Object.fromEntries(Object.entries(values).map(([name,value])=>[name,{type:'secret_text' as const,value}]));
+ let runtime=new unstable_DevEnv(),cookie='',rpc=0,outbound=0;
+ const start=async()=>{
+  const instance=await runtime.startWorker({config:'dist/server/wrangler.json',bindings,dev:{
+   remote:false,persist:fixture.directory,watch:false,inspector:false,origin:{secure:true},server:{hostname:'127.0.0.1',port},
+   outboundService:async()=>{outbound++;throw Error('unexpected outbound request');}
+  }});
+  await instance.ready;
+  return instance;
+ };
+ let worker:Awaited<ReturnType<typeof start>>;
+ const request=(path:string,body?:unknown,headers:Record<string,string>={})=>worker.fetch(origin+path,{
+  ...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)}),headers:{Origin:origin,'Content-Type':'application/json',...headers},redirect:'manual'});
+ const native=(path:string,body?:unknown)=>request(path,body,{Cookie:cookie});
+ const signed=(scope:string)=>accessToken(ctx,{scope});
+ const agentPost=async(path:string,body:object)=>request(path,body,{Authorization:'Bearer '+await signed('forms:publish')});
+ async function call(name:string,args:object,scope:string,requestState?:string){
+  const method='tools/call',version='2026-07-28';
+  const response=await request('/mcp',{jsonrpc:'2.0',id:++rpc,method,params:{name,arguments:args,requestState,_meta:{'io.modelcontextprotocol/protocolVersion':version}}},
+   {Authorization:'Bearer '+await signed(scope),'MCP-Method':method,'MCP-Name':name,'MCP-Protocol-Version':version});
+  const {result,error}=await response.json() as any;
+  return {status:response.status,data:result?.structuredContent,requestState:result?.requestState,meta:result?._meta,code:result?._meta?.['com.runeditrun/error']?.code??error?.data?.code};
+ }
+ async function adopt(document=autonomousPolicy(),flags={}){
+  const envelope=await policyEnvelope(ctx,document,flags);
+  assert.equal((await request('/api/rer/agent-policy',{policy:envelope.policy})).status,200);
+  ctx.seq++;ctx.revision++;
+ }
+ const dispose=async()=>{await runtime.teardown();await fixture.dispose();assert.equal(outbound,0);};
+ try{
+  worker=await start();
+  const iat=Math.floor(Date.now()/1000),claims={v:1,iss:issuer,aud:origin,email,iat,exp:iat+300};
+  const token=await signJws(privateKey,'test','rer-owner-claim+jwt',{...claims,installationId,jti:crypto.randomUUID()});
+  const claim=await request('/auth/owner-claim',{token,displayName:'Test Owner',returnTo:'/setup'});
+  assert.equal(claim.status,303);
+  cookie=claim.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await native('/api/v1/setup',{ownerName:'Test Owner',name:'Test Business',timezone:'UTC',currency:'USD',stages:'Open\nQualified\nProposal'})).status,200);
+  async function settings(rev:number,detached=false){
+   const settings=await signJws(privateKey,'test','rer-business-settings+jwt',{...claims,sub:installationId,business,jti:crypto.randomUUID(),
+    rev,values:{display_name:'Test Business'},logo:null,team:[],owner_id:ctx.person.sub,...(detached?{detached}:{})});
+   assert.equal((await request('/api/rer/business-settings',{settings})).status,200);
+  }
+  await settings(1);
+  async function restart(inspect:(db:D1Database)=>Promise<void>){
+   await runtime.teardown();
+   await fixture.reopen();
+   try{await inspect(fixture.db);}finally{await fixture.close();}
+   runtime=new unstable_DevEnv();worker=await start();
+  }
+  return {request,native,agentPost,call,adopt,dispose,restart,stop:()=>settings(2,true)};
+ }catch(error){await dispose();throw error;}
+}

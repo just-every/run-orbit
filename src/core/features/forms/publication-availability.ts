@@ -5,7 +5,7 @@ import type {Publication} from './service';
 export async function publicationUnavailableReason(operation:Publication,savedRevision:number,requiresAuthorization:boolean,readPublic:()=>Promise<Publication>):Promise<string|null>{
  if(operation.state!=='published')return null;
  if(savedRevision!==operation.form_revision)return 'The saved form changed. Compile and publish its current revision to open this path.';
- if(requiresAuthorization)return 'This page needs a new capture authorization. Review the contact limit and expiry below.';
+ if(requiresAuthorization)return 'New contacts need a fresh capture authorization. Review the terms below.';
  try{
   const current=await readPublic();
   return current.id===operation.id?null:'A newer publication uses this path. Reopen its latest version.';
