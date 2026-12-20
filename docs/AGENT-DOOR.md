@@ -83,6 +83,57 @@ Each result reports one `outcome`:
   or the person is do-not-contact. Nothing about the person was stored.
 - `refused` or `failed`: the reason says what to fix. Leads before it are kept.
 
+### Verify a delivery after losing the write response
+
+Give each lead an optional `deliveryKey` of 1–200 printable ASCII characters
+without spaces. Use a unique opaque value per assertion within the named
+source. Keep personal details and secrets out of keys and source URLs.
+The batch's `idempotency_key` controls write retries. The lead's key records
+provenance and leaves deduplication by source and lead identity unchanged.
+
+For example, call `orbit.prospects.add` with `prospects:write` after the operator
+has assessed fit. Omit `eligibility` for a person shared only for CRM use.
+
+```json
+{
+  "source": {"name":"Trade desk","kind":"referral","url":"https://desk.example.test/leads","asOf":"2026-12-19T00:00:00Z"},
+  "idempotency_key": "batch-001",
+  "leads": [
+    {"deliveryKey":"A93","company":{"name":"Oak","domain":"oak.example.test"},"person":{"email":"a@oak.example.test"},"fit":{"value":"fit","reason":"Operator reviewed the service area."}},
+    {"deliveryKey":"B93","company":{"name":"Oak","domain":"second.example.test"},"fit":{"value":"fit","reason":"Operator reviewed the service area."}}
+  ]
+}
+```
+
+A separately authorized seller agent with `prospects:read` can call
+`orbit.prospects.read_delivery` with just the source name and key, even
+after a restart. Both comparisons are case-sensitive. Use the stored,
+trimmed source name.
+
+```json
+{"sourceName":"Trade desk","deliveryKey":"A93"}
+```
+
+- `found` returns the persisted `source` (name, kind, URL and as-of time),
+  `deliveryKey`, `receivedAt`, signal `leadId`, `companyId`, `contactId` and
+  `opportunityId`. The last two are null when absent at intake. With `B93`
+  both are null. The original links survive a change of selection. For
+  independent cross-checks use `orbit.signals.read` with `id` set to `leadId`
+  (`signals:read`) and `orbit.records.read` with `kind` and `id` (`records:read`).
+- `ambiguous` returns no IDs when multiple visible intake signals share the
+  pair. Never choose a record by name or assume the most recent one wins.
+- `unavailable` returns no IDs when there is no matching visible signal or its
+  original targets cannot be verified. Existing matches and suppressed leads
+  create no such signal. A duplicate cannot attach a new key. Earlier
+  unkeyed intake and erased contacts cannot be recovered by this lookup.
+
+A match proves the intake signal and linked records only. Check the cited
+claims in `orbit://prospects/{companyId}` separately. A signal can persist
+even if a later claim failed. Delivery alone establishes neither business
+qualification nor permission to contact anyone.
+
+### Read supply counts
+
 `orbit.prospects.list` returns `supply` with each page. These are the numbers
 per source name for leads added in `[supplyFrom, supplyTo)`:
 
@@ -374,6 +425,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.prospects.contact` | `outreach:send` | external |
 | `orbit.prospects.list` | `prospects:read` | standard |
 | `orbit.prospects.prepare_callback` | `prospects:write` | gated |
+| `orbit.prospects.read_delivery` | `prospects:read` | standard |
 | `orbit.prospects.record_claim` | `prospects:write` | standard |
 | `orbit.prospects.select` | `prospects:write` | standard |
 | `orbit.prospects.withdraw_claim` | `prospects:write` | standard |
