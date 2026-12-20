@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 import {formsWorker} from '../support/forms-worker.ts';
 import {mailTransportKeys} from '../support/mail-transport-client.ts';
+import {ownerCohorts, stoppedCohort} from './form-cohort.mjs';
 import {matchedReply} from './form-reply.mjs';
 
 const provider = mailTransportKeys();
-await run({provider, parseKey: provider.bindings.SENDGRID_PARSE_PUBLIC_KEY, sends: []});
+await run({provider, eventKey: provider.bindings.SENDGRID_WEBHOOK_PUBLIC_KEY, parseKey: provider.bindings.SENDGRID_PARSE_PUBLIC_KEY, sends: []});
 await run();
 
 async function run(mail) {
@@ -166,7 +167,8 @@ async function journey(worker, mail) {
 
   if (mail) {
     assert.equal(seller, privateDraft.authorId);
-    await matchedReply({worker, mail, manager, read, signals, signal, ids, form, receipt, id, privateDraft, catalogue});
+    await matchedReply({worker, mail, manager, read, signals, signal, ids, form, receipt, id, privateDraft, catalogue,
+      submitAgain: (address = email) => submitAgain(address)});
     return;
   }
 
@@ -336,6 +338,8 @@ async function journey(worker, mail) {
   const [onlyContact] = (await submissions(info.id)).submissions;
   assert.deepEqual(ids(await enquiry(info.id, onlyContact), 'opportunity'), []);
 
+  await ownerCohorts(worker, {form, receipt, silent, returning, ambiguous, updates, declined, info, onlyContact});
+
   // Independent comparison only. An enquiry never became supply, even after qualification.
   const {supply} = await manager('prospects.list', {supplyOpportunityId: id}, 'prospects:read');
   assert.deepEqual(supply.leads, []);
@@ -352,6 +356,7 @@ async function journey(worker, mail) {
     assert.equal(refused.data, undefined);
   }
   await worker.adopt(undefined, {revoked: {agents: [], consents: ['forms-consent']}});
+  await stoppedCohort(worker, form, receipt);
   assert.equal((await call('orbit.signals.read', {id: recorded.id}, 'signals:read')).status, 401);
   assert.equal((await call('orbit.records.update', qualify, 'records:write')).status, 401);
   await worker.adopt();
@@ -370,6 +375,7 @@ async function journey(worker, mail) {
       kind: 'opportunity.now', operator_id: privateDraft.authorId, opportunity_id, created_at: entered.get(opportunity_id).created_at,
     })));
   });
+  await stoppedCohort(worker, form, receipt);
   assert.equal((await call('orbit.forms.submissions', {formId: form.id}, 'forms:submissions')).status, 401);
   assert.equal((await call('orbit.signals.read', {id: recorded.id}, 'signals:read')).status, 401);
   assert.equal((await call('orbit.drafts.create', prepare, 'drafts:write')).status, 401);

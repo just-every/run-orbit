@@ -127,6 +127,8 @@ step('form_publish','forms.publish',{operationId,authorityId:from('form_inspect'
  artifactHash:from('form_inspect','/hash'),formRevision:from('form_inspect','/formRevision'),capture},
  [{class:'external',facts:{measure:1,counterparty:'public'}},liveForm]);
 step('form_submissions','forms.submissions',{formId});
+step('form_cohort','forms.submissions',{formId,limit:1,cohort:{
+ from:'2025-10-01T00:00:00Z',to:'2025-11-01T00:00:00Z',asOf:'2025-12-01T00:00:00Z'}});
 step('form_withdraw','forms.withdraw',{operationId,authorityId:from('form_publish','/authorityId')},[liveForm]);
 for(const id of ['form_publish','form_withdraw']){
  const item=journey.find(item=>item.id===id);

@@ -5,7 +5,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/bas
 import {isolatedDatabase} from './isolated-database';
 
 /** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
-export async function formsWorker(mail?:{parseKey:string; sends:unknown[]}){
+export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]}){
  const port=await availablePort(),origin='https://127.0.0.1:'+port,issuer='https://business.example.test',installationId='orbit-forms',business='test-business';
  const {privateKey,publicKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
  const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},email='owner@orbit.example.test';
@@ -16,6 +16,7 @@ export async function formsWorker(mail?:{parseKey:string; sends:unknown[]}){
  const values={...(mail?{
    MAIL_PROVIDER:'sendgrid',MAIL_FROM:'seller@orbit.example.test',MAIL_REPLY_TO:'reply@orbit.example.test',
    SENDGRID_UNSUBSCRIBE_GROUP_ID:'1',SENDGRID_API_KEY:crypto.randomUUID(),SENDGRID_PARSE_PUBLIC_KEY:mail.parseKey,
+   ...(mail.eventKey?{SENDGRID_WEBHOOK_PUBLIC_KEY:mail.eventKey}:{}),
  }:{}),AUTH_ORIGIN:origin,OWNER_EMAIL:email,SETUP_TOKEN:crypto.randomUUID().repeat(2),SESSION_SECRET:crypto.randomUUID()+crypto.randomUUID(),
    RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,
    RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,keys})};
@@ -36,9 +37,9 @@ export async function formsWorker(mail?:{parseKey:string; sends:unknown[]}){
   return instance;
  };
  let worker:Awaited<ReturnType<typeof start>>;
- const request=(path:string,body?:unknown,headers:Record<string,string>={})=>worker.fetch(origin+path,{
-  ...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)}),headers:{Origin:origin,'Content-Type':'application/json',...headers},redirect:'manual'});
- const native=(path:string,body?:unknown)=>request(path,body,{Cookie:cookie});
+ const request=(path:string,body?:unknown,headers:Record<string,string>={},method='POST')=>worker.fetch(origin+path,{
+  ...(body===undefined?{}:{method,body:JSON.stringify(body)}),headers:{Origin:origin,'Content-Type':'application/json',...headers},redirect:'manual'});
+ const native=(path:string,body?:unknown,method?:string)=>request(path,body,{Cookie:cookie},method);
  const formPost=(path:string,fields:Record<string,string>,operator=false)=>worker.fetch(origin+path,{
   method:'POST',headers:{Origin:origin,...(operator?{Cookie:cookie}:{})},body:new URLSearchParams(fields),redirect:'manual'});
  const inbound=(body:Uint8Array<ArrayBuffer>,headers:Record<string,string>)=>worker.fetch(origin+'/api/v1/mail/events/reply',{

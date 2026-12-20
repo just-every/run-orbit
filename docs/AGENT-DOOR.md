@@ -89,6 +89,60 @@ Check suspected spam in Settings › Forms. Only a person releases a held entry.
 The owner handles provider sign-ins and approvals, account creation, payments,
 paid plans and legal commitments.
 
+## Compare enquiry conversations
+
+Start with `orbit.forms.list` for form IDs. Use `orbit.forms.publications`
+to check the operation history, including withdrawn pages. Compare one
+form at a time with the same intake dates and observation cutoff. A full
+operator sponsor needs `forms:submissions`, `forms:read`, `records:read`,
+`drafts:read` and `signals:read` together on the signed call. A missing
+scope refuses the cohort. Omit `cohort` for the ordinary receipt read above.
+
+For example, to follow November submissions through mid-December, replace
+the example form ID in these MCP `tools/call` parameters.
+
+```json
+{"name":"orbit.forms.submissions","arguments":{"formId":"1f1e60c0-c25f-40e3-a76a-5858daa8b201","cohort":{"from":"2026-11-01T00:00:00Z","to":"2026-12-01T00:00:00Z","asOf":"2026-12-15T00:00:00Z"},"limit":1}}
+```
+
+Use UTC with seconds and at most three fractional digits. Submission time
+includes `from` and excludes `to`. Set `from < to <= asOf <= now`. Orbit
+includes receipts recorded through `asOf`, even after intake ends. A late
+delivery report cannot change an earlier observation. Repeat the call with
+`before` set to the returned `nextBefore` until null. Keep the form and
+window fixed. **Read `cohort.totals` once** across all pages.
+
+| Measure | What counts |
+| --- | --- |
+| `enquiries` | Accepted submissions. A visitor retry of the same key counts once. A new request counts again. |
+| `opportunities` | Distinct opportunities with one exact submission signal, person and linked deal. `createdOpportunities` counts those created by the enquiry. |
+| `firstOutreach` | Distinct deals with a recorded email acceptance for that enquirer after intake. Drafts, manual reports and pending sends supply no acceptance. |
+| `pairs`, `firstOutreachDeliveredPairs` | Distinct person/deal pairs and those with a delivery report on their first accepted email. |
+| `matchedReplies` | Distinct observed human SendGrid reply signals with a verified receipt, exact person and deal, sender and one matching accepted message reference. |
+| `repliedOpportunities` | Distinct deals with at least one such reply. Use this for conversations per linked deal or per reached deal when the denominator is positive. |
+
+Check `submissions[].link` and the receipt IDs. `createOpportunity` is the
+effective setting on the published revision (enabled when omitted).
+`createdOpportunity` describes the actual link. A returning person can
+bring an existing deal even when creation is off. `repeatOf` points to
+the first request on this pair in the window. Only that row carries
+`evidence.firstOutreach`, `firstReply` and the number of matched replies.
+The reply can reference a later accepted email. Forms can share a deal,
+so the observed links cannot establish which form caused a sale.
+
+Read `cohort.coverage` before comparing. It flags missing or ambiguous
+links, absent or declined permission, unconfirmed outreach, missing delivery
+reports, testimony and unmatched replies. A zero means Orbit has no matching
+evidence in this window. It cannot rule out conversations elsewhere.
+If more than 5,000 combined submission, outbound and reply rows are needed,
+`totals` is null and `reason` is `narrow_window`. Choose a smaller window.
+Do not sum unique deals across windows. Restricted records contribute no
+rows, counts or cursors. Erasure can leave an anonymous receipt without
+a signal. Visibility, relationships, `publicationStateNow` and
+`contactabilityNow` reflect the current store on each read. Check those
+again before acting. No message text, visitor values or addresses are
+returned. The read grants no contact, renewal or qualification authority.
+
 ## Work a public enquiry without sending
 
 For a new buyer who needs a deal, choose
