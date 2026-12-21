@@ -203,6 +203,10 @@ try {
     if (reason==='conflict') {
       const read = asOf => done('signals.read',{id:request.id,reply_opportunity_id:buyer.opportunityId,asOf},'signals:read');
       assert.equal((await read(beforeEvent)).reply.body,'¿Cuánto cuesta?');
+      const parent = asOf => done('signals.read',{id:request.id,reply_opportunity_id:buyer.opportunityId,
+        reply_contact_id:buyer.contactId,asOf},'signals:read drafts:read');
+      assert.equal((await parent(beforeEvent)).parent.message_id,start.id);
+      assert.deepEqual((await parent(now())).parent,{status:'unknown'});
       const disputed = await read(now());
       assert.equal(disputed.replyReceipt,null);
       assert.equal(disputed.reply,null);

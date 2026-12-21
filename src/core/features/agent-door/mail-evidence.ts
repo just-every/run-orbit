@@ -4,7 +4,7 @@ import {utc,visibleRecords} from './evidence-cutoff';
 // A timeline link has no recorded time. Only the native settlement copy
 // can corroborate an acceptance against this message's dated approval.
 // Keep private fields inside SQL, including on metadata and stopped reads.
-function settlementCopy(table:string) {
+export function settlementCopy(table:string) {
   return `EXISTS (SELECT 1 FROM ${table} approved WHERE approved.id=p.id
     AND approved.contact_id=p.contact_id AND approved.opportunity_id=p.opportunity_id
     AND approved.recipient_email=json_extract(t.payload_json,'$.recipient')

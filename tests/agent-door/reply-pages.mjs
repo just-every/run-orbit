@@ -26,7 +26,7 @@ export async function replyPages(worker,deal,person,replies) {
   await worker.restart(async db=>{
     await db.prepare(`INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,
       payload_hash,confidence,linking_basis,created_at)
-      WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<50)
+      WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<51)
       SELECT 'noise-'||i,source_id,'noise-'||i,'page.viewed','Later',?,?,payload_hash,'inferred','fixture',?
       FROM signals,n WHERE signals.id=?`).bind(asOf,asOf,asOf,expected[0]).run();
     await db.prepare(`INSERT INTO signal_links SELECT id,'opportunity',?,'fixture',?
@@ -45,10 +45,34 @@ export async function replyPages(worker,deal,person,replies) {
   const third = await page({...next,after_signal_id:second.next_signal_id});
   assert.equal(third.next_signal_id,null);
   assert.deepEqual([first,second,third].flatMap(p=>p.signals.map(s=>s.id)),expected);
+  const review = (id,changes={},grant='signals:read drafts:read') => call('orbit.signals.read',
+    {id,asOf,reply_opportunity_id:deal,reply_contact_id:person,...changes},grant);
+  assert.equal((await review(expected[0],{},scope)).code,'insufficient_scope');
+  assert.equal((await review(expected[0],{},'drafts:read')).status,403);
+  for (const changes of [{asOf:undefined},{reply_opportunity_id:undefined}])
+    assert.equal((await review(expected[0],changes)).code,'invalid_arguments');
+  for (const changes of [{reply_contact_id:'outside'},{reply_opportunity_id:'outside'}])
+    assert.deepEqual((await review(expected[0],changes)).data.parent,{status:'unknown'});
+  const parents = [];
+  assert.ok([first,second,third].every(p=>p.signals[0].ambiguousLinks===false));
   for (const id of expected) {
     const read = await call('orbit.signals.read',{id,asOf,reply_opportunity_id:deal},scope);
     assert.equal(read.data.reply.body,'Confidential');
+    assert.equal(read.data.parent,undefined);
+    const result = await review(id);
+    assert.ok(result.data,result.code);
+    assert.equal(result.meta['com.runeditrun/untrusted'],true);
+    assert.deepEqual(result.meta['com.runeditrun/decision'].classes.map(c=>c.facts),
+      [{measure:1},{kind:'customer_correspondence',measure:1}]);
+    assert.doesNotMatch(JSON.stringify(result.data),/@|Confidential|Thread [AB]|subject|body|references|payload/i);
+    assert.equal(result.data.signal_id,id);
+    parents.push(result.data.parent);
   }
+
+  assert.deepEqual(parents.map(p=>p.status).sort(),['ambiguous','exact','exact']);
+  assert.deepEqual(parents.find(p=>p.status==='ambiguous'),{status:'ambiguous',matches:2});
+  const mail = (await call('orbit.drafts.read',pair,'drafts:read')).data.messages;
+  assert.deepEqual(parents.filter(p=>p.status==='exact').map(p=>p.message_id).sort(),mail.map(m=>m.id));
 
   const prefix = new Date(Date.parse(asOf)-60000).toISOString().slice(0,19);
   const late = new Date().toISOString();
@@ -81,5 +105,5 @@ export async function replyPages(worker,deal,person,replies) {
     }
     await db.prepare("DELETE FROM signals WHERE id LIKE 'noise-%'").run();
   });
-  console.log('PASS 50 newer signals, signed pages, revoked consent, receipt precision, inversion, late storage and link');
+  console.log('PASS 51 newer signals, signed pages, revoked consent, receipt precision, inversion, late storage and link');
 }

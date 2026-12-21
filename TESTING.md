@@ -504,3 +504,72 @@ Discard cursors and decision inputs. Verify access and records before
 resuming. On .55 require independent evidence as described in the
 [manager guide](docs/AGENT-DOOR.md#review-a-buyer-request-without-sending).
 No migration, link reconstruction, replay or resend is needed.
+
+## Signed outbound parent review
+
+Local proof stamped Mon Dec 21 10:42:22 UTC 2026 by `date -u`, based on
+`f19c1f8c0363cd3f9465fbb36a67f8e2611d0d1d`. The emitted Worker used
+disposable migrated D1, synthetic records and test network edges. The
+planner retained 198 cases plus two qualification flows across 29 shards.
+The surface check found 58 tools, 11 resources and 85 native journey steps.
+
+- `form-threads` now puts 51 newer signals ahead of three signed replies.
+  One-row pages recover each once after replay. The same person, deal,
+  subject and body give three false `ambiguousLinks` flags but two exact
+  parents and one pair of candidates. The parent read requires both scopes
+  and the cutoff, uses sensitive policy and excludes raw headers, addresses
+  and copy. Wrong pairs, capture alone and missing receipt or link clocks
+  yield unknown. A delayed inbound receipt becomes usable at its cutoff.
+- `reply-attribution` varies References and In-Reply-To across two native
+  stores. It compares exact local IDs, approved revisions and acceptance
+  receipts with signed mail reads. A late or missing acceptance cannot
+  settle a tie. An unresolved reference, late link or suppression withholds
+  the exact match.
+- `form-first` checks consent revocation, a held parent read, an additional
+  deal link at a later cutoff and current restriction even on older reads.
+  `conversation-guards` checks a conflicting signed event before and after
+  the conflict. `outreach-history` exercises the existing mail receipt
+  checks, including rejection of a draft ID combined with a cutoff.
+
+The following commands exited 0. The build warned about extensionless
+imports in existing site code. No full suite, CI, live trust, external
+delivery, deployment or restore drill was run.
+
+```sh
+npm_config_ignore_scripts=false npm install --prefix "$HOME/.toolchain" --registry=https://registry.npmjs.org --no-audit --no-fund node@22.20.0
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
+node -v
+corepack pnpm@10.12.4 --version
+orbitpn(){ "$HOME/reap" corepack pnpm@10.12.4 "$@"; }
+orbitpn install --frozen-lockfile
+mkdir -p "$HOME/.orbit-tmp"
+export TMPDIR="$HOME/.orbit-tmp" WRANGLER_SEND_METRICS=false WRANGLER_LOG=error
+orbitpn run build
+orbitpn run typecheck
+orbitpn exec tsx tests/agent-door/form-threads.mjs
+orbitpn exec tsx tests/agent-door/form-first.mjs
+orbitpn exec tsx tests/agent-door/reply-attribution.mjs
+orbitpn exec tsx tests/agent-door/conversation-guards.mjs
+orbitpn exec tsx tests/agent-door/outreach-history.mjs
+"$HOME/reap" node --input-type=module -e "import {verificationPlan} from './scripts/verification-plan.mjs'; import {checkTestBudget} from './scripts/verification-inventory.mjs'; const {cases,qualifications}=checkTestBudget(); console.log(cases,qualifications,Object.keys(verificationPlan({journeys:true})).length)"
+orbitpn run agent:surface
+"$HOME/reap" node src/base/contract-docs.mjs check
+orbitpn run check:boundaries
+orbitpn run check:manifest
+orbitpn run check --profile first-party
+git diff --check
+# After staging the reviewed files
+"$HOME/reap" node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+git add sources.lock.json
+orbitpn run source:check
+git diff --cached --check
+```
+
+For retained-store undo, suspend reviews and isolate pending approvals.
+Pause ingress and jobs, reconcile effects and take a private backup.
+Rehearse the base on a disposable copy before returning to that build.
+Preserve both mail stores, signed receipts, graph links, approvals, stops,
+audit and erasure history. No migration, backfill, resend or event replay
+is needed. Discard review cursors, recheck access and reconcile against
+independent mailbox evidence. The base lacks this parent check. Keep
+answering and activation suspended.

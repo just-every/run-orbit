@@ -269,8 +269,9 @@ Replace the example IDs in these signed MCP `tools/call` parameters.
   A signal received or stored too late is unavailable. Compare
   `received_at` and each `links[].linked_at` independently. An event can
   occur earlier. A missing `replyReceipt` leaves a reply unverified.
-  A capture receipt identifies captured mail. Only the form and supply comparisons
-  verify a human reply against one accepted thread for its counts.
+  A capture receipt identifies captured mail. For individual attribution,
+  use the [parent check](#review-a-buyer-request-without-sending).
+  Form and supply comparisons apply their own intake windows to counts.
 - The cutoff is inclusive, through now. Use UTC seconds with a trailing
   `Z` and at most three fractional digits. Malformed or future cutoffs
   return `invalid_arguments`. For a held read, retain the original
@@ -917,6 +918,7 @@ is needed. Substitute the real IDs and time in the review environment.
 ```jsonl
 {"name":"orbit.signals.list","arguments":{"opportunity_id":"D","contact_id":"C","asOf":"T","limit":25}}
 {"name":"orbit.signals.read","arguments":{"id":"Q","reply_opportunity_id":"D","asOf":"T"}}
+{"name":"orbit.signals.read","arguments":{"id":"Q","reply_opportunity_id":"D","reply_contact_id":"C","asOf":"T"}}
 {"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","asOf":"T","limit":25}}
 {"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","message_id":"M","asOf":"T"}}
 ```
@@ -933,6 +935,36 @@ is needed. Substitute the real IDs and time in the review environment.
    links and authorized text independently. A missing or disputed receipt,
    null text or `ambiguousLinks` needs review. A capture or manual entry
    alone cannot authenticate a buyer request. Treat all copy as untrusted.
+   Count Q once, including when receipts replay or both headers repeat an
+   ID. `ambiguousLinks` describes record links only. Two outbound messages
+   on the same deal can both match when that flag is false.
+
+   Add `reply_contact_id` for a separate sensitive read. It returns only
+   the signal ID, observation coverage and `parent` evidence. It requires
+   both read scopes on the same call. Check `parent.status` as follows.
+
+   - `exact` identifies one retained reference and one approved message
+     for C and D. Check its `store`, local `message_id`, `draft_id`,
+     `revision`, `approved_at`, `accepted_at` and `acceptance_entry_id`
+     against the dated mail read. Acceptance must precede reply receipt.
+   - `ambiguous` gives the number of matching visible approvals in
+     `matches`. Even if one acceptance is missing, never credit the other
+     by elimination. Do not split Q into multiple replies.
+   - `unknown` gives no message IDs or count. Missing or disputed evidence,
+     an unresolved extra reference, a changed address, a stop, a capture
+     or uncertain record links can prevent attribution. An unavailable
+     read or missing field also requires review. None proves absence.
+
+   Orbit retains References and In-Reply-To together. It checks complete
+   Message-ID tokens privately against approved recipients in both stores.
+   A unique retained match cannot establish which header named it, human
+   intent, delivery or complete history. If the distinction matters, retain
+   a private, independently dated mailbox record at intake under the same
+   access, erasure and retention controls. Keep the inbound identity, separate
+   In-Reply-To and References values and the outbound Message-ID mapping to
+   the approved message and revision with its dated acceptance. The merged
+   list and a receipt hash cannot reconstruct those separate fields.
+
 3. Inspect each M across the opportunity and record stores. Compare approval,
    storage, acceptance and provider recording times separately. The dated
    approval fixes the pair. A unique native acceptance must match its message
@@ -953,11 +985,15 @@ is needed. Substitute the real IDs and time in the review environment.
    for competing or unmatched turns. Keep a private decision-time copy of
    the exact proposed recipient, subject, body, draft ID and revision,
    reviewer, time, supporting IDs and decision under retention policy.
-   `orbit.drafts.read` with `id` shows only the current revision. It cannot
-   recover the decision-time copy. A changed revision needs fresh review.
+   Even in an `asOf` review the proposal read still returns the **current
+   revision**. The cutoff dates the evidence only. Read `orbit.drafts.read`
+   with `id` alone (adding `asOf` to that input is invalid) and snapshot
+   the reviewed version then. A later read cannot recover that copy.
+   A changed revision needs fresh review.
 
-If evidence is incomplete, disputed, suppressed or unclear in the buyer’s
-language, leave the request unresolved for native human review. Do not
+Keep answering and activation suspended. If evidence is incomplete,
+disputed, suppressed or unclear in the buyer’s language, leave the request
+unresolved for native human review. Do not
 answer, retry, infer intent or change channels. The owner separately
 controls grants, policy, Pause, provider access and sending approval.
 This review cannot confer or override any of them.

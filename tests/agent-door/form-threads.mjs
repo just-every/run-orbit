@@ -89,6 +89,10 @@ async function capturedReply(deal,contactId,reference) {
   const linked = (await read(deal)).data;
   assert.deepEqual(linked.replyReceipt,{source:'capture',recorded_at:asOf});
   assert.equal(linked.reply.body,body);
+  const review = await call('orbit.signals.read',{id,asOf,reply_opportunity_id:deal,reply_contact_id:contactId},
+    'signals:read drafts:read');
+  assert.deepEqual(review.data.parent,{status:'unknown'});
+  assert.doesNotMatch(JSON.stringify(review.data),/@|afternoon|subject|body/i);
 
   const stage_id = (await call('orbit.records.read',{kind:'opportunity',id:deal},'records:read')).data.fields.stage_id;
   const saved = await native('/api/v1/records/opportunity',{title:'Other project',stage_id,value_cents:0,

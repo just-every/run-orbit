@@ -29,6 +29,10 @@ export async function incompleteReplies(worker,deal,person) {
   assert.equal(incomplete.links.some(l=>l.record_type==='contact'),false);
   assert.equal(incomplete.reply,null);
   assert.equal(incomplete.coverage.complete,false);
+  const parent = (row,asOf=row.received_at) => call(name,{id:row.id,reply_opportunity_id:deal,
+    reply_contact_id:person,asOf},'signals:read drafts:read');
+  for (const row of [unclocked,delayed]) assert.deepEqual((await parent(row)).data.parent,{status:'unknown'});
+  assert.notEqual((await parent(delayed,later)).data.parent.status,'unknown');
   const pending = (await read(delayed)).data;
   assert.equal(pending.replyReceipt,null);
   assert.equal(pending.reply,null);
@@ -72,6 +76,11 @@ export async function replyCutoff(worker, {receipt, message, sensitive, beforeRe
   // The cohort already saw a later, backdated provider report. Its earlier
   // evidence must agree with the exact approval read after that report.
   const outbound = (await mailRead()).data.message;
+  const parent = (through=asOf) => call(name,{...args,asOf:through,reply_contact_id:receipt.contact_id},
+    'signals:read drafts:read');
+  const evidence = (await parent()).data;
+  assert.equal(evidence.parent.message_id,message.id);
+  assert.equal(evidence.parent.revision,outbound.revision);
   assert.equal(outbound.store,'record');
   assert.equal(outbound.delivery,'unknown');
   assert.ok(outbound.acceptedAt && outbound.acceptedAt<asOf);
@@ -81,6 +90,7 @@ export async function replyCutoff(worker, {receipt, message, sensitive, beforeRe
   assert.equal('provider_message_id' in outbound,false);
   await worker.adopt(undefined,{revoked:{agents:[],consents:['forms-consent']}});
   assert.equal((await read()).status,401);
+  assert.equal((await parent()).status,401);
   assert.equal((await mailRead()).status,401);
   await worker.adopt();
 
@@ -97,6 +107,8 @@ export async function replyCutoff(worker, {receipt, message, sensitive, beforeRe
       await db.prepare("INSERT INTO signal_links VALUES(?,'opportunity',?,'Additional deal',?)").bind(id,other,later).run();
     }
   });
+  assert.deepEqual((await parent()).data,evidence);
+  assert.deepEqual((await parent(later)).data.parent,{status:'unknown'});
   assert.deepEqual(await discover(),original);
   assert.deepEqual(await discover(other),[]);
   assert.equal((await discover(other,later))[0].ambiguousLinks,true);
@@ -115,6 +127,9 @@ export async function replyCutoff(worker, {receipt, message, sensitive, beforeRe
   // Collect the same signed read after native approval. Even a post-cutoff
   // restriction on a later link must hide the whole signal on replay.
   await worker.adopt(heldPolicy());
+  const heldParent = await parent();
+  assert.equal(heldParent.data,undefined);
+  assert.ok(heldParent.meta['com.runeditrun/approval'].id);
   const pending = await read();
   assert.equal(pending.data,undefined);
   const path = '/agents/api/approvals/'+pending.meta['com.runeditrun/approval'].id;
@@ -137,6 +152,7 @@ export async function replyCutoff(worker, {receipt, message, sensitive, beforeRe
     assert.equal(restricted.code,'resource_unavailable');
     assert.equal(restricted.data,undefined);
   }
+  assert.equal((await parent()).code,'resource_unavailable');
   assert.deepEqual(await discover(),[]);
   assert.deepEqual((await mailRead()).data.message,outbound);
   console.log('PASS approval binds cutoff, replay rechecks current restrictions, revocation and independent mail');

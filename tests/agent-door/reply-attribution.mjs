@@ -100,8 +100,8 @@ try {
   const repeat = await submit(email);
   assert.equal(repeat.repeatOf, original.id);
   const to = now(), newer = await approve(lead, true);
-  await reply({...older, reference: older.reference + ' ' + newer.reference});
-  await reply(newer);
+  await reply(older, ['References: ' + newer.reference]);
+  await reply({...newer,reference:''}, ['In-Reply-To: ' + newer.reference]);
   await reply(older);
   await reply(newer);
   const asOf = now(), beyond = new Date(Date.parse(asOf) + 1).toISOString();
@@ -134,6 +134,27 @@ try {
   });
 
   const [mixed, first, olderOnly, last] = humans;
+  const parent = async ({signalId:id}) => {
+    const input = {id,asOf,reply_contact_id:lead.contactId,reply_opportunity_id:lead.opportunityId};
+    const result = await call('orbit.signals.read',input,'signals:read drafts:read');
+    assert.ok(result.data,result.code);
+    assert.equal(result.data.signal_id,id);
+    assert.equal(result.data.asOf,asOf);
+    assert.doesNotMatch(JSON.stringify(result.data),/@|Private|Confidential|references|recipient|subject|body/i);
+    return result.data.parent;
+  };
+  const ambiguous = {status:'ambiguous',matches:2}, unknown = {status:'unknown'};
+  assert.deepEqual(await parent(mixed),ambiguous);
+  for (const [row,message,store] of [[first,newer,'record'],[olderOnly,older,'opportunity'],[last,newer,'record']]) {
+    const mail = await call('orbit.drafts.read',{asOf,opportunity_id:lead.opportunityId,
+      contact_id:lead.contactId,message_id:message.id},'drafts:read');
+    const {approved_at,acceptedAt,receipts} = mail.data.message;
+    assert.ok(acceptedAt && acceptedAt<row.receivedAt);
+    assert.deepEqual(await parent(row),{status:'exact',store,message_id:message.id,draft_id:message.draftId,
+      revision:message.revision,approved_at,accepted_at:acceptedAt,
+      acceptance_entry_id:receipts.find(r=>r.kind==='message.accepted').entry_id});
+  }
+  console.log('PASS one reply with two approved candidates across stores, three exact parents and replay');
   assert.equal(mixed.attribution, 'ambiguous');
   assert.equal(control.leads.replies.find(r => r.signalId === olderOnly.signalId).messageId, older.id);
   const repeated = await compare(narrow);
@@ -174,11 +195,15 @@ try {
   }
 
   await record(asOf);
+  assert.deepEqual(await parent(olderOnly),unknown);
+  assert.deepEqual(await parent(mixed),ambiguous);
   const atCutoff = await check(wide, asOf);
   const repeatAtCutoff = await check(narrow, asOf);
   assert.deepEqual(atCutoff.leads.reach.bySource[1], repeatAtCutoff.leads.reach.bySource[0]);
   await stale(wide, control);
   await record(beyond);
+  assert.deepEqual(await parent(olderOnly),unknown);
+  assert.deepEqual(await parent(mixed),ambiguous);
   const after = await check(wide, beyond);
   const repeatAfter = await check(narrow, beyond);
   assert.deepEqual(after.leads.reach.bySource[1], repeatAfter.leads.reach.bySource[0]);
@@ -201,6 +226,9 @@ try {
     assert.equal(changed, older.id);
   }
   await worker.restart(db => reference(db, '<changed@late.example.test>'));
+  // The review cannot choose a direct parent when a second token is unresolved.
+  assert.deepEqual(await parent(mixed),unknown);
+  assert.deepEqual(await parent(olderOnly),unknown);
   for (const [args, previous] of [[wide, after], [narrow, repeatAfter]]) {
     await stale(args, previous);
     const changed = await compare(args);
@@ -222,6 +250,7 @@ try {
     await reference(db, older.reference);
     await link(db, beyond);
   });
+  assert.deepEqual(await parent(last),unknown);
   const unlinked = await compare(narrow);
   assert.deepEqual(unlinked.counts, [[1, 1, 1], [1, 1, 1]]);
   assert.ok(!JSON.stringify(unlinked).includes(last.signalId));
@@ -236,6 +265,8 @@ try {
     {base: {contactability: 'contactable'}, changes: {contactability: 'do_not_contact'}}, 'PATCH');
   assert.equal(stopped.status, 200);
   await stale(narrow, linked);
+  assert.deepEqual(await parent(last),unknown);
+  assert.deepEqual(await parent(mixed),unknown);
   const suppressed = await compare(narrow);
   assert.equal(suppressed.leads.reach.coverage.suppressed, 1);
   assert.deepEqual(suppressed.leads.replies, []);
