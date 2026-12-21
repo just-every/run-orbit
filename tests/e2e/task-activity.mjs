@@ -1,4 +1,6 @@
-import {expect} from '@playwright/test';
+import {setTimeout as wait} from 'node:timers/promises';
+import {accountReviewHistory} from '../rer/workflow-history.mjs';
+import {expect,test} from '@playwright/test';
 import {authenticateOperator} from './operator-session.mjs';
 
 /** Extend the retained timeline journey without another test registration. */
@@ -111,5 +113,58 @@ export async function taskActivityJourney(browser, info) {
   for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await run.screenshot({path:info.outputPath(`workflow-undo-${width}.png`)});}
   await info.attach('workflow-readable.json',{contentType:'application/json',body:JSON.stringify({run:listed.id,task:created.id,owner:owner.display_name,afterUndo:(await call(`/api/workflows/runs/${listed.id}`)).presentation},null,2)});
 
+  await reviewAfterDispatch(page,info,call,deal,settings.stages[0].id);
  }finally{await context.close();}
+}
+
+// Keep the clinic's prior activity. Scope each rule to its own opportunity
+// so both can be active across one minute boundary without a second write.
+async function reviewAfterDispatch(page,info,call,clinic,stageId){
+ const {id:second}=await call('/api/v1/workbench/opportunities',{
+  title:'Operator review opportunity',companyName:'Synthetic review',contactName:'Review contact',
+  email:'review-'+Date.now()+'@example.test',stageId,valueCents:450000
+ });
+ const reviews=[];
+ try{
+  for(const [width,recordId] of [[1440,clinic],[390,second]]){
+   const path='/api/v1/records/opportunity/'+recordId;
+   const meeting=await call(path+'/entries',{kind:'meeting',text:'Previous review',durationMinutes:30,occurredAt:new Date(Date.now()-7200000).toISOString()});
+   const {workflow}=await call('/api/workflows',{name:'Prepare account review',definition:{
+    trigger:{kind:'record_changed',recordType:'opportunity'},
+    conditions:[{field:'id',operator:'equals',value:recordId}],
+    actions:[{kind:'set',field:'title',value:'Account review ready'}]
+   }});
+   const route='/api/workflows/'+workflow.id;
+   let preview=await call(route+'/preview',{});
+   while(preview.continuation)preview=await call(route+'/preview',{continuation:preview.continuation});
+   expect(preview).toMatchObject({complete:true,version:workflow.version});
+   await call(route+'/activate',{previewId:preview.previewId});
+   reviews.push({width,recordId,path,meeting,workflow,route});
+  }
+
+  // Local time passing doesn't fire Cron. Dispatch through the Worker before
+  // opening history, then let the operator collect the write's own event.
+  const minute=60_000,untilNextMinute=minute-(Date.now()%minute);
+  info.setTimeout(info.timeout+untilNextMinute); // Preserve the journey's working time.
+  await wait(untilNextMinute);
+  for(const {width,recordId,path,meeting,workflow} of reviews)await test.step(`T099 AUTO-003 AUTO-005 AUTO-006 account review after dispatch at ${width}px`,async()=>{
+   await page.setViewportSize({width,height:900});
+   await page.goto('/app/settings/pipeline',{waitUntil:'networkidle'});
+   const {record,timeline}=await call(path);
+   const prior=timeline.find(entry=>entry.id===meeting.id);
+   expect(prior).toMatchObject({kind:'manual.meeting'});
+   await call(path,{...record,title:'Account review candidate',custom_fields:JSON.parse(record.custom_fields_json)},'PUT');
+   await call('/api/workflows/process',{});
+   const completed=(await call('/api/workflows')).runs.find(row=>row.workflowId===workflow.id&&row.status==='completed');
+   expect(completed).toMatchObject({recordId,version:workflow.version});
+   expect(Date.parse(prior.recorded_at)).toBeLessThanOrEqual(Date.parse(completed.activatedAt));
+   expect(Math.floor(Date.parse(completed.occurredAt)/minute)).toBeGreaterThan(Math.floor(Date.parse(completed.activatedAt)/minute));
+   const {history}=await call(`/api/workflows/records/opportunity/${recordId}/history`);
+   expect(history).toMatchObject([{workflowId:workflow.id,version:workflow.version,field:'title',before:'Account review candidate',after:'Account review ready',undoneAt:null}]);
+   await page.getByRole('button',{name:'Execution history',exact:true}).click();
+   await accountReviewHistory({page,directory:info.outputDir,width,workflowId:workflow.id,version:workflow.version,recordId});
+  });
+ }finally{
+  for(const {route} of reviews)await call(route+'/pause',{});
+ }
 }
