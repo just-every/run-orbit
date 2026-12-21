@@ -177,7 +177,7 @@ try {
   const mail = await call('orbit.drafts.read', {opportunity_id:deal,contact_id:contactId,asOf:receipt.evidence.firstOutreach.acceptedAt}, 'drafts:read');
   assert.deepEqual(mail.data.messages.map(m=>[m.store,m.id,m.acceptedAt,m.delivery]),
     [['opportunity',first,receipt.evidence.firstOutreach.acceptedAt,'unknown']]);
-  await incompleteReplies(worker,deal);
+  await incompleteReplies(worker,deal,contactId);
   await capturedReply(deal,contactId,a);
   assert.equal(sends.length,2);
   console.log('PASS an existing deal on a second form inherits no prior outreach or replies');

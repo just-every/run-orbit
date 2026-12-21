@@ -36,6 +36,9 @@ export async function mailCutoff(worker, fixture) {
   assert.equal(await exact(ids.delivered,at,{contact_id:secondPerson}),null);
   const page = await read({limit:1});
   const next = {after_message_id:page.next_message_id};
+  await worker.adopt(undefined,{revoked:{agents:[],consents:['forms-consent']}});
+  assert.equal((await call(tool,{...pair,asOf:at,...next},scope)).status,401);
+  await worker.adopt();
   const rest = await read(next);
   assert.equal(page.next_message_id,page.messages[0].id);
   assert.equal(rest.next_message_id,null);
@@ -64,11 +67,30 @@ export async function mailCutoff(worker, fixture) {
   assert.ok(observed.receipts[0].occurred_at<bouncedAt);
   console.log('PASS cutoff validation, both stores, mixed deals, recipients, paging, late delivery and bounce');
 
+  // An undated contact association cannot upgrade an old message-id-only
+  // entry into a historical acceptance, even on an exact rendered read.
+  const beforeLink = await exact(ids.accepted);
+  await worker.restart(async db=>{
+    const change = await db.prepare(`INSERT INTO timeline_entry_records
+      SELECT id,'contact',? FROM timeline_entries WHERE kind='message.accepted'
+        AND json_extract(payload_json,'$.messageId')=?`).bind(person,ids.accepted).run();
+    assert.equal(change.meta.changes,1);
+  });
+  assert.deepEqual(await exact(ids.accepted),beforeLink);
+  assert.deepEqual((await read()).messages,all);
+  console.log('PASS undated recipient link cannot backfill acceptance');
+
   // Incomplete retained clocks and duplicate evidence cannot establish a
   // unique acceptance. Change only disposable history with the Worker down.
   await worker.restart(async db=>{
     const add = async (id,recorded) => {
       const r = await receipt(db,a,id,'message.accepted',at,recorded);
+      // Match the native accepted settlement payload, independently of links.
+      await db.prepare(`UPDATE timeline_entries SET payload_json=(SELECT json_object('messageId',id,
+        'recipient',recipient_email,'subject',subject,'body',body) FROM
+        (SELECT id,recipient_email,subject,body FROM outbound_messages UNION ALL
+         SELECT id,recipient_email,subject,body FROM record_mail_outbound_messages) WHERE id=?)
+        WHERE id=?`).bind(id,r.entry_id).run();
       await db.prepare("INSERT INTO timeline_entry_records VALUES(?,'contact',?)").bind(r.entry_id,person).run();
     };
     await add(ids.accepted,'');
@@ -103,6 +125,11 @@ export async function mailCutoff(worker, fixture) {
   assert.deepEqual(stopped.receipts,report.receipts);
   assert.equal(stopped.delivery,'reported');
   assert.equal((await exact(ids.delivered,new Date().toISOString())).delivery,'conflicting');
+  await fixture.dispute();
+  const disputed = await exact(ids.delivered,new Date().toISOString());
+  assert.equal(disputed.providerConflict,true);
+  assert.equal(disputed.delivery,'conflicting');
+  assert.deepEqual(await exact(ids.delivered,reportRow.recorded_at),stopped);
   const stoppedPage = await read(next);
   assert.ok(stoppedPage.messages.length>0 && stoppedPage.messages.every(m=>m.contactabilityNow==='do_not_contact'));
   await worker.restart(async db=>{

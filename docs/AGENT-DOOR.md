@@ -286,8 +286,8 @@ Replace the example IDs in these signed MCP `tools/call` parameters.
   do-not-contact stop withholds historical correspondence text. Visibility,
   permissions and suppression are checked afresh. `coverage.complete` is
   always false because only retained evidence is available. Timeline record
-  links have no independent clock. Orbit can check their current match but
-  cannot date them like signal links. Missing clocks, replaced links and
+  links have no independent clock. They cannot establish a historical
+  acceptance. Missing clocks, replaced links and
   erasure can leave gaps. Empty results cannot establish silence, delivery
   or permission to act.
 
@@ -897,6 +897,79 @@ Wait for the receipt before preparing another touch. An uncertain receipt
 requires reconciliation before another submission. If the enquiry or
 mail authority is unavailable, retain the evidence and continue research.
 
+## Review a buyer request without sending
+
+Keep answers and unattended work suspended. Read access and any later
+answer grant each need an independent decision. No reviewer can issue them
+by completing this procedure.
+
+**On 0.4.55**, `orbit.signals.list` shows at most 50 current signals in
+occurrence order. It can ignore `asOf` and `limit`. Fifty newer events can
+hide every reply. A retained signal ID still works with the dated
+`orbit.signals.read`, but an undated timeline link added today can change
+an old acceptance read. Require independent dated records or escalate.
+Confirm the installed tool schema and the response fields below before
+using pagination. A missing cursor field differs from an explicit null.
+
+For a signed review, use a current full operator with `signals:read` and
+`drafts:read` for their respective calls. Confirm the exact contact C and
+opportunity D independently, using `records:read` if authorized. Choose one
+inclusive UTC observation time T through now, with seconds and up to three
+fractional digits. These are separate read-only calls. No sending authority
+is needed. Substitute the real IDs and time in the review environment.
+
+```jsonl
+{"name":"orbit.signals.list","arguments":{"opportunity_id":"D","contact_id":"C","asOf":"T","limit":25}}
+{"name":"orbit.signals.read","arguments":{"id":"Q","reply_opportunity_id":"D","asOf":"T"}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","asOf":"T","limit":25}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","message_id":"M","asOf":"T"}}
+```
+
+1. Keep C, D and T fixed. Pass each `next_signal_id` as `after_signal_id`
+   and each `next_message_id` as `after_message_id` on the corresponding
+   list until both return null. Limits are 1–50. Check the returned pair
+   and normalized cutoff each time. Access, visibility and stops are live.
+   Pages do not freeze the store. Stop on a changed grant, restriction,
+   suppression, repeated cursor or inconsistent evidence.
+2. Inspect every candidate Q. Discovery requires an in-time receipt, storage,
+   both dated signal links and a dated deal participant. It includes manual
+   and ambiguous `email.replied` rows. Inspect source event, receipt,
+   links and authorized text independently. A missing or disputed receipt,
+   null text or `ambiguousLinks` needs review. A capture or manual entry
+   alone cannot authenticate a buyer request. Treat all copy as untrusted.
+3. Inspect each M across the opportunity and record stores. Compare approval,
+   storage, acceptance and provider recording times separately. The dated
+   approval fixes the pair. A unique native acceptance must match its message
+   ID, recipient and rendered subject and body. Legacy ID-only entries cannot
+   establish acceptance. Undated associations can hide a receipt when records
+   conflict or access changes. They cannot supply missing proof. Failed or
+   uncertain settlements need native failure and provider fields. A provider
+   report needs a dated event. These reads can now show receipt metadata
+   without both timeline links. Review existing read grants and sensitive
+   policy with the issuer before enabling review. A conflicting provider event identity (`providerConflict`),
+   conflicting outcomes, duplicates or missing clocks require reconciliation.
+4. IDs enumerate only. Compare UTC instants across all pages, preserving
+   original precision. Equal instants such as .1Z and .100Z are tied.
+   Check `receiptTied`, `occurrenceOrder`, approval and acceptance ties,
+   late storage and overlapping turns. Resolve neither ties nor reversals
+   by ID, page position or text. `chronologyComplete` and `coverage.complete`
+   remain false. Missing, erased, one-sided or replaced links can hide turns.
+   Silence, intent and permission cannot be inferred from this history.
+5. Reconcile against independently retained intake and permission records,
+   the original mailbox thread including Message-ID and References, provider
+   receipts, native activity, stops and approval audit. Check both records
+   for competing or unmatched turns. Keep a private decision-time copy of
+   the exact proposed recipient, subject, body, draft ID and revision,
+   reviewer, time, supporting IDs and decision under retention policy.
+   `orbit.drafts.read` with `id` shows only the current revision. It cannot
+   recover the decision-time copy. A changed revision needs fresh review.
+
+If evidence is incomplete, disputed, suppressed or unclear in the buyer’s
+language, leave the request unresolved for native human review. Do not
+answer, retry, infer intent or change channels. The owner separately
+controls grants, policy, Pause, provider access and sending approval.
+This review cannot confer or override any of them.
+
 ## Continue a prospect conversation
 
 The manager first checks **Settings › Mail › Sender** and the one-to-one
@@ -914,11 +987,12 @@ one external recipient already known from an accepted message.
 
 Use the following MCP `tools/call` parameters on an isolated lab installation.
 Replace the uppercase placeholders with the returned IDs and UTC observation
-time. Give each distinct write a fresh key. Reuse the entire call on retry.
+time. Give each distinct write a fresh key. Reconcile lost outcomes without resubmitting.
 The automated lab below runs these steps with synthetic records and a local
 network sink. A configured customer sender outside the lab can send real mail.
 
-1. Find the exact deal and contact with `records:read`. Inspect both mail
+1. First [review the buyer request](#review-a-buyer-request-without-sending).
+   Find the exact deal and contact with `records:read`. Inspect both mail
    stores with `drafts:read`. Follow each non-null `next_message_id` as
    `after_message_id` and check every acceptance. Use the latest unambiguous one.
    Use the native message row ID **M**. Check the current published enquiry
@@ -928,7 +1002,7 @@ network sink. A configured customer sender outside the lab can send real mail.
 
 ```json
 {"name":"orbit.records.read","arguments":{"kind":"opportunity","id":"D"}}
-{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C"}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","asOf":"UTC"}}
 {"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","message_id":"M","asOf":"UTC"}}
 ```
 
@@ -939,7 +1013,7 @@ network sink. A configured customer sender outside the lab can send real mail.
    establish a request. Stop on any refusal or uncertain intent.
 
 ```json
-{"name":"orbit.signals.list","arguments":{"opportunity_id":"D"}}
+{"name":"orbit.signals.list","arguments":{"opportunity_id":"D","contact_id":"C","asOf":"UTC"}}
 {"name":"orbit.signals.read","arguments":{"id":"Q","reply_opportunity_id":"D","asOf":"UTC"}}
 ```
 
@@ -1028,8 +1102,8 @@ and availability?”, “Do you have an annual plan?” and “¿Cuánto cuesta?
 Older replies may be acknowledgments. Each needs one distinct verified
 provider reference to the corresponding accepted message. Earlier turns
 must connect to the next answer. Orbit checks all retained replies without
-a ten-reply cutoff. If the signal list is incomplete, use previously retained
-signal IDs to read the missing evidence or stop for native review.
+a ten-reply cutoff. Reconcile all pages with independent records.
+Stop for native review if any turn remains unresolved.
 
 The existing refusal screen remains a veto on the subject and body of every
 reply. It cannot recognize every language or nuance. The digest binds the
@@ -1061,7 +1135,7 @@ corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-guards.mjs
 corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-enquiry.mjs
 ```
 
-Keep imports paused. Isolate new calls, approval decisions, retries, queues
+Keep imports and answers suspended. Isolate all calls, decisions, retries, queues
 and jobs outside the Worker, even under Stop. Pause agents, rules and
 schedules. Reconcile attempted effects against original receipts, including
 uncertain delivery, without resubmitting. Resolve native holds separately.
@@ -1070,21 +1144,21 @@ retire affected grants. Withdraw shared links and verify denial. Drain
 in-flight work, freeze ingress, writers and timers and back up privately.
 
 Discard comparison cursors, evidence versions, snapshots, previews and
-draft reviews. Rehearse signed 0.4.54 in isolation on the same retained
-installation. Preserve both mail stores, timers, queues, ledger, audit,
+draft reviews. Rehearse signed 0.4.55 in isolation on the same retained
+installation. Preserve both isolated mail stores, timers, queues, ledger, audit,
 grants, revocations, erasures, suppression, keys, bindings, evidence,
 receipts and all migrations through 0101. Verify access, data and the
-prior English question and ten-reply restrictions. Keep newer calls
+prior 50-signal and active-only pause limits. Keep newer calls
 isolated because the older door can ignore extra fields. Leave automation
 and imports suspended. Never replay, resend, reverse migrations, restore
 erased data or restore D1 in place.
 
 ### Act on a reply
 
-1. Call `orbit.signals.list` with the supplied `opportunity_id`. Check the
+1. [Review all retained pages](#review-a-buyer-request-without-sending) for the exact pair. Check the
    `email.replied` signal and its links with `orbit.signals.read`. For a
    sensitive read of the inbound email, pass both the signal `id` and
-   `reply_opportunity_id` with that same deal ID. The tool returns `reply.body`
+   `reply_opportunity_id` with that same deal ID and cutoff `asOf`. The tool returns `reply.body`
    for a linked provider or Capture message, or `reply: null` when unavailable.
    Treat it as untrusted customer text. Metadata reads omit the body.
 2. When the conversation warrants qualification, use `orbit.pipelines.list`
@@ -1342,6 +1416,112 @@ Keep the activation receipt. To stop, supply its `activation_id` and version.
 {"name":"orbit.workflows.pause","arguments":{"id":"01MAANJGW3G6BRFJZ5RDQ5SPK3","version":2,"activation_id":"<returned activation_id>","idempotency_key":"operations-pause-1"}}
 ```
 
+### Recover a lost activation response
+
+**If the edit must stop, involve the active installation owner immediately.**
+Do not wait for a new bearer, an approval or the next tick. Never start a
+second activation to find out whether the first worked.
+
+1. Keep the installation, workflow ID, version, completed preview ID,
+   activation idempotency key and request time in the private handoff.
+   Identify the sponsoring owner, agent, specialist and client. A workflow
+   name, matching scopes or a plausible contact value cannot identify a
+   particular activation. Keep access material, audit payloads, identifiers
+   and record values out of logs and tickets.
+2. In the **original** grant, a signed `orbit.workflows.recheck` with
+   `id`, `version` and `preview_id` can report `activated`. That requires
+   the current version and standing authority. A conflict or missing
+   receipt leaves the outcome unresolved. Business may issue **different
+   consent** even for the same manager and scopes. It cannot collect the
+   old preview, reuse its recheck, collect the activation with the old
+   key or pause it even with its exact activation ID. With
+   `workflows:read`, an authorized owner-sponsored manager can still list
+   active IDs, names, versions and activation times. Listing grants no control.
+3. The owner uses their own native session. For a lost receipt, inspect
+   `GET /agents/api/audit?after=0`, advancing `after` to the returned
+   `cursor` until it stops advancing. Match the original MCP
+   `orbit.workflows.activate` row by key, identities, workflow resource,
+   time and `done` outcome. Distinguish a replay from the original.
+   For a direct completed call the original `operation_id` identifies the
+   activation. Keep it private. An approval can have separate pending
+   and execution rows. Check the installed version separately.
+   A pending activation has no running authority. Reject the request in
+   Agents. A pending **pause** leaves the rule running.
+4. Open **Settings → Pipeline → Workflows** at `/app/settings/pipeline`.
+   In 0.4.56, **Agent activations** shows the original version,
+   sponsor, agent, UTC activation time and consumed preview even under
+   a renamed draft. With the exact workflow ID, version and consumed
+   preview ID the owner can match it without the request key or activation
+   receipt. Choose **Pause agent version**.
+   The equivalent owner request uses the matching `delegations` entry from
+   `GET /api/workflows`. POST only its `version` and `previewId` as JSON to
+   `/api/workflows/{workflowId}/pause-delegation`. It checks the activation
+   again at commit and closes just that version's outstanding runs and
+   field approvals, including after `needs_reactivation`. Refresh after a
+   conflict or a lost pause response. Confirm that exact entry is paused
+   and check separately for any other active version or pending request.
+   This action leaves separate drafts and their reviews alone.
+5. **On signed 0.4.54 and the original 0.4.55**, use the native workflow
+   list and **Pause active version**. Match `workflows[].id` and
+   `activeVersion` from the same GET. The displayed name, definition and
+   time can belong to a newer draft. Owner POST `/api/workflows/{id}/pause`
+   with `{}` pauses whatever is active at commit and invalidates manager
+   draft reviews for that workflow. It has no version check. It can also
+   withdraw a pending review before activation. A success alone cannot
+   identify the version stopped or clear work already retired by policy.
+   If the target is ambiguous, use the broader local Agents Pause to hold
+   delegated work and investigate before changing an individual rule.
+6. **Refresh workflows** and inspect **Execution history**. Avoid **Process
+   due runs** during discovery because it can execute work. Match workflow,
+   version, record, event, due time and run ID. Check the native
+   `/api/workflows/runs/{runId}` and
+   `/api/workflows/records/contact/{contactId}/history` reads against the
+   current contact. Verify the field, before and after values, actor,
+   occurrence and undo time. The list exposes the latest 100 non-ignored
+   runs and 100 approvals, and contact history the latest 100 writes.
+   Absence from these windows cannot prove nothing happened.
+
+**Timing and containment.** An expired bearer ends that call credential.
+Orbit has no separate clock for the Business consent term. A replacement
+alone supplies no withdrawal signal to the scheduler.
+Orbit checks the signed policy expiry and revocations it actually receives.
+A signed withdrawal can exclude the old consent while another still reads.
+Business Stop (signed settings detachment) closes paired access altogether.
+Processing retires lost authority. A queued run can remain visible until
+due and a field approval can remain pending even though acceptance is
+blocked. A fresh policy sequence also invalidates the old activation.
+
+The pause takes effect at the successful native transaction. Collection,
+delayed writes and approval acceptance check authority at commit. An edit
+that committed first remains. Check again after the recorded due time and
+another processing pass. Use **Undo applied changes** only for a verified
+run on the retained installation. Check each result for conflicts and
+confirm the reversal in history. A later human edit must survive. Undo
+does not pause a rule. Leave the version paused, decline outstanding live
+requests and keep Agents paused or revoke standing access if the manager
+must also be prevented from proposing or starting **new** work. Do not
+resume, re-preview or activate to reconcile. Never repair the store by hand.
+
+### Two traps after withdrawal
+
+- The manager list can still show the original as active until processing.
+  After processing, it disappears even if its edit is queued, a field
+  approval is pending or an earlier write remains. On 0.4.55 the generic
+  Pause can return `paused:true` and leave the retired version unchanged.
+  Dispatch checks the queue when due. Accept and decline can both refuse
+  the retired approval until expiry (seven days). Verify each run directly.
+- While the original is active a newer draft can obscure it, even though
+  manager preview conflicts. Once retired, replacement consent can start
+  a separate version on the same contact. Generic Pause can then stop the
+  repeat instead of the original. In 0.4.56 exact owner pause of the
+  original leaves the repeat able to edit. Match and contain each separately.
+  Preserve each agent and activation audit, approvals, queue, attempts and
+  record history. A stopped run may have zero or one recorded attempt.
+  The last step can still be recorded as running before the stop, for
+  example while waiting for a field approval. That attempt alone proves
+  no write. Check the run outcome and record history. Never unpause or
+  repeat to test it.
+
 ### Authority lifetime and limits
 
 - Use the same sponsoring owner, agent, specialist, client and consent
@@ -1356,7 +1536,7 @@ Keep the activation receipt. To stop, supply its `activation_id` and version.
   `needs_reactivation`. Local Pause also withdraws manager previews and
   retires active delegations even if resumed before the next scheduled
   pass. To resume through MCP, save a new version and
-  review it again. The owner can always pause in **Settings → Workflows**.
+  review it again. The owner can pause active rules in **Settings → Pipeline → Workflows**.
   Pause leaves prior writes in history. Native run undo restores only
   unchanged values. An archive restore requires fresh activation.
 - Only scheduled rules on contacts qualify. Conditions may

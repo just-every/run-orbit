@@ -1,3 +1,4 @@
+import {replyPages} from './reply-pages.mjs';
 import assert from 'node:assert/strict';
 import {heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 
@@ -6,7 +7,7 @@ const deals = row => row.links.filter(l => l.record_type==='opportunity').map(l 
 
 // Start with three real threaded replies. Model an incomplete retained
 // store only after checking their original signed reads and cohort.
-export async function incompleteReplies(worker,deal) {
+export async function incompleteReplies(worker,deal,person) {
   const {call} = worker;
   const list = await call('orbit.signals.list',{opportunity_id:deal},scope);
   const replies = list.data.signals.filter(s=>s.type==='email.replied');
@@ -14,6 +15,7 @@ export async function incompleteReplies(worker,deal) {
   const [missing,unclocked,delayed] = replies;
   const read = ({id,received_at},asOf=received_at) => call(name,{id,reply_opportunity_id:deal,asOf},scope);
   for (const row of replies) assert.equal((await read(row)).data.reply.body,'Confidential');
+  await replyPages(worker,deal,person,replies);
   const later = new Date().toISOString();
   await worker.restart(async db=>{
     await db.prepare("UPDATE signals SET received_at='' WHERE id=?").bind(missing.id).run();
@@ -41,6 +43,10 @@ export async function replyCutoff(worker, {receipt, message, sensitive, beforeRe
   const asOf = signal.received_at, deal = sensitive.reply_opportunity_id;
   const args = {...sensitive, asOf}, read = changes => call(name, {...args,...changes}, scope);
   const mail = {opportunity_id:deal, contact_id:receipt.contact_id, message_id:message.id, asOf};
+  const discover = async (opportunity_id=deal,through=asOf) =>
+    (await call('orbit.signals.list',{opportunity_id,contact_id:receipt.contact_id,asOf:through},scope)).data.signals;
+  const original = await discover();
+  assert.deepEqual(original.map(row=>row.id),[signal.id]);
   const mailRead = () => call('orbit.drafts.read',mail,'drafts:read');
   assert.ok(signal.occurred_at <= beforeReply && beforeReply < asOf);
   for (const reply_opportunity_id of [undefined,deal]) {
@@ -91,6 +97,9 @@ export async function replyCutoff(worker, {receipt, message, sensitive, beforeRe
       await db.prepare("INSERT INTO signal_links VALUES(?,'opportunity',?,'Additional deal',?)").bind(id,other,later).run();
     }
   });
+  assert.deepEqual(await discover(),original);
+  assert.deepEqual(await discover(other),[]);
+  assert.equal((await discover(other,later))[0].ambiguousLinks,true);
   assert.deepEqual((await read()).data,exact.data);
   assert.equal((await read({reply_opportunity_id:other})).data.reply,null);
   for (const id of [signal.id,receipt.signal_id]) {
@@ -128,6 +137,7 @@ export async function replyCutoff(worker, {receipt, message, sensitive, beforeRe
     assert.equal(restricted.code,'resource_unavailable');
     assert.equal(restricted.data,undefined);
   }
+  assert.deepEqual(await discover(),[]);
   assert.deepEqual((await mailRead()).data.message,outbound);
   console.log('PASS approval binds cutoff, replay rechecks current restrictions, revocation and independent mail');
 }

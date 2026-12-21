@@ -24,7 +24,7 @@ export function WorkflowsSettings() {
  },[]);
  useEffect(()=>{let active=true;setBusy(true);void load().catch(caught=>{if(active)setError((caught as Error).message);}).finally(()=>{if(active)setBusy(false);});return()=>{active=false;};},[load]);
  const onSaved=useCallback((workflow:Workflow)=>{setData(previous=>previous?{...previous,workflows:previous.workflows.some(item=>item.id===workflow.id)?previous.workflows.map(item=>item.id===workflow.id?{...item,...workflow}:item):[workflow,...previous.workflows]}:previous);},[]);
- async function run(path:string){setBusy(true);setError('');setNotice('');try{const result=await workflowRequest<Record<string,unknown>>(path,{});await load();setNotice(result.message?String(result.message):manage?'Done. Execution history reflects the result.':'Done. Your approvals are up to date.');}catch(caught){setError((caught as Error).message);}finally{setBusy(false);}}
+ async function run(path:string,body:object={}){setBusy(true);setError('');setNotice('');try{const result=await workflowRequest<Record<string,unknown>>(path,body);await load();setNotice(result.message?String(result.message):manage?'Done. Execution history reflects the result.':'Done. Your approvals are up to date.');}catch(caught){setError((caught as Error).message);}finally{setBusy(false);}}
  async function refresh(){setBusy(true);setError('');try{await load();}catch(caught){setError((caught as Error).message);}finally{setBusy(false);}}
  const workflow=data?.workflows.find(item=>item.id===selected);
  const loaded=manage===true?!!data:manage===false?ownApprovals!==undefined:false;
@@ -33,10 +33,23 @@ export function WorkflowsSettings() {
   {error&&<p className="operator-state operator-state--error" role="alert">{error}</p>}{notice&&<p className="operator-state" role="status">{notice}</p>}
   {!loaded&&!error&&<p role="status">{manage===false?'Loading approvals…':'Loading workflows…'}</p>}
   {manage===false&&ownApprovals&&<WorkflowsApprovals approvals={ownApprovals} busy={busy} onRun={run}/>}
-  {manage===true&&data&&<div className="workflows-stack" hidden={tab!=='workflows'}><div className="workflows-heading"><label>Choose workflow<select value={selected} onChange={event=>{setSelected(event.target.value);setNotice('');}}><option value="">Choose a workflow</option>{data.workflows.map(item=><option value={item.id} key={item.id}>{item.name} · v{item.version} · {workflowLabel(item.status)}{item.needsReactivation?' · Needs reactivation':''}</option>)}<option value="new">New workflow</option></select></label><button type="button" onClick={()=>{setSelected('new');setNewKey(key=>key+1);}}>New workflow</button></div>
+  {manage===true&&data&&<div className="workflows-stack" hidden={tab!=='workflows'}>
+   {data.delegations.length>0&&<section className="workflows-stack" aria-label="Agent activations">
+    <h3>Agent activations</h3>
+    <p>Match the workflow ID, version and preview with the manager’s request. Pausing stops outstanding work only on that version. Other versions can still edit. Check Execution history for earlier changes.</p>
+    {data.delegations.map(item=><div className="workflows-card" key={item.workflowId+':'+item.version} style={{overflowWrap:'anywhere'}}>
+     <strong>{item.name} · v{item.version} · {workflowLabel(item.status)}</strong>
+     <p>Agent {item.agentId??'unavailable'} · Sponsor {item.sponsorId} · Activated {item.activatedAt}</p>
+     <p>Workflow {item.workflowId} · Preview {item.previewId}</p>
+     {item.status!=='paused'&&<button type="button" disabled={busy} onClick={()=>void run(
+      `/${encodeURIComponent(item.workflowId)}/pause-delegation`,{version:item.version,previewId:item.previewId}
+     )}>Pause agent version {item.version}</button>}
+    </div>)}
+   </section>}
+   <div className="workflows-heading"><label>Choose workflow<select value={selected} onChange={event=>{setSelected(event.target.value);setNotice('');}}><option value="">Choose a workflow</option>{data.workflows.map(item=><option value={item.id} key={item.id}>{item.name} · v{item.version} · {workflowLabel(item.status)}{item.needsReactivation?' · Needs reactivation':''}</option>)}<option value="new">New workflow</option></select></label><button type="button" onClick={()=>{setSelected('new');setNewKey(key=>key+1);}}>New workflow</button></div>
    {metadataError&&<p className="operator-state operator-state--error" role="alert">Could not load operator and pipeline choices: {metadataError}</p>}
    {workflow?.needsReactivation&&<p className="operator-state">This workflow needs reactivation. Check its actions and current permissions, then preview it again.</p>}
-   {workflow&&(workflow.activeVersion||workflow.status==='active')&&<div className="workflows-buttons"><span className="workflows-meta">Version {workflow.activeVersion??workflow.version} is active{workflow.activatedAt?` · Activated ${workflowTime(workflow.activatedAt)}`:''}</span><button type="button" disabled={busy} onClick={()=>void run(`/${encodeURIComponent(workflow.id)}/pause`)}>Pause active version</button></div>}
+   {workflow&&(workflow.activeVersion||workflow.status==='active')&&!data.delegations.some(item=>item.workflowId===workflow.id&&item.status==='active')&&<div className="workflows-buttons"><span className="workflows-meta">Version {workflow.activeVersion??workflow.version} is active{workflow.activatedAt?` · Activated ${workflowTime(workflow.activatedAt)}`:''}</span><button type="button" disabled={busy} onClick={()=>void run(`/${encodeURIComponent(workflow.id)}/pause`)}>Pause active version</button></div>}
    {(selected==='new'||workflow)&&<WorkflowsEditor key={selected==='new'?`new-${newKey}`:`editor-${selected}`} initial={workflow} metadata={metadata} onSaved={onSaved} onAction={async()=>{await load();}}/>}
    {workflow&&<WorkflowsVersionUndo key={`undo-${workflow.id}`} workflow={workflow} onChanged={load}/>}
    <WorkflowFieldPolicies/>

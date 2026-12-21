@@ -192,6 +192,7 @@ try {
     const input = args(buyer,start,await draft(buyer),request);
     await adopt(heldPolicy());
     const held = await pending(trial,input), before = sends.length;
+    const beforeEvent = now();
     if (reason==='conflict') await request.conflict();
     else await mail.report(start,now(),reason);
     const resumed = await held.approve();
@@ -199,6 +200,13 @@ try {
     assert.ok(resumed.code);
     assert.equal(sends.length,before);
     await adopt();
+    if (reason==='conflict') {
+      const read = asOf => done('signals.read',{id:request.id,reply_opportunity_id:buyer.opportunityId,asOf},'signals:read');
+      assert.equal((await read(beforeEvent)).reply.body,'¿Cuánto cuesta?');
+      const disputed = await read(now());
+      assert.equal(disputed.replyReceipt,null);
+      assert.equal(disputed.reply,null);
+    }
     await refuses(input);
   }
   console.log('PASS conflicting signed receipt, unsubscribe and bounce while a reviewed answer waits');

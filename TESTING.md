@@ -433,3 +433,190 @@ redactions and native deletion share one final batch. Earlier import-copy
 withdrawal is separate. Import Kit still limits the operation to 1,000
 statements including reads. Large rows and other related data can exhaust
 that budget earlier. These local examples do not establish hosted capacity.
+
+## Owner recovery after a lost workflow response
+
+Original candidate evidence below describes the owner changes tested on
+0.4.55. The combined 0.4.56 build also checks the signed review path.
+
+See [the manager and owner procedure](docs/AGENT-DOOR.md#recover-a-lost-activation-response).
+Use a disposable local installation. These journeys use the built Worker,
+local D1, native owner claim and session, synthetic signed Business
+settings and MCP calls. They discard the activation body at the client.
+Only the test network boundary rejects outbound requests. No store inspection
+or repair supplies a result. The empty restart callbacks reopen the same
+store. Teardown disposes it even on assertion failure.
+
+- `workflow-owner.mjs` runs unchanged on 0.4.54 (`e6e60405`), the original
+  0.4.55 (`5627bb3a`) and this branch. It correlates the original completed
+  audit row with the private request key and workflow, then checks the
+  version and write through native reads. Same-manager replacement consent
+  cannot inherit a preview, recheck, keyed result or pause. A three-second
+  bearer expires before the due time. The edit still occurs exactly once.
+  The owner pauses, reopens the store and undoes the run twice, leaving a
+  single reversal. Separate cases withdraw a pending activation, stop a
+  queued edit before due time, add another matching contact, revoke the
+  originating consent via signed policy and finally apply signed Business
+  settings with `detached: true`. Only the latter closes both grants.
+- `workflow-owner-match.mjs` requires this branch. It exercises the
+  owner-only preview match, including a pending manager pause, signed
+  policy expiry, a renamed newer draft, a retired field approval and a
+  delayed run. It checks the projection's field allowlist, refused bearer
+  and wrong evidence, immediate closure, stale approval refusal and
+  preservation of another active version. It checks the contact again
+  after due time, restart, Cron and native processing. The delays are
+  fixture choices. Production checks can span many minute ticks.
+
+### Local reproduction
+
+Run from a fresh checkout at each revision with the pinned environment.
+The standard journey commands after building are `pn exec tsx
+tests/agent-door/workflow-owner.mjs` and on the candidate also `pn exec
+tsx tests/agent-door/workflow-owner-match.mjs`, using this Bash function.
+
+```bash
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
+pn(){ "$HOME/reap" corepack pnpm@10.12.4 "$@"; }
+node -v
+pn --version
+pn install --frozen-lockfile
+mkdir -p "$HOME/.orbit-tmp"
+export TMPDIR="$HOME/.orbit-tmp" WRANGLER_LOG=error
+pn run build:app
+```
+
+The original .55 direct run exited 1 in the fixture's 60-second Wrangler
+migration setup, before assertions. Disabling logs and increasing V8's
+semi-space alone also timed out. For this builder only, use a disposable
+test directory outside each checkout with a 180-second setup allowance.
+Keep the repository fixture and every migration, assertion and application
+file unchanged. Run from the corresponding seed root so Wrangler uses
+that build. The comparison used a detached worktree created with
+`git worktree add --detach "$HOME/orbit54" e6e6040534b3bd1e6bcc073acc494ae054de1338`.
+The .55 comparison ran before rebuilding with the branch changes.
+
+```bash
+export WRANGLER_SEND_METRICS=false WRANGLER_WRITE_LOGS=false NODE_COMPILE_CACHE="$TMPDIR/node-compile-cache"
+export NODE_OPTIONS="--max-semi-space-size=128" NO_COLOR=1
+make_journey_dir(){
+  mkdir -p "$1/tests/support" "$1/tests/agent-door"
+  ln -s "$PWD/node_modules" "$PWD/src" "$PWD/package.json" "$1/"
+  cp tests/support/{forms-worker,available-port}.ts "$1/tests/support/"
+  sed 's/timeout:60000,/timeout:180000,/' tests/support/isolated-database.ts > "$1/tests/support/isolated-database.ts"
+  cp tests/agent-door/workflow-lab.mjs "$1/tests/agent-door/"
+  cp "$HOME/run-orbit/tests/agent-door/"workflow-owner*.mjs "$1/tests/agent-door/"
+}
+
+# In the .54 worktree
+make_journey_dir "$HOME/j54"
+pn exec tsx "$HOME/j54/tests/agent-door/workflow-owner.mjs"
+# At the .55 base with the new proof files
+make_journey_dir "$HOME/j55"
+pn exec tsx "$HOME/j55/tests/agent-door/workflow-owner.mjs"
+# In the candidate checkout
+pn run build:app
+pn run typecheck
+pn exec tsx "$HOME/j55/tests/agent-door/workflow-owner.mjs"
+cp tests/agent-door/workflow-owner-match.mjs "$HOME/j55/tests/agent-door/"
+pn exec tsx "$HOME/j55/tests/agent-door/workflow-owner-match.mjs"
+pn run agent:surface
+pn run check:boundaries
+pn run check:manifest
+node src/base/contract-docs.mjs check
+# Stage reviewed edits and both journeys before locking
+node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+git add sources.lock.json
+pn run source:check
+pn run check --profile first-party
+git diff --check
+git diff --cached --check
+```
+
+**Local results, Mon Dec 21 08:43:57 UTC 2026 (`date -u`).** Node 22.20.0 and pnpm
+10.12.4. The frozen installs, three builds, common journey on all three
+builds, extended owner journey on the candidate, typecheck, surface,
+boundaries, manifest, contract documents, lock, source, first-party and
+both diff checks above exited 0 with the documented setup allowance.
+No existing assertions changed. The journeys finished with no active
+workflow, disposed the Worker and used no provider. These are HTTP and
+scheduled-handler checks. Browser interaction, hosted timing, live trust,
+release signature verification, a simultaneous commit race, a UTC day
+rollover and the full suite were outside the proof.
+
+For code rollback, first stop the target and check the retained store for
+outstanding approvals, queued work and completed changes. Use the verified
+run's native undo if authorized and reconcile any skipped fields before
+returning to the base code. No schema change is needed. The base retains
+the paused state but lacks the exact owner match and pause control.
+Do not restore a pre-pause snapshot or reactivate as part of rollback.
+
+## Signed buyer-request review
+
+Original review candidate tested 2026-12-21 09:42:40 UTC on top of
+`5627bb3ad0e4f7c2a53fcf19d198edf4c1758c71`. Node 22.20.0 and pnpm
+10.12.4. The signed Worker journeys use disposable migrated D1 and
+synthetic data with network fixtures at the edge. No live trust, provider
+delivery, full suite, CI or operational rollback was tested.
+
+- `form-threads` now checks 50 newer events displacing three replies,
+  one-row discovery, current consent between pages, exact pair, absent
+  text on metadata, equal .1 and .100 receipts, distinct .101, reversed
+  occurrence order, late storage and late contact link.
+- `form-first` compares discovery before and after a dated second deal
+  link and after current restriction, alongside the held sensitive read.
+- `outreach-history` checks both stores, revocation between pages,
+  unchanged old reads after adding an undated contact link, delayed and
+  post-cutoff reports, conflicting outcomes and disputed provider identity.
+  Duplicate acceptance fixtures now carry native recipient and rendered
+  copy so the duplicate assertion exercises independently backed receipts.
+  The ID-only fixture remains unknown even with the new association.
+- `conversation-guards` checks a real signed conflicting reply against
+  the earlier read and withholds disputed text. The generated conformance
+  journey adds a standard paged read under the existing signals scope.
+
+The commands below exited 0 except the two indicated verifier runs. Both
+exceeded ten minutes and failed during native fixture preparation. The
+verifier hides the underlying error. With a larger Node young generation
+the same verifier finished in 9m33s with **14,336/14,336** points passing.
+No changes to proof lifetimes, tests in the kit or application clocks.
+
+```sh
+npm install --prefix "$HOME/.toolchain" --registry=https://registry.npmjs.org --no-audit --no-fund node@22.20.0
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
+orbitpn(){ "$HOME/reap" corepack pnpm@10.12.4 "$@"; }
+node -v
+orbitpn --version
+orbitpn install --frozen-lockfile
+mkdir -p "$HOME/.orbit-tmp"
+export TMPDIR="$HOME/.orbit-tmp" WRANGLER_SEND_METRICS=false WRANGLER_LOG=error
+orbitpn exec tsx scripts/agent-surface.ts
+orbitpn run build
+orbitpn run typecheck
+orbitpn exec node tests/agent-door/conformance-clock.mjs # exit 1, replay and unpair
+orbitpn exec tsx tests/agent-door/form-threads.mjs
+orbitpn exec tsx tests/agent-door/outreach-history.mjs
+orbitpn exec tsx tests/agent-door/form-first.mjs
+orbitpn exec tsx tests/agent-door/conversation-guards.mjs
+orbitpn run build
+orbitpn exec node tests/agent-door/conformance-clock.mjs # exit 1, unpair
+NODE_OPTIONS=--max-semi-space-size=64 orbitpn exec node tests/agent-door/conformance-clock.mjs
+orbitpn run agent:surface
+"$HOME/reap" node src/base/contract-docs.mjs check
+orbitpn run check:boundaries
+orbitpn run check --profile first-party
+# Authoring only, after staging reviewed changes
+"$HOME/reap" node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+git add sources.lock.json
+orbitpn run source:check
+git diff --check
+git diff --cached --check
+```
+
+For retained-store undo, suspend reviews, isolate pending approvals,
+pause jobs and ingress, reconcile prior effects and back up privately.
+Rehearse the base on a disposable copy. Keep both mail stores, receipts,
+link evidence, audit, grants, stops, erasures and migration history intact.
+Discard cursors and decision inputs. Verify access and records before
+resuming. On .55 require independent evidence as described in the
+[manager guide](docs/AGENT-DOOR.md#review-a-buyer-request-without-sending).
+No migration, link reconstruction, replay or resend is needed.

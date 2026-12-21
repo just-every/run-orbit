@@ -35,6 +35,8 @@ const signalSql = `WITH ${visibleRecords('?1','?2')},
   FROM signals s
   LEFT JOIN mail_provider_events e ON s.type='email.replied' AND s.source_id='sendgrid-replies'
     AND e.id=?6 AND s.source_event_id=?7 AND e.payload_hash=s.payload_hash AND ${utc('e.created_at')}<=?4
+    AND NOT EXISTS (SELECT 1 FROM mail_provider_conflicts f WHERE f.event_id=e.id
+      AND coalesce(${utc('f.created_at')},'')<=?4)
     AND s.confidence='observed' AND CASE WHEN json_valid(s.payload_json) THEN
       ${customerSignalSql()} AND json_extract(s.payload_json,'$.data.replyClassification')='human'
       AND json_extract(s.payload_json,'$.data.messageId')=s.source_event_id END

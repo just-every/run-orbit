@@ -25,6 +25,8 @@ step('protected_company','records.create',{kind:'company',record:{name:'Protecte
 step('protected_read','records.read',{kind:'company',id:from('protected_company','/id')},sensitive);
 step('protected_list','records.list',{kind:'company',query:'Protected seller context',limit:1},sensitive);
 step('signals','signals.list',{opportunity_id:from('fixture','/items/0/ref/id')});
+step('reply_page','signals.list',{opportunity_id:from('fixture','/items/0/ref/id'),contact_id:from('fixture_contact','/items/0/ref/id'),
+ asOf:from('signals','/signals/0/received_at'),limit:1});
 step('signal','signals.read',{id:from('signals','/signals/0/id')});
 step('signal_cutoff','signals.read',{id:from('signals','/signals/0/id'),asOf:from('signals','/signals/0/received_at')});
 step('signal_correspondence','signals.read',{id:from('signals','/signals/0/id'),reply_opportunity_id:from('fixture','/items/0/ref/id')},
