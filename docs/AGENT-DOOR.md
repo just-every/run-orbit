@@ -739,6 +739,56 @@ The opportunity filter narrows only the lead rows. Totals always cover the
 whole window. For unchanged data, group all lead pages by source and count
 non-null reply and qualification IDs and each lifecycle to reproduce them.
 
+### Which deals qualified after a reply and later won?
+
+1. [Collect verified replies](#compare-verified-outreach-by-source) through
+   T for one intake window. Join `replies` to linked `leads` by `leadId`.
+   Count distinct `signalId` (events), `(outreach.store, messageId)`
+   (originals), `contactId` (people) and `opportunityId` (deals).
+   [Check each signal and acceptance](#review-a-buyer-request-without-sending)
+   at T. Direct-only claims need independent route evidence. Either store
+   can hold other transports.
+2. Choose a stage via `orbit.pipelines.list`. [Page ordinary supply](#check-one-supplied-opportunity)
+   with the same intake dates, `includeLeads:true`, `qualifiedStageId` and
+   no `supplyReach`. Match lead, contact and deal IDs. Supply counts leads.
+   Its first linked `replySignalId` can differ from the first verified match.
+3. For each pair, call `orbit.records.read` with `kind:"opportunity"` and
+   that deal's `id`. Find the earliest `movementHistory` entry with
+   `current` equal to that stage and `occurred_at` strictly after the first
+   matched `receivedAt`. Compare `id` and time to `qualificationEntryId`
+   and `qualifiedAt`. Count each qualifying deal once. List it as later won
+   only if `fields.lifecycle` is `won` and `fields.closed_at` is strictly
+   later. T bounds mail only. Ordinary supply and records reflect current
+   data, including reopenings. Leave ties, missing history and unexplained
+   differences unresolved.
+4. With `reports:read`, pass the saved Monthly sales report snapshot `id`
+   to `orbit.reports.read`. Check filters, current access, freshness and
+   inclusive workspace months. Follow `sections[].totals[].rows` into
+   `rows` by `movement:<entryId>` and `deal:<opportunityId>`. Separate late
+   evidence. Conversion counts deal entries regardless of replies. Wins
+   use closes in the period.
+
+**Synthetic direct mail on .57, 2026-12-21 UTC.** Both mail cutoffs
+reproduced after Worker restart. We read qualification and wins live at
+each observation.
+
+| Observation | Events | Originals | People | Deals | Qualified after reply | Then won |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A answered one opportunity email twice | 2 | 1 | 1 | 1 | 0 | 0 |
+| A and B then each answered a record email | 4 | 3 | 2 | 2 | 1 | 1 |
+
+A qualified after answering and later won. B moved before answering and
+stayed open. Replays, automatic mail and an unlinked return added zero
+matches. All three deliveries remained unknown, so coverage was incomplete.
+
+December showed two moves and two wins (A and an unrelated deal for A's
+contact). November showed zero wins. Rep activities counted only the
+opportunity original (`message:<id>`). Follow-up outcomes counted zero
+scheduled sends and replies. All sends were immediate. Keep correspondence
+private and honor suppression, erasure, restrictions, revocation and Stop.
+Leave answers, automation and imports suspended. The seller judges fit.
+Order alone proves no delivery, intent, causation, payment or authority.
+
 ### Check outreach on one opportunity
 
 Use the intake's `opportunityId` and `contactId`, even if the shortlist later
