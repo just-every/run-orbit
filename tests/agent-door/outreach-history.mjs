@@ -23,9 +23,9 @@ async function tool(name, args, scope) {
 
 // Exercise signature verification, correlation, local receipt times and replay
 // in the built Worker. The network edge signs only synthetic delivery events.
-async function report(email, id, event, at, type) {
+async function report(email, id, event, at, type, eventId=crypto.randomUUID()) {
   const timestamp = Math.floor(Date.parse(at)/1000);
-  const body = [{sg_event_id:crypto.randomUUID(),event,type,timestamp,email,rer_delivery_id:id,rer_product:'orbit'}];
+  const body = [{sg_event_id:eventId,event,type,timestamp,email,rer_delivery_id:id,rer_product:'orbit'}];
   const headers = await provider.headers('sendgrid',Buffer.from(JSON.stringify(body)),'192.0.2.20');
   const path = '/api/v1/mail/events/sendgrid';
   assert.equal((await worker.request(path,body)).status,401);
@@ -181,7 +181,8 @@ try {
 
   const earlierInput = await preview();
   assert.equal((await exact(ids.delivered)).state,'accepted');
-  const deliveredAt = await report(email,ids.delivered,'delivered',again.created_at);
+  const reportId = crypto.randomUUID();
+  const deliveredAt = await report(email,ids.delivered,'delivered',again.created_at,undefined,reportId);
   // In this retained store the acceptance entries lack the exact recipient
   // link. A current delivered state and a later report cannot fill that gap.
   const incomplete = await reach();
@@ -326,6 +327,7 @@ try {
   await worker.adopt();
   assert.deepEqual((await getText()).data.message,delivered);
   await mailCutoff(worker,{a,b,person,secondPerson,ids,bounce,later,separate,at,between,reportRow,
+    dispute:()=>report(email,ids.delivered,'dropped',again.created_at,undefined,reportId),
     linked,initial,bounced,receipt,permanentBounce:()=>report(email,ids.delivered,'bounce',between,'bounce')});
   assert.equal((await native('/api/v1/records/contact/'+person,{confirmed:true},'DELETE')).status,200);
   assert.equal(await exact(ids.delivered),null);

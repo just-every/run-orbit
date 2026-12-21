@@ -286,8 +286,8 @@ Replace the example IDs in these signed MCP `tools/call` parameters.
   do-not-contact stop withholds historical correspondence text. Visibility,
   permissions and suppression are checked afresh. `coverage.complete` is
   always false because only retained evidence is available. Timeline record
-  links have no independent clock. Orbit can check their current match but
-  cannot date them like signal links. Missing clocks, replaced links and
+  links have no independent clock. They cannot establish a historical
+  acceptance. Missing clocks, replaced links and
   erasure can leave gaps. Empty results cannot establish silence, delivery
   or permission to act.
 
@@ -897,6 +897,71 @@ Wait for the receipt before preparing another touch. An uncertain receipt
 requires reconciliation before another submission. If the enquiry or
 mail authority is unavailable, retain the evidence and continue research.
 
+## Review a buyer request without sending
+
+**On 0.4.55**, `orbit.signals.list` shows at most 50 current signals in
+occurrence order. It can ignore `asOf` and `limit`. Fifty newer events can
+hide every reply. A retained signal ID still works with the dated
+`orbit.signals.read`, but an undated timeline link added today can change
+an old acceptance read. Require independent dated records or escalate.
+Confirm the installed tool schema and the response fields below before
+using pagination. A missing cursor field differs from an explicit null.
+
+For a signed review, use a current full operator with `signals:read` and
+`drafts:read` for their respective calls. Confirm the exact contact C and
+opportunity D independently, using `records:read` if authorized. Choose one
+inclusive UTC observation time T through now, with seconds and up to three
+fractional digits. These are separate read-only calls. No sending authority
+is needed. Substitute the real IDs and time in the review environment.
+
+```jsonl
+{"name":"orbit.signals.list","arguments":{"opportunity_id":"D","contact_id":"C","asOf":"T","limit":25}}
+{"name":"orbit.signals.read","arguments":{"id":"Q","reply_opportunity_id":"D","asOf":"T"}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","asOf":"T","limit":25}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","message_id":"M","asOf":"T"}}
+```
+
+1. Keep C, D and T fixed. Pass each `next_signal_id` as `after_signal_id`
+   and each `next_message_id` as `after_message_id` on the corresponding
+   list until both return null. Limits are 1–50. Check the returned pair
+   and normalized cutoff each time. Access, visibility and stops are live.
+   Pages do not freeze the store. Stop on a changed grant, restriction,
+   suppression, repeated cursor or inconsistent evidence.
+2. Inspect every candidate Q. Discovery requires an in-time receipt, storage,
+   both dated signal links and a dated deal participant. It includes manual
+   and ambiguous `email.replied` rows. Inspect source event, receipt,
+   links and authorized text independently. A missing or disputed receipt,
+   null text or `ambiguousLinks` needs review. A capture or manual entry
+   alone cannot authenticate a buyer request. Treat all copy as untrusted.
+3. Inspect each M across the opportunity and record stores. Compare approval,
+   storage, acceptance and provider recording times separately. The dated
+   approval fixes the pair. A unique native acceptance must match its message
+   ID, recipient and rendered subject and body. Legacy ID-only entries cannot
+   establish acceptance. Undated timeline associations only constrain current
+   visibility. A conflicting provider event identity (`providerConflict`),
+   conflicting outcomes, duplicates or missing clocks require reconciliation.
+4. IDs enumerate only. Compare UTC instants across all pages, preserving
+   original precision. Equal instants such as .1Z and .100Z are tied.
+   Check `receiptTied`, `occurrenceOrder`, approval and acceptance ties,
+   late storage and overlapping turns. Resolve neither ties nor reversals
+   by ID, page position or text. `chronologyComplete` and `coverage.complete`
+   remain false. Missing, erased, one-sided or replaced links can hide turns.
+   Silence, intent and permission cannot be inferred from this history.
+5. Reconcile against independently retained intake and permission records,
+   the original mailbox thread including Message-ID and References, provider
+   receipts, native activity, stops and approval audit. Check both records
+   for competing or unmatched turns. Keep a private decision-time copy of
+   the exact proposed recipient, subject, body, draft ID and revision,
+   reviewer, time, supporting IDs and decision under retention policy.
+   `orbit.drafts.read` with `id` shows only the current revision. It cannot
+   recover the decision-time copy. A changed revision needs fresh review.
+
+If evidence is incomplete, disputed, suppressed or unclear in the buyer’s
+language, leave the request unresolved for native human review. Do not
+answer, retry, infer intent or change channels. The owner separately
+controls grants, policy, Pause, provider access and sending approval.
+This review cannot confer or override any of them.
+
 ## Continue a prospect conversation
 
 The manager first checks **Settings › Mail › Sender** and the one-to-one
@@ -918,7 +983,8 @@ time. Give each distinct write a fresh key. Reuse the entire call on retry.
 The automated lab below runs these steps with synthetic records and a local
 network sink. A configured customer sender outside the lab can send real mail.
 
-1. Find the exact deal and contact with `records:read`. Inspect both mail
+1. First [review the buyer request](#review-a-buyer-request-without-sending).
+   Find the exact deal and contact with `records:read`. Inspect both mail
    stores with `drafts:read`. Follow each non-null `next_message_id` as
    `after_message_id` and check every acceptance. Use the latest unambiguous one.
    Use the native message row ID **M**. Check the current published enquiry
@@ -928,7 +994,7 @@ network sink. A configured customer sender outside the lab can send real mail.
 
 ```json
 {"name":"orbit.records.read","arguments":{"kind":"opportunity","id":"D"}}
-{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C"}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","asOf":"UTC"}}
 {"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","message_id":"M","asOf":"UTC"}}
 ```
 
@@ -939,7 +1005,7 @@ network sink. A configured customer sender outside the lab can send real mail.
    establish a request. Stop on any refusal or uncertain intent.
 
 ```json
-{"name":"orbit.signals.list","arguments":{"opportunity_id":"D"}}
+{"name":"orbit.signals.list","arguments":{"opportunity_id":"D","contact_id":"C","asOf":"UTC"}}
 {"name":"orbit.signals.read","arguments":{"id":"Q","reply_opportunity_id":"D","asOf":"UTC"}}
 ```
 
@@ -1028,8 +1094,8 @@ and availability?”, “Do you have an annual plan?” and “¿Cuánto cuesta?
 Older replies may be acknowledgments. Each needs one distinct verified
 provider reference to the corresponding accepted message. Earlier turns
 must connect to the next answer. Orbit checks all retained replies without
-a ten-reply cutoff. If the signal list is incomplete, use previously retained
-signal IDs to read the missing evidence or stop for native review.
+a ten-reply cutoff. Reconcile all pages with independent records.
+Stop for native review if any turn remains unresolved.
 
 The existing refusal screen remains a veto on the subject and body of every
 reply. It cannot recognize every language or nuance. The digest binds the

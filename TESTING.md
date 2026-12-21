@@ -433,3 +433,74 @@ redactions and native deletion share one final batch. Earlier import-copy
 withdrawal is separate. Import Kit still limits the operation to 1,000
 statements including reads. Large rows and other related data can exhaust
 that budget earlier. These local examples do not establish hosted capacity.
+
+## Signed buyer-request review
+
+Local proof stamped 2026-12-21 09:42:40 UTC by `date -u` on
+`5627bb3ad0e4f7c2a53fcf19d198edf4c1758c71`. Node 22.20.0 and pnpm
+10.12.4. The signed Worker journeys use disposable migrated D1 and
+synthetic data with network fixtures at the edge. No live trust, provider
+delivery, full suite, CI or operational rollback was tested.
+
+- `form-threads` now checks 50 newer events displacing three replies,
+  one-row discovery, current consent between pages, exact pair, absent
+  text on metadata, equal .1 and .100 receipts, distinct .101, reversed
+  occurrence order, late storage and late contact link.
+- `form-first` compares discovery before and after a dated second deal
+  link and after current restriction, alongside the held sensitive read.
+- `outreach-history` checks both stores, revocation between pages,
+  unchanged old reads after adding an undated contact link, delayed and
+  post-cutoff reports, conflicting outcomes and disputed provider identity.
+  Duplicate acceptance fixtures now carry native recipient and rendered
+  copy so the duplicate assertion exercises independently backed receipts.
+  The ID-only fixture remains unknown even with the new association.
+- `conversation-guards` checks a real signed conflicting reply against
+  the earlier read and withholds disputed text. The generated conformance
+  journey adds a standard paged read under the existing signals scope.
+
+The commands below exited 0 except the two indicated verifier runs. Both
+exceeded ten minutes and failed during native fixture preparation. The
+verifier hides the underlying error. With a larger Node young generation
+the same verifier finished in 9m33s with **14,336/14,336** points passing.
+No changes to proof lifetimes, tests in the kit or application clocks.
+
+```sh
+npm install --prefix "$HOME/.toolchain" --registry=https://registry.npmjs.org --no-audit --no-fund node@22.20.0
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
+orbitpn(){ "$HOME/reap" corepack pnpm@10.12.4 "$@"; }
+node -v
+orbitpn --version
+orbitpn install --frozen-lockfile
+mkdir -p "$HOME/.orbit-tmp"
+export TMPDIR="$HOME/.orbit-tmp" WRANGLER_SEND_METRICS=false WRANGLER_LOG=error
+orbitpn exec tsx scripts/agent-surface.ts
+orbitpn run build
+orbitpn run typecheck
+orbitpn exec node tests/agent-door/conformance-clock.mjs # exit 1, replay and unpair
+orbitpn exec tsx tests/agent-door/form-threads.mjs
+orbitpn exec tsx tests/agent-door/outreach-history.mjs
+orbitpn exec tsx tests/agent-door/form-first.mjs
+orbitpn exec tsx tests/agent-door/conversation-guards.mjs
+orbitpn run build
+orbitpn exec node tests/agent-door/conformance-clock.mjs # exit 1, unpair
+NODE_OPTIONS=--max-semi-space-size=64 orbitpn exec node tests/agent-door/conformance-clock.mjs
+orbitpn run agent:surface
+"$HOME/reap" node src/base/contract-docs.mjs check
+orbitpn run check:boundaries
+orbitpn run check --profile first-party
+# Authoring only, after staging reviewed changes
+"$HOME/reap" node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+git add sources.lock.json
+orbitpn run source:check
+git diff --check
+git diff --cached --check
+```
+
+For retained-store undo, suspend reviews, isolate pending approvals,
+pause jobs and ingress, reconcile prior effects and back up privately.
+Rehearse the base on a disposable copy. Keep both mail stores, receipts,
+link evidence, audit, grants, stops, erasures and migration history intact.
+Discard cursors and decision inputs. Verify access and records before
+resuming. On .55 require independent evidence as described in the
+[manager guide](docs/AGENT-DOOR.md#review-a-buyer-request-without-sending).
+No migration, link reconstruction, replay or resend is needed.

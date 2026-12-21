@@ -1205,6 +1205,41 @@
       }
     },
     {
+      "id": "reply_page",
+      "tool": "orbit.signals.list",
+      "args": {
+        "opportunity_id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        },
+        "contact_id": {
+          "$from": "fixture_contact",
+          "pointer": "/items/0/ref/id"
+        },
+        "asOf": {
+          "$from": "signals",
+          "pointer": "/signals/0/received_at"
+        },
+        "limit": 1
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
       "id": "signal",
       "tool": "orbit.signals.read",
       "args": {
