@@ -1,3 +1,4 @@
+import {activation} from './delegation';
 import {isFullOperator} from '../access/identity-class';
 import {planRecordAction,validateAction,type WorkflowContext,type WorkflowRecordPlan,type WorkflowRecordAction} from './record-plans';
 import {planEffect,declaredWebhook,type EffectPlan} from './effects';
@@ -5,7 +6,7 @@ import type {WorkflowRecordReference} from './record-types';
 import {WorkflowError,type Version,type Event,type Definition,type Action} from './contracts';
 export interface PlannedAction {action:Action;writes:WorkflowRecordPlan[];effect?:EffectPlan;error?:string;stampedAt?:string}
 export const recordKinds=new Set(['set','copy','stamp','clear','add','subtract','move_stage','create_record']);
-export function workflowContext(db:D1Database,v:Version,e:Event,runId:string,at:string,index:number):WorkflowContext{return {db,actorId:v.activated_by??v.created_by,workflowId:v.workflow_id,workflowName:v.name,version:v.version,eventId:e.id,occurredAt:e.occurred_at,runAt:at,runId,recordId:e.record_id,recordType:e.record_type,evidence:e.evidence,actionIndex:index};}
+export function workflowContext(db:D1Database,v:Version,e:Event,runId:string,at:string,index:number):WorkflowContext{return {db,delegatedOperation:activation(v)?.operationId,actorId:v.activated_by??v.created_by,workflowId:v.workflow_id,workflowName:v.name,version:v.version,eventId:e.id,occurredAt:e.occurred_at,runAt:at,runId,recordId:e.record_id,recordType:e.record_type,evidence:e.evidence,actionIndex:index};}
 export async function validateDefinition(db:D1Database,actor:string,d:Definition){
  if(d.trigger.kind==='enrichment')throw new WorkflowError(400,'Authorized enrichment signals require ENRICH-001 setup.');
  for(const c of d.conditions)if(!/^(custom:[a-z][a-z0-9_]*|[a-z][a-z0-9_]*)$/.test(c.field))throw new WorkflowError(400,'Choose a record field.');

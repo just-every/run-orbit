@@ -117,25 +117,86 @@ Current-install archive fixtures use the production folded generation and stream
 
 ## Narrow workflows on a large sales book
 
-Use Node 22.20.0 from the repository root. The focused proof starts the built
-Worker on loopback with a fresh migrated D1, signs synthetic Business requests
-in memory, uses the native owner session and refuses outbound requests.
+Run from the repository root with Node 22.20.0. Each case runs the built
+Worker on loopback with a fresh migrated D1. The Business signer and native
+owner are synthetic. The workflow cases refuse outbound requests. Conversation
+cases accept only the test mail transport at the network edge.
+
+**Local proof on 2026-12-21 01:48:10 UTC.** On base
+`f91d159c833bff88e0ba6e54a2be12fd7e94e818` with the changes below,
+the frozen install, build, typecheck, eight Worker cases, surface,
+boundary, contract, source and diff checks exited 0. The first
+between-tick Pause check found an activation still running after resume.
+The fix withdraws delegated authority on local Pause. A repeated restart
+also exposed proxy readiness ahead of the Worker. The fixture now checks
+`/health` on the reopened store. Two subsequent large-book runs each
+recorded one scheduled edit and one native undo. These are local results.
+Hosted Cron delivery, live trust, provider delivery and the full suite
+were outside this check.
+
+The Linux builder used a child process reaper at `$HOME/reap`. Omit that
+prefix on hosts that reap exited children automatically.
 
 ```sh
-export COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
-corepack pnpm@10.12.4 install --frozen-lockfile
-corepack pnpm@10.12.4 run build:app
-corepack pnpm@10.12.4 run typecheck
-WRANGLER_LOG=error corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-pages.mjs
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
+node -v
+corepack pnpm@10.12.4 --version
+"$HOME/reap" corepack pnpm@10.12.4 install --frozen-lockfile
+mkdir -p "$HOME/.orbit-tmp"
+export TMPDIR="$HOME/.orbit-tmp"
+"$HOME/reap" corepack pnpm@10.12.4 run build:app
+"$HOME/reap" corepack pnpm@10.12.4 run typecheck
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-delegation.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-authority.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-custody.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-pages.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-conversation.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/prospect-conversation.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-guards.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-enquiry.mjs
+"$HOME/reap" corepack pnpm@10.12.4 run agent:surface
+"$HOME/reap" corepack pnpm@10.12.4 run check:boundaries
+"$HOME/reap" corepack pnpm@10.12.4 run check --profile first-party
 node src/base/contract-docs.mjs check
-corepack pnpm@10.12.4 run agent:surface
-corepack pnpm@10.12.4 run source:check
+"$HOME/reap" corepack pnpm@10.12.4 run source:check
 git diff --check
+git diff --cached --check
 ```
 
-The proof saves a draft with `orbit.workflows.save_draft` and reads active
-versions with `orbit.workflows.list`. Only the native owner previews and
-activates. It checks one eligible historical snapshot behind 1,120 newer
+After a source change, stage the reviewed files including new tests and run
+`node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock` before
+`source:check`. Stage the refreshed lock as well.
+
+- `workflow-delegation.mjs` exercises the [signed manager calls](docs/AGENT-DOOR.md#review-a-scheduled-workflow).
+  It inserts 2,700 nonmatching contacts before the target, checks the
+  incomplete preview and the saved Cron cursor, then restarts the Worker.
+  The third scheduled pass changes Europe/Paris to UTC. A second complete
+  scan must leave one event, one run and one attributed edit. After manager
+  pause and restart on that store, native run undo restores Europe/Paris.
+  Repeating undo and restarting again must leave one reversal.
+- `workflow-authority.mjs` checks scope and sponsor refusals, exact approvals,
+  contact and permission changes, unscheduled triggers, mixed actions and
+  non-trigger targets. A new draft leaves its predecessor active. Native
+  replacement, signed revision change, consent revocation and Pause stop
+  delayed edits. Business Stop also blocks a waiting field approval.
+- `workflow-custody.mjs` distinguishes bearer expiry from signed policy expiry.
+  It checks erasure, agent revocation and prevention of chained effects.
+  Removing the sponsoring owner through native handover stops a queued run.
+  Local Pause followed by resume between ticks must withdraw the preview
+  and retire the active delegation while leaving native rules active.
+- `workflow-conversation.mjs` checks that the combined workflow scopes
+  cannot send a first email or continue a conversation. Scheduled job-title
+  changes invalidate both waiting approvals without changing signed policy.
+  Undo restores the titles. Neither prior eligibility claim becomes usable
+  again. The one earlier, separately approved message is the only request
+  to the local mail sink. The conversation cases also cover reply identity,
+  delivery uncertainty, native competition, withdrawal of an enquiry,
+  Stop and revoked consent.
+
+The separate `workflow-pages.mjs` proof saves a draft with
+`orbit.workflows.save_draft`, reads active versions with
+`orbit.workflows.list` and uses the native owner's preview and activation
+routes. It checks one eligible historical snapshot behind 1,120 newer
 events and one eligible contact beyond 1,120 nonmatches. After two unchanged
 passes, the contact's workflow field history must contain exactly one write.
 A second fixture extends the book to 3,360 earlier IDs and tests interruption,
@@ -162,8 +223,11 @@ The editor follows the same native requests as the proof.
    to `/api/workflows/{id}/pause`, inspect `GET /api/workflows/runs/{runId}`
    and use POST `{}` to `/api/workflows/runs/{runId}/undo` for reversible
    internal writes. Respect skipped edits and do-not-contact decisions.
-   For code rollback, stop workers and timers, take a private snapshot and
-   return to the previous code with the same store. There is no migration.
+   Before code rollback, pause every delegated rule and confirm there are
+   no outstanding delegated runs or approvals. Earlier code does not
+   enforce the manager grant at dispatch. Stop workers and timers, take a
+   private snapshot and return to the previous code with the same store.
+   There is no migration.
    Keep receipts, approvals, revocations and erasure history. Leave the
    affected rules paused until a fresh complete review is possible.
 

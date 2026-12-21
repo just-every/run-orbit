@@ -1,3 +1,4 @@
+import {internalDraft,sameGrant,stopDelegatedRuns,type Grant,type DelegatedReview} from './delegation';
 import {payloadHash} from '../../platform/source-security';
 import {createId} from '../../shared/ids';
 import {clearGuards,guard,refused} from '../identity/store';
@@ -26,6 +27,7 @@ const inputs=`json_array(
 
 interface Review {
  actor:string;authority:number;definition:string;state:string;activityAudit:number|null;
+ grant?:Grant;counts?:{records:number;historical:number;changes:number;approvals:number;effects:number};
  complete:boolean;errors:boolean;continuation?:string;scan?:Scan;
 }
 function changed(){
@@ -34,6 +36,15 @@ function changed(){
 function savedReview(v:Version):Review|undefined{
  return JSON.parse(v.preview_json??'{}').review;
 }
+export function reviewedDraft(v:Version,previewId:string,delegated?:DelegatedReview){
+ if(delegated)internalDraft(v,delegated.version);
+ const review=savedReview(v);
+ if(previewId!==v.preview_id||!review?.complete||review.scan||review.continuation||!sameGrant(review.grant,delegated?.grant))
+  throw new WorkflowError(409,'Preview this version completely before activation.');
+ if(review.errors)throw new WorkflowError(409,'Resolve the preview errors before activation.');
+ return review;
+}
+
 async function commit(db:D1Database,v:Version,review:Review,statements:D1PreparedStatement[]){
  try{
   await db.batch([
@@ -41,6 +52,8 @@ async function commit(db:D1Database,v:Version,review:Review,statements:D1Prepare
    guard(db,{sql:`${inputs}=? AND EXISTS(SELECT 1 FROM workflow_versions WHERE workflow_id=? AND version=?
     AND definition_json=? AND status=? AND preview_id IS ? AND json_extract(preview_json,'$.review.continuation') IS ?)`,
     args:[review.state,v.workflow_id,v.version,v.definition_json,v.status,v.preview_id,savedReview(v)?.continuation??null]}),
+   // A new manager rule must never displace someone else's running version.
+   ...(review.grant?[guard(db,{sql:"NOT EXISTS(SELECT 1 FROM workflow_versions WHERE workflow_id=? AND status='active')",args:[v.workflow_id]})]:[]),
    // Native activity edits, visibility changes and removals leave the
    // journal intact. Check only audit rows appended since the scan began.
    ...(review.activityAudit===null?[]:[guard(db,{sql:`NOT EXISTS(SELECT 1 FROM audit_entries
@@ -53,12 +66,13 @@ async function commit(db:D1Database,v:Version,review:Review,statements:D1Prepare
  }
 }
 
-export async function reviewVersion(db:D1Database,actor:string,id:string,at:string,continuation?:string){
+export async function reviewVersion(db:D1Database,actor:string,id:string,at:string,continuation?:string,delegated?:DelegatedReview){
  const {version:authority}=await owner(db,actor),v=await currentVersion(db,id);
+ if(delegated)internalDraft(v,delegated.version);
  const definition=await payloadHash(v.definition_json);
  const prior=continuation?savedReview(v):undefined;
  if(continuation&&(!prior?.scan||prior.continuation!==continuation||prior.actor!==actor||
-    prior.authority!==authority||prior.definition!==definition))throw changed();
+    prior.authority!==authority||prior.definition!==definition||!sameGrant(prior.grant,delegated?.grant)))throw changed();
  const d=JSON.parse(v.definition_json);
  const {state,audit}=(await db.prepare(`SELECT ${inputs} AS state,COALESCE((SELECT max(rowid) FROM audit_entries),0) AS audit`)
   .first<{state:string;audit:number}>())!;
@@ -68,32 +82,33 @@ export async function reviewVersion(db:D1Database,actor:string,id:string,at:stri
  const {scan,result}=await previewVersion(db,{...v,activated_by:actor},at,prior?.scan);
  const previewId=result?createId():null;
  const review:Review={actor,authority,definition,state,activityAudit,complete:!!result,
+  ...(delegated?{grant:delegated.grant,counts:result?.counts}:{}),
   errors:!!result&&[...result.records,...result.historical].some(row=>row.errors.length>0),
   ...(scan?{continuation:createId(),scan}:{})};
  const json=JSON.stringify(review);
  // Leave room for the definition and D1's request encoding and row limit.
  if(new TextEncoder().encode(json).length>750000)throw new WorkflowError(400,'Narrow this workflow. Its review is too large to save safely.');
  await commit(db,v,review,[db.prepare(`UPDATE workflow_versions SET preview_id=?,
-  preview_json=json_set(json_object('scheduleAfter',json_extract(preview_json,'$.scheduleAfter'),
-   'activatedThrough',json_extract(preview_json,'$.activatedThrough')),'$.review',json(?))
+  preview_json=json_set(COALESCE(preview_json,'{}'),'$.review',json(?))
   WHERE workflow_id=? AND version=?`).bind(previewId,json,id,v.version)]);
- return result?{version:v.version,complete:true,previewId,...result}
+ return result?{version:v.version,complete:true,previewId,...result,...(delegated?{id,name:v.name,definition:d}:{})}
   :{version:v.version,complete:false,continuation:review.continuation,asOf:scan!.asOf};
 }
 
-export async function activateVersion(db:D1Database,actor:string,id:string,previewId:string,at:string){
+export async function activateVersion(db:D1Database,actor:string,id:string,previewId:string,at:string,delegated?:DelegatedReview){
  const {version:authority}=await owner(db,actor),v=await currentVersion(db,id);
- const review=savedReview(v);
- if(previewId!==v.preview_id||!review?.complete||review.scan||review.continuation)
-  throw new WorkflowError(409,'Preview this version completely before activation.');
+ const review=reviewedDraft(v,previewId,delegated);
  if(review.actor!==actor||review.authority!==authority||review.definition!==await payloadHash(v.definition_json))throw changed();
- if(review.errors)throw new WorkflowError(409,'Resolve the preview errors before activation.');
+ const grant=delegated?JSON.stringify({...delegated.grant,operationId:delegated.operationId}):null;
  await commit(db,v,review,[
+  // A later native activation cannot convert prior delegated work to owner work.
+  ...(!delegated?stopDelegatedRuns(db,id,at,v.version):[]),
   db.prepare("UPDATE workflow_versions SET status='replaced' WHERE workflow_id=? AND status='active'").bind(id),
   db.prepare(`UPDATE workflow_versions SET status='active',activated_by=?,activated_at=?,authority_version=?,preview_id=NULL,
-   preview_json=json_object('activatedThrough',COALESCE((SELECT max(rowid) FROM workflow_events),0))
-   WHERE workflow_id=? AND version=?`).bind(actor,at,authority,id,v.version),
-  workflowAudit(db,actor,'activated',id,{version:v.version,previewId},at)
+   preview_json=json_patch(json_object('activatedThrough',COALESCE((SELECT max(rowid) FROM workflow_events),0)),
+    json_object('delegation',json(?)))
+   WHERE workflow_id=? AND version=?`).bind(actor,at,authority,grant,id,v.version),
+  workflowAudit(db,actor,'activated',id,{version:v.version,previewId},at,delegated?.operationId)
  ]);
  return {activated:true};
 }

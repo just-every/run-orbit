@@ -11,6 +11,7 @@ export interface WorkflowContext {
  db:D1Database;actorId:string;workflowId:string;workflowName:string;version:number;
  eventId:string;occurredAt:string;runAt:string;runId:string;recordId:string;
  recordType:string;evidence:string;actionIndex?:number;approvedWriteId?:string;
+ delegatedOperation?:string;
  /** Dispatch supplies fresh version and authority guards in the write transaction. */
  writeFences?:D1PreparedStatement[];
  afterWriteStatements?:D1PreparedStatement[];
