@@ -94,6 +94,10 @@
   ],
   "githubOnly": [
     {
+      "source": "docs/managed-mail-relay.md",
+      "reason": "Synthetic relay compatibility exercise for seed and Business maintainers"
+    },
+    {
       "source": "README.md",
       "reason": "The repository front page for people reading the source: commands, authoring and release, with links to the maintainer files; /docs opens with docs/overview.md instead"
     },

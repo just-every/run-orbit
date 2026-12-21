@@ -818,12 +818,16 @@
       "sha256": "0a87c59a1ba9fec1331f07ccc904b00e9bca1b33bf9bd99f982afd75763edf0d",
       "executable": false
     },
+    "docs/managed-mail-relay.md": {
+      "sha256": "165a6165a179a7143f501bcadf40b157dbcc9156218095d0a748e160f7fab4e4",
+      "executable": false
+    },
     "docs/overview.md": {
       "sha256": "5870f79d19f9a0dba21526778c0c122a3e32125b6be95a58c5386924c0e82332",
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "16f15af0e9acca996d433651d9241e87f657075082d9fa6dda61e6348944899b",
+      "sha256": "97ecd78b452df18ecdf4ad78e4ee3709d315d48f39e97767424aa28b2426608d",
       "executable": false
     },
     "docs/SLACK-MENTIONS.md": {
@@ -10768,6 +10772,10 @@
     },
     "tests/launch-runtime/mail-ingress.test.ts": {
       "sha256": "c5d5a50fc7f834294bdf31102b15fad7cd4f56e9d303e6bcf5423cc2f3f74373",
+      "executable": false
+    },
+    "tests/launch-runtime/managed-relay.test.ts": {
+      "sha256": "5eee01f81b4e959f0d827f0293184c96ea04b9972b9389b1416931053a9f6cdd",
       "executable": false
     },
     "tests/launch-runtime/source-mailbox-stop.test.ts": {
