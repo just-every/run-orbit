@@ -504,3 +504,118 @@ Discard cursors and decision inputs. Verify access and records before
 resuming. On .55 require independent evidence as described in the
 [manager guide](docs/AGENT-DOOR.md#review-a-buyer-request-without-sending).
 No migration, link reconstruction, replay or resend is needed.
+
+## Pricing questions in a verified conversation
+
+Local synthetic proof stamped 2026-12-21 10:41:47 UTC by `date -u` on base
+`f19c1f8c0363cd3f9465fbb36a67f8e2611d0d1d`.
+Keep answers and unattended sends suspended. The lab signs synthetic
+access locally. It does not establish live issuer support for the grant.
+No live delivery, company access, deployment, CI, full suite or restore
+drill. All submissions below went to the intercepted network edge.
+
+| Signed buyer evidence | Base v1 | Reviewed v2 |
+| --- | --- | --- |
+| Do you have an annual plan? | accepted | accepted |
+| Do you have an annual plan without setup fees? | refused | accepted |
+| Do you have an annual plan? with subject Re: 10% off | refused | accepted |
+| Does annual billing cost less? | refused | accepted |
+| Could you send your privacy policy? | refused | accepted |
+| Please unsubscribe me. | refused | refused |
+
+Acceptance here means a single synthetic provider intake. No language
+test authorizes a send. An authorized manager must identify a clear
+request after reading every turn. The veto can miss indirect or non-English
+refusals and can hold harmless wording about contact or personal data.
+The manager must leave ambiguity, missing evidence and disagreement for
+native review. A digest cannot prove comprehension. Pair visibility cannot
+establish the parent message or recover a proposal's historic revision.
+See the [manager guide](docs/AGENT-DOOR.md#continue-a-prospect-conversation).
+
+### Changed assertions
+
+- The existing `conversation-guards.mjs` signs the actual subject and body.
+  For all four collisions it checks rejection of the old digest and a
+  copied decision under another operation key, then native approval, exact
+  copy, thread headers, one intake and identical receipt replay. It changes
+  agent, specialist, client, consent and scope before, during and after the
+  hold. Each change withholds the result.
+- Direct, mixed, subject-only and earlier refusals still block a later
+  question. The cross-store walk adds “Would our team pay less without
+  setup fees?” after earlier answers and still rejects omitted replies,
+  altered accepted copy, a different answer and missing scopes. Held
+  answers face a new question, a changed draft, disputed inbound and
+  delivery receipts, unsubscribe and bounce. A revised answer needs
+  another decision and native approval.
+- `prospect-conversation.mjs` also checks a fresh decision naming the wrong
+  prior message. `conversation-enquiry.mjs` checks withdrawal with a fresh
+  key and matching decision so an old digest cannot mask the refusal.
+  No new case registration. Inventory counts 198 cases plus two
+  qualifications. The planner builds 20 batches with journeys enabled.
+
+### Reproduction
+
+The listed checks exited 0 on the final run. The initial diagnostic
+`orbitpn exec tsx --input-type=module < ~/pricing-baseline.mjs` stalled
+at Worker startup and was stopped (137). Running the file directly
+completed. An intermediate `conversation-guards.mjs` exited 1 because
+the test tried to create another draft after suppression. It now checks
+the existing proposal again with a newly bound decision. The original
+held refusal and zero-submission assertions remain.
+
+Run from the seed root with the supplied Cloud subreaper. For the before
+measurement build the base with only the optional subject forwarded by
+`form-reply.mjs` and `conversation-lab.mjs`. Keep v1 in the lab for that
+measurement. The same temporary probe uses v2 on the edited build.
+
+```sh
+npm install --prefix "$HOME/.toolchain" --registry=https://registry.npmjs.org --no-audit --no-fund node@22.20.0
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
+node -v
+corepack pnpm@10.12.4 --version
+orbitpn(){ "$HOME/reap" corepack pnpm@10.12.4 "$@"; }
+orbitpn install --frozen-lockfile
+mkdir -p "$HOME/.orbit-tmp"
+export TMPDIR="$HOME/.orbit-tmp" WRANGLER_SEND_METRICS=false WRANGLER_LOG=error
+orbitpn run build
+cat > "$HOME/pricing-baseline.mjs" <<'PROBE'
+import {lab} from './run-orbit/tests/agent-door/conversation-lab.mjs';
+const t=await lab();
+try {
+ await t.worker.adopt();
+ for(const [text,subject] of [['Do you have an annual plan?'],['Do you have an annual plan without setup fees?'],['Do you have an annual plan?','Re: 10% off'],['Does annual billing cost less?'],['Could you send your privacy policy?'],['Please unsubscribe me.']]){
+  const person=await t.lead(), first=await t.mail.approve(person);
+  const q=await t.question(person,first,text,[],subject);
+  const input=t.args(person,first,await t.draft(person),q);
+  const r=await t.send(input);
+  console.log(text,subject??'',r.code??r.data?.state);
+ }
+} finally {await t.worker.dispose()}
+PROBE
+orbitpn exec tsx "$HOME/pricing-baseline.mjs"
+orbitpn run typecheck
+orbitpn exec tsx tests/agent-door/prospect-conversation.mjs
+orbitpn exec tsx tests/agent-door/conversation-enquiry.mjs
+orbitpn exec tsx tests/agent-door/conversation-guards.mjs
+node scripts/verification-inventory.mjs
+node --input-type=module -e "import {verificationBatches} from './scripts/verification-plan.mjs'; console.log(verificationBatches({journeys:true}).length)"
+"$HOME/reap" node src/base/contract-docs.mjs check
+orbitpn run agent:surface
+orbitpn run check:boundaries
+orbitpn run check:manifest
+orbitpn run check --profile first-party
+git diff --check
+# With reviewed edits staged
+"$HOME/reap" node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+git add sources.lock.json
+orbitpn run source:check
+git diff --cached --check
+```
+
+For retained-store undo, keep answers and unattended sends suspended,
+stop writers and jobs, isolate pending decisions, reconcile attempted
+effects and take a private backup. Rehearse the base on a disposable copy.
+Preserve both mail stores, drafts, approvals, evidence, audit, stops,
+suppression, erasure records and migrations. Discard decision inputs and
+retire pending approvals before switching code. Check native records and
+access. Do not replay, resend, backfill links or reverse migrations.

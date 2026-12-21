@@ -964,6 +964,10 @@ This review cannot confer or override any of them.
 
 ## Continue a prospect conversation
 
+**Synthetic lab only. Keep live answers and unattended sends suspended.**
+Issuing the separate grant remains an issuer decision outside Orbit.
+The signed test access below demonstrates checks inside Orbit only.
+
 The manager first checks **Settings › Mail › Sender** and the one-to-one
 policy under **Settings › Opt-out links**. Keep sender setup, provider access
 and consent decisions with the owner. Give the paired agent explicit standing
@@ -1037,23 +1041,36 @@ network sink. A configured customer sender outside the lab can send real mail.
    translating or normalizing. If the rendered answer differs from the
    saved copy, use a plain exact draft or leave it for native review.
 
+   Use the current signed access context for `reviewer`. Verify that the
+   draft author is the sponsoring Orbit operator. Use the agent ID and
+   specialist (null if absent), client ID, consent ID and effective scope
+   names of the intended call. If you cannot establish these independently,
+   stop. Never put a bearer or signing material into the review. Choose a
+   fresh operation key before making the decision. A change to any of these
+   inputs requires another review. The prior v1 digest cannot authorize a
+   new answer or release a pending answer.
+
 ```js
 import {createHash, randomUUID} from 'node:crypto'
-function answerCall(contact_id, opportunity_id, evidence_id, messages, inbound, draft) {
+function answerCall(contact_id, opportunity_id, evidence_id, messages, inbound, draft, reviewer) {
   const sent = messages.toSorted((a,b) => b.approved_at.localeCompare(a.approved_at))
   const replies = inbound.toSorted((a,b) => b.signal.received_at.localeCompare(a.signal.received_at))
   const message_id = sent[0].id
   const reply_signal_id = replies[0].signal.id
   const {id, revision, recipientEmail, subject, body} = draft
+  const idempotency_key = randomUUID()
   const review = [
-    'clear-request-v1', contact_id, opportunity_id, evidence_id, message_id, reply_signal_id,
+    'clear-request-v2', 'orbit.prospects.continue', idempotency_key,
+    [draft.authorId, reviewer.agentId, reviewer.specialist ?? null, reviewer.clientId,
+      reviewer.consentId, [...new Set(reviewer.scopes)].sort()],
+    contact_id, opportunity_id, evidence_id, message_id, reply_signal_id,
     sent.map(m => [m.id, m.subject, m.body]),
     replies.map(({signal:s, reply}) => [s.id, s.source_event_id, s.subject, reply.body]),
     [id, revision, recipientEmail, subject, body]
   ]
   const clear_request_sha256 = createHash('sha256').update(JSON.stringify(review)).digest('hex')
   return {name:'orbit.prospects.continue', arguments:{id, revision, contact_id, opportunity_id,
-    evidence_id, message_id, reply_signal_id, clear_request_sha256, idempotency_key:randomUUID()}}
+    evidence_id, message_id, reply_signal_id, clear_request_sha256, idempotency_key}}
 }
 ```
 
@@ -1089,7 +1106,7 @@ third unanswered touch, arbitrary destination or agent quiet-hours override.
    outcomes with the owner before any further action. Never replay with a
    different key to recover from an unknown outcome.
 
-The manager can now answer clear requests such as “Can you share pricing
+The lab exercises clear requests such as “Can you share pricing
 and availability?”, “Do you have an annual plan?” and “¿Cuánto cuesta?”.
 Older replies may be acknowledgments. Each needs one distinct verified
 provider reference to the corresponding accepted message. Earlier turns
@@ -1097,8 +1114,19 @@ must connect to the next answer. Orbit checks all retained replies without
 a ten-reply cutoff. Reconcile all pages with independent records.
 Stop for native review if any turn remains unresolved.
 
-The existing refusal screen remains a veto on the subject and body of every
-reply. It cannot recognize every language or nuance. The digest binds the
+Read subject and body separately on every turn. A quoted “Re: 10% off”
+does not by itself request removal. A request to be taken off the list in
+either field vetoes the answer. “Without setup fees”, “cost less” and a
+request for a privacy policy may concern the offer. Limits on further
+contact, privacy objections and mixed messages need native review even
+when a later turn is a clear question. No wording qualifies a buyer.
+
+Orbit can veto recognizable danger signs. It cannot distinguish every
+refusal, quotation, language or ambiguity, or prove who actually read
+the text. A matching digest records an assertion by the signed caller.
+No automated check can establish a missing turn, an outbound parent from
+pair visibility, or an earlier proposal from today's draft. Retain and
+check independent records as described above. The digest binds the
 manager’s decision to the evidence and answer. It cannot establish intent,
 remove a stop or grant consent. The send remains an external action.
 Before upgrading, follow the isolation and reconciliation steps below.

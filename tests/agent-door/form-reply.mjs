@@ -6,10 +6,10 @@ import {reviewedConsent} from '../support/delegation-consent.mjs';
 import {random} from '../../src/core/features/delegation/protocol.ts';
 import {challenge} from '../../src/core/features/delegation/token.ts';
 
-export async function inbound(worker, provider, from, reference, messageId, text, extraHeaders = []) {
+export async function inbound(worker, provider, from, reference, messageId, text, extraHeaders = [], subject = 'Re: Your workshop enquiry') {
   const form = new FormData();
   form.set('from', from);
-  form.set('subject', 'Re: Your workshop enquiry');
+  form.set('subject', subject);
   form.set('text', text);
   form.set('headers', [`Message-ID: ${messageId}`, `Date: ${new Date().toUTCString()}`,
     `In-Reply-To: ${reference}`, `References: ${reference}`, ...extraHeaders].join('\r\n'));

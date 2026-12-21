@@ -1,3 +1,4 @@
+import type {ToolContext} from '../../../base/modules/agent-door/index.ts';
 import {payloadHash} from '../../platform/source-security';
 import {openDraftFence} from '../obligations/repository';
 import {isRecordMailDatabase,recordMailRecipientScope} from '../outreach/record-mail-storage';
@@ -64,7 +65,7 @@ function basis(research:Research) {
 
 // Run on the root D1 binding so the record-mail identifier adapter never
 // rewrites the two history branches into two reads of the same store.
-export async function conversation(db:D1Database,root:D1Database,args:Record<string,unknown>,actor:ActorContext,research:Research) {
+export async function conversation(db:D1Database,root:D1Database,args:Record<string,unknown>,actor:ActorContext,research:Research,ctx:ToolContext) {
   const record = isRecordMailDatabase(db), source = basis(research);
   const {replies,messages,inbound} = await replyHistory(root,args), reply = replies[0];
   const input = JSON.stringify({tenant:actor.tenantId,workspace:actor.workspaceId,wording:inquiryDisclosure,
@@ -113,7 +114,9 @@ export async function conversation(db:D1Database,root:D1Database,args:Record<str
         // Match the manager's signed decision to the text available through
         // sensitive reads. Never accept a flag, selected excerpt or partial list.
         const decision = await payloadHash(JSON.stringify([
-          'clear-request-v1',args.contact_id,args.opportunity_id,args.evidence_id,args.message_id,reply.id,
+          'clear-request-v2',conversationTool.name,ctx.idempotencyKey,
+          [ctx.person.id,ctx.agent.id,ctx.agent.specialist,ctx.clientId,ctx.consent,ctx.scopes.toSorted()],
+          args.contact_id,args.opportunity_id,args.evidence_id,args.message_id,reply.id,
           messages.map(m=>[m.id,m.subject,m.body]),
           inbound,
           [args.id,args.revision,review.recipientEmail,review.subject,review.body],

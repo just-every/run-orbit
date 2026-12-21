@@ -7,12 +7,29 @@ export function unavailable(reason:string):never {
     next:'Check orbit.drafts.read and orbit.signals.read for this contact and opportunity. Leave unresolved, declined or stopped conversations with the owner.'});
 }
 
-// Keep the existing refusal veto across the whole thread. Absence of a
-// match says nothing about intent. Only the manager evaluates the request.
+// This is a veto, never a positive intent test. Keep the original subject
+// and body for review. A quoted percentage discount isn't a direction to
+// take someone off a list. Never discard a subject just because it says Re.
 function refusal(subject:string,body:string) {
-  const text = body.normalize('NFKC').trim();
-  const words = (subject+' '+text).normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/[^a-z]+/g,' ');
-  return /\b(off|alone|erase|erasure|forget|fewer|less|privacy|withdraw|withdrawal|objection|object|bother|harass|harassing|complaint|unsolicited|unwanted|unsubscribe|unsub|removal|deletion|no|not|never|stop|opt out|opt me out|optout|remove|delete|quit|unlist|block|cancel|decline|pass|reject|uninterested|suppress|suppression|blacklist|exclude|dont|wont|cant|cannot|wouldnt|couldnt|shouldnt|isnt|arent|wasnt|didnt|discontinue|disinterested|refuse|wrong person|leave me|go away|take me off|take us off|get off|get rid of|lose my|mailing list|spam|cease|without|avoid|refrain|end these|end the|out of office|out of the office)\b/.test(words);
+  const normalize = (value:string) => value.normalize('NFKC').trim().toLowerCase().replace(/[’']/g,'');
+  const heading = normalize(subject);
+  const fields = [/^re:/.test(heading) ? heading.replace(/(\d\s*%)\s*off\b/g,'$1') : heading,normalize(body)];
+  const words = fields.join(' ').replace(/[^a-z]+/g,' ');
+  // Only veto ambiguous modifiers in the context of contact or personal
+  // boundaries. Do not infer intent from a question mark or product terms.
+  for (const field of fields) {
+    const terms = field.replace(/[^a-z]+/g,' ').trim();
+    if (!/\b(less|without|privacy)\b/.test(terms)) continue;
+    const fragment = field.split(/[.!?;\n]/).some(part=>{
+      const content = part.replace(/\b(re|please)\b/g,' ').replace(/[^a-z]+/g,' ').trim();
+      return /^(less|without|privacy)$/.test(content);
+    });
+    if (fragment || /\b(contact\w*|reach\w*|emails?|mail\w*|calls?|calling|texts?|messages?|messaging|outreach|communications?|updates?|follow up|following up)\b/.test(terms)
+      || /\b(permission|consent|data|personal|rights?|respect|leave|further|anymore|again|often|frequently)\b/.test(terms)
+      || (/\bprivacy\b/.test(terms) && /\b(my|our|want|need)\b/.test(terms))
+      || /\bwithout (me|us)\b/.test(terms)) return true;
+  }
+  return /\b(off|alone|erase|erasure|forget|fewer|withdraw|withdrawal|objection|object|bother|harass|harassing|complaint|unsolicited|unwanted|unsubscribe|unsub|removal|deletion|no|not|never|stop|opt out|opt me out|optout|remove|delete|quit|unlist|block|cancel|decline|pass|reject|uninterested|suppress|suppression|blacklist|exclude|dont|wont|cant|cannot|wouldnt|couldnt|shouldnt|isnt|arent|wasnt|didnt|discontinue|disinterested|refuse|wrong person|leave me|go away|take me off|take us off|get off|get rid of|lose my|mailing list|spam|cease|avoid|refrain|end these|end the|out of office|out of the office)\b/.test(words);
 }
 
 // Only the server may select a Message-ID for the native reference header.
@@ -48,7 +65,7 @@ export async function replyHistory(db:D1Database,args:Record<string,unknown>) {
     const data = event?.data;
     const refs = typeof data?.references==='string' ? [...new Set(data.references.trim().split(/\s+/))] : [];
     if (!safeMessageId(row.source_event_id) || refs.length!==1 || !safeMessageId(String(refs[0]))
-      || event.eventId!==row.source_event_id || event.subject!==row.subject || event.type!=='email.replied'
+      || typeof row.subject!=='string' || event.eventId!==row.source_event_id || event.subject!==row.subject || event.type!=='email.replied'
       || typeof data?.body!=='string' || !data.body.trim() || refusal(row.subject,data.body))
       unavailable('Incomplete correspondence, conflicting references or a possible refusal require native review.');
     return {text:[row.id,row.source_event_id,row.subject,data.body],
@@ -135,6 +152,9 @@ export const verifiedReply = `
       AND (x.store='opportunity' OR EXISTS(SELECT 1 FROM record_mail_context r WHERE r.draft_id=x.draft_id
         AND r.history_opportunity_id IS NULL AND (r.origin_type<>'opportunity' OR r.origin_id=o.id)))
       AND (SELECT count(*) FROM mail y WHERE y.id=x.id OR y.message_id=x.message_id)=1
+      AND NOT EXISTS(SELECT 1 FROM timeline_entries h JOIN mail_provider_conflicts f
+        ON f.event_id=json_extract(h.payload_json,'$.providerEventId')
+        WHERE h.source='sendgrid' AND json_extract(h.payload_json,'$.messageId')=x.id)
       AND NOT EXISTS(SELECT 1 FROM timeline_entries h WHERE h.kind IN
         ('provider.bounce','provider.dropped','provider.unsubscribe','provider.group_unsubscribe','provider.spamreport')
         AND json_extract(h.payload_json,'$.messageId')=x.id)
@@ -145,6 +165,12 @@ export const verifiedReply = `
       AND json_extract(accepted.payload_json,'$.messageId')=x.id AND json_extract(accepted.payload_json,'$.recipient')=x.recipient_email
       AND json_extract(accepted.payload_json,'$.subject')=x.subject AND json_extract(accepted.payload_json,'$.body')=x.body
   )=json_array_length(?6,'$.messages')
+  -- A retained provider reply for this mailbox cannot disappear from
+  -- review just because both of its signal links are missing.
+  AND NOT EXISTS(SELECT 1 FROM signals orphan WHERE orphan.type='email.replied'
+    AND orphan.source_id='sendgrid-replies' AND CASE WHEN json_valid(orphan.payload_json)
+      THEN lower(trim(json_extract(orphan.payload_json,'$.email')))=lower(trim(d.recipient_email)) END
+    AND orphan.id NOT IN (SELECT json_extract(value,'$.id') FROM json_each(?6,'$.replies')))
   AND (SELECT count(*) FROM json_each(?6,'$.replies') q
     JOIN json_each(?6,'$.messages') prior ON json_extract(prior.value,'$.message_id')=json_extract(q.value,'$.reference')
     JOIN signals s ON s.id=json_extract(q.value,'$.id') AND s.type='email.replied' AND s.confidence='observed'

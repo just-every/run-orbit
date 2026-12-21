@@ -33,8 +33,8 @@ export function supplyMail({worker, provider, sends, operator}) {
     assert.equal((await post()).status, 200);
     assert.equal((await post()).status, 200);
   }
-  async function report({email, deliveryId}, at, event = 'delivered') {
-    const body = [{event, timestamp: Math.floor(Date.parse(at) / 1000), email, sg_event_id: crypto.randomUUID(),
+  async function report({email, deliveryId}, at, event = 'delivered', eventId = crypto.randomUUID()) {
+    const body = [{event, timestamp: Math.floor(Date.parse(at) / 1000), email, sg_event_id: eventId,
       rer_product: 'orbit', rer_delivery_id: deliveryId}];
     const headers = await provider.headers('sendgrid', Buffer.from(JSON.stringify(body)), '192.0.2.29');
     const path = '/api/v1/mail/events/sendgrid';

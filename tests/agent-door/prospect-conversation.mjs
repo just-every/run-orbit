@@ -95,6 +95,7 @@ try {
   const answer = await draft(person,false);
   const reply = args(person,result,answer,response);
   assert.equal((await send({...reply,message_id:first.id,idempotency_key:key()})).code,'resource_unavailable');
+  assert.equal((await send(args(person,first,answer,response))).code,'resource_unavailable');
   await adopt(heldPolicy());
   const approval = await pending(trial,reply);
   assert.ok(approval.items.includes('Subject: '+answer.subject));

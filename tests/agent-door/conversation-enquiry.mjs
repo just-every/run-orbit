@@ -69,13 +69,14 @@ try {
   const prior = await trial.mail.approve(secondPerson);
   const requestReply = await question(secondPerson,prior);
   assert.ok(requestReply);
-  const answer = args(secondPerson,prior,await draft(secondPerson),requestReply);
+  const proposal = await draft(secondPerson);
+  const answer = args(secondPerson,prior,proposal,requestReply);
   await adopt(heldPolicy());
   const held = await pending(trial,answer);
   await post(path+'/withdraw',{});
   assert.equal((await held.approve()).data,undefined);
   await adopt();
-  assert.equal((await send({...answer,idempotency_key:key()})).code,'resource_unavailable');
+  assert.equal((await send(args(secondPerson,prior,proposal,requestReply))).code,'resource_unavailable');
   assert.equal(sends.length,4);
   console.log('PASS signed first email, independent second touch, autonomous answer, owner withdrawal during pending reply');
 } finally { await worker.dispose(); }

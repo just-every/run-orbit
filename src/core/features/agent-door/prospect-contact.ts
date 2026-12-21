@@ -166,19 +166,22 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     await fullSeller(bindings,ctx);
   }
 
+  function requireAnswer(args:Record<string,unknown>,ctx:ToolContext) {
+    if (!args.clear_request_sha256 || !ctx.idempotencyKey || !ctx.clientId)
+      unavailable('Review the full thread and exact answer before submitting a clear_request_sha256.');
+    for (const scope of [answerScope,'signals:read','drafts:read'])
+      if (!ctx.scopes.includes(scope)) throw refused('insufficient_scope',{scope});
+  }
+
   async function prepare(args:Record<string,unknown>, ctx:ToolContext) {
     await admit(ctx);
-    if (continuing && args.reply_signal_id!==null) {
-      if (!args.clear_request_sha256) unavailable('Review the full thread and exact answer before submitting a clear_request_sha256.');
-      for (const scope of [answerScope,'signals:read','drafts:read'])
-        if (!ctx.scopes.includes(scope)) throw refused('insufficient_scope',{scope});
-    }
+    if (continuing && args.reply_signal_id!==null) requireAnswer(args,ctx);
     const id = String(args.id), revision = Number(args.revision), actor = ctx.person.id;
     const db = await draftMailDatabase(root,id);
     const research = await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(String(args.evidence_id));
     if (research?.refusal) throw new ToolRefusal('resource_unavailable',research.refusal,{reason:research.refusal});
     const history = continuing
-      ? await conversation(db,root,args,await new AgentAccess(bindings,ctx).fullOperator(),research) : null;
+      ? await conversation(db,root,args,await new AgentAccess(bindings,ctx).fullOperator(),research,ctx) : null;
     const sql = history?.sql ?? candidateSql(db,research ? 'research' : 'inquiry');
     const input = history?.input ?? inquiryDisclosure;
     const candidate = await root.prepare(sql).bind(id,actor,revision,null,String(args.evidence_id),input).first<Candidate>();
@@ -276,6 +279,18 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     classify:async(args,ctx,completed)=>{
       if (completed) {
         await admit(ctx);
+        // A completed draft is consumed. Check the original admission before
+        // returning its receipt without preparing another send.
+        if (continuing && args.reply_signal_id!==null) {
+          requireAnswer(args,ctx);
+          if (!await root.prepare(`SELECT 1 FROM agent_door_calls c JOIN agent_door_audit a ON a.id=c.decision_id
+            WHERE c.agent=? AND c.key=? AND json_extract(a.row,'$.tool')=?
+              AND json_extract(a.row,'$.sponsor.id')=? AND json_extract(a.row,'$.agent.specialist') IS ?
+              AND json_extract(a.row,'$.client_id')=? AND json_extract(a.row,'$.consent')=?
+              AND (SELECT json_group_array(value ORDER BY value) FROM json_each(a.row,'$.scopes'))=?`)
+            .bind(ctx.agent.id,ctx.idempotencyKey,name,ctx.person.id,ctx.agent.specialist??null,ctx.clientId!,ctx.consent!,
+              JSON.stringify(ctx.scopes.toSorted())).first()) throw refused('resource_unavailable');
+        }
         if (continuing && !await root.prepare(`SELECT 1 FROM opportunities o JOIN opportunity_contacts oc ON oc.opportunity_id=o.id
           WHERE o.id=? AND o.owner_id=? AND oc.contact_id=?`).bind(args.opportunity_id,ctx.person.id,args.contact_id).first())
           throw refused('resource_unavailable');

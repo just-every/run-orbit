@@ -70,9 +70,9 @@ export async function lab(open = true) {
     return evidence;
   }
   const threads = new Map();
-  async function question(person,first,text='Could you send the workshop guide?',headers=[]) {
+  async function question(person,first,text='Could you send the workshop guide?',headers=[],subject) {
     const event = '<'+key()+'@thread.example.test>';
-    const post = await inbound(worker,provider,first.email,first.reference,event,text,headers);
+    const post = await inbound(worker,provider,first.email,first.reference,event,text,headers,subject);
     assert.equal((await post()).status,200);
     const {signals} = await done('signals.list',{opportunity_id:person.opportunityId},'signals:read');
     const candidates = signals.filter(s=>s.type==='email.replied');
@@ -101,12 +101,15 @@ export async function lab(open = true) {
     return null;
   }
   function args(person,first,draft,reply=null) {
+    const idempotency_key = key();
     const decision = reply?.messages ? {clear_request_sha256:createHash('sha256').update(JSON.stringify([
-      'clear-request-v1',person.contactId,person.opportunityId,person.firstEmailEvidenceId,first.id,reply.id,
+      'clear-request-v2',name,idempotency_key,
+      [draft.authorId,'forms-agent','sales rep','rer-agent-conformance','forms-consent',answerScope.split(' ').sort()],
+      person.contactId,person.opportunityId,person.firstEmailEvidenceId,first.id,reply.id,
       reply.messages,reply.replies,[draft.id,draft.revision,draft.recipientEmail,draft.subject,draft.body],
     ])).digest('hex')} : {};
     return {...decision,id:draft.id,revision:draft.revision,opportunity_id:person.opportunityId,contact_id:person.contactId,
-      evidence_id:person.firstEmailEvidenceId,message_id:first.id,reply_signal_id:reply?.id??null,idempotency_key:key()};
+      evidence_id:person.firstEmailEvidenceId,message_id:first.id,reply_signal_id:reply?.id??null,idempotency_key};
   }
   const send = (args,grant=args.reply_signal_id?answerScope:scope,state) => call(name,args,grant,state);
   return {worker,edge,mail,operator,done,lead,readDraft,draft,question,args,send,sends};
