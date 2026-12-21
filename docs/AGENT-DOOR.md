@@ -1342,6 +1342,92 @@ Keep the activation receipt. To stop, supply its `activation_id` and version.
 {"name":"orbit.workflows.pause","arguments":{"id":"01MAANJGW3G6BRFJZ5RDQ5SPK3","version":2,"activation_id":"<returned activation_id>","idempotency_key":"operations-pause-1"}}
 ```
 
+### Recover a lost activation response
+
+**If the edit must stop, involve the active installation owner immediately.**
+Do not wait for a new bearer, an approval or the next tick. Never start a
+second activation to find out whether the first worked.
+
+1. Keep the installation, workflow ID, version, completed preview ID,
+   activation idempotency key and request time in the private handoff.
+   Identify the sponsoring owner, agent, specialist and client. A workflow
+   name, matching scopes or a plausible contact value cannot identify a
+   particular activation. Keep access material, audit payloads, identifiers
+   and record values out of logs and tickets.
+2. In the **original** grant, a signed `orbit.workflows.recheck` with
+   `id`, `version` and `preview_id` can report `activated`. That requires
+   the current version and standing authority. A conflict or missing
+   receipt leaves the outcome unresolved. Business may issue **different
+   consent** even for the same manager and scopes. It cannot collect the
+   old preview, reuse its recheck, collect the activation with the old
+   key or pause it even with its exact activation ID. With
+   `workflows:read`, an authorized owner-sponsored manager can still list
+   active IDs, names, versions and activation times. Listing grants no control.
+3. The owner uses their own native session. For a lost receipt, inspect
+   `GET /agents/api/audit?after=0`, advancing `after` to the returned
+   `cursor` until it stops advancing. Match the original MCP
+   `orbit.workflows.activate` row by key, identities, workflow resource,
+   time and `done` outcome. Distinguish a replay from the original.
+   For a direct completed call the original `operation_id` identifies the
+   activation. Keep it private. An approval can have separate pending
+   and execution rows. Check the installed version separately.
+   A pending activation has no running authority. Reject the request in
+   Agents. A pending **pause** leaves the rule running.
+4. Open **Settings → Pipeline → Workflows** at `/app/settings/pipeline`.
+   On this branch, **Agent activations** shows the original version,
+   sponsor, agent, UTC activation time and consumed preview even under
+   a renamed draft. With the exact workflow ID, version and consumed
+   preview ID the owner can match it without the request key or activation
+   receipt. Choose **Pause agent version**.
+   The equivalent owner request uses the matching `delegations` entry from
+   `GET /api/workflows`. POST only its `version` and `previewId` as JSON to
+   `/api/workflows/{workflowId}/pause-delegation`. It checks the activation
+   again at commit and closes just that version's outstanding runs and
+   field approvals, including after `needs_reactivation`. Refresh after a
+   conflict or a lost pause response. Confirm that exact entry is paused
+   and check separately for any other active version or pending request.
+   This action leaves separate drafts and their reviews alone.
+5. **On signed 0.4.54 and the original 0.4.55**, use the native workflow
+   list and **Pause active version**. Match `workflows[].id` and
+   `activeVersion` from the same GET. The displayed name, definition and
+   time can belong to a newer draft. Owner POST `/api/workflows/{id}/pause`
+   with `{}` pauses whatever is active at commit and invalidates manager
+   draft reviews for that workflow. It has no version check. It can also
+   withdraw a pending review before activation. A success alone cannot
+   identify the version stopped or clear work already retired by policy.
+   If the target is ambiguous, use the broader local Agents Pause to hold
+   delegated work and investigate before changing an individual rule.
+6. **Refresh workflows** and inspect **Execution history**. Avoid **Process
+   due runs** during discovery because it can execute work. Match workflow,
+   version, record, event, due time and run ID. Check the native
+   `/api/workflows/runs/{runId}` and
+   `/api/workflows/records/contact/{contactId}/history` reads against the
+   current contact. Verify the field, before and after values, actor,
+   occurrence and undo time. The list exposes the latest 100 non-ignored
+   runs and 100 approvals, and contact history the latest 100 writes.
+   Absence from these windows cannot prove nothing happened.
+
+**Timing and containment.** An expired bearer ends that call credential.
+Orbit has no separate clock for the Business consent term. A replacement
+alone supplies no withdrawal signal to the scheduler.
+Orbit checks the signed policy expiry and revocations it actually receives.
+A signed withdrawal can exclude the old consent while another still reads.
+Business Stop (signed settings detachment) closes paired access altogether.
+Processing retires lost authority. A queued run can remain visible until
+due and a field approval can remain pending even though acceptance is
+blocked. A fresh policy sequence also invalidates the old activation.
+
+The pause takes effect at the successful native transaction. Collection,
+delayed writes and approval acceptance check authority at commit. An edit
+that committed first remains. Check again after the recorded due time and
+another processing pass. Use **Undo applied changes** only for a verified
+run on the retained installation. Check each result for conflicts and
+confirm the reversal in history. A later human edit must survive. Undo
+does not pause a rule. Leave the version paused, decline outstanding live
+requests and keep Agents paused or revoke standing access if the manager
+must also be prevented from proposing or starting **new** work. Do not
+resume, re-preview or activate to reconcile. Never repair the store by hand.
+
 ### Authority lifetime and limits
 
 - Use the same sponsoring owner, agent, specialist, client and consent
@@ -1356,7 +1442,7 @@ Keep the activation receipt. To stop, supply its `activation_id` and version.
   `needs_reactivation`. Local Pause also withdraws manager previews and
   retires active delegations even if resumed before the next scheduled
   pass. To resume through MCP, save a new version and
-  review it again. The owner can always pause in **Settings → Workflows**.
+  review it again. The owner can pause active rules in **Settings → Pipeline → Workflows**.
   Pause leaves prior writes in history. Native run undo restores only
   unchanged values. An archive restore requires fresh activation.
 - Only scheduled rules on contacts qualify. Conditions may

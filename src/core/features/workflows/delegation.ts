@@ -125,10 +125,11 @@ export async function withdrawPausedDelegations(db:D1Database){
 
 // Stop outstanding work on pause or native takeover, before the version
 // can acquire a different authority. Leave completed writes available for undo.
-export function stopDelegatedRuns(db:D1Database,id:string,at:string,version?:number){
+export function stopDelegatedRuns(db:D1Database,id:string,at:string,selection?:{only:number}|{include:number}){
+ const condition=!selection?"status='active'":'only' in selection?'version=?':"(status='active' OR version=?)";
  const affected=`SELECT version FROM workflow_versions WHERE workflow_id=?
-  AND json_extract(preview_json,'$.delegation') IS NOT NULL AND (status='active'${version===undefined?'':' OR version=?'})`;
- const args=version===undefined?[id,id]:[id,id,version];
+  AND json_extract(preview_json,'$.delegation') IS NOT NULL AND ${condition}`;
+ const args=selection?[id,id,'only' in selection?selection.only:selection.include]:[id,id];
  return [
   db.prepare(`UPDATE workflow_approvals SET status='expired',decided_at=? WHERE status='pending'
    AND run_id IN(SELECT id FROM workflow_runs WHERE workflow_id=? AND version IN(${affected}))`).bind(at,...args),

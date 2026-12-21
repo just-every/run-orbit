@@ -149,7 +149,7 @@ export async function activateVersion(db:D1Database,actor:string,id:string,previ
  await commit(db,v,review,[
   ...(delegated?.recheck?[guard(db,delegated.recheck.fence)]:[]),
   // A later native activation cannot convert prior delegated work to owner work.
-  ...(!delegated?stopDelegatedRuns(db,id,at,v.version):[]),
+  ...(!delegated?stopDelegatedRuns(db,id,at,{include:v.version}):[]),
   db.prepare("UPDATE workflow_versions SET status='replaced' WHERE workflow_id=? AND status='active'").bind(id),
   db.prepare(`UPDATE workflow_versions SET status='active',activated_by=?,activated_at=?,authority_version=?,preview_id=NULL,
    preview_json=json_patch(json_object('activatedThrough',COALESCE((SELECT max(rowid) FROM workflow_events),0)),
