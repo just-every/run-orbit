@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.55 — 2026-12-21
+
+- A manager can answer a clear current request in the buyer’s language after reviewing the complete verified thread and exact draft, even after eleven acknowledgments. Answers now require separate outreach:answer consent alongside outreach:continue, signals:read and drafts:read. A standing continuation grant still permits one eligible unanswered follow-up. Old answer approvals cannot run. The review digest binds evidence and copy. Only the manager judges intent.
+
+### Upgrade and recovery
+
+No migration from 0.4.54. Review standing continuation grants and external policy with the owner before enabling answers. Obtain fresh answer consent and a new signed review for each draft. First contact and internal workflows stay separate. Keep imports paused. Isolate new calls, approval decisions, retries, queues and jobs outside the Worker, even under Stop. Pause agents, rules and schedules. Reconcile attempted effects against original receipts, including uncertain delivery, without resubmitting. Resolve native holds separately. Reject unexecuted requests by their original ID and revision. Only then retire affected grants. Withdraw shared links and verify denial. Drain in-flight work, freeze ingress, writers and timers and back up privately. Discard comparison cursors, evidence versions, snapshots, previews and draft reviews. Rehearse signed 0.4.54 in isolation on the same retained installation. Preserve both mail stores, timers, queues, ledger, audit, grants, revocations, erasures, suppression, keys, bindings, evidence, receipts and all migrations through 0101. Verify access, data and the prior English question and ten-reply restrictions. Keep newer calls isolated because the older door can ignore extra fields. Leave automation and imports suspended. Never replay, resend, reverse migrations, restore erased data or restore D1 in place. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.54 — 2026-12-21
 
 - An agent sponsored by the installation owner can preview, recheck, activate and pause scheduled changes to a contact’s timezone or job title under company policy. The grant conveys no outreach permission. Prospect and form comparisons now agree when a reply names two retained messages and one acceptance was recorded late. Leave that reply uncredited.

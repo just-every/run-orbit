@@ -1,7 +1,7 @@
 import {prospectFollowUpOpen} from '../outreach/contact-follow-up-stop';
 import {defineTool, ToolRefusal, type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import {refused} from './answers';
-import {conversation,conversationTool} from './prospect-conversation';
+import {answerScope,conversation,conversationTool} from './prospect-conversation';
 import {unavailable} from './conversation-history';
 import {digest} from '../../../base/modules/agent-door/execution.ts';
 import type {PlatformBindings} from '../../platform/assets';
@@ -168,6 +168,11 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
 
   async function prepare(args:Record<string,unknown>, ctx:ToolContext) {
     await admit(ctx);
+    if (continuing && args.reply_signal_id!==null) {
+      if (!args.clear_request_sha256) unavailable('Review the full thread and exact answer before submitting a clear_request_sha256.');
+      for (const scope of [answerScope,'signals:read','drafts:read'])
+        if (!ctx.scopes.includes(scope)) throw refused('insufficient_scope',{scope});
+    }
     const id = String(args.id), revision = Number(args.revision), actor = ctx.person.id;
     const db = await draftMailDatabase(root,id);
     const research = await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(String(args.evidence_id));
@@ -199,7 +204,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const optOut = await draftOptOut(db,id,optOutTransport);
     if (optOut.refusal) throw new ToolRefusal('native_unavailable',optOut.refusal,{reason:optOut.refusal});
     if (rendered.review.revision!==revision||rendered.review.recipientEmail!==candidate.recipient) throw new ToolRefusal('revision_conflict','The draft or its recipient changed after that revision. Nothing was sent.',{current_revision:rendered.review.revision,next:`Read the draft with orbit.drafts.read, then resend with revision ${rendered.review.revision} if it is still the email to send.`});
-    const thread = history?.thread(candidate.thread);
+    const thread = await history?.thread(candidate.thread,rendered.review);
     return {id,revision,db,sql,input,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
   }
 
@@ -214,6 +219,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     return {
       target:{id,name:review.subject},recipients:[review.recipientEmail],
       items:[
+        ...(thread?.replySignalId ? ['The agent identifies a clear current request after reviewing the full thread and exact answer.',
+          'Request review SHA-256: '+thread.clearRequestSha256] : []),
         ...(thread ? [
           thread.replySignalId ? `Answer inbound question: ${thread.replySignalId}` : 'Second touch after one unanswered email.',
           `Prior accepted message: ${thread.messageId}`,`Contact: ${candidate.contact_id}`,
