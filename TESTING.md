@@ -127,15 +127,27 @@ corepack pnpm@10.12.4 install --frozen-lockfile
 corepack pnpm@10.12.4 run build:app
 corepack pnpm@10.12.4 run typecheck
 WRANGLER_LOG=error corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-pages.mjs
+WRANGLER_LOG=error corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-delegation.mjs
+WRANGLER_LOG=error corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-authority.mjs
+WRANGLER_LOG=error corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-custody.mjs
 node src/base/contract-docs.mjs check
 corepack pnpm@10.12.4 run agent:surface
 corepack pnpm@10.12.4 run source:check
 git diff --check
 ```
 
-The proof saves a draft with `orbit.workflows.save_draft` and reads active
-versions with `orbit.workflows.list`. Only the native owner previews and
-activates. It checks one eligible historical snapshot behind 1,120 newer
+The [manager calls](docs/AGENT-DOOR.md#review-a-scheduled-workflow) run in
+`workflow-delegation.mjs` against 2,700 earlier nonmatches. Check the
+continuation, activation receipt, restart between scheduled passes, one
+attributed write, pause and native undo. `workflow-authority.mjs` exercises
+elected live and field approvals, scope and sponsor refusals, stale data,
+changed permissions, unsafe actions and Stop. `workflow-custody.mjs` covers
+expiry, local Pause, prevented chains, erasure and agent revocation.
+
+The separate `workflow-pages.mjs` proof saves a draft with
+`orbit.workflows.save_draft`, reads active versions with
+`orbit.workflows.list` and uses the native owner's preview and activation
+routes. It checks one eligible historical snapshot behind 1,120 newer
 events and one eligible contact beyond 1,120 nonmatches. After two unchanged
 passes, the contact's workflow field history must contain exactly one write.
 A second fixture extends the book to 3,360 earlier IDs and tests interruption,
@@ -162,8 +174,10 @@ The editor follows the same native requests as the proof.
    to `/api/workflows/{id}/pause`, inspect `GET /api/workflows/runs/{runId}`
    and use POST `{}` to `/api/workflows/runs/{runId}/undo` for reversible
    internal writes. Respect skipped edits and do-not-contact decisions.
-   For code rollback, stop workers and timers, take a private snapshot and
-   return to the previous code with the same store. There is no migration.
+   Before code rollback, pause every delegated rule and confirm there are
+   no outstanding delegated runs or approvals. Earlier code does not
+   enforce the manager grant at dispatch. Stop workers and timers, take a
+   private snapshot and return to the previous code with the same store. There is no migration.
    Keep receipts, approvals, revocations and erasure history. Leave the
    affected rules paused until a fresh complete review is possible.
 

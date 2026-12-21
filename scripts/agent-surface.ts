@@ -76,6 +76,15 @@ step('forecast_update','forecasts.update',{id:from('opportunity','/id'),forecast
 step('active_workflows','workflows.list',{});
 step('save_workflow_draft','workflows.save_draft',{id:{$fixture:'workflow',pointer:'/id'},source_version:{$fixture:'workflow',pointer:'/version'},name:'synthetic-orbit-conformance-draft',definition:{trigger:{kind:'schedule',recordType:'opportunity',staleDays:14},conditions:[{field:'title',operator:'equals',value:'synthetic-orbit-no-trigger'}],actions:[{kind:'set',field:'title',value:'synthetic-orbit-draft-only'}]}});
 journey.find(item=>item.id==='save_workflow_draft').target={kind:'workflow',id:{$fixture:'workflow',pointer:'/id'}};
+const delegated={id:{$fixture:'delegated',pointer:'/id'},version:{$fixture:'delegated',pointer:'/version'}};
+const liveWorkflow=[{class:'live',facts:{measure:1,service:'workflows'}}];
+step('workflow_drafts','workflows.drafts',{});
+step('preview_workflow','workflows.preview',delegated);
+step('activate_workflow','workflows.activate',{...delegated,preview_id:from('preview_workflow','/previewId')},liveWorkflow);
+step('pause_workflow','workflows.pause',{...delegated,activation_id:from('activate_workflow','/activation_id')},liveWorkflow);
+for(const id of ['preview_workflow','activate_workflow','pause_workflow']){
+ journey.find(item=>item.id===id).target={kind:'workflow',id:delegated.id};
+}
 step('accept_meeting_obligation','obligations.accept',Object.fromEntries(['meetingId','opportunityId','contactId','ownerId','dueAt','goalStageId','title','stopCondition'].map(name=>[name,{$fixture:'obligation',pointer:'/'+name}])));
 journey.find(item=>item.id==='accept_meeting_obligation').target={kind:'opportunity',id:{$fixture:'obligation',pointer:'/opportunityId'}};
 

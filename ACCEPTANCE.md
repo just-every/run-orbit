@@ -9,9 +9,9 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Core | 42 | 119 | 24 | 185 |
-| Agent surface | 0 | 19 | 8 | 27 |
+| Agent surface | 0 | 20 | 7 | 27 |
 | Later | 0 | 0 | 1 | 1 |
-| Full target | 42 | 138 | 33 | 213 |
+| Full target | 42 | 139 | 32 | 213 |
 
 Judged from the code and tests at commit `6f772da4e344a4ed1402048626f69401756d1718` (1 November 2026). AI-001, CAPTURE-007, FORECAST-001, PUBLIC-003, RECORD-002 and SIGNAL-009 were restored to done, and the DATA-001, INTEGRATE-005, INTEGRATE-010 and OPP-009 rows rechecked, from the code and tests at commit `c5fef74276b106cc2660384644a851ed9100d831` (2 November 2026) by ct judge ct-judge-orbit-restore-20261102-0815 against push Verify 41398288087. CAPTURE-001, DATA-003, INTEGRATE-005, INTEGRATE-010, OPP-009, OUT-004, RECORD-011, SIGNAL-001 and SIGNAL-002 were restored to done, and the DATA-001, OPP-004 and OUT-012 rows rechecked, from the code and tests at commit `9ae202f6a3ac267dd595ae6de2415647e29cc990` (2 November 2026) by ct judge ct-judge-orbit-assert-20261102-1840 against push Verify 41491239750. BRIEF-003 and BRIEF-004 were proved through native HTTP journeys and the emitted browser journey from code and tests at commit `a4ada5e8ee73af1dd57154b1e11b03cc5ed5816e` (4 November 2026); the only subsequent changes are these status records and their generated counts and source lock. ACTION-004 was proved through native draft, sign-out and email-link routes and the emitted draft editor from code and tests at commit `df220b90772d27a546f0d58d739c90b1d550179d` (5 November 2026); subsequent changes for that proof are its status record, generated counts and source lock. Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1846,8 +1846,8 @@ Core · target · **partial** · From AUTO-002 · Cites BASE-ROLE-001, BASE-AUDI
 2. Edit an active version and verify no new-version effect before preview/activation; dispatch a delayed old version and read version replaced.
 3. Timeline, field history, reports and API change events name workflow, version, trigger/evidence and old/new values; migrations list each action as mapped, needing approval or without equivalent.
 
-**Evidence.** `src/core/features/workflows/engine.ts`; `src/core/features/workflows/planning.ts`; `src/core/features/workflows/record-writes.ts`; `tests/support/workflow-journey.ts`; `tests/support/workflow-record-journey.ts`; `tests/rer/workflow-journey.mjs`, `src/core/features/workflows/preview.ts`, `src/core/features/workflows/schedule.ts` and `tests/agent-door/workflow-pages.mjs`
-**Gap.** Implemented: versioned activation recording the activating administrator, a preview with past-30-day history and its coverage, internal writes applied without a per-record proposal, and a replaced version stopping its delayed runs. The signed draft and native owner proof covers narrow rules beyond 1,000 records and journal entries, tied and private activities, stale reviews, restart and one daily effect per matching record and version. Remaining gaps include pre-journal 30-day reconstruction, reviews too large to store, workflow attribution in reports and API change webhooks, and migration mappings that list each action. No cited test asserts all three acceptance points.
+**Evidence.** `src/core/features/workflows/engine.ts`; `src/core/features/workflows/planning.ts`; `src/core/features/workflows/record-writes.ts`; `tests/support/workflow-journey.ts`; `tests/support/workflow-record-journey.ts`; `tests/rer/workflow-journey.mjs`, `src/core/features/workflows/preview.ts`, `src/core/features/workflows/schedule.ts`, `tests/agent-door/workflow-pages.mjs` and `tests/agent-door/workflow-delegation.mjs`
+**Gap.** Implemented: versioned activation recording the activating administrator, a preview with past-30-day history and its coverage, internal writes applied without a per-record proposal, and a replaced version stopping its delayed runs. The signed draft and native owner proof covers narrow rules beyond 1,000 records and journal entries, tied and private activities, stale reviews, restart and one daily effect per matching record and version. A delegated manager can find a current internal contact draft, complete its review and activate it through MCP under company policy. Remaining gaps include pre-journal 30-day reconstruction, reviews too large to store, workflow attribution in reports and API change webhooks, and migration mappings that list each action. No cited test asserts all three acceptance points.
 
 #### AUTO-004 — Material workflow changes
 
@@ -1877,8 +1877,8 @@ Core · target · **partial** · From AUTO-002 · Cites BASE-ROLE-001, BASE-AUDI
 5. Fail type, picklist, required or unique validation and inspect a per-record atomic action failure; earlier applied actions remain listed and undoable, later actions stop.
 6. Change a condition before dispatch and read the stopped run; preserve administrator event order, bounded depth and visibly queued rate excess without silently overwriting another actor.
 
-**Evidence.** `src/core/features/workflows/engine.ts`; `src/core/features/workflows/record-validation.ts`; `src/core/features/workflows/repository.ts`; `tests/support/workflow-safety-journey.ts`; `tests/support/workflow-journey.ts`
-**Gap.** Implemented: an authority check that marks a version needs re-activation, current-value guards, typed validation, a queued write-rate limit and restart-safe resume of failed runs. Remaining: TEAM-005 field-level grants, so no refusal names a protected field at activation; complete per-field intervening-edit attribution and record-atomic failure qualification; the loop depth limit is not asserted by a cited test.
+**Evidence.** `src/core/features/workflows/engine.ts`; `src/core/features/workflows/record-validation.ts`; `src/core/features/workflows/repository.ts`; `tests/support/workflow-safety-journey.ts`; `tests/support/workflow-journey.ts`, `src/core/features/workflows/delegation.ts`, `tests/agent-door/workflow-authority.mjs` and `tests/agent-door/workflow-custody.mjs`
+**Gap.** Implemented: an authority check that marks a version needs re-activation, current-value guards, typed validation, a queued write-rate limit and restart-safe resume of failed runs. Delayed delegated edits check Business Stop, Pause, the signed decision, revocation and the sponsor's current access, including on native approval. Remaining: TEAM-005 field-level grants, so no refusal names a protected field at activation; complete per-field intervening-edit attribution and record-atomic failure qualification; the loop depth limit is not asserted by a cited test.
 
 #### AUTO-006 — Undo workflow effects
 
@@ -2799,7 +2799,7 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-006 · Ru
 
 #### SURFACE-008 — Running automation
 
-Agent surface · target · **missing** · From new · Cites BASE-AGENT-006 · Rules D-3
+Agent surface · target · **partial** · From new · Cites BASE-AGENT-006 · Rules D-3
 
 **Requirement.** Changing active workflows or provider routing computes live for the affected running service.
 
@@ -2807,8 +2807,8 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-006 · Ru
 1. Compute installation and workflow/route facts on activation and route changes, including Slack channel/event routing that changes running notice delivery.
 2. Changing a draft definition without changing running behavior remains standard.
 
-**Evidence.** None.
-**Gap.** No complete MCP registry, class computation and company-policy conformance journey proves this Orbit delta.
+**Evidence.** `src/core/features/agent-door/workflow-management.ts`, `agent-surface.json`, `tests/agent-door/workflow-delegation.mjs`, `tests/agent-door/workflow-authority.mjs` and `tests/agent-door/workflow-custody.mjs`
+**Gap.** Drafts and preview compute standard. Activating or pausing a delegated internal contact rule computes live for workflows. Signed company policy can allow, hold or block the exact version. Broader workflow actions and provider routing including Slack remain open.
 
 #### SURFACE-009 — Saved sales actions under company policy
 

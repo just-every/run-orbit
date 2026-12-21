@@ -12,6 +12,7 @@ export interface WorkflowContext {
  eventId:string;occurredAt:string;runAt:string;runId:string;recordId:string;
  recordType:string;evidence:string;actionIndex?:number;approvedWriteId?:string;
  /** Dispatch supplies fresh version and authority guards in the write transaction. */
+ delegatedOperation?:string;
  writeFences?:D1PreparedStatement[];
  afterWriteStatements?:D1PreparedStatement[];
  /** Immutable, already authorized form values, when the trigger is a form. */

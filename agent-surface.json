@@ -614,6 +614,30 @@
       ]
     },
     {
+      "name": "orbit.workflows.activate",
+      "scope": "workflows:activate",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "AUTO-003",
+        "AUTO-005",
+        "SURFACE-008"
+      ]
+    },
+    {
+      "name": "orbit.workflows.drafts",
+      "scope": "workflows:preview",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AUTO-003"
+      ]
+    },
+    {
       "name": "orbit.workflows.list",
       "scope": "workflows:read",
       "readOnly": true,
@@ -622,6 +646,32 @@
       ],
       "clauses": [
         "AUTO-001",
+        "SURFACE-008"
+      ]
+    },
+    {
+      "name": "orbit.workflows.pause",
+      "scope": "workflows:pause",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "AUTO-003",
+        "AUTO-005",
+        "SURFACE-008"
+      ]
+    },
+    {
+      "name": "orbit.workflows.preview",
+      "scope": "workflows:preview",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AUTO-003",
+        "AUTO-005",
         "SURFACE-008"
       ]
     },
@@ -2262,6 +2312,148 @@
         "kind": "workflow",
         "id": {
           "$fixture": "workflow",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "workflow_drafts",
+      "tool": "orbit.workflows.drafts",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "preview_workflow",
+      "tool": "orbit.workflows.preview",
+      "args": {
+        "id": {
+          "$fixture": "delegated",
+          "pointer": "/id"
+        },
+        "version": {
+          "$fixture": "delegated",
+          "pointer": "/version"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "workflow",
+        "id": {
+          "$fixture": "delegated",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "activate_workflow",
+      "tool": "orbit.workflows.activate",
+      "args": {
+        "id": {
+          "$fixture": "delegated",
+          "pointer": "/id"
+        },
+        "version": {
+          "$fixture": "delegated",
+          "pointer": "/version"
+        },
+        "preview_id": {
+          "$from": "preview_workflow",
+          "pointer": "/previewId"
+        }
+      },
+      "expect": [
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "workflows"
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "workflow",
+        "id": {
+          "$fixture": "delegated",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "pause_workflow",
+      "tool": "orbit.workflows.pause",
+      "args": {
+        "id": {
+          "$fixture": "delegated",
+          "pointer": "/id"
+        },
+        "version": {
+          "$fixture": "delegated",
+          "pointer": "/version"
+        },
+        "activation_id": {
+          "$from": "activate_workflow",
+          "pointer": "/activation_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "workflows"
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "workflow",
+        "id": {
+          "$fixture": "delegated",
           "pointer": "/id"
         }
       }
