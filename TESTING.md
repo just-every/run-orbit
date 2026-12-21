@@ -115,6 +115,94 @@ CAPTURE-010 keeps its one existing provider scope/rule/correction/custody case i
 
 Current-install archive fixtures use the production folded generation and streamed reader. The transfer erasure case preserves its export/paused-stream and uploaded-restore assertions in consecutive passes because Records admits one retained transfer at a time. Failure triggers are installed before upload and armed by a runtime-control row, so the immutable schema fence remains exercised.
 
+## Delegated activation across policy changes
+
+**Local proof on 2026-12-21 02:38:10 UTC (`date -u`).** With Node 22.20.0
+and pnpm 10.12.4 the repaired Worker passed **14,228 of 14,228** installed
+conformance points. The frozen install, builds, typecheck, four focused
+Worker cases, surface, contract, manifest, boundaries, build spec, source
+and diff checks all exited 0. All 57 original tool declarations and 83
+journey steps remain. The additional standard read uses the existing
+preview and record-read scopes. The outreach case confirmed those workflow
+scopes cannot send. The large-book test recorded one edit and one reversal
+on the reopened store, including repeated undo. This proof used synthetic
+local installations and network fixtures only. It excludes live trust,
+hosted scheduling, provider delivery and the full suite.
+
+The shared build uses `tests/agent-door/conformance-clock.mjs` with the
+installed verification kit (rer 0.2.250). On
+`75e3bb8257dc56c8a409b8eb0fe8f44bb968bb2e`, the command exited 1 with
+13,124 of 13,126 points passing. It reproduced both failures from Verify
+50709924935, job 156478243314. During `blocked:live`, the kit adopts a new
+signed policy after preview. Orbit checked the old policy sequence during
+classification, before the door could return `policy_blocked`. This failed
+`BASE-AGENT-007.1.blocked.live.activate_workflow`. Restoring autonomous
+policy advances the sequence again. In the kit's `policy-phases.mjs`,
+`refreshBlockedRetryArgs` repeats only directly referenced reads.
+`workflows.preview` writes the paged review, so its old ID alone produced
+`revision_conflict` at `BASE-AGENT-007.phase4`.
+
+The journey keeps that write and adds a signed read of the same completed
+plan. The owner API must show the exact version active, then paused with
+no run. The live retry must use a new read decision. The focused tests
+check that the blocked call leaves the draft unchanged, that stale,
+unrelated and fabricated decisions cannot start it and that a fresh read
+admits the same-key retry. They also check a new sequence at the same
+revision, changed contacts, incomplete scans, cross-manager access, local
+Pause between ticks, erasure and queued Cron work.
+
+The kit's `injectionArgs` also rereads prerequisites after activation,
+then uses the original write arguments and key to test injected fields.
+The first rerun caught a refusal on that read and an incorrect assumption
+in the new native check that `activeVersion` was an object. It is a number.
+For an exact consumed preview the read now checks the native activation
+audit and standing authority and returns status only. The injection and
+replay assertions still run.
+
+Run the verifier separately from Worker tests. Its weekday clock temporarily
+changes the built entry point and restores it on exit. The commands below
+use the same Linux reaper as the large-book proof. The first verifier
+invocation reproduced the failure on the base. Run the remaining checks
+with the Orbit changes in place.
+
+```sh
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
+"$HOME/reap" corepack pnpm@10.12.4 install --frozen-lockfile
+mkdir -p "$HOME/.orbit-tmp"
+export TMPDIR="$HOME/.orbit-tmp" WRANGLER_LOG=error
+# Base reproduction
+"$HOME/reap" corepack pnpm@10.12.4 run build:app
+"$HOME/reap" corepack pnpm@10.12.4 exec node tests/agent-door/conformance-clock.mjs
+# Candidate
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx scripts/agent-surface.ts
+"$HOME/reap" corepack pnpm@10.12.4 run build:app
+"$HOME/reap" corepack pnpm@10.12.4 run typecheck
+"$HOME/reap" corepack pnpm@10.12.4 run agent:surface
+"$HOME/reap" corepack pnpm@10.12.4 run check:boundaries
+"$HOME/reap" corepack pnpm@10.12.4 run check --profile first-party
+"$HOME/reap" corepack pnpm@10.12.4 run check:manifest
+node src/base/contract-docs.mjs check
+"$HOME/reap" corepack pnpm@10.12.4 exec rer build
+"$HOME/reap" corepack pnpm@10.12.4 exec node scripts/publish-deployment-spec.mjs --check
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-delegation.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-authority.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-custody.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-conversation.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec node tests/agent-door/conformance-clock.mjs
+git diff --check
+# Stage reviewed source changes before locking.
+node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+git add sources.lock.json
+"$HOME/reap" corepack pnpm@10.12.4 run source:check
+git diff --cached --check
+```
+
+For retained-store undo, use the pause and native run undo procedure
+below. Preserve audit decisions and the installation's revocations.
+Before reverting this change, pause delegated work and drain outstanding
+approvals. The prior code cannot verify a recheck. Keep the store, take a
+private snapshot with jobs stopped and require a new full preview.
+
 ## Narrow workflows on a large sales book
 
 Run from the repository root with Node 22.20.0. Each case runs the built

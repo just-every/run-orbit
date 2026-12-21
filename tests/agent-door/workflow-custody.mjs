@@ -66,10 +66,15 @@ try{
  const pendingAt=await queued(gap);
  const proposed=await draft('Time');
  const ready=activate(proposed,await finish(proposed));
+ const inspection={...proposed,preview_id:ready.preview_id};
+ const rechecked=await done('recheck',inspection);
  await native('/agents/api/pause',{paused:true});
  await native('/agents/api/pause',{paused:false});
  assert.equal(await status(gap),'needs_reactivation');
  assert.equal((await call('activate',ready)).code,'revision_conflict');
+ assert.equal((await call('activate',keyed({...ready,recheck_id:rechecked.recheck_id}))).code,'revision_conflict');
+ assert.equal((await call('recheck',inspection)).code,'revision_conflict');
+ assert.equal(await status(proposed),'draft');
  await after(pendingAt);
  await worker.tick();
  assert.equal((await runs(gap.id))[0].status,'stopped');
@@ -81,6 +86,8 @@ try{
  const erasing=await draft('Erased'),key=keyed(erasing);
  const reviewed=await done('preview',key);
  assert.equal(reviewed.records[0].recordId,erased);
+ const erasedPlan={...erasing,preview_id:reviewed.previewId};
+ const erasedRead=await done('recheck',erasedPlan);
  const pending=await draft('Time',{delayMinutes:0.2});
  const admitted=activate(pending,await finish(pending));
  await done('activate',admitted);
@@ -92,6 +99,8 @@ try{
  assert.equal(replay.code,'subject_erased');
  assert.equal(replay.data,undefined);
  assert.equal((await call('activate',activate(erasing,reviewed))).code,'revision_conflict');
+ assert.equal((await call('activate',keyed({...erasedPlan,recheck_id:erasedRead.recheck_id}))).code,'revision_conflict');
+ assert.equal((await call('recheck',erasedPlan)).data,undefined);
  assert.deepEqual((await finish(erasing)).records,[]);
  assert.equal(await status(pending),'active');
  await native('/agents/api/agents/forms-agent/revoke',{});

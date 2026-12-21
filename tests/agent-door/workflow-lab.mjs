@@ -9,7 +9,7 @@ export async function workflowLab(existingWorker){
   assert.ok(response.ok,path+' HTTP '+response.status);
   return response.json();
  }
- const scopes={drafts:'workflows:preview records:read',preview:'workflows:preview records:read',activate:'workflows:activate records:read records:write',pause:'workflows:pause'};
+ const scopes={drafts:'workflows:preview records:read',preview:'workflows:preview records:read',recheck:'workflows:preview records:read',activate:'workflows:activate records:read records:write',pause:'workflows:pause'};
  const keyed=args=>({...args,idempotency_key:crypto.randomUUID()});
  const call=(verb,args,scope=scopes[verb],claims)=>worker.call('orbit.workflows.'+verb,args,scope,undefined,claims);
  async function done(verb,args){

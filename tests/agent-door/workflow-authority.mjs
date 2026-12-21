@@ -56,6 +56,15 @@ try{
  const {id}=await contact('Lab');
  const target=await draft('Lab');
  const preview=await finish(target),args=activate(target,preview);
+ const subject={...target,preview_id:preview.previewId};
+ const checked=await done('recheck',subject);
+ assert.deepEqual(checked.records,preview.records);
+ assert.equal((await call('recheck',subject,'workflows:preview')).code,'insufficient_scope');
+ assert.equal((await call('recheck',subject,scopes.recheck,seller)).code,'resource_unavailable');
+ for(const claims of [{consent:'other'},{client_id:'other'},{act:{sub:'other',name:'Another manager'}}]){
+  assert.equal((await call('recheck',subject,scopes.recheck,claims)).code,'revision_conflict');
+  assert.equal((await call('activate',{...args,recheck_id:checked.recheck_id},scopes.activate,claims)).code,'revision_conflict');
+ }
  for(const [verb,input] of [['preview',keyed(target)],['activate',args]]){
   const result=await call(verb,input,scopes[verb],seller);
   assert.equal(result.code,'resource_unavailable');
@@ -63,6 +72,8 @@ try{
  }
  await edit(id,'Lab','Asia/Tokyo');
  assert.equal((await call('activate',args)).code,'revision_conflict');
+ assert.equal((await call('recheck',subject)).code,'revision_conflict');
+ assert.equal((await call('activate',{...args,recheck_id:checked.recheck_id})).code,'revision_conflict');
  const second=await finish(target);
  assert.equal(second.records[0].changes[0].before,'Asia/Tokyo');
  await protect(true);
@@ -105,6 +116,7 @@ try{
  assert.equal(visible.drafts.length,1);
  const nativeRule=await draft('Native');
  const nativePage=await native(base+'/'+nativeRule.id+'/preview',{});
+ assert.equal((await call('recheck',{...nativeRule,preview_id:nativePage.previewId})).code,'revision_conflict');
  assert.equal((await call('activate',activate(nativeRule,nativePage))).code,'revision_conflict');
  await native(base+'/'+nativeRule.id+'/activate',{previewId:nativePage.previewId});
  assert.equal((await call('pause',keyed({...nativeRule,activation_id:'fake'}))).code,'revision_conflict');
@@ -113,6 +125,58 @@ try{
  assert.equal((await active(nativeRule.id)).version,2);
  await native(base+'/'+nativeRule.id+'/pause',{});
  console.log('PASS mixed, extra, private and unsafe actions refused even with zero matches, native decisions preserved');
+
+ // Preserve the activation key across denial and the restored policy's
+ // fresh signed inspection, just as the installed conformance journey does.
+ const retry=await draft('Lab',{delayMinutes:0.1}),plan=await finish(retry);
+ const input={...retry,preview_id:plan.previewId};
+ const prior=await done('recheck',input);
+ const attempt=keyed({...input,recheck_id:prior.recheck_id});
+ assert.equal((await call('activate',{...attempt,recheck_id:crypto.randomUUID()})).code,'revision_conflict');
+ const liveBlock=autonomousPolicy();
+ liveBlock.rules.push({id:'deny-live',class:'live',do:'blocked'});
+ await worker.adopt(liveBlock);
+ const refusal=await call('activate',attempt);
+ assert.equal(refusal.code,'policy_blocked');
+ const deniedDecision=refusal.meta['com.runeditrun/decision'];
+ assert.equal(deniedDecision.disposition,'blocked');
+ assert.deepEqual(deniedDecision.classes.map(row=>[row.class,row.do,row.facts.service]),[['live','blocked','workflows']]);
+ assert.equal((await version(retry.id)).status,'draft');
+ assert.deepEqual(await runs(retry.id),[]);
+ const during=await done('recheck',input);
+ await worker.adopt();
+ const restored=await call('recheck',input);
+ assert.ok(restored.data?.recheck_id,restored.code);
+ // A higher sequence can retain the policy revision. It still needs a
+ // fresh inspection even though the same rules and records are in force.
+ await worker.adopt(autonomousPolicy(),{revision:restored.meta['com.runeditrun/decision'].revision});
+ assert.equal((await call('activate',keyed(input))).code,'revision_conflict');
+ for(const recheck_id of [prior.recheck_id,during.recheck_id,restored.data.recheck_id,checked.recheck_id,crypto.randomUUID()]){
+  assert.equal((await call('activate',{...attempt,recheck_id})).code,'revision_conflict');
+ }
+ assert.equal(await active(retry.id),undefined);
+ const renewed=await done('recheck',input);
+ assert.deepEqual(renewed.records,plan.records);
+ assert.notEqual(renewed.recheck_id,prior.recheck_id);
+ const currentCall={...attempt,recheck_id:renewed.recheck_id};
+ const started=await call('activate',currentCall);
+ assert.equal(started.data?.activated,true,started.code);
+ assert.ok(started.meta['com.runeditrun/decision'].revision>deniedDecision.revision);
+ assert.deepEqual(await done('activate',currentCall),started.data);
+ assert.equal((await active(retry.id)).version,retry.version);
+ assert.deepEqual(await done('recheck',input),{...retry,status:'activated'});
+ assert.equal((await call('recheck',{...input,preview_id:plan.previewId+'x'})).code,'revision_conflict');
+ assert.equal((await call('recheck',input,scopes.recheck,{consent:'other'})).code,'revision_conflict');
+ await worker.tick();
+ const [waiting]=await runs(retry.id);
+ assert.equal(waiting.status,'queued');
+ await done('pause',pause(retry,started.data));
+ await wait(Math.max(0,Date.parse(waiting.dueAt)-Date.now()+30));
+ await worker.tick();
+ assert.equal((await runs(retry.id))[0].status,'stopped');
+ assert.deepEqual(await history(id),[]);
+ assert.equal((await read(id)).timezone,'Asia/Tokyo');
+ console.log('PASS live block precedes stale policy evidence, only a fresh signed recheck permits the same-key retry');
 
  await worker.adopt(heldPolicy());
  const held=await draft('Lab');

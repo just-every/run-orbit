@@ -659,7 +659,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "dd8ff7b7a6e8a09a0027891e9cdbe5f208bdd37b7f505a53d83a21c5b0cc23c0",
+      "sha256": "a8f9bf4948ce759069ed85ce2cc55770b0fe69a0c459cdae29d8d3ba4de55ade",
       "executable": false
     },
     "AGENTS.md": {
@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "891837246567175b673b9f3fbcb87b5720134c299b35f7ce0433b418f5db8b4c",
+      "sha256": "c9fb02f09a183612fc87f446d22021ac7d2890f78ffa0b7b791d863ad54fa82d",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -2975,7 +2975,7 @@
       "executable": false
     },
     "scripts/agent-surface.ts": {
-      "sha256": "7968bbdba4b402fe1eb3c2ed64ecac69c8da1e5d1ee20ba15e49328a0f1bf1d4",
+      "sha256": "141e76e764289ba42700f005ee4f469dee1247a3765bc430ac3322639f29d19c",
       "executable": false
     },
     "scripts/browser-results.mjs": {
@@ -4555,7 +4555,7 @@
       "executable": false
     },
     "src/core/features/agent-door/workflow-management.ts": {
-      "sha256": "8c114d4f810936a5d69222b56478c7b8b902c9e50e1693cb0865034f8c8eff55",
+      "sha256": "9984a718ffcfed9a01ce0fe43349446f911c77fe9be0bcaa6ba323ba25247399",
       "executable": false
     },
     "src/core/features/agent-door/workflows.ts": {
@@ -8035,7 +8035,7 @@
       "executable": false
     },
     "src/core/features/workflows/delegation.ts": {
-      "sha256": "c2840b221f5f98022ab2d64140731fa45aecb80920db09a12e25d95b786906d5",
+      "sha256": "7dbd3cb49a779daaac6171389ab033458068dc10407eb5aa20b078b46622f6a5",
       "executable": false
     },
     "src/core/features/workflows/effects.ts": {
@@ -8099,7 +8099,7 @@
       "executable": false
     },
     "src/core/features/workflows/review.ts": {
-      "sha256": "3dd21bb6bc96b47885be13797df36cb9f7838423e8fb82048b193bea7ea50e49",
+      "sha256": "2ad0e7320a2e8b1ccc19e912fda4066fc2d7076ae2ce067dad01ea1670c11b8a",
       "executable": false
     },
     "src/core/features/workflows/routes.ts": {
@@ -9659,7 +9659,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "e0391b9799a81a8f81a32bbf0eb52c381288a49d8de465b2703493829d773b50",
+      "sha256": "9f255ba1361b631e4e00578b8adc990a1fe9bcbecaf29fb9f70381dd3e0b8d8e",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
@@ -9803,7 +9803,7 @@
       "executable": false
     },
     "tests/agent-door/native-journey.mjs": {
-      "sha256": "e60ac55a5b21cfd499d92ca10eaf2a831bfaaca47d352daea1f29daaf2936f1b",
+      "sha256": "fa4a261ebd2d8db57b7dd6ec75d3f21c061fa14e7c03eb5901e28015d256d9c4",
       "executable": false
     },
     "tests/agent-door/outreach-context.mjs": {
@@ -9859,7 +9859,7 @@
       "executable": false
     },
     "tests/agent-door/workflow-authority.mjs": {
-      "sha256": "90fd8a59d9722b33e1553238cb4c041c13e478bfea5c526b6c830e92c675399c",
+      "sha256": "0959d55e93f034372a6edd1de725601f7585208dcd2881adcf266a716ce10c24",
       "executable": false
     },
     "tests/agent-door/workflow-conversation.mjs": {
@@ -9867,11 +9867,11 @@
       "executable": false
     },
     "tests/agent-door/workflow-custody.mjs": {
-      "sha256": "50b960bd3757cb3e10e049745e34b1ed3c838403884f59410308ca798c8f988a",
+      "sha256": "f3aab8ec0fa7d8ef54560ae38d031019bfc8c6c9783a557f2dde8f9479979f62",
       "executable": false
     },
     "tests/agent-door/workflow-delegation.mjs": {
-      "sha256": "fe6b234bcbd40c2d861e82f6c8f09f802ad0841ac702ff043e963126b8a2b742",
+      "sha256": "f4af9d07a395604dbf9b42819426252edbbc9a5c656fc5cd991ff1eb3590ccdc",
       "executable": false
     },
     "tests/agent-door/workflow-fixture.mjs": {
@@ -9879,7 +9879,7 @@
       "executable": false
     },
     "tests/agent-door/workflow-lab.mjs": {
-      "sha256": "fff879bcd89c7febff0cf7e5bd68c5dda88b6a7663b4cf1c19d64076bbfd9010",
+      "sha256": "1a938b7260769dcec001090e051e4543ad4679fcdf9aa708625fc7512983b16c",
       "executable": false
     },
     "tests/agent-door/workflow-pages.mjs": {

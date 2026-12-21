@@ -692,6 +692,19 @@
       ]
     },
     {
+      "name": "orbit.workflows.recheck",
+      "scope": "workflows:preview",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AUTO-003",
+        "AUTO-005",
+        "SURFACE-008"
+      ]
+    },
+    {
       "name": "orbit.workflows.save_draft",
       "scope": "workflows:write",
       "readOnly": false,
@@ -2391,6 +2404,40 @@
       }
     },
     {
+      "id": "recheck_workflow",
+      "tool": "orbit.workflows.recheck",
+      "args": {
+        "id": {
+          "$fixture": "delegated",
+          "pointer": "/id"
+        },
+        "version": {
+          "$fixture": "delegated",
+          "pointer": "/version"
+        },
+        "preview_id": {
+          "$from": "preview_workflow",
+          "pointer": "/previewId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
       "id": "activate_workflow",
       "tool": "orbit.workflows.activate",
       "args": {
@@ -2405,6 +2452,10 @@
         "preview_id": {
           "$from": "preview_workflow",
           "pointer": "/previewId"
+        },
+        "recheck_id": {
+          "$from": "recheck_workflow",
+          "pointer": "/recheck_id"
         }
       },
       "expect": [

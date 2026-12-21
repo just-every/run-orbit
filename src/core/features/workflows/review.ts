@@ -1,4 +1,4 @@
-import {internalDraft,sameGrant,stopDelegatedRuns,type Grant,type DelegatedReview} from './delegation';
+import {activation,internalDraft,sameGrant,sameManager,standingAuthority,stopDelegatedRuns,type Grant,type DelegatedReview} from './delegation';
 import {payloadHash} from '../../platform/source-security';
 import {createId} from '../../shared/ids';
 import {clearGuards,guard,refused} from '../identity/store';
@@ -28,7 +28,7 @@ const inputs=`json_array(
 interface Review {
  actor:string;authority:number;definition:string;state:string;activityAudit:number|null;
  grant?:Grant;counts?:{records:number;historical:number;changes:number;approvals:number;effects:number};
- complete:boolean;errors:boolean;continuation?:string;scan?:Scan;
+ complete:boolean;errors:boolean;continuation?:string;scan?:Scan;planHash?:string;
 }
 function changed(){
  return new WorkflowError(409,'Records, evidence, fields or authority changed. Preview again.');
@@ -36,12 +36,23 @@ function changed(){
 function savedReview(v:Version):Review|undefined{
  return JSON.parse(v.preview_json??'{}').review;
 }
-export function reviewedDraft(v:Version,previewId:string,delegated?:DelegatedReview){
+// Identify the proposed effect for classification and inspection. Only
+// reviewedDraft can establish authority to approve or execute it.
+export function previewInputs(v:Version,previewId:string,delegated?:DelegatedReview){
  if(delegated)internalDraft(v,delegated.version);
  const review=savedReview(v);
- if(previewId!==v.preview_id||!review?.complete||review.scan||review.continuation||!sameGrant(review.grant,delegated?.grant))
+ if(previewId!==v.preview_id||!review?.complete||review.scan||review.continuation||!sameManager(review.grant,delegated?.grant))
   throw new WorkflowError(409,'Preview this version completely before activation.');
  if(review.errors)throw new WorkflowError(409,'Resolve the preview errors before activation.');
+ return review;
+}
+
+export async function reviewedDraft(db:D1Database,v:Version,previewId:string,delegated?:DelegatedReview){
+ const review=previewInputs(v,previewId,delegated);
+ if(delegated?.recheck){
+  const {fence}=delegated.recheck;
+  if(!await db.prepare('SELECT 1 WHERE '+fence.sql).bind(...fence.args).first())throw changed();
+ }else if(!sameGrant(review.grant,delegated?.grant))throw changed();
  return review;
 }
 
@@ -66,6 +77,41 @@ async function commit(db:D1Database,v:Version,review:Review,statements:D1Prepare
  }
 }
 
+// The scan time moves on a fresh read. The records, historical evidence,
+// changes and coverage must still describe the same plan.
+function planHash(result:NonNullable<Awaited<ReturnType<typeof previewVersion>>['result']>){
+ const {records,historical,counts,historyCoverage}=result;
+ return payloadHash(JSON.stringify([records,historical,counts,historyCoverage.recordedFrom,historyCoverage.complete]));
+}
+
+export async function recheckVersion(db:D1Database,actor:string,id:string,previewId:string,at:string,delegated:DelegatedReview){
+ const v=await currentVersion(db,id);
+ // A caller reconciling an uncertain activation can see that this exact
+ // preview was consumed. Never issue a recheck_id or return the old plan.
+ if(v.status==='active'){
+  const live=activation(v);
+  if(!live||!sameGrant(live,delegated.grant)||v.version!==delegated.version)throw changed();
+  const [receipt]=await db.batch([db.prepare(`SELECT 1 FROM workflow_versions v JOIN audit_entries a
+   ON a.id=json_extract(v.preview_json,'$.delegation.operationId') AND a.entity_id=v.workflow_id
+   WHERE v.workflow_id=? AND v.version=? AND v.status='active' AND v.activated_by=?
+   AND a.id=? AND a.action='workflow.activated' AND json_extract(a.details_json,'$.previewId')=?
+   AND ${standingAuthority}`).bind(id,v.version,actor,live.operationId,previewId)]);
+  if(!receipt!.results.length)throw changed();
+  return {id,version:v.version,status:'activated'};
+ }
+ const review=previewInputs(v,previewId,delegated);
+ if(review.actor!==actor||review.definition!==await payloadHash(v.definition_json))throw changed();
+ const definition=JSON.parse(v.definition_json);
+ await validateDefinition(db,actor,definition);
+ const {result}=await previewVersion(db,{...v,activated_by:actor},at);
+ if(!result)throw new WorkflowError(409,'Run a new paged workflow preview.');
+ if(review.planHash!==await planHash(result))throw changed();
+ // Repeat all snapshot and signed execution guards without replacing the
+ // saved review, advancing a cursor or changing the running version.
+ await commit(db,v,review,[]);
+ return {id,version:v.version,name:v.name,definition,complete:true,previewId,...result,recheck_id:delegated.operationId};
+}
+
 export async function reviewVersion(db:D1Database,actor:string,id:string,at:string,continuation?:string,delegated?:DelegatedReview){
  const {version:authority}=await owner(db,actor),v=await currentVersion(db,id);
  if(delegated)internalDraft(v,delegated.version);
@@ -82,7 +128,7 @@ export async function reviewVersion(db:D1Database,actor:string,id:string,at:stri
  const {scan,result}=await previewVersion(db,{...v,activated_by:actor},at,prior?.scan);
  const previewId=result?createId():null;
  const review:Review={actor,authority,definition,state,activityAudit,complete:!!result,
-  ...(delegated?{grant:delegated.grant,counts:result?.counts}:{}),
+  ...(delegated?{grant:delegated.grant,counts:result?.counts,planHash:result?await planHash(result):undefined}:{}),
   errors:!!result&&[...result.records,...result.historical].some(row=>row.errors.length>0),
   ...(scan?{continuation:createId(),scan}:{})};
  const json=JSON.stringify(review);
@@ -97,10 +143,11 @@ export async function reviewVersion(db:D1Database,actor:string,id:string,at:stri
 
 export async function activateVersion(db:D1Database,actor:string,id:string,previewId:string,at:string,delegated?:DelegatedReview){
  const {version:authority}=await owner(db,actor),v=await currentVersion(db,id);
- const review=reviewedDraft(v,previewId,delegated);
+ const review=await reviewedDraft(db,v,previewId,delegated);
  if(review.actor!==actor||review.authority!==authority||review.definition!==await payloadHash(v.definition_json))throw changed();
  const grant=delegated?JSON.stringify({...delegated.grant,operationId:delegated.operationId}):null;
  await commit(db,v,review,[
+  ...(delegated?.recheck?[guard(db,delegated.recheck.fence)]:[]),
   // A later native activation cannot convert prior delegated work to owner work.
   ...(!delegated?stopDelegatedRuns(db,id,at,v.version):[]),
   db.prepare("UPDATE workflow_versions SET status='replaced' WHERE workflow_id=? AND status='active'").bind(id),
@@ -108,7 +155,7 @@ export async function activateVersion(db:D1Database,actor:string,id:string,previ
    preview_json=json_patch(json_object('activatedThrough',COALESCE((SELECT max(rowid) FROM workflow_events),0)),
     json_object('delegation',json(?)))
    WHERE workflow_id=? AND version=?`).bind(actor,at,authority,grant,id,v.version),
-  workflowAudit(db,actor,'activated',id,{version:v.version,previewId},at,delegated?.operationId)
+  workflowAudit(db,actor,'activated',id,{version:v.version,previewId,recheckId:delegated?.recheck?.id},at,delegated?.operationId)
  ]);
  return {activated:true};
 }

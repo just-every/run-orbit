@@ -80,7 +80,9 @@ const delegated={id:{$fixture:'delegated',pointer:'/id'},version:{$fixture:'dele
 const liveWorkflow=[{class:'live',facts:{measure:1,service:'workflows'}}];
 step('workflow_drafts','workflows.drafts',{});
 step('preview_workflow','workflows.preview',delegated);
-step('activate_workflow','workflows.activate',{...delegated,preview_id:from('preview_workflow','/previewId')},liveWorkflow);
+const reviewed={...delegated,preview_id:from('preview_workflow','/previewId')};
+step('recheck_workflow','workflows.recheck',reviewed);
+step('activate_workflow','workflows.activate',{...reviewed,recheck_id:from('recheck_workflow','/recheck_id')},liveWorkflow);
 step('pause_workflow','workflows.pause',{...delegated,activation_id:from('activate_workflow','/activation_id')},liveWorkflow);
 for(const id of ['preview_workflow','activate_workflow','pause_workflow']){
  journey.find(item=>item.id===id).target={kind:'workflow',id:delegated.id};

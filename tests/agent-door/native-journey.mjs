@@ -158,8 +158,8 @@ export default async function sellerDay({tool,request,origin,cookie}) {
 // archive-source.mjs:34 correctly refuses unavailable Git ancestry. Preserve
 // the other pins; never invent ancestry or skip their migration obligations.
 
-/** Read back the conformance save through the unchanged native owner door. */
-export async function afterStep({step,args,result,request,origin,cookie}){
+/** Read back workflow changes through the native owner door. */
+export async function afterStep({phase,step,args,result,outputs,request,origin,cookie}){
  if(step.id==='prospect_email'){
   assert.equal(result.state,'accepted','The simulated mail edge acknowledged one stored submission');
   return;
@@ -188,10 +188,34 @@ export async function afterStep({step,args,result,request,origin,cookie}){
   assert.equal(result.providerEvidence,null);
   return;
  }
- if(step.tool!=='orbit.workflows.save_draft')return;
+ if(step.id==='recheck_workflow'){
+  assert.equal(result.complete,true);
+  assert.equal(result.previewId,outputs.preview_workflow.previewId);
+  assert.deepEqual(result.counts,outputs.preview_workflow.counts);
+  assert.ok(result.recheck_id);
+  return;
+ }
+ if(step.tool!=='orbit.workflows.save_draft'&&!['activate_workflow','pause_workflow'].includes(step.id))return;
  const response=await request(new URL('/api/workflows',origin).href,{headers:{Cookie:cookie}});
  assert.equal(response.status,200);
  const inventory=await response.json(),saved=inventory.workflows.find(workflow=>workflow.id===args.id);
+ if(step.id==='activate_workflow'){
+  assert.equal(result.activated,true);
+  assert.equal(args.preview_id,outputs.preview_workflow.previewId);
+  assert.ok(args.recheck_id);
+  if(phase==='blocked:live')assert.notEqual(args.recheck_id,outputs.recheck_workflow.recheck_id);
+  assert.equal(saved.activeVersion,args.version);
+  assert.equal(saved.status,'active');
+  return;
+ }
+ if(step.id==='pause_workflow'){
+  assert.equal(result.paused,true);
+  assert.equal(args.activation_id,outputs.activate_workflow.activation_id);
+  assert.equal(saved.activeVersion,null);
+  assert.equal(saved.status,'paused');
+  assert.ok(inventory.runs.every(run=>run.workflowId!==args.id));
+  return;
+ }
  assert.equal(saved.version,args.source_version+1);assert.equal(saved.status,'draft');
  assert.equal(saved.activeVersion,null);
  assert.deepEqual(saved.definition,result.workflow.definition);

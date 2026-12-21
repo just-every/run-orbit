@@ -47,11 +47,14 @@ export async function eligibleDrafts(db:D1Database,offset:number){
 // decision supplies the grant identity at dispatch. A renewal can refresh exp
 // without changing the signed sequence, settings or native permission epoch.
 export interface Grant {principal:string;epoch:number;sequence:number;settings:number}
-export function sameGrant(a:Grant|undefined,b:Grant|undefined){
+export function sameManager(a:Grant|undefined,b:Grant|undefined){
  if(!a||!b)return a===b;
- return a.principal===b.principal&&a.epoch===b.epoch&&a.settings===b.settings&&a.sequence===b.sequence;
+ return a.principal===b.principal&&a.epoch===b.epoch&&a.settings===b.settings;
 }
-export interface DelegatedReview {version:number;grant:Grant;operationId:string}
+export function sameGrant(a:Grant|undefined,b:Grant|undefined){
+ return sameManager(a,b)&&a?.sequence===b?.sequence;
+}
+export interface DelegatedReview {version:number;grant:Grant;operationId:string;recheck?:{id:string;fence:Fence}}
 export interface Activation extends Grant {operationId:string}
 export function activation(v:Version):Activation|undefined{
  return JSON.parse(v.preview_json??'{}').delegation??undefined;

@@ -1197,7 +1197,7 @@ needs the owner's cookie. Use these scope sets with `tools/call`.
 
 | Operation | Exact scopes for that call | Policy class |
 | --- | --- | --- |
-| Find eligible drafts or preview one | `workflows:preview records:read` | standard |
+| Find eligible drafts, preview one or recheck it | `workflows:preview records:read` | standard |
 | Edit an existing draft | `workflows:write` | standard |
 | Activate the reviewed version | `workflows:activate records:read records:write` | live |
 | Pause this grant's activation | `workflows:pause` | live |
@@ -1263,6 +1263,23 @@ error-free review supplies a usable `previewId`. Send that value as
 ```json
 {"name":"orbit.workflows.activate","arguments":{"id":"01MAANJGW3G6BRFJZ5RDQ5SPK3","version":2,"preview_id":"<returned previewId>","idempotency_key":"operations-live-1"}}
 ```
+
+If company policy changes before activation, the old preview alone cannot
+authorize it. The same manager can repeat the dry run under current policy.
+
+```json
+{"name":"orbit.workflows.recheck","arguments":{"id":"01MAANJGW3G6BRFJZ5RDQ5SPK3","version":2,"preview_id":"<returned previewId>"}}
+```
+
+This read leaves the saved preview untouched. Review the full returned plan
+again. For an unchanged plan, include the returned `recheck_id` alongside
+the same `preview_id` in the activation call. The signed read must still
+match the current policy sequence, sponsor, permissions and exact preview.
+If the plan or its inputs changed, or the scan needs another page, start
+again with `orbit.workflows.preview`. A live block still prevents activation.
+If the exact preview was already used and that activation remains current,
+the read returns the workflow ID, version and `status: "activated"`. It
+returns neither record details nor a new `recheck_id`.
 
 Activation and pause each compute one `live` call for service `workflows`.
 Under autonomous policy the manager can finish without an owner click.
@@ -1405,6 +1422,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.workflows.list` | `workflows:read` | standard |
 | `orbit.workflows.pause` | `workflows:pause` | live |
 | `orbit.workflows.preview` | `workflows:preview` | standard |
+| `orbit.workflows.recheck` | `workflows:preview` | standard |
 | `orbit.workflows.save_draft` | `workflows:write` | standard |
 
 ## Current resource template inventory

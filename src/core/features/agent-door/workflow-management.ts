@@ -3,21 +3,37 @@ import type {PlatformBindings} from '../../platform/assets';
 import {sha256} from '../identity/store';
 import {pauseWorkflow} from '../workflows/controls';
 import {WorkflowError,type Version} from '../workflows/contracts';
-import {activation,eligibleDrafts,grantFence,internalDraft,sameGrant,type DelegatedReview} from '../workflows/delegation';
+import {activation,eligibleDrafts,grantFence,internalDraft,sameGrant,type DelegatedReview,type Grant} from '../workflows/delegation';
 import {currentVersion,owner} from '../workflows/repository';
-import {activateVersion,reviewedDraft,reviewVersion} from '../workflows/review';
+import {activateVersion,previewInputs,recheckVersion,reviewedDraft,reviewVersion} from '../workflows/review';
 import {refused} from './answers';
 import {AgentAccess,agentDatabase} from './native-access';
 import {objectSchema,outputSchema,standard,string} from './records';
 import {signedExecution} from './signed-execution';
 
 type Args=Record<string,unknown>;
-type Verb='drafts'|'preview'|'activate'|'pause';
-const required={drafts:['records:read'],preview:['records:read'],activate:['records:read','records:write'],pause:[]};
+type Verb='drafts'|'preview'|'recheck'|'activate'|'pause';
+const required={drafts:['records:read'],preview:['records:read'],recheck:['records:read'],activate:['records:read','records:write'],pause:[]};
 const live=():ClassAndFacts[]=>[{class:'live',facts:{service:'workflows',measure:1}}];
 const target=(args:Args)=>({kind:'workflow',id:String(args.id)});
 const fields={id:string,version:{type:'integer',minimum:1}};
 const common={readOnly:false,untrusted:true,outputSchema,target,clauses:['AUTO-003','AUTO-005','SURFACE-008']};
+
+// The read's native target binds the immutable preview to the exact signed
+// sequence, even if Business adopts the same policy document again.
+const recheckTarget=(args:Args,grant:Grant)=>sha256(JSON.stringify([
+ args.id,args.version,args.preview_id,grant.principal,grant.epoch,grant.settings,grant.sequence
+]));
+
+function reviewKind(v:Version,args:Args,delegated:DelegatedReview){
+ if(v.status==='active'){
+  if(v.version!==delegated.version||!sameGrant(activation(v),delegated.grant))
+   throw new WorkflowError(409,'Choose this delegation’s current activation.');
+  return 'workflow_activation';
+ }
+ previewInputs(v,String(args.preview_id),delegated);
+ return 'workflow_preview';
+}
 
 async function admit(bindings:PlatformBindings,ctx:ToolContext,verb:Verb,args:Args,executing=false){
  const missing=required[verb].filter(scope=>!ctx.scopes.includes(scope));
@@ -32,6 +48,15 @@ async function admit(bindings:PlatformBindings,ctx:ToolContext,verb:Verb,args:Ar
  if(!state)throw refused('resource_unavailable');
  const grant={principal,epoch:actor.policyEpoch,...state};
  const delegated:DelegatedReview={version:Number(args.version),grant,operationId:ctx.operationId};
+ if(verb==='activate'&&typeof args.recheck_id==='string'){
+  const id=args.recheck_id;
+  const read=signedExecution({...ctx,operationId:id},'orbit.workflows.recheck',true);
+  delegated.recheck={id,fence:{sql:`EXISTS(${read.sql}
+   AND json_extract(d.row,'$.outcome')='done' AND json_extract(d.row,'$.door')='mcp'
+   AND json_extract(d.row,'$.resource.kind')='workflow_preview'
+   AND json_extract(d.row,'$.resource.id')=? AND json_extract(d.row,'$.consent')=?)`,
+   args:[...read.bindings,await recheckTarget(args,grant),ctx.consent]}};
+ }
  const guard=grantFence(grant);
  if(verb!=='pause'&&!await db.prepare('SELECT 1 WHERE '+guard.sql).bind(...guard.args).first())throw refused('resource_unavailable');
  // A key belongs to one agent in the door. Do not return a pending or
@@ -41,12 +66,20 @@ async function admit(bindings:PlatformBindings,ctx:ToolContext,verb:Verb,args:Ar
    OR json_extract(d.row,'$.agent.specialist') IS NOT ?)`)
   .bind(ctx.agent.id,ctx.idempotencyKey,ctx.consent,ctx.agent.specialist??null).first())throw refused('resource_unavailable');
  if(executing){
-  const collecting=verb==='drafts'&&ctx.approvers.length>0;
+  const collecting=(verb==='drafts'||verb==='recheck')&&ctx.approvers.length>0;
   const decision=signedExecution(ctx,'orbit.workflows.'+verb,collecting),key=crypto.randomUUID();
+  const decisionArgs:(string|number)[]=[...decision.bindings];
+  if(verb==='recheck'){
+   // A receipt for a consumed preview is never a fresh draft inspection.
+   decision.sql+=` AND json_extract(d.row,'$.resource.id')=? AND json_extract(d.row,'$.resource.kind')=(
+    SELECT CASE status WHEN 'active' THEN 'workflow_activation' WHEN 'draft' THEN 'workflow_preview' END
+    FROM workflow_versions WHERE workflow_id=? AND version=?)`;
+   decisionArgs.push(await recheckTarget(args,grant),String(args.id),delegated.version);
+  }
   access.addDependencyFences(actor,[
    {sql:`INSERT INTO access_write_guards VALUES(?,CASE WHEN EXISTS(${decision.sql} AND json_extract(d.row,'$.consent')=?)
      ${verb==='pause'?'':'AND '+guard.sql} THEN 1 ELSE 0 END)`,
-    bindings:[key,...decision.bindings,ctx.consent,...(verb==='pause'?[]:guard.args)]},
+    bindings:[key,...decisionArgs,ctx.consent,...(verb==='pause'?[]:guard.args)]},
    {sql:'DELETE FROM access_write_guards WHERE id=?',bindings:[key]}
   ],'workflow-decision');
  }
@@ -63,7 +96,7 @@ async function running(db:D1Database,id:string,args:Args,delegated:DelegatedRevi
 }
 
 export function workflowManagement(bindings:PlatformBindings,native:<T>(work:()=>Promise<T>)=>Promise<T>){
- const inspect=async(verb:Verb,args:Args,ctx:ToolContext)=>{
+ const inspect=async(verb:Verb,args:Args,ctx:ToolContext,stage:'classify'|'summary')=>{
   const {db,id,delegated}=await admit(bindings,ctx,verb,args);
   if(verb==='pause'){
    const v=await running(db,id,args,delegated);
@@ -72,8 +105,12 @@ export function workflowManagement(bindings:PlatformBindings,native:<T>(work:()=
   const v=await currentVersion(db,id),definition=internalDraft(v,delegated.version);
   const items=[ctx.origin,'Version '+v.version,JSON.stringify(definition)];
   if(verb==='activate'){
-   const review=reviewedDraft(v,String(args.preview_id),delegated);
+   // A policy change can itself block live. Classify the same manager's
+   // exact draft first, then require current evidence before any hold or run.
+   const review=stage==='classify'?previewInputs(v,String(args.preview_id),delegated)
+    :await reviewedDraft(db,v,String(args.preview_id),delegated);
    items.push('Preview '+v.preview_id,JSON.stringify(review.counts),'Standing internal changes until paused or authority ends');
+   if(delegated.recheck)items.push('Recheck '+delegated.recheck.id);
   }
   return {target:{id,name:v.name},items};
  };
@@ -90,10 +127,10 @@ export function workflowManagement(bindings:PlatformBindings,native:<T>(work:()=
      if(v.version!==delegated.version||!sameGrant(saved.review?.grant??saved.delegation,delegated.grant))
       throw new WorkflowError(409,'Start a new preview with current authority.');
     }
-   }else await inspect(verb,args,ctx);
+   }else await inspect(verb,args,ctx,'classify');
    return verb==='preview'?standard():live();
   }),
-  summary:(args:Args,ctx:ToolContext)=>native(()=>inspect(verb,args,ctx))
+  summary:(args:Args,ctx:ToolContext)=>native(()=>inspect(verb,args,ctx,'summary'))
  });
  return [
   defineTool({name:'orbit.workflows.drafts',title:'Find internal workflow drafts',
@@ -116,9 +153,27 @@ export function workflowManagement(bindings:PlatformBindings,native:<T>(work:()=
     return {result};
    })
   }),
+  defineTool({...common,name:'orbit.workflows.recheck',title:'Recheck a scheduled contact workflow preview',
+   description:'For the owner with records:read. Rerun a completed preview under current policy without changing the draft. Review the returned plan and include recheck_id on activation. If the scan needs paging, start a new workflows.preview. An already activated preview returns only its status.',
+   scope:'workflows:preview',classes:['standard'],readOnly:true,inputSchema:objectSchema({...fields,preview_id:string}),
+   target:(args,ctx)=>native(async()=>{
+    const {db,id,delegated}=await admit(bindings,ctx,'recheck',args);
+    const kind=reviewKind(await currentVersion(db,id),args,delegated);
+    return {kind,id:await recheckTarget(args,delegated.grant)};
+   }),
+   classify:(args,ctx)=>native(async()=>{
+    const {db,id,delegated}=await admit(bindings,ctx,'recheck',args);
+    reviewKind(await currentVersion(db,id),args,delegated);
+    return standard();
+   }),
+   run:(args,ctx)=>native(async()=>{
+    const {db,id,actor,delegated}=await admit(bindings,ctx,'recheck',args,true);
+    return {result:await recheckVersion(db,actor,id,String(args.preview_id),new Date(ctx.now()).toISOString(),delegated)};
+   })
+  }),
   defineTool({...common,...admission('activate'),name:'orbit.workflows.activate',title:'Activate a reviewed scheduled contact workflow',
-   description:'For the owner with records:read and records:write. Activate exactly the current draft after a complete preview by this grant. Live policy applies. Keep activation_id for pause.',
-   scope:'workflows:activate',classes:['live'],inputSchema:objectSchema({...fields,preview_id:string}),
+   description:'For the owner with records:read and records:write. Activate exactly the current draft after a complete preview by this grant. Include recheck_id if reviewed again under new policy. Live policy applies. Keep activation_id for pause.',
+   scope:'workflows:activate',classes:['live'],inputSchema:objectSchema({...fields,preview_id:string,recheck_id:string},['id','version','preview_id']),
    run:(args,ctx)=>native(async()=>{
     const {db,id,actor,delegated}=await admit(bindings,ctx,'activate',args,true);
     const result=await activateVersion(db,actor,id,String(args.preview_id),new Date(ctx.now()).toISOString(),delegated);

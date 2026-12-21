@@ -30,6 +30,7 @@ try{
  assert.equal((await call('preview',start,'workflows:read workflows:write records:read')).status,403);
  assert.equal((await call('preview',start,'workflows:preview')).code,'insufficient_scope');
  assert.equal((await call('activate',keyed({...target,preview_id:first.continuation}))).code,'revision_conflict');
+ assert.equal((await call('recheck',{...target,preview_id:first.continuation})).code,'revision_conflict');
  const resume=keyed({...target,continuation:first.continuation});
  assert.equal((await call('preview',resume,scopes.preview,{consent:'another-grant'})).code,'revision_conflict');
  assert.equal((await worker.native(base+'/'+target.id+'/preview',{continuation:first.continuation})).status,409);
@@ -41,6 +42,9 @@ try{
  assert.deepEqual(review.counts,{records:1,historical:0,changes:1,approvals:0,effects:0});
  assert.deepEqual(review.records[0].changes,[{recordId:id,field:'timezone',before:'Europe/Paris',after:'UTC',needsApproval:false}]);
  const args=activate(target,review);
+ // A bounded read cannot certify a partial rescan or disturb the original
+ // paged preview. Its original activation must still work below.
+ assert.equal((await call('recheck',{...target,preview_id:review.previewId})).code,'revision_conflict');
  assert.equal((await call('activate',args,'workflows:read workflows:write records:read records:write')).status,403);
  assert.equal((await call('activate',args,'workflows:activate records:read')).code,'insufficient_scope');
  for(const claims of [{consent:'another-grant'},{act:{sub:'other-agent',name:'Lab second manager'}},{client_id:'other-client'}]){
