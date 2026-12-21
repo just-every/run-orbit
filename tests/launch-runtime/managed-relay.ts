@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {createHash, generateKeyPairSync, sign} from 'node:crypto';
-import {test} from 'node:test';
 import {execFileSync} from 'node:child_process';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -19,7 +18,7 @@ type Wire = {to:string; subject:string; text:string; messageKey:string; referenc
 type Contact = {record:{contactability:string}; timeline:{kind:string; source:string; occurred_at:string; recorded_at:string}[]};
 type History = {id:string; state:string; providerMessageId:string|null; optOut:number; retryAfter:string|null};
 
-test('managed receipt threads the next approval and joins only supported native outcome evidence', async () => {
+export async function verifyManagedRelay() {
   const directory=await mkdtemp(join(tmpdir(),'orbit-relay-')), runtime=new unstable_DevEnv();
   let platform:Awaited<ReturnType<typeof getPlatformProxy<{DB:D1Database}>>>|undefined;
   try {
@@ -111,6 +110,9 @@ test('managed receipt threads the next approval and joins only supported native 
     const link=follow.listUnsubscribe.slice(1,-1);
     assert.ok(follow.text==='Reviewed text\n\nUnsubscribe: '+link);
     const waiting=await approve(a,'Waiting','scheduled');
+    assert.equal((await worker.fetch(link)).status,200);
+    assert.equal((await waiting()).state,'scheduled');
+    assert.equal((await api<Contact>('records/contact/'+a.contactId)).record.contactability,'contactable');
     assert.equal((await worker.fetch(link,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
       body:'List-Unsubscribe=One-Click'})).status,200);
     assert.equal((await waiting()).state,'cancelled');
@@ -120,6 +122,7 @@ test('managed receipt threads the next approval and joins only supported native 
     // The relay signature authenticates a batch. It does not prove a message matched.
     const bounced=await approve(b,'Bounce'), pending=await approve(b,'Later','scheduled');
     const rfc=(await bounced()).providerMessageId!;
+    assert.equal(rfc,'<mail3@sender.test>');
     const timestamp=Math.floor(Date.now()/1000), occurred=timestamp-3600;
     const event={sg_event_id:'bounce-1',email:b.email,event:'bounce',type:'bounce',timestamp:occurred,rer_product:'orbit'};
     async function relayEvent(fields:object,signer=secret,clock=timestamp) {
@@ -162,6 +165,7 @@ test('managed receipt threads the next approval and joins only supported native 
     // Parse has a separate signing identity. An automatic reply must leave the schedule intact.
     const sent=await approve(c,'Question'), scheduled=await approve(c,'Follow-up','scheduled');
     const reference=(await sent()).providerMessageId!;
+    assert.equal(reference,'<mail4@sender.test>');
     async function reply(automatic:boolean,refs=reference) {
       const form=replyForm(c.email,automatic?'<away@outside.test>':refs===reference?'<answer@outside.test>':'<mixed@outside.test>',refs);
       form.set('headers',String(form.get('headers')).replace(/^Date: .+$/m,'Date: '+new Date().toUTCString())
@@ -205,4 +209,4 @@ test('managed receipt threads the next approval and joins only supported native 
     try { await runtime.teardown(); await platform?.dispose(); }
     finally { await rm(directory,{recursive:true,force:true}); }
   }
-});
+}

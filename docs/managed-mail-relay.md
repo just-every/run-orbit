@@ -1,30 +1,44 @@
 # Orbit managed mail through a company domain
 
-Business relay handoff · 0.4.55 · 5627bb3ad0e4f7c2a53fcf19d198edf4c1758c71 · Mon Dec 21 09:40:35 UTC 2026 (`date -u`)
+Business relay handoff · 0.4.55 · sl-orbit-relay-2 · Mon Dec 21 10:18:10 UTC 2026 (`date -u`)
 
 **Preserve the exact RFC Message-ID.** A managed receipt can thread the next approved send and match a signed delivery event. Orbit cannot join an event by the managed request's `messageKey` alone. Without a valid receipt, the relay has no demonstrated return path from that field to Orbit's local delivery ID. Keep answers and unattended work suspended.
 
 ## Reproduce on this branch
 
-Use an empty local checkout with Node 22.20.0, Corepack and no company configuration. Run in Bash from the root. On a host without child reaping, prefix each Corepack command with the host's child reaper. The test creates disposable local D1, seeds an operator session and three synthetic deals, closes the DB proxy, then starts the emitted Worker on loopback. Only the outbound HTTPS service is faked. No setup answers, provider account, browser or running dev server needed.
+Verify 50772335328, job 156677940111, failed before running tests. On base `a115e2e8c285b55bb0520a02f2f6a60052f99af9` the planner below exited 1 with 199 registered cases plus two qualification flows. The same planner now exits 0 with 198 plus two (200/200). Without GitHub evidence it selects full push coverage locally. This checks planning only.
+
+[Mail ingress](../tests/launch-runtime/mail-ingress.test.ts) now starts with the [managed relay](../tests/launch-runtime/managed-relay.ts) on fresh local D1. It seeds an operator and three synthetic deals, closes the database proxy and exercises the emitted HTTPS Worker on loopback. Only the outbound relay network edge is faked. A second disposable store keeps the existing quota saturation, direct signed bounce and Chromium permission review independent.
+
+All prior assertions remain. The test now also checks the exact third and fourth RFC receipts before using them for bounce and reply matching, and confirms public GET returns 200 with the contact still contactable and the follow-up still scheduled before one-click POST. The relay signature still cannot authenticate a Parse reply. Keep answers and unattended work suspended.
+
+Run in Bash from the seed root with Node 22.20.0 on PATH, Corepack, the Cloud child reaper and no company configuration.
 
 ```bash
-export npm_config_ignore_scripts=false WRANGLER_SEND_METRICS=false
-corepack pnpm@10.12.4 install --frozen-lockfile
-corepack pnpm@10.12.4 run build
-corepack pnpm@10.12.4 run typecheck
-export NODE_ENV=test WRANGLER_LOG=error WRANGLER_WRITE_LOGS=false
-corepack pnpm@10.12.4 exec tsx --test tests/launch-runtime/managed-relay.test.ts
-corepack pnpm@10.12.4 exec tsx --test --test-concurrency=1 tests/core/{outbound-boundaries,launch-reply-authority,launch-reply-sender,launch-reply-ambiguity,sendgrid-outcomes,capture-intake}.test.ts
+export COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false WRANGLER_SEND_METRICS=false
+mkdir -p "$HOME/tmp"
+export TMPDIR="$HOME/tmp"
+~/reap corepack pnpm@10.12.4 install --frozen-lockfile
+node --import ./scripts/verify-plan.mjs scripts/verification-ci.mjs --plan
+node scripts/verification-inventory.mjs
+~/reap corepack pnpm@10.12.4 run build
+~/reap corepack pnpm@10.12.4 exec playwright install chromium --only-shell
+~/reap corepack pnpm@10.12.4 run typecheck
 node src/base/contract-docs.mjs check
-corepack pnpm@10.12.4 run agent:surface
-corepack pnpm@10.12.4 run source:check
+~/reap corepack pnpm@10.12.4 run agent:surface
+~/reap corepack pnpm@10.12.4 run check:boundaries
+export NODE_ENV=test WRANGLER_LOG=error WRANGLER_WRITE_LOGS=false NODE_COMPILE_CACHE="$HOME/node-cache"
+~/reap corepack pnpm@10.12.4 exec tsx --test tests/launch-runtime/mail-ingress.test.ts
+~/reap corepack pnpm@10.12.4 exec tsx --test --test-concurrency=1 tests/core/{outbound-boundaries,launch-reply-authority,launch-reply-sender,launch-reply-ambiguity,sendgrid-outcomes,capture-intake}.test.ts
+unset NODE_ENV WRANGLER_LOG WRANGLER_WRITE_LOGS NODE_COMPILE_CACHE
+~/reap corepack pnpm@10.12.4 run source:check
 git diff --check
+git diff --cached --check
 ```
 
-**Builder results.** Install, build, typecheck, the new Worker journey (1/1 from empty D1), contract, surface, source and diff checks exited 0. The core command exited 1 cold. All seven fixtures hit the existing 60-second Wrangler setup timeout before assertions, including the opt-out case run alone.
+**Builder results.** All commands above exited 0 on the repair. The combined Worker and Chromium case passed 1/1 in 132 seconds. The six core files passed 7/7 in 583 seconds with cold local migrations and the existing 60-second fixture setup limit. No preloaded database, retry or timeout change. The earlier builder reported seven setup timeouts. This run establishes local results only. No full suite, CI run inspection, adoption or live traffic.
 
-The same core command with a builder-local `NODE_OPTIONS="--require=$HOME/prepare-d1.cjs"` prefix exited 0 (7/7). That setup copied only the empty migrated `v3/d1` into each new disposable fixture directory immediately before Wrangler checked migrations. It used all 93 migrations prepared once with `node node_modules/wrangler/wrangler-dist/cli.js d1 migrations apply DB --local --config wrangler.jsonc --persist-to "$TMPDIR/bench"`. No shared test, timeout or assertion changed. The new journey runs its own full migration command and needs no preload.
+For this edit, stage the test paths and this note, run `node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock`, then stage `sources.lock.json` before the source and diff checks.
 
 ## Managed request and receipt
 
@@ -79,4 +93,4 @@ Send multipart (256 KiB limit) with `from` (one sender consistent with any raw F
 
 Bind installation, authorized sender domain, single recipient, stable submission identity and final RFC ID together at the relay. Return the actual ID on acceptance and preserve it on the delivered message. Ensure responses reach an authenticated receiving mailbox. Agree how lost receipts and provider IDs that differ from RFC IDs map back to a durable local send. Preserve event identity, occurrence, receipt and routing evidence. Establish separate inbound verification and reply routing. Quarantine ambiguous or foreign evidence. Never guess a join by address or adopt trust from a receipt.
 
-Only synthetic loopback is covered. No proof of domain ownership, DNS, signing or alignment, external delivery, provider ID behavior, live callbacks or isolation between two hosted stores. Undo by reverting this test, note, docs index entry and corresponding source lock together. Retain the existing store, receipts, schedules and suppression history. No migration, reset, replay, capability rotation or permission change is needed.
+Only synthetic loopback is covered. No proof of domain ownership, DNS, signing or alignment, external delivery, provider ID behavior, live callbacks or isolation between two hosted stores. Undo this repair by reverting the mail-ingress registration, managed relay file rename and assertions, this note and source lock together. That restores the over-budget plan. Retain the existing store, receipts, schedules and suppression history. No migration, reset, replay, capability rotation or permission change is needed.
