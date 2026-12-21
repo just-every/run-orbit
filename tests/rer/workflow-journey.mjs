@@ -1,3 +1,4 @@
+import {accountReviewHistory,processDueRuns} from './workflow-history.mjs';
 import {workflowOutcomesBrowserJourney} from './workflow-outcomes-journey.mjs';
 import {workflowValuesBrowserJourney} from './workflow-values-journey.mjs';
 import assert from 'node:assert/strict';
@@ -77,19 +78,8 @@ export async function workflowBrowserJourney({page,fixture,origin,directory},wid
  const current=await request(page,`/api/v1/records/opportunity/${fixture.opportunityId}`,undefined,'GET');
  await request(page,`/api/v1/records/opportunity/${fixture.opportunityId}`,{...current.record,title:'Account review candidate',custom_fields:JSON.parse(current.record.custom_fields_json)},'PUT');
  await settings.getByRole('button',{name:'Execution history',exact:true}).click();
- await settings.getByRole('button',{name:'Process due runs',exact:true}).click();
- const run=settings.getByRole('region',{name:'Execution history',exact:true}).locator('details.workflows-card').filter({hasText:'Prepare account review'}).first();
- await expect(run).toContainText('Completed');
- const record=await request(page,`/api/v1/records/opportunity/${fixture.opportunityId}`,undefined,'GET');assert.equal(record.record.title,'Account review ready');
- await run.locator('summary').first().click();await expect(run.getByText('Trigger and source evidence',{exact:true})).toBeVisible();
- await page.screenshot({path:join(directory,`workflow-execution-${width}.png`),fullPage:false});
- await run.getByRole('button',{name:'Undo applied changes',exact:true}).click();
- // Undo emits a record-change event. Its loop-stopped run can become the first
- // row, so read the retained Undone outcome rather than whichever row is newest.
- const undone=settings.getByRole('region',{name:'Execution history',exact:true}).locator('details.workflows-card').filter({hasText:'Prepare account review'}).filter({has:page.locator(':scope > summary').filter({hasText:'Undone'})});
- await expect(undone).toHaveCount(1);
- await expect(undone.locator(':scope > summary').getByText('Undo inspected every recorded write',{exact:true})).toBeVisible();
- assert.equal((await request(page,`/api/v1/records/opportunity/${fixture.opportunityId}`,undefined,'GET')).record.title,'Account review candidate','Undo restores the title written by this workflow');
+ await processDueRuns(page);
+ await accountReviewHistory({page,directory,width,workflowId:activeWorkflow.id,version:activeWorkflow.activeVersion,recordId:fixture.opportunityId});
  await settings.getByRole('button',{name:'Approvals',exact:true}).click();await expect(settings.getByText('No changes are waiting for approval.',{exact:true})).toBeVisible();await page.screenshot({path:join(directory,`workflow-approvals-${width}.png`),fullPage:false});
  const workflows=await request(page,'/api/workflows',undefined,'GET');for(const workflow of workflows.workflows)await request(page,`/api/workflows/${workflow.id}/pause`,{});
  const material=await request(page,'/api/workflows',{name:'Review the account budget',definition:{trigger:{kind:'record_changed',recordType:'opportunity'},conditions:[{field:'title',operator:'equals',value:'Budget request'}],actions:[{kind:'set',field:'value_cents',value:625000}],delayMinutes:0,order:0}});

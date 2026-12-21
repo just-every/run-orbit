@@ -10294,6 +10294,10 @@
       "sha256": "c7d459a95d2ca4c5dfb4611e5a4d7e8605f7060b936c12ae85ea1037fb2ecf7a",
       "executable": false
     },
+    "tests/e2e/workflow-history.spec.mjs": {
+      "sha256": "351eb514d2fa357df4d876eeb3c640cb439b4dda94f35640caf3cff0ae9ee61a",
+      "executable": false
+    },
     "tests/e2e/zz-notifications.spec.mjs": {
       "sha256": "30b89e7ff34b7aefef053a35cd7ffaa65b161a6f3cc8c30b6dd01fc288fabea2",
       "executable": false
@@ -10930,8 +10934,12 @@
       "sha256": "abc40dcbfcb0db9352a095107a3cc08c1fea33ee8d48349ef0deff10b200dffd",
       "executable": false
     },
+    "tests/rer/workflow-history.mjs": {
+      "sha256": "49db3a02a167d0db46d207c9bdc9409a05643cd5b0e293ae47c307f890d70bbf",
+      "executable": false
+    },
     "tests/rer/workflow-journey.mjs": {
-      "sha256": "25397fa9fd6d73c85a639ab423eb8b4520897b133938a4b6fe5387e1b656c6a1",
+      "sha256": "5f3462a9a439d2ea14d4ed3e6544936dac2f7520da10d9284efd4dfabac943e1",
       "executable": false
     },
     "tests/rer/workflow-outcomes-journey.mjs": {
