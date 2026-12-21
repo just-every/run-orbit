@@ -82,25 +82,26 @@ pairs AS (
 )`;
 
 const outbound = (table:'outbound_messages'|'record_mail_outbound_messages') => `
-  SELECT p.contact_id,p.deal,m.id,m.draft_id,m.revision,m.message_id,m.recipient_email,m.approved_at,
+  SELECT p.contact_id,p.deal,m.id,m.draft_id,m.revision,m.message_id,m.recipient_email,
+    ${utc('m.created_at')} AS created_at,${utc('m.approved_at')} AS approved_at,
     '${table==='outbound_messages'?'opportunity':'record'}' AS store
   FROM pairs p JOIN ${table} m ON m.opportunity_id=p.deal AND m.contact_id=p.contact_id
-  WHERE m.approved_at>=p.start AND m.approved_at<=?6`;
+  WHERE ${utc('m.created_at')}<=?6 AND ${utc('m.approved_at')}<=?6`;
 
 // updated_at and state can include later delivery changes. Use the recorded
 // acceptance and provider events for this exact message, on the same deal.
-// Both cohorts provide pairs(contact_id, deal, start) and bind the cutoff at ?6.
+// Retain mail before the first intake for reply attribution.
 export const outreach = (historyFilter='') => `
 outbound AS (${outbound('outbound_messages')} UNION ALL ${outbound('record_mail_outbound_messages')}),
 history AS (
   SELECT p.deal,p.contact_id,json_extract(t.payload_json,'$.messageId') AS message,
-    t.kind,t.recorded_at,t.occurred_at,t.id AS entry_id
+    t.kind,${utc('t.recorded_at')} AS recorded_at,t.occurred_at,t.id AS entry_id
   FROM pairs p
   JOIN timeline_entry_records l ON l.record_type='opportunity' AND l.record_id=p.deal
   JOIN timeline_entry_records recipient ON recipient.timeline_entry_id=l.timeline_entry_id
     AND recipient.record_type='contact' AND recipient.record_id=p.contact_id
   JOIN timeline_entries t ON t.id=l.timeline_entry_id
-  WHERE t.recorded_at<=?6 ${historyFilter} AND (
+  WHERE ${utc('t.recorded_at')}<=?6 ${historyFilter} AND (
     (t.kind='message.accepted' AND t.source IN ('workbench','outreach')) OR
     (t.kind IN ('provider.delivered','provider.bounce','provider.dropped') AND t.source='sendgrid'
       AND EXISTS (SELECT 1 FROM mail_provider_events e
@@ -118,36 +119,8 @@ mail AS (
     min(json_array(h.recorded_at,h.entry_id,h.occurred_at)) FILTER (WHERE h.kind='provider.delivered') AS delivery,
     min(h.recorded_at) FILTER (WHERE h.kind IN ('provider.bounce','provider.dropped')) AS failed
   FROM outbound m LEFT JOIN history h ON h.deal=m.deal AND h.contact_id=m.contact_id
-    AND h.message=m.id AND h.recorded_at>=m.approved_at
+    AND h.message=m.id AND h.recorded_at>=max(m.created_at,m.approved_at)
   GROUP BY m.id LIMIT ${evidenceLimit+1}
-)`;
-
-// A receipt alone also exists for unlinked mail. Require the observed human
-// signal, its exact two links, sender, thread and original provider hash.
-// Keep the inbound event ID internal for checking the hashed receipt ID.
-export const replies = (replyFilter='') => `
-replies AS (
-  SELECT p.contact_id,p.deal,s.id,s.received_at,s.occurred_at,
-    s.source_id LIKE 'operator:%' AS testimony,
-    (SELECT count(*) FROM signal_links x WHERE x.signal_id=s.id
-      AND x.record_type IN ('contact','opportunity') AND x.linked_at<=?6) AS links,
-    CASE WHEN length(s.source_event_id)<=998 THEN s.source_event_id END AS event_id,
-    e.id AS receipt,count(m.id) AS matches,min(m.id) AS message
-  FROM pairs p
-  JOIN signal_links person ON person.record_type='contact' AND person.record_id=p.contact_id AND person.linked_at<=?6
-  JOIN signals s ON s.id=person.signal_id AND s.type='email.replied' AND ${customerSignalSql()}
-    AND s.received_at>p.start AND s.received_at<=?6
-  JOIN signal_links deal ON deal.signal_id=s.id AND deal.record_type='opportunity'
-    AND deal.record_id=p.deal AND deal.linked_at<=?6
-  LEFT JOIN mail_provider_events e ON s.source_id='sendgrid-replies' AND s.confidence='observed'
-    AND e.payload_hash=s.payload_hash AND e.created_at<=?6 AND e.id LIKE 'reply:%'
-    AND json_extract(s.payload_json,'$.data.replyClassification')='human'
-    AND json_extract(s.payload_json,'$.data.messageId')=s.source_event_id
-  LEFT JOIN mail m ON m.contact_id=p.contact_id AND m.deal=p.deal AND m.accepted<s.received_at
-    AND lower(trim(m.recipient_email))=lower(trim(json_extract(s.payload_json,'$.email')))
-    AND m.message_id LIKE '<%>' AND instr(json_extract(s.payload_json,'$.data.references'),m.message_id)>0
-  WHERE ${visibleLinks('s.id')} ${replyFilter}
-  GROUP BY p.contact_id,p.deal,s.id,e.id LIMIT ${evidenceLimit+1}
 )`;
 
 export const conversationRows = `UNION ALL

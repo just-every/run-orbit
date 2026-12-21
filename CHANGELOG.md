@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.54 — 2026-12-21
+
+- An agent sponsored by the installation owner can preview, recheck, activate and pause scheduled changes to a contact’s timezone or job title under company policy. The grant conveys no outreach permission. Prospect and form comparisons now agree when a reply names two retained messages and one acceptance was recorded late. Leave that reply uncredited.
+
+### Upgrade and recovery
+
+No migration from 0.4.53. Discard old comparison cursors, evidence versions and snapshots. Review each new workflow scope separately. Keep outreach:continue separate from first contact. Before returning, pause delegated rules and schedules, pause agents, reconcile original approvals and receipts, reject outstanding holds and only then retire grants. Freeze traffic, jobs, writers and timers. Back up privately and rehearse signed 0.4.53 in isolation on the retained installation. Preserve both mail stores, evidence, suppression, erasures, audit, grants, keys, revocations, jobs, receipts and all migrations through 0101. Keep delegated automation and affected comparisons suspended. Check access and data before resuming ordinary work. Require a fresh preview before future activation. Never replay, resend or restore erased data. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.53 — 2026-12-21
 
 - Compare repeat enquiries and supplied prospects against both retained mail histories. Inspect reply links and coverage gaps without counting an ambiguous response as a conversion. Separately authorize a manager to answer an eligible verified question or send one follow-up after a single unanswered acceptance.

@@ -1,7 +1,8 @@
 import {presentRun} from './run-presentation';
 import {saveWorkflowDraft} from './authoring';
 import {isFullOperator} from '../access/identity-class';
-import {resumeWorkflowRun,undoWorkflowRun,undoWorkflowVersion} from './controls';
+import {retireDelegations} from './delegation';
+import {pauseWorkflow,resumeWorkflowRun,undoWorkflowRun,undoWorkflowVersion} from './controls';
 import {uncertainWebhook,workflowResumeStates} from './run-claims';
 import {guard} from '../identity/store';
 import type {ProviderFetch} from '../capture/providers/config';
@@ -41,6 +42,7 @@ export function workflowRoutes(db:D1Database,options:{fetcher?:ProviderFetch;now
 
  for(const decision of ['accept','decline'] as const)app.post(`/approvals/:id/${decision}`,async c=>{
   const a=actor(c),id=c.req.param('id'),approval=await db.prepare('SELECT * FROM workflow_approvals WHERE id=?').bind(id).first<any>();if(!approval)throw new WorkflowError(404,'Approval item not found.');if(approval.approver_id!==a)throw new WorkflowError(403,'Only the named approver can decide this item.');if(approval.status!=='pending')throw new WorkflowError(409,'This item is no longer pending.');if(Date.parse(approval.created_at)<=Date.parse(now())-7*86400000){await db.prepare("UPDATE workflow_approvals SET status='expired',decided_at=? WHERE id=?").bind(now(),id).run();throw new WorkflowError(409,'The approval expired after seven days.');}
+  if(decision==='accept')await retireDelegations(db);
   const r=await runById(db,approval.run_id);if(!['needs_approval','queued','running'].includes(r.status))throw new WorkflowError(409,'The workflow run is no longer awaiting approval.');const v=await db.prepare('SELECT * FROM workflow_versions WHERE workflow_id=? AND version=?').bind(r.workflow_id,r.version).first<Version>(),e=await eventById(db,r.event_id);if(!v||v.status!=='active'||!e)throw new WorkflowError(409,'Workflow version or trigger is no longer active.');const activator=await owner(db,r.owner_id);if(activator.version!==v.authority_version)throw new WorkflowError(403,'Activator authority changed; re-activation is required.');const row=await record(db,r.record_type,r.record_id);if(!row||!matches(row,JSON.parse(v.definition_json),now()))throw new WorkflowError(409,'condition no longer true');
   if(decision==='accept'&&!await sourceAvailable(db,e,r.owner_id,JSON.parse(v.definition_json)))throw new WorkflowError(409,'Trigger evidence is no longer available.');
   const p=JSON.parse(approval.plan_json) as WorkflowRecordPlan;if(decision==='accept'){const limit=JSON.parse(v.definition_json).writeLimitPerHour??10000,allowance=await writeAllowance(db,v.workflow_id,now(),limit);if(!allowance.available)throw new WorkflowError(429,`Hourly record write limit ${limit}; next window ${allowance.nextAt}`);const ctx=workflowContext(db,v,e,r.id,now(),0);ctx.approvedWriteId=p.id;ctx.writeFences=[db.prepare("INSERT INTO runtime_controls(name,value) VALUES('workflow_chain',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").bind(r.chain_json),rateFence(db,v.workflow_id,now(),JSON.parse(v.definition_json).writeLimitPerHour??10000),authorityFence(db,r.owner_id,v.authority_version!),activeFence(db,v),guard(db,{sql:"EXISTS(SELECT 1 FROM workflow_approvals WHERE id=? AND status='pending' AND approver_id=?) AND EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active') AND EXISTS(SELECT 1 FROM workflow_runs WHERE id=? AND status IN('needs_approval','queued','running'))",args:[id,a,a,r.id]})];ctx.afterWriteStatements=[db.prepare("UPDATE workflow_approvals SET status='accepted',decided_at=?,decided_by=? WHERE id=? AND status='pending'").bind(now(),a,id),workflowAudit(db,a,'approved',r.workflow_id,{runId:r.id,approvalId:id},now()),db.prepare("DELETE FROM runtime_controls WHERE name='workflow_chain'")];await applyRecordPlan(ctx,p);}else await db.prepare("UPDATE workflow_approvals SET status='declined',decided_at=?,decided_by=? WHERE id=? AND status='pending'").bind(now(),a,id).run();await db.prepare("UPDATE workflow_runs SET status='queued',reason='Approval decision recorded',due_at=?,updated_at=? WHERE id=? AND status='needs_approval' AND NOT EXISTS(SELECT 1 FROM workflow_approvals WHERE run_id=? AND status='pending')").bind(now(),now(),r.id,r.id).run();return c.json({decided:true});
@@ -53,7 +55,7 @@ export function workflowRoutes(db:D1Database,options:{fetcher?:ProviderFetch;now
   const {previewId}=z.object({previewId:z.string()}).strict().parse(await c.req.json());
   return c.json(await activateVersion(db,actor(c),c.req.param('id'),previewId,now()));
  });
- app.post('/:id/pause',async c=>{const a=actor(c),authority=await owner(db,a);await db.batch([authorityFence(db,a,authority.version),db.prepare("UPDATE workflow_versions SET status='paused' WHERE workflow_id=? AND status='active'").bind(c.req.param('id')),workflowAudit(db,a,'paused',c.req.param('id'),{},now())]);return c.json({paused:true});});
+ app.post('/:id/pause',async c=>c.json(await pauseWorkflow(db,actor(c),c.req.param('id'),now())));
  app.post('/:id/undo',async c=>c.json(await undoWorkflowVersion(db,actor(c),c.req.param('id'),z.object({version:z.number().int().positive(),from:z.iso.datetime(),to:z.iso.datetime()}).strict().parse(await c.req.json()),now())));
  app.post('/:id',c=>save(c,c.req.param('id')));
  return app;

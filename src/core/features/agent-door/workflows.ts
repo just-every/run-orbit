@@ -1,3 +1,4 @@
+import {workflowManagement} from './workflow-management';
 import {defineTool,ToolRefusal,type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import {refused,reread} from './answers';
 import {z} from 'zod';
@@ -48,5 +49,5 @@ export function workflowTools(bindings:PlatformBindings){
    const result=await saveWorkflowDraft(db,ctx.person.id,{name:args.name,definition:args.definition},new Date(ctx.now()).toISOString(),String(args.id),Number(args.source_version));
    ctx.emit('workflow.draft_saved',`orbit://workflows/${args.id}`);
    return {result};
-  })})];
+  })}),...workflowManagement(bindings,nativeWorkflow)];
 }

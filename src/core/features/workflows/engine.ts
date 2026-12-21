@@ -1,7 +1,8 @@
 import type {ProviderFetch} from '../capture/providers/config';
 import {createId} from '../../shared/ids';
 import {scheduledEvents} from './schedule';
-import {clearGuards,guard} from '../identity/store';
+import {activation,retireDelegations} from './delegation';
+import {clearGuards,guard,refused} from '../identity/store';
 import {archiveImportActive} from '../../platform/archive-maintenance';
 import {owner,record,matches,eventById,authorityFence,activeFence,sourceAvailable,rateFence,writeAllowance} from './repository';
 import {planActions,workflowContext,type PlannedAction} from './planning';
@@ -14,10 +15,11 @@ import {type Event,type Run,type Version,type Definition} from './contracts';
 import {recoverInterruptedRuns,workflowClaim,workflowDeadLetterAttempts} from './run-claims';
 export async function collectWorkflowRuns(db:D1Database,at=new Date().toISOString()){
  if(await archiveImportActive(db))return;
+ await retireDelegations(db);
  // Keep partial reviews out of the active-version list. A journal position
  // distinguishes events already present at activation from new clock ties.
  const versions=(await db.prepare(`SELECT workflow_id,version,name,definition_json,status,created_by,created_at,
-  activated_by,activated_at,authority_version,preview_id,NULL AS preview_json,
+  activated_by,activated_at,authority_version,preview_id,json_object('delegation',json_extract(preview_json,'$.delegation')) AS preview_json,
   json_extract(preview_json,'$.scheduleAfter') AS scheduleAfter,
   COALESCE(json_extract(preview_json,'$.activatedThrough'),0) AS activatedThrough
   FROM workflow_versions WHERE status='active'
@@ -37,7 +39,13 @@ export async function collectWorkflowRuns(db:D1Database,at=new Date().toISOStrin
      v.activated_at,v.activated_at,v.activatedThrough,v.workflow_id,v.version).all<Event>()).results;
   for(const e of events){const row=await record(db,e.record_type,e.record_id),saved=await db.prepare('SELECT values_json FROM workflow_event_snapshots WHERE event_id=? AND record_type=? AND record_id=?').bind(e.id,e.record_type,e.record_id).first<string>('values_json');const eligible=!!row&&!!saved&&matches(JSON.parse(saved),d,e.occurred_at)&&await sourceAvailable(db,e,v.activated_by!,d);const id=createId(),chain=JSON.parse(e.chain_json) as string[],loop=chain.includes(v.workflow_id)||chain.length>=5,beforeActivation=e.occurred_at<v.activated_at!,plans=loop||!eligible||beforeActivation?[]:await planActions(db,v,e,id,at);
    const rotations=plans.flatMap((p,index)=>p.effect?.rotationCursor===undefined?[]:[{index,cursor:p.effect.rotationCursor}]);
-   await db.batch([...rotations.map(r=>guard(db,{sql:'COALESCE((SELECT cursor FROM workflow_rotation WHERE workflow_id=? AND action_index=?),0)=?',args:[v.workflow_id,r.index,r.cursor]})),db.prepare("INSERT OR IGNORE INTO workflow_runs(id,workflow_id,version,event_id,record_type,record_id,owner_id,status,reason,due_at,created_at,updated_at,plan_json,chain_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,v.workflow_id,v.version,e.id,e.record_type,e.record_id,v.activated_by,!eligible?'ignored':beforeActivation?'skipped':loop?'stopped':'queued',!eligible?'Trigger conditions or evidence did not qualify':beforeActivation?'Activity occurred before this workflow version was activated. Older activities are not replayed.':loop?'Workflow loop stopped':null,new Date(Date.parse(e.occurred_at)+d.delayMinutes*60000).toISOString(),at,at,JSON.stringify(plans),JSON.stringify([...chain,v.workflow_id])),...rotations.map(r=>db.prepare('INSERT INTO workflow_rotation SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM workflow_runs WHERE id=?) ON CONFLICT(workflow_id,action_index) DO UPDATE SET cursor=excluded.cursor').bind(v.workflow_id,r.index,r.cursor+1,id))]);
+   const delegated=activation(v);
+   try{
+    await db.batch([...(delegated?[activeFence(db,v)]:[]),...rotations.map(r=>guard(db,{sql:'COALESCE((SELECT cursor FROM workflow_rotation WHERE workflow_id=? AND action_index=?),0)=?',args:[v.workflow_id,r.index,r.cursor]})),db.prepare("INSERT OR IGNORE INTO workflow_runs(id,workflow_id,version,event_id,record_type,record_id,owner_id,status,reason,due_at,created_at,updated_at,plan_json,chain_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,v.workflow_id,v.version,e.id,e.record_type,e.record_id,v.activated_by,!eligible?'ignored':beforeActivation?'skipped':loop?'stopped':'queued',!eligible?'Trigger conditions or evidence did not qualify':beforeActivation?'Activity occurred before this workflow version was activated. Older activities are not replayed.':loop?'Workflow loop stopped':null,new Date(Date.parse(e.occurred_at)+d.delayMinutes*60000).toISOString(),at,at,JSON.stringify(plans),JSON.stringify([...chain,v.workflow_id])),...rotations.map(r=>db.prepare('INSERT INTO workflow_rotation SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM workflow_runs WHERE id=?) ON CONFLICT(workflow_id,action_index) DO UPDATE SET cursor=excluded.cursor').bind(v.workflow_id,r.index,r.cursor+1,id)),...(delegated?[clearGuards(db)]:[])]);
+   }catch(error){
+    if(!delegated||!refused(error))throw error;
+    break;
+   }
   }
  }
 }
@@ -48,6 +56,7 @@ async function deferRun(db:D1Database,run:Run,limit:number,nextAt:string,at:stri
 }
 export async function dispatchWorkflowRuns(db:D1Database,options:{at?:string;fetcher?:ProviderFetch}={}){
  const now=()=>options.at??new Date().toISOString(),at=now();if(await archiveImportActive(db))return;
+ await retireDelegations(db);
  await recoverInterruptedRuns(db,at);
  await db.prepare("UPDATE workflow_approvals SET status='expired',decided_at=? WHERE status='pending' AND created_at<=?").bind(at,new Date(Date.parse(at)-7*86400000).toISOString()).run();
  await db.prepare("UPDATE workflow_runs SET status='queued',reason='Approval decisions complete',due_at=?,updated_at=? WHERE status='needs_approval' AND NOT EXISTS(SELECT 1 FROM workflow_approvals WHERE run_id=workflow_runs.id AND status='pending')").bind(at,at).run();
@@ -58,7 +67,7 @@ export async function dispatchWorkflowRuns(db:D1Database,options:{at?:string;fet
   run.attempts+=1;
   const claim=workflowClaim(run);
   const v=await db.prepare('SELECT * FROM workflow_versions WHERE workflow_id=? AND version=?').bind(run.workflow_id,run.version).first<Version>(),e=await eventById(db,run.event_id);
-  if(!v||v.status!=='active'){await stop(db,run,'stopped','version replaced',at);continue;}
+  if(!v||v.status!=='active'){await stop(db,run,'stopped',v?.status==='needs_reactivation'?'Revoked authority; workflow needs re-activation':'version replaced',at);continue;}
   try{
    const authority=await owner(db,run.owner_id);if(authority.version!==v.authority_version)throw new Error('Authority changed; workflow needs re-activation.');
   }catch{await db.prepare(`UPDATE workflow_versions SET status='needs_reactivation' WHERE workflow_id=? AND version=? AND ${claim.sql}`).bind(v.workflow_id,v.version,...claim.args).run();await stop(db,run,'stopped','Revoked authority; workflow needs re-activation',now());continue;}

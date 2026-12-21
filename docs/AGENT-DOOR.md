@@ -647,13 +647,14 @@ window. Leave the filter out when reconciling totals.
   must each be through the cutoff. Keep `acceptanceOccurredAt`, the sender's
   `occurredAt` and the provider's `deliveryOccurredAt` separate from local
   recording times. A late report cannot backdate a result.
-- Orbit checks references against earlier accepted mail in **both** stores
-  for that exact pair and sender before applying the intake boundary.
-  A reply citing two such messages stays ambiguous even when the window
-  excludes the first. A referenced earlier approval for that recipient
-  and deal with missing or conflicting acceptance evidence also blocks
-  a unique match. Excluded signals and message references supply no
-  reply detail. The comparison returns no correspondence or addresses.
+- As in form cohorts, Orbit checks references against mail created and
+  approved by the time of the reply in **both** stores for that exact
+  pair and sender. A reply naming two retained messages stays ambiguous
+  even if one predates intake or its acceptance was recorded late, is
+  missing or conflicts with another receipt. A reply naming just one
+  message without a unique acceptance recorded before the reply is
+  unmatched. Only matched signals appear in `supply.replies`. The
+  comparison returns no correspondence or addresses.
 
 `total.opportunities` counts distinct linked deals. `reached` counts those
 with recorded acceptance. `delivered` needs a provider delivery report on
@@ -689,20 +690,16 @@ detail. Try a smaller interval. If one pair's retained history alone
 exceeds the limit, leave the comparison unknown.
 
 After a frozen install, run `pnpm run build:app`, then
+`pnpm exec tsx tests/agent-door/reply-attribution.mjs`,
 `pnpm exec tsx tests/agent-door/supply-reply-links.mjs`,
 `pnpm exec tsx tests/agent-door/supply-reach.mjs` and
 `pnpm exec tsx tests/agent-door/outreach-history.mjs`. These use the built
 Worker, isolated synthetic stores and local mail edges.
 
-To undo on a retained store, suspend comparisons and resolve or cancel
-pending approvals. Pause traffic and jobs, take a private backup and
-rehearse the previous signed 0.4.50 build on a disposable copy. Keep the
-installation, bindings, migration ledger through 0101, records, receipts,
-approvals, audit, erasures, suppression, Stop, grants, deadlines and
-revocations intact. No migration or backfill is needed. Discard comparison
-versions and cursors. Use ordinary reads without `supplyReach` on 0.4.50
-because narrower windows can misattribute replies there. Verify retained
-data and access before resuming. Never replay intake or sends.
+For a return to signed 0.4.53, suspend both comparisons. Discard evidence
+versions, snapshots and cursors. A late acceptance can give a mixed reply
+false credit on that build. Use the [retained-store procedure](#reproduce-and-undo-in-the-lab)
+and keep comparisons suspended until a corrected version is installed.
 
 ### Check one supplied opportunity
 
@@ -1024,15 +1021,18 @@ corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-guards.mjs
 corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-enquiry.mjs
 ```
 
-To undo on a retained store, pause agents, revoke the new consent and reject
-pending conversation approvals. Stop incoming traffic and jobs. Reconcile
-in-flight outcomes without resending and back up the stopped installation.
-Rehearse returning to the preceding source on a private copy of the same
-store. There is no new migration. Keep the ledger, contact stops, erasure
-journal, approvals, revocations, idempotency records, audit and both mail
-stores. Verify the earlier door lacks this tool and that the existing
-receipts and permissions remain intact before resuming. Code rollback
-cannot recall accepted mail or renew a grant.
+Before returning to signed 0.4.53, pause delegated rules and schedules,
+pause agents and stop new requests. Reconcile original decisions, holds and
+mail receipts. Reject unexecuted holds before retiring the affected grants.
+Freeze jobs, timers and writers. Back up privately and rehearse in isolation
+on the retained installation. Keep both mail stores, evidence, suppression,
+erasures, approvals, audit, grants, revocations, keys, settings, pending jobs,
+receipts and migration history through 0101. No new migration is required.
+
+Check access and data before resuming ordinary work. Keep delegated automation
+and affected comparisons suspended. Discard old previews, cursors and snapshots.
+Both versions require separate `outreach:continue` consent. Never replay
+intake, resend mail or restore erased data.
 
 ### Act on a reply
 
@@ -1167,7 +1167,8 @@ list. An installation with no active workflows returns an empty array.
 ## Existing workflow drafts
 
 The installation owner can call `orbit.workflows.save_draft` with an existing
-workflow `id`, its current `source_version` from `GET /api/workflows`,
+workflow `id`, its current version as `source_version` from
+`orbit.workflows.drafts` or native `GET /api/workflows`,
 `name`, `definition` and an idempotency key. Optional `expected_revision`
 also checks that native version. The native definition validator and owner
 authority apply; a stale source version refuses atomically.
@@ -1189,8 +1190,35 @@ through `tests/agent-door/native-journey.mjs`.
 
 ## Review a scheduled workflow
 
-With `workflows:write`, replace the example ID and version with the current
-native draft and use a fresh key for each intended edit.
+Use signed Business access for the active, full installation owner. The
+company must delegate each operation explicitly. Existing active-list,
+draft-write and selected-record grants gain no authority. The manager never
+needs the owner's cookie. Use these scope sets with `tools/call`.
+
+| Operation | Exact scopes for that call | Policy class |
+| --- | --- | --- |
+| Find eligible drafts, preview one or recheck it | `workflows:preview records:read` | standard |
+| Edit an existing draft | `workflows:write` | standard |
+| Activate the reviewed version | `workflows:activate records:read records:write` | live |
+| Pause this grant's activation | `workflows:pause` | live |
+| Check active versions | `workflows:read` | standard |
+
+Start with a saved internal contact draft. Find it with this call.
+
+```json
+{"name":"orbit.workflows.drafts","arguments":{}}
+```
+
+Choose an `id` and `version` from `structuredContent.drafts`. Pass a non-null
+`next_offset` as `offset` until it is null, including after empty pages.
+Only the latest draft of an idle workflow can qualify. A running version
+must first be paused by its owner or by the grant that activated it.
+Draft discovery and preview never return other action families.
+
+To change the rule, substitute that ID and version in this lab example.
+Skip the edit if the saved draft is already right. Use a fresh
+`idempotency_key` for each intended mutation or preview page. Retry the
+same request with the same key after an interruption.
 
 ```json
 {
@@ -1211,14 +1239,95 @@ native draft and use a fresh key for each intended edit.
 }
 ```
 
-Ask the owner to open **Settings → Workflows** and choose **Preview changes**.
-The editor follows each continuation. Review the proposed values, approvals,
-errors and 30-day history coverage. A missing snapshot leaves a gap. Only a
-complete, current preview can activate. Start over after a conflict. Narrow
-the rule if either set exceeds 1,000 matches or the saved review is too large.
+Use the returned `workflow.id` and `workflow.version` (2 here) or the
+unchanged draft's ID and version. Start the native review with
 
-Scheduled checks can take several passes. A record can trigger once per
-version per UTC day. Check execution history before acting on a delay.
+```json
+{"name":"orbit.workflows.preview","arguments":{"id":"01MAANJGW3G6BRFJZ5RDQ5SPK3","version":2,"idempotency_key":"operations-page-1"}}
+```
+
+While `complete` is false, use the returned `continuation` exactly once
+on the same draft. Repeat with the next value and a new key for each page.
+
+```json
+{"name":"orbit.workflows.preview","arguments":{"id":"01MAANJGW3G6BRFJZ5RDQ5SPK3","version":2,"continuation":"<returned continuation>","idempotency_key":"operations-page-2"}}
+```
+
+Check the final `definition`, `records`, `historical`, `counts`, errors
+and `historyCoverage`. A missing snapshot leaves a gap in the 30-day
+history. A scan can cross thousands of candidates. Narrow it if either set
+exceeds 1,000 matches or the saved review is too large. Only a complete,
+error-free review supplies a usable `previewId`. Send that value as
+`preview_id` with the exact draft version.
+
+```json
+{"name":"orbit.workflows.activate","arguments":{"id":"01MAANJGW3G6BRFJZ5RDQ5SPK3","version":2,"preview_id":"<returned previewId>","idempotency_key":"lab-start-1"}}
+```
+
+If company policy changes before activation, the old preview alone cannot
+authorize it. The same manager can repeat the dry run under current policy.
+
+```json
+{"name":"orbit.workflows.recheck","arguments":{"id":"01MAANJGW3G6BRFJZ5RDQ5SPK3","version":2,"preview_id":"<returned previewId>"}}
+```
+
+This read leaves the saved preview untouched. Review the full returned plan
+again. For an unchanged plan, include the returned `recheck_id` alongside
+the same `preview_id` in the activation call. The signed read must still
+match the current policy sequence, sponsor, permissions and exact preview.
+If the plan or its inputs changed, or the scan needs another page, start
+again with `orbit.workflows.preview`. A live block still prevents activation.
+If the exact preview was already used and that activation remains current,
+the read returns the workflow ID, version and `status: "activated"`. It
+returns neither record details nor a new `recheck_id`.
+
+Activation and pause each compute one `live` call for service `workflows`.
+Under autonomous policy the manager can finish without an owner click.
+For `input_required`, wait for the named person to decide in Agents, then
+retry the original call. A pending request grants nothing. An elected
+per-record approval still waits for its native approver. A fresh preview
+replaces the prior review. A changed draft, CRM data, field policy or access
+can invalidate review even while approval is pending. Start again after a
+conflict. A native review and a manager review cannot substitute for each other.
+
+Keep the activation receipt. To stop, supply its `activation_id` and version.
+
+```json
+{"name":"orbit.workflows.pause","arguments":{"id":"01MAANJGW3G6BRFJZ5RDQ5SPK3","version":2,"activation_id":"<returned activation_id>","idempotency_key":"operations-pause-1"}}
+```
+
+### Authority lifetime and limits
+
+- Use the same sponsoring owner, agent, specialist, client and consent
+  throughout. Short-lived bearers may rotate. Orbit keeps the activation's
+  decision reference and rechecks the signed policy, Business settings,
+  sponsor, membership, access epoch, agent and consent before delayed work
+  and in the write transaction. A refreshed envelope with the same signed
+  sequence can extend the policy's expiry. A different sequence, settings
+  revision or native permission epoch requires fresh authority.
+- Agent Pause, Business Stop, expired policy, revoked agent or revoked
+  consent prevent delegated effects. Processing marks lost authority
+  `needs_reactivation`. Local Pause also withdraws manager previews and
+  retires active delegations even if resumed before the next scheduled
+  pass. To resume through MCP, save a new version and
+  review it again. The owner can always pause in **Settings → Workflows**.
+  Pause leaves prior writes in history. Native run undo restores only
+  unchanged values. An archive restore requires fresh activation.
+- Only scheduled rules on contacts qualify. Conditions may
+  compare `id`, `job_title` or `timezone` for equality, inequality or
+  emptiness. Every action must set a literal, nonempty `timezone` or
+  `job_title` on the triggering contact. Protected fields, other targets,
+  copy sources, assignment, chosen approvers, mixed actions, tasks, notices,
+  webhooks and customer actions are excluded. Delegated writes cannot
+  trigger another workflow. They grant no permission to send email or
+  continue outreach. Each customer action needs its own scope, current
+  evidence and policy decision. A title edit can invalidate the research
+  behind a pending email approval. After undo, check the evidence again
+  before seeking fresh approval. Review other definitions natively.
+- Scheduled checks can take several passes. A record can trigger once per
+  version per UTC day. The hourly write limit, delayed condition and current
+  value checks still apply. Check execution history before acting on a delay.
+
 After a confirmed native erasure, discard old previews. With `events:read`
 and `records:read`, continue `orbit.events.list` from the last event ID.
 Anonymous positions can be skipped. Keep the returned cursor even if the
@@ -1308,7 +1417,12 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.signals.list` | `signals:read` | standard |
 | `orbit.signals.read` | `signals:read` | standard, sensitive |
 | `orbit.sources.read` | `sources:read` | standard |
+| `orbit.workflows.activate` | `workflows:activate` | live |
+| `orbit.workflows.drafts` | `workflows:preview` | standard |
 | `orbit.workflows.list` | `workflows:read` | standard |
+| `orbit.workflows.pause` | `workflows:pause` | live |
+| `orbit.workflows.preview` | `workflows:preview` | standard |
+| `orbit.workflows.recheck` | `workflows:preview` | standard |
 | `orbit.workflows.save_draft` | `workflows:write` | standard |
 
 ## Current resource template inventory

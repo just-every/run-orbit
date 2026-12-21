@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {WorkflowActions} from './workflows-actions';
 import {WorkflowsPreview} from './workflows-preview';
-import {newWorkflowDefinition,Workflow,WorkflowDefinition,WorkflowField,WorkflowFields,WorkflowMetadata,WorkflowPreview,workflowRequest,WorkflowValueInput,workflowTime,WorkflowActivityRule} from './workflows-types';
+import {newWorkflowDefinition,Workflow,WorkflowDefinition,WorkflowField,WorkflowFields,WorkflowMetadata,WorkflowPreview,workflowRequest,WorkflowValueInput,workflowTime,workflowLabel,WorkflowActivityRule} from './workflows-types';
 
 function validation(name:string,definition:WorkflowDefinition) {
  if(!name.trim())return 'Give the workflow a name.';
@@ -21,7 +21,10 @@ function validation(name:string,definition:WorkflowDefinition) {
 }
 
 export function WorkflowsEditor({initial,metadata,onSaved,onAction}:{initial?:Workflow;metadata:WorkflowMetadata;onSaved:(workflow:Workflow)=>void;onAction:()=>Promise<void>}) {
- const [name,setName]=useState(initial?.name??''),[definition,setDefinition]=useState<WorkflowDefinition>(initial?.definition??newWorkflowDefinition()),[saved,setSaved]=useState(initial),[status,setStatus]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[preview,setPreview]=useState<WorkflowPreview>();
+ const [name,setName]=useState(initial?.name??''),[definition,setDefinition]=useState<WorkflowDefinition>(initial?.definition??newWorkflowDefinition()),[localSave,setSaved]=useState(initial),[status,setStatus]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[preview,setPreview]=useState<WorkflowPreview>();
+ // Refresh the displayed state after Pause without replacing in-progress edits.
+ const saved=initial&&initial.version===localSave?.version?initial:localSave;
+ const message=status==='Workflow activated'&&saved?.status==='paused'?'':status;
  const payload=JSON.stringify({name,definition}),lastSaved=useRef(initial?payload:''),current=useRef({name,definition,payload}),identity=useRef(initial),queue=useRef(Promise.resolve()),mounted=useRef(true);
  current.current={name,definition,payload};
  const valid=validation(name,definition),dirty=payload!==lastSaved.current;
@@ -67,7 +70,7 @@ export function WorkflowsEditor({initial,metadata,onSaved,onAction}:{initial?:Wo
  }
  async function activate(){if(!preview||!identity.current)return;setBusy(true);setError('');try{await workflowRequest(`/${encodeURIComponent(identity.current.id)}/activate`,{previewId:preview.previewId});setSaved({...identity.current,status:'active'});setPreview(undefined);setStatus('Workflow activated');await onAction();}catch(caught){setError((caught as Error).message);}finally{setBusy(false);}}
  const change=(patch:Partial<WorkflowDefinition>)=>setDefinition({...definition,...patch});
- return <div className="workflows-editor workbench-form"><div className="workflows-heading"><h3>{saved?'Edit workflow':'New workflow'}</h3><span className="workflows-meta" role="status">{status||`Version ${saved?.version??1} · Draft`}</span></div>
+ return <div className="workflows-editor workbench-form"><div className="workflows-heading"><h3>{saved?'Edit workflow':'New workflow'}</h3><span className="workflows-meta" role="status">{message||`Version ${saved?.version??1} · ${workflowLabel(saved?.status??'draft')}`}</span></div>
   <label>Workflow name<input required maxLength={100} value={name} onChange={event=>setName(event.target.value)}/></label>
   {saved&&<p className="workflows-note">Version {saved.version} · {saved.status}{saved.activatedAt?` · Activated ${workflowTime(saved.activatedAt)}`:''}. Changes create a draft that needs a new preview and activation.</p>}
   <WorkflowFields/>

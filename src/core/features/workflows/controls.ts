@@ -1,9 +1,34 @@
-import {guard,clearGuards} from '../identity/store';
+import {stopDelegatedRuns} from './delegation';
+import {guard,clearGuards,refused} from '../identity/store';
 import {WorkflowError,type Version} from './contracts';
 import {owner,runById,eventById,workflowAudit,authorityFence} from './repository';
 import {workflowContext} from './planning';
 import {undoRecordWrite} from './record-writes';
 import {uncertainWebhook,workflowResumeStates} from './run-claims';
+
+export async function pauseWorkflow(db:D1Database,actor:string,id:string,at:string,delegated?:{version:number;operationId:string;principal:string}){
+ const authority=await owner(db,actor);
+ try{
+  await db.batch([
+   authorityFence(db,actor,authority.version),
+   ...(delegated?[guard(db,{sql:`EXISTS(SELECT 1 FROM workflow_versions WHERE workflow_id=? AND version=?
+    AND status='active' AND activated_by=? AND json_extract(preview_json,'$.delegation.operationId')=?
+    AND json_extract(preview_json,'$.delegation.principal')=?)`,
+    args:[id,delegated.version,actor,delegated.operationId,delegated.principal]})]:[]),
+   ...stopDelegatedRuns(db,id,at),
+   db.prepare("UPDATE workflow_versions SET status='paused' WHERE workflow_id=? AND status='active'").bind(id),
+   // An owner pause also withdraws a manager review awaiting approval.
+   db.prepare(`UPDATE workflow_versions SET preview_json=NULL,preview_id=NULL WHERE workflow_id=?
+    AND status='draft' AND json_extract(preview_json,'$.review.grant') IS NOT NULL`).bind(id),
+   workflowAudit(db,actor,'paused',id,delegated?{version:delegated.version,activation:delegated.operationId}:{},at),
+   clearGuards(db)
+  ]);
+ }catch(error){
+  if(refused(error))throw new WorkflowError(409,'The running version or authority changed.');
+  throw error;
+ }
+ return {paused:true};
+}
 
 export async function resumeWorkflowRun(db:D1Database,actor:string,id:string,at:string){
  const authority=await owner(db,actor), run=await runById(db,id);

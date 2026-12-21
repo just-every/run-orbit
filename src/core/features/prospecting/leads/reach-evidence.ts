@@ -1,4 +1,5 @@
-import {evidenceLimit,outreach,replies,visibility,visibleLinks} from '../../forms/enquiry-evidence';
+import {evidenceLimit,outreach,visibility,visibleLinks} from '../../forms/enquiry-evidence';
+import {replyHistory} from '../../forms/enquiry-history';
 import {customerSignalSql} from '../../signals/test-events';
 import {leadSupplySourceId} from '../../ingestion/source-authority';
 import {leadSignalType} from './supply';
@@ -43,10 +44,7 @@ intake AS (
   LIMIT ${evidenceLimit+1}
 ),
 pairs AS (
-  -- The shared mail query takes a lower bound on approval. For supply
-  -- search all retained approvals for this exact pair through the cutoff.
-  -- Only candidate replies need to follow the first intake in the window.
-  SELECT contact_id,deal,company_id,'' AS start,min(received_at) AS added_at FROM intake
+  SELECT contact_id,deal,company_id,min(received_at) AS start FROM intake
   WHERE link='linked' GROUP BY contact_id,deal,company_id
 )`;
 
@@ -56,12 +54,12 @@ const historyFilter = `AND NOT EXISTS (
       OR (other.record_type='opportunity' AND other.record_id<>p.deal)
       OR (other.record_type='company' AND other.record_id<>p.company_id))
 )`;
-const replyFilter = `AND s.received_at>p.added_at AND s.created_at<=?6 AND NOT EXISTS (
+const replyFilter = `${visibleLinks('s.id')} AND NOT EXISTS (
   SELECT 1 FROM signal_links other WHERE other.signal_id=s.id AND other.record_type='company'
     AND other.record_id<>p.company_id AND other.linked_at<=?6
 )`;
 
-const evidence = `WITH ${visibility},${intake},${outreach(historyFilter)},${replies(replyFilter)}`;
+const evidence = `WITH ${visibility},${intake},${outreach(historyFilter)},${replyHistory(evidenceLimit,replyFilter)}`;
 
 // Classify the entire bounded evidence set, independent of detail paging.
 // Counting needs no provider identifiers or correspondence in the result.
@@ -69,21 +67,6 @@ export const reachMeasureSql = `${evidence}
 SELECT count(*) AS records FROM (
   SELECT 1 FROM intake UNION ALL SELECT 1 FROM mail UNION ALL SELECT 1 FROM replies LIMIT ${evidenceLimit+1}
 )`;
-
-// A missing or non-unique acceptance on a referenced, earlier approval
-// leaves that reference unresolved. It cannot establish another match.
-// Keep these comparisons inside D1 so no addresses or headers leave it.
-const matchCount = `CASE
-  WHEN r.matches<>1 THEN r.matches
-  WHEN json_type(s.payload_json,'$.data.references') IS NOT 'text'
-    OR json_type(s.payload_json,'$.email') IS NOT 'text' OR trim(json_extract(s.payload_json,'$.email'))=''
-    OR EXISTS (
-      SELECT 1 FROM mail m WHERE m.contact_id=r.contact_id AND m.deal=r.deal
-        AND m.approved_at<r.received_at AND m.accepted IS NULL
-        AND lower(trim(m.recipient_email))=lower(trim(json_extract(s.payload_json,'$.email')))
-        AND m.message_id LIKE '<%>' AND instr(json_extract(s.payload_json,'$.data.references'),m.message_id)>0
-    ) THEN 0
-  ELSE 1 END`;
 
 export const reachEvidenceSql = `${evidence}
 SELECT 'lead' AS kind,json_object(
@@ -99,14 +82,11 @@ SELECT 'mail',json_object('contact_id',m.contact_id,'opportunityId',m.deal,'mess
 FROM mail m LEFT JOIN timeline_entries t ON t.id=m.acceptance_entry
 UNION ALL
 SELECT 'reply',json_object('contact_id',r.contact_id,'opportunityId',r.deal,'signalId',r.id,
-  'receivedAt',r.received_at,'occurredAt',r.occurred_at,'receiptRecordedAt',e.created_at,
-  'contactLinkedAt',person.linked_at,'opportunityLinkedAt',deal.linked_at,
+  'receivedAt',r.received_at,'occurredAt',r.occurred_at,'receiptRecordedAt',r.receipt_recorded_at,
+  'contactLinkedAt',r.contact_linked_at,'opportunityLinkedAt',r.opportunity_linked_at,
   'testimony',r.testimony,'links',r.links,'eventId',r.event_id,'receipt',r.receipt,
-  'matches',${matchCount},'messageId',CASE WHEN r.matches=1 THEN r.message END)
-FROM replies r JOIN signals s ON s.id=r.id
-LEFT JOIN mail_provider_events e ON e.id=r.receipt
-JOIN signal_links person ON person.signal_id=r.id AND person.record_type='contact' AND person.record_id=r.contact_id
-JOIN signal_links deal ON deal.signal_id=r.id AND deal.record_type='opportunity' AND deal.record_id=r.deal
+  'matches',r.matches,'messageId',r.message)
+FROM replies r
 LIMIT ${evidenceLimit+1}`;
 
 export function reachBindings(from:string,to:string,asOf:string) {
