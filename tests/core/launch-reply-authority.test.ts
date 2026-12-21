@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {launchFixture} from '../support/launch-fixture';
-import {signedReplies,replyForm} from '../support/signed-reply';
+import {signedReplies,replyForm,bindReturnMailbox,routeReply} from '../support/signed-reply';
 import {createId} from '../../src/core/shared/ids';
 import {archiveHash} from '../../src/core/features/records/archive-schema';
 import {generateKeyPairSync,sign} from 'node:crypto';
@@ -10,6 +10,7 @@ import {createMailEventRoutes} from '../../src/core/features/outreach/provider-r
 test('OUT-015 automatic/foreign replies never stop follow-up; inferred reports and untracked opens stay distinct; AGENT-002 reported opens without a reply become an inferred, cited deal risk',async()=>{
  const f=await launchFixture();try{
   const a=await f.customer(),b=await f.customer(),sent=await f.message(a.contactId,a.opportunityId,'queued'),scheduled=await f.message(a.contactId,a.opportunityId),post=signedReplies(f.db);
+  await bindReturnMailbox(f.db,sent.id);
   const foreign='visitor@elsewhere.test';
   const snapshot=async()=>archiveHash(await Promise.all(['signals','signal_links','timeline_entries','drafts','outbound_messages','opportunities','unlinked_replies','mail_provider_events'].map(async table=>(await f.db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()).results)));
   const before=await snapshot();
@@ -80,7 +81,7 @@ test('OUT-015 automatic/foreign replies never stop follow-up; inferred reports a
   const pending=await businessState();
   const automaticHeaders=['Auto-Submitted: auto-replied','Auto-Submitted: auto-generated\r\nAuto-Submitted: no','X-Autoreply: yes','X-Autorespond: yes','Precedence: auto_reply'];
   for(const header of automaticHeaders){
-   const automatic=replyForm(a.email,`<${createId()}@reply.test>`,sent.messageId);automatic.append('headers',header);
+   const automatic=replyForm(a.email,`<${createId()}@reply.test>`,sent.messageId);routeReply(automatic,a.email);automatic.append('headers',header);
    assert.equal((await post(automatic)).status,200);assert.equal((await post(automatic)).status,200);
    assert.equal(await businessState(),pending,'Automatic replies leave follow-up, drafts, score and queue unchanged');
   }
@@ -94,21 +95,27 @@ test('OUT-015 automatic/foreign replies never stop follow-up; inferred reports a
   const foreignBefore=replyForm(foreign,`<${createId()}@reply.test>`,sent.messageId);foreignBefore.append('headers',`From: Visitor <${foreign}>`);
   assert.equal((await post(foreignBefore)).status,200);assert.equal(await businessState(),pending,'A foreign sender cannot stop the native recipient follow-up');
   const ambiguous=replyForm(a.email,`<${createId()}@reply.test>`,`${sent.messageId} ${(await f.message(b.contactId,b.opportunityId,'accepted')).messageId}`);
+  routeReply(ambiguous,a.email);
   const ambiguousBefore=await businessState();assert.equal((await post(ambiguous)).status,200);assert.equal(await businessState(),ambiguousBefore,'Cross-opportunity thread references cannot stop follow-up');
+  const unseen=routeReply(replyForm(a.email,`<${createId()}@reply.test>`,sent.messageId),a.email);
+  unseen.append('headers',`From: Native customer <${a.email}>\r\nReferences: <unseen@reply.test>\r\nIn-Reply-To: ${sent.messageId}`);
+  assert.deepEqual(await (await post(unseen)).json(),{accepted:true,results:[{index:0,outcome:'unlinked'}]});
+  assert.deepEqual(await (await post(unseen)).json(),{accepted:true,results:[{index:0,outcome:'unlinked'}]});
+  assert.equal(await businessState(),ambiguousBefore,'An unknown additional parent cannot inherit the verified thread');
   const automaticCount=automaticHeaders.length+1;
   const agreement=replyForm(`"Native customer" <${a.email.toUpperCase()}>`,`<${createId()}@reply.test>`,sent.messageId);
-  agreement.append('headers','Auto-Submitted: no');
-  agreement.append('headers',`From: Native customer <${a.email}>\r\nReferences: <unseen@reply.test>\r\nIn-Reply-To: ${sent.messageId}`);
+  routeReply(agreement,a.email);agreement.append('headers','Auto-Submitted: no');
+  agreement.append('headers',`From: Native customer <${a.email}>\r\nReferences: ${sent.messageId}\r\nIn-Reply-To: ${sent.messageId}`);
   assert.equal((await post(agreement)).status,200);assert.equal((await post(agreement)).status,200);
   assert.equal((await f.db.prepare('SELECT count(*) n FROM signals').first())!.n,automaticCount+1);
   assert.equal((await f.db.prepare("SELECT count(*) n FROM signals WHERE type='email.replied'").first())!.n,1);
   assert.equal((await f.db.prepare('SELECT is_stale FROM drafts WHERE id=?').bind(draft.id).first())!.is_stale,1);
-  assert.equal((await f.db.prepare('SELECT count(*) n FROM mail_provider_events').first())!.n,automaticCount+7);
+  assert.equal((await f.db.prepare('SELECT count(*) n FROM mail_provider_events').first())!.n,automaticCount+8);
   assert.equal((await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(scheduled.id).first())!.state,'cancelled');
-  assert.equal((await post(replyForm(a.email,`<${createId()}@reply.test>`,sent.messageId))).status,200,'Provider forms without raw From remain supported');
+  assert.equal((await post(routeReply(replyForm(a.email,`<${createId()}@reply.test>`,sent.messageId),a.email))).status,200,'Provider forms without raw From remain supported');
   const foreignAgreement=replyForm(foreign,`<${createId()}@reply.test>`,sent.messageId);foreignAgreement.append('headers',`From: Visitor <${foreign}>`);
   assert.equal((await post(foreignAgreement)).status,200);
   assert.equal((await f.db.prepare('SELECT count(*) n FROM signals').first())!.n,automaticCount+2);
-  assert.equal((await f.db.prepare('SELECT count(*) n FROM unlinked_replies WHERE opportunity_id IS NULL').first())!.n,3);
+  assert.equal((await f.db.prepare('SELECT count(*) n FROM unlinked_replies WHERE opportunity_id IS NULL').first())!.n,4);
  }finally{await f.dispose();}
 });

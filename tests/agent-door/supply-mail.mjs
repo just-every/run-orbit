@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {inbound} from './form-reply.mjs';
+import {inbound, retainedAmbiguity} from './form-reply.mjs';
 
 // Only the mail edge is synthetic. Each message goes through the operator's
 // exact review and approval, and every event through signature verification.
@@ -27,6 +27,11 @@ export function supplyMail({worker, provider, sends, operator}) {
     assert.equal(sent.personalizations[0].to[0].email, recipientEmail);
     return {id: message.id, draftId: id, revision, reference, email: recipientEmail, deliveryId: sent.custom_args.rer_delivery_id};
   }
+  async function ambiguous(first, second) {
+    assert.equal(first.email, second.email);
+    await retainedAmbiguity(worker, provider, first.email, first.reference+' '+second.reference,
+      '<'+crypto.randomUUID()+'@thread.example.test>', 'Confidential response');
+  }
   async function reply({email, reference}, headers) {
     const post = await inbound(worker, provider, email, reference,
       '<' + crypto.randomUUID() + '@thread.example.test>', 'Confidential response', headers);
@@ -41,5 +46,5 @@ export function supplyMail({worker, provider, sends, operator}) {
     assert.equal((await worker.request(path, body)).status, 401);
     for (let i = 0; i < 2; i++) assert.equal((await worker.request(path, body, headers)).status, 200);
   }
-  return {draft, approve, reply, report};
+  return {draft, approve, reply, report, ambiguous};
 }

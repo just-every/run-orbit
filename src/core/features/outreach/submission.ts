@@ -21,10 +21,24 @@ export function currentSubmission(db:D1Database,message:string,drafts="drafts"){
  AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))`;
 }
 
-export async function claimProviderSubmission(db:D1Database,id:string,lease?:string){
+/** The exact Reply-To and Message-ID one direct submission carries on the wire. */
+export interface ReturnRoute{replyTo:string;messageId:string}
+export type SubmissionAdmission=(db:D1Database,id:string,lease?:string,route?:ReturnRoute)=>Promise<boolean>;
+
+/** Retain the exact return route of a direct submission in the transaction that lets it cross the send boundary.
+ * Insert-only: a retry under different routing leaves two routes, so neither can attribute a reply. */
+export function returnRouteStatement(db:D1Database,id:string,route:ReturnRoute,at:string){
+ return db.prepare(`INSERT INTO outbound_return_routes(outbound_id,reply_to,message_id,attempt,claimed_at,recorded_at)
+ SELECT id,CASE WHEN message_id=? AND mailbox_source_id IS NULL AND mailbox_address IS NULL
+  AND mailbox_provider IS NULL AND mailbox_connection_id IS NULL THEN ? END,message_id,attempt_count,claimed_at,?
+ FROM outbound_messages WHERE changes()=1 AND id=? AND state='queued' AND mailbox_submission_claimed=1`)
+ .bind(route.messageId,route.replyTo,at,id);
+}
+
+export const claimProviderSubmission:SubmissionAdmission=async(db,id,lease,route)=>{
  // The existing claim column is shared by installation and connected-mailbox sends.
  // -1 reserves local preparation. 1 means the request can cross the send boundary.
- const claim=await db.prepare(`UPDATE outbound_messages SET mailbox_submission_claimed=1
+ const claim=db.prepare(`UPDATE outbound_messages SET mailbox_submission_claimed=1
  WHERE id=? AND state='queued' AND mailbox_submission_claimed=-1 AND ${currentSubmission(db,'outbound_messages')}
  AND (mailbox_source_id IS NULL OR EXISTS(
   SELECT 1 FROM mailbox_send_authorizations a JOIN capture_sources s ON s.id=a.source_id AND s.connection_id=a.connection_id
@@ -33,6 +47,8 @@ export async function claimProviderSubmission(db:D1Database,id:string,lease?:str
   AND a.operator_id=outbound_messages.operator_id AND a.mailbox_address=outbound_messages.mailbox_address
   AND a.provider=outbound_messages.mailbox_provider AND a.state='authorized' AND s.state IN('connected','syncing')
   AND l.lease=? AND l.expires_at>?
- ))`).bind(id,lease??null,Date.now()).run();
- return claim.meta.changes===1;
-}
+ ))`).bind(id,lease??null,Date.now());
+ if(!route)return (await claim.run()).meta.changes===1;
+ const [claimed]=await db.batch([claim,returnRouteStatement(db,id,route,new Date().toISOString())]);
+ return claimed!.meta.changes===1;
+};

@@ -20,7 +20,11 @@ import {signRelayBody} from '../../src/base/sendgrid-event-relay/crypto';
 import {publicIdentity} from '../../src/core/platform/public-rate-limit';
 import {identityVarArgs} from '../support/worker-identity.mjs';
 
-test('emitted Worker verifies each provider before its separate limit, shows a signed bounce as the message outcome, and supports the reviewed native do-not-contact clear',async()=>{
+import {verifyManagedRelay} from './managed-relay';
+
+test('emitted Worker threads managed receipts, checks signed outcomes, replies and opt-out, verifies each provider before its separate limit, shows a signed bounce as the message outcome, and supports the reviewed native do-not-contact clear',async()=>{
+ // Keep managed submissions and their callbacks separate from the saturated ingress buckets.
+ await verifyManagedRelay();
  const fixture=await isolatedDatabase(),port=await availablePort(),origin=`http://127.0.0.1:${port}`,secret=crypto.randomUUID()+crypto.randomUUID(),keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKey=keys.publicKey.export({type:'spki',format:'der'}).toString('base64');
  let worker:ReturnType<typeof spawn>|undefined,browser:Awaited<ReturnType<typeof chromium.launch>>|undefined;
  try{
@@ -46,8 +50,12 @@ test('emitted Worker verifies each provider before its separate limit, shows a s
   const timestamp=String(Math.floor(Date.now()/1000)),body='[]',relayHeaders={'CF-Connecting-IP':ip,'x-rer-mail-timestamp':timestamp,'x-rer-mail-signature':await signRelayBody(secret,timestamp,body)};
   const relay=(signature=relayHeaders['x-rer-mail-signature'])=>fetch(origin+'/api/v1/mail/events/relay',{method:'POST',headers:{...relayHeaders,'x-rer-mail-signature':signature},body});
   assert.equal((await relay('forged')).status,401);assert.equal((await relay('forged')).status,429);assert.equal((await relay()).status,200,'A valid relay survives saturated unsigned and general ingress buckets');
-  const bounce=JSON.stringify([{sg_event_id:createId(),event:'bounce',type:'bounce',reason:'550 5.1.1 Address does not exist',timestamp:Number(timestamp),email:'runtime-buyer@orbit.test',rer_product:'orbit',rer_delivery_id:message.idempotency_key}]);
-  const signature=sign('sha256',Buffer.from(timestamp+bounce),keys.privateKey).toString('base64');assert.equal((await fetch(origin+'/api/v1/mail/events/sendgrid',{method:'POST',headers:{'CF-Connecting-IP':ip,'X-Twilio-Email-Event-Webhook-Timestamp':timestamp,'X-Twilio-Email-Event-Webhook-Signature':signature},body:bounce})).status,200);
+  const item={sg_event_id:createId(),event:'bounce',type:'bounce',reason:'550 5.1.1 Address does not exist',timestamp:Number(timestamp),email:'runtime-buyer@orbit.test',rer_product:'orbit',rer_delivery_id:message.idempotency_key};
+  const bounce=JSON.stringify([{...item,sg_event_id:createId(),email:'other@orbit.test'},item,item,{...item,event:'delivered'}]);
+  const signature=sign('sha256',Buffer.from(timestamp+bounce),keys.privateKey).toString('base64');
+  const direct=await fetch(origin+'/api/v1/mail/events/sendgrid',{method:'POST',headers:{'CF-Connecting-IP':ip,'X-Twilio-Email-Event-Webhook-Timestamp':timestamp,'X-Twilio-Email-Event-Webhook-Signature':signature},body:bounce});
+  assert.equal(direct.status,200);
+  assert.deepEqual(await direct.json(),{accepted:true,results:['conflict','applied','duplicate-of-applied','conflict'].map((outcome,index)=>({index,outcome}))});
   const outcomes=await api('/delivery-outcomes');assert.equal(outcomes.connected,true);assert.ok(outcomes.lastEventAt,'Settings shows the last signed delivery event');
   const sent=await api(`/opportunities/${opportunity.id}/messages`);assert.equal(sent.outcomesTracked,true);assert.equal(sent.messages[0].state,'bounced');assert.equal(sent.messages[0].failure,'550 5.1.1 Address does not exist');
   const form=new FormData();form.set('from','unmatched@customer.test');form.set('text','Runtime genuine reply');form.set('headers',`Message-ID: <${createId()}@customer.test>\r\nDate: ${new Date().toUTCString()}`);const request=new Request(origin+'/api/v1/mail/events/reply',{method:'POST',body:form}),raw=Buffer.from(await request.arrayBuffer());

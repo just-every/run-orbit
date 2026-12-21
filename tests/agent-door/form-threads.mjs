@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 import {formsWorker} from '../support/forms-worker.ts';
 import {mailTransportKeys} from '../support/mail-transport-client.ts';
-import {inbound} from './form-reply.mjs';
+import {inbound, retainedAmbiguity} from './form-reply.mjs';
 import {incompleteReplies} from './reply-cutoff.mjs';
 import {readCohort} from './form-cohort.mjs';
 
@@ -141,7 +141,7 @@ try {
     assert.equal((await deliver()).status, 200);
     assert.equal((await deliver()).status, 200);
   };
-  await post(a + ' ' + b, 'ambiguous');
+  await retainedAmbiguity(worker, provider, email, a + ' ' + b, '<ambiguous@threads.example.test>', 'Confidential');
   const uncertain = await check();
   assert.equal(uncertain.cohort.coverage.ambiguousReplies, 1);
   assert.equal(uncertain.cohort.totals.matchedReplies, 0);

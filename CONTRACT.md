@@ -343,7 +343,7 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### SIGNAL-009 — Signed sources
 
-**Requirement.** Supersedes BASE-ACCESS-004 for the paths the signed signal door and the signed mail-event door only: a request there is authorized by a signature from a source or mail provider configured in this deployment (or, at a source’s the source’s automation door endpoint only, its current private secret in an HTTPS Authorization Bearer header) instead of an operator session, and may write only signals, delivery states, and their timeline entries. The separately scoped application-delegation boundary below is the only additional authorization exception.
+**Requirement.** Supersedes BASE-ACCESS-004 for the paths the signed signal door and the signed mail-event door only: a request there is authorized by a signature from a source or mail provider configured in this deployment (or, at a source’s the source’s automation door endpoint only, its current private secret in an HTTPS Authorization Bearer header) instead of an operator session, and may write only signals, delivery states, and their timeline entries. The separately scoped application-delegation boundary below is the only additional authorization exception. Authenticated mail callbacks report only the input position and disposition per item alongside the transport acknowledgement. An unchanged held receipt stays held. Check delivery identifiers across both stores and require the saved recipient. Preserve independent recipient stops even for a late report.
 
 **Acceptance.**
 1. Exercise signed callbacks and HTTPS source-scoped automation; refuse invalid, disabled and rotated authority while retaining native session and ownership checks.
@@ -540,10 +540,10 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### OUT-004 — Threading
 
-**Requirement.** An outbound message carries message and reference headers that return the customer's reply to the same opportunity. A reply carrying those headers is attached once; a reply without them becomes an unlinked activity for operator review rather than a subject-based guess. For a message sent with no linked opportunity, or to a contact whose deals are won or lost, OUT-017 returns the reply by the same headers to that contact and their company. A reply from any external recipient of the message, To, CC or BCC, threads back the same way onto that replier's contact (OUT-019).
+**Requirement.** Outbound mail carries message and thread headers. Attach a qualifying reply once to the original opportunity or, for deal-less mail, to the contact and company under OUT-017. Preserve recipient-specific attribution under OUT-019. Signed Inbound Parse requires one distinct parent across both stores, the original recipient and current contact matching the sender, and a signed envelope matching the retained direct Reply-To or reviewed connected mailbox. Every retained direct attempt must agree with the current claim. Require one native acceptance with the matching recipient and rendered copy, both occurred and recorded by the mail Date. Hold ambiguous, early, managed and unbound returns. Automatic mail never counts as human. Capture retains its separate authority.
 
 **Acceptance.**
-1. Deliver correct, foreign and absent reply headers with sender checks; attach the correct reply once and hold ambiguous mail for review.
+1. Exercise signed returns against both stores after restart and a settings change. Attach one exact match once. Withhold credit for foreign senders, missing or changed routes, mixed parents, uncertain submissions and automatic mail.
 
 #### OUT-005 — Accepted outcome
 

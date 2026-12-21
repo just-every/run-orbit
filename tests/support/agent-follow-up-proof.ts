@@ -1,3 +1,5 @@
+import {nextMailDate,expectReturn,retainedReturnRoute,type ReturnWire} from './return-mailbox';
+import {routeReply} from './signed-reply';
 import assert from 'node:assert/strict';
 import type {TestContext} from 'node:test';
 import {createApp} from '../../src/core/app/app';
@@ -17,12 +19,16 @@ import type {CaptureSecurityProofContext} from './agent-door-capture-security-pr
 
 /** One complete meeting obligation through native HTTP, company-policy MCP and signed provider transport. */
 export async function agentFollowUpProof(context:TestContext,{bindings,door,cookie,reviewerCookie,ownerId,adopt,businessCall}:CaptureSecurityProofContext){
- const db=bindings.DB,origin=bindings.AUTH_ORIGIN!,keys=mailTransportKeys(),submissions:unknown[]=[],lookups:string[]=[];
+ const db=bindings.DB,origin=bindings.AUTH_ORIGIN!,keys=mailTransportKeys(),submissions:ReturnWire[]=[],lookups:string[]=[];
+ const responses:number[]=[];
  let nextStatus=408;
  const realFetch=globalThis.fetch;
  context.mock.method(globalThis,'fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
   if(String(input)==='https://api.sendgrid.com/v3/mail/send'){
-   submissions.push(JSON.parse(String(init?.body)));return new Response(null,{status:nextStatus});
+   const wire=JSON.parse(String(init?.body));submissions.push(wire);
+   await retainedReturnRoute(db,wire);
+   responses.push(nextStatus);
+   return new Response(null,{status:nextStatus});
   }
   if(String(input).startsWith('https://api.sendgrid.com/v3/messages?')){lookups.push(String(input));return Response.json({messages:[{msg_id:'synthetic-orbit-provider-1',status:'processed'}]});}
   return realFetch(input,init);
@@ -94,20 +100,24 @@ export async function agentFollowUpProof(context:TestContext,{bindings,door,cook
  await native(`/workbench/drafts/${main.draft.id}/approve`,'POST',{revision:main.saved.revision,quietHoursConfirmation:preview.localTime},502);
  assert.equal(submissions.length,2);assert.equal((await read(main.id)).messageState,'submitted-uncertain');assert.equal((await read(main.id)).responded_at,null);
  assert.equal((submissions[1] as any).subject,main.saved.subject);assert.equal((submissions[1] as any).content[0].value,main.saved.body);
+ assert.deepEqual(responses,[400,408]);
  const service=new OutreachService(recordMailDatabase(db),mail);
  await service.dispatchDue(new Date(Date.now()+600000));await service.reconcile(new Date(Date.now()+600000));await service.reconcile(new Date(Date.now()+1200000));
  assert.equal(submissions.length,2);assert.equal(lookups.length,1);assert.equal((await read(main.id)).messageState,'submitted');assert.equal((await read(main.id)).goalState,'open');
  const message=await db.prepare('SELECT * FROM record_mail_outbound_messages WHERE draft_id=?').bind(main.draft.id).first<any>();
  const replyApp=createMailEventRoutes(db,{parseKey:keys.bindings.SENDGRID_PARSE_PUBLIC_KEY});
+ const wire=submissions[1]!;
+ assert.equal(wire.headers['Message-ID'],message.message_id);
+ const replyDate=await nextMailDate();
  const reply=async(automatic=false,valid=true)=>{
-  const form=new FormData();form.set('from',['synthetic-orbit-81','buyer.test'].join('@'));form.set('subject','Re: Synthetic meeting next step');form.set('text','I replied; we have not advanced.');
-  form.set('headers',[`Message-ID: <${['synthetic-orbit-'+(automatic?'automatic':'human'),'buyer.test'].join('@')}>`,`Date: ${new Date().toUTCString()}`,`In-Reply-To: ${message.message_id}`,`References: ${message.message_id}`,...(automatic?['Auto-Submitted: auto-replied']:[])].join('\r\n'));
+  const form=routeReply(new FormData(),wire.personalizations[0]!.to[0]!.email,wire.reply_to.email);form.set('from',['synthetic-orbit-81','buyer.test'].join('@'));form.set('subject','Re: Synthetic meeting next step');form.set('text','I replied; we have not advanced.');
+  form.set('headers',[`Message-ID: <${['synthetic-orbit-'+(automatic?'automatic':'human'),'buyer.test'].join('@')}>`,`Date: ${replyDate}`,`In-Reply-To: ${message.message_id}`,`References: ${message.message_id}`,...(automatic?['Auto-Submitted: auto-replied']:[])].join('\r\n'));
   const request=new Request(origin+'/reply',{method:'POST',body:form}),raw=new Uint8Array(await request.arrayBuffer()),headers=await keys.headers('reply',raw,'192.0.2.81');
   return replyApp.request(origin+'/reply',{method:'POST',headers:{'Content-Type':request.headers.get('content-type')!,...headers,...(!valid?{'X-Twilio-Email-Event-Webhook-Signature':'invalid'}:{})},body:raw});
  };
  assert.equal((await reply(false,false)).status,401);assert.equal((await read(main.id)).responded_at,null);
- assert.equal((await reply(true)).status,200);assert.equal((await read(main.id)).responded_at,null,'automatic mail is never a human response');
- assert.equal((await reply()).status,200);assert.equal((await reply()).status,200);
+ await expectReturn(await reply(true),'applied');assert.equal((await read(main.id)).responded_at,null,'automatic mail is never a human response');
+ await expectReturn(await reply(),'applied');await expectReturn(await reply(),'duplicate-of-applied');
  const responded=await read(main.id);assert.equal(responded.messageState,'responded');assert.equal(responded.goalState,'open');assert.ok(responded.response_evidence_id);
  assert.deepEqual(await db.prepare('SELECT source_id,type FROM signals WHERE id=?').bind(responded.response_evidence_id).first(),{source_id:'sendgrid-replies',type:'email.replied'});
  const meetingRead=done(await call('orbit.meetings.read',{id:meeting.id},{scope:'meetings:read'})).structuredContent;assert.equal(meetingRead.plan.obligations.find((o:any)=>o.id===main.id).goalState,'open');
@@ -139,7 +149,10 @@ export async function agentFollowUpProof(context:TestContext,{bindings,door,cook
  const retainedTask=await native('/tasks','POST',{recordType:'opportunity',recordId:deal.id,obligationId:retained.id,title:'Restored reminder stays paused',ownerId,dueAt:input.dueAt,priority:'normal',type:'follow_up',notes:'No reminder after restore',recurrence:'none',timezone:'UTC',reminderMinutes:0},201);
  let target=await isolatedDatabase();
  try{
+  const routeCount=(store:D1Database)=>store.prepare('SELECT count(*) n FROM record_mail_outbound_return_routes WHERE outbound_id=?').bind(message.id).first('n');
+  assert.equal(await routeCount(db),1);
   await localArchiveRoundTrip(db,target.db);
+  assert.equal(await routeCount(target.db),0);
   console.log(JSON.stringify({proof:'AGENT-003.archive',phase:'cli-restored',obligation:retained.id}));
   const restored=await target.db.prepare('SELECT * FROM follow_up_obligations WHERE id=?').bind(retained.id).first<any>();assert.equal(restored.paused,1);assert.equal(restored.closed_at,null);
   await dispatchObligationReminders(target.db,new Date(Date.now()+10*86400000).toISOString());
@@ -169,6 +182,7 @@ export async function agentFollowUpProof(context:TestContext,{bindings,door,cook
   console.log(JSON.stringify({proof:'AGENT-003.archive',phase:'native-uploaded',parts:archive.parts.length}));
   for(let n=0;n<1000&&imported.state!=='complete';n++)imported=await restoreRequest(`/records/archive/imports/${imported.id}/finalize`,'POST',{});
   assert.equal(imported.state,'complete');
+  assert.equal(await routeCount(target.db),0);
   console.log(JSON.stringify({proof:'AGENT-003.archive',phase:'native-restored',steps:imported.completedSteps}));
   const freshSession=await createDependencies(target.db).auth.createSession(ownerId);
   const restoredPanel=(await restoreRequest('/obligations/opportunities/'+deal.id,'GET',undefined,freshSession.token)).obligations;

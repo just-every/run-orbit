@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {formsWorker} from '../support/forms-worker.ts';
 import {mailTransportKeys} from '../support/mail-transport-client.ts';
 import {supplyMail} from './supply-mail.mjs';
-import {inbound} from './form-reply.mjs';
+import {inbound, retainedAmbiguity} from './form-reply.mjs';
 
 export const name = 'orbit.prospects.continue', scope = 'outreach:continue';
 export const answerScope = scope+' outreach:answer signals:read drafts:read';
@@ -71,9 +71,13 @@ export async function lab(open = true) {
   }
   const threads = new Map();
   async function question(person,first,text='Could you send the workshop guide?',headers=[]) {
-    const event = '<'+key()+'@thread.example.test>';
-    const post = await inbound(worker,provider,first.email,first.reference,event,text,headers);
-    assert.equal((await post()).status,200);
+    let event = '<'+key()+'@thread.example.test>';
+    if (first.reference.includes(' ')) {
+      event = await retainedAmbiguity(worker,provider,first.email,first.reference,event,text);
+    } else {
+      const post = await inbound(worker,provider,first.email,first.reference,event,text,headers);
+      assert.equal((await post()).status,200);
+    }
     const {signals} = await done('signals.list',{opportunity_id:person.opportunityId},'signals:read');
     const candidates = signals.filter(s=>s.type==='email.replied');
     for (const {id} of candidates) {

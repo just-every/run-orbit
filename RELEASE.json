@@ -1,25 +1,30 @@
 {
-  "version": "0.4.56",
-  "previousVersion": "0.4.55",
+  "version": "0.4.57",
+  "previousVersion": "0.4.56",
   "date": "2026-12-21",
-  "publicReleaseNotes": "An owner can stop one delegated workflow by its version and consumed preview, even after consent changes or a newer draft hides it. Other activations can still edit. A reviewer can find older buyer replies beyond the latest 50 signals and check both mail stores at one cutoff. Receipts now require independent evidence. Read grants can reveal additional historical metadata. Answer and dispatch permissions are unchanged.",
+  "publicReleaseNotes": "Sellers can trace a qualifying signed reply to the exact accepted email in either mail store. New direct sends retain their submitted Reply-To and Message-ID locally. Header-only replies, earlier unbound sends and managed returns stay in review. Signed callbacks now report a disposition for each item. This changes attribution and can expose newly linked evidence through existing reads. No new permission to answer, send or automate.",
   "contractChanges": {
-    "AUTO-005": {
+    "OUT-004": {
       "change": "changed",
-      "summary": "Recover one delegated activation.",
-      "was": "Owner Pause selected the active version at commit.",
-      "now": "The owner can match an active or retired delegation by workflow, version and consumed preview and close only its outstanding work."
+      "summary": "Bind a signed return to one accepted original.",
+      "was": "Sender and recognized thread headers could suffice to link a reply.",
+      "now": "Parse needs the signed envelope, one parent across both stores, retained routing and a unique dated acceptance matching the submitted copy."
     },
-    "PROSPECT-006": {
+    "SIGNAL-009": {
       "change": "changed",
-      "summary": "Page and reconcile historical buyer evidence.",
-      "was": "Fifty newer signals could hide replies. Undated associations could change historical acceptance.",
-      "now": "Page one pair at a UTC cutoff. Identify ties and conflicting evidence. Require the dated approval and matching rendered acceptance in either store."
+      "summary": "Report signed mail outcomes independently.",
+      "was": "A successful response acknowledged transport without a per-item disposition.",
+      "now": "Each item reports a redacted outcome. Held identities stay held. Delivery requires a unique, consistent message and recipient across both stores."
     }
   },
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0102_outbound_return_routes.sql",
+      "buyerSteps": "Freeze writers, back up both stores and apply before switching Workers. Keep both empty route tables local. Do not backfill or reverse this migration."
+    }
+  ],
   "breaking": true,
-  "agentUpdateInstructions": "No migration from 0.4.55. Keep answers, unattended schedules and imports suspended. Review existing read grants with the issuer. Dated reads can show receipt metadata without both timeline links and withhold unsupported or disputed evidence. Require independent decisions on access and any answer authority. Reconcile each activation separately. After processing, retired versions disappear from the manager list even with pending approvals or queued edits. On 0.4.55 generic Pause can report success without closing the retired original or can stop an active repeat instead. In 0.4.56 match workflow, version and consumed preview in Agent activations. Check every other version, run, approval and write. Never unpause or repeat for diagnosis. Isolate new calls, approval decisions, retries, queues and jobs outside the Worker, even under Stop. Pause agents, rules and schedules. Reconcile attempted effects against original receipts, including uncertain delivery, without resubmitting. Resolve native holds separately. Reject unexecuted requests by their original ID and revision. Only then retire affected grants. Withdraw shared links and verify denial. Drain in-flight work, freeze ingress, writers and timers and back up privately. Discard comparison cursors, evidence versions, snapshots, previews and draft reviews. Rehearse signed 0.4.55 in isolation on the same retained installation. Preserve both isolated mail stores, timers, queues, ledger, audit, grants, revocations, erasures, suppression, keys, bindings, evidence, receipts and all migrations through 0101. Verify access, data and the prior limits on discovery and pause. Keep newer calls isolated because the older door can ignore extra fields. Leave automation and imports suspended. Never replay, resend, reverse migrations, restore erased data or restore D1 in place. The instructions in the signed 0.4.35 files to return to 0.4.34 or restore a D1 bookmark in place are withdrawn. After the 0.4.35 schema changes (`0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`), recovery is forward-only on the same installation. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages. If validation fails or the installed version is unknown, stop. Preserve the installation identity, serving Worker, settings, bindings, D1, complete migration history, deployment receipts, pending work and private backups for a signed forward fix. MIGRATION-RECOVERY.md describes separate recovery from a verified Records archive in a clean environment with a compatible edition."
+  "agentUpdateInstructions": "Keep answering, automation and imports suspended. Review existing correspondence grants, sensitive reads and access to callback results with the issuer. A linked reply can stop follow-up. Check current visibility, suppression and Stop on every page. Keep the same contact, deal and UTC cutoff. Earlier evidence cannot establish a missing wire route. Preserve historical matches separately. Pause agents, rules and schedules. Isolate calls, callbacks, decisions, queues, timers, submissions, imports, exports and retries outside the Worker even under Stop. Drain writers. Reconcile each attempt and uncertain delivery against the original receipts. Resolve native holds separately by original ID and revision before retiring grants. Withdraw shared links and verify denial. Back up the complete installation privately, including both mail stores, identity, keys, bindings, settings, migration history, approvals, audit, evidence, receipts, pending work, revocations, erasures and suppression. Discard old previews, draft reviews, snapshots and cursors. Apply 0102_outbound_return_routes.sql once before starting 0.4.57. Both route tables start empty and stay installation-local. Stop if migration history differs. Keep 0102 and both route tables for recovery. Rehearse signed 0.4.56 with its own lock only for isolated health on a disposable copy of the populated installation. It can credit unbound returns and its archive catalog predates these tables. Keep all activity isolated. Return paused to matching code and lock, compare both stores and verify access and denials. Never replay, resend, reset a stop, reverse migrations, restore erased data or restore D1 in place. The instructions in the signed 0.4.35 files to return to 0.4.34 or restore a D1 bookmark in place are withdrawn. After the 0.4.35 schema changes (`0097_prospect_evidence.sql`, `0098_prospect_reserved.sql` and `0099_handoff_contact_erasure.sql`), recovery is forward-only on the same installation. Do not return to 0.4.34, switch Workers manually, restore D1 in place or replay messages. If validation fails or the installed version is unknown, stop. Preserve the installation identity, serving Worker, settings, bindings, D1, complete migration history, deployment receipts, pending work and private backups for a signed forward fix. MIGRATION-RECOVERY.md describes separate recovery from a verified Records archive in a clean environment with a compatible edition."
 }

@@ -1,3 +1,4 @@
+import {nextMailDate} from '../support/return-mailbox.ts';
 import {expect} from '@playwright/test';
 import {authorizeInBrowser} from '../support/delegation-consent.mjs';
 import AxeBuilder from '@axe-core/playwright';
@@ -246,10 +247,13 @@ export async function followUpObligationJourney({page,bearer,policy,mailKeys,mai
  const event=Buffer.from(JSON.stringify([{sg_event_id:'synthetic-orbit-browser-delivered',event:'delivered',timestamp:Math.floor(Date.now()/1000),email:['synthetic-orbit-browser','buyer.test'].join('@'),rer_product:'orbit',rer_delivery_id:deliveryId,sg_message_id:'synthetic-orbit-browser-receipt'}]));
  const eventResponse=await api.post('/api/v1/mail/events/relay',{headers:{'content-type':'application/json',...await mailKeys.headers('relay',event,'192.0.2.82')},data:event});expect(eventResponse.status(),await eventResponse.text()).toBe(200);
  await state('obligation-submitted','submitted','open');
- const wireId=mailEdge.submissions[1].headers['Message-ID'];
- const replyForm=new FormData();replyForm.set('from',['synthetic-orbit-browser','buyer.test'].join('@'));replyForm.set('subject','Re: Synthetic buyer next step');replyForm.set('text','Thank you. The deal has not advanced.');replyForm.set('headers',[`Message-ID: <${['synthetic-orbit-browser-reply','buyer.test'].join('@')}>`,`Date: ${new Date().toUTCString()}`,`In-Reply-To: ${wireId}`,`References: ${wireId}`].join('\r\n'));
+ const wire=mailEdge.submissions[1],wireId=wire.headers['Message-ID'];
+ const mailDate=await nextMailDate();
+ const replyForm=new FormData();replyForm.set('from',['synthetic-orbit-browser','buyer.test'].join('@'));replyForm.set('subject','Re: Synthetic buyer next step');replyForm.set('text','Thank you. The deal has not advanced.');replyForm.set('headers',[`Message-ID: <${['synthetic-orbit-browser-reply','buyer.test'].join('@')}>`,`Date: ${mailDate}`,`In-Reply-To: ${wireId}`,`References: ${wireId}`].join('\r\n'));
+ replyForm.set('envelope',JSON.stringify({from:wire.personalizations[0].to[0].email,to:[wire.reply_to.email]}));
  const request=new Request(origin+'/api/v1/mail/events/reply',{method:'POST',body:replyForm}),replyBytes=new Uint8Array(await request.arrayBuffer());
  const replyResponse=await api.post('/api/v1/mail/events/reply',{headers:{'content-type':request.headers.get('content-type'),...await mailKeys.headers('reply',replyBytes,'192.0.2.83')},data:Buffer.from(replyBytes)});expect(replyResponse.status(),await replyResponse.text()).toBe(200);
+ expect(await replyResponse.json()).toEqual({accepted:true,results:[{index:0,outcome:'applied'}]});
  await state('obligation-responded-goal-open','responded','open');
  await expect(page.locator(`[data-obligation-id="${accepted.id}"]`).getByRole('link',{name:'Reply evidence',exact:true})).toHaveAttribute('href',/^\/app\/opportunities\/[^#]+#entry-/);
  expect((await native('/records/opportunity/'+deal.id)).record.stage_id).toBe(stages[0].id);

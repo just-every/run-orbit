@@ -1,4 +1,4 @@
-import {replyForm,signedReplies} from './signed-reply';
+import {bindReturnMailbox,routeReply,replyForm,signedReplies} from './signed-reply';
 import {createId} from '../../src/core/shared/ids';
 import assert from 'node:assert/strict';
 import {fixture,collaborator} from '../../newtests/t096/fixture';
@@ -14,7 +14,8 @@ export async function recordMailAI(){
   const call=async(path:string,method='GET',body?:unknown,status=200)=>{const response=await request(path,method,body);assert.equal(response.status,status,await response.clone().text());return response.json() as Promise<any>;};
   const company=await call('records/company','POST',{name:'Northstar Manufacturing',primary_domain:'northstar-ai.test'},201),contact=await call('records/contact','POST',{name:'Morgan Chen',email:'morgan@northstar-ai.test',company_id:company.id,contactability:'contactable'},201);
   const baseline=await call(`workbench/records/contact/${contact.id}/drafts`,'POST',{contactId:contact.id,opportunityId:null,subject:'Requested consultation',body:'Can we discuss production readiness?'},201),render=await call(`library/drafts/${baseline.id}/render`);await call(`library/drafts/${baseline.id}/render`,'POST',{revision:1,reviewHash:render.reviewHash});const approval=await call(`workbench/drafts/${baseline.id}/approval-preview`);const accepted=await call(`workbench/drafts/${baseline.id}/approve`,'POST',{revision:1,quietHoursConfirmation:approval.localTime});assert.equal(accepted.state,'accepted');const alreadySent=sends;
-  const reply=replyForm('morgan@northstar-ai.test',`<${createId()}@reply.test>`,sentHeader);reply.set('text','Please discuss our production readiness.');assert.equal((await signedReplies(f.db)(reply)).status,200);
+  await bindReturnMailbox(f.db,accepted.id,true);
+  const reply=replyForm('morgan@northstar-ai.test',`<${createId()}@reply.test>`,sentHeader);routeReply(reply,'morgan@northstar-ai.test');reply.set('text','Please discuss our production readiness.');assert.equal((await signedReplies(f.db)(reply)).status,200);
   await call(`records/contact/${contact.id}/entries`,'POST',{kind:'note',text:'Internal planning note withheld from drafting',occurredAt:new Date().toISOString()});
   const input={kind:'contact',recordId:contact.id,contactId:contact.id,opportunityId:null};
   for(const [kind,recordId]of [['contact',contact.id],['company',company.id]]){

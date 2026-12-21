@@ -899,6 +899,12 @@ mail authority is unavailable, retain the evidence and continue research.
 
 ## Review a buyer request without sending
 
+From 0.4.57, check [direct reply evidence](managed-mail-relay.md#checking-a-buyer-answer)
+across both stores. Signed Parse requires the saved route and one accepted
+original. A previous match cannot establish an earlier wire route. New
+managed returns stay held. Existing grants can reveal newly linked buyer
+correspondence. Recheck those grants with the issuer before upgrading.
+
 Keep answers and unattended work suspended. Read access and any later
 answer grant each need an independent decision. No reviewer can issue them
 by completing this procedure.
@@ -1144,14 +1150,10 @@ retire affected grants. Withdraw shared links and verify denial. Drain
 in-flight work, freeze ingress, writers and timers and back up privately.
 
 Discard comparison cursors, evidence versions, snapshots, previews and
-draft reviews. Rehearse signed 0.4.55 in isolation on the same retained
-installation. Preserve both isolated mail stores, timers, queues, ledger, audit,
-grants, revocations, erasures, suppression, keys, bindings, evidence,
-receipts and all migrations through 0101. Verify access, data and the
-prior 50-signal and active-only pause limits. Keep newer calls
-isolated because the older door can ignore extra fields. Leave automation
-and imports suspended. Never replay, resend, reverse migrations, restore
-erased data or restore D1 in place.
+draft reviews. Follow [isolated recovery](../RELEASE.md#upgrade-and-recovery).
+Keep 0102 applied and preserve both mail and route stores. Use signed
+0.4.56 for isolated health only. Its archive catalog and return checks
+predate 0102. Resume matching code paused. Never replay or resend.
 
 ### Act on a reply
 

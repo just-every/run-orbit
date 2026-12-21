@@ -69,6 +69,8 @@ export async function mailboxSendProof(provider:Provider){
   assert.equal(accepted.state,'accepted');assert.equal(f.state.mailSubmissions.length,1);
   const saved=await f.db.prepare('SELECT * FROM record_mail_outbound_messages WHERE id=?').bind(accepted.id).first<any>();
   assert.equal(saved.mailbox_address,address);assert.ok(saved.provider_message_id);assert.ok(saved.provider_thread_id);
+  // The connected mailbox is its own binding. Orbit never adds a direct return route beside it.
+  assert.equal(await f.db.prepare('SELECT count(*) n FROM record_mail_outbound_return_routes WHERE outbound_id=?').bind(saved.id).first('n'),0);
   const raw=f.state.mailSubmissions[0]!.raw;assert.ok(raw.includes('From: '+address+'\r\n'));assert.ok(raw.includes('Message-ID: '+saved.message_id+'\r\n'));assert.equal(Buffer.from(raw.split('\r\n\r\n')[1]!,'base64').toString(),saved.body);assert.equal(saved.body,'Exact reviewed body.\n\nSynthetic signature.');
   const wireSubject=raw.match(/Subject: ((?:[^\r]|\r\n )+)\r\nMessage-ID:/)![1]!,decodedSubject=[...wireSubject.matchAll(/=\?UTF-8\?B\?([^?]+)\?=/g)].map(match=>Buffer.from(match[1]!,'base64').toString()).join('');assert.equal(decodedSubject,saved.subject);
   await libraryCall('/'+signature.id,{kind:'signature',name:'Synthetic Orbit sender signature',body:'Updated signature.',visibility:'private',revision:1},'PUT');

@@ -236,6 +236,20 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     await rejectedReportProof({bindings,door,cookie,reviewerCookie,ownerId:owner.operatorId,sourceId:privateOpportunity.id,period:privatePeriod,reviewerEmail:mappedTeammate!.email,adopt,businessCall});
     await agentDoorAIInputProof(context,{bindings,door,cookie,reviewerCookie,ownerId:owner.operatorId,adopt,businessCall});
     await agentDoorClassificationProof({bindings,door,cookie,reviewerCookie,ownerId:owner.operatorId,adopt,businessCall});
+    // This long journey must obtain fresh native authority instead of depending on its original sign-in's age.
+    const freshOwnerSession=async()=>{
+      const freshMail:Array<{text?:string}>=[],freshBindings={...bindings,MAIL_FROM:['synthetic-orbit-auth','sender.test'].join('@')};
+      const freshOptions={...ownerOptions,mailSender:{async send(message:{text?:string}){freshMail.push(message);return {status:'accepted' as const,provider:'test-mail-edge',providerMessageId:'synthetic-orbit-fresh-sign-in'};}}};
+      assert.equal((await identityResponse(post('/auth/magic-link',{email:bindings.OWNER_EMAIL,returnTo:'/delegation/settings'}),freshBindings,freshOptions))!.status,202);
+      const freshLink=freshMail.flatMap(message=>message.text?.match(/https:\/\/[^\s]+/g)??[]).map(link=>new URL(link)).find(link=>link.pathname==='/auth/confirm');
+      assert.ok(freshLink);assert.equal(freshLink.origin,origin);
+      const freshConfirmation=await identityResponse(post('/auth/confirm',{token:freshLink.searchParams.get('token')}),freshBindings,freshOptions);
+      assert.equal(freshConfirmation!.status,303);
+      const cookie=freshConfirmation!.headers.get('set-cookie')!.split(';')[0]!;
+      assert.equal((await operatorFromRequest(new Request(origin+'/agents',{headers:{Cookie:cookie}}),bindings))?.operatorId,owner.operatorId);
+      return cookie;
+    };
+    cookie=await freshOwnerSession();
     await agentDoorGraphProof({bindings,door,cookie,reviewerCookie,ownerId:owner.operatorId,adopt,businessCall});
     await captureSecurityProof({bindings,door,cookie,reviewerCookie,ownerId:owner.operatorId,adopt,businessCall});
     await call('orbit.forecasts.read',{opportunity_id:privateOpportunity.id});
@@ -271,16 +285,7 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
         assert.equal(sponsor?.id,operatorId);assert.equal(sponsor?.role,'member');
         return sign('at+jwt',{iss:issuer,aud:origin+'/mcp',sub:subject,email,act:{sub:'synthetic-orbit-reader',name:'Synthetic reader'},client_id:'synthetic-orbit-collaborator',business:'door-company',scope:'records:read records:write prospects:read',consent:'synthetic-orbit-record-consent',jti:crypto.randomUUID(),iat:issued,exp:issued+300});
       }});
-    // This long journey must obtain fresh native authority instead of depending on its original sign-in's age.
-    const freshMail:Array<{text?:string}>=[],freshBindings={...bindings,MAIL_FROM:['synthetic-orbit-auth','sender.test'].join('@')};
-    const freshOptions={...ownerOptions,mailSender:{async send(message:{text?:string}){freshMail.push(message);return {status:'accepted' as const,provider:'test-mail-edge',providerMessageId:'synthetic-orbit-fresh-sign-in'};}}};
-    assert.equal((await identityResponse(post('/auth/magic-link',{email:bindings.OWNER_EMAIL,returnTo:'/delegation/settings'}),freshBindings,freshOptions))!.status,202);
-    const freshLink=freshMail.flatMap(message=>message.text?.match(/https:\/\/[^\s]+/g)??[]).map(link=>new URL(link)).find(link=>link.pathname==='/auth/confirm');
-    assert.ok(freshLink);assert.equal(freshLink.origin,origin);
-    const freshConfirmation=await identityResponse(post('/auth/confirm',{token:freshLink.searchParams.get('token')}),freshBindings,freshOptions);
-    assert.equal(freshConfirmation!.status,303);
-    cookie=freshConfirmation!.headers.get('set-cookie')!.split(';')[0]!;
-    assert.equal((await operatorFromRequest(new Request(origin+'/agents',{headers:{Cookie:cookie}}),bindings))?.operatorId,owner.operatorId);
+    cookie=await freshOwnerSession();
     await localAgentCredentialProof(bindings,cookie,opportunity.id,companyId,mode=>adopt(mode==='held'?heldPolicy():autonomousPolicy()));
     await agentAuditRetentionProof({bindings,cookie,companyId,issuer,sign,sponsor:{id:owner.operatorId,name:owner.displayName},
       setPolicy:mode=>adopt(mode==='held'?heldPolicy():autonomousPolicy())});

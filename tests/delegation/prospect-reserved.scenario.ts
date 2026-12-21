@@ -1,3 +1,5 @@
+import {nextMailDate} from '../support/return-mailbox';
+import {gmailEdge,syntheticMailbox} from '../support/contact-follow-up-stop';
 import {reviewedConsent} from '../support/delegation-consent.mjs';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
@@ -33,9 +35,18 @@ export async function exerciseReservedProspecting() {
     const ownerSession = await deps.auth.createSession(owner), peerSession = await deps.auth.createSession(peer);
     const ownerCookie = '__Host-orbit_session='+ownerSession.token, peerCookie = '__Host-orbit_session='+peerSession.token;
     const keys = mailTransportKeys();
+    const edge=gmailEdge(),security=createSourceSecurity({ORBIT_ENCRYPTION_KEY:random()})!;
     const submissions: string[] = [];
     const native = createApp({database:db,assets:{fetch:async () => new Response(null,{status:404})},
-      sourceSecurity:createSourceSecurity({ORBIT_ENCRYPTION_KEY:random()}),mailEventKeys:{parseKey:keys.bindings.SENDGRID_PARSE_PUBLIC_KEY},
+      sourceSecurity:security,captureOrigin:origin,captureFetch:async(url,init)=>{
+        const response=await edge.fetcher(url,init);
+        if(String(url).endsWith('/messages/send')){
+          const to=/^To: (.+)\r$/m.exec(edge.submissions.at(-1)!.raw)?.[1];
+          assert.ok(to);
+          submissions.push(to);
+        }
+        return response;
+      },mailEventKeys:{parseKey:keys.bindings.SENDGRID_PARSE_PUBLIC_KEY},
       outboundMail:{send:async message => {submissions.push(message.recipient_email);return {providerMessageId:'fixture-message'};}},
     });
 
@@ -297,16 +308,21 @@ export async function exerciseReservedProspecting() {
     });
     assert.equal(competingCallback.state,'reserved');
     const preceding = await draft(contactId,'Independent thread');
-    const preview = await json(person(`/api/v1/workbench/drafts/${preceding}/approval-preview`),200);
-    const sent = await json(person(`/api/v1/workbench/drafts/${preceding}/approve`,{revision:1,quietHoursConfirmation:preview.localTime}),200);
+    const mailbox = await syntheticMailbox({db,actor:owner},security);
+    const preview = await json(person(`/api/v1/workbench/drafts/${preceding}/approval-preview?mailboxSourceId=${mailbox.id}`),200);
+    const sent = await json(person(`/api/v1/workbench/drafts/${preceding}/approve`,{revision:1,mailboxSourceId:mailbox.id,mailboxReviewHash:preview.mailboxReviewHash,quietHoursConfirmation:preview.localTime}),200);
     assert.deepEqual(submissions,[recipient]);
     const parentMessage = await db.prepare('SELECT message_id FROM outbound_messages WHERE id=?').bind(sent.id).first<string>('message_id');
+    assert.equal(edge.submissions[0]!.messageId,parentMessage);
+    assert.ok(edge.submissions[0]!.raw.includes('From: '+mailbox.address+'\r\n'));
+    const mailDate=await nextMailDate();
     const replyId = '<fixture-reply@example.test>';
-    const signedReply = new URLSearchParams({from:recipient,subject:'Independent reply',text:'Synthetic independent reply',
-      headers:`Message-ID: ${replyId}\r\nDate: ${new Date().toUTCString()}\r\nIn-Reply-To: ${parentMessage}\r\n`}).toString();
-    await json(request('/api/v1/mail/events/reply',{method:'POST',body:signedReply,headers:{
+    const signedReply = new URLSearchParams({from:recipient,envelope:JSON.stringify({from:recipient,to:[mailbox.address]}),subject:'Independent reply',text:'Synthetic independent reply',
+      headers:`Message-ID: ${replyId}\r\nDate: ${mailDate}\r\nIn-Reply-To: ${parentMessage}\r\n`}).toString();
+    const result = await json(request('/api/v1/mail/events/reply',{method:'POST',body:signedReply,headers:{
       'content-type':'application/x-www-form-urlencoded',...await keys.headers('reply',Buffer.from(signedReply),'192.0.2.15'),
     }}),200);
+    assert.deepEqual(result,{accepted:true,results:[{index:0,outcome:'applied'}]});
     const signedSignal = await db.prepare("SELECT id FROM signals WHERE source_id='sendgrid-replies' AND source_event_id=?").bind(replyId).first<string>('id');
     assert.ok(signedSignal);
     const verified = await verifySelected(task('reply'),signedSignal);

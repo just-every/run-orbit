@@ -1,3 +1,4 @@
+import {retainedReturnRoute,type ReturnWire} from './return-mailbox';
 import assert from 'node:assert/strict';
 import {unstable_DevEnv} from 'wrangler';
 import {availablePort} from './available-port';
@@ -20,13 +21,19 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,
    RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,keys})};
  const bindings=Object.fromEntries(Object.entries(values).map(([name,value])=>[name,{type:'secret_text' as const,value}]));
+ const returnRoutes=new Map<string,string>();
  let runtime=new unstable_DevEnv(),cookie='',rpc=0,outbound=0;
  const start=async()=>{
   const instance=await runtime.startWorker({config:'dist/server/wrangler.json',bindings,dev:{
    remote:false,persist:fixture.directory,watch:false,inspector:false,origin:{secure:true},server:{hostname:'127.0.0.1',port},
    outboundService:async request=>{
     if(mail && request.method==='POST' && request.url==='https://api.sendgrid.com/v3/mail/send'){
-     mail.sends.push(await request.json());
+     const wire=await request.json() as ReturnWire;
+     mail.sends.push(wire);
+     const local=runtime.runtimes.find(controller=>controller.mf)?.mf;
+     assert.ok(local);
+     await retainedReturnRoute(await local.getD1Database('DB'),wire);
+     returnRoutes.set(wire.headers['Message-ID']!,wire.reply_to.email);
      if(mail.respond)return mail.respond();
      return new Response(null,{status:202,headers:{'x-message-id':'synthetic-workshop'}});
     }
@@ -88,10 +95,11 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    assert.equal((await request('/api/rer/business-settings',{settings})).status,200);
   }
   await settings(1);
-  async function restart(inspect:(db:D1Database)=>Promise<void>){
+  async function restart(inspect:(db:D1Database)=>Promise<void>,replyTo?:string){
    await runtime.teardown();
    await fixture.reopen();
    try{await inspect(fixture.db);}finally{await fixture.close();}
+   if(replyTo)bindings.MAIL_REPLY_TO={type:'secret_text',value:replyTo};
    runtime=new unstable_DevEnv();worker=await start();
    // Wrangler's ready promise covers the proxy. Wait for the actual Worker
    // and the reopened D1 before a test can dispatch Cron directly.
@@ -108,6 +116,6 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    const result=await emitted.scheduled({cron:'* * * * *',scheduledTime:new Date()});
    assert.equal(result.outcome,'ok');
   };
-  return {request,native,formPost,inbound,agentPost,call,sendCall,discover,adopt,dispose,restart,settings,tick,stop:()=>settings(2,true)};
+  return {request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,dispose,restart,settings,tick,stop:()=>settings(2,true)};
  }catch(error){await dispose();throw error;}
 }

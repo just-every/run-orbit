@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.57 — 2026-12-21
+
+- Sellers can trace a qualifying signed reply to the exact accepted email in either mail store. New direct sends retain their submitted Reply-To and Message-ID locally. Header-only replies, earlier unbound sends and managed returns stay in review. Signed callbacks now report a disposition for each item. This changes attribution and can expose newly linked evidence through existing reads. No new permission to answer, send or automate.
+
+### Upgrade and recovery
+
+Keep answering, automation and imports suspended. Review existing correspondence grants, sensitive reads and access to callback results with the issuer. A linked reply can stop follow-up. Check current visibility, suppression and Stop on every page. Keep the same contact, deal and UTC cutoff. Earlier evidence cannot establish a missing wire route. Preserve historical matches separately.
+
+Pause agents, rules and schedules. Isolate calls, callbacks, decisions, queues, timers, submissions, imports, exports and retries outside the Worker even under Stop. Drain writers. Reconcile each attempt and uncertain delivery against the original receipts. Resolve native holds separately by original ID and revision before retiring grants. Withdraw shared links and verify denial. Back up the complete installation privately, including both mail stores, identity, keys, bindings, settings, migration history, approvals, audit, evidence, receipts, pending work, revocations, erasures and suppression. Discard old previews, draft reviews, snapshots and cursors.
+
+Apply 0102_outbound_return_routes.sql once before starting 0.4.57. Both route tables start empty and stay installation-local. Stop if migration history differs. Keep 0102 and both route tables for recovery. Rehearse signed 0.4.56 with its own lock only for isolated health on a disposable copy of the populated installation. It can credit unbound returns and its archive catalog predates these tables. Keep all activity isolated. Return paused to matching code and lock, compare both stores and verify access and denials. Never replay, resend, reset a stop, reverse migrations, restore erased data or restore D1 in place.
+
 ## 0.4.56 — 2026-12-21
 
 - An owner can stop one delegated workflow by its version and consumed preview, even after consent changes or a newer draft hides it. Other activations can still edit. A reviewer can find older buyer replies beyond the latest 50 signals and check both mail stores at one cutoff. Receipts now require independent evidence. Read grants can reveal additional historical metadata. Answer and dispatch permissions are unchanged.

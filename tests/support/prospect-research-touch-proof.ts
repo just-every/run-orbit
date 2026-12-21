@@ -1,3 +1,5 @@
+import type {ReturnWire} from './return-mailbox';
+import {routeReply} from './signed-reply';
 import assert from 'node:assert/strict';
 import {createMailEventRoutes} from '../../src/core/features/outreach/provider-routes';
 import {autonomousPolicy, heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
@@ -12,7 +14,7 @@ export interface ResearchTouchContext extends Pick<CaptureSecurityProofContext, 
   read: (name: string, args: Record<string, unknown>, scope: string) => Promise<Answer>;
   native: (path: string, body?: object, status?: number) => Promise<any>;
   done: (answer: Answer) => any;
-  sends: Array<{subject: string; personalizations?: Array<{to: Array<{email: string}>}>}>;
+  sends: Array<ReturnWire & {subject: string}>;
   providerKeys: ReturnType<typeof mailTransportKeys>;
 }
 
@@ -134,7 +136,9 @@ export async function prospectResearchTouchProof({tick, bindings, door, cookie, 
   const followUp = scheduled.id ?? scheduled.message?.id;
   const message = await db.prepare('SELECT message_id FROM record_mail_outbound_messages WHERE id=?').bind(sent.id).first<string>('message_id');
   assert.ok(message);
-  const form = new FormData();
+  tick(1000);
+  const form = routeReply(new FormData(), recipient, sends.at(-1)!.reply_to.email);
+  assert.equal(message, sends.at(-1)!.headers['Message-ID']);
   form.set('from', recipient);
   form.set('subject', 'Re: ' + subject);
   form.set('text', 'Yes, send times for next week.');
@@ -147,6 +151,7 @@ export async function prospectResearchTouchProof({tick, bindings, door, cookie, 
   for (let attempt = 0; attempt < 2; attempt++) {
     const answer = await edge.request(origin + '/reply', {method: 'POST', headers: {...headers, 'Content-Type': reply.headers.get('content-type')!}, body: raw});
     assert.equal(answer.status, 200, await answer.clone().text());
+    assert.deepEqual(await answer.json(), {accepted:true, results:[{index:0, outcome:attempt ? 'duplicate-of-applied' : 'applied'}]});
   }
   assert.equal(await db.prepare('SELECT state FROM record_mail_outbound_messages WHERE id=?').bind(followUp).first('state'), 'cancelled');
   const signals = done(await read('orbit.signals.list', {opportunity_id: opportunity.id}, 'signals:read')).signals;

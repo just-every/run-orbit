@@ -92,7 +92,7 @@ try {
   }, 'prospects:write');
   assert.equal(added.data?.counts.added, 1);
   const [lead] = added.data.results;
-  const {approve, reply} = supplyMail({worker, provider, sends, operator});
+  const {approve, reply, ambiguous: retainedReply} = supplyMail({worker, provider, sends, operator});
   const original = await submit(email);
   assert.equal(original.contact_id, lead.contactId);
   assert.equal(original.opportunityId, lead.opportunityId);
@@ -100,7 +100,7 @@ try {
   const repeat = await submit(email);
   assert.equal(repeat.repeatOf, original.id);
   const to = now(), newer = await approve(lead, true);
-  await reply({...older, reference: older.reference + ' ' + newer.reference});
+  await retainedReply(older, newer);
   await reply(newer);
   await reply(older);
   await reply(newer);

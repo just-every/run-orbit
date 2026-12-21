@@ -6,7 +6,7 @@ import {generateKeyPairSync,sign} from 'node:crypto';
 import {launchFixture} from '../support/launch-fixture';
 import {createMailEventRoutes} from '../../src/core/features/outreach/provider-routes';
 import {createId} from '../../src/core/shared/ids';
-import {signedReplies} from '../support/signed-reply';
+import {signedReplies,bindReturnMailbox,routeReply,seedAcceptance} from '../support/signed-reply';
 import {contactFollowUpStopProof} from '../support/contact-follow-up-stop';
 
 test('OUT-004 OUT-007 DATA-002 signed reply headers cannot impersonate another contact; normalized legitimate threads apply once to their sender only',async()=>{
@@ -15,12 +15,15 @@ test('OUT-004 OUT-007 DATA-002 signed reply headers cannot impersonate another c
   await f.db.prepare('INSERT INTO opportunity_contacts VALUES(?,?,0,?)').bind(a.opportunityId,b.contactId,new Date().toISOString()).run();
   const outreach=new OutreachRepository(f.db),draftA=await outreach.createDraft(a.opportunityId,{contactId:a.contactId,subject:'A followup',body:'Review A'},f.actor),draftB=await outreach.createDraft(b.opportunityId,{contactId:b.contactId,subject:'B followup',body:'Review B'},f.actor);
   const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),app=createMailEventRoutes(f.db,{parseKey:keys.publicKey.export({type:'spki',format:'der'}).toString('base64')});
+  await bindReturnMailbox(f.db,sentA.id);
+  await seedAcceptance(f.db,sentA.id,f.actor,new Date(Date.now()-1000).toISOString());
   const replyDate=new Date().toUTCString();
-  async function post(sender:string,id:string,bodyText='Actual reply text'){const form=new FormData();form.set('from',sender);form.set('subject','Customer reply');form.set('text',bodyText);form.set('headers',`Message-ID: <${id}@customer.test>\r\nDate: ${replyDate}\r\nReferences: ${sentA.messageId}\r\n ${sentB.messageId}\r\nIn-Reply-To: ${sentA.messageId}\r\nAuthentication-Results: attacker.test; dkim=pass header.from=${a.email}`);
+  async function post(sender:string,id:string,bodyText='Actual reply text',mixed=false){const form=routeReply(new FormData(),a.email);form.set('from',sender);form.set('subject','Customer reply');form.set('text',bodyText);form.set('headers',`Message-ID: <${id}@customer.test>\r\nDate: ${replyDate}\r\nReferences: ${sentA.messageId}\r\n ${mixed?sentB.messageId:sentA.messageId}\r\nIn-Reply-To: ${sentA.messageId}\r\nAuthentication-Results: attacker.test; dkim=pass header.from=${a.email}`);
    const request=new Request('https://orbit.test/reply',{method:'POST',body:form}),raw=Buffer.from(await request.arrayBuffer()),timestamp=String(Math.floor(Date.now()/1000)),signature=sign('sha256',Buffer.concat([Buffer.from(timestamp),raw]),keys.privateKey).toString('base64');
    return app.request(request.url,{method:'POST',headers:{'Content-Type':request.headers.get('Content-Type')!,'X-Twilio-Email-Event-Webhook-Timestamp':timestamp,'X-Twilio-Email-Event-Webhook-Signature':signature},body:raw});
   }
   const before=await f.db.prepare('SELECT queue_state,queue_reason FROM opportunities WHERE id=?').bind(a.opportunityId).first();
+  assert.equal((await post(a.email,createId(),'Mixed reply',true)).status,200);
   assert.equal((await post('Spurious <someone-else@customer.test>',createId(),'Spurious reply body')).status,200);
   assert.equal((await f.db.prepare('SELECT COUNT(*) n FROM signals').first())!.n,0);assert.deepEqual(await f.db.prepare('SELECT queue_state,queue_reason FROM opportunities WHERE id=?').bind(a.opportunityId).first(),before);
   for(const message of [scheduledA,scheduledB])assert.equal((await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(message.id).first())!.state,'scheduled');

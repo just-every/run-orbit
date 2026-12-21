@@ -1,5 +1,5 @@
 import {MailboxSendError} from './mailbox/errors';
-import {archiveSubmissionClaim,claimProviderSubmission,currentSubmission} from './submission';
+import {archiveSubmissionClaim,claimProviderSubmission,currentSubmission,type SubmissionAdmission} from './submission';
 import type { OutboundMail } from '../../platform/outbound-mail';
 import { submissionOutcome, transientSubmission } from '../../platform/outbound-mail';
 import { OutreachRepository } from '../workbench/outreach-repository';
@@ -11,7 +11,7 @@ import { messageOptOutUrl } from './opt-out-capability';
 
 export class OutreachService {
  constructor(readonly db:D1Database,readonly mail:OutboundMail){}
- async submit(message:OutboundMessage,admitSubmission=claimProviderSubmission){
+ async submit(message:OutboundMessage,admitSubmission:SubmissionAdmission=claimProviderSubmission){
   const approval=new ApprovalRepository(this.db),id=message.id;
   const current=async()=>({id,state:(await approval.message(id)).state});
   if(message.state!=='queued')return current();
@@ -29,8 +29,11 @@ export class OutreachService {
   const optOut=await boundOptOut(this.db,message.id);
   try{
    const url=(mail.provider==='rer'||mail.provider==='gmail'||mail.provider==='microsoft')&&mail.optOutOrigin&&optOut!==false?await messageOptOutUrl(this.db,message.id,mail.optOutOrigin):undefined;
-   if(!message.mailbox_source_id&&!await admitSubmission(this.db,id))return this.cancelUnsubmitted(id);
-   receipt=await mail.send({...message,...(optOut===undefined?{}:{opt_out:optOut}),...(url?{opt_out_url:url}:{})});
+   const input={...message,...(optOut===undefined?{}:{opt_out:optOut}),...(url?{opt_out_url:url}:{})};
+   // Only a transport that reports its own serialized Reply-To supplies a return route. Connected mailboxes and the managed relay never do.
+   const route=!message.mailbox_source_id&&!message.mailbox_address&&mail.returnRoute?await mail.returnRoute(input):undefined;
+   if(!message.mailbox_source_id&&!await admitSubmission(this.db,id,undefined,route))return this.cancelUnsubmitted(id);
+   receipt=await mail.send(route?{...input,return_route:route}:input);
   }catch(error){
    if(error instanceof MailboxSendError&&error.outcome==='cancelled')return this.cancelUnsubmitted(id);
    const now=new Date();

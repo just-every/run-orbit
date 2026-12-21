@@ -14,7 +14,7 @@ import {MailboxSendError} from '../outreach/mailbox/errors';
 import {bindOptOut, draftOptOut} from '../outreach/opt-out';
 import {draftMailDatabase, isRecordMailDatabase, recordMailDatabase, recordMailRecipientScope} from '../outreach/record-mail-storage';
 import {OutreachService} from '../outreach/service';
-import {currentSubmission} from '../outreach/submission';
+import {currentSubmission,returnRouteStatement,type SubmissionAdmission} from '../outreach/submission';
 import {deferral} from '../outreach/sending-limits';
 import {nextPermitted, permitted} from '../outreach/time';
 import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../records/suppression';
@@ -319,7 +319,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const receiptDb = isRecordMailDatabase(db) ? recordMailDatabase(outcomes) : outcomes;
       const messageTable = isRecordMailDatabase(db) ? 'record_mail_outbound_messages' : 'outbound_messages';
       const draftTable = isRecordMailDatabase(db) ? 'record_mail_drafts' : 'drafts';
-      const admitSubmission = async () => {
+      const admitSubmission: SubmissionAdmission = async (_db, _id, _lease, route) => {
         const at = ctx.now();
         if (!permitted(new Date(at),candidate.timezone)) return false;
         // Cited research that expires before submission no longer supports the touch.
@@ -340,9 +340,10 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         try {
           const committed = await mailWrite.batch([
             ...guards,optOutGuard!,...suppressionContextFence(write,tokens),
-            ...(prepared.history?.guards(write,at)??[]),fence(write,prepared,ctx,message.id,at),native
+            ...(prepared.history?.guards(write,at)??[]),fence(write,prepared,ctx,message.id,at),native,
+            ...(route?[returnRouteStatement(mailWrite,message.id,route,new Date(at).toISOString())]:[])
           ]);
-          return Boolean(committed.at(-1)?.meta.changes);
+          return Boolean(committed.at(route?-2:-1)?.meta.changes);
         } catch (error) {
           if (/runtime_controls.value|access_write_guards/.test(String(error))) return false;
           throw error;

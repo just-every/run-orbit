@@ -1,3 +1,4 @@
+import {nextMailDate,expectReturn} from './return-mailbox';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -15,7 +16,7 @@ import {mailTransportKeys} from './mail-transport-client';
 const origin='https://orbit.test';
 const gmail='https://gmail.googleapis.com/gmail/v1/users/me';
 
-function providerEdge(){
+export function gmailEdge(){
  let barrier:{path:string;seen:()=>void;wait:Promise<void>}|undefined;
  let postResult:'accepted'|'uncertain'|'deferred'='accepted';
  const submissions:Array<{messageId:string;raw:string}>=[];
@@ -58,22 +59,7 @@ function providerEdge(){
  }};
 }
 
-/** PROSPECT-005 and PROSPECT-006 through the native application, real D1 and a Gmail HTTP-edge fixture. */
-export async function contactFollowUpStopProof(f:{db:D1Database;actor:string;stage:string}){
- const deps=createDependencies(f.db),session=await deps.auth.createSession(f.actor);
- const headers={Cookie:'__Host-orbit_session='+session.token,Origin:origin,'Content-Type':'application/json'};
- const security=createSourceSecurity({ORBIT_ENCRYPTION_KEY:randomBytes(32).toString('hex')})!;
- const events=mailTransportKeys(),edge=providerEdge();
- const app=createApp({database:f.db,assets:{fetch:async()=>new Response(null,{status:404})},hosted:false,
-  sourceSecurity:security,captureOrigin:origin,captureFetch:edge.fetcher,mailEventKeys:{parseKey:events.bindings.SENDGRID_PARSE_PUBLIC_KEY}});
- const mail=mailboxTransportResolver(f.db,undefined,{security,origin,fetcher:edge.fetcher})!;
- const api=async<T>(path:string,status:number,body?:unknown,method=body===undefined?'GET':'POST')=>{
-  const response=await app.request(origin+'/api/v1/'+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
-  const text=await response.text();
-  assert.equal(response.status,status,text);
-  return JSON.parse(text) as T;
- };
- async function mailbox(){
+export async function syntheticMailbox(f:{db:D1Database;actor:string},security:NonNullable<ReturnType<typeof createSourceSecurity>>){
   const id=createId(),connection=createId(),address=`${id.toLowerCase()}@operator.test`,at=new Date().toISOString();
   const credential=await security.seal(JSON.stringify({accessToken:'test-token:'+address,expiresAt:Date.now()+3600000,scope:sendScopes.google,sendConsent:true}));
   await f.db.batch([
@@ -84,6 +70,22 @@ export async function contactFollowUpStopProof(f:{db:D1Database;actor:string;sta
   ]);
   return {id,address};
  }
+
+/** PROSPECT-005 and PROSPECT-006 through the native application, real D1 and a Gmail HTTP-edge fixture. */
+export async function contactFollowUpStopProof(f:{db:D1Database;actor:string;stage:string}){
+ const deps=createDependencies(f.db),session=await deps.auth.createSession(f.actor);
+ const headers={Cookie:'__Host-orbit_session='+session.token,Origin:origin,'Content-Type':'application/json'};
+ const security=createSourceSecurity({ORBIT_ENCRYPTION_KEY:randomBytes(32).toString('hex')})!;
+ const events=mailTransportKeys(),edge=gmailEdge();
+ const app=createApp({database:f.db,assets:{fetch:async()=>new Response(null,{status:404})},hosted:false,
+  sourceSecurity:security,captureOrigin:origin,captureFetch:edge.fetcher,mailEventKeys:{parseKey:events.bindings.SENDGRID_PARSE_PUBLIC_KEY}});
+ const mail=mailboxTransportResolver(f.db,undefined,{security,origin,fetcher:edge.fetcher})!;
+ const api=async<T>(path:string,status:number,body?:unknown,method=body===undefined?'GET':'POST')=>{
+  const response=await app.request(origin+'/api/v1/'+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const text=await response.text();
+  assert.equal(response.status,status,text);
+  return JSON.parse(text) as T;
+ };
  const openContact=(name:string,email:string)=>api<{id:string}>('records/contact',201,{name,email});
  const openDeal=(title:string,contactId:string,other?:string)=>api<{id:string}>('records/opportunity',201,{
   title,stage_id:f.stage,owner_id:f.actor,value_cents:0,contact_ids:other?[contactId,other]:[contactId],primary_contact_id:contactId
@@ -107,13 +109,14 @@ export async function contactFollowUpStopProof(f:{db:D1Database;actor:string;sta
   assert.ok(saved);
   return saved;
  }
- async function signedReply(email:string,reference:string,automatic=false){
+ async function signedReply(email:string,reference:string,address:string,automatic=false){
   const form=new FormData();
   form.set('from',email.toUpperCase());
+  form.set('envelope',JSON.stringify({from:email,to:[address]}));
   form.set('subject','Synthetic reply to the approved outreach');
   form.set('text','I would like to discuss next week.');
   const eventId=`<${createId()}@customer.test>`;
-  form.set('headers',`Message-ID: ${eventId}\r\nFrom: ${email}\r\nDate: ${new Date().toUTCString()}\r\nIn-Reply-To: ${reference}${automatic?'\r\nAuto-Submitted: auto-replied':''}`);
+  form.set('headers',`Message-ID: ${eventId}\r\nFrom: ${email}\r\nDate: ${await nextMailDate()}\r\nIn-Reply-To: ${reference}${automatic?'\r\nAuto-Submitted: auto-replied':''}`);
   const request=new Request(origin+'/api/v1/mail/events/reply',{method:'POST',body:form});
   const body=new Uint8Array(await request.arrayBuffer());
   return {eventId,post:async()=>app.request(request.url,{method:'POST',body,headers:{
@@ -134,7 +137,7 @@ export async function contactFollowUpStopProof(f:{db:D1Database;actor:string;sta
   const neighbor=await openContact(stop+' neighbor',`${stop}-neighbor@customer.test`);
   const target=await openDeal(stop+' sourced opportunity',contact.id,neighbor.id);
   const competing=await openDeal(stop+' competing opportunity',contact.id);
-  const sender=await mailbox();
+  const sender=await syntheticMailbox(f,security);
   let first:Approval|undefined,firstWire:{messageId:string;raw:string}|undefined,taskId:string|undefined,obligationId:string|undefined;
 
   if(stop==='reply'||stop==='opt-out'){
@@ -186,8 +189,8 @@ export async function contactFollowUpStopProof(f:{db:D1Database;actor:string;sta
   assert.equal(queued.state,'scheduled');
 
   if(stop==='reply'){
-   const automated=await signedReply(email,firstWire!.messageId,true);
-   assert.equal((await automated.post()).status,200);
+   const automated=await signedReply(email,firstWire!.messageId,sender.address,true);
+   await expectReturn(await automated.post(),'applied');
    assert.equal((await message(competing.id,queued.id)).state,'scheduled');
   }
 
@@ -201,9 +204,9 @@ export async function contactFollowUpStopProof(f:{db:D1Database;actor:string;sta
    if(stop==='reply'){
     // RFC mail Date has second precision. Attribute the real reply after acceptance.
     await delay(1050);
-    const human=await signedReply(email,firstWire!.messageId);
-    assert.equal((await human.post()).status,200);
-    assert.equal((await human.post()).status,200);
+    const human=await signedReply(email,firstWire!.messageId,sender.address);
+    await expectReturn(await human.post(),'applied');
+    await expectReturn(await human.post(),'duplicate-of-applied');
     assert.equal((await dealMail(target.id)).outcomes.humanReplies,1);
     assert.equal((await dealMail(competing.id)).outcomes.humanReplies,0);
     const links=(await f.db.prepare("SELECT l.record_type,l.record_id FROM signals s JOIN signal_links l ON l.signal_id=s.id WHERE s.source_id='sendgrid-replies' AND s.source_event_id=? ORDER BY l.record_type").bind(human.eventId).all()).results;

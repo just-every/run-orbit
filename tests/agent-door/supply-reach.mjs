@@ -65,7 +65,7 @@ try {
   assert.equal(baseline.reach.coverage.complete, false);
   console.log('Verified comparison before outreach', baseline.reach.total);
 
-  const {draft, approve, reply, report} = supplyMail({worker, provider, sends, operator});
+  const {draft, approve, reply, report, ambiguous: retainedReply} = supplyMail({worker, provider, sends, operator});
   const hand = await draft(a);
   assert.equal((await native('/api/v1/' + hand.path + '/sent-by-hand', {})).status, 200);
   assert.equal(sends.length, 0);
@@ -93,7 +93,7 @@ try {
   assert.ok(outbound.acceptedAt > accepted.leads[0].addedAt);
   await reply({...first, email: unrelated.email});
   await reply(first, ['Auto-Submitted: auto-replied']);
-  await reply({...first, reference: first.reference + ' ' + second.reference});
+  await retainedReply(first, second);
   const ambiguous = await read(query(), 7);
   assert.equal(ambiguous.reach.coverage.ambiguousReplies, 1);
   assert.equal(ambiguous.reach.total.replied, 0);

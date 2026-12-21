@@ -112,6 +112,18 @@ try {
     const {preparedBy,approvers} = JSON.parse(audit);
     assert.equal(preparedBy.agent.id,'forms-agent');
     assert.equal(approvers[0].id,answer.authorId);
+    // Each direct submission kept its exact wire Reply-To in its own store, across both stores, through restart.
+    const stores = new Set();
+    for (const wire of sends) {
+      const routes = (await db.prepare(`SELECT 'opportunity' AS store,r.reply_to FROM outbound_return_routes r
+        JOIN outbound_messages m ON m.id=r.outbound_id WHERE m.message_id=?1 AND r.message_id=?1
+        UNION ALL SELECT 'record',r.reply_to FROM record_mail_outbound_return_routes r
+        JOIN record_mail_outbound_messages m ON m.id=r.outbound_id WHERE m.message_id=?1 AND r.message_id=?1`)
+        .bind(wire.headers['Message-ID']).all()).results;
+      assert.deepEqual(routes.map(row=>row.reply_to),[wire.reply_to.email]);
+      stores.add(routes[0].store);
+    }
+    assert.deepEqual([...stores].sort(),['opportunity','record']);
   });
   assert.deepEqual((await send(reply)).data,sent.data);
   assert.equal(sends.length,3);

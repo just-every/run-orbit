@@ -83,11 +83,11 @@ try {
       person: {name: 'Reader', email: 'reader@links.example.test'}, fit: {value: 'fit', reason: 'Synthetic fit'}}],
   }, 'prospects:write');
   const [lead] = add.data.results;
-  const {approve, report, reply} = supplyMail({worker, provider, sends, operator});
+  const {approve, report, reply, ambiguous: retainedReply} = supplyMail({worker, provider, sends, operator});
   const first = await approve(lead), second = await approve(lead, true);
   await report(first, at(6));
   await report(second, at(14));
-  await reply({...first, reference: first.reference + ' ' + second.reference});
+  await retainedReply(first, second);
   let repeat;
   await worker.restart(async db => { repeat = await history(db, lead, first, second); });
   const cutoff = now();

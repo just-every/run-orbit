@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type {TestContext} from 'node:test';
 import {createApp} from './app';
 import {createDependencies} from './dependencies';
-import {replyForm,signedReplies,signedDeliveryEvents} from './signed-reply';
+import {bindReturnMailbox,routeReply,replyForm,signedReplies,signedDeliveryEvents} from './signed-reply';
 import {createId} from '../../src/core/shared/ids';
 import {ManagedMailError} from '../../src/core/platform/managed-outbound-mail';
 
@@ -80,8 +80,9 @@ export async function notificationResponsibility(db:D1Database,context:TestConte
    assert.deepEqual(await assertNotice('opportunity.now',nowBefore+(assigned?1:0)),entered,'Source replay preserves the same notification identities');
 
    const accepted=await send(),beforeReplyNow=(await inbox(expected,'opportunity.now')).length;
+   await bindReturnMailbox(db,accepted.id);
    const reply=replyForm(email,`<${createId()}>`,accepted.message_id);
-   reply.set('headers',`Message-ID: <${createId()}>\r\nDate: ${new Date().toUTCString()}\r\nReferences: ${accepted.message_id}`);
+   routeReply(reply,email);
    assert.equal((await replies(reply)).status,200);
    const received=await assertNotice('customer.reply');
    assert.equal((await inbox(expected,'opportunity.now')).length,beforeReplyNow,'The reply and its NOW transition produce one notice');

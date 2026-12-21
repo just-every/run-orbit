@@ -1,3 +1,4 @@
+import {retainedReturnRoute,type ReturnWire} from '../support/return-mailbox';
 import {zoomNetwork} from '../support/zoom-network.mjs';
 import {zoomMeetingJourney} from './today-journey.mjs';
 import {mailTransportKeys} from '../support/mail-transport-client';
@@ -70,15 +71,22 @@ test('INTEGRATE-002 BRIEF-001 BRIEF-002 BRIEF-003 BRIEF-004 BRIEF-005 RECORD-017
   try {
   const stalled=await stalledRiskBrowser(testContext,riskFixture.db,origin);
   await riskFixture.close();
-  const mailKeys=mailTransportKeys(),mailEdge={submissions:[] as any[],status:408};
+  const responses:number[]=[],mailKeys=mailTransportKeys(),mailEdge={submissions:[] as any[],status:408};
   const followUpVars={...stalled.vars,...mailKeys.bindings,SENDGRID_API_KEY:'synthetic-orbit-browser-81',MAIL_FROM:['synthetic-orbit-browser','sender.test'].join('@'),MAIL_REPLY_TO:['synthetic-orbit-browser','reply.test'].join('@'),SENDGRID_UNSUBSCRIBE_GROUP_ID:'1'};
-  const riskOnly=await riskRuntime.startWorker({config:resolve('dist/server/wrangler.json'),bindings:Object.fromEntries(Object.entries(followUpVars).map(([name,value])=>[name,secret(value)])),dev:{remote:false,persist:riskFixture.directory,watch:false,inspector:false,server:{hostname:'127.0.0.1',port},outboundService:async request=>{if(request.url==='https://api.sendgrid.com/v3/mail/send'){mailEdge.submissions.push(await request.json());return new Response(null,{status:mailEdge.status});}if(request.url.startsWith('https://api.sendgrid.com/v3/messages?'))return Response.json({messages:[]});return new Response(null,{status:502});}}});await riskOnly.ready;
+  const riskOnly=await riskRuntime.startWorker({config:resolve('dist/server/wrangler.json'),bindings:Object.fromEntries(Object.entries(followUpVars).map(([name,value])=>[name,secret(value)])),dev:{remote:false,persist:riskFixture.directory,watch:false,inspector:false,server:{hostname:'127.0.0.1',port},outboundService:async request=>{if(request.url==='https://api.sendgrid.com/v3/mail/send'){const wire=await request.json() as ReturnWire;
+   mailEdge.submissions.push(wire);
+   const local=riskRuntime.runtimes.find(controller=>controller.mf)?.mf;
+   assert.ok(local);
+   await retainedReturnRoute(await local.getD1Database('DB'),wire);
+   responses.push(mailEdge.status);
+   return new Response(null,{status:mailEdge.status});}if(request.url.startsWith('https://api.sendgrid.com/v3/messages?'))return Response.json({messages:[]});return new Response(null,{status:502});}}});await riskOnly.ready;
   const signedIn=await browser.newContext({baseURL:origin,extraHTTPHeaders:{Cookie:stalled.cookie}});
   await unansweredRiskJourney({page:await signedIn.newPage(),...stalled,evidence:resolve(process.env.ORBIT_TODAY_EVIDENCE??'verification/ui/today')});
   await stalledRiskPolicyJourney({page:await signedIn.newPage(),...stalled,evidence:resolve(process.env.ORBIT_TODAY_EVIDENCE??'verification/ui/today')});
   await embeddedRiskJourney({page:await signedIn.newPage(),...stalled,evidence:resolve(process.env.ORBIT_TODAY_EVIDENCE??'verification/ui/today')});
   await draftParityBrowserJourney({page:await signedIn.newPage(),...stalled,evidence:resolve(process.env.ORBIT_TODAY_EVIDENCE??'verification/ui/today')});
   await followUpObligationJourney({page:await signedIn.newPage(),...stalled,mailKeys,mailEdge,evidence:resolve(process.env.ORBIT_TODAY_EVIDENCE??'verification/ui/today')});
+  assert.deepEqual(responses,[400,408]);
   await signedIn.close();
   } finally {await riskRuntime.teardown();await riskFixture.dispose();}
 

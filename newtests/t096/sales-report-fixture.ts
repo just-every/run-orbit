@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import {createHmac,generateKeyPairSync,sign} from 'node:crypto';
+import {createHmac} from 'node:crypto';
 import {createApp} from '../../tests/support/app';
-import {signedReplies} from '../../tests/support/signed-reply';
+import {gmailEdge,syntheticMailbox} from '../../tests/support/contact-follow-up-stop';
+import {mailboxTransportResolver} from '../../src/core/features/outreach/mailbox/transport';
+import {routeReply} from '../../tests/support/signed-reply';
 import {createSourceSecurity} from '../../src/core/platform/source-security';
 import {OutreachService} from '../../src/core/features/outreach/service';
-import {createMailEventRoutes} from '../../src/core/features/outreach/provider-routes';
+import {mailTransportKeys} from '../../tests/support/mail-transport-client';
 import {createId} from '../../src/core/shared/ids';
 import {signIn,type fixture} from './fixture';
 
@@ -26,7 +28,9 @@ export async function seedSalesReport(f:Fixture){
  const p1=(day:number,hour=12,minute=0)=>newYork(twoBack.year,twoBack.month,day,hour,minute),p2=(day:number,hour=12)=>newYork(lastMonth.year,lastMonth.month,day,hour);
  const lastDay=Math.round((newYork(lastMonth.year,lastMonth.month,1,0)-newYork(twoBack.year,twoBack.month,1,0))/DAY);
  let sends=0;const mail={provider:'sendgrid' as const,messageIdDomain:'orbit-sales.test',send:async()=>({providerMessageId:`report-receipt-${++sends}`})};
- const app=createApp({database:f.db,assets:{fetch:async()=>new Response(null,{status:404})},outboundMail:mail,sourceSecurity:createSourceSecurity({ORBIT_ENCRYPTION_KEY:'5a'.repeat(32)})!});
+ const keys=mailTransportKeys(),edge=gmailEdge(),security=createSourceSecurity({ORBIT_ENCRYPTION_KEY:'5a'.repeat(32)})!;
+ const transport=mailboxTransportResolver(f.db,mail,{security,origin:'https://orbit.test',fetcher:edge.fetcher})!;
+ const app=createApp({database:f.db,assets:{fetch:async()=>new Response(null,{status:404})},outboundMail:mail,mailEventKeys:{eventKey:keys.bindings.SENDGRID_WEBHOOK_PUBLIC_KEY,parseKey:keys.bindings.SENDGRID_PARSE_PUBLIC_KEY},sourceSecurity:security,captureOrigin:'https://orbit.test',captureFetch:edge.fetcher});
  const as=(cookie:string)=>async<T=any>(path:string,body?:unknown,method=body===undefined?'GET':'POST'):Promise<T>=>{const response=await app.request('https://orbit.test'+path,{method,headers:{Cookie:cookie,Origin:'https://orbit.test','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});const text=await response.text();assert.ok(response.ok,`${method} ${path}: ${response.status} ${text}`);return (text?JSON.parse(text):null) as T;};
  const owner=as(f.cookie),settings=await owner<{workspace:Record<string,any>}>('/api/v1/settings'),workspace=settings.workspace;
  await owner('/api/v1/settings',{name:workspace.name,timezone:TZ,currency:workspace.currency,workingHours:JSON.parse(workspace.working_hours_json),staleIntervalDays:workspace.stale_interval_days,awaitingResponseWorkingDays:workspace.awaiting_response_working_days,freeMailDomains:JSON.parse(workspace.free_mail_domains_json)},'PUT');
@@ -69,22 +73,57 @@ export async function seedSalesReport(f:Fixture){
  await finish(owner,tasks.atlas,'completed');await finish(riley,tasks.elm,'completed');await finish(owner,tasks.cedar,'cancelled');
  // Reviewed scheduled messages, dispatched through the fake mail edge; one reviewed message is sent at approval.
  const draft=async(author:typeof owner,id:string,contact:string,subject:string)=>(await author<{id:string}>(`/api/v1/workbench/opportunities/${id}/drafts`,{contactId:contact,subject,body:'Following up on our conversation.'})).id;
- const schedule=async(author:typeof owner,id:string,contact:string,subject:string)=>author<{id:string;scheduledAt:string}>(`/api/v1/workbench/drafts/${await draft(author,id,contact,subject)}/approve`,{revision:1,scheduledAt:iso(Date.now()+120000)});
- const m1=await schedule(owner,d.dune,people.Dune!.contact,'Dune pilot next steps'),m2=await schedule(riley,d.elm,people.Elm!.contact,'Elm upgrade timing'),m3=await schedule(owner,d.hazel,people.Hazel!.contact,'Hazel proposal review');
- for(const message of [m1,m2,m3])await new OutreachService(f.db,mail).dispatchDue(new Date(Date.parse(message.scheduledAt)+60000));
+ const schedule=async(author:typeof owner,id:string,contact:string,subject:string,actor?:string)=>{
+  const path='/api/v1/workbench/drafts/'+await draft(author,id,contact,subject),scheduledAt=iso(Date.now()+120000);
+  const approval={revision:1,scheduledAt};
+  if(actor){
+   const {id:mailboxSourceId}=await syntheticMailbox({db:f.db,actor},security);
+   const preview=await author(path+'/approval-preview?'+new URLSearchParams({mailboxSourceId,scheduledAt}));
+   assert.equal(preview.available,true);
+   Object.assign(approval,{mailboxSourceId,mailboxReviewHash:preview.mailboxReviewHash,scheduledAtConfirmation:preview.scheduledAt,quietHoursConfirmation:preview.localTime});
+  }
+  return author<{id:string;scheduledAt:string}>(path+'/approve',approval);
+ };
+ const m1=await schedule(owner,d.dune,people.Dune!.contact,'Dune pilot next steps',ownerId),m2=await schedule(riley,d.elm,people.Elm!.contact,'Elm upgrade timing',rileyId),m3=await schedule(owner,d.hazel,people.Hazel!.contact,'Hazel proposal review');
+ for(const message of [m1,m2,m3])await new OutreachService(f.db,transport).dispatchDue(new Date(Date.parse(message.scheduledAt)+60000));
  const directDraft=await draft(owner,d.dune,people.Dune!.contact,'Dune pilot recap'),review=await owner<{localTime:string}>(`/api/v1/workbench/drafts/${directDraft}/approval-preview`);
  const direct=await owner<{id:string}>(`/api/v1/workbench/drafts/${directDraft}/approve`,{revision:1,quietHoursConfirmation:review.localTime});
  const sent=async(id:string)=>(await f.db.prepare('SELECT id,state,provider_message_id,message_id FROM outbound_messages WHERE id=?').bind(id).first<{id:string;state:string;provider_message_id:string;message_id:string}>())!;
  const messages={m1:await sent(m1.id),m2:await sent(m2.id),m3:await sent(m3.id),direct:await sent(direct.id)};
  for(const message of Object.values(messages))assert.equal(message.state,'accepted',`message ${message.id} was accepted`);
  // Provider outcomes at the signed webhook edges: deliveries and a reported open, a genuine and an automatic reply.
- const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),events=createMailEventRoutes(f.db,{eventKey:keys.publicKey.export({type:'spki',format:'der'}).toString('base64')});
- const event=async(payload:unknown[])=>{const raw=Buffer.from(JSON.stringify(payload)),timestamp=String(Math.floor(Date.now()/1000));const response=await events.request('https://orbit.test/sendgrid',{method:'POST',headers:{'Content-Type':'application/json','X-Twilio-Email-Event-Webhook-Timestamp':timestamp,'X-Twilio-Email-Event-Webhook-Signature':sign('sha256',Buffer.concat([Buffer.from(timestamp),raw]),keys.privateKey).toString('base64')},body:raw});assert.equal(response.status,200,await response.text());};
+ const post=async(kind:'sendgrid'|'reply',body:FormData|string,...outcomes:string[])=>{
+  const request=new Request('https://orbit.test/api/v1/mail/events/'+kind,{method:'POST',body});
+  const raw=new Uint8Array(await request.arrayBuffer());
+  const headers=await keys.headers(kind,raw,'192.0.2.96');
+  const response=await app.request(request.url,{method:'POST',body:raw,headers:{...headers,
+   'Content-Type':kind==='reply'?request.headers.get('content-type')!:'application/json'}});
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{accepted:true,results:outcomes.map((outcome,index)=>({index,outcome}))});
+ };
  const stamp=Math.floor(Date.now()/1000);
- await event([{sg_event_id:createId(),event:'delivered',timestamp:stamp,email:people.Dune!.email,sg_message_id:messages.m1.provider_message_id,rer_product:'orbit'},{sg_event_id:createId(),event:'delivered',timestamp:stamp,email:people.Elm!.email,sg_message_id:messages.m2.provider_message_id,rer_product:'orbit'},{sg_event_id:createId(),event:'open',timestamp:stamp,email:people.Dune!.email,sg_message_id:messages.m1.provider_message_id,rer_product:'orbit'}]);
+ await post('sendgrid',JSON.stringify([{sg_event_id:createId(),event:'delivered',timestamp:stamp,email:people.Dune!.email,sg_message_id:messages.m1.provider_message_id,rer_product:'orbit'},{sg_event_id:createId(),event:'delivered',timestamp:stamp,email:people.Elm!.email,sg_message_id:messages.m2.provider_message_id,rer_product:'orbit'},{sg_event_id:createId(),event:'open',timestamp:stamp,email:people.Dune!.email,sg_message_id:messages.m1.provider_message_id,rer_product:'orbit'}]),'applied','applied','applied');
  await new Promise(resolve=>setTimeout(resolve,1100));// mail Date headers have whole seconds; replies date after acceptance
- const reply=signedReplies(f.db),form=(from:string,references:string,automatic:boolean)=>{const value=new FormData();value.set('from',from);value.set('subject','Re: follow-up');value.set('text',automatic?'I am out of the office.':'Thanks, this works for us.');value.set('headers',`Message-ID: <${createId()}@customer.test>\r\nDate: ${new Date().toUTCString()}\r\nReferences: ${references}${automatic?'\r\nAuto-Submitted: auto-replied':''}`);return value;};
- assert.equal((await reply(form(people.Dune!.email,messages.m1.message_id,false))).status,200);assert.equal((await reply(form(people.Elm!.email,messages.m2.message_id,true))).status,200);
+ const form=(from:string,references:string,automatic:boolean)=>{const value=new FormData();value.set('from',from);value.set('subject','Re: follow-up');value.set('text',automatic?'I am out of the office.':'Thanks, this works for us.');value.set('headers',`Message-ID: <${createId()}@customer.test>\r\nDate: ${new Date().toUTCString()}\r\nReferences: ${references}${automatic?'\r\nAuto-Submitted: auto-replied':''}`);return value;};
+ assert.equal(edge.submissions.length,2);
+ for(const [person,message,automatic] of [[people.Dune!,messages.m1,false],[people.Elm!,messages.m2,true]] as const){
+  const wire=edge.submissions.find(item=>item.messageId===message.message_id);
+  assert.ok(wire);
+  const destination=/^From: (.+)\r$/m.exec(wire.raw)?.[1];
+  assert.ok(destination);
+  assert.ok(wire.raw.includes('To: '+person.email+'\r\n'));
+  await post('reply',routeReply(form(person.email,wire.messageId,automatic),person.email,destination),'applied');
+ }
+ // A routed answer to the unbound direct recap must remain in operator review,
+ // even with the same contact and destination as the genuine Dune thread.
+ const dune=people.Dune!.email;
+ const destination=await f.db.prepare('SELECT mailbox_address FROM outbound_messages WHERE id=?').bind(m1.id).first<string>('mailbox_address');
+ assert.ok(destination);
+ const unbound=routeReply(form(dune,messages.direct.message_id,false),dune,destination);
+ unbound.set('subject','Unbound recap reply');
+ await post('reply',unbound,'unlinked');
+ const held=await owner('/api/v1/sources/replies');
+ assert.deepEqual(held.replies.map((item:{subject:string})=>item.subject),['Unbound recap reply']);
  await owner(`/api/v1/workbench/opportunities/${d.elm}/events`,{type:'email.opened',contactId:people.Elm!.contact,subject:'Open reported by a mail client',occurredAt:new Date().toISOString(),eventId:createId()});
  // Signed booking intake (Calendly and Cal.com), including a cancellation and a booking on the excluded pipeline.
  const source=await owner<{secret:string}>('/api/v1/sources/bookings',{name:'Booking tools',enabled:true},'PUT');
