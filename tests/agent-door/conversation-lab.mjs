@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {formsWorker} from '../support/forms-worker.ts';
 import {mailTransportKeys} from '../support/mail-transport-client.ts';
@@ -5,6 +6,7 @@ import {supplyMail} from './supply-mail.mjs';
 import {inbound} from './form-reply.mjs';
 
 export const name = 'orbit.prospects.continue', scope = 'outreach:continue';
+export const answerScope = scope+' signals:read drafts:read';
 export const key = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 
@@ -54,6 +56,20 @@ export async function lab(open = true) {
       : await mail.draft(person,false);
     return readDraft(id);
   }
+  async function correspondence(tool,input,grant) {
+    const read = state => call(tool,input,grant,state);
+    const result = await read();
+    if (result.requestState) {
+      const path = '/agents/api/approvals/'+result.meta['com.runeditrun/approval'].id;
+      const {approval} = await (await native(path)).json();
+      assert.equal(approval.tool,tool);
+      assert.equal((await native(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256})).status,200);
+    }
+    const evidence = result.data??(await read(result.requestState)).data;
+    assert.ok(evidence);
+    return evidence;
+  }
+  const threads = new Map();
   async function question(person,first,text='Could you send the workshop guide?',headers=[]) {
     const event = '<'+key()+'@thread.example.test>';
     const post = await inbound(worker,provider,first.email,first.reference,event,text,headers);
@@ -62,27 +78,37 @@ export async function lab(open = true) {
     const candidates = signals.filter(s=>s.type==='email.replied');
     for (const {id} of candidates) {
       const input = {id,reply_opportunity_id:person.opportunityId,asOf:now()};
-      const read = state => call('orbit.signals.read',input,'signals:read',state);
-      const result = await read();
-      if (result.requestState) {
-        const path = '/agents/api/approvals/'+result.meta['com.runeditrun/approval'].id;
-        const {approval} = await (await native(path)).json();
-        assert.equal(approval.tool,'orbit.signals.read');
-        assert.equal((await native(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256})).status,200);
-      }
-      const evidence = result.data??(await read(result.requestState)).data;
-      assert.ok(evidence);
+      const evidence = await correspondence('orbit.signals.read',input,'signals:read');
       if (evidence.signal.source_event_id!==event) continue;
       assert.equal(evidence.reply?.body,text);
-      return {id,event};
+      const replies = [[id,event,evidence.signal.subject,evidence.reply.body],...threads.get(person.contactId)??[]];
+      threads.set(person.contactId,replies);
+      const scope = {opportunity_id:person.opportunityId,contact_id:person.contactId,asOf:now()};
+      const page = await done('drafts.read',scope,'drafts:read');
+      assert.equal(page.next_message_id,null);
+      const messages = [];
+      for (const row of page.messages.sort((a,b)=>b.approved_at.localeCompare(a.approved_at))) {
+        if (!row.acceptedAt) continue;
+        const {message} = await correspondence('orbit.drafts.read',{...scope,message_id:row.id},'drafts:read');
+        assert.ok(message.body);
+        messages.push([message.id,message.subject,message.body]);
+      }
+      return {id,event,replies,messages,conflict:async()=>{
+        const changed = await inbound(worker,provider,first.email,first.reference,event,'Different contents');
+        assert.equal((await changed()).status,200);
+      }};
     }
     return null;
   }
   function args(person,first,draft,reply=null) {
-    return {id:draft.id,revision:draft.revision,opportunity_id:person.opportunityId,contact_id:person.contactId,
+    const decision = reply?.messages ? {clear_request_sha256:createHash('sha256').update(JSON.stringify([
+      'clear-request-v1',person.contactId,person.opportunityId,person.firstEmailEvidenceId,first.id,reply.id,
+      reply.messages,reply.replies,[draft.id,draft.revision,draft.recipientEmail,draft.subject,draft.body],
+    ])).digest('hex')} : {};
+    return {...decision,id:draft.id,revision:draft.revision,opportunity_id:person.opportunityId,contact_id:person.contactId,
       evidence_id:person.firstEmailEvidenceId,message_id:first.id,reply_signal_id:reply?.id??null,idempotency_key:key()};
   }
-  const send = (args,grant=scope,state) => call(name,args,grant,state);
+  const send = (args,grant=args.reply_signal_id?answerScope:scope,state) => call(name,args,grant,state);
   return {worker,edge,mail,operator,done,lead,readDraft,draft,question,args,send,sends};
 }
 
@@ -99,14 +125,17 @@ export async function pending(lab,input) {
   assert.ok(items.includes('Opportunity: '+input.opportunity_id));
   assert.ok(items.includes('Prior accepted message: '+input.message_id));
   assert.ok(items.includes('Draft revision: '+input.revision));
-  if (input.reply_signal_id) assert.ok(items.includes('Answer inbound question: '+input.reply_signal_id));
+  if (input.reply_signal_id) {
+    assert.ok(items.includes('Answer inbound question: '+input.reply_signal_id));
+    assert.ok(items.includes('Request review SHA-256: '+input.clear_request_sha256));
+  }
   const mark = {revision:approval.revision,summary_sha256:approval.summary_sha256};
   assert.equal((await agentPost(path+'/approve',mark)).status,403);
   assert.equal(sends.length,before);
   const markApproved = () => native(path+'/approve',mark);
   return {items,recipients,markApproved,approve:async()=>{
     assert.equal((await markApproved()).status,200);
-    return send(input,scope,held.requestState);
+    return send(input,input.reply_signal_id?answerScope:scope,held.requestState);
   }};
 }
 

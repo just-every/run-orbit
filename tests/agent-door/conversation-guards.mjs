@@ -1,7 +1,7 @@
 // Run after build with pnpm exec tsx tests/agent-door/conversation-guards.mjs
 import assert from 'node:assert/strict';
 import {autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
-import {lab,key,now,pending} from './conversation-lab.mjs';
+import {lab,key,now,pending,checkCopy} from './conversation-lab.mjs';
 
 const trial = await lab();
 const {worker,sends,edge,lead,mail,draft,args,send,done,question,operator} = trial;
@@ -120,6 +120,9 @@ try {
   const event = await operator('workbench/opportunities/'+manual.person.opportunityId+'/events',{
     type:'email.replied',contactId:manual.person.contactId,occurredAt:now(),eventId:key(),subject:'Could you send details?'});
   await refuses(args(manual.person,manual.first,await draft(manual.person),event));
+  const afterManual = await question(manual.person,manual.first,'¿Cuánto cuesta?');
+  assert.ok(afterManual);
+  await refuses(args(manual.person,manual.first,await draft(manual.person),afterManual));
   const ambiguous = await prepare();
   const other = await mail.approve(ambiguous.person,true);
   const mixed = await question(ambiguous.person,{...other,reference:other.reference+' '+ambiguous.first.reference});
@@ -131,6 +134,71 @@ try {
   await refuses(automatic.input);
   await refuses({...automatic.input,reply_signal_id:signals.signals.find(s=>s.type.endsWith('email.auto_replied')).id});
   console.log('PASS newest question under review policy, refusals, unlinked reply, booking, manual report, ambiguous references and automatic mail');
+
+  // One continuous thread, first on opportunity mail, then on record mail.
+  // Read every incoming and accepted message through the signed door.
+  const reader = await lead();
+  let prior = await mail.approve(reader);
+  for (let index=0;index<11;index++) {
+    assert.ok(await question(reader,prior,'Gracias por la información. Dato '+index+'.'));
+  }
+  for (const [request,subject,body] of [
+    ['Can you share pricing and availability?','Pricing and availability','The sample workshop costs $20 and runs on Tuesdays.'],
+    ['Do you have an annual plan?','Annual plan','The sample plan is monthly only.'],
+    ['¿Cuánto cuesta?','Precio','El plan de ejemplo cuesta 20 dólares al mes.'],
+  ]) {
+    const response = await question(reader,prior,request);
+    assert.ok(response);
+    const {id} = await done('drafts.create',{kind:'opportunity',id:reader.opportunityId,
+      contact_id:reader.contactId,subject,body,idempotency_key:key()},'drafts:write');
+    const saved = await trial.readDraft(id);
+    const input = args(reader,prior,saved,response);
+    const before = sends.length;
+    const {clear_request_sha256,...legacy} = input;
+    await refuses(legacy);
+    assert.equal((await send({...legacy,confirmed:true,clear_request:true})).code,'resource_unavailable');
+    assert.equal((await send({...input,idempotency_key:key()},'outreach:continue')).code,'insufficient_scope');
+    assert.equal((await send({...input,idempotency_key:key()},'signals:read drafts:read outreach:send')).status,403);
+    await refuses({...input,clear_request_sha256:'0'.repeat(64)});
+    await refuses(args(reader,prior,saved,{...response,replies:response.replies.slice(0,10)}));
+    await refuses(args(reader,prior,{...saved,body:'Different answer'},response));
+    await refuses(args(reader,prior,saved,{...response,messages:[[prior.id,'Other','Other']]}));
+    assert.equal(sends.length,before);
+    const sent = await send({...input,idempotency_key:key()});
+    assert.equal(sent.data?.state,'accepted',sent.code);
+    assert.equal(sends.length,before+1);
+    checkCopy(sends.at(-1),saved,response.event,false);
+    prior = {id:sent.data.id,email:prior.email,reference:sends.at(-1).headers['Message-ID']};
+  }
+  console.log('PASS three clear requests in a long cross-store thread, exact review, separate scopes and buyer-language answer');
+
+  for (const text of ['No thanks.', 'Can you share pricing? Please stop emailing me.']) {
+    const buyer = await lead(), start = await mail.approve(buyer,true);
+    const declined = await question(buyer,start,text);
+    assert.ok(declined);
+    await refuses(args(buyer,start,await draft(buyer),declined));
+    const later = await question(buyer,start,'Do you have an annual plan?');
+    await refuses(args(buyer,start,await draft(buyer),later));
+  }
+  console.log('PASS negative and mixed requests block even a matching digest and a later question');
+
+  for (const reason of ['conflict','unsubscribe','bounce']) {
+    const buyer = await lead(), start = await mail.approve(buyer,reason==='unsubscribe');
+    const request = await question(buyer,start,'¿Cuánto cuesta?');
+    assert.ok(request);
+    const input = args(buyer,start,await draft(buyer),request);
+    await adopt(heldPolicy());
+    const held = await pending(trial,input), before = sends.length;
+    if (reason==='conflict') await request.conflict();
+    else await mail.report(start,now(),reason);
+    const resumed = await held.approve();
+    assert.equal(resumed.data,undefined);
+    assert.ok(resumed.code);
+    assert.equal(sends.length,before);
+    await adopt();
+    await refuses(input);
+  }
+  console.log('PASS conflicting signed receipt, unsubscribe and bounce while a reviewed answer waits');
 
   const competing = await prepare();
   const {contactId,companyId,opportunityId} = competing.person;
