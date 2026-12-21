@@ -1193,15 +1193,16 @@ through `tests/agent-door/native-journey.mjs`.
 Use signed Business access for the active, full installation owner. The
 company must delegate each operation explicitly. Existing active-list,
 draft-write and selected-record grants gain no authority. The manager never
-needs the owner's cookie. Use these scope sets with `tools/call`.
+needs the owner's cookie. Each `tools/call` operation requires
+the exact scopes listed below. The policy class appears in parentheses.
 
-| Operation | Exact scopes for that call | Policy class |
-| --- | --- | --- |
-| Find eligible drafts, preview one or recheck it | `workflows:preview records:read` | standard |
-| Edit an existing draft | `workflows:write` | standard |
-| Activate the reviewed version | `workflows:activate records:read records:write` | live |
-| Pause this grant's activation | `workflows:pause` | live |
-| Check active versions | `workflows:read` | standard |
+- **Find eligible drafts, preview one or recheck it** (standard) —
+  `workflows:preview records:read`
+- **Edit an existing draft** (standard) — `workflows:write`
+- **Activate the reviewed version** (live) —
+  `workflows:activate records:read records:write`
+- **Pause this grant's activation** (live) — `workflows:pause`
+- **Check active versions** (standard) — `workflows:read`
 
 Start with a saved internal contact draft. Find it with this call.
 
