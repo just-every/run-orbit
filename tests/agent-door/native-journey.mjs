@@ -164,6 +164,13 @@ export async function afterStep({step,args,result,request,origin,cookie}){
   assert.equal(result.state,'accepted','The simulated mail edge acknowledged one stored submission');
   return;
  }
+ if(step.id==='conversation_follow_up'){
+  assert.equal(result.state,'accepted');
+  assert.equal(result.prior_message_id,args.message_id);
+  assert.equal(result.contact_id,args.contact_id);
+  assert.equal(result.opportunity_id,args.opportunity_id);
+  return;
+ }
  if(step.id==='prospect_callback'){
   const page=await request(new URL(result.url,origin).href,{headers:{Cookie:cookie,Accept:'text/html'}});
   assert.equal(page.status,200);

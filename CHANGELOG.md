@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.53 — 2026-12-21
+
+- Compare repeat enquiries and supplied prospects against both retained mail histories. Inspect reply links and coverage gaps without counting an ambiguous response as a conversion. Separately authorize a manager to answer an eligible verified question or send one follow-up after a single unanswered acceptance.
+
+### Upgrade and recovery
+
+No migration from 0.4.52. Start fresh comparisons and grant outreach:continue separately only if intended. Before rollback pause agents and schedules, reconcile every original approval and mail receipt, reject outstanding holds and retire continuation grants. Freeze writers and timers, back up privately and rehearse signed 0.4.52 on the retained installation. Preserve both mail stores, evidence, suppression, erasures, keys, revocations, jobs, receipts and all migrations through 0101. Keep comparisons and continuation suspended. Discard old cursors and snapshots for these comparisons. Verify data and access before resuming ordinary work. Never replay intake, resend mail or restore erased data. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.52 — 2026-12-20
 
 - Review a narrow workflow across more than 1,000 records and retained events. The owner can activate a complete, current preview. Scheduled checks resume across passes and avoid repeat writes. Confirmed contact deletion now redacts large groups of event receipts in the same guarded transaction, preserving anonymous cursor positions.

@@ -69,5 +69,7 @@ export async function capacityProof(worker, read, lead) {
   assert.deepEqual(capped.reach.bySource, []);
   assert.deepEqual(capped.leads, []);
   assert.equal(capped.nextLead, null);
+  const detail = await read({supplyFrom: from, supplyTo: to, supplyReach: {asOf: to, includeReplies: true}, limit: 1}, 5001);
+  assert.deepEqual(detail, capped);
   console.log('PASS over-limit history withholds rows, totals and cursor');
 }

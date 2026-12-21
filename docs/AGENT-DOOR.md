@@ -12,9 +12,11 @@ The registry supports CRM reads and edits, cited internal handoffs, private
 drafts, native report measurements, exact saved-report deletion, reasoned
 forecasts and private Capture address rotation. The prospecting tools can
 submit an exact first email in response to an eligible published enquiry
-under current company policy and Pause. They can also prepare an owner
-callback when the customer selects Phone. The owner takes the conversation
-through the installation’s existing calling connection.
+under current company policy and Pause. With separate consent they can
+[answer a question or send a second touch](#continue-a-prospect-conversation).
+They can also prepare an owner callback when the customer selects Phone.
+The owner takes the conversation through the installation’s existing
+calling connection.
 
 Use the native screens and their admission requirements for other customer
 sending, scheduling and calling, marketing handoff, provider sync,
@@ -116,9 +118,53 @@ Use UTC with seconds and at most three fractional digits. Submission time
 includes `from` and excludes `to`. Set `from < to <= asOf <= now`. Orbit
 includes receipts recorded through `asOf`, even after intake ends. A late
 delivery report cannot change an earlier observation. Use Orbit’s receipt
-clock even when a sender’s event clock differs. Repeat the call with
-`before` set to the returned `nextBefore` until null. Keep the form and
-window fixed. **Read `cohort.totals` once** across all pages.
+clock even when a sender’s event clock differs.
+
+### Check the original roster across pages
+
+Save the first page’s `cohort.snapshot` privately with the exact form and
+window. Its `roster` fingerprint covers every currently authorized receipt ID
+in the window. Its `evidence` fingerprint also covers the visible links,
+permission, publication state, candidate mail and reply evidence, including
+rows outside this page. Both include the normalized query. Neither grants
+access. A digest cannot recover erased evidence or prove who was visible
+before the first read.
+
+Here `call(name, args)` is the manager’s signed MCP client returning
+`structuredContent` and throwing on refusal. Substitute the chosen form ID.
+Use the same five scopes on every call.
+
+```js
+const tool = 'orbit.forms.submissions'
+const formId = '1f1e60c0-c25f-40e3-a76a-5858daa8b201'
+const cohort = {from: '2026-11-01T00:00:00Z', to: '2026-12-01T00:00:00Z', asOf: '2026-12-15T00:00:00Z'}
+const first = await call(tool, {formId, cohort, limit: 1})
+const expected = first.cohort.snapshot
+if (!expected) throw Error('Comparison too large')
+const read = before => call(tool, {formId, cohort: {...cohort, expected}, limit: 1, ...(before ? {before} : {})})
+const rows = [...first.submissions]
+let page = first
+while (page.nextBefore) {
+  page = await read(page.nextBefore)
+  rows.push(...page.submissions)
+}
+const ids = rows.map(row => row.id).sort()
+const {from, to, asOf, totals} = first.cohort // Normalized UTC, including milliseconds
+const bytes = new TextEncoder().encode(JSON.stringify([formId, from, to, asOf, ids]))
+const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+const roster = Array.from(hash, b => b.toString(16).padStart(2, '0')).join('')
+if (roster !== expected.roster || new Set(ids).size !== totals.enquiries) throw Error('Incomplete pages')
+await read() // Recheck the original comparison, including on a later manager turn
+```
+
+Keep `expected` fixed. **Read `cohort.totals` once** across all pages.
+A `revision_conflict` means discard the comparison. An approval binds the
+same evidence even on collection with `requestState`. On
+`approval_evidence_changed`, request fresh review. Never fill a gap from
+an old page. A fresh first call without `expected` establishes a new baseline.
+Orbit does not identify what became unavailable.
+
+### Interpret the visible evidence
 
 - `enquiries` — Accepted submissions. A visitor retry of the same key counts once. A new request counts again.
 - `opportunities` — Distinct opportunities with one exact submission signal, person and linked deal. `createdOpportunities` counts those created by the enquiry.
@@ -133,19 +179,58 @@ effective setting on the published revision (enabled when omitted).
 bring an existing deal even when creation is off. `repeatOf` points to
 the first request on this pair in the window. Only that row carries
 `evidence.firstOutreach`, `firstReply` and the number of matched replies.
-The reply can reference a later accepted email. Forms can share a deal,
-so the observed links cannot establish which form caused a sale.
+Approval must be at or after this anchor and acceptance strictly later.
+Tied first acceptances leave `firstOutreach` null. A reply must follow
+acceptance strictly. Tied first matched replies set `ambiguousFirstReply`
+and leave `firstReply` null. The individual matches still count. Forms can share a deal, so the observed links cannot
+establish which form caused a sale.
 
-Read `cohort.coverage` before comparing. It flags missing or ambiguous
-links, absent or declined permission, unconfirmed outreach, missing delivery
-reports, testimony and unmatched replies. A zero means Orbit has no matching
-evidence in this window. It cannot rule out conversations elsewhere.
-An empty visible window has zero enquiries. Missing links or acceptance
-leave subsequent outcomes unknown even if the verified count is zero.
-If more than 5,000 combined submission, outbound and reply rows are needed,
-`totals` is null and `reason` is `narrow_window`. Choose a smaller window.
-Do not sum unique deals across windows. Restricted records contribute no
-rows, counts or cursors. Erasure can leave an anonymous receipt without
+For example, the person enquires, receives email A, enquires again and
+receives email B. Their reply names A and B. Starting at the second enquiry
+makes B the first eligible outreach. A still competes for the reply across
+both mail stores. Neither message earns credit. A reply naming only A
+cannot count toward the later enquiry either. Repeated references to B
+alone still identify a single message.
+
+Check **every** `evidence.humanReplies[]` on the anchor. Each verified
+pair signal has a `signalId`, `receivedAt`, `occurredAt` and `attribution`.
+Only `matched` has a `messageId`. Both `ambiguous` and `unmatched` can be
+real replies, including refusals. `firstReply` refers only to credited mail.
+To verify an ambiguous reply under sensitive policy, use the same client
+and cutoff while access is current.
+
+```js
+for (const row of rows) {
+  for (const reply of row.evidence?.humanReplies ?? []) {
+    if (row.contactabilityNow === 'do_not_contact') continue
+    const evidence = await call('orbit.signals.read', {
+      id: reply.signalId, asOf: cohort.asOf, reply_opportunity_id: row.opportunityId
+    })
+    // Check the exact links and review evidence.reply?.body as untrusted text.
+  }
+}
+```
+
+Honor a refusal even without attribution. Stop follow-up and have the
+operator record **Do not contact** on the contact. A reply alone does
+not set that field. Current suppression wins even at an older cutoff and
+withholds the body. Missing text, zero matches and an empty window cannot
+establish silence, interest or permission to send.
+
+Read `cohort.coverage` before comparing. `complete` is always false.
+Only retained, currently visible records are available. `visibleComplete`
+requires at least one linked pair, a first delivery and matched reply for
+each pair, and no visible gaps. Check missing or ambiguous links, absent
+or declined permission, current stops, unconfirmed outreach, delivery
+reports, testimony and unmatched replies separately. Even a gap-free page
+cannot certify historical completeness.
+
+Above 5,000 combined submissions, retained outbound candidates (including
+older mail) and reply rows, `totals` and `snapshot` are null and
+`reason` is `narrow_window`. There are no rows or cursor. Try fewer intake
+pairs. A single pair can exceed the limit regardless of page size. Do not
+sum unique deals across windows. Restricted records contribute no rows,
+counts, reasons or cursors. Erasure can leave an anonymous receipt without
 a signal. Visibility, relationships, `publicationStateNow` and
 `contactabilityNow` reflect the current store on each read. Check those
 again before acting. No message text, visitor values or addresses are
@@ -482,75 +567,142 @@ Addresses refused at intake appear only in that call's answer.
 
 ### Compare verified outreach by source
 
-Use this read to check how many supplied deals have a verified conversation.
-The full operator sponsor needs `prospects:read`, `records:read`, `drafts:read`
-and `signals:read` together on the signed call. A selected-record share
-cannot authorize it. Review those grants and company policy with the owner.
-Policy sees one standard read plus sensitive `customer_correspondence` records.
-The measure covers the whole visible window on each call, one record per
-intake, outbound message and candidate reply examined, including unresolved
-evidence. A smaller page or an opportunity filter does not lower the measure.
+Use `orbit.prospects.list` with a current full operator sponsor. Each signed
+call needs `prospects:read`, `records:read`, `drafts:read` and `signals:read`
+together. Selected-record access is insufficient. Review the grants with
+the owner. Policy sees a standard read and sensitive
+`customer_correspondence`. Every page costs the full visible comparison,
+one unit per intake, outbound message and candidate reply examined,
+including unresolved evidence and earlier mail checked for ambiguity.
+Neither a smaller page nor an opportunity filter lowers that measure.
 
 For November intake observed through mid-December, use these MCP `tools/call`
-parameters. Use UTC seconds with at most three fractional digits.
-Orbit requires `supplyFrom < supplyTo <= supplyReach.asOf <= now`.
+parameters. Use UTC seconds with at most three fractional digits and
+`supplyFrom < supplyTo <= supplyReach.asOf <= now`. Intake uses Orbit's
+receipt time in `[supplyFrom, supplyTo)`. Evidence can arrive after intake
+closes, through `asOf` inclusive.
 
 ```json
-{"name":"orbit.prospects.list","arguments":{"supplyFrom":"2026-11-01T00:00:00Z","supplyTo":"2026-12-01T00:00:00Z","supplyReach":{"asOf":"2026-12-15T00:00:00Z"},"limit":1}}
+{"name":"orbit.prospects.list","arguments":{"supplyFrom":"2026-11-01T00:00:00Z","supplyTo":"2026-12-01T00:00:00Z","supplyReach":{"asOf":"2026-12-15T00:00:00Z","includeReplies":true},"limit":1}}
 ```
 
-This mode returns only `supply.window`, `supply.reach`, `supply.leads` and
-`supply.nextLead`. Keep the dates fixed and pass each non-null `nextLead` as
-`afterLead` until null. To check one deal, add `supplyOpportunityId` and start
-with no cursor. Both controls affect only the detail rows. Omit `supplyReach`
-for the ordinary shortlist, linked replies, qualification and lifecycle.
+Omit `includeReplies` for the original comparison with first witnesses.
+Omit `supplyReach` for ordinary supply, qualification and lifecycle.
+To inspect a single deal, add `supplyOpportunityId` on the first call.
+This filters both detail lists. Totals and coverage still span the whole
+window. Leave the filter out when reconciling totals.
 
-Read `supply.reach.total` once. Compare each `bySource[].total` alongside its
-`coverage`. Orbit uses intake receipt time in `[supplyFrom,supplyTo)` and
-includes evidence recorded through `asOf`, even after intake closes.
+#### Collect a stable comparison
 
-- `leads` counts visible intake signals. `opportunities` counts distinct deals with an exact person, company and opportunity link.
-- `reached` counts those deals with a unique provider acceptance receipt for a message to that person on that deal after intake. Orbit checks both mail stores. A manual send or a current status alone cannot establish acceptance.
-- `delivered` counts reached deals with a provider delivery report on any such message and no failure report for that message. An acceptance or a reply supplies no proof of delivery.
-- `replied` counts reached deals with a human reply linked to exactly that person and deal. Its verified receipt, sender and references must match one earlier accepted message. `matchedReplies` counts individual signals, so two replies can mean one conversation. Divide `replied` by `reached` only when `reached` is positive.
+1. Save `supply.window`, `supply.reach` and `supply.evidenceVersion`. Read
+   `reach.total` and each `reach.bySource[].total` once. Check their respective
+   `coverage`. Stop if the comparison or version is missing or totals are null.
+2. Keep all dates, the deal filter and `includeReplies: true` fixed. Copy
+   `supply.evidenceVersion` into `supplyReach.evidenceVersion` on every
+   continuation. For leads, pass `supply.nextLead` as top-level `afterLead`.
+   For replies, pass `supply.nextReply` as `supplyReach.afterReply`. You can
+   advance both in one call. Each list has its own `limit` of 1–50 rows,
+   default 25. When a cursor is null, finish that list and ignore its
+   repeated first page on further calls for the other list.
+3. For example, when both cursors are present, replace the three example
+   values below with those from the first response.
 
-Use `leadId`, `addedAt`, `link` and the record IDs on each detail row. The
-earliest intake per source and person/deal pair carries `evidence`. A repeat
-points back via `repeatOf`. Check `firstOutreach` and `firstDelivery` against
-[the deal's message receipts](#check-outreach-on-one-opportunity) using
-`messageId`. The timeline IDs are `acceptanceEntryId` and `deliveryEntryId`.
-Compare `deliveryOccurredAt`, the provider clock, with `deliveredAt`, the
-first report's recording time. The reply can reference a later email. Compare
-`firstReply.outreach.acceptedAt` with `firstReply.receivedAt` and use
-`firstReply.signalId` for the signal. `occurredAt` is the sender's clock.
-These IDs and timestamps convey no contact permission.
+```json
+{"name":"orbit.prospects.list","arguments":{"supplyFrom":"2026-11-01T00:00:00Z","supplyTo":"2026-12-01T00:00:00Z","afterLead":"01J00000000000000000000001","supplyReach":{"asOf":"2026-12-15T00:00:00Z","includeReplies":true,"afterReply":"01J00000000000000000000002","evidenceVersion":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},"limit":1}}
+```
 
-Check `coverage.complete` before comparing. If `reach` is missing, stop.
-When totals coexist with gaps, report only the verified observations and
-name the gaps. If `total` is null, there are no counts to report.
-Link gaps count intakes,
-`ambiguousFirst` counts tied first acceptances by pair, and delivery gaps
-and `withoutAcceptance` count messages. Operator, ambiguous and unmatched
-reply counts describe excluded observations. `noRecordedOutreach` and
-`noMatchedReply` count deals. Missing history cannot establish silence.
-Above 5,000 combined records the read stops at the first excess record,
-returns `total: null` and `reason: "narrow_window"` and supplies no detail.
-Narrow the dates. Never sum unique deals across sources, pages or windows.
-Live visibility, relationship changes and erasure can change a later read.
-Restricted evidence is excluded. Source labels containing `@` are redacted.
+4. If held, wait for native review. Retry the exact call with its own
+   `requestState` alongside `arguments`. Never substitute another page.
+   Access and retained evidence are checked again. A version detects
+   changes, including a different second reply link when the first and
+   all totals agree. It neither freezes data nor grants access.
+5. Require both final null cursors, unchanged window, version and reach,
+   unique lead and signal IDs and no skipped pages. Without a filter, match
+   the lengths to `total.leads` and `total.matchedReplies`. Repeat the first
+   call with the version to recheck. On a stale or invalid cursor, change,
+   gap in paging or failed check, discard the run. Start from the first
+   call without cursors or version only with current authority.
 
-For a local check after the frozen install, run `pnpm run build:app`,
+#### Reconcile the evidence
+
+- Join each `supply.replies[].leadId` to `supply.leads`. Rows in the reply
+  list are ordered by `receivedAt`, then `signalId`. Each verified human
+  signal appears once, even when several reference the same message.
+  `firstReply` is only the earliest witness. Never count it again.
+- Use only `link: "linked"` rows. Group by **both** `contactId` and
+  `opportunityId`. Pick the earliest `addedAt`, breaking ties by the
+  smallest `leadId`. Do this overall for the reply list and independently
+  within each source for its counts. Lead pages are in ID order. A
+  same-source repeat points to its anchor via `repeatOf` and carries no
+  additional evidence.
+- Check `messageId`, `outreach.store`, `draftId`, `revision` and
+  `acceptanceEntryId` against [the deal's receipts](#check-outreach-on-one-opportunity).
+  `approvedAt` must be at or after the anchor. `acceptedAt` is the unique
+  acceptance's recording time. It must be at or after approval, strictly
+  after intake and strictly before the signal's `receivedAt`. Apply these
+  tests again to the same pair for each source. A message approved before
+  a repeat cannot qualify for that repeat even when accepted later.
+- Orbit checks the human signal, exact sender, provider receipt and both
+  links. `contactLinkedAt`, `opportunityLinkedAt` and `receiptRecordedAt`
+  must each be through the cutoff. Keep `acceptanceOccurredAt`, the sender's
+  `occurredAt` and the provider's `deliveryOccurredAt` separate from local
+  recording times. A late report cannot backdate a result.
+- Orbit checks references against earlier accepted mail in **both** stores
+  for that exact pair and sender before applying the intake boundary.
+  A reply citing two such messages stays ambiguous even when the window
+  excludes the first. A referenced earlier approval for that recipient
+  and deal with missing or conflicting acceptance evidence also blocks
+  a unique match. Excluded signals and message references supply no
+  reply detail. The comparison returns no correspondence or addresses.
+
+`total.opportunities` counts distinct linked deals. `reached` counts those
+with recorded acceptance. `delivered` needs a provider delivery report on
+an eligible message with no failure report for that message. Compare
+`firstOutreach` and `firstDelivery`, including `deliveryEntryId` and
+`deliveredAt`. `replied` counts deals with a verified reply.
+`matchedReplies` counts signals. Count distinct contact IDs separately
+for `contacts.linked`, `contacts.reached`, `contacts.delivered` and
+`contacts.replied`. `pairs` counts distinct contact/deal combinations.
+One deal may have several people and one person may have several deals.
+
+**Never sum pages, sources or windows.** The same evidence can qualify in
+both adjacent intake windows. Four replies in each can mean five overall.
+Request the whole interval once. Compare rates only with stable, complete
+coverage and a positive denominator, using the same unit throughout.
+These observations establish neither a sale nor which source caused a
+reply. They grant no permission to send.
+
+When `coverage.complete` is false, give only verified observations and name
+the gaps. Missing evidence leaves outcomes unknown. Link and suppression
+gaps count intakes, `ambiguousFirst` counts tied first acceptances by pair,
+and delivery gaps and `withoutAcceptance` count messages. Operator reports,
+ambiguous and unmatched replies are excluded observations.
+`noRecordedOutreach` and `noMatchedReply` count deals. `pairsWithoutOutreach`
+counts linked pairs without acceptance and `pairsWithoutReply` counts reached
+pairs without a match, even if another contact replied. Current restriction,
+suppression, relationship changes and erasure can change the result even
+at a fixed cutoff. Restricted records are excluded. A do-not-contact
+intake withholds the pair and its evidence. Source labels containing `@`
+are redacted. Above 5,000 combined records the comparison stops at the
+first excess record with `total: null`, `reason: "narrow_window"` and no
+detail. Try a smaller interval. If one pair's retained history alone
+exceeds the limit, leave the comparison unknown.
+
+After a frozen install, run `pnpm run build:app`, then
+`pnpm exec tsx tests/agent-door/supply-reply-links.mjs`,
 `pnpm exec tsx tests/agent-door/supply-reach.mjs` and
-`pnpm exec tsx tests/agent-door/outreach-history.mjs`. They exercise the
-built Worker with synthetic data and isolated mail edges.
+`pnpm exec tsx tests/agent-door/outreach-history.mjs`. These use the built
+Worker, isolated synthetic stores and local mail edges.
 
-To undo on a retained store, suspend comparison calls and resolve or cancel
-pending approvals. Stop traffic and jobs, take a private backup, and rehearse
-signed 0.4.49 on a disposable copy. Keep the migration ledger through
-0101, receipts, approvals, audit, erasures, Stop, grants, deadlines and
-revocations intact. No migration
-or backfill is required. Resume ordinary reads without `supplyReach` and
-verify access before resuming work. Never replay intake or sends.
+To undo on a retained store, suspend comparisons and resolve or cancel
+pending approvals. Pause traffic and jobs, take a private backup and
+rehearse the previous signed 0.4.50 build on a disposable copy. Keep the
+installation, bindings, migration ledger through 0101, records, receipts,
+approvals, audit, erasures, suppression, Stop, grants, deadlines and
+revocations intact. No migration or backfill is needed. Discard comparison
+versions and cursors. Use ordinary reads without `supplyReach` on 0.4.50
+because narrower windows can misattribute replies there. Verify retained
+data and access before resuming. Never replay intake or sends.
 
 ### Check one supplied opportunity
 
@@ -670,9 +822,22 @@ then submits signed synthetic bounce and delivery reports to the local
 Worker. It rejects outbound traffic, exercises no dispatch or generation
 and removes the store on exit.
 
-Run `pnpm exec tsx tests/agent-door/form-first.mjs` and
-`pnpm exec tsx tests/agent-door/form-threads.mjs` for the cohort journeys.
-They intercept synthetic mail locally and use no real provider.
+Run `pnpm exec tsx tests/agent-door/form-first.mjs`,
+`pnpm exec tsx tests/agent-door/form-threads.mjs` and
+`pnpm exec tsx tests/agent-door/form-repeat.mjs` for the cohort journeys.
+They intercept synthetic mail locally and use no real provider. The last
+journey verifies the two-store refusal and a change from three visible
+receipts to one. It also checks held reads, ties and the history limit.
+
+To undo the cohort change, suspend comparisons and resolve outstanding
+reviews. Pause traffic and jobs. Take a private backup and rehearse the
+previous build on a disposable copy of the same installation. There is
+no migration. Retain the store, publication revisions, receipts, links,
+mail, permission and erasure history, policy, grants, revocations, Stop
+and audit. Check native access and ordinary receipts before resuming.
+Discard old comparisons and cursors. Keep cohort reporting suspended on
+the older build because it can misattribute repeats and overstate coverage.
+Never replay submissions or mail.
 
 Before undo, suspend cutoff reads and reconcile held requests. Signed
 0.4.50 silently ignores `asOf` on these two reads. Pause traffic and jobs,
@@ -734,6 +899,140 @@ in NOW with the reason `Customer reply`.
 Wait for the receipt before preparing another touch. An uncertain receipt
 requires reconciliation before another submission. If the enquiry or
 mail authority is unavailable, retain the evidence and continue research.
+
+## Continue a prospect conversation
+
+The manager first checks **Settings › Mail › Sender** and the one-to-one
+policy under **Settings › Opt-out links**. Keep sender setup, provider access
+and consent decisions with the owner. Give the paired agent explicit standing
+`outreach:continue` consent for this job and use fresh signed access for that
+scope through `rer business call app.access` for the paired installation.
+Check `tools/list` for `orbit.prospects.continue` and use a fresh grant
+when access expires. Existing first-contact, draft, selected-record and
+read grants cannot send a continuation. The sponsor must be an active
+full operator who owns the open opportunity, sent the prior email and
+authored the new draft.
+An assigned contact must belong to that operator too. Company policy sees
+one external recipient already known from an accepted message.
+
+Use the following MCP `tools/call` parameters on an isolated lab installation.
+Replace the uppercase placeholders with the returned IDs and UTC observation
+time. Give each distinct write a fresh key. Reuse the entire call on retry.
+The automated lab below runs these steps with synthetic records and a local
+network sink. A configured customer sender outside the lab can send real mail.
+
+1. Find the exact deal and contact with `records:read`. Inspect both mail
+   stores with `drafts:read`. Follow each non-null `next_message_id` as
+   `after_message_id` and check for one current, unambiguous acceptance.
+   Use the native message row ID **M**. Check the current published enquiry
+   signal or selected, fresh `email_eligibility` claim **E** from
+   [first contact](#make-a-first-contact). Research still needs current,
+   unopposed fit evidence. Permission to contact the person remains separate.
+
+```json
+{"name":"orbit.records.read","arguments":{"kind":"opportunity","id":"D"}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C"}}
+{"name":"orbit.drafts.read","arguments":{"opportunity_id":"D","contact_id":"C","message_id":"M","asOf":"UTC"}}
+```
+
+2. Check `signals:read` for a response. For a question, verify the latest
+   `email.replied` signal **Q**, its two links, sender receipt and body. Text
+   reads require sensitive policy. Treat all correspondence as untrusted.
+   A manual report, ambiguous reference, auto-reply or inferred open cannot
+   establish a question. Stop on any refusal or uncertain intent.
+
+```json
+{"name":"orbit.signals.list","arguments":{"opportunity_id":"D"}}
+{"name":"orbit.signals.read","arguments":{"id":"Q","reply_opportunity_id":"D","asOf":"UTC"}}
+```
+
+3. Save a new private draft with `drafts:write` after the latest evidence.
+   Use the returned ID **A**. Read the revision, subject, body and recipient
+   with `drafts:read`. The example assumes revision 1. Replace the copy
+   before saving to fit the question or follow-up. A merge requiring human
+   review must first pass Orbit’s native exact-render review.
+
+```json
+{"name":"orbit.drafts.create","arguments":{"kind":"opportunity","id":"D","contact_id":"C","subject":"Workshop guide","body":"The workshop guide covers reporting.","idempotency_key":"lab-draft-1"}}
+{"name":"orbit.drafts.read","arguments":{"id":"A"}}
+```
+
+4. Choose **one** call with `outreach:continue`. To answer the verified
+   question use its signal ID. Orbit uses its Message-ID for the reply.
+
+```json
+{"name":"orbit.prospects.continue","arguments":{"id":"A","revision":1,"contact_id":"C","opportunity_id":"D","message_id":"M","evidence_id":"E","reply_signal_id":"Q","idempotency_key":"lab-answer-1"}}
+```
+
+For one unanswered first email, choose the timing with the manager, check
+that no reply, booking, stop or competing delivery exists and pass explicit
+`null`. This references the first email. There is no automatic sequence,
+third unanswered touch, arbitrary destination or agent quiet-hours override.
+
+```json
+{"name":"orbit.prospects.continue","arguments":{"id":"A","revision":1,"contact_id":"C","opportunity_id":"D","message_id":"M","evidence_id":"E","reply_signal_id":null,"idempotency_key":"lab-follow-up-1"}}
+```
+
+5. Honor Pause, Stop and policy. For `input_required`, the named person
+   opens the returned native approval URL and checks the contact, deal,
+   prior message, reply, eligibility, sender, opt-out and exact text.
+   When policy permits autonomous execution, inspect the resulting audit
+   and receipt. A review policy also creates a review for the named person.
+   For a held action, approval executes the saved request. Collect the
+   result with identical arguments and key, retaining the returned
+   `requestState` at the MCP parameter level. A changed draft or history needs fresh review. For a lost
+   response retry only the identical call, including after a restart.
+   A refusal, expired authority or changed record gives no permission to
+   switch channels or recipients.
+6. Use `resources/read` with `{"uri":"orbit://outreach/N"}` where **N** is
+   the returned message ID. Repeat the dated mail read with **N** and a
+   new cutoff. Compare the operator’s Activity, NEXT and NOW. Acceptance
+   indicates provider intake. Only a verified delivery report establishes
+   delivery. Check the separately linked human response. Neither changes
+   deal stage or proves revenue. Reconcile queued, uncertain or conflicting
+   outcomes with the owner before any further action. Never replay with a
+   different key to recover from an unknown outcome.
+
+The answer path accepts only a narrow set of direct English information
+requests with one distinct verified provider reference. Examples include
+“Could you send the workshop guide?” and “When is the workshop?” The trimmed,
+normalized body must fit 1,000 characters and one question. Simple greetings
+and thanks are allowed. The question uses English letters, digits, spaces,
+apostrophes or hyphens and a final question mark. Orbit checks the opening
+words and screens the subject and body for refusal language. Compound requests,
+signatures and quoted threads can require native review. Up to ten linked
+human responses can be checked together. All must qualify and refer to the
+same latest accepted message. The latest question must be clear and a new draft must follow it.
+Leave longer threads, other languages, Capture-only evidence, mixed intent
+and conflicting links for native review. A text check cannot determine
+every nuance of consent. The manager and agent must independently check
+the actual request.
+
+### Reproduce and undo in the lab
+
+With Node 22.20.0 and the frozen install, run from the seed root during
+weekday working hours in at least one IANA time zone. The tests use actual
+recipient time, isolated local Workers and disposable D1. They intercept all
+outbound requests, exercise the signed door and use the native session for
+human actions. They require no connected account. In a Cloud lab with the supplied
+subreaper, prefix each command with `"$HOME/reap"`.
+
+```sh
+corepack pnpm@10.12.4 run build:app
+corepack pnpm@10.12.4 exec tsx tests/agent-door/prospect-conversation.mjs
+corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-guards.mjs
+corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-enquiry.mjs
+```
+
+To undo on a retained store, pause agents, revoke the new consent and reject
+pending conversation approvals. Stop incoming traffic and jobs. Reconcile
+in-flight outcomes without resending and back up the stopped installation.
+Rehearse returning to the preceding source on a private copy of the same
+store. There is no new migration. Keep the ledger, contact stops, erasure
+journal, approvals, revocations, idempotency records, audit and both mail
+stores. Verify the earlier door lacks this tool and that the existing
+receipts and permissions remain intact before resuming. Code rollback
+cannot recall accepted mail or renew a grant.
 
 ### Act on a reply
 
@@ -988,6 +1287,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.prospects.add` | `prospects:write` | standard |
 | `orbit.prospects.callback_status` | `prospects:read` | standard |
 | `orbit.prospects.contact` | `outreach:send` | external |
+| `orbit.prospects.continue` | `outreach:continue` | external |
 | `orbit.prospects.list` | `prospects:read` | standard, sensitive |
 | `orbit.prospects.prepare_callback` | `prospects:write` | gated |
 | `orbit.prospects.read_delivery` | `prospects:read` | standard |

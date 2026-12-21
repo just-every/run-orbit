@@ -114,6 +114,14 @@ step('prospect_mail','drafts.read',{opportunity_id:emailProspect('opportunityId'
 step('prospect_mail_cutoff','drafts.read',{opportunity_id:emailProspect('opportunityId'),contact_id:emailProspect('contactId'),asOf:'2025-12-01T00:00:00Z'});
 step('prospect_mail_text','drafts.read',{opportunity_id:emailProspect('opportunityId'),message_id:from('prospect_email','/id')},
  [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
+step('conversation_draft','drafts.create',{kind:'opportunity',id:emailProspect('opportunityId'),contact_id:emailProspect('contactId'),
+ subject:'Reporting options',body:'Would a sample report help?'});
+step('conversation_review','drafts.read',{id:from('conversation_draft','/id')});
+step('conversation_follow_up','prospects.continue',{id:from('conversation_draft','/id'),revision:from('conversation_review','/draft/revision'),
+ opportunity_id:emailProspect('opportunityId'),contact_id:emailProspect('contactId'),message_id:from('prospect_email','/id'),
+ evidence_id:emailProspect('signalId'),reply_signal_id:null},[{class:'external',facts:{measure:1,counterparty:'known'}}]);
+journey.at(-1).target={kind:'contact',id:emailProspect('contactId')};
+delete journey.at(-1).inject;
 step('prospect_callback','prospects.prepare_callback',{opportunity_id:phoneProspect('opportunityId'),handoff_id:phoneProspect('handoffId'),
  contact_id:phoneProspect('contactId'),evidence_id:phoneProspect('signalId'),destination:phoneProspect('destination'),opener:'You asked about reporting.'},
  [{class:'gated',facts:{measure:1,provider:'twilio',step:'live callback'}}]);

@@ -1,6 +1,6 @@
 import {mailboxApprovalFence,type MailboxBinding} from './mailbox/binding';
 import {draftRecordLinks} from './record-mail-links';
-import {isRecordMailDatabase,recordMailRecipientScope} from './record-mail-storage';
+import {isRecordMailDatabase,nativeMailDatabase,recordMailRecipientScope} from './record-mail-storage';
 import {renderDraft,requireRendered} from '../drafts/render';
 import { createId } from '../../shared/ids';
 import { WorkbenchError } from '../workbench/repository';
@@ -9,6 +9,8 @@ import { deferral, oneToOneLimitSql, sharedLimitSql, installationBudgetPredicate
 import { bindOptOut, draftOptOut, relayRefusalAudit } from './opt-out';
 import { capabilityStatement } from './opt-out-capability';
 interface ImmediateReview {
+ /** Server-verified prior message, possibly in the other mail store. */
+ thread?:{reference:string;messageId:string;replySignalId:string|null};
  renderHash:string;
  optOut:Awaited<ReturnType<typeof draftOptOut>>;
  guards:D1PreparedStatement[];
@@ -42,7 +44,7 @@ export class ApprovalRepository {
   if(optOut.refusal){await relayRefusalAudit(this.db,actor,'draft',draftId).run();throw new WorkbenchError(409,optOut.refusal);}
   const minute=new Date(now.getTime()-60000).toISOString(),day=new Date(now.getTime()-86400000).toISOString();
   const insertion=this.db.prepare(`INSERT INTO outbound_messages(id,draft_id,revision,opportunity_id,operator_id,contact_id,recipient_email,subject,body,state,created_at,updated_at,idempotency_key,message_id,reference_ids,scheduled_at,approved_at,claimed_at,first_attempt_at,attempt_count,render_snapshot_json,mailbox_source_id,mailbox_connection_id,mailbox_address,mailbox_provider)
-   SELECT ?,d.id,d.revision,d.opportunity_id,?,c.id,d.recipient_email,?,?, ?,?,?, ?,?,COALESCE((SELECT p.message_id FROM outbound_messages p WHERE p.opportunity_id IS d.opportunity_id AND p.contact_id=d.recipient_contact_id AND p.state IN('accepted','delivered') ${isRecordMailDatabase(this.db)?'AND (SELECT history_opportunity_id FROM record_mail_context WHERE draft_id=p.draft_id) IS (SELECT history_opportunity_id FROM record_mail_context WHERE draft_id=d.id)':''} ORDER BY p.created_at DESC LIMIT 1),''),?,?,?,?,?,?,?,?,?,?
+   SELECT ?,d.id,d.revision,d.opportunity_id,?,c.id,d.recipient_email,?,?, ?,?,?, ?,?,COALESCE(?,(SELECT p.message_id FROM outbound_messages p WHERE p.opportunity_id IS d.opportunity_id AND p.contact_id=d.recipient_contact_id AND p.state IN('accepted','delivered') ${isRecordMailDatabase(this.db)?'AND (SELECT history_opportunity_id FROM record_mail_context WHERE draft_id=p.draft_id) IS (SELECT history_opportunity_id FROM record_mail_context WHERE draft_id=d.id)':''} ORDER BY p.created_at DESC LIMIT 1),''),?,?,?,?,?,?,?,?,?,?
    FROM drafts d LEFT JOIN opportunities o ON o.id=d.opportunity_id JOIN contacts c ON c.id=d.recipient_contact_id LEFT JOIN opportunity_contacts oc ON oc.opportunity_id=o.id AND oc.contact_id=c.id
    WHERE d.id=? AND d.revision=? AND d.is_stale=0 AND (d.opportunity_id IS NULL OR (o.lifecycle='open' AND oc.contact_id IS NOT NULL)) AND c.contactability='contactable' AND lower(trim(c.email))=lower(trim(d.recipient_email))
    ${recordMailRecipientScope(this.db)}
@@ -50,17 +52,28 @@ export class ApprovalRepository {
    AND(d.recommendation_id IS NULL OR EXISTS(SELECT 1 FROM recommendations WHERE id=d.recommendation_id AND is_current=1))
    ${immediate?`AND (SELECT COUNT(*) FROM outbound_delivery_budget WHERE ${installationBudgetPredicate} AND claimed_at>?)<${sharedLimitSql}
    AND (SELECT COUNT(*) FROM outbound_delivery_budget WHERE operator_id=? AND claimed_at>?)<${oneToOneLimitSql('?')}`:''}
-   ON CONFLICT DO NOTHING`).bind(id,actor,rendered.review.subject,rendered.review.body,scheduled?'scheduled':'queued',at,at,key,messageId,scheduled,at,scheduled?null:at,scheduled?null:at,scheduled?0:1,JSON.stringify(rendered.review),input.mailbox?.sourceId??null,input.mailbox?.connectionId??null,input.mailbox?.address??null,input.mailbox?.provider??null,draftId,revision,actor,
+   ON CONFLICT DO NOTHING`).bind(id,actor,rendered.review.subject,rendered.review.body,scheduled?'scheduled':'queued',at,at,key,messageId,immediate?.thread?.reference??null,scheduled,at,scheduled?null:at,scheduled?null:at,scheduled?0:1,JSON.stringify(immediate?.thread?{...rendered.review,conversation:immediate.thread}:rendered.review),input.mailbox?.sourceId??null,input.mailbox?.connectionId??null,input.mailbox?.address??null,input.mailbox?.provider??null,draftId,revision,actor,
     ...(immediate?[minute,actor,day,actor]:[]));
-  const immediateGuards=immediate?.guards??[];
-  let result:D1Result[];try{result=(await this.db.batch([...immediateGuards,insertion,
+  // An operator can approve another draft while an agent is waiting for
+  // review. Once the agent has claimed this recipient, serialize the two
+  // submissions even when the operator is using the other mail store.
+  const drafts=isRecordMailDatabase(this.db)?'record_mail_drafts':'drafts';
+  const inFlight=`state='queued' AND CASE WHEN json_valid(render_snapshot_json)
+    THEN json_type(render_snapshot_json,'$.conversation')='object' ELSE 0 END`;
+  const approvalGuards=immediate?.guards??[nativeMailDatabase(this.db).prepare(`
+    INSERT INTO runtime_controls(name,value) SELECT 'conversation_in_flight',NULL WHERE EXISTS(
+      SELECT 1 FROM ${drafts} d JOIN (
+        SELECT contact_id FROM outbound_messages WHERE ${inFlight}
+        UNION ALL SELECT contact_id FROM record_mail_outbound_messages WHERE ${inFlight}
+      ) pending ON pending.contact_id=d.recipient_contact_id WHERE d.id=?)`).bind(draftId)];
+  let result:D1Result[];try{result=(await this.db.batch([...approvalGuards,insertion,
     this.db.prepare(`UPDATE outbound_messages SET state='draft',claimed_at=NULL,first_attempt_at=NULL,attempt_count=0,failure='Sending limit reached; review and retry after the displayed time',next_attempt_at=? WHERE id=? AND state='queued' AND ((mailbox_source_id IS NULL AND (SELECT COUNT(*) FROM outbound_delivery_budget WHERE ${installationBudgetPredicate} AND claimed_at>?)>${sharedLimitSql}) OR (SELECT COUNT(*) FROM outbound_delivery_budget WHERE operator_id=? AND claimed_at>?)>${oneToOneLimitSql('?')})`).bind(at,id,minute,actor,day,actor),
     this.db.prepare("UPDATE opportunities SET queue_state='next',queue_reason='Scheduled message',next_due_at=?,updated_at=? WHERE id=(SELECT opportunity_id FROM outbound_messages WHERE id=? AND state='scheduled') AND lifecycle='open'").bind(scheduled,at,id),
     ...rendered.guards,
     ...(input.mailbox?[mailboxApprovalFence(this.db,actor,input.mailbox)]:[]),
     ...bindOptOut(this.db,id,draftId,optOut),
     ...(input.optOutOrigin&&optOut.carries?[capabilityStatement(this.db,id,input.optOutOrigin)]:[])
-  ])).slice(immediateGuards.length);}catch(error){if(/runtime_controls.value/.test(String(error)))throw new WorkbenchError(409,immediate?'Live authority, recipient policy or the exact message changed before the first email was queued.':'Merge values, permissions or the opt-out state changed. Review the exact rendered message again before approving.');throw error;}
+  ])).slice(approvalGuards.length);}catch(error){if(/runtime_controls.value/.test(String(error)))throw new WorkbenchError(409,immediate?'Live authority, recipient policy or the exact message changed before the email was queued.':'Another submission is in progress or merge values, permissions or the opt-out state changed. Review the exact rendered message again before approving.');throw error;}
   if(result[0]!.meta.changes!==1)throw new WorkbenchError(409,'Revision already approved, changed, or is no longer permitted.');
   if(result[1]!.meta.changes>=1){const held=await deferral(this.db,actor,now,Boolean(input.mailbox));if(held)await this.db.prepare("UPDATE outbound_messages SET failure=?,next_attempt_at=? WHERE id=? AND state='draft'").bind(held.failure,held.retryAt,id).run();}
   return this.message(id);

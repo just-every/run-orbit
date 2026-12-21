@@ -10,7 +10,7 @@ import {captureTerms,currentAuthority,hasCapacity,newAuthority,publicFormSql} fr
 import {publicationApprovalStatements,captureStatus} from './publication-approval';
 import {publicationUnavailableReason} from './publication-availability';
 import {compileLanding} from '../publication/fixed-compiler';
-import {enquiryCohort,type EvidenceRow,type CohortWindow} from './enquiry-cohort';
+import {cohortSnapshot,enquiryCohort,type EvidenceRow,type CohortWindow} from './enquiry-cohort';
 import {enquiryEvidenceSql} from './enquiry-evidence';
 import {nativeCapture} from './native-capture';
 import {AccessService} from '../access/service';
@@ -134,12 +134,13 @@ export class FormService extends ScopedMutations{
   const extra=[...this.access.fence(c),...this.event(c,'form.spam_released',{...c,type:'form',id:formId},1,{refusalId:id}),{sql:"INSERT INTO access_write_guards VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM form_spam WHERE id=? AND state='pending' AND intake_json=?) THEN 1 ELSE 0 END)",bindings:[guard,id,row.intake_json]},{sql:'DELETE FROM access_write_guards WHERE id=?',bindings:[guard]}].map(s=>this.db.prepare(s.sql).bind(...s.bindings));
   const result=await this.capture(operation.slug,operation,stored,form,intake,row.payload_hash,extra,id,row.consent_occurred_at);await this.read(c,'SELECT 1');return result;
  }
- async cohort(c:ActorContext,formId:string,window:CohortWindow,limit:number,before?:string){
+ async cohort(c:ActorContext,formId:string,window:CohortWindow){
   await this.custodian(c,'content.read');
   await this.entity(formId,'form');
   const {results}=await this.read<EvidenceRow>(c,enquiryEvidenceSql,
    [c.tenantId,c.workspaceId,formId,window.from,window.to,window.asOf]);
-  return enquiryCohort(formId,window,results,limit,before);
+  const snapshot=await cohortSnapshot(formId,window,results);
+  return {snapshot,page:(limit:number,before?:string)=>enquiryCohort(formId,window,results,snapshot,limit,before)};
  }
  async submissions(c:ActorContext,formId:string,page?:{before?:string;limit:number}){
   await this.custodian(c,'content.read');

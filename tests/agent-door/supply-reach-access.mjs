@@ -38,6 +38,10 @@ export async function accessProof({worker, tool, scopes, fixed, a, c, page, read
   assert.deepEqual(empty.leads, []);
   assert.deepEqual(empty.reach.total, {leads: 0, opportunities: 0, reached: 0, delivered: 0, replied: 0, matchedReplies: 0});
 
+  await adopt();
+  const detail = {...fixed, supplyReach: {...fixed.supplyReach, includeReplies: true}};
+  const prior = await read(detail, 10);
+  assert.ok(prior.nextReply);
   await adopt(heldPolicy());
   const pending = await call(tool, fixed, scopes);
   assert.equal(pending.data, undefined);
@@ -64,6 +68,13 @@ export async function accessProof({worker, tool, scopes, fixed, a, c, page, read
   await adopt();
   const visible = await read({...fixed, limit: 10}, 8);
   assert.equal(visible.nextLead, null);
+  const changed = await call(tool, {...detail, supplyReach: {...detail.supplyReach,
+    afterReply: prior.nextReply, evidenceVersion: prior.evidenceVersion}}, scopes);
+  assert.equal(changed.code, 'invalid_arguments');
+  assert.equal(changed.data, undefined);
+  const fresh = await read(detail, 8);
+  assert.notEqual(fresh.evidenceVersion, prior.evidenceVersion);
+  assert.ok(!JSON.stringify(fresh).includes(c.opportunityId));
   assert.deepEqual(visible.reach.bySource, [page.reach.bySource[0]]);
   assert.deepEqual(visible.reach.total, page.reach.bySource[0].total);
   assert.deepEqual(visible.reach.coverage, page.reach.bySource[0].coverage);

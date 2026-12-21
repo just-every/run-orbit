@@ -1,9 +1,10 @@
 // Used by both built-Worker journeys in form-first.mjs.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 
 const tool = 'orbit.forms.submissions';
-const scopes = ['forms:submissions', 'forms:read', 'records:read', 'signals:read', 'drafts:read'];
+export const scopes = ['forms:submissions', 'forms:read', 'records:read', 'signals:read', 'drafts:read'];
 const now = () => new Date().toISOString();
 const args = (formId, from, to = now(), asOf = now()) => ({formId, cohort: {from, to, asOf}});
 export const readCohort = async (worker, input) => {
@@ -19,11 +20,18 @@ export async function stoppedCohort(worker, form, receipt) {
   assert.equal(refused.data, undefined);
 }
 
-async function allPages(worker, input) {
+export async function allPages(worker, input) {
   const pages = [], ids = new Set();
   let before;
   do {
     const page = await readCohort(worker, {...input, limit: 1, before});
+    const expected = pages[0]?.cohort.snapshot;
+    if (expected) assert.deepEqual(await readCohort(worker, {
+      ...input, cohort: {...input.cohort, expected}, limit: 1, before,
+    }), page);
+    assert.match(page.cohort.snapshot.roster, /^[a-f0-9]{64}$/);
+    assert.match(page.cohort.snapshot.evidence, /^[a-f0-9]{64}$/);
+    assert.equal(page.cohort.coverage.complete, false);
     assert.equal(page.submissions.length, 1);
     if (pages.length) assert.deepEqual(page.cohort, pages[0].cohort);
     const id = page.submissions[0].id;
@@ -33,6 +41,11 @@ async function allPages(worker, input) {
     before = page.nextBefore;
     if (before) assert.equal(before, id);
   } while (before);
+  const {formId, from, to, asOf, totals, snapshot} = pages[0].cohort;
+  assert.equal(ids.size, totals.enquiries);
+  const roster = selected => createHash('sha256').update(JSON.stringify([formId, from, to, asOf, selected.sort()])).digest('hex');
+  assert.equal(roster([...ids]), snapshot.roster);
+  assert.notEqual(roster([...ids].slice(1)), snapshot.roster);
   const whole = await readCohort(worker, input);
   assert.deepEqual(whole.cohort, pages[0].cohort);
   assert.deepEqual(whole.submissions, pages.flatMap(page => page.submissions));
@@ -85,6 +98,9 @@ export async function ownerCohorts(worker, {form, receipt, silent, returning, am
     args(form.id, receipt.created_at, silent.created_at, receipt.created_at),
     args(form.id, receipt.created_at, silent.created_at, '9999-12-31T00:00:00Z'),
     {...query, cohort: {from: receipt.created_at, to: silent.created_at}},
+    {...query, cohort: {...query.cohort, expected: {roster: cohort.snapshot.roster}}},
+    {...query, cohort: {...query.cohort, expected: {...cohort.snapshot, evidence: 'invalid'}}},
+    {...query, limit: 0}, {...query, limit: 101},
     {...query, cohort: {...query.cohort, from: '2026-02-30T00:00:00Z'}},
   ]) {
     const refused = await worker.call(tool, invalid, scopes.join(' '));
@@ -176,13 +192,18 @@ export async function conversationCohort(worker, {form, receipt, message, sent, 
 
   const another = await submitAgain('temporary@workshop.example.test');
   const wider = args(form.id, from);
-  const other = (await readCohort(worker, wider)).submissions[0];
+  const available = await readCohort(worker, wider);
+  const other = available.submissions[0];
   assert.equal(other.id, another);
   assert.ok(other.contact_id && other.opportunityId && other.signal_id);
   const removed = await worker.native('/api/v1/records/contact/' + other.contact_id, {confirmed: true}, 'DELETE');
   assert.equal(removed.status, 200);
   const redacted = await readCohort(worker, wider);
+  assert.equal(redacted.cohort.snapshot.roster, available.cohort.snapshot.roster);
+  assert.notEqual(redacted.cohort.snapshot.evidence, available.cohort.snapshot.evidence);
   assert.equal(redacted.cohort.coverage.missing_signal, 1);
+  assert.equal(redacted.cohort.coverage.visibleComplete, false);
+  assert.equal(redacted.submissions[0].evidence, null);
   assert.deepEqual(redacted.cohort.totals, {...repeated.cohort.totals, enquiries: 3});
   for (const id of [other.contact_id, other.signal_id, other.opportunityId]) assert.ok(!JSON.stringify(redacted).includes(id));
   console.log('PASS contact erasure leaves only an unlinked receipt in the cohort');
@@ -196,7 +217,9 @@ export async function conversationCohort(worker, {form, receipt, message, sent, 
   assert.equal(revision.status, 200);
   assert.equal((await revision.json()).form.createOpportunity, false);
   const retired = await readCohort(worker, input);
-  assert.deepEqual(retired.cohort, repeated.cohort);
+  assert.equal(retired.cohort.snapshot.roster, repeated.cohort.snapshot.roster);
+  assert.notEqual(retired.cohort.snapshot.evidence, repeated.cohort.snapshot.evidence);
+  assert.deepEqual(retired.cohort, {...repeated.cohort, snapshot: retired.cohort.snapshot});
   assert.deepEqual(retired.submissions, repeated.submissions.map(row => ({...row, publicationStateNow: 'withdrawn'})));
   assert.equal(retired.submissions[1].createOpportunity, true);
   assert.equal(retired.submissions[1].formRevision, form.revision);
