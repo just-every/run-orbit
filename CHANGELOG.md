@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.58 — 2026-12-21
+
+- The seller guide shows how to count replies, accepted originals, contacts and deals separately and check which deals entered a chosen stage after a reply and later won. A fixed mail cutoff leaves deal history and lifecycle live. Direct-only counts require independent route evidence. Documentation only. No new tools, permissions, migrations or changes to mail or reporting.
+
+### Upgrade and recovery
+
+Keep answering, imports, automation and schedules suspended. Use existing authorized reads only. Review sensitive correspondence access and current restrictions with the issuer. Keep managed attribution on hold. Discard stale comparisons, cursors and previews. Treat delivery gaps as unknown. A later win establishes neither payment nor causation.
+
+For recovery, freeze writers and isolate traffic, calls, callbacks, decisions, approvals, queues, timers, schedules, submissions, imports, exports and retries outside the Worker even under Stop. Drain work and reconcile original effects, pending reviews and uncertainty by ID and revision. Preserve the complete installation privately, including both mail stores and their route tables, migration history through 0102, source locks, identity, settings, bindings, grants, revocations, receipts, audit, pending work, suppression and erasures.
+
+Use signed 0.4.57 with its own source lock only for isolated health on a disposable populated copy. Return paused to matching code and lock. Compare both stores and verify denials. Never replay, resend, clear a stop, reverse migrations, restore erased data or restore D1 in place. Earlier recovery restrictions in RELEASE.md still apply.
+
 ## 0.4.57 — 2026-12-21
 
 - Sellers can trace a qualifying signed reply to the exact accepted email in either mail store. New direct sends retain their submitted Reply-To and Message-ID locally. Header-only replies, earlier unbound sends and managed returns stay in review. Signed callbacks now report a disposition for each item. This changes attribution and can expose newly linked evidence through existing reads. No new permission to answer, send or automate.
