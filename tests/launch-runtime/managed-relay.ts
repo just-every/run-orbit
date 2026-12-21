@@ -10,7 +10,8 @@ import {WorkbenchRepository} from '../../src/core/features/workbench/repository'
 import {createId} from '../../src/core/shared/ids';
 import {availablePort} from '../support/available-port';
 import {createDependencies} from '../support/dependencies';
-import {replyForm} from '../support/signed-reply';
+import {returnFixtures} from './return-fixtures';
+import {replyForm,routeReply} from '../support/signed-reply';
 import {identityVars} from '../support/worker-identity.mjs';
 
 type Wire = {to:string; subject:string; text:string; messageKey:string; references?:string; inReplyTo?:string;
@@ -39,9 +40,10 @@ export async function verifyManagedRelay() {
         contactName:name,email,stageId:stage,valueCents:0},actor);
       const contactId=await db.prepare('SELECT contact_id FROM opportunity_contacts WHERE opportunity_id=?')
         .bind(deal.id).first<string>('contact_id');
-      return {email,contactId,path:'workbench/opportunities/'+deal.id};
+      return {email,contactId,dealId:deal.id,path:'workbench/opportunities/'+deal.id};
     }
     const a=await customer('first'), b=await customer('second'), c=await customer('third');
+    const d=await customer('record'), originals=await returnFixtures(db,actor,c,d);
     const session=await deps.auth.createSession(actor);
     await platform.dispose();
     platform=undefined;
@@ -125,20 +127,53 @@ export async function verifyManagedRelay() {
     assert.equal(rfc,'<mail3@sender.test>');
     const timestamp=Math.floor(Date.now()/1000), occurred=timestamp-3600;
     const event={sg_event_id:'bounce-1',email:b.email,event:'bounce',type:'bounce',timestamp:occurred,rer_product:'orbit'};
-    async function relayEvent(fields:object,signer=secret,clock=timestamp) {
-      const body=JSON.stringify([{...event,...fields}]);
+    async function relayBatch(items:object[],signer=secret,clock=timestamp) {
+      const body=JSON.stringify(items.map(fields=>({...event,...fields})));
       const response=await worker.fetch(origin+'/api/v1/mail/events/relay',{method:'POST',body,
         headers:{'Content-Type':'application/json','x-rer-mail-timestamp':String(clock),
           'x-rer-mail-signature':await signRelayBody(signer,String(clock),body)}});
-      return response.status;
+      return response;
+    }
+    async function relayEvent(fields:object,signer=secret,clock=timestamp) {
+      return (await relayBatch([fields],signer,clock)).status;
+    }
+    async function outcomes(response:Response,...expected:string[]){
+      assert.equal(response.status,200);
+      assert.deepEqual(await response.json(),{accepted:true,results:expected.map((outcome,index)=>({index,outcome}))});
+    }
+    async function batch(items:object[],...expected:string[]){
+      await outcomes(await relayBatch(items),...expected);
     }
     const match={sg_message_id:rfc};
     assert.equal(await relayEvent(match,crypto.randomUUID()),401);
     assert.equal(await relayEvent(match,secret,timestamp-600),401);
-    assert.equal(await relayEvent({...match,rer_product:undefined}),200);
-    assert.equal(await relayEvent({messageKey:wire[2]!.messageKey}),200);
-    assert.equal(await relayEvent({...match,rer_delivery_id:wire[2]!.messageKey}),200);
-    assert.equal(await relayEvent({...match,rer_product:'elsewhere'}),200);
+    const wrong={...match,sg_event_id:'wrong',event:'spamreport',email:a.email};
+    const bare={sg_event_id:'bare',sg_message_id:rfc.slice(1,-1)};
+    const early={sg_event_id:'early',messageKey:wire[2]!.messageKey};
+    const collision={sg_event_id:'collision',sg_message_id:originals.duplicate.thread,email:c.email};
+    const recordMatch={sg_event_id:'record',email:d.email,sg_message_id:originals.mail.thread,
+      rer_delivery_id:originals.mail.id,event:'delivered'};
+    await batch([
+      {...match,sg_event_id:'no-product',rer_product:undefined},early,
+      {...match,sg_event_id:'key-as-delivery',rer_delivery_id:wire[2]!.messageKey},
+      {...match,sg_event_id:'product',rer_product:'elsewhere'},wrong,bare,collision,
+      {...match,sg_event_id:'bad-key',messageKey:wire[0]!.messageKey},
+      {...recordMatch,sg_event_id:'split',sg_message_id:rfc},
+      {...recordMatch,sg_event_id:'record-wrong',email:b.email,event:'unsubscribe'},recordMatch
+    ],'unlinked','pending','conflict','unlinked','conflict','pending','conflict','conflict','conflict','conflict','applied');
+    await batch([early,bare,wrong,{...wrong,email:b.email},recordMatch,{...recordMatch,event:'spamreport'}],
+      'pending','pending','conflict','conflict','duplicate-of-applied','conflict');
+    await batch([
+      {...recordMatch,sg_event_id:'old-drop',event:'dropped',timestamp:occurred-1},
+      {...recordMatch,sg_event_id:'equal-bounce',event:'bounce',type:'blocked'},
+      {...recordMatch,sg_event_id:'smtp-conflict',event:'spamreport','smtp-id':receipt}
+    ],'applied','applied','conflict');
+    const recordState=async(id:string)=>(await api<{messages:History[]}>('workbench/records/contact/'+d.contactId+'/mail'))
+      .messages.find(row=>row.id===id)?.state;
+    assert.equal(await recordState(originals.mail.id),'delivered');
+    assert.equal(await recordState(originals.waiting.id),'scheduled');
+    assert.equal((await api<Contact>('records/contact/'+d.contactId)).record.contactability,'contactable');
+    assert.equal((await api<Contact>('records/contact/'+c.contactId)).record.contactability,'contactable');
     assert.ok((await api<{lastEventAt:string|null}>('workbench/delivery-outcomes')).lastEventAt);
     assert.equal((await bounced()).state,'accepted');
     assert.equal((await pending()).state,'scheduled');
@@ -149,9 +184,11 @@ export async function verifyManagedRelay() {
     assert.equal((await bounced()).state,'accepted');
     assert.equal((await pending()).state,'scheduled');
     assert.equal(await permission(),'contactable');
+    await batch([{...match,sg_event_id:'exact-key',messageKey:wire[2]!.messageKey,'smtp-id':rfc,event:'processed'}],'applied');
+    assert.equal((await bounced()).state,'accepted');
     const before=Date.now();
-    assert.equal(await relayEvent(match),200);
-    assert.equal(await relayEvent(match),200);
+    await batch([match,match,{...match,event:'delivered'}],'applied','duplicate-of-applied','conflict');
+    await batch([{...match,sg_event_id:'older-delivery',timestamp:occurred-60,event:'delivered'}],'applied');
     assert.equal((await bounced()).state,'bounced');
     assert.equal((await pending()).state,'cancelled');
     assert.equal(await permission(),'do_not_contact');
@@ -166,13 +203,10 @@ export async function verifyManagedRelay() {
     const sent=await approve(c,'Question'), scheduled=await approve(c,'Follow-up','scheduled');
     const reference=(await sent()).providerMessageId!;
     assert.equal(reference,'<mail4@sender.test>');
-    async function reply(automatic:boolean,refs=reference) {
-      const form=replyForm(c.email,automatic?'<away@outside.test>':refs===reference?'<answer@outside.test>':'<mixed@outside.test>',refs);
-      form.set('headers',String(form.get('headers')).replace(/^Date: .+$/m,'Date: '+new Date().toUTCString())
-        +(automatic?'\r\nAuto-Submitted: auto-replied':''));
+    async function parsePost(form:FormData,checkIdentity=false) {
       const request=new Request(origin+'/api/v1/mail/events/reply',{method:'POST',body:form});
       const bytes=Buffer.from(await request.arrayBuffer()), clock=String(Math.floor(Date.now()/1000));
-      if(!automatic && refs===reference) {
+      if(checkIdentity) {
         const wrongIdentity=await worker.fetch(request.url,{method:'POST',body:bytes,headers:{
           'Content-Type':request.headers.get('Content-Type')!,'x-rer-mail-timestamp':clock,
           'x-rer-mail-signature':await signRelayBody(secret,clock,bytes)}});
@@ -180,21 +214,71 @@ export async function verifyManagedRelay() {
         assert.equal((await scheduled()).state,'scheduled');
       }
       const signature=sign('sha256',Buffer.concat([Buffer.from(clock),bytes]),parse.privateKey).toString('base64');
-      const response=await worker.fetch(request.url,{method:'POST',body:bytes,headers:{
+      return worker.fetch(request.url,{method:'POST',body:bytes,headers:{
         'Content-Type':request.headers.get('Content-Type')!,'X-Twilio-Email-Event-Webhook-Timestamp':clock,
         'X-Twilio-Email-Event-Webhook-Signature':signature}});
-      assert.equal(response.status,200);
     }
-    await reply(false,reference+' '+receipt);
+    const routed=(refs=originals.deal.thread,email=c.email)=>routeReply(replyForm(email,'<'+createId()+'@outside.test>',refs),email);
+    const headersOnly=replyForm(c.email,'<answer@outside.test>',reference);
+    await outcomes(await parsePost(headersOnly,true),'unlinked');
+    await outcomes(await parsePost(routed(reference)),'unlinked');
+    await outcomes(await parsePost(routed(reference+' '+receipt)),'unlinked');
+    const misrouted=routed();
+    misrouted.set('envelope',JSON.stringify({from:c.email,to:['other@sender.test']}));
+    misrouted.set('to','other@sender.test');
+    await outcomes(await parsePost(misrouted),'conflict');
+    const wrongTo=routed();
+    wrongTo.append('headers','To: unrelated@outside.test');
+    await outcomes(await parsePost(wrongTo),'unlinked');
+    const missingEnvelope=routed();
+    missingEnvelope.delete('envelope');
+    await outcomes(await parsePost(missingEnvelope),'unlinked');
+    const duplicateEnvelope=routed();
+    duplicateEnvelope.append('envelope',String(duplicateEnvelope.get('envelope')));
+    await outcomes(await parsePost(duplicateEnvelope),'unlinked');
+    const multiple=routed();
+    multiple.set('envelope',JSON.stringify({from:c.email,to:['returns@orbit.test','other@sender.test']}));
+    await outcomes(await parsePost(multiple),'unlinked');
+    const spoof=routed();
+    spoof.set('envelope',JSON.stringify({from:b.email,to:['returns@orbit.test']}));
+    await outcomes(await parsePost(spoof),'unlinked');
+    const mixed=routed();
+    mixed.append('headers','In-Reply-To: '+originals.mail.thread);
+    await outcomes(await parsePost(mixed),'unlinked');
+    await outcomes(await parsePost(routed(originals.duplicate.thread)),'conflict');
+    const earlyReply=routed();
+    earlyReply.set('headers',String(earlyReply.get('headers')).replace(/^Date: .+$/m,'Date: '+new Date(0).toUTCString()));
+    await outcomes(await parsePost(earlyReply),'pending');
+    await outcomes(await parsePost(earlyReply),'pending');
+    const away=routed();
+    away.append('headers','Auto-Submitted: auto-replied');
+    await outcomes(await parsePost(away),'applied');
     assert.equal((await scheduled()).state,'scheduled');
-    await reply(true);
-    assert.equal((await scheduled()).state,'scheduled');
-    await reply(false);
+    const human=routed();
+    await outcomes(await parsePost(human),'applied');
+    await outcomes(await parsePost(human),'duplicate-of-applied');
+    human.set('text','Changed evidence');
+    await outcomes(await parsePost(human),'conflict');
     assert.equal((await scheduled()).state,'cancelled');
+    const premature=routed(originals.waiting.thread,d.email);
+    await outcomes(await parsePost(premature),'pending');
+    await outcomes(await parsePost(premature),'pending');
+    const recordWrong=routed(originals.mail.thread,d.email);
+    recordWrong.set('to','other@sender.test');
+    await outcomes(await parsePost(recordWrong),'unlinked');
+    assert.equal(await recordState(originals.waiting.id),'scheduled');
+    const recordReply=routed(originals.mail.thread,d.email);
+    await outcomes(await parsePost(recordReply),'applied');
+    await outcomes(await parsePost(recordReply),'duplicate-of-applied');
+    assert.equal(await recordState(originals.waiting.id),'cancelled');
+    assert.equal((await api<Contact>('records/contact/'+d.contactId)).record.contactability,'contactable');
+    await batch([{...recordMatch,sg_event_id:'record-stop',event:'bounce',timestamp:occurred-5}],'applied');
+    assert.equal(await recordState(originals.mail.id),'delivered');
+    assert.equal((await api<Contact>('records/contact/'+d.contactId)).record.contactability,'do_not_contact');
 
     const missing=await approve(c,'Missing','delivery-unknown');
     assert.equal((await missing()).providerMessageId,null);
-    assert.equal(await relayEvent({sg_event_id:'missing',email:c.email,event:'delivered',messageKey:wire[4]!.messageKey}),200);
+    await batch([{sg_event_id:'missing',email:c.email,event:'delivered',messageKey:wire[4]!.messageKey}],'pending');
     const rejected=await approve(c,'Rejected','failed');
     assert.equal((await rejected()).state,'failed');
     const limited=await approve(c,'Limited','deferred');

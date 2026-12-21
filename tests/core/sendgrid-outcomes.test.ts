@@ -51,7 +51,13 @@ for (const status of [202, 408]) test(`SendGrid ${status} persists honest outcom
     assert.equal((await approval.message(message.id)).state, 'accepted');
     // The signed durable delivery key, not a fabricated provider ID, establishes delivery.
     const secret = 'test-relay-secret-'.repeat(3), timestamp = String(Math.floor(Date.now() / 1000));
-    const body = JSON.stringify([{ sg_event_id: createId(), event: 'delivered', timestamp: Number(timestamp), email: 'customer@test.invalid', sg_message_id: 'actual-delivery-receipt', rer_product: 'orbit', rer_delivery_id: message.idempotency_key }]);
+    if(status===408){
+      const wrong=JSON.stringify([{sg_event_id:createId(),event:'delivered',timestamp:Number(timestamp),email:'customer@test.invalid',sg_message_id:'actual-delivery-receipt',rer_product:'orbit',rer_delivery_id:message.idempotency_key}]);
+      const response=await createMailEventRoutes(db,{relaySecret:secret}).request('https://orbit.test/relay',{method:'POST',headers:{'x-rer-mail-timestamp':timestamp,'x-rer-mail-signature':await signRelayBody(secret,timestamp,wrong)},body:wrong});
+      assert.deepEqual(await response.json(),{accepted:true,results:[{index:0,outcome:'conflict'}]});
+      assert.equal((await approval.message(message.id)).state,'accepted');
+    }
+    const body = JSON.stringify([{ sg_event_id: createId(), event: 'delivered', timestamp: Number(timestamp), email: 'customer@test.invalid', sg_message_id: status===408?'provider-verified-receipt':'actual-delivery-receipt', rer_product: 'orbit', rer_delivery_id: message.idempotency_key }]);
     const signature = await signRelayBody(secret, timestamp, body);
     const app = createMailEventRoutes(db, { relaySecret: secret });
     const post = () => app.request('https://orbit.test/relay', { method: 'POST', headers: { 'x-rer-mail-timestamp': timestamp, 'x-rer-mail-signature': signature }, body });

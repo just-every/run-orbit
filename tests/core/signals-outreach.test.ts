@@ -13,7 +13,7 @@ import { OutreachRepository } from '../../src/core/features/workbench/outreach-r
 import { ApprovalRepository } from '../../src/core/features/outreach/approval-repository';
 import { OutreachService } from '../../src/core/features/outreach/service';
 import { nextPermitted,workingDaysAfter,localTime } from '../../src/core/features/outreach/time';
-import { signedReplies } from '../support/signed-reply';
+import { bindReturnMailbox,routeReply,signedReplies } from '../support/signed-reply';
 const platform=await isolatedDatabase();after(()=>platform.dispose());const db=platform.db;
 async function fixture(){const deps=createDependencies(db),actor=createId(),stage=createId(),at=new Date().toISOString();await deps.auth.ensureOperator({id:actor,email:`${actor}@test.example`,displayName:'Signals operator'});await deps.workspace.ensureWorkspace({name:'Signals workspace',timezone:'UTC',currency:'USD',workingHours:{},staleIntervalDays:14,awaitingResponseWorkingDays:5,freeMailDomains:['gmail.com']});const position=await db.prepare('SELECT COALESCE(MAX(position),0)+1 AS n FROM pipeline_stages').first<{n:number}>();await deps.workspace.ensurePipelineStage({id:stage,name:'Test',position:position!.n});const email=`${createId()}@customer.example`;const opportunity=await new WorkbenchRepository(db).createOpportunity({title:'Signals test',companyName:'Customer',contactName:'Contact',email,stageId:stage,valueCents:100},actor);const contact=await db.prepare('SELECT contact_id FROM opportunity_contacts WHERE opportunity_id=?').bind(opportunity.id).first<{contact_id:string}>();return{actor,opportunityId:opportunity.id,contactId:contact!.contact_id,email,at};}
 async function sign(secret:string,body:string,timestamp:string){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(`${timestamp}.${body}`))),b=>b.toString(16).padStart(2,'0')).join('');}
@@ -253,7 +253,8 @@ test('OUT-017 record mail preserves exact approval, sender promises, custody and
  const sent=await approval.message(reviewed.id);
  const draft=await outreach.createDraft(f.opportunityId,{contactId:f.contactId,subject:'Same subject',body:'Reviewed'},f.actor);
  const message=await approval.approve(draft.id,1,f.actor,{now,scheduledAt:'2032-01-05T11:00:00Z'});
- const reply={id:createId(),sender:f.email,subject:'Same subject',body:'Customer reply',messageId:`<${createId()}@customer.example>`,references:sent.message_id,occurredAt:new Date().toISOString()};
+ await bindReturnMailbox(db,sent.id);
+ const reply={destination:'returns@orbit.test',id:createId(),sender:f.email,subject:'Same subject',body:'Customer reply',messageId:`<${createId()}@customer.example>`,references:sent.message_id,occurredAt:new Date().toISOString()};
  const unsentReference={...reply,id:createId(),subject:'Unsent reference only',messageId:`<${createId()}@customer.example>`,references:message.message_id};
  await provider.reply(unsentReference,await payloadHash(JSON.stringify(unsentReference)));
  assert.ok((await provider.unlinkedReplies()).some(row=>row.subject===unsentReference.subject&&row.sender===f.email));
@@ -343,9 +344,10 @@ test('OUT-007 OUT-009 SEQUENCE-002 stage move, close and genuine reply end sched
  await new OutreachService(db,mail).dispatchDue(new Date(Date.parse(due[0]!)+60000));
  assert.equal(calls,0,'A fresh dispatcher submits nothing after the cancelled message is due');
  assert.deepEqual(await manualEffects(),cancelled,'Late dispatch retains the first human-stop reason and one cancellation');
- const reply=(automatic:boolean,references:string)=>{const form=new FormData();form.set('from',f.email);form.set('subject','Re: follow-up');form.set('text','Customer reply');form.set('headers',`Message-ID: <${createId()}@reply.test>\r\nDate: ${new Date().toUTCString()}\r\nReferences: ${references}${automatic?'\r\nAuto-Submitted: auto-replied':''}`);return form;};
+ const reply=(automatic:boolean,references:string)=>{const form=routeReply(new FormData(),f.email);form.set('from',f.email);form.set('subject','Re: follow-up');form.set('text','Customer reply');form.set('headers',`Message-ID: <${createId()}@reply.test>\r\nDate: ${new Date().toUTCString()}\r\nReferences: ${references}${automatic?'\r\nAuto-Submitted: auto-replied':''}`);return form;};
  const first=await schedule('First touch',due[0]);await service.dispatchDue(new Date(due[0]!));assert.equal(calls,1);const sent=await approval.message(first);assert.equal(sent.state,'accepted');
  await new Promise(resolve=>setTimeout(resolve,1000));// mail Date headers have whole seconds; replies must date after the acceptance
+ await bindReturnMailbox(db,sent.id);
  const followUp=await schedule('Follow-up after an automatic reply');
  assert.equal((await post(reply(true,sent.message_id))).status,200);
  await api(`workbench/opportunities/${f.opportunityId}/events`,{type:'email.opened',contactId:f.contactId,subject:'Open reported',occurredAt:new Date().toISOString(),eventId:createId()},201);

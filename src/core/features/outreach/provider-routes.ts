@@ -7,10 +7,11 @@ import { verifyMailWebhook } from '../../platform/mail-webhook-security';
 import { payloadHash } from '../../platform/source-security';
 import {replyPayloadHash} from './reply-payload';
 import {replyHeaders} from './reply-headers';
+import {routedDestination} from './parse-return';
 import {replySender} from './reply-sender';
 import { ProviderRepository } from './provider-repository';
 import {recordVerifiedDeliveryEvent} from './delivery-outcomes';
-const event=z.object({sg_event_id:z.string().min(1),event:z.string().min(1),timestamp:z.number().finite().nonnegative(),email:z.string(),sg_message_id:z.string().optional(),rer_delivery_id:z.string().optional(),rer_product:z.string().optional(),reason:z.string().optional(),type:z.string().optional()}).passthrough();
+const event=z.object({sg_event_id:z.string().min(1).refine(id=>!!id.trim()&&!id.startsWith("reply:")),event:z.string().min(1),timestamp:z.number().finite().nonnegative().max(253402300799),email:z.string(),sg_message_id:z.string().optional(),rer_delivery_id:z.string().optional(),rer_product:z.string().optional(),reason:z.string().optional(),type:z.string().optional()}).passthrough();
 export function createMailEventRoutes(db:D1Database,keys:{eventKey?:string;parseKey?:string;relaySecret?:string}){
  const app=new Hono(),repository=new ProviderRepository(db);
  app.onError((_error,c)=>c.json({error:'Mail event storage is unavailable; replay it.'},503));
@@ -31,16 +32,24 @@ export function createMailEventRoutes(db:D1Database,keys:{eventKey?:string;parse
    if(kind==='sendgrid'||kind==='relay'){
     let decoded:unknown;try{decoded=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{return c.json({error:'Invalid SendGrid event payload.'},400);}
     const input=z.array(event).max(1000).safeParse(decoded);if(!input.success)return c.json({error:'Invalid SendGrid event payload.'},400);
-    for(const item of input.data)await repository.event(item,await payloadHash(JSON.stringify(item)));
+    const results=[];
+    for(const [index,item] of input.data.entries()){
+     const outcome=await repository.event(item,await payloadHash(JSON.stringify(item)));
+     results.push({index,outcome});
+    }
     await recordVerifiedDeliveryEvent(db);
+    return c.json({accepted:true,results});
    }else{
     const form=await new Request(c.req.url,{method:'POST',headers:{'content-type':c.req.header('content-type')??''},body:raw}).formData();
     const headers=replyHeaders(form),from=form.getAll('from');
     const sender=from.length===1&&typeof from[0]==='string'?replySender(from[0]):null;
     if(!sender||!headers||(headers.sender!==undefined&&headers.sender!==sender))return c.json({error:'One consistent reply sender, Message-ID and valid Date are required.'},400);
     const {messageId,references,occurredAt,automatic}=headers,subject=String(form.get('subject')??''),body=String(form.get('text')??'');
-    const input={id:messageId,sender,subject,body,messageId,references,occurredAt,automatic};await repository.reply(input,await replyPayloadHash(form));
-   }return c.json({accepted:true});
+    const destination=headers.ambiguous?null:routedDestination(form,sender,headers.visible);
+    const input={destination,id:messageId,sender,subject,body,messageId,references,occurredAt,automatic};
+    const outcome=await repository.reply(input,await replyPayloadHash(form));
+    return c.json({accepted:true,results:[{index:0,outcome}]});
+   }
   }catch{return c.json({error:'Mail event could not be persisted; replay it.'},503);}
  });return app;
 }

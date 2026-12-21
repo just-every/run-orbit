@@ -107,9 +107,10 @@ export async function contactFollowUpStopProof(f:{db:D1Database;actor:string;sta
   assert.ok(saved);
   return saved;
  }
- async function signedReply(email:string,reference:string,automatic=false){
+ async function signedReply(email:string,reference:string,address:string,automatic=false){
   const form=new FormData();
   form.set('from',email.toUpperCase());
+  form.set('envelope',JSON.stringify({from:email,to:[address]}));
   form.set('subject','Synthetic reply to the approved outreach');
   form.set('text','I would like to discuss next week.');
   const eventId=`<${createId()}@customer.test>`;
@@ -186,7 +187,7 @@ export async function contactFollowUpStopProof(f:{db:D1Database;actor:string;sta
   assert.equal(queued.state,'scheduled');
 
   if(stop==='reply'){
-   const automated=await signedReply(email,firstWire!.messageId,true);
+   const automated=await signedReply(email,firstWire!.messageId,sender.address,true);
    assert.equal((await automated.post()).status,200);
    assert.equal((await message(competing.id,queued.id)).state,'scheduled');
   }
@@ -201,7 +202,7 @@ export async function contactFollowUpStopProof(f:{db:D1Database;actor:string;sta
    if(stop==='reply'){
     // RFC mail Date has second precision. Attribute the real reply after acceptance.
     await delay(1050);
-    const human=await signedReply(email,firstWire!.messageId);
+    const human=await signedReply(email,firstWire!.messageId,sender.address);
     assert.equal((await human.post()).status,200);
     assert.equal((await human.post()).status,200);
     assert.equal((await dealMail(target.id)).outcomes.humanReplies,1);
