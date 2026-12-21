@@ -5,7 +5,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/bas
 import {isolatedDatabase} from './isolated-database';
 
 /** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
-export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; respond?:()=>Promise<Response>},eventKey=mail?.eventKey){
+export async function formsWorker(mail?:{managed?:string; parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; respond?:()=>Promise<Response>},eventKey=mail?.eventKey){
  const port=await availablePort(),origin='https://127.0.0.1:'+port,issuer='https://business.example.test',installationId='orbit-forms',business='test-business';
  const {privateKey,publicKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
  const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},email='owner@orbit.example.test';
@@ -14,7 +14,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
  const fixture=await isolatedDatabase();
  await fixture.close();
  const values={...(eventKey?{SENDGRID_WEBHOOK_PUBLIC_KEY:eventKey}:{}),...(mail?{
-   MAIL_PROVIDER:'sendgrid',MAIL_FROM:'seller@orbit.example.test',MAIL_REPLY_TO:'reply@orbit.example.test',
+   MAIL_PROVIDER:mail.managed?'rer':'sendgrid',...(mail.managed?{MAIL_RELAY_URL:mail.managed,MAIL_API_KEY:crypto.randomUUID()}:{}),MAIL_FROM:'seller@orbit.example.test',MAIL_REPLY_TO:'reply@orbit.example.test',
    SENDGRID_UNSUBSCRIBE_GROUP_ID:'1',SENDGRID_API_KEY:crypto.randomUUID(),SENDGRID_PARSE_PUBLIC_KEY:mail.parseKey,
  }:{}),AUTH_ORIGIN:origin,OWNER_EMAIL:email,SETUP_TOKEN:crypto.randomUUID().repeat(2),SESSION_SECRET:crypto.randomUUID()+crypto.randomUUID(),
    RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,
@@ -25,7 +25,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   const instance=await runtime.startWorker({config:'dist/server/wrangler.json',bindings,dev:{
    remote:false,persist:fixture.directory,watch:false,inspector:false,origin:{secure:true},server:{hostname:'127.0.0.1',port},
    outboundService:async request=>{
-    if(mail && request.method==='POST' && request.url==='https://api.sendgrid.com/v3/mail/send'){
+    if(mail && request.method==='POST' && request.url===(mail.managed??'https://api.sendgrid.com/v3/mail/send')){
      mail.sends.push(await request.json());
      if(mail.respond)return mail.respond();
      return new Response(null,{status:202,headers:{'x-message-id':'synthetic-workshop'}});
@@ -108,6 +108,11 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    const result=await emitted.scheduled({cron:'* * * * *',scheduledTime:new Date()});
    assert.equal(result.outcome,'ok');
   };
-  return {request,native,formPost,inbound,agentPost,call,sendCall,discover,adopt,dispose,restart,settings,tick,stop:()=>settings(2,true)};
+  const database=async()=>{
+   const runtimeDb=runtime.runtimes.find(controller=>controller.mf)?.mf;
+   assert.ok(runtimeDb);
+   return runtimeDb.getD1Database('DB',worker.config.name);
+  };
+  return {origin,database,request,native,formPost,inbound,agentPost,call,sendCall,discover,adopt,dispose,restart,settings,tick,stop:()=>settings(2,true)};
  }catch(error){await dispose();throw error;}
 }

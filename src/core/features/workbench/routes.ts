@@ -1,3 +1,5 @@
+import {managedReviewHash} from '../outreach/managed-approval';
+import {renderDraft} from '../drafts/render';
 import {MailboxSendError} from '../outreach/mailbox/errors';
 import {mailboxReview,sendMailboxes} from '../outreach/mailbox/binding';
 import {openDraftFence} from '../obligations/repository';
@@ -75,7 +77,13 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
     let selected=mail;
     if(!review&&mail?.resolve){try{selected=await mail.resolve({id:'',operator_id:actor,message_id:''});}catch{selected=undefined;}}
     if(!review&&!selected)return context.json({available:false,mailboxes,reason:'Set up a mail sender or choose an authorized mailbox. Your draft is saved.',settingsUrl:'/app/settings/mail'});
-    return context.json({available:true,mailboxes,...(review?{mailbox:review.mailbox,mailboxReviewHash:review.hash}:{}),...await new ApprovalRepository(database).preview(context.req.param('id'),new Date(),input.data.scheduledAt)});
+    const draftId=context.req.param('id');
+    const managed=!review&&selected?.managedSender&&selected.messageIdDomain&&selected.optOutOrigin?{
+      from:selected.managedSender.from,origin:selected.optOutOrigin,
+      hash:await managedReviewHash(selected.managedSender,selected.messageIdDomain,selected.optOutOrigin,draftId,actor,
+        (await renderDraft(database,draftId,actor)).review.reviewHash,await draftOptOut(database,draftId))
+    }:undefined;
+    return context.json({available:true,mailboxes,managed,...(review?{mailbox:review.mailbox,mailboxReviewHash:review.hash}:{}),...await new ApprovalRepository(database).preview(context.req.param('id'),new Date(),input.data.scheduledAt)});
   });
   app.post('/messages/:id/retry',async c=>{const database=await messageMailDatabase(rootDatabase,c.req.param('id'));if(!mail)return c.json({error:'Mail provider is required.'},503);const input=z.object({quietHoursConfirmation:z.string().optional()}).strict().safeParse(await c.req.json());if(!input.success)return c.json({error:'Invalid retry confirmation.'},400);const message=await new ApprovalRepository(database).retryBlocked(c.req.param('id'),c.get('operator').operatorId,input.data.quietHoursConfirmation);return c.json(await new OutreachService(database,mail).submit(message));});
   const optOutState=async(id:string,actor:string,sourceId?:string)=>{const database=await draftMailDatabase(rootDatabase,id),review=await mailboxReview(database,id,actor,sourceId);let selected=mail;if(mail?.resolve)try{selected=await mail.resolve({id:'',operator_id:actor,message_id:'',...(review?{mailbox_source_id:review.mailbox.sourceId,mailbox_connection_id:review.mailbox.connectionId,mailbox_address:review.mailbox.address}:{})});}catch{selected=undefined;}return {...await draftOptOut(database,id,!['rer','gmail','microsoft'].includes(selected?.provider??'')||Boolean(selected?.optOutOrigin)),origin:selected?.optOutOrigin??null};};
@@ -84,13 +92,13 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
   app.post('/messages/:id/cancel',async context=>{await new ApprovalRepository(await messageMailDatabase(database,context.req.param('id'))).cancel(context.req.param('id'),context.get('operator').operatorId);return context.json({cancelled:true});});
   app.post('/drafts/:id/approve',async context=>{const database=await draftMailDatabase(rootDatabase,context.req.param('id')),outreach=new OutreachRepository(database);
     if(!mail)return context.json({error:'Configure mail delivery before approving customer mail.'},503);
-    const input=z.object({mailboxSourceId:z.string().min(1).max(100).optional(),mailboxReviewHash:z.string().regex(/^[a-f0-9]{64}$/).optional(),revision:z.number().int().positive(),idempotencyKey:z.string().min(1).max(128).optional(),scheduledAt:z.iso.datetime().optional(),scheduledAtConfirmation:z.iso.datetime().optional(),quietHoursConfirmation:z.string().max(200).optional()}).safeParse(await context.req.json());if(!input.success)return context.json({error:'An exact draft revision and valid approval options are required.'},400);
+    const input=z.object({mailboxSourceId:z.string().min(1).max(100).optional(),managedReviewHash:z.string().regex(/^[a-f0-9]{64}$/).optional(),mailboxReviewHash:z.string().regex(/^[a-f0-9]{64}$/).optional(),revision:z.number().int().positive(),idempotencyKey:z.string().min(1).max(128).optional(),scheduledAt:z.iso.datetime().optional(),scheduledAtConfirmation:z.iso.datetime().optional(),quietHoursConfirmation:z.string().max(200).optional()}).safeParse(await context.req.json());if(!input.success)return context.json({error:'An exact draft revision and valid approval options are required.'},400);
     const allowed=await database.prepare(`SELECT d.id FROM drafts d WHERE d.id=?${openDraftFence()}`).bind(context.req.param('id')).first();if(!allowed)return context.json({error:'This follow-up is closed or paused. No approval was created.'},409);
     const actor=context.get('operator').operatorId,review=await mailboxReview(database,context.req.param('id'),actor,input.data.mailboxSourceId);
     if(review&&review.hash!==input.data.mailboxReviewHash)return context.json({error:'The sending mailbox or rendered content changed. Review the exact send-as message again.'},409);
     const selected=review?await mail.resolve?.({id:'',operator_id:actor,message_id:'',mailbox_source_id:review.mailbox.sourceId,mailbox_connection_id:review.mailbox.connectionId,mailbox_address:review.mailbox.address}):mail.resolve?await mail.resolve({id:'',operator_id:actor,message_id:''}):mail;
     if(!selected)return context.json({error:'This sending mailbox is unavailable.'},409);
-    const message=await outreach.claim(context.req.param('id'),input.data.revision,actor,{...input.data,mailbox:review?.mailbox,messageIdDomain:selected.messageIdDomain,optOutTransport:!['rer','gmail','microsoft'].includes(selected.provider??'')||Boolean(selected.optOutOrigin),optOutOrigin:selected.optOutOrigin});
+    const message=await outreach.claim(context.req.param('id'),input.data.revision,actor,{...input.data,mailbox:review?.mailbox,managedSender:selected.managedSender,messageIdDomain:selected.messageIdDomain,optOutTransport:!['rer','gmail','microsoft'].includes(selected.provider??'')||Boolean(selected.optOutOrigin),optOutOrigin:selected.optOutOrigin});
     if(message.state==='draft')return context.json({id:message.id,state:'draft',error:message.failure,retryAfter:message.next_attempt_at},409);
     if(message.state==='scheduled')return context.json({id:message.id,state:'scheduled',scheduledAt:message.scheduled_at});
     const result=await new OutreachService(database,mail).submit(message);return context.json(result,result.state==='accepted'?200:502);

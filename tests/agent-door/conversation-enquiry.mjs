@@ -4,7 +4,12 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {lab,key,pending,checkCopy} from './conversation-lab.mjs';
 
-const trial = await lab();
+import {managedJourney} from './managed-journey.mjs';
+
+await enquiry(await lab());
+await enquiry(await lab(true,'https://managed.example.test/send'));
+
+async function enquiry(trial) {
 const {worker,sends,operator,draft,done,send,args,question} = trial;
 const {request,native,call,adopt} = worker;
 
@@ -41,6 +46,7 @@ try {
     assert.equal(deals.length,1);
     return {contactId:receipt.contact_id,opportunityId:deals[0].record_id,firstEmailEvidenceId:receipt.signal_id};
   }
+  if(trial.edge.managed)return await managedJourney(trial,submit);
   const email = 'reader@workshop.example.test';
   const person = await submit(email);
   const initial = await draft(person);
@@ -79,3 +85,4 @@ try {
   assert.equal(sends.length,4);
   console.log('PASS signed first email, independent second touch, autonomous answer, owner withdrawal during pending reply');
 } finally { await worker.dispose(); }
+}

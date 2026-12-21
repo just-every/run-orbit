@@ -5,13 +5,13 @@ export const optOutPath='/unsubscribe/';
 export function optOutOrigin(value?:string){
  try{const url=new URL(value??'');return url.protocol==='https:'&&!url.username&&!url.password&&url.href===url.origin+'/'?url.origin:undefined;}catch{return undefined;}
 }
-function newToken(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');}
+export function newOptOutToken(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');}
 /** Included in the approval transaction; a failed or duplicate approval issues nothing. */
-export function capabilityStatement(db:D1Database,messageId:string,origin:string){
+export function capabilityStatement(db:D1Database,messageId:string,origin:string,token=newOptOutToken()){
  return db.prepare(`INSERT INTO outbound_opt_out_capabilities(token,message_id,contact_id,origin,created_at)
  SELECT ?,m.id,m.contact_id,?,m.approved_at FROM outbound_messages m
  LEFT JOIN outbound_message_opt_out b ON b.message_id=m.id
- WHERE m.id=? AND (b.message_id IS NULL OR b.carries=1) ON CONFLICT(message_id) DO NOTHING`).bind(newToken(),origin,messageId);
+ WHERE m.id=? AND (b.message_id IS NULL OR b.carries=1) ON CONFLICT(message_id) DO NOTHING`).bind(token,origin,messageId);
 }
 /** Older approvals keep their bound opt-out state when the transport changes. */
 export async function messageOptOutUrl(db:D1Database,messageId:string,origin:string){

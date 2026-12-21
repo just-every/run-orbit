@@ -21,11 +21,11 @@ function zone(open) {
   });
 }
 
-export async function lab(open = true) {
+export async function lab(open = true, managed) {
   const timezone = zone(open);
   assert.ok(timezone,'Run when at least one recipient zone has weekday sending hours.');
   const provider = mailTransportKeys(), sends = [];
-  const edge = {parseKey:provider.bindings.SENDGRID_PARSE_PUBLIC_KEY,
+  const edge = {managed,parseKey:provider.bindings.SENDGRID_PARSE_PUBLIC_KEY,
     eventKey:provider.bindings.SENDGRID_WEBHOOK_PUBLIC_KEY, sends, timezone};
   const worker = await formsWorker(edge);
   const {native,call} = worker;

@@ -5,7 +5,13 @@ import {recordMailRecipientScope} from './record-mail-storage';
 export const archiveSubmissionClaim = -2;
 
 /** Check the exact approval against current records in the statement that starts submission. */
-export function currentSubmission(db:D1Database,message:string,drafts="drafts"){
+export function currentSubmission(db:D1Database,message:string,drafts="drafts",phase:'claim'|'managed-check'='claim'){
+ // Acceptance retires the linked recommendation in the same settlement.
+ // Only that exact retirement can explain a non-current recommendation.
+ const settled=phase==='managed-check'?` OR (${message}.state='accepted' AND is_current=0
+   AND superseded_at=${message}.updated_at AND updated_at=superseded_at
+   AND opportunity_id=${message}.opportunity_id
+   AND NOT EXISTS(SELECT 1 FROM recommendations newer WHERE newer.opportunity_id=${message}.opportunity_id AND newer.is_current=1))`:'';
  return `EXISTS(SELECT 1 FROM ${drafts} d JOIN contacts c ON c.id=d.recipient_contact_id
  LEFT JOIN opportunities o ON o.id=d.opportunity_id LEFT JOIN opportunity_contacts oc ON oc.opportunity_id=o.id AND oc.contact_id=c.id
  JOIN operators a ON a.id=${message}.operator_id
@@ -15,7 +21,7 @@ export function currentSubmission(db:D1Database,message:string,drafts="drafts"){
  AND c.contactability='contactable' AND lower(trim(c.email))=lower(trim(${message}.recipient_email))
  AND a.status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=a.id)
  AND (d.opportunity_id IS NULL OR (o.lifecycle='open' AND oc.contact_id IS NOT NULL))
- AND (d.recommendation_id IS NULL OR EXISTS(SELECT 1 FROM recommendations WHERE id=d.recommendation_id AND is_current=1))
+ AND (d.recommendation_id IS NULL OR EXISTS(SELECT 1 FROM recommendations WHERE id=d.recommendation_id AND (is_current=1${settled})))
  ${recordMailRecipientScope(db)}${openDraftFence()})
  AND NOT EXISTS(SELECT 1 FROM crm_import_reviews WHERE safety_pending=1)
  AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))`;

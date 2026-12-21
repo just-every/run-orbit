@@ -6,6 +6,7 @@ export interface OutboundMailBinding{id:string;operator_id:string;message_id:str
 export interface OutboundMail {
  available?:(operatorId:string)=>Promise<boolean>;
  resolve?:(message:OutboundMailBinding)=>Promise<OutboundMail>;
+ managedSender?:{from:string;relay:string};
  provider?:'rer'|'sendgrid'|'development'|'gmail'|'microsoft';
  optOutOrigin?:string;
  send(input:{id:string;recipient_email:string;subject:string;body:string;message_id?:string;reference_ids?:string;idempotency_key?:string;opt_out?:boolean;opt_out_url?:string}):Promise<{providerMessageId:string|null;messageId?:string}>;

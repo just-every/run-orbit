@@ -1,3 +1,4 @@
+import {managedMessageKey} from '../features/outreach/managed-approval';
 import { createMailSender } from '../../base/modules/mail/src/sender.mjs';
 import { MailValidationError } from '../../base/modules/mail/src/core/errors.mjs';
 import type { OutboundMail, OutreachEnvironment } from './outbound-mail';
@@ -13,6 +14,7 @@ export class ManagedMailError extends Error {
 export function createManagedOutboundMail(env:OutreachEnvironment,messageIdDomain?:string):OutboundMail {
  return {
   provider:'rer',
+  managedSender:{from:env.MAIL_FROM!,relay:env.MAIL_RELAY_URL!},
   optOutOrigin:optOutOrigin(env.AUTH_ORIGIN),
   messageIdDomain,
   async send(message){
@@ -22,8 +24,7 @@ export function createManagedOutboundMail(env:OutreachEnvironment,messageIdDomai
     if(url&&(message.opt_out===false||!this.optOutOrigin||!new RegExp(`^${optOutPath}[a-f0-9]{64}$`).test(new URL(url).pathname)||new URL(url).origin!==this.optOutOrigin||new URL(url).search||new URL(url).hash))throw new ManagedMailError('rejected');
     if(message.opt_out===true&&!url)throw new ManagedMailError('rejected');
     const deliveryId=message.idempotency_key??message.id;
-    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(deliveryId));
-    const messageKey=`orbit:${Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')}`;
+    const messageKey=await managedMessageKey(deliveryId);
     // RER assigns the RFC Message-ID; later sends reference the receipt saved by settlement.
     const result=await sender.send({deliveryId,messageKey,from:env.MAIL_FROM!,to:[message.recipient_email],subject:message.subject,text:message.body+(url?`\n\nUnsubscribe: ${url}`:''),
      headers:{...(message.reference_ids?{References:message.reference_ids,'In-Reply-To':message.reference_ids.trim().split(/ +/).at(-1)!}:{}),...(url?{'List-Unsubscribe':`<${url}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}:{})}});

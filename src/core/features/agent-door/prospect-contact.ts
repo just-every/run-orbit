@@ -84,7 +84,7 @@ function basisSql(basis:Basis) {
 
 /** First email for the opportunity, with native evidence and an exact saved recipient.
  * A scheduled follow-up can coexist, but an attempted or in-flight first send cannot. */
-function candidateSql(db:D1Database, basis:Basis) {
+export function candidateSql(db:D1Database, basis:Basis) {
   const drafts = isRecordMailDatabase(db) ? 'record_mail_drafts' : 'drafts';
   const source = basisSql(basis);
   return `SELECT d.recipient_email AS recipient,COALESCE(c.timezone,w.timezone) AS timezone,
@@ -118,7 +118,7 @@ function candidateSql(db:D1Database, basis:Basis) {
 
 /** The shared door already decides policy. Read that execution's admission
  * against the live signed revision, Pause and revocations in the send fence. */
-const runningPolicy = `EXISTS(
+export const runningPolicy = `EXISTS(
   SELECT 1 FROM agent_door_state state
   JOIN agent_door_audit admission ON admission.agent=?9
   JOIN agent_door_usage usage ON usage.decision_id=admission.id
@@ -307,8 +307,11 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const mailWrite = isRecordMailDatabase(db) ? recordMailDatabase(write) : write;
       const approval = new ApprovalRepository(mailWrite);
       const message = await approval.approve(id,revision,actor,{
-        now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin,
-        immediateReview:{renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
+        now,managedSender:mail.managedSender,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin,
+        immediateReview:{authority:{
+          tool:name,operation:ctx.operationId,agent:ctx.agent.id,consentHash:await digest(ctx.consent),
+          basis:research?'research':'inquiry',evidence:candidate.evidence_id,snapshot:candidate.snapshot
+        },renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
           ...(prepared.history?.guards(write,ctx.now())??[]),
           ...suppressionContextFence(write,tokens),
           fence(write,prepared,ctx,null,ctx.now())

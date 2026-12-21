@@ -1,3 +1,4 @@
+import {managedReservation} from './managed-approval';
 import {MailboxSendError} from './mailbox/errors';
 import {archiveSubmissionClaim,claimProviderSubmission,currentSubmission} from './submission';
 import type { OutboundMail } from '../../platform/outbound-mail';
@@ -15,7 +16,10 @@ export class OutreachService {
   const approval=new ApprovalRepository(this.db),id=message.id;
   const current=async()=>({id,state:(await approval.message(id)).state});
   if(message.state!=='queued')return current();
-  const reserved=await this.db.prepare("UPDATE outbound_messages SET mailbox_submission_claimed=-1 WHERE id=? AND state='queued' AND mailbox_submission_claimed=0").bind(id).run();
+  const reservation=await managedReservation(this.mail,message);
+  const stamp=reservation?",render_snapshot_json=json_set(render_snapshot_json,'$.reservation',?)":"";
+  const reserved=await this.db.prepare(`UPDATE outbound_messages SET mailbox_submission_claimed=-1${stamp}
+   WHERE id=? AND state='queued' AND mailbox_submission_claimed=0`).bind(...(reservation?[reservation]:[]),id).run();
   if(reserved.meta.changes!==1)return current();
   const eligible=await this.db.prepare(`SELECT id FROM outbound_messages WHERE id=? AND state='queued' AND ${currentSubmission(this.db,'outbound_messages')}`).bind(id).first();
   if(!eligible)return this.cancelUnsubmitted(id);
