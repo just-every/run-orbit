@@ -1,3 +1,5 @@
+import {nextMailDate,expectReturn,retainReturnMailbox,type ReturnWire} from './return-mailbox';
+import {routeReply} from './signed-reply';
 import assert from 'node:assert/strict';
 import type {TestContext} from 'node:test';
 import {createApp} from '../../src/core/app/app';
@@ -17,12 +19,14 @@ import type {CaptureSecurityProofContext} from './agent-door-capture-security-pr
 
 /** One complete meeting obligation through native HTTP, company-policy MCP and signed provider transport. */
 export async function agentFollowUpProof(context:TestContext,{bindings,door,cookie,reviewerCookie,ownerId,adopt,businessCall}:CaptureSecurityProofContext){
- const db=bindings.DB,origin=bindings.AUTH_ORIGIN!,keys=mailTransportKeys(),submissions:unknown[]=[],lookups:string[]=[];
+ const db=bindings.DB,origin=bindings.AUTH_ORIGIN!,keys=mailTransportKeys(),submissions:ReturnWire[]=[],lookups:string[]=[];
  let nextStatus=408;
  const realFetch=globalThis.fetch;
  context.mock.method(globalThis,'fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
   if(String(input)==='https://api.sendgrid.com/v3/mail/send'){
-   submissions.push(JSON.parse(String(init?.body)));return new Response(null,{status:nextStatus});
+   const wire=JSON.parse(String(init?.body));submissions.push(wire);
+   if(nextStatus===408)await retainReturnMailbox(db,wire);
+   return new Response(null,{status:nextStatus});
   }
   if(String(input).startsWith('https://api.sendgrid.com/v3/messages?')){lookups.push(String(input));return Response.json({messages:[{msg_id:'synthetic-orbit-provider-1',status:'processed'}]});}
   return realFetch(input,init);
@@ -99,15 +103,18 @@ export async function agentFollowUpProof(context:TestContext,{bindings,door,cook
  assert.equal(submissions.length,2);assert.equal(lookups.length,1);assert.equal((await read(main.id)).messageState,'submitted');assert.equal((await read(main.id)).goalState,'open');
  const message=await db.prepare('SELECT * FROM record_mail_outbound_messages WHERE draft_id=?').bind(main.draft.id).first<any>();
  const replyApp=createMailEventRoutes(db,{parseKey:keys.bindings.SENDGRID_PARSE_PUBLIC_KEY});
+ const wire=submissions[1]!;
+ assert.equal(wire.headers['Message-ID'],message.message_id);
+ const replyDate=await nextMailDate();
  const reply=async(automatic=false,valid=true)=>{
-  const form=new FormData();form.set('from',['synthetic-orbit-81','buyer.test'].join('@'));form.set('subject','Re: Synthetic meeting next step');form.set('text','I replied; we have not advanced.');
-  form.set('headers',[`Message-ID: <${['synthetic-orbit-'+(automatic?'automatic':'human'),'buyer.test'].join('@')}>`,`Date: ${new Date().toUTCString()}`,`In-Reply-To: ${message.message_id}`,`References: ${message.message_id}`,...(automatic?['Auto-Submitted: auto-replied']:[])].join('\r\n'));
+  const form=routeReply(new FormData(),wire.personalizations[0]!.to[0]!.email,wire.reply_to.email);form.set('from',['synthetic-orbit-81','buyer.test'].join('@'));form.set('subject','Re: Synthetic meeting next step');form.set('text','I replied; we have not advanced.');
+  form.set('headers',[`Message-ID: <${['synthetic-orbit-'+(automatic?'automatic':'human'),'buyer.test'].join('@')}>`,`Date: ${replyDate}`,`In-Reply-To: ${message.message_id}`,`References: ${message.message_id}`,...(automatic?['Auto-Submitted: auto-replied']:[])].join('\r\n'));
   const request=new Request(origin+'/reply',{method:'POST',body:form}),raw=new Uint8Array(await request.arrayBuffer()),headers=await keys.headers('reply',raw,'192.0.2.81');
   return replyApp.request(origin+'/reply',{method:'POST',headers:{'Content-Type':request.headers.get('content-type')!,...headers,...(!valid?{'X-Twilio-Email-Event-Webhook-Signature':'invalid'}:{})},body:raw});
  };
  assert.equal((await reply(false,false)).status,401);assert.equal((await read(main.id)).responded_at,null);
- assert.equal((await reply(true)).status,200);assert.equal((await read(main.id)).responded_at,null,'automatic mail is never a human response');
- assert.equal((await reply()).status,200);assert.equal((await reply()).status,200);
+ await expectReturn(await reply(true),'applied');assert.equal((await read(main.id)).responded_at,null,'automatic mail is never a human response');
+ await expectReturn(await reply(),'applied');await expectReturn(await reply(),'duplicate-of-applied');
  const responded=await read(main.id);assert.equal(responded.messageState,'responded');assert.equal(responded.goalState,'open');assert.ok(responded.response_evidence_id);
  assert.deepEqual(await db.prepare('SELECT source_id,type FROM signals WHERE id=?').bind(responded.response_evidence_id).first(),{source_id:'sendgrid-replies',type:'email.replied'});
  const meetingRead=done(await call('orbit.meetings.read',{id:meeting.id},{scope:'meetings:read'})).structuredContent;assert.equal(meetingRead.plan.obligations.find((o:any)=>o.id===main.id).goalState,'open');

@@ -1,3 +1,4 @@
+import {routeReply} from './signed-reply';
 import assert from 'node:assert/strict';
 import {createMailEventRoutes} from '../../src/core/features/outreach/provider-routes';
 import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
@@ -74,7 +75,9 @@ export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read
   assert.equal(sends.at(-1)!.personalizations?.[0]?.to[0]?.email, ines);
 
   const message = await db.prepare('SELECT message_id FROM record_mail_outbound_messages WHERE id=?').bind(sent.id).first<string>('message_id');
-  const form = new FormData();
+  tick(1000);
+  const form = routeReply(new FormData(), ines, sends.at(-1)!.reply_to.email);
+  assert.equal(message, sends.at(-1)!.headers['Message-ID']);
   form.set('from', ines);
   form.set('subject', 'Re: ' + subject);
   form.set('text', 'Yes, show me.');
@@ -86,6 +89,7 @@ export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read
     method: 'POST', headers: {...await providerKeys.headers('reply', raw, '192.0.2.41'), 'Content-Type': reply.headers.get('content-type')!}, body: raw,
   });
   assert.equal(answer.status, 200, await answer.clone().text());
+  assert.deepEqual(await answer.json(), {accepted:true, results:[{index:0, outcome:'applied'}]});
 
   const replyId = done(await read('orbit.signals.list', {opportunity_id: harbor.opportunityId}, 'signals:read')).signals.find((s: any) => s.type === 'email.replied').id;
   const text = async (deal: string) => done(await read('orbit.signals.read', {id: replyId, reply_opportunity_id: deal}, 'signals:read')).reply;

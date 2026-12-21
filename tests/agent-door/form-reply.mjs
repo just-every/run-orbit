@@ -1,3 +1,4 @@
+import {nextMailDate,expectReturn} from '../support/return-mailbox.ts';
 import assert from 'node:assert/strict';
 import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {conversationCohort, stoppedCohort} from './form-cohort.mjs';
@@ -9,9 +10,14 @@ import {challenge} from '../../src/core/features/delegation/token.ts';
 export async function inbound(worker, provider, from, reference, messageId, text, extraHeaders = []) {
   const form = new FormData();
   form.set('from', from);
+  const destination = worker.returnRoutes.get(reference.split(' ')[0]);
+  if (destination) {
+    form.set('to', destination);
+    form.set('envelope', JSON.stringify({from, to:[destination]}));
+  }
   form.set('subject', 'Re: Your workshop enquiry');
   form.set('text', text);
-  form.set('headers', [`Message-ID: ${messageId}`, `Date: ${new Date().toUTCString()}`,
+  form.set('headers', [`Message-ID: ${messageId}`, `Date: ${await nextMailDate()}`,
     `In-Reply-To: ${reference}`, `References: ${reference}`, ...extraHeaders].join('\r\n'));
   const request = new Request('https://orbit.example.test/', {method: 'POST', body: form});
   const raw = new Uint8Array(await request.arrayBuffer());
@@ -83,14 +89,14 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   assert.equal(delivery.state, 'accepted');
   const replies = async () => (await signals(id)).filter(row => row.type === 'email.replied');
   const wrong = await inbound(worker, provider, recipientEmail, '<wrong@example.test>', '<other@example.test>', 'Unrelated');
-  assert.equal((await wrong()).status, 200);
+  await expectReturn(await wrong(), 'unlinked');
   assert.deepEqual(await replies(), []);
   const namesake = await inbound(worker, provider, 'lee2@workshop.example.test', reference, '<namesake@example.test>', 'Other sender');
-  assert.equal((await namesake()).status, 200);
+  await expectReturn(await namesake(), 'conflict');
   assert.deepEqual(await replies(), []);
   const automatic = await inbound(worker, provider, recipientEmail, reference, '<auto@example.test>',
     'Out of office', ['Auto-Submitted: auto-replied']);
-  assert.equal((await automatic()).status, 200);
+  await expectReturn(await automatic(), 'applied');
   assert.equal((await signals(id)).filter(row => row.type === 'sendgrid-replies:email.auto_replied').length, 1);
   assert.deepEqual(await replies(), []);
   const event = '<buyer-reply@example.test>';
@@ -115,7 +121,7 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   assert.deepEqual(ids(intake, 'opportunity'), [id]);
   const persisted = await replies();
   assert.equal(persisted.length, 1);
-  assert.equal((await submit()).status, 200);
+  await expectReturn(await submit(), 'duplicate-of-applied');
   const found = await replies();
   assert.deepEqual(found, persisted);
   const reply = await signal(found[0].id);
@@ -247,4 +253,33 @@ async function connect({native, formPost, request}, id) {
     assert.equal((await get('/evidence' + query)).status, 401);
   }
   return {evidence, revoke};
+}
+
+// Mixed parents are never admitted. Separately exercise the historical reader
+// with a retained ambiguity, as in supply-reply-links. Only add a competing
+// reference to a different, genuinely received reply while the Worker is down.
+// Never promote the held item, create a signal, or change a receipt or link.
+export async function retainedAmbiguity(worker, provider, from, references, event, text) {
+  const [parent, other] = references.split(' ');
+  assert.ok(parent && other && parent !== other);
+  assert.equal(worker.returnRoutes.get(parent), worker.returnRoutes.get(other));
+  const held = await inbound(worker, provider, from, references, event, text);
+  for (let i = 0; i < 2; i++) await expectReturn(await held(), 'unlinked');
+  const separate = '<' + crypto.randomUUID() + '@retained.example.test>';
+  const post = await inbound(worker, provider, from, parent, separate, text);
+  await expectReturn(await post(), 'applied');
+  await expectReturn(await post(), 'duplicate-of-applied');
+  await worker.restart(async db => {
+    assert.equal(await db.prepare('SELECT count(*) FROM unlinked_replies WHERE provider_event_id=? AND opportunity_id IS NULL')
+      .bind(event).first('count(*)'), 1);
+    assert.equal(await db.prepare("SELECT count(*) FROM signals WHERE source_id='sendgrid-replies' AND source_event_id=?")
+      .bind(event).first('count(*)'), 0);
+    const changed = await db.prepare(`UPDATE signals SET payload_json=json_set(payload_json,'$.data.references',?)
+      WHERE source_id='sendgrid-replies' AND source_event_id=? AND type='email.replied'
+      AND json_extract(payload_json,'$.data.references')=?
+      RETURNING source_event_id, json_extract(payload_json,'$.data.references') AS parents`)
+      .bind(references, separate, parent+' '+parent).all();
+    assert.deepEqual(changed.results, [{source_event_id:separate, parents:references}]);
+  });
+  return separate;
 }

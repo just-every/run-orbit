@@ -1,3 +1,5 @@
+import {retainReturnMailbox,type ReturnWire} from './return-mailbox';
+import {routeReply} from './signed-reply';
 import assert from 'node:assert/strict';
 import type {TestContext} from 'node:test';
 import {createApp} from '../../src/core/app/app';
@@ -25,11 +27,13 @@ export async function prospectFirstContactProof(context: TestContext, {
   bindings, door, cookie, reviewerCookie, ownerId, adopt, businessCall,
 }: CaptureSecurityProofContext) {
   const db = bindings.DB, origin = bindings.AUTH_ORIGIN!;
-  const sends: Array<{subject: string; content: Array<{value: string}>; personalizations?: Array<{to: Array<{email: string}>}>}> = [];
+  const sends: Array<ReturnWire & {subject: string; content: Array<{value: string}>}> = [];
   const providerKeys = mailTransportKeys();
   const sendEdge = context.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     assert.equal(String(input), 'https://api.sendgrid.com/v3/mail/send');
-    sends.push(JSON.parse(String(init?.body)));
+    const wire = JSON.parse(String(init?.body));
+    await retainReturnMailbox(db, wire);
+    sends.push(wire);
     return new Response(null, {status: 202, headers: {'x-message-id': 'synthetic-inquiry-receipt'}});
   });
   try {
@@ -145,7 +149,9 @@ export async function prospectFirstContactProof(context: TestContext, {
 
     const message = await db.prepare('SELECT message_id FROM record_mail_outbound_messages WHERE id=?').bind(sent.id).first<string>('message_id');
     assert.ok(message);
-    const form = new FormData();
+    context.mock.timers.tick(1000);
+    const form = routeReply(new FormData(), recipient, sends.at(-1)!.reply_to.email);
+    assert.equal(message, sends.at(-1)!.headers['Message-ID']);
     form.set('from', recipient);
     form.set('subject', 'Re: ' + subject);
     form.set('text', 'Thank you. I received the reporting options.');
@@ -160,6 +166,7 @@ export async function prospectFirstContactProof(context: TestContext, {
         method: 'POST', headers: {...headers, 'Content-Type': reply.headers.get('content-type')!}, body: raw,
       });
       assert.equal(answer.status, 200, await answer.clone().text());
+      assert.deepEqual(await answer.json(), {accepted:true, results:[{index:0, outcome:attempt ? 'duplicate-of-applied' : 'applied'}]});
     }
     assert.equal(await db.prepare("SELECT count(*) FROM signals WHERE source_id='sendgrid-replies' AND type='email.replied' AND json_extract(payload_json,'$.email')=?").bind(recipient).first<number>('count(*)'), 1);
     assert.equal(await db.prepare("SELECT count(*) FROM record_mail_outbound_messages WHERE contact_id=? AND state='cancelled'").bind(contactId).first<number>('count(*)'), scheduled.length);

@@ -5,7 +5,7 @@ import {formsWorker} from '../support/forms-worker.ts';
 import {mailTransportKeys} from '../support/mail-transport-client.ts';
 import {supplyMail} from './supply-mail.mjs';
 import {retainedCohorts} from './form-retained.mjs';
-import {inbound} from './form-reply.mjs';
+import {retainedAmbiguity} from './form-reply.mjs';
 import {allPages, publishRepeatForm, readCohort, scopes} from './form-cohort.mjs';
 
 const provider = mailTransportKeys(), sends = [];
@@ -58,9 +58,8 @@ try {
   const repeat = await submit(email);
   assert.equal(repeat.repeatOf, original.id);
   const to = now(), b = await approve(pair, true);
-  const post = await inbound(worker, provider, email, a.reference + ' ' + b.reference,
+  await retainedAmbiguity(worker, provider, email, a.reference + ' ' + b.reference,
     '<declined@repeat.example.test>', refusal);
-  for (let i = 0; i < 2; i++) assert.equal((await post()).status, 200);
   const window = {formId, cohort: {from: repeat.created_at, to, asOf: now()}};
   const narrow = await readCohort(worker, window);
   const wide = await readCohort(worker, {formId, cohort: {...window.cohort, from}});

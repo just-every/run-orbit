@@ -5,7 +5,7 @@ import {before,after,test} from 'node:test';
 import {mkdir,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium,expect} from '@playwright/test';
-import {fixture,nativeRecord,collaborator} from './fixture';
+import {fixture,nativeRecord,collaborator,signIn} from './fixture';
 import {emittedWorker} from './emitted-fixture';
 import {emittedRequest} from './emitted-request';
 import {accessible,watchBrowser} from './browser-observations';
@@ -93,9 +93,14 @@ test('REPORT-002 REPORT-003 REPORT-004 an owner’s tile board links viewer-fenc
   }finally{await context.close();}
  }
  await dashboardJourney({browser,worker,ownerCookie:f.cookie,seller:{cookie:seller.cookie,operatorId:seller.operator.operatorId},seed:sales,disclosed,directory});
- await browser.close();await worker.dispose();await f.target.reopen();worker=await emittedSlackWorker(f.target,origin=>dashboardSlackFixture(f,origin));browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic','--disable-gpu',...worker.browserArgs]});console.info('Owned emitted Worker PID',worker.pid);
+ await browser.close();await worker.dispose();await f.target.reopen();
+ // The dashboard walk can outlast the archive's ten-minute email proof.
+ // Confirm a new link for the same owner before the sales and archive walk.
+ const salesOwner=await signIn(f.db,f.operator.email);
+ assert.equal(salesOwner.operator.operatorId,f.operator.operatorId);
+ worker=await emittedSlackWorker(f.target,origin=>dashboardSlackFixture(f,origin));browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic','--disable-gpu',...worker.browserArgs]});console.info('Owned emitted Worker PID',worker.pid);
  await dashboardSlackScreens(browser,worker,f.cookie,directory);
- await salesReportJourney({browser,worker,ownerCookie:f.cookie,seller:{cookie:seller.cookie,operatorId:seller.operator.operatorId,email:seller.operator.email,displayName:'Marcus Lee'},seed:sales,disclosed,directory});
+ await salesReportJourney({browser,worker,ownerCookie:salesOwner.cookie,seller:{cookie:seller.cookie,operatorId:seller.operator.operatorId,email:seller.operator.email,displayName:'Marcus Lee'},seed:sales,disclosed,directory});
 });
 
 test('Sum and Mean identify money or the measured field, and record group names obey current field authority through the report API',async()=>{
