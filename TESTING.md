@@ -115,6 +115,80 @@ CAPTURE-010 keeps its one existing provider scope/rule/correction/custody case i
 
 Current-install archive fixtures use the production folded generation and streamed reader. The transfer erasure case preserves its export/paused-stream and uploaded-restore assertions in consecutive passes because Records admits one retained transfer at a time. Failure triggers are installed before upload and armed by a runtime-control row, so the immutable schema fence remains exercised.
 
+## Late acceptance and repeat enquiries (PROSPECT-006)
+
+Local run at `2026-12-21T02:47:43Z`
+
+The built Worker compared signed `orbit.prospects.list`
+with `supplyReach` and `orbit.forms.submissions` with `cohort` on the same
+disposable D1. The person and opportunity appear twice across two sources.
+The opportunity mail store holds the first email and the record mail store
+holds the email approved after the repeat.
+Four verified replies cite both messages, the newer only, the older only,
+and the newer only. The older acceptance occurred before the replies.
+
+Counts below are matched / ambiguous / unmatched signals. Each row held
+for both the full and repeat-only windows, including one-row pages on the
+fixed build. The base was `f91d159c833bff88e0ba6e54a2be12fd7e94e818`.
+
+| Older acceptance recorded | Base prospects | Base forms | Fixed prospects | Fixed forms |
+| --- | --- | --- | --- | --- |
+| At inclusive `asOf`, after all four replies | 3 / 0 / 1 | 2 / 1 / 1 | 2 / 1 / 1 | 2 / 1 / 1 |
+| One millisecond later | 2 / 0 / 2 | 2 / 1 / 1 | 2 / 1 / 1 | 2 / 1 / 1 |
+
+In `supply-reply-links.mjs`, the mixed reply with one missing acceptance
+now counts as ambiguous. The test requires one ambiguous signal, zero
+unmatched or matched signals, zero replying deals and an empty reply page.
+`reply-attribution.mjs` checks the two newer matches and all four verified
+signals in the form cohort. With timely acceptance, the older reply also
+counts in the full window (3 / 1 / 0). Removing the acceptance link gives
+the same results as the future receipt, including both comparison guards.
+Changing the older RFC ID makes the mixed reply unique (3 / 0 / 1) and
+invalidates both guards. Moving the last deal link past the cutoff leaves
+1 / 1 / 1. Restoring the link at the cutoff restores 2 / 1 / 1. Current
+suppression withholds prospect evidence (0 / 0 / 0) and flags the form
+history (2 / 1 / 1). The tests use a local mail edge and arrange retained
+source, clock and link variations with the Worker stopped.
+
+The new regression exited 1 against the base Worker. The focused checks below
+exited 0 on the correction. This run used Node 22.20.0 and the builder's
+Linux child reaper. The authoring lock step followed staging the edits.
+Omit that step to verify an existing checkout.
+
+```sh
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
+"$HOME/reap" corepack pnpm@10.12.4 install --frozen-lockfile
+mkdir -p "$HOME/.orbit-tmp"
+export TMPDIR="$HOME/.orbit-tmp" WRANGLER_SEND_METRICS=false WRANGLER_LOG=error
+"$HOME/reap" corepack pnpm@10.12.4 run build:app
+"$HOME/reap" corepack pnpm@10.12.4 run typecheck
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/reply-attribution.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/supply-reply-links.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/supply-reach.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/form-repeat.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/form-threads.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/form-first.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/outreach-history.mjs
+"$HOME/reap" node src/base/contract-docs.mjs check
+"$HOME/reap" corepack pnpm@10.12.4 run agent:surface
+"$HOME/reap" corepack pnpm@10.12.4 run check:boundaries
+"$HOME/reap" corepack pnpm@10.12.4 exec node node_modules/@runeditrun/rer/bin/rer.mjs check --profile first-party
+"$HOME/reap" node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+"$HOME/reap" corepack pnpm@10.12.4 run source:check
+git diff --check
+git diff --cached --check
+```
+
+These local synthetic checks cannot establish complete history, live
+delivery or hosted behavior. No full suite or live restore was run. To undo,
+suspend comparisons and resolve pending approvals, pause traffic and jobs,
+back up privately and rehearse the base build on a disposable copy. Keep the
+store, migration ledger, approvals, receipts, audit, erasure and suppression
+records and access controls intact. Discard prior cursors, versions and
+snapshots. No migration, backfill or replay is needed. Verify retained records
+and access before resuming. Keep affected comparisons suspended on the base
+because it can give false credit.
+
 ## Narrow workflows on a large sales book
 
 Use Node 22.20.0 from the repository root. The focused proof starts the built

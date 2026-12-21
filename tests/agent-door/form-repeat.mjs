@@ -1,56 +1,21 @@
 // After build: pnpm exec tsx tests/agent-door/form-repeat.mjs
 import assert from 'node:assert/strict';
-import {setTimeout as wait} from 'node:timers/promises';
 import {autonomousPolicy, heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {formsWorker} from '../support/forms-worker.ts';
 import {mailTransportKeys} from '../support/mail-transport-client.ts';
 import {supplyMail} from './supply-mail.mjs';
 import {retainedCohorts} from './form-retained.mjs';
 import {inbound} from './form-reply.mjs';
-import {allPages, readCohort, scopes} from './form-cohort.mjs';
+import {allPages, publishRepeatForm, readCohort, scopes} from './form-cohort.mjs';
 
 const provider = mailTransportKeys(), sends = [];
 const worker = await formsWorker({parseKey: provider.bindings.SENDGRID_PARSE_PUBLIC_KEY,
   eventKey: provider.bindings.SENDGRID_WEBHOOK_PUBLIC_KEY, sends});
-const {native, call, request} = worker;
+const {native, call} = worker;
 const now = () => new Date().toISOString();
 const tool = 'orbit.forms.submissions', grants = scopes.join(' ');
-const path = '/api/v2/workspaces/workspace/forms';
 const email = 'again@repeat.example.test';
 const refusal = 'No thank you. Please do not contact me again.';
-
-async function publish() {
-  const title = 'Synthetic enquiries';
-  const saved = await native(path, {
-    form: {title, consentWording: null, createOpportunity: true, fields: [{id: 'email', label: 'Email', required: true}]},
-    landing: {title, heading: title, paragraphs: ['Request details.']},
-  });
-  assert.ok(saved.ok);
-  const {id: formId, revision, hash: reviewedHash} = await saved.json();
-  const capture = {maxRecords: 2, expiresAt: null};
-  const compiled = await native(path + '/compile', {formId, revision, reviewedHash, slug: 'again', ...capture});
-  assert.ok(compiled.ok);
-  const {operationId, hash: artifactHash, formRevision} = await compiled.json();
-  const operation = path + '/publications/' + operationId;
-  assert.ok((await native(operation + '/approve', {artifactHash, formRevision, capture})).ok);
-  assert.ok((await native(operation + '/publish', {})).ok);
-  async function submit(address) {
-    const route = '/api/public/forms/again', idempotencyKey = crypto.randomUUID();
-    const {token: fillToken} = await (await request(route + '/challenge', {idempotencyKey})).json();
-    await wait(2100);
-    const entry = {operationId, revision, idempotencyKey, values: {email: address}, fillToken};
-    const {submissionId} = await (await request(route, entry)).json();
-    assert.ok(submissionId);
-    assert.equal((await (await request(route, entry)).json()).replayed, true);
-    const result = await readCohort(worker, {formId, cohort: {from, to: now(), asOf: now()}});
-    const row = result.submissions[0];
-    assert.equal(row.id, submissionId);
-    assert.ok(row.contact_id && row.opportunityId);
-    return row;
-  }
-  const from = now();
-  return {formId, from, submit};
-}
 
 async function operator(route, body) {
   const result = await native('/api/v1/' + route, body);
@@ -85,7 +50,7 @@ async function changed(args) {
 
 try {
   await worker.adopt();
-  const {formId, from, submit} = await publish();
+  const {formId, from, submit} = await publishRepeatForm(worker);
   const {approve, reply, report} = supplyMail({worker, provider, sends, operator});
   const original = await submit(email);
   const pair = {opportunityId: original.opportunityId, contactId: original.contact_id};

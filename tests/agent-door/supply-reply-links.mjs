@@ -120,7 +120,10 @@ try {
   await changeReceipt('2099-01-01T00:00:00.000Z');
   const incomplete = await read(detail(query(10, 11, cutoff)), 4);
   assert.equal(incomplete.reach.total.matchedReplies, 0);
-  assert.equal(incomplete.reach.coverage.unmatchedReplies, 1);
+  assert.equal(incomplete.reach.coverage.ambiguousReplies, 1);
+  assert.equal(incomplete.reach.coverage.unmatchedReplies, 0);
+  assert.equal(incomplete.reach.total.replied, 0);
+  assert.deepEqual(incomplete, ambiguous);
   assert.equal(incomplete.reach.coverage.complete, false);
   assert.deepEqual(incomplete.replies, []);
   assert.ok(!JSON.stringify(incomplete).includes(first.id));

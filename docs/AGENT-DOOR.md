@@ -647,13 +647,14 @@ window. Leave the filter out when reconciling totals.
   must each be through the cutoff. Keep `acceptanceOccurredAt`, the sender's
   `occurredAt` and the provider's `deliveryOccurredAt` separate from local
   recording times. A late report cannot backdate a result.
-- Orbit checks references against earlier accepted mail in **both** stores
-  for that exact pair and sender before applying the intake boundary.
-  A reply citing two such messages stays ambiguous even when the window
-  excludes the first. A referenced earlier approval for that recipient
-  and deal with missing or conflicting acceptance evidence also blocks
-  a unique match. Excluded signals and message references supply no
-  reply detail. The comparison returns no correspondence or addresses.
+- As in form cohorts, Orbit checks references against mail created and
+  approved by the time of the reply in **both** stores for that exact
+  pair and sender. A reply naming two retained messages stays ambiguous
+  even if one predates intake or its acceptance was recorded late, is
+  missing or conflicts with another receipt. A reply naming just one
+  message without a unique acceptance recorded before the reply is
+  unmatched. Only matched signals appear in `supply.replies`. The
+  comparison returns no correspondence or addresses.
 
 `total.opportunities` counts distinct linked deals. `reached` counts those
 with recorded acceptance. `delivered` needs a provider delivery report on
@@ -689,6 +690,7 @@ detail. Try a smaller interval. If one pair's retained history alone
 exceeds the limit, leave the comparison unknown.
 
 After a frozen install, run `pnpm run build:app`, then
+`pnpm exec tsx tests/agent-door/reply-attribution.mjs`,
 `pnpm exec tsx tests/agent-door/supply-reply-links.mjs`,
 `pnpm exec tsx tests/agent-door/supply-reach.mjs` and
 `pnpm exec tsx tests/agent-door/outreach-history.mjs`. These use the built
