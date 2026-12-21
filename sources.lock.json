@@ -6183,7 +6183,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/notifications-page.tsx": {
-      "sha256": "db6879afd46ad4ef088060d21479dfaa8332a10076228c8124f218d9eb45e99f",
+      "sha256": "94d72eaa753419f0a497200f3dd7845ea28ab17e82f9be75868a4c8854320fa8",
       "executable": false
     },
     "src/core/features/operator/ui/notifications.css": {
@@ -10295,7 +10295,7 @@
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {
-      "sha256": "36aec5d4e164fb5d6e1cf6821f43ad610d7abcc0a1df38ebc3cd49b9c2f208be",
+      "sha256": "30b89e7ff34b7aefef053a35cd7ffaa65b161a6f3cc8c30b6dd01fc288fabea2",
       "executable": false
     },
     "tests/evidence/contract/AGENT-002/deal-risks-open-1440.png": {
