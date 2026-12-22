@@ -1,7 +1,7 @@
 import {defineTool,type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {websiteEnquiryBasis} from '../ingestion/source-authority';
-import {inquiryDisclosure,prospectInquirySql} from '../prospecting/inquiry-authority';
+import {formBlocked,formFacts,inquiryDisclosure,type FormFacts} from '../prospecting/inquiry-authority';
 import {customerSignalSql} from '../signals/test-events';
 import {conversationMail} from './conversation-history';
 import {askedToStop} from './correspondence';
@@ -45,16 +45,15 @@ export async function waitingNow(db:D1Database){
 type Answer={why_not:string}|{answer_with:Record<string,string|null>};
 interface Detail {opportunity_ids:string[];answer:Answer}
 
-async function forms(db:D1Database,ids:string[],person:string){
+/** For submissions of Orbit's own forms by signal id: the call that answers each, or why this person's agent cannot. */
+export async function formAnswers(db:D1Database,ids:string[],person:string){
  const {results}=await db.prepare(`SELECT s.id,${personFacts('0')},
    lower(trim(c.email))=lower(trim(json_extract(s.payload_json,'$.values.email'))) AS same_address,
-   EXISTS(SELECT 1 FROM (${prospectInquirySql}) inquiry WHERE inquiry.id=s.id AND inquiry.contact_id=c.id AND inquiry.wording=?2
-    AND COALESCE(NULLIF(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email') AS permits
-  FROM signals s ${enquirer} WHERE s.id IN(SELECT value FROM json_each(?1))`).bind(JSON.stringify(ids),inquiryDisclosure).all<PersonRow&{id:string;permits:number}>();
+   ${formFacts('c.id','?2')}
+  FROM signals s ${enquirer} WHERE s.id IN(SELECT value FROM json_each(?1))`).bind(JSON.stringify(ids),inquiryDisclosure).all<PersonRow&FormFacts&{id:string}>();
  return Promise.all(results.map(async row=>{
   const deals=JSON.parse(row.deals) as Deal[],deal=deals.find(deal=>deal.lifecycle==='open'&&deal.owner_id===person);
-  const why_not=(row.permits?null:'The form does not permit an email answer now: the person did not agree to a reply by email, asked for a call, or the page changed or is no longer published. A person decides how to respond.')
-   ??personBlocked(row,deals,person)??(await askedToStop(db,row.contact_id!)?askedToLeave:null);
+  const why_not=formBlocked(row)??personBlocked(row,deals,person)??(await askedToStop(db,row.contact_id!)?askedToLeave:null);
   return [row.id,{opportunity_ids:deals.map(deal=>deal.id),answer:why_not?{why_not}:{answer_with:{tool:'orbit.prospects.contact',evidence_id:row.id,opportunity_id:deal!.id,contact_id:row.contact_id}}}] as [string,Detail];
  }));
 }
@@ -81,7 +80,7 @@ async function replies(db:D1Database,ids:string[],person:string){
 async function details(db:D1Database,rows:Waiting[],ctx:ToolContext){
  const ids=(kind:Waiting['kind'])=>rows.filter(row=>row.kind===kind).map(row=>row.id),person=ctx.person.id;
  const [website,own,letters]=await Promise.all([
-  ids('enquiry').length?projectEnquiries(db,ids('enquiry'),ctx):[],ids('form').length?forms(db,ids('form'),person):[],ids('reply').length?replies(db,ids('reply'),person):[]]);
+  ids('enquiry').length?projectEnquiries(db,ids('enquiry'),ctx):[],ids('form').length?formAnswers(db,ids('form'),person):[],ids('reply').length?replies(db,ids('reply'),person):[]]);
  return new Map<string,Detail>([...own,...letters,...website.map(item=>
   [item.id,{opportunity_ids:item.opportunity_ids,answer:'why_not' in item?{why_not:item.why_not!}:{answer_with:item.answer_with}}] as [string,Detail])]);
 }
@@ -91,7 +90,7 @@ export function waitingTools(bindings:PlatformBindings){
  const db=bindings.DB;
  return [defineTool({
   name:'orbit.waiting.list',title:'See who is waiting for an answer',
-  description:'Call this at the start of every turn. Lists enquiries (website tools and Orbit’s own forms) and replies that nobody has answered yet, oldest first, with how long each has waited, whether you can answer it now, and with what call or why not. An answer goes at any time, also at the weekend. '
+  description:'Call this at the start of every turn. Lists enquiries (website tools and Orbit’s own forms) and replies that nobody has answered yet, oldest first, with how long each has waited, whether you can answer it now, and with what call or why not. A form that has since changed or been taken down does not close what people asked through it. An answer goes at any time, also at the weekend. '
    +'Pass the last as_of as since for only what arrived after it; total still counts everything waiting. Read the words first: orbit.enquiries.read for kind enquiry, orbit.forms.submissions for form, orbit.signals.read for reply. kind unlinked is a letter a person has to link first. '
    +'One email answers everything the person sent before it, so cover all their items in it. An item leaves the list when it is answered, the person books, stops or is refused, or its deal closes.',
   scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-009','PROSPECT-003'],untrusted:true,

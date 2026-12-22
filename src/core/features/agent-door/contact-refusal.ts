@@ -2,7 +2,7 @@ import {ToolRefusal} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {websiteEnquiryBasis} from '../ingestion/source-authority';
 import {byHandSince,triedSince} from './mail-since';
-import {marketingWithdrawnSql,questionOnlySql} from '../prospecting/inquiry-authority';
+import {formBlocked,formFacts,inquiryDisclosure,marketingWithdrawnSql,questionOnlySql,type FormFacts} from '../prospecting/inquiry-authority';
 
 interface State {
   revision:number;is_stale:number;stale_reason:string|null;recipient_email:string|null;recipient_contact_id:string|null;
@@ -77,11 +77,16 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
   if(state.import_review)return refusal('An import is waiting for a person’s safety review, which holds all first emails.','Ask the owner to finish the import review in Orbit, then resend with a new idempotency_key.');
   const claims=state.company_id?` at orbit://prospects/${state.company_id} (prospects:read)`:'';
   if(!research) {
-    const signal=await bindings.DB.prepare('SELECT linking_basis FROM signals WHERE id=?').bind(evidenceId).first<{linking_basis:string|null}>();
+    const signal=await bindings.DB.prepare(`SELECT s.linking_basis,s.type='form.submitted' AND substr(s.source_id,1,5)='form:' AS own_form,
+        asked.record_id=?2 AS same_person,${formFacts('asked.record_id','?3')}
+      FROM signals s LEFT JOIN signal_links asked ON asked.signal_id=s.id AND asked.record_type='contact' WHERE s.id=?1`)
+      .bind(evidenceId,state.recipient_contact_id,inquiryDisclosure).first<FormFacts&{linking_basis:string|null;own_form:number;same_person:number}>();
     if(signal?.linking_basis===websiteEnquiryBasis)return refusal('This website enquiry does not permit an answer from you now.',
       'Read it with orbit.enquiries.read: why_not says what stops the answer. Leave it to a person unless you can put that right.',{field:'evidence_id'});
+    const closed=signal?.own_form&&signal.same_person?formBlocked(signal):null;
+    if(closed)return refusal(closed,'Leave it to a person, and carry on with others from orbit.waiting.list.',{field:'evidence_id'});
     return signal
-      ? refusal('The cited signal is not a current one-to-one email enquiry from this person on this deal, it was already answered, or the person has since asked for no follow-up.',`For someone who asked through a form, use the submission’s signal_id from orbit.forms.submissions while its page is still published. For someone you researched, use the email_eligibility claim${claims}.`,{field:'evidence_id'})
+      ? refusal('The cited signal is not a one-to-one email enquiry from this person on this deal, it was already answered, or the person has since asked for no follow-up.',`For someone who asked through a form, use the submission’s signal_id from orbit.waiting.list or orbit.forms.submissions with a draft to that person on that deal; it stays valid when the page has changed or been taken down. For someone you researched, use the email_eligibility claim${claims}.`,{field:'evidence_id'})
       : refusal('No enquiry or evidence claim has this evidence_id.',`Use firstEmailEvidenceId from orbit.prospects.add, the claimId from orbit.prospects.record_claim (email_eligibility, supports), or the submission’s signal_id from orbit.forms.submissions. Existing claims are${claims||' listed by orbit.prospects.list'}.`,{field:'evidence_id'});
   }
   if(research.contactId!==state.recipient_contact_id||research.opportunityId!==state.opportunity_id)return refusal('The cited evidence is for a different person or deal than this draft.',

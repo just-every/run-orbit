@@ -655,7 +655,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "51637b6af39848f9e724d6feea1b0318ec9ed030b240d98001260c6716c025c8",
+      "sha256": "c658eb06c7b85b69a92083af0151ee1841a7a9f11328c921edffa2f954d62c5c",
       "executable": false
     },
     "agent-surface.json": {
@@ -707,7 +707,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff68585bd9fd6589ade2e8605902fd76f8eec25e73ef7e13213550faaa38a303",
+      "sha256": "416ccaae6eab86f50ea31d2695b0569b24eaaa34aaec31cd9f9436cbe796b18c",
       "executable": false
     },
     "DEMO.md": {
@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "981d3b41336734af3cdee3873ee81d4a1657d01d8d4fdf6cd6c93cd4e2fe8016",
+      "sha256": "b0d009ad057ddfb4ca24fc600a7ef00e24617485f627709767b0057a5c26c231",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -4523,7 +4523,7 @@
       "executable": false
     },
     "src/core/features/agent-door/contact-refusal.ts": {
-      "sha256": "9e9829409ca58df0bfd1be8df3f940a4637c0551d0f8931a661bae6e7a2372ee",
+      "sha256": "c4eabe459ffb854036fd360834c38dce12a449f4f86a0241dd790b99d2b4d708",
       "executable": false
     },
     "src/core/features/agent-door/conversation-history.ts": {
@@ -4575,7 +4575,7 @@
       "executable": false
     },
     "src/core/features/agent-door/forms.ts": {
-      "sha256": "24a6f71d517d31f238b1485fee9456b18b6b8e25adcc7a0e7b9c3de439a4dd3b",
+      "sha256": "2d353684343aa7c86d6d39a03092a2962edd56eb148754f66de061d16235724c",
       "executable": false
     },
     "src/core/features/agent-door/graph.ts": {
@@ -4651,7 +4651,7 @@
       "executable": false
     },
     "src/core/features/agent-door/prospect-contact.ts": {
-      "sha256": "ee709d45eaf543a272a096c1344c3c6b1250dfb004c2d256c428c985d673e3bf",
+      "sha256": "02af912ed4e97610947e3e36c2c1b9fcaf5f94b1e269a34df4067537f9e9dc31",
       "executable": false
     },
     "src/core/features/agent-door/prospect-conversation.ts": {
@@ -4723,7 +4723,7 @@
       "executable": false
     },
     "src/core/features/agent-door/waiting.ts": {
-      "sha256": "3aef17af8c25412be414ba5459efa246fc7555576670027f60c851edfff35582",
+      "sha256": "d78938264dab41af82448db76e53817380bd8365bdfb1640686813ca18fa7c08",
       "executable": false
     },
     "src/core/features/agent-door/workflow-management.ts": {
@@ -5503,7 +5503,7 @@
       "executable": false
     },
     "src/core/features/forms/console.tsx": {
-      "sha256": "b26ffba058e262fccc0d236186e3219ecb2ba3edfd79700272cfc55aaff60e2a",
+      "sha256": "ceb903ac6fb11e5cf6b680eef108fa37d4c17edd13d99075dee22b65c285f3ae",
       "executable": false
     },
     "src/core/features/forms/contact-basis.ts": {
@@ -5575,11 +5575,11 @@
       "executable": false
     },
     "src/core/features/forms/routes.ts": {
-      "sha256": "3d906bb0acbc0333b1e7b7a61d1299bbb1df5eed771a665e364e3c2a8574266a",
+      "sha256": "c546961413520ba1487eaa25610eea0cc300f5413cf7467036c4adb90c1a9213",
       "executable": false
     },
     "src/core/features/forms/service.ts": {
-      "sha256": "eef4d4c8e2ee280baf111caea96acedd361eec2f44b5bfc550faade326ea28ee",
+      "sha256": "87a137aa522bb3da4d547ae9382ef1195859d0e6be2994b2290f826fb54b4219",
       "executable": false
     },
     "src/core/features/forms/spam-panel.tsx": {
@@ -7223,7 +7223,7 @@
       "executable": false
     },
     "src/core/features/prospecting/inquiry-authority.ts": {
-      "sha256": "4c4f3db0cee2eda26f226ea45f5c825f92122b71a5f07e3a3c179df43dc91a3c",
+      "sha256": "f2737c3bfbfcf277dbe53d19e0d5c6255e93e00fea3704db7fec4f5d9b63d24d",
       "executable": false
     },
     "src/core/features/prospecting/leads/delivery.ts": {
@@ -10031,7 +10031,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "ca76c1c19e4596a4067f53a99a23ead0464f310abfd90e5be335e679461e1712",
+      "sha256": "1d403c6a1c8787c60a83c874fb15777a898a90381f1b4bbef6752f5744ab06f0",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
@@ -10152,6 +10152,10 @@
     },
     "tests/agent-door/form-threads.mjs": {
       "sha256": "43c3db056095435394057145077188405a537b760cc70590e33738451cfc67ff",
+      "executable": false
+    },
+    "tests/agent-door/form-withdrawn.mjs": {
+      "sha256": "1d4cbfe6116ef51fa7941e702bcc1b60663d363f4ebd076f2fab7d98ed722d21",
       "executable": false
     },
     "tests/agent-door/forms-policy.mjs": {

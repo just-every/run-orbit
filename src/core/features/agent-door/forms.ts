@@ -8,10 +8,12 @@ import {check} from '../access/errors';
 import {AgentAccess} from './native-access';
 import {objectSchema,outputSchema,standard} from './records';
 import {refused} from './answers';
+import {formAnswers} from './waiting';
 
 const create=z.object({form:formSchema,landing:landingSchema}).strict();
 const operation=z.object({operationId:z.string().uuid()}).strict();
 const withdrawal=operation.extend({authorityId:z.string().uuid()});
+const withdraw=withdrawal.extend({stopAnswers:z.boolean().optional()});
 const publication=withdrawal.extend({
  state:z.enum(['compiled','approved','published','withdrawn']),
  artifactHash:z.string().regex(/^[a-f0-9]{64}$/),formRevision:z.number().int().positive(),capture:captureAuthorizationSchema,
@@ -100,7 +102,7 @@ export function formTools(bindings:PlatformBindings){
    }}),
   defineTool({...routine,name:'orbit.forms.submissions',title:'Read submission receipts',
    scope:'forms:submissions',clauses:['FORM-003','FORM-004','PROSPECT-006'],
-   description:'Read accepted submission IDs, linked contact and signal IDs, consent basis, review status and tags: the page’s hidden values by field, such as a campaign. No spam, and no answers a visitor typed: read those with orbit.signals.read, the signal id and customer_words true. CRM reads require their own scopes. Pass nextBefore as before for older receipts. With forms:read, records:read, drafts:read and signals:read add cohort {from,to,asOf} in UTC for enquiry evidence in [from,to) observed through asOf. Keep cohort.snapshot as cohort.expected across pages and re-reads. Read whole-window totals once. Check coverage.visibleComplete. Retained history cannot prove silence. Verify humanReplies via signals.read even without unique message credit. Honor current stops.',
+   description:'Read accepted submission IDs, linked contact and signal IDs, consent basis, review status and tags: the page’s hidden values by field, such as a campaign. With signals:read each also has can_answer, with answer_with or why_not as in orbit.waiting.list; a page that has since changed or been taken down does not close it. No spam, and no answers a visitor typed: read those with orbit.signals.read, the signal id and customer_words true. CRM reads require their own scopes. Pass nextBefore as before for older receipts. With forms:read, records:read, drafts:read and signals:read add cohort {from,to,asOf} in UTC for enquiry evidence in [from,to) observed through asOf. Keep cohort.snapshot as cohort.expected across pages and re-reads. Read whole-window totals once. Check coverage.visibleComplete. Retained history cannot prove silence. Verify humanReplies via signals.read even without unique message credit. Honor current stops.',
    inputSchema:objectSchema({formId:{type:'string',format:'uuid'},before:{type:'string',minLength:1},limit:{type:'integer',minimum:1,maximum:100},
     cohort:schema(cohort)},['formId']),
    target:async(args,ctx)=>{
@@ -123,7 +125,13 @@ export function formTools(bindings:PlatformBindings){
      return {result:await page(limit,args.before as string|undefined)};
     }
     const rows=await forms.submissions(actor,String(args.formId),{before:args.before as string|undefined,limit:limit+1});
-    return {result:{submissions:rows.slice(0,limit),nextBefore:rows.length>limit?rows[limit-1].id:null}};
+    const shown=rows.slice(0,limit);
+    // Whether a person can be answered draws on their contact, deals and mail, so it needs the scope of orbit.waiting.list.
+    const answers=ctx.scopes.includes('signals:read')?await formAnswers(bindings.DB,shown.flatMap(row=>row.signal_id??[]),ctx.person.id):null;
+    return {result:{submissions:shown.map(row=>{
+     const answer=answers?.find(([id])=>id===row.signal_id)?.[1].answer;
+     return answer?{...row,can_answer:'answer_with' in answer,...answer}:row;
+    }),nextBefore:rows.length>limit?rows[limit-1].id:null}};
    }}),
   defineTool({...routine,name:'orbit.forms.create',title:'Create an enquiry form',scope:'forms:write',readOnly:false,
    description:'Save a new form and landing page without publishing. Require a text email field. Use consentWording null for the one-to-one disclosure or supply checkbox wording.',
@@ -170,17 +178,17 @@ export function formTools(bindings:PlatformBindings){
     return {result:{operationId,state:page.state,authorityId:page.authority_id,receipt:JSON.parse(page.receipt_json!)}};
    }}),
   defineTool({...routine,name:'orbit.forms.withdraw',title:'Withdraw an enquiry page',scope:'forms:publish',readOnly:false,
-   description:'Unpublish the inspected operation and revoke its capture authority. Existing submissions stay in Orbit.',
-   inputSchema:schema(withdrawal),target,classes:['live'],
+   description:'Unpublish the inspected operation and revoke its capture authority. Existing submissions stay in Orbit, and everyone who asked through the page may still get their one answer. When the page was wrong, abused or spammed, pass stopAnswers true: you can then answer nothing that came through it before, and a person decides. That cannot be undone. It also works on a page that is already withdrawn.',
+   inputSchema:schema(withdraw),target,classes:['live'],
    classify:async(_,ctx)=>{await admitted(bindings,ctx);return [live];},
    summary:async(args,ctx)=>{
     const {forms,actor}=await admitted(bindings,ctx);
     const page=await forms.reviewPublication(actor,String(args.operationId));
-    return {target:{id:page.operationId,name:ctx.origin+page.path},items:['Withdraw '+page.hash,'Revoke '+args.authorityId]};
+    return {target:{id:page.operationId,name:ctx.origin+page.path},items:['Withdraw '+page.hash,'Revoke '+args.authorityId,args.stopAnswers===true?'Stop agent answers to everything that came through it':'People who asked through it may still get their one answer']};
    },
    run:async(args,ctx)=>{
     const {forms,actor}=await admitted(bindings,ctx,'withdraw');
-    const result=await forms.withdraw(actor,String(args.operationId),String(args.authorityId));
+    const result=await forms.withdraw(actor,String(args.operationId),{expectedAuthority:String(args.authorityId),stopAnswers:args.stopAnswers===true});
     ctx.emit('publication.withdrawn','orbit://publications/'+result.id);
     return {result};
    }}),
