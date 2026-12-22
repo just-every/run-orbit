@@ -12,7 +12,7 @@ interface Step {who:'agent'|'person';do:string;tool?:string;scope?:string;url?:s
  * It reads saved state only. Company policy still decides every call it names. */
 async function readStart(bindings:PlatformBindings,operatorId:string) {
   const db=bindings.DB;
-  const [setup,stages,deals]=await Promise.all([
+  const [setup,stages,deals,letters]=await Promise.all([
     readSetup(db,operatorId),
     db.prepare(`SELECT s.name FROM pipeline_stages s JOIN pipeline_stage_rules r ON r.stage_id=s.id
       JOIN pipelines p ON p.id=r.pipeline_id WHERE p.is_default=1 ORDER BY s.position,s.id`).all<{name:string}>(),
@@ -24,6 +24,8 @@ async function readStart(bindings:PlatformBindings,operatorId:string) {
         AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals s ON s.id=l.signal_id
           WHERE l.record_type='opportunity' AND l.record_id=o.id AND s.type IN('email.sent','email.replied'))),0) AS yours_without_email
       FROM opportunities o`).bind(operatorId).first<{open:number;won:number;lost:number;unassigned:number;yours_without_email:number}>(),
+    db.prepare(`SELECT count(*) AS waiting FROM signals s JOIN record_mail_drafts d ON d.id=s.id WHERE s.type='client.letter'
+      AND NOT EXISTS(SELECT 1 FROM record_mail_outbound_messages m WHERE m.draft_id=d.id AND m.state<>'cancelled')`).first<number>('waiting'),
   ]);
   const counts=deals!,total=counts.open+counts.won+counts.lost,ready=Boolean(customerSender(bindings));
   const offers=(companyProfile?.offers??[]).map(offer=>offer.name);
@@ -41,6 +43,7 @@ async function readStart(bindings:PlatformBindings,operatorId:string) {
       {who:'agent' as const,do:`Draft the first email for ${counts.yours_without_email} of your open deals that ${counts.yours_without_email===1?'has':'have'} none.`,tool:'orbit.drafts.create',scope:'drafts:write'},
       ...(ready?[{who:'agent' as const,do:'Submit the saved draft. Company policy decides whether a person approves it first.',tool:'orbit.prospects.contact',scope:'outreach:send'}]:[]),
     ]:[]),
+    ...(letters?[{who:'agent' as const,do:`Read the ${letters===1?'letter':`${letters} letters`} for clients that other company tools left here unsent, and submit what may go.`,tool:'orbit.letters.list',scope:'drafts:read'}]:[]),
     ...(counts.open?[
       {who:'agent' as const,do:'Read who replied and what is due.',tool:'orbit.briefs.read',scope:'briefs:read'},
       {who:'agent' as const,do:'When a buyer decides, record the deal as won or lost with the reason.',tool:'orbit.opp.lifecycle',scope:'records:write'},

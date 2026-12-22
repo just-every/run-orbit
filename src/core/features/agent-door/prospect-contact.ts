@@ -10,6 +10,7 @@ import {transientSubmission, type OutboundMail} from '../../platform/outbound-ma
 import {renderDraft, requireRendered} from '../drafts/render';
 import {inquiryDisclosure, prospectInquirySql} from '../prospecting/inquiry-authority';
 import {openDraftFence} from '../obligations/repository';
+import {expiredNext,expiredWords,letterOrigin} from '../letters/origin';
 import {ApprovalRepository} from '../outreach/approval-repository';
 import {MailboxSendError} from '../outreach/mailbox/errors';
 import {bindOptOut, draftOptOut} from '../outreach/opt-out';
@@ -188,6 +189,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const recipient = await db.prepare(`SELECT c.id FROM drafts d JOIN contacts c ON c.id=d.recipient_contact_id
       WHERE d.id=? AND c.contactability='contactable'`).bind(id).first<string>('id');
     if (recipient) await refuseStopped(root,recipient);
+    const letter = await letterOrigin(root,id);
+    if (letter?.expired) throw new ToolRefusal('resource_unavailable',expiredWords(letter)+' Nothing was sent.',{reason:expiredWords(letter),next:expiredNext});
     const research = evidence===null ? null : await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(evidence);
     if (research?.refusal) throw new ToolRefusal('resource_unavailable',research.refusal,{reason:research.refusal,
       next:`${known ? 'This person has written back or is a client, so evidence_id may be null. Otherwise read' : 'Read'} the person's claims at orbit://prospects/${research.companyId} (prospects:read). Record what is missing or out of date with orbit.prospects.record_claim, then resend with the current email_eligibility claim's id and a new idempotency_key.`});
@@ -218,12 +221,12 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     if (optOut.refusal) throw new ToolRefusal('native_unavailable',optOut.refusal,{reason:optOut.refusal});
     if (rendered.review.revision!==revision||rendered.review.recipientEmail!==candidate.recipient) throw new ToolRefusal('revision_conflict','The draft or its recipient changed after that revision. Nothing was sent.',{current_revision:rendered.review.revision,next:`Read the draft with orbit.drafts.read, then resend with revision ${rendered.review.revision} if it is still the email to send.`});
     const thread = await history?.thread(candidate.thread,rendered.review);
-    return {id,revision,db,sql,input,known,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
+    return {id,revision,db,sql,input,known,history,thread,letter,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
   }
 
   type Prepared = Awaited<ReturnType<typeof prepare>>;
   async function summary(prepared:Prepared) {
-    const {id,revision,candidate,research,known,rendered:{review},mail,optOut,thread} = prepared;
+    const {id,revision,candidate,research,known,rendered:{review},mail,optOut,thread,letter} = prepared;
     const sender = bindings.MAIL_FROM!;
     const fingerprint = await digest({candidate,...(thread?{thread}:{}),render:review.reviewHash,optOut,sender,provider:mail.provider,
       replyTo:bindings.MAIL_REPLY_TO??null,optOutOrigin:mail.optOutOrigin??null,
@@ -243,6 +246,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
           `Prior accepted message: ${thread.messageId}`,`Contact: ${candidate.contact_id}`,
           thread.reference ? `Thread reference: ${thread.reference}` : 'Starts a new thread.',
         ] : [research ? 'First one-to-one email from saved prospect research on the cited opportunity.' : 'First one-to-one email on the cited opportunity.']),
+        ...(letter ? [exactText('Written by another tool',`${letter.source}, a ${letter.kind} letter: ${letter.name}`),`Link: ${letter.link}`,
+          ...(letter.expires_at ? [`Link expires: ${letter.expires_at}`] : [])] : []),
         `Draft revision: ${revision}`,
         `Opportunity: ${candidate.opportunity_id}`,
         ...(research ? research.claims.map(item=>`Evidence ${item.dimension} ${item.value}: ${

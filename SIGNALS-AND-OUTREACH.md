@@ -8,6 +8,32 @@ An event carries `eventId`, `type`, `subject`, and ISO `occurredAt`. It can incl
 
 Meetings from a booking tool use `meeting.booked`, `meeting.rescheduled`, `meeting.completed`, `meeting.no_show` and `meeting.cancelled` (`meeting.canceled` is read the same). `occurredAt` may carry its own offset, such as `2026-12-22T10:00:00+02:00`; Orbit keeps the same moment in UTC. To take back an earlier attendance mark, send the right event with `corrects` set to the `eventId` of the `meeting.completed` or `meeting.no_show` it replaces. The earlier signal stays on the timeline as withdrawn, its score goes, and the deal is evaluated again. A mark that this source never sent, or that is already withdrawn, answers 409. A refused event names the `field` to fix, and an unknown type lists the accepted ones.
 
+### Letters another tool wrote for a client
+
+A tool that finishes a letter for a client, such as a page to review or a monthly report, can leave it with Orbit as a `client.letter` event at the same address. The owner turns this on for one source in Sources, under Advanced; a source connected for anything else answers 403 until then. `subject` is the letter's subject and `email` the client's address. `data` holds:
+
+- `kind`: `review` or `report`, and `name`: what the letter is about.
+- `text`: the whole letter in plain text. It contains `link`, a public HTTPS address. Merge fields are refused.
+- `expiresAt`: when a review link stops working, if it does.
+- `period`: `{"from","to"}` for a report.
+
+Leave out what is not known. A letter to one known contact becomes one draft in the conversation Orbit has with them. Sending it again with the same `eventId` and the same body answers with the same ID and adds nothing; another body answers 409. A letter to an address no single contact has is held in Review until a person says which contact it is for. It never creates a contact, a deal or a sequence. A person who asked not to be written to gets no draft.
+
+The event is not permission to send. The draft goes out only as any other email does, by a person or by an agent with permission, under company policy, approval, Pause, Stop, opt-outs, hours and limits. Once a link has expired, Orbit does not send its letter and says so.
+
+To ask what became of letters, POST `{"eventIds":[…]}` with 1 to 50 IDs to `/api/v1/signals/<source-id>/outcomes`, signed the same way. The answer is `{"outcomes":[{"eventId","state","at"}]}`; `at` is left out when no time is known. The states are:
+
+| State | Meaning |
+| --- | --- |
+| `received` | A draft is ready. Nobody has sent it. |
+| `held` | A person or a rule holds it: approval, Pause, Stop, an expired link, an unknown person, a draft that is out of date. |
+| `sent` | The mail provider accepted it, with its link. |
+| `answered` | The client answered that email. |
+| `refused` | The person asked not to be written to, or the address refused it. |
+| `unknown` | This source never sent that ID, or Orbit has no evidence either way. |
+
+Outcomes describe letters only. They stay readable after the owner turns letters off. A source that has never brought letters has no such address.
+
 Delivery events go to `/api/v1/mail/events/sendgrid`. Configure the SendGrid signed Event Webhook and put its public key in `SENDGRID_WEBHOOK_PUBLIC_KEY`; Settings › Mail › Delivery reports gives the steps and shows whether signed events are arriving. Replies go to `/api/v1/mail/events/reply`; configure a signed SendGrid Inbound Parse security policy and put its public key in `SENDGRID_PARSE_PUBLIC_KEY`. Verification uses ECDSA P-256 over the untouched timestamp and raw body, including multipart bytes. The event timestamp has a five-minute tolerance. An unknown delivery identity can reserve a held receipt without changing a message or contact. Inspect the [redacted callback outcomes](docs/managed-mail-relay.md#receiver-contract) separately.
 
 Set `MAIL_REPLY_TO` to the inbox where customer replies should arrive. An ordinary inbox works, but those replies do not automatically reach Orbit. For automatic capture, first configure the private address through Capture and use that address here, or configure signed Inbound Parse as described above. Set `SENDGRID_UNSUBSCRIBE_GROUP_ID` to the dedicated SendGrid unsubscribe group's number. Settings › Mail › Sender explains where to get all four settings, provides copy buttons and includes a reviewed test email to your own operator address. SendGrid ASM inserts the provider-handled unsubscribe headers and footer. Global subscription tracking is explicitly disabled; click/open tracking remains disabled. Every customer message carries Message-ID, References when applicable, List-Unsubscribe, and List-Unsubscribe-Post headers. Signed Parse requires [one accepted original and the retained route](docs/managed-mail-relay.md#threaded-replies). Held human mail remains in `/api/v1/sources/replies` for operator review. Keep answering, imports and automation suspended.

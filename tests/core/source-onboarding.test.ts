@@ -142,6 +142,36 @@ test('NOTIFY-003 opt-in personal mention DMs recheck identity and access, withdr
  assert.equal((await marketingRequest('marketing/mailchimp/preview?fields=name')).status,409,'A disconnected account hands nothing over');
  await proveSlackNotices(f,customer.id,contact.id);
  assert.equal(bodies.length,sendsBeforeSales,'Slack actions never approve, edit or send customer mail');
+ // A finished letter another company tool wrote for a client is one draft in their conversation. It is sent only through the ordinary review, and its tool can ask what became of it.
+ relayOutcome='accepted';
+ const {id:clientDeal}=await(await f.request('workbench/opportunities','POST',{title:'Client pages',companyName:'Lantern',contactName:'Ida',email:'ida@lantern.test',stageId:f.stage,valueCents:1000})).json() as any;
+ const client={email:'ida@lantern.test',id:await f.db.prepare('SELECT contact_id FROM opportunity_contacts WHERE opportunity_id=?').bind(clientDeal).first<string>('contact_id')};
+ const post=async(source:string,key:string,body:unknown,path='')=>{const raw=JSON.stringify(body),time=String(Math.floor(Date.now()/1000)),response=await f.app.request(`https://orbit.test/api/v1/signals/${source}${path}`,{method:'POST',headers:{'X-Orbit-Timestamp':time,'X-Orbit-Signature':createHmac('sha256',key).update(time+'.'+raw).digest('hex')},body:raw});return{status:response.status,...await response.json().catch(()=>({})) as any};};
+ const reviews=(await(await f.request('sources/reviews','PUT',{name:'Page reviews',enabled:true})).json() as any).secret as string;
+ const letter=(email:string,data:object={})=>{const eventId=crypto.randomUUID(),link='https://reviews.example.test/'+eventId;return{eventId,type:'client.letter',subject:'Your page is ready',occurredAt:new Date().toISOString(),email,data:{kind:'review',name:'Home page',text:`Hello Ida, please look: ${link}`,link,expiresAt:new Date(Date.now()+864e5).toISOString(),...data}};};
+ const outcomes=async(...letters:{eventId:string}[])=>(await post('reviews',reviews,{eventIds:letters.map(item=>item.eventId)},'/outcomes')).outcomes.map((item:any)=>item.state);
+ const review=letter(client.email);
+ assert.equal((await post('reviews',reviews,review)).status,403,'A source connected for forms cannot send letters');
+ assert.equal((await f.request('sources/reviews/letters','PUT',{enabled:true})).status,200);
+ assert.equal((await post('website',rotation.secret,review)).status,403,'The owner allows one source, not all');
+ const taken=await post('reviews',reviews,review);assert.deepEqual([taken.status,taken.linked,taken.state],[201,true,'received'],JSON.stringify(taken));
+ assert.equal((await post('reviews',reviews,review)).id,taken.id);assert.equal((await post('reviews',reviews,{...review,subject:'Another text'})).status,409);assert.equal((await post('reviews','wrong',letter(client.email))).status,401);
+ assert.equal(await f.db.prepare("SELECT count(*) n FROM record_mail_drafts WHERE subject='Your page is ready'").first('n'),1,'One letter is one draft, however often it is sent');
+ const read=(await(await f.request(`drafts/${taken.id}`)).json() as any).draft;assert.deepEqual([read.body,read.recipientEmail,read.letter.source,read.letter.link],[review.data.text,client.email,'Page reviews',review.data.link]);
+ const contacts=()=>f.db.prepare('SELECT (SELECT count(*) FROM contacts)+(SELECT count(*) FROM opportunities) n').first('n'),known=await contacts();
+ const stranger=letter('nobody@unknown.test'),over=letter(client.email,{expiresAt:new Date(Date.now()-1000).toISOString()});
+ assert.deepEqual((({linked,state})=>[linked,state])(await post('reviews',reviews,stranger)),[false,'held']);assert.equal(await contacts(),known,'A letter to nobody Orbit knows makes no prospect');
+ const expired=await post('reviews',reviews,over);assert.equal(expired.state,'held');assert.match(expired.reason,/expired/);
+ const sendLetter=async(id:string)=>{const shown=await(await f.request(`workbench/drafts/${id}/approval-preview`)).json() as any;return f.request(`workbench/drafts/${id}/approve`,'POST',{revision:1,quietHoursConfirmation:shown.localTime});};
+ const refusedLetter=await sendLetter(expired.id);assert.equal(refusedLetter.status,409);assert.match((await refusedLetter.json() as any).error,/expired/);
+ assert.equal(bodies.length,sendsBeforeSales,'Receiving a letter sends nothing');
+ const letterSent=await sendLetter(taken.id);assert.equal(letterSent.status,200,await letterSent.clone().text());assert.equal(bodies.length,sendsBeforeSales+1);assert.ok(String(bodies.at(-1)!.text).includes(review.data.link));
+ const stopped=letter(client.email),waiting=letter(client.email);assert.equal((await post('reviews',reviews,waiting)).state,'received');
+ await f.db.prepare("UPDATE contacts SET contactability='do_not_contact' WHERE id=?").bind(client.id).run();
+ const none=await post('reviews',reviews,stopped);assert.equal(none.state,'refused');assert.equal((await f.request(`drafts/${none.id}`)).status,404,'Someone who asked not to be written to gets no draft');
+ assert.notEqual((await sendLetter((await f.db.prepare('SELECT id FROM signals WHERE source_event_id=?').bind(waiting.eventId).first<string>('id'))!)).status,200);
+ assert.deepEqual(await outcomes(review,stranger,over,stopped,waiting,{eventId:'never-sent'}),['sent','held','held','refused','refused','unknown']);
+ assert.equal(bodies.length,sendsBeforeSales+1);
 
  }finally{globalThis.fetch=nativeFetch;await f.dispose();}
 });

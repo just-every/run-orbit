@@ -16,6 +16,8 @@ import {stopLinkedContactFollowUps} from '../outreach/contact-follow-up-stop';
 import {formSchema,hiddenValues} from '../forms/definition';
 import {prepareReplyLink,replyEventKey,replyNotificationStatements} from '../notifications/reply-events';
 
+/** What an event of its own kind adds to its saving, instead of the ordinary linking. Without a basis it waits in Review. */
+export type EventAttachment=(id:string,at:string)=>Promise<{basis:string|null;reason:string|null;statements:D1PreparedStatement[]}>;
 interface SourceAuthority {secret_ciphertext:string|null}
 const contactFollowUpStop=(type:string)=>type==='email.replied'||type==='meeting.booked';
 export class IngestionRepository {
@@ -28,7 +30,7 @@ export class IngestionRepository {
     ${publicFormSql}
     ORDER BY p.published_at DESC LIMIT 100`).all<{slug:string;operationId:string;revision:number;body_json:string}>()).results.map(({body_json,...form})=>({...form,parameters:hiddenValues(formSchema.parse(JSON.parse(body_json).form)).flatMap(item=>'parameter' in item?[item.parameter]:[])}));}
   async source(id:string){return this.db.prepare('SELECT id,type,enabled,secret_ciphertext,removed_at FROM signal_sources WHERE id=?').bind(id).first<{id:string;type:string;enabled:number;secret_ciphertext:string|null;removed_at:string|null}>();}
-  async sources(){return (await this.db.prepare('SELECT id,name,type,enabled,secret_ciphertext IS NOT NULL AS has_signing_secret,last_accepted_at,last_error,rejected_count,cursor FROM signal_sources WHERE removed_at IS NULL ORDER BY name').all()).results;}
+  async sources(){return (await this.db.prepare('SELECT id,name,type,enabled,EXISTS(SELECT 1 FROM client_letter_sources l WHERE l.source_id=signal_sources.id) AS letters,secret_ciphertext IS NOT NULL AS has_signing_secret,last_accepted_at,last_error,rejected_count,cursor FROM signal_sources WHERE removed_at IS NULL ORDER BY name').all()).results;}
   async configure(input:{id:string;name:string;secret:string;enabled:boolean},security:SourceSecurity){
     const source=await this.source(input.id);
     if(source?.removed_at)throw new IngestionError(404,'Source not found.');
@@ -61,13 +63,13 @@ export class IngestionRepository {
     try{await this.db.batch([this.sourceFence(source,authority)]);}catch{throw new IngestionError(403,'Source authority changed; use its current signing secret.');}
   }
   private async sourceChanged(source:string,authority:SourceAuthority){const current=await this.source(source);return !current?.enabled||Boolean(current.removed_at)||isNativeSource(source,current.type)||current.secret_ciphertext!==authority.secret_ciphertext;}
-  async ingest(source:string,event:SignalEvent,hash:string,raw:string,authority?:SourceAuthority){
+  async ingest(source:string,event:SignalEvent,hash:string,raw:string,authority?:SourceAuthority,attach?:EventAttachment){
     const existing=await this.existing(source,event.eventId);
     if(existing){
       if(authority)await this.assertAuthority(source,authority);
       return this.replay(existing,hash);
     }
-    const plan=await this.prepare(source,event,hash,raw);
+    const plan=await this.prepare(source,event,hash,raw,attach);
     try{await this.db.batch([...(authority?[this.sourceFence(source,authority)]:[]),...plan.statements]);}
     catch(error){
       if(authority&&await this.sourceChanged(source,authority))throw new IngestionError(403,'Source authority changed; use its current signing secret.');
@@ -75,8 +77,9 @@ export class IngestionRepository {
     }
     return {id:plan.id,linked:plan.linked};
   }
-  async prepare(source:string,event:SignalEvent,hash:string,raw:string){
-    const test=isTestEvent(event),target=test?null:await resolveTarget(this.db,event),id=createId(),at=new Date().toISOString();
+  async prepare(source:string,event:SignalEvent,hash:string,raw:string,attach?:EventAttachment){
+    const test=isTestEvent(event),id=createId(),at=new Date().toISOString(),own=test?undefined:await attach?.(id,at);
+    const target=test||own?null:await resolveTarget(this.db,event);
     const targets=target?await targetsFor(this.db,target):[],identityFences:D1PreparedStatement[]=[];
     // An explicit deal preserves the source's deal attribution. Its exact
     // mailbox can still stop this person's competing work on other deals.
@@ -89,13 +92,14 @@ export class IngestionRepository {
           this.db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'follow_up_signal_contact',NULL WHERE NOT EXISTS(${association})`).bind(target.id,contact.id));
       }
     }
-    const statements=[...identityFences,this.db.prepare('INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,payload_hash,confidence,linking_basis,created_at,payload_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,source,event.eventId,test?`${source}:test`:event.type,event.subject,event.occurredAt,at,hash,test?'inferred':confidence(event.type),test?'Source connection test':target?.basis??'Unlinked',at,raw),
+    const statements=[...identityFences,this.db.prepare('INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,payload_hash,confidence,linking_basis,created_at,payload_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,source,event.eventId,test?`${source}:test`:event.type,event.subject,event.occurredAt,at,hash,test?'inferred':confidence(event.type),test?'Source connection test':target?.basis??own?.basis??'Unlinked',at,raw),
       this.db.prepare('UPDATE signal_sources SET last_accepted_at=?,updated_at=? WHERE id=?').bind(at,at,source),
       ...(test?[]:await mailboxStopStatements(this.db,event,at)),
-      ...(test||!event.corrects?[]:await attendanceCorrection(this.db,source,event,at)),
-      ...await this.linkStatements(id,event,targets,source,at)];
-    if(!target&&!test)statements.push(this.db.prepare('INSERT INTO unlinked_signals(signal_id,reason) VALUES(?,?)').bind(id,['page.viewed','chat.started','content.downloaded'].includes(event.type)&&!event.identityBasis?'Source visitor identity basis is missing':'No unique record match'));
-    return {id,linked:Boolean(target),statements};
+      ...(test||own||!event.corrects?[]:await attendanceCorrection(this.db,source,event,at)),
+      ...own?.statements??await this.linkStatements(id,event,targets,source,at)];
+    const linked=Boolean(target||own?.basis);
+    if(!linked&&!test)statements.push(this.db.prepare('INSERT INTO unlinked_signals(signal_id,reason) VALUES(?,?)').bind(id,own?.reason??(['page.viewed','chat.started','content.downloaded'].includes(event.type)&&!event.identityBasis?'Source visitor identity basis is missing':'No unique record match')));
+    return {id,linked,statements};
   }
   private async existing(source:string,eventId:string){return this.db.prepare('SELECT id,payload_hash FROM signals WHERE source_id=? AND source_event_id=?').bind(source,eventId).first<{id:string;payload_hash:string}>();}
   private replay(row:{id:string;payload_hash:string},hash:string){if(row.payload_hash!==hash)throw new IngestionError(409,'Source event identity already carries different payload.');return {id:row.id,replayed:true};}

@@ -8,12 +8,10 @@ export function discardedDraft(db: D1Database, id: string) {
     .bind(id).first<{ at: string; revision: number }>();
 }
 
-/** Keep the activity and audit receipt while removing the sendable copy. */
-export async function discardDraft(database: D1Database, id: string, revision: number, actor: string) {
-  const db = await draftMailDatabase(database, id);
-  const at = new Date().toISOString(), entry = createId();
+/** Keep the activity and audit receipt while removing the sendable copy. A caller may put another draft in its place in the same commit. */
+export function discardStatements(db: D1Database, id: string, revision: number, actor: string, at: string, entry: string) {
   const hasReceipt = 'EXISTS(SELECT 1 FROM timeline_entries WHERE id=?)';
-  const [result] = await db.batch([
+  return [
     db.prepare(`INSERT INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json)
       SELECT ?,'draft.discarded',?,?,'operator',?,'outreach',json_object('draftId',id,'revision',revision,'subject',subject)
       FROM drafts d WHERE id=? AND revision=?
@@ -31,7 +29,13 @@ export async function discardDraft(database: D1Database, id: string, revision: n
       failure=CASE WHEN state='draft' THEN 'Draft discarded' ELSE failure END,
       updated_at=CASE WHEN state='draft' THEN ? ELSE updated_at END WHERE draft_id=? AND ${hasReceipt}`).bind(at, id, entry),
     db.prepare(`DELETE FROM drafts WHERE id=? AND ${hasReceipt}`).bind(id, entry)
-  ]);
+  ];
+}
+
+export async function discardDraft(database: D1Database, id: string, revision: number, actor: string) {
+  const db = await draftMailDatabase(database, id);
+  const at = new Date().toISOString(), entry = createId();
+  const [result] = await db.batch(discardStatements(db, id, revision, actor, at, entry));
   if (result!.meta.changes) return { id, revision, discarded: true, at };
   const prior = await discardedDraft(db, id);
   if (prior?.revision === revision) return { id, revision, discarded: true, at: prior.at };

@@ -90,6 +90,7 @@ const draftSchema = z.object({
   isStale: z.boolean(),
   staleReason: z.string().nullable(),
   sentByHand: z.object({ at: z.string(), by: z.string().nullable(), recipient: z.string(), subject: z.string(), body: z.string() }).optional(),
+  letter: z.object({ source: z.string(), kind: z.string(), name: z.string(), link: z.string(), expires_at: z.string().optional(), period: z.object({ from: z.string(), to: z.string() }).optional(), expired: z.boolean() }).optional(),
   createdAt: z.string(),
   updatedAt: z.string()
 });

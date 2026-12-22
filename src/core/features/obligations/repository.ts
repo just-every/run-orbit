@@ -1,11 +1,13 @@
 import {createId} from '../../shared/ids';
+import {expiredLetterFence} from '../letters/origin';
 import {audit,RecordError,timeline} from '../records/shared';
 import {nativeAuthority,nativeMutation} from '../delegation/native-authority';
 import {stopContactFollowUps} from '../outreach/contact-follow-up-stop';
 import type {AcceptObligationInput} from './input';
 
 export type Obligation={id:string;opportunity_id:string;contact_id:string|null;meeting_id:string|null;owner_id:string;goal_stage_id:string|null;goal_stage_name:string;title:string;stop_condition:string;due_at:string;accepted_by:string;accepted_at:string;draft_id:string|null;responded_at:string|null;response_evidence_id:string|null;paused:number;closed_at:string|null;closed_reason:string|null;closed_by:string|null};
-export const openDraftFence=(draft='d')=>` AND NOT EXISTS(SELECT 1 FROM follow_up_obligations obligation WHERE obligation.draft_id=${draft}.id AND (obligation.closed_at IS NOT NULL OR obligation.paused=1 OR obligation.contact_id IS NULL))`;
+/** What closes a saved draft for every sender: its follow-up ended or paused, or it is a letter whose link no longer works. */
+export const openDraftFence=(draft='d')=>` AND NOT EXISTS(SELECT 1 FROM follow_up_obligations obligation WHERE obligation.draft_id=${draft}.id AND (obligation.closed_at IS NOT NULL OR obligation.paused=1 OR obligation.contact_id IS NULL))${expiredLetterFence(draft)}`;
 export async function obligation(db:D1Database,id:string){const row=await db.prepare('SELECT * FROM follow_up_obligations WHERE id=?').bind(id).first<Obligation>();if(!row)throw new RecordError(404,'Follow-up obligation not found.');return row;}
 export async function acceptObligation(db:D1Database,input:AcceptObligationInput,actor:string){
  await nativeAuthority(db,actor);

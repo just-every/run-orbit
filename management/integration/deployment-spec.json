@@ -570,6 +570,12 @@
       "name": "0102_outbound_return_routes.sql",
       "sha256": "4245cae3dfc8635dafc00ae662f2fe0480ed17fc8f6c6050f606e7b3def8555e",
       "sql": "-- The exact Reply-To and Message-ID an installation transport put on one\n-- direct submission. Written by the claim that crosses the send boundary,\n-- never derived from inbound mail, settings or a connected mailbox, and never\n-- backfilled: earlier sends stay unbound. Rows are installation-local, like\n-- mailbox send authority, and are not archived.\nCREATE TABLE outbound_return_routes(\n outbound_id TEXT NOT NULL REFERENCES outbound_messages(id) ON DELETE CASCADE,\n reply_to TEXT NOT NULL CHECK(length(reply_to) BETWEEN 3 AND 320),\n message_id TEXT NOT NULL CHECK(length(message_id) BETWEEN 3 AND 998),\n attempt INTEGER NOT NULL,\n claimed_at TEXT NOT NULL,\n recorded_at TEXT NOT NULL,\n PRIMARY KEY(outbound_id,attempt,claimed_at)\n) WITHOUT ROWID;\nCREATE TABLE record_mail_outbound_return_routes(\n outbound_id TEXT NOT NULL REFERENCES record_mail_outbound_messages(id) ON DELETE CASCADE,\n reply_to TEXT NOT NULL CHECK(length(reply_to) BETWEEN 3 AND 320),\n message_id TEXT NOT NULL CHECK(length(message_id) BETWEEN 3 AND 998),\n attempt INTEGER NOT NULL,\n claimed_at TEXT NOT NULL,\n recorded_at TEXT NOT NULL,\n PRIMARY KEY(outbound_id,attempt,claimed_at)\n) WITHOUT ROWID;\nCREATE TRIGGER outbound_return_routes_immutable BEFORE UPDATE ON outbound_return_routes\nBEGIN SELECT RAISE(ABORT,'outbound return routes are immutable'); END;\nCREATE TRIGGER record_mail_outbound_return_routes_immutable BEFORE UPDATE ON record_mail_outbound_return_routes\nBEGIN SELECT RAISE(ABORT,'outbound return routes are immutable'); END;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0112_client_letters.sql",
+      "sha256": "5f1cd5d63997798be7efbdda699295254596d790b6d4a7c77f659db72f2816a7",
+      "sql": "-- The sources whose signed address may also bring client letters. Only the\n-- owner adds one. No row means no, so a source connected for forms gains\n-- nothing. It is a local permission: like signing secrets it is not archived,\n-- and after a restore the owner turns it on again.\nCREATE TABLE client_letter_sources(\n source_id TEXT PRIMARY KEY REFERENCES signal_sources(id) ON DELETE CASCADE,\n enabled_at TEXT NOT NULL\n) WITHOUT ROWID;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

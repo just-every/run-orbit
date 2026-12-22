@@ -294,7 +294,7 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### SIGNAL-002 — Signal types
 
-**Requirement.** Orbit accepts form submissions; email sent, opened, replied, bounced, and unsubscribed events; meeting viewed, booked, rescheduled, completed, missed (no-show), and canceled events; page views; chats; content downloads; and firmographic changes. A source can add a type namespaced to itself, which changes no existing type. An event whose type is neither standard nor namespaced is rejected with 400. A later event from the same source can take back that source’s earlier attendance mark (completed or no-show): the earlier signal stays with its payload, is marked withdrawn, and counts in no score.
+**Requirement.** Orbit accepts form submissions; email sent, opened, replied, bounced, and unsubscribed events; meeting viewed, booked, rescheduled, completed, missed (no-show), and canceled events; page views; chats; content downloads; and firmographic changes. A source can add a type namespaced to itself, which changes no existing type. An event whose type is neither standard nor namespaced is rejected with 400. A later event from the same source can take back that source’s earlier attendance mark (completed or no-show): the earlier signal stays with its payload, is marked withdrawn, and counts in no score. A finished letter to a client (`client.letter`) is accepted only from a source for which the owner turned letters on. It becomes one draft for the known contact, is held for an unknown one, creates no contact or deal, and gives no permission to send.
 
 **Acceptance.**
 1. Submit every standard type, a source-namespaced type and an unknown type; accept the first two classes and reject the unknown without writes.
@@ -2175,6 +2175,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | `orbit.drafts.read` | Read a current saved draft, opportunity mail metadata or one rendered message, with an optional mail cutoff | OUT-001, ACTION-005, PROSPECT-006 | standard (+ sensitive for rendered text) | available |
 | `orbit.proposals.record` | Save once on its deal what another proposal tool says about a proposal | SIGNAL-001, SIGNAL-002 | standard | available |
 | `orbit.proposals.list` | Read each recorded proposal with its latest saved outcome | SIGNAL-001 | standard | available |
+| `orbit.letters.list` | Read letters other company tools wrote for clients, with their draft and what became of each | SIGNAL-001, OUT-001 | standard | available |
 | `orbit.signals.read` | Read a signal, its links or a linked reply with an optional observation cutoff | SIGNAL-001 | standard (+ sensitive for reply text) | available |
 | `orbit.prospects.continue` | Answer or write to a person in conversation or a client, or submit a single unanswered follow-up | OUT-001, OUT-003, OUT-004, PROSPECT-005, PROSPECT-006, PROSPECT-008 | external | available |
 | `orbit.prospects.list` | Read lead supply or compare verified conversations by source | PROSPECT-001, PROSPECT-006 | standard (+ sensitive for comparison) | available |

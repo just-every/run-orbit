@@ -59,6 +59,7 @@ step('refund_record','refunds.record',{opportunity_id:from('fixture','/items/0/r
 journey.at(-1).target={kind:'opportunity',id:from('fixture','/items/0/ref/id')};
 step('record_refusal','contacts.record_refusal',{email:'left-alone@brightwork.example.test',source:'Synthetic phone call'});
 step('proposal_list','proposals.list',{opportunity_id:from('fixture','/items/0/ref/id')});
+step('letter_list','letters.list',{contact_id:from('fixture_contact','/items/0/ref/id')});
 step('handoff','handoffs.read',{opportunity_id:from('opportunity','/id'),id:from('opportunity','/id')});
 step('save_handoff','handoffs.upsert',{target:from('handoff','/target'),source_revision:from('handoff','/revision'),audience_revision:from('handoff','/audienceRevision'),content:{title:'Prepare buyer follow-up',description:'Use current source evidence; this is an internal handoff.',assigneeId:{$sponsor:'id'},dueAt:null,status:'open'}});
 step('ai_preview','assistance.preview',{opportunity_id:from('fixture','/items/0/ref/id'),feature:'draft'});

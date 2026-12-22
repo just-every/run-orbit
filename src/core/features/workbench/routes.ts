@@ -1,6 +1,7 @@
 import {MailboxSendError} from '../outreach/mailbox/errors';
 import {mailboxReview,sendMailboxes} from '../outreach/mailbox/binding';
 import {openDraftFence} from '../obligations/repository';
+import {expiredNext,expiredWords,letterOrigin} from '../letters/origin';
 import {draftMailDatabase,messageMailDatabase} from '../outreach/record-mail-storage';
 import {RecordMailRepository} from '../outreach/record-mail-repository';
 import {manualDraftCreateContent} from '../drafts/input';
@@ -85,7 +86,8 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
   app.post('/drafts/:id/approve',async context=>{const database=await draftMailDatabase(rootDatabase,context.req.param('id')),outreach=new OutreachRepository(database);
     if(!mail)return context.json({error:'Configure mail delivery before approving customer mail.'},503);
     const input=z.object({mailboxSourceId:z.string().min(1).max(100).optional(),mailboxReviewHash:z.string().regex(/^[a-f0-9]{64}$/).optional(),revision:z.number().int().positive(),idempotencyKey:z.string().min(1).max(128).optional(),scheduledAt:z.iso.datetime().optional(),scheduledAtConfirmation:z.iso.datetime().optional(),quietHoursConfirmation:z.string().max(200).optional()}).safeParse(await context.req.json());if(!input.success)return context.json({error:'An exact draft revision and valid approval options are required.'},400);
-    const allowed=await database.prepare(`SELECT d.id FROM drafts d WHERE d.id=?${openDraftFence()}`).bind(context.req.param('id')).first();if(!allowed)return context.json({error:'This follow-up is closed or paused. No approval was created.'},409);
+    const allowed=await database.prepare(`SELECT d.id FROM drafts d WHERE d.id=?${openDraftFence()}`).bind(context.req.param('id')).first();if(!allowed){const letter=await letterOrigin(rootDatabase,context.req.param('id'));if(letter?.expired)return context.json({error:`${expiredWords(letter)} No approval was created. ${expiredNext}`},409);}
+    if(!allowed)return context.json({error:'This follow-up is closed or paused. No approval was created.'},409);
     const actor=context.get('operator').operatorId,review=await mailboxReview(database,context.req.param('id'),actor,input.data.mailboxSourceId);
     if(review&&review.hash!==input.data.mailboxReviewHash)return context.json({error:'The sending mailbox or rendered content changed. Review the exact send-as message again.'},409);
     const selected=review?await mail.resolve?.({id:'',operator_id:actor,message_id:'',mailbox_source_id:review.mailbox.sourceId,mailbox_connection_id:review.mailbox.connectionId,mailbox_address:review.mailbox.address}):mail.resolve?await mail.resolve({id:'',operator_id:actor,message_id:''}):mail;

@@ -11,6 +11,7 @@ import {IngestionError} from './contracts';
 import {createSignalIngress} from './routes';
 import {signSource} from './booking-webhooks';
 import {connectCalendly} from './calendly-setup';
+import {allowLetters,linkLetter} from '../letters/repository';
 export function createSourceRoutes(db:D1Database,security?:SourceSecurity){
   const app=new Hono<{Variables:{operator:AuthenticatedOperator}}>(),repository=new IngestionRepository(db);
   app.onError((error,c)=>c.json({error:error instanceof IngestionError?error.message:'Source operation failed; no success was confirmed.'},error instanceof IngestionError?error.status:500));
@@ -23,6 +24,7 @@ export function createSourceRoutes(db:D1Database,security?:SourceSecurity){
     await repository.configure({...parsed.data,secret,id:c.req.param('id')},security);return c.json({saved:true,secret},200,{'Cache-Control':'no-store'});
   });
   app.patch('/:id',async c=>{const parsed=z.object({enabled:z.boolean()}).strict().safeParse(await c.req.json());if(!parsed.success)return c.json({error:'Choose whether this source is enabled.'},400);await repository.setEnabled(c.req.param('id'),parsed.data.enabled,security);return c.json({saved:true});});
+  app.put('/:id/letters',async c=>{const parsed=z.object({enabled:z.boolean()}).strict().safeParse(await c.req.json());if(!parsed.success)return c.json({error:'Choose whether this source may send client letters.'},400);await allowLetters(db,c.req.param('id'),parsed.data.enabled,c.get('operator').operatorId);return c.json({saved:true});});
   app.delete('/:id',async c=>{
     const input=z.object({confirmed:z.literal(true)}).strict().safeParse(await c.req.json());
     if(!input.success)return c.json({error:'Confirm removing this source.'},400);
@@ -65,6 +67,6 @@ export function createSourceRoutes(db:D1Database,security?:SourceSecurity){
   app.post('/replies/:id/link',async c=>{const input=z.object({opportunityId:recordId}).strict().safeParse(await c.req.json());if(!recordId.safeParse(c.req.param('id')).success||!input.success)return c.json({error:'Choose a valid reply and opportunity.'},400);await new ProviderRepository(db).linkReply(c.req.param('id'),input.data.opportunityId,c.get('operator').operatorId);return c.json({linked:true});});
   app.get('/unlinked',async c=>c.json({signals:await repository.unlinked()}));
   app.post('/unlinked/:id/create-contact',async c=>{if(!recordId.safeParse(c.req.param('id')).success)return c.json({error:'Select an event.'},400);return c.json(await createContactFromSignal(db,c.req.param('id'),c.get('operator').operatorId),201);});
-  app.post('/unlinked/:id/link',async c=>{const input=z.object({type:z.enum(['contact','company','opportunity']),id:recordId}).strict().safeParse(await c.req.json());if(!recordId.safeParse(c.req.param('id')).success||!input.success)return c.json({error:'Select a record.'},400);await repository.link(c.req.param('id'),{...input.data,basis:'Operator review'},c.get('operator').operatorId);return c.json({linked:true});});
+  app.post('/unlinked/:id/link',async c=>{const input=z.object({type:z.enum(['contact','company','opportunity']),id:recordId}).strict().safeParse(await c.req.json());if(!recordId.safeParse(c.req.param('id')).success||!input.success)return c.json({error:'Select a record.'},400);if(!await linkLetter(db,c.req.param('id'),input.data,c.get('operator').operatorId))await repository.link(c.req.param('id'),{...input.data,basis:'Operator review'},c.get('operator').operatorId);return c.json({linked:true});});
   return app;
 }

@@ -306,6 +306,18 @@
       ]
     },
     {
+      "name": "orbit.letters.list",
+      "scope": "drafts:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-001",
+        "OUT-001"
+      ]
+    },
+    {
       "name": "orbit.meetings.read",
       "scope": "meetings:read",
       "readOnly": true,
@@ -1912,6 +1924,32 @@
       "args": {
         "opportunity_id": {
           "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "letter_list",
+      "tool": "orbit.letters.list",
+      "args": {
+        "contact_id": {
+          "$from": "fixture_contact",
           "pointer": "/items/0/ref/id"
         }
       },
