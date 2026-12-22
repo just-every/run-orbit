@@ -52,7 +52,8 @@ export const detailInput = z.strictObject({companyId:evidenceRecordId,beforeClai
 
 export function parse<T>(schema:z.ZodType<T>, raw:unknown):T {
   const result = schema.safeParse(raw);
-  check(result.success,result.error?.issues[0]?.message ?? 'Invalid prospect evidence input.');
+  const issue = result.error?.issues[0];
+  check(result.success,issue ? `${issue.path.length ? issue.path.join('.')+': ' : ''}${issue.message}` : 'Invalid prospect evidence input.');
   return result.data;
 }
 

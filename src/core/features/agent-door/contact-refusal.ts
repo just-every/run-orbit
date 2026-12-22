@@ -1,0 +1,63 @@
+import {ToolRefusal} from '../../../base/modules/agent-door/index.ts';
+import type {PlatformBindings} from '../../platform/assets';
+
+interface State {
+  revision:number;is_stale:number;stale_reason:string|null;recipient_email:string|null;recipient_contact_id:string|null;
+  opportunity_id:string|null;owner_id:string|null;lifecycle:string|null;company_id:string|null;
+  contact_email:string|null;contactability:string|null;on_deal:number;
+  message_id:string|null;message_state:string|null;corresponded:number;by_hand:number;import_review:number;
+}
+const refusal=(message:string,next:string,details:object={})=>new ToolRefusal('resource_unavailable',message+' Nothing was sent.',{reason:message,next,...details});
+
+/** The first email's candidate query already refused. Name the one fact that
+ * refused it and the call that moves on. This decides nothing: an unexplained
+ * refusal keeps the full list of conditions. */
+export async function contactRefusal(bindings:PlatformBindings,input:{id:string;revision:number;evidenceId:string;actor:string;recordMail:boolean;
+  research:{companyId:string;contactId:string|null;opportunityId:string|null}|null}):Promise<ToolRefusal> {
+  const {id,revision,evidenceId,actor,research}=input;
+  const state=await bindings.DB.prepare(`SELECT d.revision,d.is_stale,d.stale_reason,d.recipient_email,d.recipient_contact_id,
+      o.id AS opportunity_id,o.owner_id,o.lifecycle,o.company_id,c.email AS contact_email,c.contactability,
+      EXISTS(SELECT 1 FROM opportunity_contacts oc WHERE oc.opportunity_id=o.id AND oc.contact_id=c.id) AS on_deal,
+      prior.id AS message_id,prior.state AS message_state,
+      EXISTS(SELECT 1 FROM signal_links l JOIN signals s ON s.id=l.signal_id WHERE s.type IN('email.sent','email.replied')
+        AND (l.record_type='opportunity' AND l.record_id=o.id OR ?2 AND l.record_type='contact' AND l.record_id=c.id)) AS corresponded,
+      EXISTS(SELECT 1 FROM timeline_entry_records l JOIN timeline_entries e ON e.id=l.timeline_entry_id
+        WHERE l.record_type='opportunity' AND l.record_id=o.id AND e.kind='draft.sent-by-hand') AS by_hand,
+      EXISTS(SELECT 1 FROM crm_import_reviews WHERE safety_pending=1) AS import_review
+    FROM ${input.recordMail?'record_mail_drafts':'drafts'} d
+    LEFT JOIN opportunities o ON o.id=d.opportunity_id LEFT JOIN contacts c ON c.id=d.recipient_contact_id
+    LEFT JOIN (SELECT id,draft_id,opportunity_id,state,first_attempt_at FROM outbound_messages
+      UNION ALL SELECT id,draft_id,opportunity_id,state,first_attempt_at FROM record_mail_outbound_messages) prior
+      ON (prior.draft_id=d.id OR prior.opportunity_id=o.id) AND (prior.state IN('queued','accepted','delivered','bounced','reconciling','delivery-unknown')
+        OR prior.state IN('scheduled','cancelled') AND prior.first_attempt_at IS NOT NULL)
+    WHERE d.id=?1 LIMIT 1`).bind(id,research?1:0).first<State>();
+  if(!state)return refusal('No saved draft has this id.','Save the email with orbit.drafts.create for the deal and person, read it with orbit.drafts.read, then send its id and revision with a new idempotency_key.',{field:'id'});
+  if(!state.opportunity_id)return refusal('This draft is not on a deal.','Save the email with orbit.drafts.create with kind opportunity, the deal’s id and the person’s contact_id.',{field:'id'});
+  if(state.message_id)return refusal(`This deal already has an earlier email (state ${state.message_state}).`,
+    `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. For a reply or a second touch use orbit.prospects.continue (outreach:continue).`,{message_id:state.message_id});
+  if(state.corresponded||state.by_hand)return refusal('An email with this person is already on record, so this is no longer a first email.',
+    'Read the conversation with orbit.signals.list and orbit.drafts.read, and leave the next message with the deal’s owner unless orbit.prospects.continue accepts it.');
+  if(state.lifecycle!=='open')return refusal(`This deal is recorded as ${state.lifecycle}.`,'Carry on with open deals. Only a person can reopen this one.');
+  if(!state.owner_id)return refusal('This deal has no owner.',`If it is yours to work, set owner_id to ${actor} with orbit.records.update (records:write), then check and save the draft again.`);
+  if(state.owner_id!==actor)return refusal('This deal belongs to another seller.','Leave the email with the deal’s owner, or ask a person to reassign the deal.');
+  if(state.contactability==='do_not_contact')return refusal('This person is marked do-not-contact.','Do not email this person; carry on with other prospects.');
+  if(!state.recipient_contact_id||!state.on_deal)return refusal('The draft’s recipient is not a contact on this deal.','Read the deal’s contacts with orbit.records.read, then save a draft for one of them.');
+  if(state.revision!==revision)return refusal(`The draft is at revision ${state.revision}, not ${revision}.`,
+    `Read it with orbit.drafts.read, then resend with revision ${state.revision} and a new idempotency_key if it is still the email to send.`,{field:'revision',current_revision:state.revision});
+  if(state.is_stale)return refusal(`The draft is out of date${state.stale_reason?`: ${state.stale_reason}`:''}.`,
+    'Check the deal with orbit.records.read, save the email it needs now with orbit.drafts.create, then send that draft. The old draft stays for a person to review; orbit.drafts.discard removes it.');
+  if(!state.contact_email||state.contact_email.trim().toLowerCase()!==state.recipient_email?.trim().toLowerCase())return refusal('The draft’s address is not the person’s current email address.',
+    'Read the person with orbit.records.read, then save the draft with that address using orbit.drafts.update.');
+  if(state.import_review)return refusal('An import is waiting for a person’s safety review, which holds all first emails.','Ask the owner to finish the import review in Orbit, then resend with a new idempotency_key.');
+  const claims=state.company_id?` at orbit://prospects/${state.company_id} (prospects:read)`:'';
+  if(!research) {
+    const signal=await bindings.DB.prepare('SELECT type FROM signals WHERE id=?').bind(evidenceId).first<{type:string}>();
+    return signal
+      ? refusal('The cited signal is not a current one-to-one email enquiry from this person on this deal, or the person has since asked for no follow-up.',`For someone who asked through a form, use the submission’s signal_id from orbit.forms.submissions while its page is still published. For someone you researched, use the email_eligibility claim${claims}.`,{field:'evidence_id'})
+      : refusal('No enquiry or evidence claim has this evidence_id.',`Use firstEmailEvidenceId from orbit.prospects.add, the claimId from orbit.prospects.record_claim (email_eligibility, supports), or the submission’s signal_id from orbit.forms.submissions. Existing claims are${claims||' listed by orbit.prospects.list'}.`,{field:'evidence_id'});
+  }
+  if(research.contactId!==state.recipient_contact_id||research.opportunityId!==state.opportunity_id)return refusal('The cited evidence is for a different person or deal than this draft.',
+    'Save the exact person and deal with orbit.prospects.select, record the evidence for them, then send that claim.',{field:'evidence_id'});
+  return refusal('A researched first email needs a current saved draft to the selected contact on your open selected opportunity. The person must have no stop, reply, earlier send, unsettled or scheduled email, or open reserved step.',
+    'Check this person’s other deals with orbit.drafts.read and orbit.signals.list. If an email is scheduled or a stop is recorded, leave them and carry on with other prospects.');
+}

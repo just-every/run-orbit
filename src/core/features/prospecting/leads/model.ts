@@ -63,6 +63,8 @@ export type LeadOutcome = {
   claims?:{fit?:string;email_eligibility?:string};
   /** The evidence_id orbit.prospects.contact takes for this lead's first email. */
   firstEmailEvidenceId?:string|null;
+  /** What a first email still needs, when this lead has no evidence for one. */
+  next?:string;
 };
 
 /** Default freshness of a lead's claims when the agent gives no expiry. */

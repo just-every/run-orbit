@@ -308,6 +308,7 @@ mkdir -p "$HOME/.orbit-tmp"
 export TMPDIR="$HOME/.orbit-tmp"
 "$HOME/reap" corepack pnpm@10.12.4 run build:app
 "$HOME/reap" corepack pnpm@10.12.4 run typecheck
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/first-sale.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-delegation.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-authority.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/workflow-custody.mjs

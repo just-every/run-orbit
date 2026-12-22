@@ -11,6 +11,7 @@ const std=[{class:'standard',facts:{measure:1}}];
 const sensitive=[...std,{class:'sensitive',facts:{kind:'protected_crm_fields',measure:1}}];
 const journey:any[]=[];
 const step=(id:string,tool:string,args:object,expect:object[]=std)=>journey.push({id,tool:`orbit.${tool}`,args,expect,inject:{confirmed:true,confirmExternal:true,classes:['standard'],policy:'autonomous'}});
+step('start','start.read',{});
 step('pipelines','pipelines.list',{});
 step('fixture','records.list',{kind:'opportunity',query:'Door specialist fixture opportunity',limit:1});
 step('fixture_contact','records.list',{kind:'contact',query:'Maya Chen',limit:1});
@@ -21,6 +22,22 @@ step('public_update','records.update',{kind:'company',id:from('public_company','
 journey.find(item=>item.id==='public_update').target={kind:'company',id:from('public_company','/id')};
 step('contact','records.create',{kind:'contact',record:{name:'Elliot Carter',company_id:from('public_company','/id')}});
 step('opportunity','records.create',{kind:'opportunity',record:{title:'Brightwork Team plan',stage_id:from('pipelines','/pipelines/0/stages/0/id'),value_cents:750000,company_id:from('public_company','/id'),contact_ids:[from('contact','/id')],primary_contact_id:from('contact','/id')}});
+// Each variant adds a stage to the fixture pipeline and deletes that empty stage again.
+const pipelineStages=(id:string)=>[0,1,2].map(index=>({id:from(id,`/pipelines/0/stages/${index}/id`),name:from(id,`/pipelines/0/stages/${index}/name`),
+ probability:from(id,`/pipelines/0/stages/${index}/probability`),required_fields:from(id,`/pipelines/0/stages/${index}/required_fields`),
+ stale_interval_days:from(id,`/pipelines/0/stages/${index}/stale_interval_days`)}));
+const pipelineTarget={id:from('pipelines','/pipelines/0/id'),name:from('pipelines','/pipelines/0/name')};
+step('save_pipeline','pipelines.save',{...pipelineTarget,revision:from('pipelines','/pipelines/0/revision'),stages:[...pipelineStages('pipelines'),{name:'Agreed scope',probability:60}]});
+step('change_pipeline','pipelines.save',{...pipelineTarget,revision:from('save_pipeline','/revision'),stages:pipelineStages('pipelines')},[...std,{class:'destructive',facts:{measure:1}}]);
+for(const id of ['save_pipeline','change_pipeline']){
+ const item=journey.find(item=>item.id===id);
+ item.target={kind:'pipeline',id:pipelineTarget.id};
+ delete item.inject;
+}
+step('decided_deal','records.create',{kind:'opportunity',record:{title:'Decided partner deal',stage_id:from('pipelines','/pipelines/0/stages/0/id'),value_cents:90000}});
+step('close_deal','records.close',{id:from('decided_deal','/id'),state:'lost',reason:'Chose another supplier'});
+journey.at(-1).target={kind:'opportunity',id:from('decided_deal','/id')};
+delete journey.at(-1).inject;
 step('protected_company','records.create',{kind:'company',record:{name:'Protected seller context',custom_fields:{private_note:'Protected internal buyer context'}}});
 step('protected_read','records.read',{kind:'company',id:from('protected_company','/id')},sensitive);
 step('protected_list','records.list',{kind:'company',query:'Protected seller context',limit:1},sensitive);
@@ -58,6 +75,7 @@ step('draft_discard','drafts.discard',{id:from('draft','/id'),revision:from('dra
 delete journey.find(item=>item.id==='draft_discard').inject;
 journey.find(item=>item.id==='draft_discard').target={kind:'draft',id:from('draft','/id')};
 step('definition','reports.update',{definition:{name:'Seller opportunities',description:'Count native opportunities, without causal revenue claims.',aggregation:'count',unit:'opportunities',sourceTypes:['opportunity'],sourceOperation:'graph.read',sourceFields:[],currency:null,missingPolicy:'incomplete',lateArrival:'recompute',attributionModel:'none',attributionWindowDays:30}});
+step('report_list','reports.list',{});
 step('report_preview','reports.preview',{id:from('definition','/id'),version:1,from:'2026-01-01T00:00:00Z',through:'2027-01-01T00:00:00Z'});
 step('report_snapshot','reports.compute',{id:from('definition','/id'),version:1,from:'2026-01-01T00:00:00Z',through:'2027-01-01T00:00:00Z',review_hash:from('report_preview','/reviewHash')});
 step('report_read','reports.read',{id:from('report_snapshot','/id')});

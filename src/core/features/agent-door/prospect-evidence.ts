@@ -16,8 +16,13 @@ const claimSchema = objectSchema({
   companyId: z.toJSONSchema(evidenceRecordId),
   expectedRevision: {type: 'integer', minimum: 1},
   dimension: {type: 'string', enum: [...prospectDimensions]},
-  value: {type: 'string'},
-  source: {type: 'object'},
+  value: {type: 'string', description: 'fit: fit or not_fit. role: the job title or role, up to 200 characters. timing: now, later or no_current_signal. email_eligibility: supports or raises_concern.'},
+  source: {type: 'object', description: 'Where you saw it. For a public page: kind external, url (https, without a query string), version (a title or date that identifies what you read), observedAt (UTC instant) and basis. '
+    + 'For a signal already in Orbit: kind signal, id, link (company, contact or opportunity, the record the signal is linked to) and basis. basis is observed or inferred.',
+    examples: [
+      {kind: 'external', url: 'https://example.com/team', version: 'Team page, December 2026', observedAt: '2026-12-01T09:00:00Z', basis: 'observed'},
+      {kind: 'signal', id: 'SIGNAL_ID', link: 'contact', basis: 'observed'},
+    ]},
   expiresAt: {type: 'string', format: 'date-time'},
   note: {type: 'string'},
 }, ['companyId','expectedRevision','dimension','value','source','expiresAt']);
@@ -52,7 +57,7 @@ export function prospectEvidenceTools(bindings: PlatformBindings) {
     }),
     defineTool({
       name: 'orbit.prospects.record_claim', title: 'Record dated prospect evidence',
-      description: 'Record one dated claim with its native signal or external citation. A claim supplies research evidence only.',
+      description: 'Record one dated claim with its native signal or external citation. expectedRevision is the selection’s current revision, returned by orbit.prospects.select and by each claim you record. A claim supplies research evidence only. The claimId of a current email_eligibility claim with the value supports is the evidence_id orbit.prospects.contact takes.',
       scope: prospectEvidenceScopes.write, readOnly: false, classes: ['standard'], untrusted: true,
       clauses: ['PROSPECT-002'], inputSchema: claimSchema, outputSchema, target,
       classify: standard,

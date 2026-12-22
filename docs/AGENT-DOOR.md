@@ -22,6 +22,52 @@ Use the native screens and their admission requirements for other customer
 sending, scheduling and calling, marketing handoff, provider sync,
 access administration and broader erasure.
 
+## Make the first sale on a new installation
+
+Call `orbit.start.read` with `records:read` first, and again whenever the next
+step is unclear. It returns the company and what it sells, the default
+pipeline’s stages, whether customer mail is connected, deal counts, and `next`:
+the open steps in order. Each step names the tool and scope an agent uses, or
+the page where a person acts. The steps grant nothing. Company policy still
+decides every call.
+
+1. **Stages.** Read `orbit.pipelines.list`. To change them, call
+   `orbit.pipelines.save` with `pipelines:write`, the pipeline’s `id`, its
+   `revision`, its `name` and every stage to keep with its `id`. Without `id` it
+   creates a pipeline. A stage you leave out is deleted. That is a destructive
+   action for company policy, and it is refused while the stage holds any deal.
+2. **A prospect.** [Bring in a lead](#bring-in-your-own-leads) with why it fits
+   and why this person may be emailed, or
+   [publish an enquiry form](#publish-and-renew-an-enquiry-form). When a lead has
+   no reason to be emailed, its result says in `next` what to record.
+3. **The first email.** Save it with `orbit.drafts.create`, then follow
+   [Make a first contact](#make-a-first-contact). A refusal names the fact that
+   stopped it and the call that moves on. If the deal changed after the draft
+   was saved, save a new draft. Only a person can revive the old one.
+4. **The reply.** `orbit.briefs.read` shows who answered.
+   [Work the reply](#act-on-a-reply) and move the deal to its next stage.
+5. **The result.** When the buyer decides, call `orbit.records.close` with
+   `records:write`, the deal `id`, `state` (`won` or `lost`) and the `reason`.
+   Set `value_cents` first when it is won. Closing cancels the deal’s scheduled
+   email. It is a sales record, never a payment or a signed contract. A closed
+   deal stays closed until a person reopens it on the deal page.
+6. **The numbers.** `orbit.reports.list` returns saved reports and the built-in
+   ones. Save a built-in `definition` with `orbit.reports.update`, then call
+   `orbit.reports.preview` with its `id`, `version` and the first and last
+   calendar month. `sales-reasons` counts won and lost deals by reason.
+   `sales-monthly` holds every measure. `orbit.reports.compute` saves the
+   reviewed result.
+
+```json
+{"name":"orbit.reports.preview","arguments":{"id":"REPORT_ID","version":1,"from":"2026-11","through":"2026-12"}}
+```
+
+A person still confirms the workspace, connects the customer-mail sender in
+Settings › Mail, sets company policy, issues grants, approves held actions and
+reopens a closed deal. `records:write` includes closing a deal, so review
+grants issued before `orbit.records.close` existed. `pipelines:write` is a
+separate grant.
+
 ## Publish and renew an enquiry form
 
 Use a signed Business grant for an active full operator. Ask only for the scopes
@@ -1700,6 +1746,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.obligations.accept` | `handoffs:write` | standard |
 | `orbit.operations.read` | `operations:read` | standard |
 | `orbit.pipelines.list` | `records:read` | standard |
+| `orbit.pipelines.save` | `pipelines:write` | standard, destructive |
 | `orbit.prospects.add` | `prospects:write` | standard |
 | `orbit.prospects.callback_status` | `prospects:read` | standard |
 | `orbit.prospects.contact` | `outreach:send` | external |
@@ -1710,6 +1757,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.prospects.record_claim` | `prospects:write` | standard |
 | `orbit.prospects.select` | `prospects:write` | standard |
 | `orbit.prospects.withdraw_claim` | `prospects:write` | standard |
+| `orbit.records.close` | `records:write` | standard |
 | `orbit.records.create` | `records:write` | standard |
 | `orbit.records.list` | `records:read` | standard, sensitive |
 | `orbit.records.read` | `records:read` | standard, sensitive |
@@ -1717,6 +1765,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.reports.compute` | `reports:write` | standard, sensitive |
 | `orbit.reports.delete` | `reports:write` | destructive |
 | `orbit.reports.deletion_preview` | `reports:write` | standard |
+| `orbit.reports.list` | `reports:read` | standard |
 | `orbit.reports.preview` | `reports:read` | standard, sensitive |
 | `orbit.reports.read` | `reports:read` | standard, sensitive |
 | `orbit.reports.update` | `reports:write` | standard |
@@ -1724,6 +1773,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.signals.list` | `signals:read` | standard |
 | `orbit.signals.read` | `signals:read` | standard, sensitive |
 | `orbit.sources.read` | `sources:read` | standard |
+| `orbit.start.read` | `records:read` | standard |
 | `orbit.workflows.activate` | `workflows:activate` | live |
 | `orbit.workflows.drafts` | `workflows:preview` | standard |
 | `orbit.workflows.list` | `workflows:read` | standard |

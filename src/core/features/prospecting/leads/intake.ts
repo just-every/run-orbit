@@ -138,7 +138,10 @@ export class LeadIntake {
     if (lead.eligibility && contactId) claims.email_eligibility = await claim('email_eligibility',lead.eligibility.value,'contact','observed',lead.eligibility.basis,expires(lead.eligibility.expiresAt));
     const ready = lead.fit.value==='fit' && lead.eligibility?.value==='supports' && opportunityId;
     return {index,outcome:'added',companyId,...(contactId?{contactId}:{}),...(opportunityId?{opportunityId}:{}),leadId,selected:true,claims,
-      firstEmailEvidenceId:ready ? claims.email_eligibility! : null};
+      firstEmailEvidenceId:ready ? claims.email_eligibility! : null,
+      ...(lead.fit.value==='fit' && opportunityId && !lead.eligibility ? {next:email
+        ? `A first email needs a reason this person may be emailed. When you have one, call orbit.prospects.record_claim with companyId ${companyId}, expectedRevision ${revision}, dimension email_eligibility, value supports, the source you saw it in and expiresAt. Its claimId is the evidence_id orbit.prospects.contact takes.`
+        : 'This person has no email address, so there is no first email to send yet.'} : {})};
   }
 
   /** PROSPECT-001: an existing company is linked by its domain key, or by its

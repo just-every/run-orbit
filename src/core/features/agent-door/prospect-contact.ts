@@ -5,7 +5,7 @@ import {answerScope,conversation,conversationTool} from './prospect-conversation
 import {unavailable} from './conversation-history';
 import {digest} from '../../../base/modules/agent-door/execution.ts';
 import type {PlatformBindings} from '../../platform/assets';
-import {createOutboundMail, transientSubmission, type OutboundMail} from '../../platform/outbound-mail';
+import {transientSubmission, type OutboundMail} from '../../platform/outbound-mail';
 import {renderDraft, requireRendered} from '../drafts/render';
 import {inquiryDisclosure, prospectInquirySql} from '../prospecting/inquiry-authority';
 import {openDraftFence} from '../obligations/repository';
@@ -20,7 +20,9 @@ import {nextPermitted, permitted} from '../outreach/time';
 import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../records/suppression';
 import {WorkbenchError} from '../workbench/repository';
 import {ProspectEvidence} from '../prospecting/evidence';
+import {contactRefusal} from './contact-refusal';
 import {fullSeller} from './evidence';
+import {customerSender, senderMissing} from './mail-sender';
 import {AgentAccess, agentDatabase} from './native-access';
 import {objectSchema, outputSchema, string} from './records';
 import {z} from 'zod';
@@ -176,7 +178,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const id = String(args.id), revision = Number(args.revision), actor = ctx.person.id;
     const db = await draftMailDatabase(root,id);
     const research = await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(String(args.evidence_id));
-    if (research?.refusal) throw new ToolRefusal('resource_unavailable',research.refusal,{reason:research.refusal});
+    if (research?.refusal) throw new ToolRefusal('resource_unavailable',research.refusal,{reason:research.refusal,
+      next:`Read the person's claims at orbit://prospects/${research.companyId} (prospects:read). Record what is missing or out of date with orbit.prospects.record_claim, then resend with the current email_eligibility claim's id and a new idempotency_key.`});
     const history = continuing
       ? await conversation(db,root,args,await new AgentAccess(bindings,ctx).fullOperator(),research) : null;
     const sql = history?.sql ?? candidateSql(db,research ? 'research' : 'inquiry');
@@ -184,20 +187,15 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const candidate = await root.prepare(sql).bind(id,actor,revision,null,String(args.evidence_id),input).first<Candidate>();
     if (!candidate || !email.safeParse(candidate.recipient).success) {
       if (continuing) unavailable('This needs a fresh draft on your open deal, an exact permitted recipient, current evidence and an unambiguous accepted message. Check for a newer reply, stop or competing delivery.');
-      const reason=research
-        ? 'A researched first email needs a current saved draft to the selected contact on your open selected opportunity. The person must have no stop, reply, earlier send, unsettled or scheduled email, or open reserved step.'
-        : 'An eligible first email needs a current saved draft for a permitted recipient on your open opportunity with a current one-to-one inquiry from that person.';
-      throw new ToolRefusal('resource_unavailable',reason,{reason});
+      throw await contactRefusal(bindings,{id,revision,evidenceId:String(args.evidence_id),actor,recordMail:isRecordMailDatabase(db),research});
     }
     // A check must not create a matching context during discovery or approval.
     const tokens = await (await privacyMatcher(root,[]))(candidate.recipient);
     if (await root.prepare(`SELECT 1 WHERE ${suppressionPredicate(tokens)}`).first()) {
       throw new ToolRefusal('resource_unavailable','The recipient is suppressed for email. Nothing was sent.',{reason:'The recipient is suppressed for email.',next:'Do not email this person; carry on with other prospects.'});
     }
-    const mail = createOutboundMail(bindings);
-    if (!mail || mail.provider==='development') {
-      throw new ToolRefusal('native_unavailable','There is no authorized installation customer-mail sender. Nothing was sent.',{reason:'There is no authorized installation customer-mail sender.'});
-    }
+    const mail = customerSender(bindings);
+    if (!mail) throw senderMissing(bindings);
     const optOutTransport = mail.provider!=='rer'||Boolean(mail.optOutOrigin);
     const rendered = await renderDraft(db,id,actor);
     requireRendered(rendered.review);
