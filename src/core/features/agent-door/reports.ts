@@ -6,7 +6,7 @@ import {OperationsStore} from '../operations/store';
 import {domainEventStatements} from '../effects/event-statements';
 import {ForecastRepository} from '../forecast/repository';
 import {dealForecastSchema} from '../forecast/schema';
-import {salesDefinition} from '../analytics/sales-definition';
+import {isSalesBody,salesDefinition,salesSuite} from '../analytics/sales-definition';
 import {z} from 'zod';
 import type {PlatformBindings} from '../../platform/assets';
 import {nativeRecords,recordRisk,projectedValue,objectSchema,outputSchema,standard,string} from './records';
@@ -16,6 +16,30 @@ import {agentDatabase} from './native-access';
 async function nativeReports(bindings:PlatformBindings,ctx:ToolContext|ResourceContext) {
   await fullSeller(bindings,ctx);const {access,actor}=await nativeRecords(bindings,ctx),db='actor' in ctx?agentDatabase(bindings.DB,access,actor,ctx):bindings.DB;
   return {actor,metrics:new AnalyticsMetrics(new OperationsStore(db,access,domainEventStatements),new NativeAnalyticsSources(access)),forecast:new ForecastRepository(db,access)};
+}
+type NativeReports=Awaited<ReturnType<typeof nativeReports>>;
+const month=/^\d{4}-(0[1-9]|1[0-2])$/;
+const periodSchema={anyOf:[{type:'string',format:'date-time'},{type:'string',pattern:month.source}]};
+const periodHelp='A sales report (kind sales) takes from and through as its first and last calendar month, YYYY-MM, both included. A metric takes UTC instants from (included) and through (excluded).';
+/** A sales definition is measured by local calendar month and a metric between
+ * two instants, as on the native report pages. Never convert one to the other. */
+async function reportKind(bindings:PlatformBindings,actor:NativeReports['actor'],metrics:AnalyticsMetrics,args:Record<string,unknown>) {
+  const id=String(args.id);
+  await metrics.permit(actor,'analytics.read',id);await metrics.sales.shares.assertVisible(actor,id);
+  const body=await bindings.DB.prepare('SELECT body_json FROM analytics_definitions WHERE workspace_id=? AND id=? AND version=?').bind(actor.workspaceId,id,Number(args.version)).first<string>('body_json');
+  if(!body)throw new ToolRefusal('resource_unavailable','No saved report has this id and version.',{next:'Take the id and version from orbit.reports.list, or save a definition with orbit.reports.update.'});
+  const sales=isSalesBody(JSON.parse(body)),wrong=(['from','through'] as const).find(field=>month.test(String(args[field]))!==sales);
+  if(wrong)throw new ToolRefusal('invalid_arguments',sales?'A sales report is measured by calendar month.':'A metric is measured between two UTC instants.',{field:wrong,
+    next:sales?'Resend with from and through as YYYY-MM, the first and last month to include.':'Resend with from and through as UTC instants such as 2026-12-01T00:00:00Z.'});
+  return sales;
+}
+type ReportArguments=[string,number,string,string];
+const reportArguments=(args:Record<string,unknown>):ReportArguments=>[String(args.id),Number(args.version),String(args.from),String(args.through)];
+async function previewReport(bindings:PlatformBindings,actor:NativeReports['actor'],metrics:AnalyticsMetrics,args:Record<string,unknown>) {
+  return await reportKind(bindings,actor,metrics,args)?metrics.sales.preview(actor,...reportArguments(args)):metrics.preview(actor,...reportArguments(args));
+}
+async function saveReport(bindings:PlatformBindings,actor:NativeReports['actor'],metrics:AnalyticsMetrics,args:Record<string,unknown>) {
+  return await reportKind(bindings,actor,metrics,args)?metrics.sales.save(actor,...reportArguments(args),String(args.review_hash)):metrics.compute(actor,...reportArguments(args),undefined,String(args.review_hash));
 }
 /** The classification uses the exact native lineage/returned fields, never
  * an agent's sensitivity flag or unrelated private rows in the workspace. */
@@ -51,6 +75,12 @@ export function reportTools(bindings:PlatformBindings) {
   // not admit Zod's redundant propertyNames:{type:'string'} annotation.
   delete (metricSchema.properties!.filters as Record<string,unknown>).propertyNames;
   return [
+    defineTool({name:'orbit.reports.list',title:'Find reports and built-in sales measures',description:'List the saved report definitions you may open, newest version first, and the built-in sales reports. To use a built-in one, pass its definition unchanged to orbit.reports.update, then call orbit.reports.preview with the returned id, version 1 and the first and last calendar month, such as 2026-11 and 2026-12. sales-reasons counts won and lost deals by reason; sales-monthly holds every measure.',scope:'reports:read',readOnly:true,
+      inputSchema:objectSchema({}),outputSchema,classes:['standard'],clauses:['REPORT-001'],untrusted:true,classify:async(_args,ctx)=>{await fullSeller(bindings,ctx);return standard();},
+      run:async(_args,ctx)=>{
+        const {actor,metrics}=await nativeReports(bindings,ctx),rows=await metrics.list(actor) as Array<{id:string;version:number;body_json:string;created_at:string}>;
+        return {result:{saved:rows.map(({id,version,body_json,created_at})=>{const {name,description,kind}=JSON.parse(body_json) as {name:string;description:string;kind?:string};return {id,version,name,description,kind:kind??'metric',created_at};}),built_in:salesSuite}};
+      }}),
     defineTool({name:'orbit.reports.read',title:'Read native report evidence',description:'Read a saved native report snapshot with its exact source dependencies and measurement limits. It never delivers a report.',scope:'reports:read',readOnly:true,
       inputSchema:objectSchema({id:string}),outputSchema,classes:['standard','sensitive'],clauses:['REPORT-001'],untrusted:true,classify:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);return reportRisk(bindings,await metrics.read(actor,String(args.id)),actor.workspaceId);},
       run:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);return {result:await metrics.read(actor,String(args.id))};}}),
@@ -58,14 +88,14 @@ export function reportTools(bindings:PlatformBindings) {
       inputSchema:objectSchema({id:string,version:{type:'integer',minimum:1},definition:{anyOf:[metricSchema,z.toJSONSchema(salesDefinition)]}},['definition']),outputSchema,classes:['standard'],clauses:['REPORT-001'],untrusted:true,
       classify:async(_args,ctx)=>{await fullSeller(bindings,ctx);return standard();},summary:args=>({target:{id:String(args.id),name:String((args.definition as {name:string}).name)},items:[`Version: ${args.version}`,JSON.stringify(args.definition)]}),
       run:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);const id=args.id?String(args.id):crypto.randomUUID(),version=Number(args.version??1);const result=await metrics.define(actor,id,version,args.definition);ctx.emit('report.updated',`orbit://reports/${id}/definition/${version}`);return {result};}}),
-    defineTool({name:'orbit.reports.preview',title:'Preview native report measurement',description:'Read the current native report measurement and its source-bound review hash without saving a snapshot.',scope:'reports:read',readOnly:true,
-      inputSchema:objectSchema({id:string,version:{type:'integer',minimum:1},from:{type:'string',format:'date-time'},through:{type:'string',format:'date-time'}}),outputSchema,classes:['standard','sensitive'],clauses:['REPORT-001'],untrusted:true,
-      classify:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);return reportRisk(bindings,await metrics.preview(actor,String(args.id),Number(args.version),String(args.from),String(args.through)),actor.workspaceId);},
-      run:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);return {result:await metrics.preview(actor,String(args.id),Number(args.version),String(args.from),String(args.through))};}}),
-    defineTool({name:'orbit.reports.compute',title:'Save a source-bound report snapshot',description:'Compute and save the native measurement only when its exact preview hash is still current. No external delivery is started.',scope:'reports:write',readOnly:false,
-      inputSchema:objectSchema({id:string,version:{type:'integer',minimum:1},from:{type:'string',format:'date-time'},through:{type:'string',format:'date-time'},review_hash:{type:'string',pattern:'^[a-f0-9]{64}$'}}),outputSchema,classes:['standard','sensitive'],clauses:['REPORT-001'],untrusted:true,
-      classify:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);return reportRisk(bindings,await metrics.preview(actor,String(args.id),Number(args.version),String(args.from),String(args.through)),actor.workspaceId);},summary:args=>({target:{id:String(args.id)},items:[`Version: ${args.version}`,`From: ${args.from}`,`Through: ${args.through}`,`Native review: ${args.review_hash}`]}),
-      run:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);const result=await metrics.compute(actor,String(args.id),Number(args.version),String(args.from),String(args.through),undefined,String(args.review_hash));const id=result.id;ctx.emit('report.computed',`orbit://reports/${id}`);return {result,resources:[{uri:`orbit://reports/${id}`,name:'Native report snapshot'}]};}}),
+    defineTool({name:'orbit.reports.preview',title:'Preview native report measurement',description:'Read the current native report measurement and its source-bound review hash without saving a snapshot. '+periodHelp,scope:'reports:read',readOnly:true,
+      inputSchema:objectSchema({id:string,version:{type:'integer',minimum:1},from:periodSchema,through:periodSchema}),outputSchema,classes:['standard','sensitive'],clauses:['REPORT-001'],untrusted:true,
+      classify:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);return reportRisk(bindings,await previewReport(bindings,actor,metrics,args),actor.workspaceId);},
+      run:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);return {result:await previewReport(bindings,actor,metrics,args)};}}),
+    defineTool({name:'orbit.reports.compute',title:'Save a source-bound report snapshot',description:'Compute and save the native measurement only when its exact preview hash is still current. No external delivery is started. '+periodHelp,scope:'reports:write',readOnly:false,
+      inputSchema:objectSchema({id:string,version:{type:'integer',minimum:1},from:periodSchema,through:periodSchema,review_hash:{type:'string',pattern:'^[a-f0-9]{64}$'}}),outputSchema,classes:['standard','sensitive'],clauses:['REPORT-001'],untrusted:true,
+      classify:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);return reportRisk(bindings,await previewReport(bindings,actor,metrics,args),actor.workspaceId);},summary:args=>({target:{id:String(args.id)},items:[`Version: ${args.version}`,`From: ${args.from}`,`Through: ${args.through}`,`Native review: ${args.review_hash}`]}),
+      run:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);const result=await saveReport(bindings,actor,metrics,args);const id=result.id;ctx.emit('report.computed',`orbit://reports/${id}`);return {result,resources:[{uri:`orbit://reports/${id}`,name:'Native report snapshot'}]};}}),
     defineTool({name:'orbit.reports.deletion_preview',title:'Review saved report deletion',description:'Read the exact definition versions and snapshot identities that native report deletion would remove. Only a current report manager may inspect this scope.',scope:'reports:write',readOnly:true,
       inputSchema:objectSchema({id:{type:'string',pattern:'^[a-z0-9_-]{1,100}$'}}),outputSchema,classes:['standard'],clauses:['SURFACE-007'],
       classify:async(args,ctx)=>{const {actor,metrics}=await nativeReports(bindings,ctx);await metrics.sales.removalPreview(actor,String(args.id));return standard();},

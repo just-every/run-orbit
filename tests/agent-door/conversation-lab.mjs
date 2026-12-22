@@ -113,7 +113,7 @@ export async function lab(open = true) {
       evidence_id:person.firstEmailEvidenceId,message_id:first.id,reply_signal_id:reply?.id??null,idempotency_key:key()};
   }
   const send = (args,grant=args.reply_signal_id?answerScope:scope,state) => call(name,args,grant,state);
-  return {worker,edge,mail,operator,done,lead,readDraft,draft,question,args,send,sends};
+  return {worker,provider,edge,mail,operator,done,lead,readDraft,draft,question,args,send,sends};
 }
 
 export async function pending(lab,input) {

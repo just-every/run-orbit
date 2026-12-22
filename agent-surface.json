@@ -329,6 +329,18 @@
       ]
     },
     {
+      "name": "orbit.opp.lifecycle",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "OPP-001",
+        "SURFACE-002"
+      ]
+    },
+    {
       "name": "orbit.pipelines.list",
       "scope": "records:read",
       "readOnly": true,
@@ -337,6 +349,43 @@
       ],
       "clauses": [
         "OPP-009"
+      ]
+    },
+    {
+      "name": "orbit.pipelines.save",
+      "scope": "pipelines:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "destructive"
+      ],
+      "clauses": [
+        "OPP-009",
+        "SURFACE-002",
+        "SURFACE-007"
+      ]
+    },
+    {
+      "name": "orbit.proposals.list",
+      "scope": "records:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-001"
+      ]
+    },
+    {
+      "name": "orbit.proposals.record",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-001",
+        "SIGNAL-002"
       ]
     },
     {
@@ -548,6 +597,17 @@
       ]
     },
     {
+      "name": "orbit.reports.list",
+      "scope": "reports:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "REPORT-001"
+      ]
+    },
+    {
       "name": "orbit.reports.preview",
       "scope": "reports:read",
       "readOnly": true,
@@ -627,6 +687,18 @@
       ],
       "clauses": [
         "SIGNAL-001"
+      ]
+    },
+    {
+      "name": "orbit.start.read",
+      "scope": "records:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SURFACE-001",
+        "SURFACE-002"
       ]
     },
     {
@@ -828,6 +900,27 @@
   },
   "escalations": [],
   "journey": [
+    {
+      "id": "start",
+      "tool": "orbit.start.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
     {
       "id": "pipelines",
       "tool": "orbit.pipelines.list",
@@ -1081,6 +1174,218 @@
           "standard"
         ],
         "policy": "autonomous"
+      }
+    },
+    {
+      "id": "save_pipeline",
+      "tool": "orbit.pipelines.save",
+      "args": {
+        "id": {
+          "$from": "pipelines",
+          "pointer": "/pipelines/0/id"
+        },
+        "name": {
+          "$from": "pipelines",
+          "pointer": "/pipelines/0/name"
+        },
+        "revision": {
+          "$from": "pipelines",
+          "pointer": "/pipelines/0/revision"
+        },
+        "stages": [
+          {
+            "id": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/0/id"
+            },
+            "name": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/0/name"
+            },
+            "probability": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/0/probability"
+            },
+            "required_fields": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/0/required_fields"
+            },
+            "stale_interval_days": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/0/stale_interval_days"
+            }
+          },
+          {
+            "id": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/1/id"
+            },
+            "name": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/1/name"
+            },
+            "probability": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/1/probability"
+            },
+            "required_fields": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/1/required_fields"
+            },
+            "stale_interval_days": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/1/stale_interval_days"
+            }
+          },
+          {
+            "id": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/2/id"
+            },
+            "name": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/2/name"
+            },
+            "probability": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/2/probability"
+            },
+            "required_fields": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/2/required_fields"
+            },
+            "stale_interval_days": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/2/stale_interval_days"
+            }
+          },
+          {
+            "name": "Agreed scope",
+            "probability": 60
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "pipeline",
+        "id": {
+          "$from": "pipelines",
+          "pointer": "/pipelines/0/id"
+        }
+      }
+    },
+    {
+      "id": "change_pipeline",
+      "tool": "orbit.pipelines.save",
+      "args": {
+        "id": {
+          "$from": "pipelines",
+          "pointer": "/pipelines/0/id"
+        },
+        "name": {
+          "$from": "pipelines",
+          "pointer": "/pipelines/0/name"
+        },
+        "revision": {
+          "$from": "save_pipeline",
+          "pointer": "/revision"
+        },
+        "stages": [
+          {
+            "id": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/0/id"
+            },
+            "name": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/0/name"
+            },
+            "probability": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/0/probability"
+            },
+            "required_fields": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/0/required_fields"
+            },
+            "stale_interval_days": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/0/stale_interval_days"
+            }
+          },
+          {
+            "id": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/1/id"
+            },
+            "name": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/1/name"
+            },
+            "probability": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/1/probability"
+            },
+            "required_fields": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/1/required_fields"
+            },
+            "stale_interval_days": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/1/stale_interval_days"
+            }
+          },
+          {
+            "id": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/2/id"
+            },
+            "name": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/2/name"
+            },
+            "probability": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/2/probability"
+            },
+            "required_fields": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/2/required_fields"
+            },
+            "stale_interval_days": {
+              "$from": "pipelines",
+              "pointer": "/pipelines/0/stages/2/stale_interval_days"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "destructive",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "pipeline",
+        "id": {
+          "$from": "pipelines",
+          "pointer": "/pipelines/0/id"
+        }
       }
     },
     {
@@ -1472,6 +1777,77 @@
       }
     },
     {
+      "id": "proposal_record",
+      "tool": "orbit.proposals.record",
+      "args": {
+        "opportunity_id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        },
+        "source": "Synthetic proposal tool",
+        "proposal_id": "synthetic-proposal-001",
+        "revision": 1,
+        "status": "sent",
+        "occurred_at": "2025-12-01T00:00:00Z",
+        "title": "Brightwork Team plan",
+        "buyer_email": {
+          "$from": "fixture_contact",
+          "pointer": "/items/0/fields/email"
+        },
+        "amount_minor": 750000,
+        "currency": "USD"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        }
+      }
+    },
+    {
+      "id": "proposal_list",
+      "tool": "orbit.proposals.list",
+      "args": {
+        "opportunity_id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
       "id": "handoff",
       "tool": "orbit.handoffs.read",
       "args": {
@@ -1854,6 +2230,27 @@
           "attributionWindowDays": 30
         }
       },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "report_list",
+      "tool": "orbit.reports.list",
+      "args": {},
       "expect": [
         {
           "class": "standard",
@@ -2298,6 +2695,103 @@
           "standard"
         ],
         "policy": "autonomous"
+      }
+    },
+    {
+      "id": "closing_deal",
+      "tool": "orbit.records.create",
+      "args": {
+        "kind": "opportunity",
+        "record": {
+          "title": "Deal the customer declined",
+          "stage_id": {
+            "$from": "fixture",
+            "pointer": "/items/0/fields/stage_id"
+          },
+          "value_cents": 750000
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "closing_read",
+      "tool": "orbit.records.read",
+      "args": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "closing_deal",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "deal_closed",
+      "tool": "orbit.opp.lifecycle",
+      "args": {
+        "id": {
+          "$from": "closing_deal",
+          "pointer": "/id"
+        },
+        "state": "lost",
+        "reason": "Signed with another supplier",
+        "expected_revision": {
+          "$from": "closing_read",
+          "pointer": "/ref/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "closing_deal",
+          "pointer": "/id"
+        }
       }
     },
     {

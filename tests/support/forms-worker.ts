@@ -6,7 +6,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/bas
 import {isolatedDatabase} from './isolated-database';
 
 /** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
-export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; respond?:()=>Promise<Response>},eventKey=mail?.eventKey){
+export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; config?:string; setup?:object; respond?:()=>Promise<Response>},eventKey=mail?.eventKey){
  const port=await availablePort(),origin='https://127.0.0.1:'+port,issuer='https://business.example.test',installationId='orbit-forms',business='test-business';
  const {privateKey,publicKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
  const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},email='owner@orbit.example.test';
@@ -24,7 +24,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
  const returnRoutes=new Map<string,string>();
  let runtime=new unstable_DevEnv(),cookie='',rpc=0,outbound=0;
  const start=async()=>{
-  const instance=await runtime.startWorker({config:'dist/server/wrangler.json',bindings,dev:{
+  const instance=await runtime.startWorker({config:mail?.config??'dist/server/wrangler.json',bindings,dev:{
    remote:false,persist:fixture.directory,watch:false,inspector:false,origin:{secure:true},server:{hostname:'127.0.0.1',port},
    outboundService:async request=>{
     if(mail && request.method==='POST' && request.url==='https://api.sendgrid.com/v3/mail/send'){
@@ -88,7 +88,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   const claim=await request('/auth/owner-claim',{token,displayName:'Test Owner',returnTo:'/setup'});
   assert.equal(claim.status,303);
   cookie=claim.headers.get('set-cookie')!.split(';')[0];
-  assert.equal((await native('/api/v1/setup',{ownerName:'Test Owner',name:'Test Business',timezone:mail?.timezone??'UTC',currency:'USD',stages:'Open\nQualified\nProposal'})).status,200);
+  assert.equal((await native('/api/v1/setup',{ownerName:'Test Owner',name:'Test Business',timezone:mail?.timezone??'UTC',currency:'USD',stages:'Open\nQualified\nProposal',...mail?.setup})).status,200);
   async function settings(rev:number,detached=false,team:object[]=[]){
    const settings=await signJws(privateKey,'test','rer-business-settings+jwt',{...claims,sub:installationId,business,jti:crypto.randomUUID(),
     rev,values:{display_name:'Test Business'},logo:null,team,owner_id:ctx.person.sub,...(detached?{detached}:{})});

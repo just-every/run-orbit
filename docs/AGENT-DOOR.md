@@ -22,6 +22,72 @@ Use the native screens and their admission requirements for other customer
 sending, scheduling and calling, marketing handoff, provider sync,
 access administration and broader erasure.
 
+## Make the first sale on a new installation
+
+Call `orbit.start.read` with `records:read` first, and again whenever the next
+step is unclear. It returns the company and what it sells, the default
+pipeline’s stages, whether customer mail is connected, deal counts, and `next`:
+the open steps in order. Each step names the tool and scope an agent uses, or
+the page where a person acts. The steps grant nothing. Company policy still
+decides every call.
+
+1. **Stages.** Read `orbit.pipelines.list`. To change them, call
+   `orbit.pipelines.save` with `pipelines:write`, the pipeline’s `id`, its
+   `revision`, its `name` and every stage to keep with its `id`. Without `id` it
+   creates a pipeline. A stage you leave out is deleted. That is a destructive
+   action for company policy, and it is refused while the stage holds any deal.
+2. **A prospect.** [Bring in a lead](#bring-in-your-own-leads) with why it fits
+   and why this person may be emailed, or
+   [publish an enquiry form](#publish-and-renew-an-enquiry-form). When a lead has
+   no reason to be emailed, its result says in `next` what to record.
+3. **The first email.** Save it with `orbit.drafts.create`, then follow
+   [Make a first contact](#make-a-first-contact). A refusal names the fact that
+   stopped it and the call that moves on. If the deal changed after the draft
+   was saved, save a new draft. Only a person can revive the old one.
+4. **The reply.** `orbit.briefs.read` shows who answered.
+   [Work the reply](#act-on-a-reply) and move the deal to its next stage.
+5. **The result.** When the buyer decides, [close the deal](#close-a-deal).
+   Set `value_cents` first when it is won.
+6. **The numbers.** `orbit.reports.list` returns saved reports and the built-in
+   ones. Save a built-in `definition` with `orbit.reports.update`, then call
+   `orbit.reports.preview` with its `id`, `version` and the first and last
+   calendar month. `sales-reasons` counts won and lost deals by reason.
+   `sales-monthly` holds every measure. `orbit.reports.compute` saves the
+   reviewed result.
+
+```json
+{"name":"orbit.reports.preview","arguments":{"id":"REPORT_ID","version":1,"from":"2026-11","through":"2026-12"}}
+```
+
+A person still confirms the workspace, connects the customer-mail sender in
+Settings › Mail, sets company policy, issues grants, approves held actions and
+reopens a closed deal. `pipelines:write` is a separate grant.
+
+## Close a deal
+
+Read the deal with `orbit.records.read`, then call `orbit.opp.lifecycle` with
+`records:write`, the deal `id`, `state` (`won` or `lost`), a `reason`, that
+read’s `ref.revision` as `expected_revision` and a new key. Take the reason for
+a yes or a no from the reply. Use `lost` for junk, a competitor or a poor fit.
+A deal that changed since you read it is refused. Company policy can hold the
+call for a person’s approval or block it. Pause and Stop end it.
+
+Closing takes the deal out of NOW, makes its unsent drafts out of date and
+cancels its scheduled email. It sends nothing. It is a sales result, never a
+payment or a signed contract. Closing a deal again the same way answers
+`changed: false` with the reason first saved. A deal closed the other way is
+refused. Only a person reopens a deal, on the deal’s page. Email that closing
+cancelled stays cancelled.
+
+`orbit.records.list` then shows `closed_at` and `close_reason`,
+`orbit.prospects.list` counts supplied deals won and lost by source, and
+`orbit.reports.preview` counts every deal by reason.
+
+This tool is the only one that closes a deal. Every `records:write` grant held
+by a full operator’s agent includes it, including grants issued before 0.4.59,
+so review those grants before updating. A collaborator’s agent and delegated
+record access cannot use it.
+
 ## Publish and renew an enquiry form
 
 Use a signed Business grant for an active full operator. Ask only for the scopes
@@ -338,6 +404,8 @@ and the supply report counts only supplied leads.
    `id`, `fields.stage_id`, `expected_revision` from `ref.revision` and a new
    key. Verify the same deal's `movementHistory` entry, actor, destination
    and time after receipt. A stage alone proves neither a reply nor a sale.
+6. **Close the deal when it is decided.** [Record it as won or
+   lost](#close-a-deal) with the reason from the reply.
 
 For a lost draft or stage update response, retry with the same agent,
 arguments and key within 30 days of completion. Check current authority and read back the
@@ -929,6 +997,60 @@ Suspend per-deal comparisons and preview use. Preserve key deadlines and lasting
 Keep the mail, timelines, suppression, erasures, grants, revocations and
 audit history. Do not replay forms or mail. Discard outstanding previews and
 review fresh input after upgrading again. The earlier preview can again include other deals' text.
+
+## Take a deal through a proposal
+
+Orbit does not make proposals. When the company makes them in another tool
+that you can also use, you carry the facts between the two. Nothing connects
+them behind your back, and Orbit works the same without one. You need
+`records:read` and `records:write` as a full operator's agent.
+
+1. **Take the facts from the deal.** `orbit.records.read` with
+   `kind: "opportunity"` gives the title, `value_cents`, `ref.revision` and
+   `contacts`, primary first. Read that contact for the exact name and email.
+   Make the proposal in the other tool from those values. Its own approval and
+   sending rules apply there. `orbit.records.update` moves the deal to the
+   stage your pipeline uses and corrects the value if the price changed.
+2. **Record what that tool says.** Copy its answer; do not interpret it:
+
+   ```json
+   {"name":"orbit.proposals.record","arguments":{"opportunity_id":"D","source":"Proposal tool","proposal_id":"P","revision":1,"status":"sent","occurred_at":1797899005037,"title":"Bakery counter","buyer_email":"ines@example.test","amount_minor":480000,"currency":"USD","idempotency_key":"P-1-sent"}}
+   ```
+
+   Use the same `source` name every time. `occurred_at` takes an ISO time or
+   milliseconds. `buyer_email` must be a contact on the deal.
+
+   - `sent`: delivered to the buyer and waiting.
+   - `changed`: a new revision exists that the buyer has not been sent.
+   - `signed`: the buyer accepted or signed it.
+   - `declined`: the buyer refused it.
+   - `expired`: its deadline passed.
+   - `withdrawn`: the company took it back.
+
+   A new revision sent to the buyer is `sent` with the higher revision. A
+   replacement with a new ID is another proposal on the same deal; say what it
+   replaces in `note`. A draft nobody has been sent needs no record.
+3. **Check the open ones.** On each turn call `orbit.proposals.list` with
+   `status: "sent"`, then `"changed"`. Read each `proposal_id` in its tool and
+   record what is new. `incomplete: true` means more than `limit` (100 at
+   most) match; narrow by `opportunity_id`.
+4. **Decide the deal.** A signature never closes a deal by itself, and a
+   refusal or an expiry never loses one. When the deal is decided,
+   [close it](#close-a-deal) with its reason.
+
+The same source, proposal, revision and status is saved once, whatever the
+idempotency key. A repeat answers `recorded: false` with the record as first
+saved. A repeat with another amount, a proposal already on another deal, a
+buyer who is not on the deal and a future time are refused with nothing saved,
+and the answer says what to do. Each record is on the deal's Activity and in
+the Brief as reported by you. It is inferred evidence: it changes no score,
+stage, value, queue or won and lost state, and it proves no delivery, signature
+or payment. Like any new evidence about a person, it puts the buyer’s unsent
+drafts out of date. A scheduled one is then not sent, and the deal returns to
+NOW when its time comes. Save a new draft if the email is still right.
+
+**Undo.** A saved record cannot be edited or removed by an agent. Record the
+later outcome, or tell a person about a wrong one.
 
 ## Make a first contact
 
@@ -1699,7 +1821,11 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.meetings.read` | `meetings:read` | standard |
 | `orbit.obligations.accept` | `handoffs:write` | standard |
 | `orbit.operations.read` | `operations:read` | standard |
+| `orbit.opp.lifecycle` | `records:write` | standard |
 | `orbit.pipelines.list` | `records:read` | standard |
+| `orbit.pipelines.save` | `pipelines:write` | standard, destructive |
+| `orbit.proposals.list` | `records:read` | standard |
+| `orbit.proposals.record` | `records:write` | standard |
 | `orbit.prospects.add` | `prospects:write` | standard |
 | `orbit.prospects.callback_status` | `prospects:read` | standard |
 | `orbit.prospects.contact` | `outreach:send` | external |
@@ -1717,6 +1843,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.reports.compute` | `reports:write` | standard, sensitive |
 | `orbit.reports.delete` | `reports:write` | destructive |
 | `orbit.reports.deletion_preview` | `reports:write` | standard |
+| `orbit.reports.list` | `reports:read` | standard |
 | `orbit.reports.preview` | `reports:read` | standard, sensitive |
 | `orbit.reports.read` | `reports:read` | standard, sensitive |
 | `orbit.reports.update` | `reports:write` | standard |
@@ -1724,6 +1851,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.signals.list` | `signals:read` | standard |
 | `orbit.signals.read` | `signals:read` | standard, sensitive |
 | `orbit.sources.read` | `sources:read` | standard |
+| `orbit.start.read` | `records:read` | standard |
 | `orbit.workflows.activate` | `workflows:activate` | live |
 | `orbit.workflows.drafts` | `workflows:preview` | standard |
 | `orbit.workflows.list` | `workflows:read` | standard |

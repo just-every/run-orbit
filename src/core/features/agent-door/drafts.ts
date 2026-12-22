@@ -2,7 +2,7 @@ import {obligation} from '../obligations/repository';
 import {defineTool,ToolRefusal,type ResourceDefinition} from '../../../base/modules/agent-door/index.ts';
 import {refused,reread} from './answers';
 import {DraftsRepository} from '../drafts/repository';
-import {DraftsService} from '../drafts/service';
+import {DraftRevisionConflict,DraftsService} from '../drafts/service';
 import {discardDraft} from '../drafts/discard';
 import {RecordMailRepository} from '../outreach/record-mail-repository';
 import {WorkbenchError} from '../workbench/repository';
@@ -56,7 +56,13 @@ export function draftTools(bindings:PlatformBindings) {
       revision:async(args,ctx)=>{await fullSeller(bindings,ctx);return (await read(String(args.id))).revision;},classify:async(_args,ctx)=>{await fullSeller(bindings,ctx);return standard();},
       summary:async(args,ctx)=>{await fullSeller(bindings,ctx);const draft=await read(String(args.id)),normalized=content('update',args);return {target:{id:draft.id,name:draft.subject},recipients:[String(args.recipient_email)],items:[normalized.subject,normalized.body]};},
       run:async(args,ctx)=>{await fullSeller(bindings,ctx);const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx),saved=await read(String(args.id));
-        const result=await new DraftsService(new DraftsRepository(db),{now:()=>new Date(ctx.now())}).updateDraft({id:saved.id,expectedRevision:args.expected_revision as number??saved.revision,recipientEmail:String(args.recipient_email),...content('update',args),actorId:ctx.person.id});
+        const result=await new DraftsService(new DraftsRepository(db),{now:()=>new Date(ctx.now())}).updateDraft({id:saved.id,expectedRevision:args.expected_revision as number??saved.revision,recipientEmail:String(args.recipient_email),...content('update',args),actorId:ctx.person.id}).catch(async error=>{
+          // The revision is current, so reading it again cannot help: the deal or person changed after this draft was written.
+          const now=error instanceof DraftRevisionConflict?await read(saved.id):null;
+          if(now?.isStale&&now.revision===saved.revision)throw new ToolRefusal('revision_conflict',`This draft is out of date${now.staleReason?`: ${now.staleReason}`:''}. It was not changed.`,{
+            reason:'stale_draft',next:'Read the deal again, then save the email it needs now with orbit.drafts.create. A person can still review this one in Orbit; orbit.drafts.discard removes it.'});
+          throw error;
+        });
         ctx.emit('draft.updated',`orbit://drafts/${saved.id}`);return {result:{draft:result},resources:[{uri:`orbit://drafts/${saved.id}`,name:'Updated draft'}]};}}),
     defineTool({
       name:'orbit.drafts.discard',title:'Discard an unsent draft',
