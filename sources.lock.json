@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "802c15524d64d4caef08f25adf208a39e28b33e03724f1ed53fdb61d356822c5",
+      "sha256": "981d3b41336734af3cdee3873ee81d4a1657d01d8d4fdf6cd6c93cd4e2fe8016",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -11851,7 +11851,7 @@
       "executable": false
     },
     "tests/support/prior-capture-upgrade.ts": {
-      "sha256": "b478f87132ec87740cdfc074fd89e27eb5f0c3040234ca7f62409b9aa7c933c2",
+      "sha256": "0ff6d5235e89815be898c255b20e9534757f577fafa7d870472b045511190273",
       "executable": false
     },
     "tests/support/prior-opt-out-continuity.ts": {

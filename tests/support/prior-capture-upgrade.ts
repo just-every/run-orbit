@@ -29,7 +29,7 @@ export async function priorCaptureUpgrade() {
     await mkdir(join(file, '..'), {recursive: true});
     await writeFile(file, gunzipSync(await readFile(join(fixture, 'store.sqlite.gz'))));
     const before = priorCaptureSnapshot(file), migrationStarted = Date.now();
-    execFileSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'd1', 'migrations', 'apply', 'DB', '--local', '--config', 'wrangler.jsonc', '--persist-to', directory], {env: {...process.env, CI: '1'}, encoding: 'utf8', timeout: 120_000});
+    execFileSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'd1', 'migrations', 'apply', 'DB', '--local', '--config', 'wrangler.jsonc', '--persist-to', directory], {env: {...process.env, CI: '1'}, encoding: 'utf8', timeout: 120_000, maxBuffer: 16 * 1024 * 1024});
     const after = priorCaptureSnapshot(file);
     const platform = await getPlatformProxy<{DB: D1Database}>({configPath: 'wrangler.jsonc', envFiles: ['tests/support/no-local-settings.env'], persist: {path: join(directory, 'v3')}, remoteBindings: false});
     let closed = false;

@@ -1883,8 +1883,9 @@ policy is decided again at the yes, so an act it now forbids does not run.
 Nothing runs after No, Stop, unpairing, Pause, or a withdrawn bearer, agent or
 consent. Ask again with the same `idempotency_key` under any current bearer to
 get the same request, and then its one receipt. A yes for an email also needs
-the recipient's sending hours, the sending limit and the evidence to allow it at
-that moment. Otherwise the request closes without sending, and the agent asks
+the sending limit and the evidence to allow it at that moment, and the
+recipient's sending hours unless the email answers the person's own enquiry or
+latest letter. Otherwise the request closes without sending, and the agent asks
 again with a new `idempotency_key`.
 A policy that Business sends later must keep every earlier withdrawal. An agent
 whose consent was withdrawn returns only under a new consent.
