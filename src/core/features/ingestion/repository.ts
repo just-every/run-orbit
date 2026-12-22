@@ -1,5 +1,5 @@
 import {publicFormSql} from '../forms/capture-authority';
-import {isNativeSource,signedSourcePredicate} from './source-authority';
+import {externalSourceSql,externalSourceTypes,isNativeSource,signedSource,signedSourcePredicate,websiteEnquirySource} from './source-authority';
 import { contactStopStatements } from '../records/suppression-effects';
 import { weights } from '../workbench/policies';
 import { createId } from '../../shared/ids';
@@ -16,6 +16,10 @@ import {formSchema,hiddenValues} from '../forms/definition';
 import {prepareReplyLink,replyEventKey,replyNotificationStatements} from '../notifications/reply-events';
 
 interface SourceAuthority {secret_ciphertext:string|null}
+interface PreparedIngest {id:string;linked:boolean;held?:string|null;statements:D1PreparedStatement[]}
+export interface SourceKind {websiteEnquiries:boolean;ownerId:string}
+const sourceType=(kind:SourceKind)=>kind.websiteEnquiries?websiteEnquirySource:signedSource;
+const sourceOwner=(kind:SourceKind)=>kind.websiteEnquiries?JSON.stringify({ownerId:kind.ownerId}):null;
 const contactFollowUpStop=(type:string)=>type==='email.replied'||type==='meeting.booked';
 export class IngestionRepository {
   constructor(readonly db:D1Database){}
@@ -27,31 +31,42 @@ export class IngestionRepository {
     ${publicFormSql}
     ORDER BY p.published_at DESC LIMIT 100`).all<{slug:string;operationId:string;revision:number;body_json:string}>()).results.map(({body_json,...form})=>({...form,parameters:hiddenValues(formSchema.parse(JSON.parse(body_json).form)).flatMap(item=>'parameter' in item?[item.parameter]:[])}));}
   async source(id:string){return this.db.prepare('SELECT id,type,enabled,secret_ciphertext,removed_at FROM signal_sources WHERE id=?').bind(id).first<{id:string;type:string;enabled:number;secret_ciphertext:string|null;removed_at:string|null}>();}
-  async sources(){return (await this.db.prepare('SELECT id,name,type,enabled,secret_ciphertext IS NOT NULL AS has_signing_secret,last_accepted_at,last_error,rejected_count,cursor FROM signal_sources WHERE removed_at IS NULL ORDER BY name').all()).results;}
-  async configure(input:{id:string;name:string;secret:string;enabled:boolean},security:SourceSecurity){
+  async sources(){return (await this.db.prepare(`SELECT id,name,type,enabled,secret_ciphertext IS NOT NULL AS has_signing_secret,last_accepted_at,last_error,rejected_count,cursor,CASE WHEN type='${websiteEnquirySource}' AND json_valid(cursor) THEN json_extract(cursor,'$.ownerId') END AS owner_id FROM signal_sources WHERE removed_at IS NULL ORDER BY name`).all()).results;}
+  async sellers(){return (await this.db.prepare("SELECT id,display_name AS name FROM operators WHERE status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id) ORDER BY setup_owner DESC,display_name").all<{id:string;name:string}>()).results;}
+  /** Marking a source lets its enquiries permit an email, so only the installation owner does it, for an active seller. */
+  async kind(websiteEnquiries:boolean,actor:string,ownerId=actor):Promise<SourceKind>{
+    if(websiteEnquiries&&!await this.db.prepare("SELECT 1 FROM operators WHERE id=? AND setup_owner=1 AND status='active'").bind(actor).first())throw new IngestionError(403,'Only the installation owner can mark a source as sending website enquiries.');
+    if(websiteEnquiries&&!(await this.sellers()).some(seller=>seller.id===ownerId))throw new IngestionError(400,'Choose an active seller for new enquiries.');
+    return {websiteEnquiries,ownerId};
+  }
+  /** Without `kind`, a new source sends events and an existing one keeps what the owner marked. */
+  async configure(input:{id:string;name:string;secret:string;enabled:boolean;kind?:SourceKind},security:SourceSecurity){
     const source=await this.source(input.id);
     if(source?.removed_at)throw new IngestionError(404,'Source not found.');
     if(isNativeSource(input.id,source?.type))throw new IngestionError(403,'Capture and mail provider sources cannot accept signed events.');
     const now=new Date().toISOString();
-    const result=await this.db.prepare(`INSERT INTO signal_sources(id,name,type,enabled,created_at,updated_at,secret_ciphertext) VALUES(?,?,'signed_webhook',?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,enabled=excluded.enabled,secret_ciphertext=excluded.secret_ciphertext,updated_at=excluded.updated_at WHERE removed_at IS NULL AND ${signedSourcePredicate}`).bind(input.id,input.name,Number(input.enabled),now,now,await security.seal(input.secret)).run();
+    const result=await this.db.prepare(`INSERT INTO signal_sources(id,name,type,enabled,created_at,updated_at,secret_ciphertext,cursor) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET ${input.kind?'type=excluded.type,cursor=excluded.cursor,':''}name=excluded.name,enabled=excluded.enabled,secret_ciphertext=excluded.secret_ciphertext,updated_at=excluded.updated_at WHERE removed_at IS NULL AND ${signedSourcePredicate}${input.kind?` AND ${externalSourceSql}`:''}`).bind(input.id,input.name,input.kind?sourceType(input.kind):signedSource,Number(input.enabled),now,now,await security.seal(input.secret),input.kind?sourceOwner(input.kind):null).run();
     if(result.meta.changes!==1)throw new IngestionError(403,'Capture and mail provider sources cannot accept signed events.');
   }
-  async setEnabled(id:string,enabled:boolean,security?:SourceSecurity){
+  async setEnabled(id:string,enabled:boolean,security?:SourceSecurity){return this.change(id,{enabled},security);}
+  /** What the owner says this source sends. Unmarking it ends the authority of its past enquiries too. */
+  async setKind(id:string,kind:SourceKind,security?:SourceSecurity){return this.change(id,{kind},security);}
+  private async change(id:string,input:{enabled?:boolean;kind?:SourceKind},security?:SourceSecurity){
     const source=await this.source(id);if(isNativeSource(id,source?.type))throw new IngestionError(403,'Capture and mail provider sources cannot accept signed events.');if(!source||source.removed_at)throw new IngestionError(404,'Source not found.');
     if(source.secret_ciphertext&&!security)throw new IngestionError(503,'Source security is unavailable.');
     // A fresh encryption nonce revokes in-flight requests without changing the
     // tool's signing secret or adding local authority to portable record data.
     const ciphertext=source.secret_ciphertext?await security!.seal(await security!.open(source.secret_ciphertext)):null;
-    const result=await this.db.prepare(`UPDATE signal_sources SET enabled=?,secret_ciphertext=?,updated_at=? WHERE id=? AND removed_at IS NULL AND secret_ciphertext IS ? AND ${signedSourcePredicate}`).bind(Number(enabled),ciphertext,new Date().toISOString(),id,source.secret_ciphertext).run();
-    if(result.meta.changes!==1)throw new IngestionError(409,'Source changed. Reload before changing its enabled state.');
+    const result=await this.db.prepare(`UPDATE signal_sources SET enabled=?,${input.kind?'type=?,cursor=?,':''}secret_ciphertext=?,updated_at=? WHERE id=? AND removed_at IS NULL AND secret_ciphertext IS ? AND ${signedSourcePredicate}${input.kind?` AND ${externalSourceSql}`:''}`).bind(input.enabled===undefined?source.enabled:Number(input.enabled),...(input.kind?[sourceType(input.kind),sourceOwner(input.kind)]:[]),ciphertext,new Date().toISOString(),id,source.secret_ciphertext).run();
+    if(result.meta.changes!==1)throw new IngestionError(409,'Source changed. Reload before changing it.');
   }
   async remove(id:string){
     const source=await this.source(id);
     if(!source||source.removed_at)throw new IngestionError(404,'Source not found.');
-    if(source.type!=='signed_webhook'||isNativeSource(id,source.type))throw new IngestionError(403,'Only connected external sources can be removed.');
+    if(!(externalSourceTypes as readonly string[]).includes(source.type)||isNativeSource(id,source.type))throw new IngestionError(403,'Only connected external sources can be removed.');
     const at=new Date().toISOString();
     // Keep the source identity and recorded name for immutable customer evidence.
-    const result=await this.db.prepare("UPDATE signal_sources SET enabled=0,secret_ciphertext=NULL,removed_at=?,updated_at=? WHERE id=? AND type='signed_webhook' AND removed_at IS NULL").bind(at,at,id).run();
+    const result=await this.db.prepare(`UPDATE signal_sources SET enabled=0,secret_ciphertext=NULL,removed_at=?,updated_at=? WHERE id=? AND ${externalSourceSql} AND removed_at IS NULL`).bind(at,at,id).run();
     if(result.meta.changes!==1)throw new IngestionError(409,'Source changed. Reload before removing it.');
   }
   async reject(source:string,eventId:string|null,reason:string,fences:D1PreparedStatement[]=[]){const now=new Date().toISOString();await this.db.batch([...fences,this.db.prepare('UPDATE signal_sources SET last_error=?,rejected_count=rejected_count+1,updated_at=? WHERE id=?').bind(reason,now,source),this.db.prepare('INSERT INTO source_event_errors(id,source_id,source_event_id,reason,created_at) VALUES(?,?,?,?,?)').bind(createId(),source,eventId,reason,now)]);}
@@ -60,19 +75,19 @@ export class IngestionRepository {
     try{await this.db.batch([this.sourceFence(source,authority)]);}catch{throw new IngestionError(403,'Source authority changed; use its current signing secret.');}
   }
   private async sourceChanged(source:string,authority:SourceAuthority){const current=await this.source(source);return !current?.enabled||Boolean(current.removed_at)||isNativeSource(source,current.type)||current.secret_ciphertext!==authority.secret_ciphertext;}
-  async ingest(source:string,event:SignalEvent,hash:string,raw:string,authority?:SourceAuthority){
+  async ingest(source:string,event:SignalEvent,hash:string,raw:string,authority?:SourceAuthority,prepare:()=>Promise<PreparedIngest>=()=>this.prepare(source,event,hash,raw)){
     const existing=await this.existing(source,event.eventId);
     if(existing){
       if(authority)await this.assertAuthority(source,authority);
       return this.replay(existing,hash);
     }
-    const plan=await this.prepare(source,event,hash,raw);
+    const plan=await prepare();
     try{await this.db.batch([...(authority?[this.sourceFence(source,authority)]:[]),...plan.statements]);}
     catch(error){
       if(authority&&await this.sourceChanged(source,authority))throw new IngestionError(403,'Source authority changed; use its current signing secret.');
       const raced=await this.existing(source,event.eventId);if(raced){if(authority)await this.assertAuthority(source,authority);return this.replay(raced,hash);}throw error;
     }
-    return {id:plan.id,linked:plan.linked};
+    return {id:plan.id,linked:plan.linked,...(plan.held?{held:plan.held}:{})};
   }
   async prepare(source:string,event:SignalEvent,hash:string,raw:string){
     const test=isTestEvent(event),target=test?null:await resolveTarget(this.db,event),id=createId(),at=new Date().toISOString();

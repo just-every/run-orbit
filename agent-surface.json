@@ -134,6 +134,31 @@
       ]
     },
     {
+      "name": "orbit.enquiries.list",
+      "scope": "signals:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-009",
+        "PROSPECT-003"
+      ]
+    },
+    {
+      "name": "orbit.enquiries.read",
+      "scope": "signals:read",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "SIGNAL-009",
+        "PROSPECT-003"
+      ]
+    },
+    {
       "name": "orbit.events.list",
       "scope": "events:read",
       "readOnly": true,
@@ -1306,6 +1331,62 @@
         "reply_opportunity_id": {
           "$from": "fixture",
           "pointer": "/items/0/ref/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "kind": "customer_correspondence",
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "enquiries",
+      "tool": "orbit.enquiries.list",
+      "args": {
+        "limit": 1
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "enquiry",
+      "tool": "orbit.enquiries.read",
+      "args": {
+        "id": {
+          "$from": "enquiries",
+          "pointer": "/enquiries/0/id"
         }
       },
       "expect": [

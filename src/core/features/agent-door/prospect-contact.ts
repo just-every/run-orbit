@@ -46,7 +46,16 @@ interface Candidate {
 
 type Basis = 'inquiry'|'research';
 
-/** A published one-to-one enquiry from the person, or the seller's own saved
+/** A website enquiry can be linked to several open deals; it still permits one direct answer in all. */
+const unansweredElsewhere = `NOT EXISTS(SELECT 1 FROM (
+        SELECT id,contact_id,opportunity_id,state,approved_at,first_attempt_at FROM outbound_messages
+        UNION ALL
+        SELECT id,contact_id,opportunity_id,state,approved_at,first_attempt_at FROM record_mail_outbound_messages
+      ) answer JOIN signal_links other ON other.signal_id=s.id AND other.record_type='opportunity' AND other.record_id=answer.opportunity_id
+      WHERE answer.id IS NOT ?4 AND answer.contact_id=c.id AND answer.approved_at>=s.received_at
+        AND (answer.first_attempt_at IS NOT NULL OR answer.state IN('queued','scheduled')))`;
+
+/** A one-to-one enquiry from the person through Orbit's own form or a marked website source, or the seller's own saved
  * research: the selection names this contact and deal, and the cited
  * eligibility claim is still current. Research reaches nobody already in
  * conversation, stopped, or holding an open reserved or unsettled touch. */
@@ -56,8 +65,9 @@ function basisSql(basis:Basis) {
     join:`JOIN signals s ON s.id=?5
     JOIN (${prospectInquirySql}) inquiry ON inquiry.id=s.id AND inquiry.contact_id=c.id
     JOIN signal_links sourced ON sourced.signal_id=s.id AND sourced.record_type='opportunity' AND sourced.record_id=o.id`,
-    where:`AND ${prospectFollowUpOpen('c.id','s.received_at')}
-    AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND inquiry.wording=?6
+    where:`AND ${prospectFollowUpOpen('c.id','s.occurred_at')}
+    AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND (inquiry.origin='website' OR inquiry.wording=?6)
+    AND (inquiry.origin='form' OR ${unansweredElsewhere})
     AND COALESCE(NULLIF(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email'`,
   };
   // Both bases bind the same six values; ?6 (the enquiry wording) has no role here.

@@ -45,7 +45,7 @@ function researchGuard(db:D1Database,actor:ActorContext,research:NonNullable<Res
       research.contactId,research.opportunityId,research.claims[0]!.id,JSON.stringify(claims));
 }
 
-function basis(research:Research) {
+function basis(research:Research,answering:boolean) {
   if (research) return {
     join:`JOIN prospect_candidates pc ON pc.company_id=o.company_id AND pc.contact_id=c.id AND pc.opportunity_id=o.id
       JOIN prospect_evidence_claims pe ON pe.id=?5 AND pe.company_id=pc.company_id AND pe.contact_id=c.id
@@ -55,7 +55,7 @@ function basis(research:Research) {
   return {
     join:`JOIN (${prospectInquirySql}) inquiry ON inquiry.id=?5 AND inquiry.contact_id=c.id
       AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email))
-      AND inquiry.wording=json_extract(?6,'$.wording')
+      AND ${answering?"(inquiry.origin='website' OR inquiry.wording=json_extract(?6,'$.wording'))":"inquiry.origin='form' AND inquiry.wording=json_extract(?6,'$.wording')"}
       AND coalesce(nullif(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email'
       JOIN signals enquiry ON enquiry.id=inquiry.id AND enquiry.received_at<=m.approved_at AND ${exactSignal('enquiry.id')}`,
     version:'enquiry.id,enquiry.payload_hash,inquiry.expires_at',
@@ -65,8 +65,9 @@ function basis(research:Research) {
 // Run on the root D1 binding so the record-mail identifier adapter never
 // rewrites the two history branches into two reads of the same store.
 export async function conversation(db:D1Database,root:D1Database,args:Record<string,unknown>,actor:ActorContext,research:Research) {
-  const record = isRecordMailDatabase(db), source = basis(research);
   const {replies,messages,inbound} = await replyHistory(root,args), reply = replies[0];
+  // A website enquiry permits one direct answer. Only the person's own later reply continues it.
+  const record = isRecordMailDatabase(db), source = basis(research,Boolean(reply));
   const input = JSON.stringify({tenant:actor.tenantId,workspace:actor.workspaceId,wording:inquiryDisclosure,
     contact:args.contact_id,deal:args.opportunity_id,message:args.message_id,replies,messages,
     historyHash:reply ? await payloadHash(JSON.stringify([replies,messages])) : null});

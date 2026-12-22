@@ -18,6 +18,91 @@ Provider references: [signed Event Webhooks](https://www.twilio.com/docs/sendgri
 
 An optional shared SendGrid relay posts to `/api/v1/mail/events/relay`. Configure `RER_MAIL_RELAY_SECRET` with the destination secret. The canonical Base receiver checks `x-rer-mail-timestamp` and `x-rer-mail-signature` (`v1=<hex HMAC-SHA256>`) over `<timestamp>.<exact JSON body>` with a five-minute tolerance. Customer sends carry `rer_product=orbit`; other products' events are ignored. The relay can retry partial failures because destination event IDs are deduplicated. Native SendGrid and signed Parse endpoints remain independently supported.
 
+## Website enquiries from another tool
+
+Any website tool can send Orbit an enquiry from its own form. Orbit adds the person as a contact, opens a deal, keeps what they wrote, and lets an agent or a person send one direct answer. The tool can then ask what became of it. Orbit needs no particular tool, and a tool must keep its own copy so it works without Orbit.
+
+**The owner's step.** The installation owner opens Settings › Capture › Website and app events, connects a source, chooses **Website enquiries from its own form**, picks the seller who gets new enquiries, and copies the address and signing secret into the website tool. An existing source can be marked under Advanced. A source that is not marked keeps recording events for existing records only: an unknown address stays unlinked and permits no email. Marking a source does not change what it sent earlier.
+
+### Send an enquiry
+
+`POST https://<orbit>/api/v1/signals/<source-id>` with `Content-Type: application/json`, UTF-8, at most 262144 bytes.
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `eventId` | yes | The enquiry's own id, the same on every retry: 1 to 128 of `A-Z a-z 0-9 . _ : -` |
+| `type` | yes | `form.submitted` |
+| `subject` | yes | One short line, up to 300 characters |
+| `occurredAt` | yes | When the person sent it, in UTC with `Z` |
+| `email` | yes | The person's address |
+| `data.message` | yes | What they asked, up to 20000 characters |
+| `data.page` | yes | The page they sent it from, as an address or a path |
+| `data.agreed` | for an answer | `{"wording", "accepted"}`: the exact words shown beside the form and whether the person accepted them. Submitting a form that shows the words counts as accepting them; an unticked box does not |
+| `data.name`, `data.phone` | no | As typed |
+| `data.campaign` | no | A name, or an object of short texts such as `campaign`, `source` and `medium`. Leave it out when the visitor declined tracking |
+| `data.fields` | no | Other answers from the form, as an object |
+| `data.marketing` | no | Marketing choices, kept as sent. Orbit never adds anyone to a list from them |
+
+Any other field is refused by name, so a misspelt one is not lost silently. Send `agreed` only with words that ask for a reply to this enquiry, for example "Please reply to me by email about this enquiry." Without accepted words Orbit keeps the enquiry and the deal, marks a new contact Do not contact, and permits no email.
+
+### Sign it
+
+Set two headers:
+
+- `X-Orbit-Timestamp`: the current Unix time in seconds, within five minutes of Orbit's clock.
+- `X-Orbit-Signature`: lowercase hexadecimal HMAC-SHA256 of `<timestamp>.<exact body bytes>`, keyed with the signing secret as text (do not decode its hexadecimal).
+
+This example is complete, so you can check your own code against it. The secret is `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`, the timestamp is `1798000000`, and the body is this one line with no newline at the end:
+
+```json
+{"eventId":"7d0c2a52-6b1e-4c0b-9a53-2f5b8f1f4c11","type":"form.submitted","subject":"Enquiry from the courses page","occurredAt":"2026-12-23T04:26:38.000Z","email":"reader@example.com","data":{"name":"Sam Reader","message":"Do you run evening courses?","page":"https://www.example.com/courses","campaign":{"campaign":"autumn","source":"newsletter","medium":"email"},"agreed":{"wording":"Please reply to me by email about this enquiry.","accepted":true}}}
+```
+
+The signature is `c8fed16844958671f1ec49fa2601d415901b97f0c495734802164bb73fc790fe`. In Node:
+
+```js
+import {createHmac} from 'node:crypto';
+
+const timestamp = String(Math.floor(Date.now() / 1000));
+const signature = createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');
+await fetch(address, {method: 'POST', body, headers: {
+  'Content-Type': 'application/json', 'X-Orbit-Timestamp': timestamp, 'X-Orbit-Signature': signature,
+}});
+```
+
+### Read the answer and retry
+
+Store the exact body with the enquiry and send the same bytes on every retry, with a fresh timestamp and signature.
+
+| Status | Meaning | What to do |
+| --- | --- | --- |
+| 201 `{"id","linked":true}` | Recorded with a contact and a deal | Stop |
+| 201 `{"id","linked":false,"held"}` | Recorded, and waiting for a person in Review for the reason in `held` | Stop |
+| 201 `{"id","replayed":true}` | Orbit already had it; nothing new was made | Stop |
+| 201 `{"id","linked":false}` without `held` | The source is not marked as sending website enquiries | Tell the owner. Sending it again does not turn it into an enquiry |
+| 400 | A field is wrong; `error` names it | Do not repeat it unchanged. After a fix the same id may be used |
+| 401 | Signature or timestamp is wrong | Check the secret and the clock, then sign again |
+| 403 | The source is off, removed or unknown | Keep the enquiry and tell the owner |
+| 409 | This id already carries different content; the first one stands | Stop |
+| 413 | The body is too large | Do not repeat it unchanged |
+| 429, 503, other 5xx, or no response | Nothing is confirmed | Retry the same bytes: after `Retry-After` when given, otherwise after 1, 5 and 30 minutes, then hourly for at least a day |
+
+Orbit matches an existing contact by exact address or a merged one, keeps that contact's owner and open deals, and opens a deal only when there is no open one. An address that fits more than one contact, or a deal Orbit's own rules refuse, is held in Review. A person who opted out or is suppressed stays so, and the enquiry is still shown.
+
+### Read what became of it
+
+`GET https://<orbit>/api/v1/signals/<source-id>/enquiries/<eventId>` with the same two headers. Sign `<timestamp>.GET <path>`, where the path starts at `/api`, has no host or query, and carries the id as you sent it (its characters never need encoding). With the secret and timestamp above, `GET /api/v1/signals/SOURCE_ID/enquiries/7d0c2a52-6b1e-4c0b-9a53-2f5b8f1f4c11` signs to `2792c327f026a2a29b20eb12f66ce844bc8d3b717e921cc4201bb65a03f4acce`.
+
+```json
+{"enquiryId":"7d0c2a52-6b1e-4c0b-9a53-2f5b8f1f4c11","state":"answered","receivedAt":"2026-12-23T04:26:41.120Z","answer":{"status":"accepted","by":"orbit","at":"2026-12-23T04:27:09.402Z"},"booked":null,"closed":null}
+```
+
+`state` is `received`, `held`, `answered`, `booked`, `won` or `lost`, whichever is furthest. `answer.status` keeps the evidence apart: `accepted` means the mail provider took it, `delivered` means it reported delivery, `recorded` means a connected mailbox (`by: "mailbox"`) or a person (`by: "person"`) recorded the answer. `sending`, `unconfirmed`, `failed` and `bounced` are not answers. A deal's result is shown only when every deal linked to the enquiry agrees. The response holds no personal data. 404 means Orbit holds no such enquiry, because it never arrived or was erased. Ask every few minutes at most; all signed requests share 600 a minute.
+
+### What an enquiry permits
+
+One direct answer to what was asked, from the deal's owner or their agent, through [the first email](docs/AGENT-DOOR.md#answer-an-enquiry-from-another-website-tool). Company policy, approval, sending hours and limits, Stop and opt-outs apply. It permits no second unanswered email, no phone callback and no marketing. Turning the source off, unmarking it or removing it withdraws that permission for all its enquiries.
+
 ## Mail and calendar capture
 
 `/app/capture` starts with one action, a private Orbit address: mail sent, BCC'd or forwarded to it (by Cloudflare Email Routing or signed SendGrid Inbound Parse) is captured with the same rules as a file, a forwarded message counts as coming from the sender it names, and a Gmail forwarding confirmation is shown with its code. A calendar's private iCal link is read about every 15 minutes. Google and Microsoft accounts connect through a guided, one-provider setup at `/app/capture/connect/google` or `/microsoft`. Reviewing proposed changes is its own page, `/app/capture/review`. Capture also takes `.eml` files, an mbox or `.ics` files from the owner's own mailbox and calendar exports. Only items with a participant who is a known contact (exact email) or at a known company (exact domain) are stored; the result says how many were not stored and why. A reply to an Orbit send attaches to its thread, a delivery report for an Orbit send records the bounce, and a reply or booked meeting stops that person's scheduled sends at once. Every other change is a proposal with its evidence that a person accepts, edits or declines. Capture never drafts or sends, and never makes a contact contactable. CONTRACT.md CAPTURE-001 to CAPTURE-007 define it.

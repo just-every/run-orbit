@@ -17,7 +17,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
  const values={...(eventKey?{SENDGRID_WEBHOOK_PUBLIC_KEY:eventKey}:{}),...(mail?{
    MAIL_PROVIDER:'sendgrid',MAIL_FROM:'seller@orbit.example.test',MAIL_REPLY_TO:'reply@orbit.example.test',
    SENDGRID_UNSUBSCRIBE_GROUP_ID:'1',SENDGRID_API_KEY:crypto.randomUUID(),SENDGRID_PARSE_PUBLIC_KEY:mail.parseKey,
- }:{}),AUTH_ORIGIN:origin,OWNER_EMAIL:email,SETUP_TOKEN:crypto.randomUUID().repeat(2),SESSION_SECRET:crypto.randomUUID()+crypto.randomUUID(),
+ }:{}),AUTH_ORIGIN:origin,OWNER_EMAIL:email,ORBIT_ENCRYPTION_KEY:crypto.randomUUID().replaceAll('-','').repeat(2),SETUP_TOKEN:crypto.randomUUID().repeat(2),SESSION_SECRET:crypto.randomUUID()+crypto.randomUUID(),
    RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,
    RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,keys})};
  const bindings=Object.fromEntries(Object.entries(values).map(([name,value])=>[name,{type:'secret_text' as const,value}]));

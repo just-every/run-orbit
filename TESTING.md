@@ -316,6 +316,7 @@ WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/prospect-conversation.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-guards.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-enquiry.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/website-enquiry.mjs
 "$HOME/reap" corepack pnpm@10.12.4 run agent:surface
 "$HOME/reap" corepack pnpm@10.12.4 run check:boundaries
 "$HOME/reap" corepack pnpm@10.12.4 run check --profile first-party
@@ -341,6 +342,10 @@ After a source change, stage the reviewed files including new tests and run
   non-trigger targets. A new draft leaves its predecessor active. Native
   replacement, signed revision change, consent revocation and Pause stop
   delayed edits. Business Stop also blocks a waiting field approval.
+- `website-enquiry.mjs` signs enquiries as another website tool would. The agent
+  starts at `orbit.enquiries.list`, answers once and reads the outcome. It covers
+  replay, changed content, opt-out, an ambiguous address, two open deals, approval,
+  a source switched off while approval waits, unmarking and Business Stop.
 - `workflow-custody.mjs` distinguishes bearer expiry from signed policy expiry.
   It checks erasure, agent revocation and prevention of chained effects.
   Removing the sponsoring owner through native handover stops a queued run.

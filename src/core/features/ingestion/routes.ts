@@ -1,11 +1,14 @@
-import {isNativeSource} from './source-authority';
+import {isNativeSource,websiteEnquirySource} from './source-authority';
+import {parseWebsiteEnquiry,prepareWebsiteEnquiry,type WebsiteEnquiry} from './website-enquiry';
+import {enquiryOutcome} from './enquiry-outcome';
+import {isTestEvent} from '../signals/test-events';
 import { Hono } from 'hono';
 import {boundedRequestBody,RequestBodyTooLarge} from '../../platform/bounded-request-body';
 import {bookingEvent} from './booking-webhooks';
 import {verifyAutomationSecret} from './automation-auth';
 import type { SourceSecurity } from '../../platform/source-security';
 import { payloadHash } from '../../platform/source-security';
-import { eventSchema, IngestionError, standardTypes } from './contracts';
+import { eventSchema, IngestionError, standardTypes, type SignalEvent } from './contracts';
 import { IngestionRepository } from './repository';
 
 export function createSignalIngress(db:D1Database,security?:SourceSecurity){
@@ -20,21 +23,39 @@ export function createSignalIngress(db:D1Database,security?:SourceSecurity){
     let raw:string;
     try{raw=new TextDecoder('utf-8',{fatal:true}).decode(await boundedRequestBody(c.req.raw,262144));}
     catch(error){return c.json({error:error instanceof RequestBodyTooLarge?'Signal payload exceeds 262144 bytes.':'Signal payload must be valid UTF-8.'},error instanceof RequestBodyTooLarge?413:400);}
-    let event;
+    let event:SignalEvent|undefined,enquiry:WebsiteEnquiry|undefined;
     if(vendor==='calcom'||vendor==='calendly'){
       try{event=await bookingEvent(vendor,await security.open(source.secret_ciphertext),raw,c.req.header(vendor==='calcom'?'X-Cal-Signature-256':'Calendly-Webhook-Signature')??'');}
       catch(error){return c.json({error:error instanceof IngestionError?error.message:'Booking verification failed.'},error instanceof IngestionError?error.status:400);}
       if(await repository.hasEvent(source.id,event.eventId))return c.json({error:'This booking event was already received.'},409);
     }else{
       if(vendor!=='automation'&&!await security.verify(await security.open(source.secret_ciphertext),raw,c.req.header('X-Orbit-Timestamp')??'',c.req.header('X-Orbit-Signature')??''))return c.json({error:'Source signature is missing, invalid or expired.'},401);
-      let parsed;try {parsed=eventSchema.safeParse(JSON.parse(raw));}catch{parsed=undefined;}
-      if(!parsed?.success){await repository.reject(source.id,null,'Invalid event schema');return c.json({error:'Invalid event schema.'},400);}
-      event=parsed.data;
+      let body:unknown;try{body=JSON.parse(raw);}catch{body=undefined;}
+      const parsed=eventSchema.safeParse(body);
+      if(source.type===websiteEnquirySource&&(body as {type?:unknown}|undefined)?.type==='form.submitted'&&!(parsed.success&&isTestEvent(parsed.data))){
+        try{event=enquiry=parseWebsiteEnquiry(body) as WebsiteEnquiry&SignalEvent;}
+        catch(error){if(!(error instanceof IngestionError))throw error;await repository.reject(source.id,parsed.success?parsed.data.eventId:null,error.message);return c.json({error:error.message},error.status);}
+      }else{
+        if(!parsed.success){await repository.reject(source.id,null,'Invalid event schema');return c.json({error:'Invalid event schema.'},400);}
+        event=parsed.data;
+      }
     }
-    if((!standardTypes.has(event.type)&&!event.type.startsWith(`${source.id}:`))||Date.parse(event.occurredAt)>Date.now()){await repository.reject(source.id,event.eventId,'Invalid event type or future occurred time');return c.json({error:'Invalid event type or future occurred time.'},400);}
-    try{const result=await repository.ingest(source.id,event,await payloadHash(raw),raw,source);if((vendor==='calcom'||vendor==='calendly')&&'replayed' in result)return c.json({error:'This booking event was already received.'},409);return c.json(result,201);}
+    if((!standardTypes.has(event.type)&&!event.type.startsWith(`${source.id}:`))||Date.parse(event.occurredAt)>Date.now()+(enquiry?300000:0)){await repository.reject(source.id,event.eventId,'Invalid event type or future occurred time');return c.json({error:'Invalid event type or future occurred time.'},400);}
+    try{const hash=await payloadHash(raw),result=await repository.ingest(source.id,event,hash,raw,source,enquiry&&(()=>prepareWebsiteEnquiry(db,source.id,enquiry,hash,raw)));if((vendor==='calcom'||vendor==='calendly')&&'replayed' in result)return c.json({error:'This booking event was already received.'},409);return c.json(result,201);}
     catch(error){if(error instanceof IngestionError){if(error.status!==403)await repository.reject(source.id,event.eventId,error.message);return c.json({error:error.message},error.status);}return c.json({error:'Signal persistence failed; replay the same event identity.'},503);}
-  });return app;
+  });
+  // The sending tool reads what became of its own enquiry, by its own id. The same secret signs the method and path.
+  app.get('/:source/enquiries/:event',async c=>{
+    c.header('Cache-Control','no-store');
+    const source=await repository.source(c.req.param('source'));
+    if(!source||source.removed_at||!source.enabled||!source.secret_ciphertext||source.type!==websiteEnquirySource)return c.json({error:'Source is not configured.'},403);
+    if(!security)return c.json({error:'ORBIT_ENCRYPTION_KEY is required for configured sources.'},503);
+    const secret=await security.open(source.secret_ciphertext),signed=`GET /api/v1/signals/${source.id}/enquiries/${c.req.param('event')}`;
+    if(!await security.verify(secret,signed,c.req.header('X-Orbit-Timestamp')??'',c.req.header('X-Orbit-Signature')??''))return c.json({error:'Source signature is missing, invalid or expired.'},401);
+    const outcome=await enquiryOutcome(db,source.id,c.req.param('event'));
+    return outcome?c.json(outcome):c.json({error:'Orbit holds no enquiry with this id from this source.'},404);
+  });
+  return app;
 }
 
 export {createSourceRoutes} from './source-routes';
