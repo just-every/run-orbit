@@ -41,6 +41,7 @@ import { Route as AppOpportunitiesNewRouteImport } from './routes/app.opportunit
 import { Route as AppReportsIndexRouteImport } from './routes/app.reports.index'
 import { Route as AppReportsIdRouteImport } from './routes/app.reports.$id'
 import { Route as AppReportsForecastRouteImport } from './routes/app.reports.forecast'
+import { Route as AppReportsSourcesRouteImport } from './routes/app.reports.sources'
 import { Route as AppSettingsFormsRouteImport } from './routes/app.settings.forms'
 import { Route as AppSettingsIntegrationsRouteImport } from './routes/app.settings.integrations'
 import { Route as AppSettingsPipelineRouteImport } from './routes/app.settings.pipeline'
@@ -215,6 +216,11 @@ const AppReportsForecastRoute = AppReportsForecastRouteImport.update({
   path: '/reports/forecast',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportsSourcesRoute = AppReportsSourcesRouteImport.update({
+  id: '/reports/sources',
+  path: '/reports/sources',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsFormsRoute = AppSettingsFormsRouteImport.update({
   id: '/forms',
   path: '/forms',
@@ -308,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/app/opportunities/new': typeof AppOpportunitiesNewRoute
   '/app/reports/$id': typeof AppReportsIdRoute
   '/app/reports/forecast': typeof AppReportsForecastRoute
+  '/app/reports/sources': typeof AppReportsSourcesRoute
   '/app/settings/forms': typeof AppSettingsFormsRoute
   '/app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/app/settings/pipeline': typeof AppSettingsPipelineRoute
@@ -353,6 +360,7 @@ export interface FileRoutesByTo {
   '/app/opportunities/new': typeof AppOpportunitiesNewRoute
   '/app/reports/$id': typeof AppReportsIdRoute
   '/app/reports/forecast': typeof AppReportsForecastRoute
+  '/app/reports/sources': typeof AppReportsSourcesRoute
   '/app/settings/forms': typeof AppSettingsFormsRoute
   '/app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/app/settings/pipeline': typeof AppSettingsPipelineRoute
@@ -401,6 +409,7 @@ export interface FileRoutesById {
   '/app/opportunities/new': typeof AppOpportunitiesNewRoute
   '/app/reports/$id': typeof AppReportsIdRoute
   '/app/reports/forecast': typeof AppReportsForecastRoute
+  '/app/reports/sources': typeof AppReportsSourcesRoute
   '/app/settings/forms': typeof AppSettingsFormsRoute
   '/app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/app/settings/pipeline': typeof AppSettingsPipelineRoute
@@ -450,6 +459,7 @@ export interface FileRouteTypes {
     | '/app/opportunities/new'
     | '/app/reports/$id'
     | '/app/reports/forecast'
+    | '/app/reports/sources'
     | '/app/settings/forms'
     | '/app/settings/integrations'
     | '/app/settings/pipeline'
@@ -495,6 +505,7 @@ export interface FileRouteTypes {
     | '/app/opportunities/new'
     | '/app/reports/$id'
     | '/app/reports/forecast'
+    | '/app/reports/sources'
     | '/app/settings/forms'
     | '/app/settings/integrations'
     | '/app/settings/pipeline'
@@ -542,6 +553,7 @@ export interface FileRouteTypes {
     | '/app/opportunities/new'
     | '/app/reports/$id'
     | '/app/reports/forecast'
+    | '/app/reports/sources'
     | '/app/settings/forms'
     | '/app/settings/integrations'
     | '/app/settings/pipeline'
@@ -798,6 +810,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReportsForecastRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/reports/sources': {
+      id: '/app/reports/sources'
+      path: '/reports/sources'
+      fullPath: '/app/reports/sources'
+      preLoaderRoute: typeof AppReportsSourcesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/settings/forms': {
       id: '/app/settings/forms'
       path: '/forms'
@@ -959,6 +978,7 @@ interface AppRouteChildren {
   AppOpportunitiesNewRoute: typeof AppOpportunitiesNewRoute
   AppReportsIdRoute: typeof AppReportsIdRoute
   AppReportsForecastRoute: typeof AppReportsForecastRoute
+  AppReportsSourcesRoute: typeof AppReportsSourcesRoute
   AppAssistanceIndexRoute: typeof AppAssistanceIndexRoute
   AppCompaniesIndexRoute: typeof AppCompaniesIndexRoute
   AppContactsIndexRoute: typeof AppContactsIndexRoute
@@ -989,6 +1009,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOpportunitiesNewRoute: AppOpportunitiesNewRoute,
   AppReportsIdRoute: AppReportsIdRoute,
   AppReportsForecastRoute: AppReportsForecastRoute,
+  AppReportsSourcesRoute: AppReportsSourcesRoute,
   AppAssistanceIndexRoute: AppAssistanceIndexRoute,
   AppCompaniesIndexRoute: AppCompaniesIndexRoute,
   AppContactsIndexRoute: AppContactsIndexRoute,

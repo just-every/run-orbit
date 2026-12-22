@@ -930,6 +930,66 @@ Keep the mail, timelines, suppression, erasures, grants, revocations and
 audit history. Do not replay forms or mail. Discard outstanding previews and
 review fresh input after upgrading again. The earlier preview can again include other deals' text.
 
+## Judge a lead source while it is still running
+
+Use this each week to see what a source costs and what has come back, before
+you spend more on it. Read with `reports:read`. Record costs with
+`costs:write`. Both need a full operator as the sponsor.
+
+1. **Give leads a source when they arrive.** `orbit.prospects.add` keeps the
+   source name you send. An enquiry form uses a field with the ID `lead_source`
+   or `utm_source`, or a hidden field filled from `utm_source` in the page
+   address. Without one, the form's title is the source. Nobody can add a
+   source to a deal afterwards.
+2. **Record what you spent.** Call `orbit.costs.record` with the name the leads
+   carry, the date the money was spent and the amount in cents:
+
+   ```json
+   {"kind":"spend","source":"Google Ads","incurredOn":"2026-12-14","amountCents":120000}
+   ```
+
+   Case, spaces, hyphens and underscores do not matter, so `google-ads` is the
+   same source. `leadsRecorded: false` means no lead carries that name. Check
+   it against `sourcesWithLeads`. If `otherEntriesSameDay` is not 0, check that
+   you have not entered the same bill twice.
+3. **Record what won jobs cost.** Use `"kind":"job"` with the deal's
+   `opportunityId`. `orbit.sources.deals` with `missingJobCost:true` lists the
+   won deals still to do.
+4. **Read the weeks.** `orbit.sources.results` covers the last 8 weeks. Choose
+   others with `from` and `through`, up to 53. Each lead and its deal count
+   once, in the Monday-to-Sunday week the lead arrived on the workspace clock.
+   Spend counts in the week of its own date.
+
+Read each row this way:
+
+- **`null` is not zero.** Nobody has recorded the figure. Spend is 0 only when
+  someone recorded 0. A deal value of 0 counts as not recorded.
+- **Look at `open` before you judge.** A new source has most of its leads
+  there. A source with spend, no leads and nothing open has brought nothing so
+  far.
+- **`contributionCents`** is won value less job cost, over the
+  `contributionDeals` that have both. `netSoFarCents` also takes off spend and
+  job costs on deals that were not won. It stays `null` until every part is
+  recorded in the workspace currency.
+- **`otherSpend`** holds spend in another currency. Orbit never converts it or
+  adds it to the rest.
+- **`noRecordedSource`** holds deals typed in by hand, imported, or opened for
+  someone already in Orbit. No source is credited with them.
+- **A source is where the lead was recorded as coming from.** It does not show
+  that the source caused the sale, and a win does not show payment.
+
+Pass `next` as `cursor` for more sources. The totals cover every page. If the
+figures change between pages, the call answers `revision_conflict`. Start again
+from the first page.
+
+To fix an entry, call `orbit.costs.correct` with its `id`, the corrected field,
+a `reason` and the `expected_revision` you read. Set `removed:true` for an
+entry that should not exist. `orbit.costs.list` with the `id` shows every
+earlier figure. Recording a cost pays nothing and changes no ad account.
+
+People see the same figures under Reports, Lead sources. Marking a deal won or
+lost stays with a person.
+
 ## Make a first contact
 
 Use `orbit.prospects.list` to review the shortlist. Use
@@ -1678,6 +1738,9 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.briefs.read` | `briefs:read` | standard |
 | `orbit.capture.address_read` | `capture:read` | standard |
 | `orbit.capture.address_rotate` | `capture:write` | security |
+| `orbit.costs.correct` | `costs:write` | standard |
+| `orbit.costs.list` | `reports:read` | standard |
+| `orbit.costs.record` | `costs:write` | standard |
 | `orbit.drafts.create` | `drafts:write` | standard |
 | `orbit.drafts.discard` | `drafts:write` | destructive |
 | `orbit.drafts.read` | `drafts:read` | standard, sensitive |
@@ -1723,7 +1786,9 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.risks.read` | `risks:read` | standard |
 | `orbit.signals.list` | `signals:read` | standard |
 | `orbit.signals.read` | `signals:read` | standard, sensitive |
+| `orbit.sources.deals` | `reports:read` | standard |
 | `orbit.sources.read` | `sources:read` | standard |
+| `orbit.sources.results` | `reports:read` | standard |
 | `orbit.workflows.activate` | `workflows:activate` | live |
 | `orbit.workflows.drafts` | `workflows:preview` | standard |
 | `orbit.workflows.list` | `workflows:read` | standard |

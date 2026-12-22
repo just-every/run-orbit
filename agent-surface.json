@@ -84,6 +84,39 @@
       }
     },
     {
+      "name": "orbit.costs.correct",
+      "scope": "costs:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "REPORT-001"
+      ]
+    },
+    {
+      "name": "orbit.costs.list",
+      "scope": "reports:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "REPORT-001"
+      ]
+    },
+    {
+      "name": "orbit.costs.record",
+      "scope": "costs:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "REPORT-001"
+      ]
+    },
+    {
       "name": "orbit.drafts.create",
       "scope": "drafts:write",
       "readOnly": false,
@@ -619,6 +652,17 @@
       ]
     },
     {
+      "name": "orbit.sources.deals",
+      "scope": "reports:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "REPORT-001"
+      ]
+    },
+    {
       "name": "orbit.sources.read",
       "scope": "sources:read",
       "readOnly": true,
@@ -627,6 +671,17 @@
       ],
       "clauses": [
         "SIGNAL-001"
+      ]
+    },
+    {
+      "name": "orbit.sources.results",
+      "scope": "reports:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "REPORT-001"
       ]
     },
     {
@@ -2016,6 +2071,145 @@
           "$from": "definition",
           "pointer": "/id"
         }
+      }
+    },
+    {
+      "id": "spend",
+      "tool": "orbit.costs.record",
+      "args": {
+        "kind": "spend",
+        "source": "Door fixture directory",
+        "incurredOn": "2026-01-05",
+        "amountCents": 120000
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "spend_correction",
+      "tool": "orbit.costs.correct",
+      "args": {
+        "id": {
+          "$from": "spend",
+          "pointer": "/entry/id"
+        },
+        "amountCents": 12000,
+        "reason": "The invoice says 120.00.",
+        "expected_revision": {
+          "$from": "spend",
+          "pointer": "/entry/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "cost_entry",
+        "id": {
+          "$from": "spend",
+          "pointer": "/entry/id"
+        }
+      }
+    },
+    {
+      "id": "cost_list",
+      "tool": "orbit.costs.list",
+      "args": {
+        "id": {
+          "$from": "spend",
+          "pointer": "/entry/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "source_results",
+      "tool": "orbit.sources.results",
+      "args": {
+        "from": "2026-01-05",
+        "through": "2026-01-11"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "source_deals",
+      "tool": "orbit.sources.deals",
+      "args": {
+        "unattributed": true,
+        "limit": 1
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
       }
     },
     {

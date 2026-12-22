@@ -67,6 +67,12 @@ step('report_delete','reports.delete',{id:from('definition','/id'),review_hash:f
 // caller facts and replay without re-reading a report that no longer exists.
 delete journey.find(item=>item.id==='report_delete').inject;
 journey.find(item=>item.id==='report_delete').target={kind:'report',id:from('definition','/id')};
+step('spend','costs.record',{kind:'spend',source:'Door fixture directory',incurredOn:'2026-01-05',amountCents:120000});
+step('spend_correction','costs.correct',{id:from('spend','/entry/id'),amountCents:12000,reason:'The invoice says 120.00.',expected_revision:from('spend','/entry/revision')});
+journey.find(item=>item.id==='spend_correction').target={kind:'cost_entry',id:from('spend','/entry/id')};
+step('cost_list','costs.list',{id:from('spend','/entry/id')});
+step('source_results','sources.results',{from:'2026-01-05',through:'2026-01-11'});
+step('source_deals','sources.deals',{unattributed:true,limit:1});
 step('forecast','forecasts.read',{opportunity_id:from('opportunity','/id')});
 step('protected_opportunity','records.create',{kind:'opportunity',record:{title:'Protected native forecast',stage_id:from('fixture','/items/0/fields/stage_id'),value_cents:750000,custom_fields:{private_amount:1200}}});
 step('protected_forecast','forecasts.read',{opportunity_id:from('protected_opportunity','/id')},sensitive);
