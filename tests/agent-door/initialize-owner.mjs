@@ -22,7 +22,7 @@ export default async function initialize({request,origin,email,displayName,claim
  // A website tool's signed enquiry, through the public door a real sender uses.
  const {secret}=await native('/api/v1/sources/door-website',{name:'Door website fixture',enabled:true,websiteEnquiries:true},'PUT');
  const enquiry=JSON.stringify({eventId:'door-website-enquiry',type:'form.submitted',subject:'Door website enquiry',occurredAt:new Date().toISOString(),email:'enquirer@example.test',
-  data:{name:'Robin Vale',message:'Could you send the outline?',page:'/outline',agreed:{wording:'Please reply to me by email about this enquiry.',accepted:true}}});
+  data:{name:'Robin Vale',message:'Could you send the outline?',page:'/outline',consent:{text:'Please reply to me by email about this enquiry.',at:new Date().toISOString()}}});
  const time=String(Math.floor(Date.now()/1000)),signature=createHmac('sha256',secret).update(`${time}.${enquiry}`).digest('hex');
  const sent=await request(new URL('/api/v1/signals/door-website',origin).href,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json','X-Orbit-Timestamp':time,'X-Orbit-Signature':signature},body:enquiry});
  if(sent.status!==201)throw new Error(`Website enquiry fixture refused: HTTP ${sent.status}`);

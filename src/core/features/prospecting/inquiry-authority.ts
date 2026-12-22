@@ -1,6 +1,6 @@
 import {currentAuthority} from '../forms/capture-authority';
 import {inquiryDisclosure} from '../forms/contact-basis';
-import {websiteEnquiryBasis,websiteEnquirySource} from '../ingestion/source-authority';
+import {websiteConsentSql,websiteEnquiryBasis,websiteEnquirySource} from '../ingestion/source-authority';
 
 /** Native inquiry evidence. The form artifact recorded a request for a reply,
  * and the current Orbit submission still names the same recipient. */
@@ -25,16 +25,16 @@ const formInquirySql = `SELECT s.id, m.contact_id, m.values_json, s.payload_hash
     AND EXISTS(SELECT 1 FROM signal_links l WHERE l.signal_id=s.id AND l.record_type='contact' AND l.record_id=m.contact_id)`;
 
 /** An enquiry from a source the owner marked as sending them. Its live source is the authority: switching it off,
- * unmarking or removing it withdraws every enquiry. The person's accepted words stay as sent, so no phone callback
+ * unmarking or removing it withdraws every enquiry. The words the person agreed to stay as sent, so no phone callback
  * (which needs Orbit's reviewed form) and no unanswered second touch follow from them. */
 const websiteInquirySql = `SELECT s.id, person.record_id AS contact_id, json_object('email',json_extract(s.payload_json,'$.email')) AS values_json,
-    s.payload_hash, NULL AS expires_at, json_extract(s.payload_json,'$.data.agreed.wording') AS wording, NULL AS reviewed_form, 'website' AS origin
+    s.payload_hash, NULL AS expires_at, json_extract(s.payload_json,'$.data.consent.text') AS wording, NULL AS reviewed_form, 'website' AS origin
   FROM signals s
   JOIN signal_sources source ON source.id=s.source_id AND source.type='${websiteEnquirySource}'
   JOIN signal_links person ON person.signal_id=s.id AND person.record_type='contact'
   WHERE s.type='form.submitted' AND s.confidence='observed' AND s.linking_basis='${websiteEnquiryBasis}'
     AND source.enabled=1 AND source.removed_at IS NULL AND source.secret_ciphertext IS NOT NULL
-    AND json_extract(s.payload_json,'$.data.agreed.accepted')=1`;
+    AND ${websiteConsentSql}`;
 
 export const prospectInquirySql = `${formInquirySql} UNION ALL ${websiteInquirySql}`;
 export {inquiryDisclosure};

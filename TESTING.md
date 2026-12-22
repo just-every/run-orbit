@@ -343,8 +343,9 @@ After a source change, stage the reviewed files including new tests and run
   replacement, signed revision change, consent revocation and Pause stop
   delayed edits. Business Stop also blocks a waiting field approval.
 - `website-enquiry.mjs` signs enquiries as another website tool would. The agent
-  starts at `orbit.enquiries.list`, answers once and reads the outcome. It covers
-  replay, changed content, opt-out, an ambiguous address, two open deals, approval,
+  starts at `orbit.enquiries.list`, answers once, and the tool reads its outcomes
+  by its own ids. It covers the documented signatures, an enquiry with only the
+  required fields, missing consent, another source's ids, replay, changed content, opt-out, an ambiguous address, two open deals, approval,
   a source switched off while approval waits, unmarking and Business Stop.
 - `workflow-custody.mjs` distinguishes bearer expiry from signed policy expiry.
   It checks erasure, agent revocation and prevention of chained effects.

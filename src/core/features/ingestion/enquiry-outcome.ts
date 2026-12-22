@@ -54,8 +54,14 @@ export async function enquiryOutcomes(db:D1Database,signalIds:string[]):Promise<
  return new Map(rows.map(row=>[row.id,outcome(row)]));
 }
 
-/** For the sending tool: its own enquiry by its own id, with no personal data and no Orbit record ids. */
-export async function enquiryOutcome(db:D1Database,source:string,eventId:string):Promise<EnquiryOutcome|null>{
- const row=await db.prepare(`${facts} WHERE e.source_id=? AND e.source_event_id=? AND e.linking_basis='${websiteEnquiryBasis}'`).bind(source,eventId).first<Facts>();
- return row?outcome(row):null;
+/** For the sending tool: its own enquiries by its own ids, with no personal data and no Orbit record ids.
+ * An id this source never sent is unknown, whether or not another source sent it. */
+export async function sourceOutcomes(db:D1Database,source:string,eventIds:string[]){
+ const rows=(await db.prepare(`${facts} WHERE e.source_id=? AND e.source_event_id IN(SELECT value FROM json_each(?)) AND e.linking_basis='${websiteEnquiryBasis}'`).bind(source,JSON.stringify(eventIds)).all<Facts>()).results;
+ const found=new Map(rows.map(row=>[row.source_event_id,outcome(row)]));
+ return eventIds.map(eventId=>{
+  const known=found.get(eventId);if(!known)return {eventId,state:'unknown' as const,at:null};
+  const {state,receivedAt,answer,booked,closed}=known;
+  return {eventId,state,at:closed?closed.at:state==='booked'?booked!.at:state==='answered'?answer.at!:receivedAt};
+ });
 }

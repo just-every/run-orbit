@@ -30,20 +30,24 @@ Any website tool can send Orbit an enquiry from its own form. Orbit adds the per
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `eventId` | yes | The enquiry's own id, the same on every retry: 1 to 128 of `A-Z a-z 0-9 . _ : -` |
+| `eventId` | yes | The enquiry's own id, the same on every retry: 1 to 128 characters |
 | `type` | yes | `form.submitted` |
-| `subject` | yes | One short line, up to 300 characters |
-| `occurredAt` | yes | When the person sent it, in UTC with `Z` |
-| `email` | yes | The person's address |
-| `data.message` | yes | What they asked, up to 20000 characters |
-| `data.page` | yes | The page they sent it from, as an address or a path |
-| `data.agreed` | for an answer | `{"wording", "accepted"}`: the exact words shown beside the form and whether the person accepted them. Submitting a form that shows the words counts as accepting them; an unticked box does not |
-| `data.name`, `data.phone` | no | As typed |
-| `data.campaign` | no | A name, or an object of short texts such as `campaign`, `source` and `medium`. Leave it out when the visitor declined tracking |
-| `data.fields` | no | Other answers from the form, as an object |
-| `data.marketing` | no | Marketing choices, kept as sent. Orbit never adds anyone to a list from them |
+| `occurredAt` | yes | When the person sent it, in UTC with `Z`. Up to five minutes ahead of Orbit's clock is accepted and recorded as the moment it arrived. Orbit compares it with later stops and opt-outs |
+| `email` | for a deal | The person's address, as typed. Without one, or with one Orbit cannot send to, the enquiry is `held` and never refused: Review shows the address as sent, a person finds who it is from and answers outside Orbit |
+| `subject` | no | One short line, up to 300 characters. Without it Orbit shows "Website enquiry" |
+| `data` | no | Everything below, as one object |
+| `data.name`, `data.phone` | no | As typed, up to 300 and 100 characters |
+| `data.message` | no | What they asked, up to 20000 characters |
+| `data.page` | no | The page they sent it from, as an address or a path |
+| `data.revision` | no | The version of that page, as a text or a number |
+| `data.source`, `data.medium`, `data.campaign` | no | How they reached the page, each a text up to 500 characters. Leave them out when the visitor declined tracking |
+| `data.consent` | for an answer | `{"text", "at"}`: the exact words the person saw and agreed to, and when, in UTC with `Z` |
 
-Any other field is refused by name, so a misspelt one is not lost silently. Send `agreed` only with words that ask for a reply to this enquiry, for example "Please reply to me by email about this enquiry." Without accepted words Orbit keeps the enquiry and the deal, marks a new contact Do not contact, and permits no email.
+`eventId`, `type` and `occurredAt` are all an enquiry needs. Leave out any other value you do not know instead of guessing it. Any field not listed is refused by name, so a misspelt one is not lost silently. Files a visitor uploads stay in your tool; there is no field for them.
+
+Orbit sends to ordinary addresses, `+` and `'` included. It does not send to one with accented letters, with other signs such as `&` or `/` before the `@`, or with an `xn--` ending.
+
+Send `consent` only when the person agreed, and only with words that ask for a reply to this enquiry, for example "Please reply to me by email about this enquiry." Submitting a form that shows the words is agreement; an unticked box is not, so leave `consent` out. Orbit cannot judge the words: it keeps them for whoever answers, and words that only cover news or text messages are not a request for an email reply. Without `consent`, or with only one of its two parts, Orbit keeps the enquiry and the deal, marks a new contact Do not contact, and permits no email.
 
 ### Sign it
 
@@ -55,10 +59,10 @@ Set two headers:
 This example is complete, so you can check your own code against it. The secret is `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`, the timestamp is `1798000000`, and the body is this one line with no newline at the end:
 
 ```json
-{"eventId":"7d0c2a52-6b1e-4c0b-9a53-2f5b8f1f4c11","type":"form.submitted","subject":"Enquiry from the courses page","occurredAt":"2026-12-23T04:26:38.000Z","email":"reader@example.com","data":{"name":"Sam Reader","message":"Do you run evening courses?","page":"https://www.example.com/courses","campaign":{"campaign":"autumn","source":"newsletter","medium":"email"},"agreed":{"wording":"Please reply to me by email about this enquiry.","accepted":true}}}
+{"eventId":"7d0c2a52-6b1e-4c0b-9a53-2f5b8f1f4c11","type":"form.submitted","subject":"Enquiry from the courses page","occurredAt":"2026-12-23T04:26:38.000Z","email":"reader@example.com","data":{"name":"Sam Reader","message":"Do you run evening courses?","page":"https://www.example.com/courses","revision":"12","source":"newsletter","medium":"email","campaign":"autumn","consent":{"text":"Please reply to me by email about this enquiry.","at":"2026-12-23T04:26:38.000Z"}}}
 ```
 
-The signature is `c8fed16844958671f1ec49fa2601d415901b97f0c495734802164bb73fc790fe`. In Node:
+The signature is `ed4502a319690410a91b6cfe7699ec6ab3bfebee538e1e7e39d643a9b4579a40`. In Node:
 
 ```js
 import {createHmac} from 'node:crypto';
@@ -72,7 +76,7 @@ await fetch(address, {method: 'POST', body, headers: {
 
 ### Read the answer and retry
 
-Store the exact body with the enquiry and send the same bytes on every retry, with a fresh timestamp and signature.
+Store the exact body with the enquiry and send the same bytes on every retry, with a fresh timestamp and signature. Orbit treats it as the same enquiry, however often it arrives.
 
 | Status | Meaning | What to do |
 | --- | --- | --- |
@@ -80,24 +84,42 @@ Store the exact body with the enquiry and send the same bytes on every retry, wi
 | 201 `{"id","linked":false,"held"}` | Recorded, and waiting for a person in Review for the reason in `held` | Stop |
 | 201 `{"id","replayed":true}` | Orbit already had it; nothing new was made | Stop |
 | 201 `{"id","linked":false}` without `held` | The source is not marked as sending website enquiries | Tell the owner. Sending it again does not turn it into an enquiry |
-| 400 | A field is wrong; `error` names it | Do not repeat it unchanged. After a fix the same id may be used |
+| 400 | A field is wrong; `error` names it, for example `data.consent.at` | Do not repeat it unchanged. After a fix the same id may be used |
+| 400 `Invalid event schema.` | The source is not marked as sending website enquiries, and the body lacks a `subject` | Tell the owner. The same bytes are accepted once it is marked |
 | 401 | Signature or timestamp is wrong | Check the secret and the clock, then sign again |
 | 403 | The source is off, removed or unknown | Keep the enquiry and tell the owner |
 | 409 | This id already carries different content; the first one stands | Stop |
 | 413 | The body is too large | Do not repeat it unchanged |
 | 429, 503, other 5xx, or no response | Nothing is confirmed | Retry the same bytes: after `Retry-After` when given, otherwise after 1, 5 and 30 minutes, then hourly for at least a day |
 
-Orbit matches an existing contact by exact address or a merged one, keeps that contact's owner and open deals, and opens a deal only when there is no open one. An address that fits more than one contact, or a deal Orbit's own rules refuse, is held in Review. A person who opted out or is suppressed stays so, and the enquiry is still shown.
+Orbit matches an existing contact by exact address or a merged one, keeps that contact's owner and open deals, and opens a deal only when there is no open one. An enquiry without an address Orbit can send to, an address that fits more than one contact, or a deal Orbit's own rules refuse, is held in Review. A person who opted out or is suppressed stays so, and the enquiry is still shown.
 
 ### Read what became of it
 
-`GET https://<orbit>/api/v1/signals/<source-id>/enquiries/<eventId>` with the same two headers. Sign `<timestamp>.GET <path>`, where the path starts at `/api`, has no host or query, and carries the id as you sent it (its characters never need encoding). With the secret and timestamp above, `GET /api/v1/signals/SOURCE_ID/enquiries/7d0c2a52-6b1e-4c0b-9a53-2f5b8f1f4c11` signs to `2792c327f026a2a29b20eb12f66ce844bc8d3b717e921cc4201bb65a03f4acce`.
+`POST https://<orbit>/api/v1/signals/<source-id>/outcomes` with the same two headers, signed the same way over the exact body. Ask for up to 50 of your own `eventId`s at once. With the secret and timestamp above, this body signs to `1d101feb3af26c7dac494653184526c3adfaadb60963d63fa96e6385e1b755fe`:
 
 ```json
-{"enquiryId":"7d0c2a52-6b1e-4c0b-9a53-2f5b8f1f4c11","state":"answered","receivedAt":"2026-12-23T04:26:41.120Z","answer":{"status":"accepted","by":"orbit","at":"2026-12-23T04:27:09.402Z"},"booked":null,"closed":null}
+{"eventIds":["7d0c2a52-6b1e-4c0b-9a53-2f5b8f1f4c11","not-sent-1"]}
 ```
 
-`state` is `received`, `held`, `answered`, `booked`, `won` or `lost`, whichever is furthest. `answer.status` keeps the evidence apart: `accepted` means the mail provider took it, `delivered` means it reported delivery, `recorded` means a connected mailbox (`by: "mailbox"`) or a person (`by: "person"`) recorded the answer. `sending`, `unconfirmed`, `failed` and `bounced` are not answers. A deal's result is shown only when every deal linked to the enquiry agrees. The response holds no personal data. 404 means Orbit holds no such enquiry, because it never arrived or was erased. Ask every few minutes at most; all signed requests share 600 a minute.
+Orbit answers 200 with one outcome per id, in the order you asked:
+
+```json
+{"outcomes":[{"eventId":"7d0c2a52-6b1e-4c0b-9a53-2f5b8f1f4c11","state":"answered","at":"2026-12-23T04:27:09.402Z"},{"eventId":"not-sent-1","state":"unknown","at":null}]}
+```
+
+`state` is the furthest of these, and `at` is when it happened:
+
+| State | Meaning |
+| --- | --- |
+| `received` | Orbit has it and nobody has answered yet. An answer that is waiting, failed or bounced is not an answer |
+| `held` | It waits for a person in Review |
+| `answered` | The mail provider accepted the answer, or a connected mailbox or a person recorded one. This does not say it was delivered or read |
+| `booked` | The person has a meeting |
+| `won`, `lost` | Every deal linked to the enquiry closed with this result |
+| `unknown` | This source has no enquiry with this id: it never arrived, was sent before the source was marked, or was erased. `at` is `null`. Orbit never says whether another source sent it |
+
+The response holds no personal data. 400 names the wrong field, 401 and 403 mean what they do above. Ask every few minutes at most; all signed requests share 600 a minute.
 
 ### What an enquiry permits
 
