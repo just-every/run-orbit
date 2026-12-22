@@ -7,7 +7,7 @@ import {formatDateTime,label,reasonWords,sourceLabel} from '../formatters';
 
 const kindWords:Record<string,[string,string]>={'email.replied':['reply','replies'],'email.sent':['message sent','messages sent'],'meeting.booked':['meeting booked','meetings booked'],'meeting.completed':['meeting held','meetings held'],'form.submitted':['form','forms'],'content.downloaded':['download','downloads'],'page.viewed':['visit','visits'],'email.bounced':['delivery problem','delivery problems']};
 const shortKind:Record<string,string>={'email.replied':'Reply','email.sent':'Sent','meeting.booked':'Meeting','meeting.completed':'Meeting','form.submitted':'Form','email.bounced':'Bounce','page.viewed':'Visit','content.downloaded':'Download'};
-export const signalKind=(type:string)=>shortKind[type]??label(type);
+export const signalKind=(type:string)=>shortKind[type]??(type.startsWith('orbit-proposals:')?'Proposal':label(type));
 const count=(type:string,n:number)=>{const words=kindWords[type];return `${n} ${words?words[n===1?0:1]:label(type).toLowerCase()}`;};
 const firstName=(name:string)=>name.split(/\s+/)[0]??name;
 export const defaultNextLine='Write to them, or move the stage when something changes.';

@@ -2104,7 +2104,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | `orbit.capture.captured_data` | Captured data | CAPTURE-007 | standard or external (+ sensitive · gated) | planned |
 | `orbit.capture.orbit_address` | Orbit address | CAPTURE-008 | standard or external (+ sensitive · gated · security) | planned |
 | `orbit.capture.calendar_link` | Calendar link | CAPTURE-009 | standard or external (+ sensitive · gated · security) | planned |
-| `orbit.opp.lifecycle` | Lifecycle | OPP-001 | standard | planned |
+| `orbit.deals.close` | Close an open deal as won or lost with a reason; reopening stays with a person | OPP-001 | standard | available |
 | `orbit.opp.independent_state` | Independent state | OPP-002 | standard | planned |
 | `orbit.opp.evaluation` | Evaluation | OPP-003 | standard | planned |
 | `orbit.opp.explainability` | Explainability | OPP-004 | standard | planned |
@@ -2172,6 +2172,8 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | `orbit.forms.publish` | Publish or renew capture | FORM-001 | external + live | available |
 | `orbit.forms.withdraw` | Withdraw the page | FORM-001 | live | available |
 | `orbit.drafts.read` | Read a current saved draft, opportunity mail metadata or one rendered message, with an optional mail cutoff | OUT-001, ACTION-005, PROSPECT-006 | standard (+ sensitive for rendered text) | available |
+| `orbit.proposals.record` | Save once on its deal what another proposal tool says about a proposal | SIGNAL-001, SIGNAL-002 | standard | available |
+| `orbit.proposals.list` | Read each recorded proposal with its latest saved outcome | SIGNAL-001 | standard | available |
 | `orbit.signals.read` | Read a signal, its links or a linked reply with an optional observation cutoff | SIGNAL-001 | standard (+ sensitive for reply text) | available |
 | `orbit.prospects.continue` | Answer a verified current prospect request or submit a single unanswered follow-up | OUT-001, OUT-003, OUT-004, PROSPECT-005, PROSPECT-006, PROSPECT-008 | external | available |
 | `orbit.prospects.list` | Read lead supply or compare verified conversations by source | PROSPECT-001, PROSPECT-006 | standard (+ sensitive for comparison) | available |

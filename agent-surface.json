@@ -84,6 +84,17 @@
       }
     },
     {
+      "name": "orbit.deals.close",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "OPP-001"
+      ]
+    },
+    {
       "name": "orbit.drafts.create",
       "scope": "drafts:write",
       "readOnly": false,
@@ -337,6 +348,29 @@
       ],
       "clauses": [
         "OPP-009"
+      ]
+    },
+    {
+      "name": "orbit.proposals.list",
+      "scope": "records:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-001"
+      ]
+    },
+    {
+      "name": "orbit.proposals.record",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-001",
+        "SIGNAL-002"
       ]
     },
     {
@@ -1469,6 +1503,143 @@
       "target": {
         "kind": "capture_source",
         "id": "capture-forward"
+      }
+    },
+    {
+      "id": "proposal_record",
+      "tool": "orbit.proposals.record",
+      "args": {
+        "opportunity_id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        },
+        "source": "Synthetic proposal tool",
+        "proposal_id": "synthetic-proposal-001",
+        "revision": 1,
+        "status": "sent",
+        "occurred_at": "2025-12-01T00:00:00Z",
+        "title": "Brightwork Team plan",
+        "buyer_email": {
+          "$from": "fixture_contact",
+          "pointer": "/items/0/fields/email"
+        },
+        "amount_minor": 750000,
+        "currency": "USD"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        }
+      }
+    },
+    {
+      "id": "proposal_list",
+      "tool": "orbit.proposals.list",
+      "args": {
+        "opportunity_id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "closing_deal",
+      "tool": "orbit.records.create",
+      "args": {
+        "kind": "opportunity",
+        "record": {
+          "title": "Brightwork closed plan",
+          "stage_id": {
+            "$from": "pipelines",
+            "pointer": "/pipelines/0/stages/0/id"
+          },
+          "value_cents": 750000
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "deal_close",
+      "tool": "orbit.deals.close",
+      "args": {
+        "id": {
+          "$from": "closing_deal",
+          "pointer": "/id"
+        },
+        "state": "lost",
+        "reason": "Synthetic buyer declined the proposal."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "closing_deal",
+          "pointer": "/id"
+        }
       }
     },
     {

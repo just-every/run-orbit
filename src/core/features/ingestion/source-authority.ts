@@ -2,10 +2,12 @@
 export const mailProviderSourceIds=['sendgrid-events','sendgrid-replies'] as const;
 /** Leads a seller or its agent adds are recorded under this native source. */
 export const leadSupplySourceId='orbit-leads';
-const nativeSourceIds=[...mailProviderSourceIds,leadSupplySourceId];
-/** Capture, the mail provider and lead supply own their namespaces even before a source is connected. */
-export const signedSourcePredicate=`type NOT IN('capture','mail_provider','lead_supply') AND lower(substr(id,1,8))<>'capture-' AND lower(id) NOT IN(${nativeSourceIds.map(id=>`'${id}'`).join(',')})`;
+/** What an agent read about a proposal in another tool is recorded under this native source. */
+export const proposalSourceId='orbit-proposals';
+const nativeSourceIds=[...mailProviderSourceIds,leadSupplySourceId,proposalSourceId];
+/** Capture, the mail provider, lead supply and recorded proposals own their namespaces even before a source is connected. */
+export const signedSourcePredicate=`type NOT IN('capture','mail_provider','lead_supply','proposal_record') AND lower(substr(id,1,8))<>'capture-' AND lower(id) NOT IN(${nativeSourceIds.map(id=>`'${id}'`).join(',')})`;
 export function isNativeSource(id:string,type?:string){
  const key=id.toLowerCase();
- return key.startsWith('capture-')||(nativeSourceIds as readonly string[]).includes(key)||type==='capture'||type==='mail_provider'||type==='lead_supply';
+ return key.startsWith('capture-')||(nativeSourceIds as readonly string[]).includes(key)||type==='capture'||type==='mail_provider'||type==='lead_supply'||type==='proposal_record';
 }

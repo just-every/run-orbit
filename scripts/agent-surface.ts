@@ -39,6 +39,13 @@ step('capture_address','capture.address_read',{});
 step('rotate_address','capture.address_rotate',{source_revision:from('capture_address','/revision')},[{class:'security',facts:{measure:1,setting:'private_capture_address',provider:'orbit'}}]);
 delete journey.find(item=>item.id==='rotate_address').inject;
 journey.find(item=>item.id==='rotate_address').target={kind:'capture_source',id:'capture-forward'};
+step('proposal_record','proposals.record',{opportunity_id:from('fixture','/items/0/ref/id'),source:'Synthetic proposal tool',proposal_id:'synthetic-proposal-001',revision:1,status:'sent',
+ occurred_at:'2025-12-01T00:00:00Z',title:'Brightwork Team plan',buyer_email:from('fixture_contact','/items/0/fields/email'),amount_minor:750000,currency:'USD'});
+journey.at(-1).target={kind:'opportunity',id:from('fixture','/items/0/ref/id')};
+step('proposal_list','proposals.list',{opportunity_id:from('fixture','/items/0/ref/id')});
+step('closing_deal','records.create',{kind:'opportunity',record:{title:'Brightwork closed plan',stage_id:from('pipelines','/pipelines/0/stages/0/id'),value_cents:750000}});
+step('deal_close','deals.close',{id:from('closing_deal','/id'),state:'lost',reason:'Synthetic buyer declined the proposal.'});
+journey.at(-1).target={kind:'opportunity',id:from('closing_deal','/id')};
 step('handoff','handoffs.read',{opportunity_id:from('opportunity','/id'),id:from('opportunity','/id')});
 step('save_handoff','handoffs.upsert',{target:from('handoff','/target'),source_revision:from('handoff','/revision'),audience_revision:from('handoff','/audienceRevision'),content:{title:'Prepare buyer follow-up',description:'Use current source evidence; this is an internal handoff.',assigneeId:{$sponsor:'id'},dueAt:null,status:'open'}});
 step('ai_preview','assistance.preview',{opportunity_id:from('fixture','/items/0/ref/id'),feature:'draft'});

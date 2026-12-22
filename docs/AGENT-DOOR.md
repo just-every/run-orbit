@@ -930,6 +930,58 @@ Keep the mail, timelines, suppression, erasures, grants, revocations and
 audit history. Do not replay forms or mail. Discard outstanding previews and
 review fresh input after upgrading again. The earlier preview can again include other deals' text.
 
+## Take a deal through a proposal
+
+Orbit does not make proposals. When the company makes them in another tool
+that you can also use, you carry the facts between the two. Nothing connects
+them behind your back, and Orbit works the same without one. You need
+`records:read` and `records:write` as a full operator's agent.
+
+1. **Take the facts from the deal.** `orbit.records.read` with
+   `kind: "opportunity"` gives the title, `value_cents`, `ref.revision` and
+   `contacts`, primary first. Read that contact for the exact name and email.
+   Make the proposal in the other tool from those values. Its own approval and
+   sending rules apply there. `orbit.records.update` moves the deal to the
+   stage your pipeline uses and corrects the value if the price changed.
+2. **Record what that tool says.** Copy its answer; do not interpret it:
+
+   ```json
+   {"name":"orbit.proposals.record","arguments":{"opportunity_id":"D","source":"Proposal tool","proposal_id":"P","revision":1,"status":"sent","occurred_at":1797899005037,"title":"Bakery counter","buyer_email":"ines@example.test","amount_minor":480000,"currency":"USD","idempotency_key":"P-1-sent"}}
+   ```
+
+   Use the same `source` name every time. `occurred_at` takes an ISO time or
+   milliseconds. `buyer_email` must be a contact on the deal.
+
+   - `sent`: delivered to the buyer and waiting.
+   - `changed`: a new revision exists that the buyer has not been sent.
+   - `signed`: the buyer accepted or signed it.
+   - `declined`: the buyer refused it.
+   - `expired`: its deadline passed.
+   - `withdrawn`: the company took it back.
+
+   A new revision sent to the buyer is `sent` with the higher revision. A
+   replacement with a new ID is another proposal on the same deal; say what it
+   replaces in `note`. A draft nobody has been sent needs no record.
+3. **Check the open ones.** On each turn call `orbit.proposals.list` with
+   `status: "sent"`, then `"changed"`. Read each `proposal_id` in its tool and
+   record what is new. `incomplete: true` means more than `limit` (100 at
+   most) match; narrow by `opportunity_id`.
+4. **Close the deal.** Read the deal again, then call `orbit.deals.close` with
+   `state: "won"` or `"lost"`, a `reason` and `expected_revision`. A signature
+   never closes a deal by itself. Won does not mean paid.
+
+The same source, proposal, revision and status is saved once, whatever the
+idempotency key. A repeat answers `recorded: false` with the record as first
+saved. A repeat with another amount, a proposal already on another deal, a
+buyer who is not on the deal and a future time are refused with nothing saved,
+and the answer says what to do. Each record is on the deal's Activity and in
+the Brief as reported by you. It is inferred evidence: it changes no score,
+stage, value or queue, and it proves neither delivery nor payment.
+
+**Undo.** A saved record cannot be edited or removed by an agent. Record the
+later outcome, or tell a person about a wrong one. Only a person reopens a
+closed deal, on the deal's page; email that closing cancelled stays cancelled.
+
 ## Make a first contact
 
 Use `orbit.prospects.list` to review the shortlist. Use
@@ -1678,6 +1730,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.briefs.read` | `briefs:read` | standard |
 | `orbit.capture.address_read` | `capture:read` | standard |
 | `orbit.capture.address_rotate` | `capture:write` | security |
+| `orbit.deals.close` | `records:write` | standard |
 | `orbit.drafts.create` | `drafts:write` | standard |
 | `orbit.drafts.discard` | `drafts:write` | destructive |
 | `orbit.drafts.read` | `drafts:read` | standard, sensitive |
@@ -1700,6 +1753,8 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.obligations.accept` | `handoffs:write` | standard |
 | `orbit.operations.read` | `operations:read` | standard |
 | `orbit.pipelines.list` | `records:read` | standard |
+| `orbit.proposals.list` | `records:read` | standard |
+| `orbit.proposals.record` | `records:write` | standard |
 | `orbit.prospects.add` | `prospects:write` | standard |
 | `orbit.prospects.callback_status` | `prospects:read` | standard |
 | `orbit.prospects.contact` | `outreach:send` | external |
