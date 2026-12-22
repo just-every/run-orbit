@@ -16,7 +16,7 @@ export function businessHold(saved: SavedApproval) {
 /** Orbit: a hold that was already waiting when the installation upgraded. The upgrade
  * migration marks it once. No grant is filled in for it. It keeps the checks it was
  * opened under, which executeApproval and runTool still make: its own deadline, the live
- * sponsor, agent and consent, grants, policy revision, Pause, Stop and native evidence. */
+ * sponsor, agent and consent, grants, the policy as it stands at the yes, Pause, Stop and native evidence. */
 const carried = (saved: SavedApproval) => saved.carried === 1 && !saved.businessAuthority && businessHold(saved)
 
 /** The original identity is never filled in from an approver or a polling credential. */
@@ -27,8 +27,9 @@ export function unbound(saved: SavedApproval) {
     .every(id => typeof id === 'string' && id.trim()) || !Number.isFinite(a.exp)
 }
 
-/** Match the verified credential and the policy under which this call ran. */
-function credentialGuard(rt: Runtime, a: BusinessAuthority, principal: Principal, seq: number | null,
+/** Match the verified credential and the policy under which this call ran. The credential itself ends at `deadline`;
+ * a held request passes its own, because the person can answer long after the bearer that asked has expired. */
+function credentialGuard(rt: Runtime, a: BusinessAuthority, principal: Pick<Principal, 'consent' | 'agent' | 'person'>, seq: number | null,
   revision: number | null, deadline = a.exp * 1000): SqlGuard {
   const { trust, origin, people } = rt.options
   if (!principal.consent || !trust || a.issuer !== trust.issuer || a.origin !== origin ||
@@ -48,16 +49,16 @@ function credentialGuard(rt: Runtime, a: BusinessAuthority, principal: Principal
         AND NOT EXISTS(SELECT 1 FROM json_each(envelope,'$.revoked.agents') WHERE value=?))
       AND EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND sponsor=? AND revoked=0)
       AND NOT EXISTS(${tokenRevocationSql})`,
-    bindings: [Math.min(a.exp * 1000, deadline), rt.now(),
+    bindings: [deadline, rt.now(),
       a.issuer, a.origin, a.business, a.installation, seq, revision, rt.now(), consent, agent.id,
       agent.id, person.id, a.issuer, a.origin, a.business, a.installation, a.tokenId, a.exp],
   }
 }
 
-/** Shared by insertion, pre-run checks and the first write in the native batch. */
-export function authorityGuard(rt: Runtime, saved: SavedApproval, seq: number | null): SqlGuard {
+/** Shared by insertion, pre-run checks and the first write in the native batch. `revision` is the policy in force now. */
+export function authorityGuard(rt: Runtime, saved: SavedApproval, seq: number | null, revision: number | null, deadline = Date.parse(saved.expires_at)): SqlGuard {
   if (!saved.businessAuthority || unbound(saved)) return { sql: '0', bindings: [] }
-  const guard = credentialGuard(rt, saved.businessAuthority, saved.principal, seq, saved.revision, Date.parse(saved.expires_at))
+  const guard = credentialGuard(rt, saved.businessAuthority, saved.principal, seq, revision, deadline)
   return {
     sql: `${guard.sql} AND (SELECT count(*) FROM sqlite_schema WHERE type='trigger'
       AND name IN ('agent_door_approval_withdrawn','agent_door_approval_retired','agent_door_approval_policy'))=3`,
@@ -66,14 +67,14 @@ export function authorityGuard(rt: Runtime, saved: SavedApproval, seq: number | 
 }
 
 export interface ApprovalExecution {
-  id: string; saved: SavedApproval; seq: number | null; reread?: boolean; dispatched?: boolean; committed?: boolean
+  id: string; saved: SavedApproval; seq: number | null; revision: number | null; reread?: boolean; dispatched?: boolean; committed?: boolean
   readExecutionId?: string
   runner?: { id: string; audit: string; marks: string; recheck(): Promise<void> }
 }
 
 function executionGuard(rt: Runtime, execution: ApprovalExecution): SqlGuard {
-  const { id, saved, seq, reread } = execution
-  const guard = authorityGuard(rt, saved, seq)
+  const { id, saved, seq, revision, reread } = execution
+  const guard = authorityGuard(rt, saved, seq, revision)
   return {
     sql: `EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND state=?
       AND json_extract(saved,'$.decision_id')=? AND json_extract(saved,'$.businessAuthority')=json(?)
@@ -130,13 +131,15 @@ export async function checkRead(rt: Runtime, principal: Principal, revision: num
     await currentSponsor(rt, held.saved.businessAuthority!, held.saved.principal)
   // A polling failure alone leaves the original approval usable.
   const original = held && executionGuard(rt, held)
-  const reader = caller && credentialGuard(rt, caller, principal, rt.admission!.seq, revision)
+  // A reread runs as the principal that asked. The bearer that collects it carries a consent of its own.
+  const consent = rt.admission?.consent ?? principal.consent
+  const reader = caller && credentialGuard(rt, caller, { ...principal, consent }, rt.admission!.seq, revision)
   const valid = await rt.options.db.prepare(`SELECT (${original?.sql ?? '1'}) AS approved, (${reader?.sql ?? '1'}) AS admitted`)
     .bind(...original?.bindings ?? [], ...reader?.bindings ?? []).first<{ approved: number; admitted: number }>()
   if (!valid?.approved) throw refused('approval_authority_lost')
   if (!valid.admitted) {
     const state = await policyState(rt)
-    if (principal.consent && state.revoked.consents.includes(principal.consent)) throw refused('consent_revoked')
+    if (consent && state.revoked.consents.includes(consent)) throw refused('consent_revoked')
     const denial = policyRefusal(rt, state, [])
     if (denial) throw refused(denial.code, denial.fields)
     throw refused('unauthenticated')

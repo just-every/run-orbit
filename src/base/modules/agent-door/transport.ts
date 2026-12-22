@@ -50,7 +50,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     }, 200)
   }
   const principal = await narrowPrincipal(rt, authenticated)
-  const call: Runtime = { ...rt, admission: { seq: state.seq, businessAuthority: admission.businessAuthority } }
+  const call: Runtime = { ...rt, admission: { seq: state.seq, businessAuthority: admission.businessAuthority, consent: authenticated.consent } }
   if (revoked(state, principal) && rpc.method !== 'tools/call') return rpcError(rpc.id, -32001, said(rt, 'unauthenticated'), 401, challenge(rt))
   if (!methods.includes(rpc.method) && !rpc.method.startsWith('notifications/')) return rpcError(rpc.id, -32601, said(rt, 'method_not_found', { method: rpc.method, supported: methods }), 404)
   if (rpc.method === 'server/discover') return rpcResult(rpc, discovery(rt))

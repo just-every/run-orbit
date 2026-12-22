@@ -1700,9 +1700,15 @@ tool takes. No approval request is opened, and the same `idempotency_key` still
 works. A read still runs. Its `_notice` names what it did not use, so do not
 treat that answer as filtered by it.
 
-A held call keeps the grant that opened it. It ends at the approval deadline or
-when that bearer expires, whichever is first, and when a person withdraws the
-grant, pauses agents or stops the Business. Ask again under a current bearer.
+A held call keeps the grant that opened it and outlives the bearer that asked.
+The person has 30 days to answer, or the `wait` the company's policy sets. The
+policy is decided again at the yes, so an act it now forbids does not run.
+Nothing runs after No, Stop, unpairing, Pause, or a withdrawn bearer, agent or
+consent. Ask again with the same `idempotency_key` under any current bearer to
+get the same request, and then its one receipt. A yes for an email also needs
+the recipient's sending hours, the sending limit and the evidence to allow it at
+that moment. Otherwise the request closes without sending, and the agent asks
+again with a new `idempotency_key`.
 A policy that Business sends later must keep every earlier withdrawal. An agent
 whose consent was withdrawn returns only under a new consent.
 

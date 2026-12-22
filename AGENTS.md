@@ -165,8 +165,9 @@ and collaborator grants, field access and audit attribution. The public
 Preserve scope, company policy, native review and erasure on the MCP door.
 
 For Orbit paired with Business, call `rer business call app.access` with the
-installation and only the scopes the task needs. Use the five-minute bearer
-in memory at the returned resource. Request fresh access when it expires.
+installation and only the scopes the task needs. Keep the bearer in memory and
+use it at the returned resource. Request fresh access when it expires. A call
+held for a person outlives it.
 Follow the [paired Business door](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/operate/SKILL.md#the-door).
 Scheduled work uses the company's standing access and honors its holds,
 native approvals and delivery limits. Follow the [scheduled work guidance](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/manage-on-schedule/SKILL.md#scheduled-authority).
