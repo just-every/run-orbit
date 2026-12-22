@@ -17,6 +17,7 @@ export const draftReadInput = {
     objectSchema({id:string}),
     objectSchema({...scope,...page},['opportunity_id']),
     objectSchema({...scope,message_id:string},['opportunity_id','message_id']),
+    objectSchema({contact_id:string,...page,message_id:string},['contact_id']),
   ],
 };
 
@@ -25,9 +26,10 @@ export const draftReadInput = {
 export async function outreachHistory(bindings:PlatformBindings,ctx:ToolContext,args:Record<string,unknown>) {
   const access = new AgentAccess(bindings,ctx), actor = await access.fullOperator();
   const graph = new GraphRecords(bindings.DB,access,domainEventStatements);
-  const id = String(args.opportunity_id), contact = args.contact_id??null, message = args.message_id??null;
-  const deal = await graph.getRecord(actor,{...actor,type:'opportunity',id},['id']);
-  access.addDependencyFences(actor,revisionGuard('graph_records',id,actor.workspaceId,deal.ref.revision,'opportunity'),'outreach-history');
+  const id = args.opportunity_id??null, contact = args.contact_id??null, message = args.message_id??null;
+  const about = id===null ? {type:'contact' as const,id:String(contact)} : {type:'opportunity' as const,id:String(id)};
+  const record = await graph.getRecord(actor,{...actor,...about},['id']);
+  access.addDependencyFences(actor,revisionGuard('graph_records',about.id,actor.workspaceId,record.ref.revision,about.type),'outreach-history');
   const limit = Number(args.limit??25);
   const asOf = cutoff(args.asOf,ctx), projection = message===null ? 'metadata' : 'message';
   const sql = asOf ? historicalMailSql(projection) : opportunityMailSql(projection);

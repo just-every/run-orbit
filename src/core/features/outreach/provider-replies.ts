@@ -10,8 +10,9 @@ import {providerConflictStatements} from './provider-conflicts';
 import {mailHistoryLinks} from './history-links';
 import {providerReplyEvent,unlinkedAutomaticReply} from './automatic-replies';
 import {replyEventKey,replyNotificationStatements} from '../notifications/reply-events';
-export interface ProviderReply {id:string;sender:string;subject:string;body:string;messageId:string;references:string;occurredAt:string;automatic?:boolean;destination?:string|null}
-export async function recordProviderReply(db:D1Database,input:ProviderReply,hash:string){
+export interface ProviderReply {id:string;sender:string;subject:string;body:string;messageId:string;references:string;occurredAt:string;automatic?:boolean;destination?:string|null;parent?:string}
+export async function recordProviderReply(db:D1Database,received:ProviderReply,hash:string){
+ let input=received;
  // Do not retain an erased sender's raw Message-ID in the durable receipt ledger.
  const receiptId=`reply:${await payloadHash(input.id)}`;
  const receipt=returnReceipt(db,receiptId,hash,input.id);
@@ -30,6 +31,8 @@ export async function recordProviderReply(db:D1Database,input:ProviderReply,hash
   ],changed?'conflict':'unlinked');
  }
  const match=await parseReturn(db,input);
+ // A matched letter keeps the one letter it answers. A held one keeps everything it named.
+ if(typeof match!=='string')input={...received,references:match.references};
  const held=typeof match==='string'?match:undefined;
  const message=typeof match==='string'?undefined:match.row;
  const opportunityId=message?.opportunity_id??null,source='sendgrid-replies',at=new Date().toISOString();

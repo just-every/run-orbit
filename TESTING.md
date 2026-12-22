@@ -634,6 +634,25 @@ answered reply, a refund and a refusal.
 "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/lead-continuity.mjs
 ```
 
+## Thirty letters
+
+`tests/agent-door/letters.mjs` reads and answers thirty invented letters in
+English, German and Spanish on the emitted Worker: plain stops, polite refusals,
+ordinary sentences with “not”, anger, absence notes, clients with a new subject
+and clients silent for two months. It prints what the agent could do with each,
+then checks that no stop was missed. `letters-script.mjs` holds the letters. The
+script plays the customers, and the owner once to link a letter that starts its
+own thread. Run the languages side by side after `build:app`, about a minute:
+
+```sh
+for language in en de es; do
+  "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/letters.mjs $language &
+done; wait
+```
+
+`tests/core/reply-reading.test.ts` holds the stop sentences themselves. Add a
+sentence there when one is missed.
+
 ## Working sales week
 
 `tests/agent-door/sales-week.mjs` plays five days of an invented company's

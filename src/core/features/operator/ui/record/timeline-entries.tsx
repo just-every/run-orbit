@@ -12,7 +12,7 @@ import {signalKind} from './next-action';
 /** A timeline line as both record reads give it. */
 export interface TimelineLine{id:string;kind:string;occurredAt:string;recordedAt:string;actorType:string;actorName:string|null;sourceName:string;signalType?:string|null;payload:Record<string,unknown>}
 
-const words:Record<string,string>={'action.completed':'Done','manual.note':'Note','manual.call':'Call','manual.meeting':'Meeting','stage.changed':'Moved','owner.changed':'Changed','record.updated':'Changed','record.created':'Created','lifecycle.changed':'Closed','message.accepted':'Sent','provider.delivered':'Delivered','provider.bounce':'Bounce','provider.open':'Opened','provider.click':'Clicked'};
+const words:Record<string,string>={'action.completed':'Done','manual.note':'Note','manual.call':'Call','manual.meeting':'Meeting','stage.changed':'Moved','owner.changed':'Changed','record.updated':'Changed','record.created':'Created','lifecycle.changed':'Closed','reply.read':'Read as','message.accepted':'Sent','provider.delivered':'Delivered','provider.bounce':'Bounce','provider.open':'Opened','provider.click':'Clicked'};
 const text=(value:unknown)=>typeof value==='string'?value:'';
 const firstLine=(value:string)=>value.split('\n')[0]??'';
 const restLines=(value:string)=>value.split('\n').slice(1).join('\n');

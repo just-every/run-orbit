@@ -7,7 +7,8 @@ export function mailRows(projection:'metadata'|'message'|'preview',view:'current
   const facts = view==='approval' ? 'm.created_at,m.approved_at,m.operator_id'
     : `m.state,m.created_at,m.approved_at,m.scheduled_at,m.first_attempt_at,m.updated_at${sender}`;
   const columns = `m.id,m.opportunity_id,m.contact_id,m.draft_id,m.revision,${facts}${text}`;
-  const match = 'm.opportunity_id=?1 AND (?2 IS NULL OR m.contact_id=?2)';
+  // Without a deal, the mail to this person that names none.
+  const match = 'm.opportunity_id IS ?1 AND (?2 IS NULL OR m.contact_id=?2)';
   return `SELECT ${columns},'opportunity' AS store,'opportunity' AS origin_type,
       m.opportunity_id AS origin_id,NULL AS history_opportunity_id
     FROM outbound_messages m WHERE ${match}
@@ -35,7 +36,7 @@ export function opportunityMailSql(projection:'metadata'|'message') {
       CASE WHEN count(*)=1 THEN t.recorded_at END AS recorded_at
     FROM timeline_entry_records link JOIN timeline_entries t ON t.id=link.timeline_entry_id
     JOIN page p ON p.id=CASE WHEN json_valid(t.payload_json) THEN json_extract(t.payload_json,'$.messageId') END
-    WHERE link.record_type='opportunity' AND link.record_id=?1
+    WHERE link.record_type=iif(?1 IS NULL,'contact','opportunity') AND link.record_id=coalesce(?1,?2)
       AND t.kind IN ('message.accepted','message.failed','message.reconciling','message.delivery-unknown',
         'provider.delivered','provider.bounce','provider.dropped')
       AND NOT EXISTS(SELECT 1 FROM timeline_entry_records other WHERE other.timeline_entry_id=t.id

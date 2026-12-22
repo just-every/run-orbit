@@ -34,9 +34,9 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
   if(!state)return refusal('No saved draft has this id.','Save the email with orbit.drafts.create for the deal and person, read it with orbit.drafts.read, then send its id and revision with a new idempotency_key.',{field:'id'});
   if(!state.opportunity_id)return refusal('This draft is not on a deal.','Save the email with orbit.drafts.create with kind opportunity, the deal’s id and the person’s contact_id.',{field:'id'});
   if(state.message_id)return refusal(`This deal already has an earlier email (state ${state.message_state}).`,
-    `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. For a reply or a second touch use orbit.prospects.continue (outreach:continue).`,{message_id:state.message_id});
+    `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. To answer, follow up or write about something new use orbit.prospects.continue (outreach:continue).`,{message_id:state.message_id});
   if(state.corresponded||state.by_hand)return refusal('An email with this person is already on record, so this is no longer a first email.',
-    'Read the conversation with orbit.signals.list and orbit.drafts.read, and leave the next message with the deal’s owner unless orbit.prospects.continue accepts it.');
+    'Read the conversation with orbit.signals.list and orbit.drafts.read, then write with orbit.prospects.continue (outreach:continue). Leave what it refuses to the deal’s owner.');
   if(state.lifecycle!=='open')return refusal(`This deal is recorded as ${state.lifecycle}.`,'Carry on with open deals. Only a person can reopen this one.');
   if(!state.owner_id)return refusal('This deal has no owner.',`If it is yours to work, set owner_id to ${actor} with orbit.records.update (records:write), then check and save the draft again.`);
   if(state.owner_id!==actor)return refusal('This deal belongs to another seller.','Leave the email with the deal’s owner, or ask a person to reassign the deal.');

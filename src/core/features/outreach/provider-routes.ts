@@ -47,9 +47,9 @@ export function createMailEventRoutes(db:D1Database,keys:{eventKey?:string;parse
     const subjects=form.getAll('subject'),texts=form.getAll('text');
     if(subjects.length>1||texts.length>1||[...subjects,...texts].some(value=>typeof value!=='string'))
      return c.json({error:'Reply subject and text must be single text fields.'},400);
-    const {messageId,references,occurredAt,automatic}=headers,subject=String(subjects[0]??''),body=String(texts[0]??'');
+    const {messageId,references,parent,occurredAt,automatic}=headers,subject=String(subjects[0]??''),body=String(texts[0]??'');
     const destination=headers.ambiguous?null:routedDestination(form,sender,headers.visible);
-    const input={destination,id:messageId,sender,subject,body,messageId,references,occurredAt,automatic};
+    const input={destination,id:messageId,sender,subject,body,messageId,references,parent,occurredAt,automatic};
     const outcome=await repository.reply(input,await replyPayloadHash(form));
     return c.json({accepted:true,results:[{index:0,outcome}]});
    }

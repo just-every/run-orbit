@@ -39,12 +39,28 @@ const parents=`SELECT ${fields('outbound_return_routes')},0 AS record_mail,NULL 
  UNION ALL SELECT ${fields('record_mail_outbound_return_routes')},1 AS record_mail,x.history_opportunity_id FROM record_mail_outbound_messages m
  LEFT JOIN contacts c ON c.id=m.contact_id LEFT JOIN record_mail_context x ON x.draft_id=m.draft_id WHERE m.message_id=?1`;
 
+/** From the second round on, a mail program names the whole thread: every earlier letter, then
+ * the one it answers. That one is the parent, as long as all the others are letters already
+ * exchanged with the same person. A stranger's letter among them stays for a person to review. */
+async function threadParent(db:D1Database,ids:Set<string>,parent:string){
+ if(!ids.has(parent)||ids.size>100)return;
+ const {results}=await db.prepare(`WITH mail AS (SELECT message_id,contact_id,state FROM outbound_messages
+   UNION ALL SELECT message_id,contact_id,state FROM record_mail_outbound_messages),
+  person AS (SELECT contact_id AS id FROM mail WHERE message_id=?1)
+  SELECT value FROM json_each(?2) WHERE (SELECT count(*) FROM person)=1 AND (
+   EXISTS(SELECT 1 FROM mail m JOIN person p ON p.id=m.contact_id WHERE m.message_id=value AND m.state IN('accepted','delivered','bounced'))
+   OR EXISTS(SELECT 1 FROM signals s JOIN signal_links l ON l.signal_id=s.id AND l.record_type='contact' JOIN person p ON p.id=l.record_id
+    WHERE s.source_id='sendgrid-replies' AND s.source_event_id=value AND s.type='email.replied'))`)
+  .bind(parent,JSON.stringify([...ids])).all();
+ return results.length===ids.size?parent:undefined;
+}
+
 /** Parse is a separate ingress from connected Capture. Never borrow Capture's mailbox authority. */
 export async function parseReturn(db:D1Database,input:ProviderReply){
  const ids=new Set(input.references.trim().split(/\s+/));
- const [id]=ids;
- if(!/^<[^\s<>]+>$/.test(input.messageId))return 'unlinked';
- if(!id||ids.size!==1||!/^<[^\s<>]+>$/.test(id)||id===input.messageId)return 'unlinked';
+ if(!/^<[^\s<>]+>$/.test(input.messageId)||ids.has(input.messageId))return 'unlinked';
+ const id=ids.size===1?[...ids][0]:await threadParent(db,ids,input.parent??'');
+ if(!id||!/^<[^\s<>]+>$/.test(id))return 'unlinked';
  const rows=(await db.prepare(parents+' LIMIT 2').bind(id).all<Parent>()).results;
  if(!rows.length)return 'unlinked';
  const row=rows[0]!,sender=input.sender.trim().toLowerCase();
@@ -81,5 +97,5 @@ export async function parseReturn(db:D1Database,input:ProviderReply){
    OR NOT EXISTS(SELECT 1 FROM accepted WHERE id=?12 AND occurred_at=?13 AND recorded_at=?14 AND exact)`)
   .bind(id,row.id,row.record_mail,row.contact_id,sender,row.mailbox_address,row.recipient_email,row.opportunity_id,
    row.history_opportunity_id,row.return_binding,row.identity,time.id,time.occurred_at,time.recorded_at);
- return {row,guard};
+ return {row,guard,references:ids.size===1?input.references:id};
 }

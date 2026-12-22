@@ -28,11 +28,12 @@ try {
   await post(path+'/publish',{});
   async function submit(email) {
     const idempotencyKey = key(), endpoint = '/api/public/forms/'+slug;
-    const challenge = await request(endpoint+'/challenge',{idempotencyKey});
+    // Read now: a body left unread through the wait can be collected.
+    const {token:fillToken} = await (await request(endpoint+'/challenge',{idempotencyKey})).json();
     const values = {name:'Reader',email,message:'Please send workshop information.'};
     await wait(2100);
     const submitted = await request(endpoint,{operationId:page.operationId,revision:page.formRevision,idempotencyKey,
-      values,fillToken:(await challenge.json()).token});
+      values,fillToken});
     assert.equal(submitted.status,200);
     const {submissions:[receipt]} = await done('forms.submissions',{formId:form.id},'forms:submissions');
     assert.equal(receipt.id,(await submitted.json()).submissionId);
