@@ -188,6 +188,9 @@ send messages, change someone's contact preference or set up a provider.
    A changed saved revision needs a new compilation. A withdrawn or restored
    page needs an explicit fresh decision. Use `orbit.forms.withdraw` with
    `forms:publish`, `operationId`, `authorityId` and a new key to revoke it.
+   Everyone who asked through the page may still get
+   [their one answer](#answers-after-a-form-changed-or-went). When the page was
+   wrong, abused or spammed, add `"stopAnswers": true`.
 
 Delegated capture survives restart and access-token rotation. A changed signed
 policy revision needs a fresh publication decision. Pause, Stop, revoked access
@@ -196,6 +199,8 @@ Never treat a retained receipt as permission to reopen a page.
 
 Use `orbit.forms.submissions` with `forms:submissions` and `formId` to read
 linked IDs and consent receipts. Pass `nextBefore` as `before` until it is null.
+With `signals:read` each receipt also has `can_answer`, with `answer_with` or
+`why_not`, the same as in [`orbit.waiting.list`](#see-who-is-waiting-for-an-answer).
 The optional page size `limit` is 1–100. Customer fields need separate record
 access. Existing stops win even if a checkbox was subsequently ticked.
 Check suspected spam in Settings › Forms. Only a person releases a held entry.
@@ -482,6 +487,33 @@ in it. An item leaves the list when an email goes to the person, when they book,
 stop or are refused, or when its deal closes. An answer given by phone does not
 show here. Orbit does not email or text anybody about a new enquiry, so an agent
 that does not look does not know.
+
+### Answers after a form changed or went
+
+Someone who asked through one of Orbit’s own forms may be answered once, by the
+words and the form they saw when they asked. It makes no difference that the
+form was edited, published again, replaced, withdrawn, full or expired since, or
+that company policy has a new revision. What still closes the answer:
+
+- an email with the person since they asked, a refusal, a stop, Do not contact,
+  or an erased contact. Suspected spam never becomes an enquiry, so it is never
+  listed and never answered.
+- words that did not ask for a reply. A form with a marketing checkbox permits
+  no answer here, and an older question never becomes an agreement to marketing
+  because a later form asks for one.
+- answers that were stopped. Whoever withdraws a page that was wrong, abused or
+  spammed passes `stopAnswers: true` to `orbit.forms.withdraw`, or ticks
+  **Also stop agents answering what came through this page** beside **Unpublish**
+  in Settings › Forms. This also works on a page that is already withdrawn. It
+  covers everything that came through that publication before, cannot be undone,
+  and ends an answer that waits for approval. A person can still answer in Orbit.
+  Publishing the page again opens it for new questions only.
+
+Pages withdrawn before `stopAnswers` existed carry no such stop. If one was
+withdrawn for abuse, withdraw it again with `stopAnswers: true`.
+
+Only this one answer outlives the page. A follow-up to it that nobody asked for
+and a requested callback still need the page as it was reviewed.
 
 ## Answer an enquiry from another website tool
 
@@ -1391,10 +1423,10 @@ Compare the fresh claims’ sources, observation dates and expiry dates before
 drawing a conclusion.
 
 For a current one-to-one email enquiry on an open deal you own, start
-with [the private draft](#work-a-public-enquiry-without-sending). Inspect
-the receipt’s publication. The original one-to-one enquiry must still
-match the current form, publication window, channel and address. Withdrawal,
-expiry or renewal cannot authorize outreach on an old receipt. No referral
+with [the private draft](#work-a-public-enquiry-without-sending). The receipt
+must be for this person at their current address, ask for a one-to-one reply
+and not for another channel. The page may have
+[changed or gone](#answers-after-a-form-changed-or-went) since. No referral
 or prospect selection is needed. Only with separate sending authority,
 call `orbit.prospects.contact` (`outreach:send`) with the saved draft’s
 `id` and `revision`, `evidence_id` set to the submission’s **`signal_id`**,
@@ -1563,8 +1595,9 @@ network sink. A configured customer sender outside the lab can send real mail.
    Find the exact deal and contact with `records:read`. Inspect both mail
    stores with `drafts:read`. Follow each non-null `next_message_id` as
    `after_message_id` and check every acceptance. Use the latest unambiguous one.
-   Use the native message row ID **M**. Check the current published enquiry
-   signal or selected, fresh `email_eligibility` claim **E** from
+   Use the native message row ID **M**. Check the enquiry signal, for an Orbit
+   form only while its page is still published as reviewed, or the selected,
+   fresh `email_eligibility` claim **E** from
    [first contact](#make-a-first-contact). Research still needs current,
    unopposed fit evidence. Permission to contact the person remains separate.
    For someone who has written back or is a client, `evidence_id` may be

@@ -8,7 +8,7 @@ import {digest} from '../../../base/modules/agent-door/execution.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {transientSubmission, type OutboundMail} from '../../platform/outbound-mail';
 import {renderDraft, requireRendered} from '../drafts/render';
-import {inquiryDisclosure, noMarketingSql, prospectInquirySql} from '../prospecting/inquiry-authority';
+import {enquiryAnswerSql, inquiryDisclosure, noMarketingSql} from '../prospecting/inquiry-authority';
 import {openDraftFence} from '../obligations/repository';
 import {ApprovalRepository} from '../outreach/approval-repository';
 import {MailboxSendError} from '../outreach/mailbox/errors';
@@ -80,7 +80,7 @@ function basisSql(basis:Basis) {
   if (basis==='inquiry') return {
     evidence:'s.id',version:'s.id,s.source_id,s.payload_hash',
     join:`JOIN signals s ON s.id=?5
-    JOIN (${prospectInquirySql}) inquiry ON inquiry.id=s.id AND inquiry.contact_id=c.id
+    JOIN (${enquiryAnswerSql}) inquiry ON inquiry.id=s.id AND inquiry.contact_id=c.id
     JOIN signal_links sourced ON sourced.signal_id=s.id AND sourced.record_type='opportunity' AND sourced.record_id=o.id`,
     where:`AND ${prospectFollowUpOpen('c.id','s.occurred_at')}
     AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND (inquiry.origin='website' OR inquiry.wording=?6)
@@ -316,7 +316,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   return defineTool({
     ...(continuing ? conversationTool : {
       name,scope:'outreach:send',title:'Answer an enquiry or send a first email from the exact saved draft',
-      description:'Submit the exact saved email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person, or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim, for a first email. Each enquiry permits one answer, also when earlier mail exists; any mail with the person since it arrived closes it. An answer to an enquiry goes at any time. A first email the company starts goes Monday to Friday, 08:00 to 18:00 the recipient’s time. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
+      description:'Submit the exact saved email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person, or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim, for a first email. Each enquiry permits one answer, also when earlier mail exists or its form has since changed or been taken down; any mail with the person since it arrived closes it. An answer to an enquiry goes at any time. A first email the company starts goes Monday to Friday, 08:00 to 18:00 the recipient’s time. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
       clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
       inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
     }),

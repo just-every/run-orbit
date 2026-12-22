@@ -3,6 +3,7 @@ import {z} from 'zod';
 import type {AppEnvironment} from '../../shared/expansion-contracts';
 import {FormService} from './service';
 import {compileSchema,publicationApprovalSchema} from './definition';
+const withdrawalSchema=z.object({stopAnswers:z.boolean().optional()}).strict();
 export function createFormRoutes(db:D1Database){const app=new Hono<AppEnvironment>(),forms=new FormService(db);
  app.get('/builder-options',async c=>c.json(await forms.builderOptions(c.get('actor'))));
  app.get('/',async c=>c.json(await forms.list(c.get('actor'))));
@@ -10,7 +11,7 @@ export function createFormRoutes(db:D1Database){const app=new Hono<AppEnvironmen
  app.post('/compile',async c=>c.json(await forms.compile(c.get('actor'),compileSchema.parse(await c.req.json()))));
  app.post('/publications/:id/approve',async c=>c.json(await forms.approve(c.get('actor'),c.req.param('id'),publicationApprovalSchema.parse(await c.req.json()))));
  app.post('/publications/:id/publish',async c=>c.json(await forms.publish(c.get('actor'),c.req.param('id'))));
- app.post('/publications/:id/withdraw',async c=>c.json(await forms.withdraw(c.get('actor'),c.req.param('id'))));
+ app.post('/publications/:id/withdraw',async c=>c.json(await forms.withdraw(c.get('actor'),c.req.param('id'),withdrawalSchema.parse(JSON.parse(await c.req.text()||'{}')))));
  app.get('/publications/:id',async c=>c.json(await forms.reviewPublication(c.get('actor'),c.req.param('id'))));
  app.get('/:id/publications',async c=>c.json(await forms.publications(c.get('actor'),c.req.param('id'))));
  app.get('/:id/spam',async c=>c.json(await forms.spam(c.get('actor'),c.req.param('id'))));

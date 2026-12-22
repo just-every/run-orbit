@@ -1052,7 +1052,7 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 *Tier:* Core · *From:* FORM-001 · *Cites:* BASE-PUBLIC-001, BASE-PUBLIC-002, BASE-INPUT-001 · *Rules:* D-1
 
-**Requirement.** A submission creates or updates by exact email key (RECORD-003). A new person becomes a contact; a company is linked or created from a non-free-mail domain; and when the form says so, a deal is created in a chosen pipeline and stage (OPP-009). For an existing contact, values fill only empty fields, and changes to existing values wait as a reviewed proposal (CAPTURE-004). Consent is captured with the wording, form revision and time. A form with a marketing consent box makes the person contactable only when it is ticked. An inquiry-only form records the request as the basis for one-to-one sales follow-up, as disclosed on the form. An existing do-not-contact stop always wins.
+**Requirement.** A submission creates or updates by exact email key (RECORD-003). A new person becomes a contact; a company is linked or created from a non-free-mail domain; and when the form says so, a deal is created in a chosen pipeline and stage (OPP-009). For an existing contact, values fill only empty fields, and changes to existing values wait as a reviewed proposal (CAPTURE-004). Consent is captured with the wording, form revision and time. A form with a marketing consent box makes the person contactable only when it is ticked. An inquiry-only form records the request as the basis for one-to-one sales follow-up, as disclosed on the form. The person may get one answer by the words they saw, also after the form changes or its page is withdrawn, unless answers to that page were stopped when it was withdrawn. An existing do-not-contact stop always wins.
 
 **Acceptance.**
 1. Submit a new person and an existing contact with a changed name through hosted, framed and direct-post forms; create exact-key contact/company/deal associations and leave changed stored values untouched behind a reviewed proposal.
@@ -2172,7 +2172,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | `orbit.forms.list`, `orbit.forms.publications`, `orbit.forms.inspect` | Read definitions, custody and receipts | FORM-001 | standard | available |
 | `orbit.forms.create`, `orbit.forms.compile` | Prepare an exact enquiry page | FORM-001 | standard | available |
 | `orbit.forms.publish` | Publish or renew capture | FORM-001 | external + live | available |
-| `orbit.forms.withdraw` | Withdraw the page | FORM-001 | live | available |
+| `orbit.forms.withdraw` | Withdraw the page, and stop answers to what came through it when it was wrong or abused | FORM-001 | live | available |
 | `orbit.drafts.read` | Read a current saved draft, opportunity mail metadata or one rendered message, with an optional mail cutoff | OUT-001, ACTION-005, PROSPECT-006 | standard (+ sensitive for rendered text) | available |
 | `orbit.proposals.record` | Save once on its deal what another proposal tool says about a proposal | SIGNAL-001, SIGNAL-002 | standard | available |
 | `orbit.proposals.list` | Read each recorded proposal with its latest saved outcome | SIGNAL-001 | standard | available |

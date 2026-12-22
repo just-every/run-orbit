@@ -320,6 +320,7 @@ WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-enquiry.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/website-enquiry.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/enquiry-consent.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/form-withdrawn.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/source-results.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/switch-on.mjs
 "$HOME/reap" corepack pnpm@10.12.4 run agent:surface
@@ -357,6 +358,9 @@ After a source change, stage the reviewed files including new tests and run
   checks that someone who only asked a question gets one answer and no
   researched email, that an email in a loaded send log since they asked
   stops an unapproved answer, and that an enquiry asking to be left alone gets none.
+- `form-withdrawn.mjs` withdraws, edits and replaces Orbit’s own forms after
+  people asked through them. Each gets one answer. Nobody does whose answers were
+  stopped with the page, who refused, was erased or saw only a marketing checkbox.
 - `source-results.mjs` records spend and job costs and compares sources by week.
   `switch-on.mjs` loads past sends and reads the plan before sending is on.
 - `workflow-custody.mjs` distinguishes bearer expiry from signed policy expiry.
