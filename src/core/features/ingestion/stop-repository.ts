@@ -1,6 +1,7 @@
 import { contactEmailKey } from '../records/identity';
 import { privacyMatcher, suppressionContextFence, suppressionProof } from '../records/suppression';
 import { eventSchema, IngestionError, type SignalEvent } from './contracts';
+import { companyStopStatements } from '../records/company-stops';
 import {doNotContactReason} from '../outreach/stop-reason';
 import {stopContactFollowUps} from '../outreach/contact-follow-up-stop';
 
@@ -44,7 +45,7 @@ export async function mailboxStopStatements(db:D1Database,event:SignalEvent,at:s
     WHERE EXISTS(SELECT 1 FROM (${explicitContacts}) WHERE id NOT IN(${recipients}))`).bind(contactId,contactId,...bindings));
   // A merge introducing an unhashed identity fails atomically and is retryable;
   // deletion/recreation at the same mailbox resolves the replacement at commit.
-  statements.push(...tokens.map(token=>suppressionProof(db,token)),
+  statements.push(...tokens.map(token=>suppressionProof(db,token)),...companyStopStatements(db,mailboxes,event.type==='email.unsubscribed'?'asked':undefined),
     ...stopContactFollowUps(db,recipients,bindings,at,doNotContactReason),
     db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id IN(${recipients})`).bind(at,...bindings));
   return statements;

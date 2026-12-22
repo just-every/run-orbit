@@ -628,7 +628,9 @@ when there is none) and, when something is left to do, `next`:
   When someone asks to be left alone, call `orbit.contacts.record_refusal`
   (`records:write`) with the `email` and the `source` where they said it. It
   creates no contact and does not keep the address. A person already in the CRM
-  becomes do-not-contact. Only a person can lift it.
+  becomes do-not-contact. Only a person can lift it. Where the company's mail
+  relay carries mail, the relay is told too, which also ends every newsletter
+  and list the company sends them; the address waits in Orbit until then.
 - `refused` or `failed`: the reason says what to fix. Leads before it are kept.
 
 ### Verify a delivery after losing the write response
@@ -1292,6 +1294,30 @@ and a stable `idempotency_key`. Follow any approval link for that exact
 recipient and message. Honor recipient hours, denial, Pause and Stop.
 Read `orbit://outreach/<returned id>` (`drafts:read`) and
 [verify the reply](#answer-the-enquiry-and-verify-a-reply).
+
+Where the company’s own mail relay carries outreach, read
+`orbit://outreach/company-mail` (`drafts:read`) before a batch. It says whether
+the owner allows mail to customers and prospects and what stands in the way.
+If `replyTo` is null, Orbit does not see replies to this mail, not even a
+request to stop: tell the owner before the first send.
+Leave your own footer and unsubscribe link out of the draft. On
+`native_unavailable`, or a result in state `draft`, the approved words are kept:
+tell the owner once what the reason names, and later send the same draft revision
+again with a new `idempotency_key`. Reason `refused` is one Orbit does not know:
+leave it to the owner. Reason `reply_address` means the relay refused
+Orbit’s reply address: the person is not marked. On `sending_limit`, or a `draft` with
+`retry_at`, wait until then. `reconciling` means accepted, not sent: read the
+receipt’s `mail_relay` later. Never write to a person refused as opted out, even
+if they have since signed up to one of the company’s lists, and never replace a
+`delivery-unknown` email with a new draft. While `mail_relay.outcome` is
+`submitted`, Orbit is asking the relay what became of it: read the receipt again
+after a minute. If the relay never had it, the receipt turns to `draft`, and you
+send the same draft revision again. If it reads `unconfirmed`, only a person can
+settle it. Setting **Do not contact** passes the
+stop on to the relay. That ends every newsletter and list the company sends the
+person too, so set it only when they asked. `undecided` counts the people Orbit
+does not write to without a record that they asked to stop. The relay is not told
+about them until a person decides in Settings → Mail.
 
 For an outbound first touch with no enquiry, use the company’s existing CRM
 records. Save the selection with the exact person and the open opportunity you

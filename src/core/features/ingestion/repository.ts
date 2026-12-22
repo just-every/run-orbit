@@ -130,7 +130,7 @@ export class IngestionRepository {
     }
     // Preserve the specific stop after evaluation and before contact-link triggers run.
     if(follows)statements.push(...stopLinkedContactFollowUps(this.db,contacts.map(contact=>contact.id),at,stopReason(event.type)));
-    if(mailboxStop)for(const contact of contacts)statements.push(...await contactStopStatements(this.db,contact.id));
+    if(mailboxStop)for(const contact of contacts)statements.push(...await contactStopStatements(this.db,contact.id,[],event.type==='email.unsubscribed'?'asked':undefined));
     statements.push(...contactLinks);
     if(event.type==='form.submitted')for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=CASE WHEN queue_state='now' AND queue_reason IN ('Customer reply','Delivery problem') THEN queue_reason ELSE 'Form submitted' END,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'").bind(at,target.id));
     if(event.type==='meeting.no_show')for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(noShowStatements(this.db,target.id,at));

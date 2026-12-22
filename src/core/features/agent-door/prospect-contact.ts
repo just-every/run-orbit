@@ -16,6 +16,8 @@ import {draftMailDatabase, isRecordMailDatabase, recordMailDatabase, recordMailR
 import {OutreachService} from '../outreach/service';
 import {currentSubmission,returnRouteStatement,type SubmissionAdmission} from '../outreach/submission';
 import {deferral} from '../outreach/sending-limits';
+import {needsPerson, openCompanyMail, type CompanyGate} from '../outreach/company-mail';
+import {heldMessage, relayOptedOut, relayReceipt, relayStopStatements} from '../outreach/company-mail-sends';
 import {nextPermitted, permitted} from '../outreach/time';
 import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../records/suppression';
 import {WorkbenchError} from '../workbench/repository';
@@ -196,6 +198,28 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     await fullSeller(bindings,ctx);
   }
 
+  // The door prepares one call several times. Read the company's relay once for it, and before anything is created.
+  const gates = new WeakMap<Record<string,unknown>,{at:number;gate:CompanyGate|null}>();
+  async function companyGate(args:Record<string,unknown>, mail:OutboundMail, candidate:Candidate) {
+    if (!mail.company) return null;
+    let read = gates.get(args);
+    if (!read || Date.now()-read.at>20_000) {
+      read = {at:Date.now(),gate:await openCompanyMail(root,mail.company,[candidate.recipient])};
+      gates.set(args,read);
+    }
+    const {gate} = read;
+    if (gate?.optedOut.size) {
+      await root.batch(await relayStopStatements(root,candidate.contact_id,candidate.recipient));
+      throw new ToolRefusal('resource_unavailable',relayOptedOut,{reason:relayOptedOut,next:'Do not email this person again; carry on with other prospects.'});
+    }
+    if (gate?.hold) {
+      const {failure,retryAt} = gate.hold;
+      if (retryAt) throw refused('sending_limit',{reason:failure,retry_at:retryAt});
+      throw new ToolRefusal('native_unavailable',`${failure} Nothing was sent.`,{reason:failure,next:'The saved draft is kept. Ask the owner once, carry on with other work, and send the same draft revision when this has changed. orbit://outreach/company-mail says how it stands.'});
+    }
+    return gate;
+  }
+
   async function prepare(args:Record<string,unknown>, ctx:ToolContext) {
     await admit(ctx);
     if (continuing && args.reply_signal_id!==null) {
@@ -212,7 +236,9 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       ? await conversation(db,root,args,await new AgentAccess(bindings,ctx).fullOperator(),research) : null;
     const sql = history?.sql ?? candidateSql(db,research ? 'research' : 'inquiry');
     const input = history?.input ?? inquiryDisclosure;
-    const candidate = await root.prepare(sql).bind(id,actor,revision,null,String(args.evidence_id),input).first<Candidate>();
+    // An email the company's relay held back goes again as the same message, so it does not stand in its own way.
+    const heldId = await heldMessage(db,id,revision);
+    const candidate = await root.prepare(sql).bind(id,actor,revision,heldId,String(args.evidence_id),input).first<Candidate>();
     if (!candidate || !email.safeParse(candidate.recipient).success) {
       if (continuing) unavailable('This needs a fresh draft on your open deal, an exact permitted recipient, current evidence and an unambiguous accepted message. Check for a newer reply, stop or competing delivery.');
       throw await contactRefusal(bindings,{id,revision,evidenceId:String(args.evidence_id),actor,recordMail:isRecordMailDatabase(db),research});
@@ -224,6 +250,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     }
     const mail = customerSender(bindings);
     if (!mail) throw senderMissing(bindings);
+    const company = await companyGate(args,mail,candidate);
     const optOutTransport = mail.provider!=='rer'||Boolean(mail.optOutOrigin);
     const rendered = await renderDraft(db,id,actor);
     requireRendered(rendered.review);
@@ -234,7 +261,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     // An email the agent starts repeats any logged send. An answer repeats one only if it went after the person asked.
     const asked = research || continuing ? null : await root.prepare('SELECT occurred_at FROM signals WHERE id=?').bind(candidate.evidence_id).first<string>('occurred_at');
     const logged = continuing ? null : await loggedContact(root,candidate.contact_id,asked);
-    return {logged,asked,id,revision,db,sql,input,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
+    return {logged,asked,id,revision,db,sql,input,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut,company,heldId};
   }
 
   type Prepared = Awaited<ReturnType<typeof prepare>>;
@@ -250,12 +277,12 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     if (!shown) throw alreadyContacted(prepared,true);
   }
   async function summary(prepared:Prepared) {
-    const {logged,id,revision,candidate,research,rendered:{review},mail,optOut,thread} = prepared;
+    const {logged,id,revision,candidate,research,rendered:{review},mail,optOut,thread,company} = prepared;
     const sender = bindings.MAIL_FROM!;
     const fingerprint = await digest({candidate,...(thread?{thread}:{}),render:review.reviewHash,optOut,sender,provider:mail.provider,
       replyTo:bindings.MAIL_REPLY_TO??null,optOutOrigin:mail.optOutOrigin??null,
       unsubscribeGroup:mail.provider==='sendgrid'&&optOut.carries?bindings.SENDGRID_UNSUBSCRIBE_GROUP_ID:null,
-      relay:mail.provider==='rer'?bindings.MAIL_RELAY_URL:null});
+      relay:mail.provider==='rer'?bindings.MAIL_RELAY_URL:null,...(company?{company:true}:{})});
     return {
       target:{id,name:review.subject},recipients:[review.recipientEmail],
       items:[
@@ -272,9 +299,9 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         ...(research ? research.claims.map(item=>`Evidence ${item.dimension} ${item.value}: ${
           item.source.kind==='external' ? `${item.source.url} (${item.source.version})` : `signal ${item.source.id}`
         }, observed ${item.observedAt}, ${item.basis}, expires ${item.expiresAt}`) : [`Linked enquiry: ${candidate.evidence_id}`]),
-        `Installation sender: ${sender}`,
-        ...(bindings.MAIL_REPLY_TO?[`Reply-to: ${bindings.MAIL_REPLY_TO}`]:[]),
-        `Opt-out: ${optOut.carries?'Included':'Off under the saved one-to-one settings'}`,
+        company ? 'Sender: the company’s name at its own domain' : `Installation sender: ${sender}`,
+        ...(bindings.MAIL_REPLY_TO?[`Reply-to: ${bindings.MAIL_REPLY_TO}`]:company?['Reply-to: the company’s support email or its owner. Orbit does not see replies.']:[]),
+        company ? 'Opt-out: the mail relay adds the company’s footer and a one-click unsubscribe link' : `Opt-out: ${optOut.carries?'Included':'Off under the saved one-to-one settings'}`,
         exactText('Subject',review.subject),exactText('Body',review.body),
         `Review fingerprint: ${fingerprint}`
       ]
@@ -353,14 +380,14 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const write = agentDatabase(root,access,nativeActor,ctx);
       const mailWrite = isRecordMailDatabase(db) ? recordMailDatabase(write) : write;
       const approval = new ApprovalRepository(mailWrite);
-      const message = await approval.approve(id,revision,actor,{
-        now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin,
-        immediateReview:{renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
+      const immediateReview = {renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
           ...(prepared.history?.guards(write,ctx.now())??[]),
           ...suppressionContextFence(write,tokens),
           ...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
-          fence(write,prepared,ctx,null,ctx.now())
-        ]}
+          fence(write,prepared,ctx,prepared.heldId,ctx.now())
+        ]};
+      const message = prepared.heldId ? await approval.resumeHeld(prepared.heldId,actor,immediateReview,now) : await approval.approve(id,revision,actor,{
+        now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin,immediateReview
       });
 
       const outcomes = outcomeDatabase(root,ctx);
@@ -409,7 +436,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         }
       }};
       if (message.state!=='queued') throw new WorkbenchError(409,'This email could not be claimed for immediate submission.');
-      const submitted = await new OutreachService(receiptDb,transport).submit(message,admitSubmission);
+      const submitted = await new OutreachService(receiptDb,transport).submit(message,admitSubmission,{gate:prepared.company,attended:true});
       if (submitted.state==='cancelled') {
         await db.prepare(`UPDATE outbound_messages SET claimed_at=NULL,first_attempt_at=NULL,attempt_count=0
           WHERE id=? AND state='cancelled'`).bind(message.id).run();
@@ -417,12 +444,13 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         if (logged) throw alreadyContacted({...prepared,logged},ctx.approvers.length>0);
       }
       const receipt = await new ApprovalRepository(db).message(message.id);
-      const uri = `orbit://outreach/${receipt.id}`;
+      const uri = `orbit://outreach/${receipt.id}`, relay = prepared.company && await relayReceipt(db,message.id);
       ctx.emit(`message.${receipt.state}`,uri,{draftId:id,opportunityId:candidate.opportunity_id,contactId:candidate.contact_id});
       return {result:{id:receipt.id,draft_id:id,contact_id:candidate.contact_id,revision,state:receipt.state,
         ...(prepared.thread?{opportunity_id:candidate.opportunity_id,prior_message_id:prepared.thread.messageId,
           reply_signal_id:prepared.thread.replySignalId}:{}),
-        provider_message_id:receipt.provider_message_id,failure:receipt.failure},
+        provider_message_id:receipt.provider_message_id,failure:receipt.failure,
+        ...(relay?{mail_relay:relay,retry_at:receipt.state==='draft'&&!needsPerson(relay.reason)?receipt.next_attempt_at:null}:{})},
         resources:[{uri,name:'Native delivery receipt'}]};
     }
   });

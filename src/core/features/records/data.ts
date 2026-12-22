@@ -67,6 +67,7 @@ export class DataRepository {
    statements.push(...relationshipContactErasure(db,id,identities));
    statements.push(...await capturedValueErasureStatements(db,id,identities),...await formMappedValueErasure(db,identities,id));
    statements.push(db.prepare("DELETE FROM notifications WHERE event_key IN(SELECT 'form:'||id FROM marketing_form_submissions WHERE contact_id=?)").bind(id));
+   statements.push(db.prepare('DELETE FROM company_mail_undecided WHERE email_key IN(SELECT value FROM json_each(?))').bind(JSON.stringify(identities.map(email=>email.trim().toLowerCase()))));
    const match=identities.length?await privacyMatcher(db,statements):undefined;
    if(match)for(const email of identities)for(const token of await match(email))statements.push(suppressionProof(db,token,"EXISTS(SELECT 1 FROM contacts WHERE id=? AND contactability='do_not_contact')",[id]));
    statements.push(...zoomContactErasure(db,id,identities));

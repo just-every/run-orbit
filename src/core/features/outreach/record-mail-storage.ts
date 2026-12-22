@@ -1,6 +1,6 @@
 /** Deal-less mail has its own nullable storage. Native/owner-added columns are never rebuilt.
  * This adapter lets both stores execute the same approval and submission implementation. */
-const tables = ['drafts','outbound_messages','draft_opt_out','outbound_message_opt_out','outbound_opt_out_capabilities','outbound_return_routes'] as const;
+const tables = ['drafts','outbound_messages','draft_opt_out','outbound_message_opt_out','outbound_opt_out_capabilities','outbound_return_routes','company_mail_sends'] as const;
 const names = new Map(tables.map(name=>[name,`record_mail_${name}`]));
 const scoped = new WeakMap<D1Database,D1Database>();
 const originals = new WeakMap<D1Database,D1Database>();

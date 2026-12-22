@@ -1,16 +1,17 @@
 import {suppressionStatements} from './suppression';
+import type {CompanyStop} from './company-stops';
 import {doNotContactReason} from '../outreach/stop-reason';
 import {stopContactFollowUps} from '../outreach/contact-follow-up-stop';
 
-/** Resolve current recipients at commit time, including aliases and merged identities. */
-export async function contactStopStatements(db:D1Database,id:string,emails:Array<string|null|undefined>=[]){
+/** Resolve current recipients at commit time, including aliases and merged identities. `stop` only when the person told the company to stop: see company-stops.ts. */
+export async function contactStopStatements(db:D1Database,id:string,emails:Array<string|null|undefined>=[],stop?:CompanyStop){
  const contact=await db.prepare('SELECT email FROM contacts WHERE id=?').bind(id).first<{email:string|null}>();
  const aliases=(await db.prepare("SELECT identity_key FROM record_aliases WHERE record_type='contact' AND survivor_id=?").bind(id).all<{identity_key:string}>()).results;
  const identities=[...new Set([...emails,contact?.email,...aliases.map(alias=>alias.identity_key)].map(email=>email?.trim().toLowerCase()).filter((email):email is string=>!!email))];
  const recipients=`SELECT id FROM contacts WHERE id=? OR id IN(SELECT survivor_id FROM record_merge_claims WHERE record_type='contact' AND retired_id=?) OR lower(trim(email)) IN(SELECT value FROM json_each(?)) OR id IN(SELECT survivor_id FROM record_aliases WHERE record_type='contact' AND lower(trim(identity_key)) IN(SELECT value FROM json_each(?)))`;
  const bindings=[id,id,JSON.stringify(identities),JSON.stringify(identities)],at=new Date().toISOString();
  return [
-  ...await suppressionStatements(db,identities),
+  ...await suppressionStatements(db,identities,stop),
   ...stopContactFollowUps(db,recipients,bindings,at,doNotContactReason),
   db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id IN(${recipients})`).bind(at,...bindings)
  ];

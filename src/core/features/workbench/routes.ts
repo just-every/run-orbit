@@ -17,6 +17,8 @@ import { evaluateOpportunity } from './evaluation-repository';
 import { completeAction } from './action-repository';
 import { ApprovalRepository } from '../outreach/approval-repository';
 import { OutreachService } from '../outreach/service';
+import { companyMailState, openCompanyMail } from '../outreach/company-mail';
+import { decideUndecided, undecidedPeople } from '../outreach/company-stop-list';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AuthenticatedOperator } from '../identity';
@@ -38,10 +40,15 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
   app.route('/sender-test',senderTestRoutes(database,mail));
   app.get('/delivery-outcomes',async c=>c.json(await deliveryOutcomesStatus(database,mailEvents,hosted,origin)));
   app.get('/onboarding',async c=>c.json({...await onboardingState(database,await mailReady(c.get('operator').operatorId),aiConfigured),mailSettings:mailSettings??null}));
+  // Reads the relay when the owner opens Settings, so a switch just turned on shows, and the do-not-contact list is given at once.
+  app.get('/company-mail',async c=>{if(!mail?.company)return c.json({companyMail:null});if(c.req.query('saved'))return c.json({companyMail:await companyMailState(database,mail.company.replyTo)});const gate=await openCompanyMail(database,mail.company,[]),state=await companyMailState(database,mail.company.replyTo);return c.json({companyMail:state&&{...state,problem:gate?.hold?.failure??state.problem}});});
+  app.get('/company-mail/undecided',async c=>c.json({people:mail?.company?await undecidedPeople(database):[]}));
+  app.post('/company-mail/undecided',async c=>{const input=z.object({emails:z.array(z.string().min(1).max(320)).min(1).max(1000),asked:z.boolean()}).strict().safeParse(await c.req.json());if(!input.success)return c.json({error:'Choose the people, and whether they asked to stop.'},400);return c.json(await decideUndecided(database,c.get('operator').operatorId,input.data.emails,input.data.asked));});
+  const senderKind=async()=>mail?.company&&await companyMailState(database)?'company':mail?.provider??'sendgrid';
   app.get('/',async context=>context.json({...await repository.inventory(),mailConfigured:await mailReady(context.get('operator').operatorId)}));
   app.get('/records/:kind/:id/mail-context',async c=>{const kind=z.enum(['contact','company','opportunity']).safeParse(c.req.param('kind'));if(!kind.success||!id.safeParse(c.req.param('id')).success)return c.json({error:'Invalid record.'},400);return c.json(await new RecordMailRepository(database).context(kind.data,c.req.param('id')));});
   app.post('/records/:kind/:id/drafts',async c=>{const kind=z.enum(['contact','company','opportunity']).safeParse(c.req.param('kind')),input=z.object({contactId:id,opportunityId:id.nullable().optional(),obligationId:id.optional(),...manualDraftCreateContent(998)}).strict().safeParse(await c.req.json());if(!kind.success||!id.safeParse(c.req.param('id')).success||!input.success)return c.json({error:'Choose a recipient, deal link and message.'},400);return c.json(await new RecordMailRepository(database).create(kind.data,c.req.param('id'),input.data,c.get('operator').operatorId),201);});
-  app.get('/records/contact/:id/mail',async c=>{if(!id.safeParse(c.req.param('id')).success)return c.json({error:'Invalid contact.'},400);return c.json({...await new RecordMailRepository(database).history(c.req.param('id')),mailProvider:mail?.provider??'sendgrid'});});
+  app.get('/records/contact/:id/mail',async c=>{if(!id.safeParse(c.req.param('id')).success)return c.json({error:'Invalid contact.'},400);return c.json({...await new RecordMailRepository(database).history(c.req.param('id')),mailProvider:await senderKind()});});
   app.post('/record-mail/:id/complete',async c=>{if(!id.safeParse(c.req.param('id')).success)return c.json({error:'Invalid message.'},400);return c.json(await new RecordMailRepository(database).complete(c.req.param('id'),c.get('operator').operatorId));});
   app.post('/opportunities',async context=>{
     const input=createSchema.safeParse(await context.req.json());if(!input.success)return context.json({error:'Enter valid contact, owner, stage and opportunity details.'},400);
@@ -56,7 +63,7 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
     const input=z.object({contactId:id,obligationId:id.optional(),...manualDraftCreateContent(998)}).safeParse(await context.req.json());if(!input.success)return context.json({error:'Choose a recipient and enter a subject and message.'},400);
     return context.json(await outreach.createDraft(context.req.param('id'),input.data,context.get('operator').operatorId),201);
   });
-  app.get('/opportunities/:id/messages',async context=>context.json({messages:await outreach.messages(context.req.param('id')),outcomes:await followUpOutcomes(database,context.req.param('id')),mailProvider:mail?.provider??'sendgrid',scheduler:hosted?await schedulerStatus(database):null,outcomesTracked:deliveryOutcomesTracked(mailEvents)}));
+  app.get('/opportunities/:id/messages',async context=>context.json({messages:await outreach.messages(context.req.param('id')),outcomes:await followUpOutcomes(database,context.req.param('id')),mailProvider:await senderKind(),scheduler:hosted?await schedulerStatus(database):null,outcomesTracked:deliveryOutcomesTracked(mailEvents)}));
   app.post('/opportunities/:id/recommendation',async c=>{await evaluateOpportunity(database,c.req.param('id'),c.get('operator').operatorId,'Operator requested a new recommendation');return c.json({refreshed:true});});
   app.post('/recommendations/:id/complete',async c=>{const input=z.object({outcome:z.enum(['completed','skipped']),note:z.string().max(5000).default('')}).safeParse(await c.req.json());if(!input.success)return c.json({error:'Choose completed or skipped and an optional note.'},400);await completeAction(database,c.req.param('id'),c.get('operator').operatorId,input.data.outcome,input.data.note);return c.json({completed:true});});
   app.post('/drafts/:id/review',async c=>{const database=await draftMailDatabase(rootDatabase,c.req.param('id'));const input=z.object({revision:z.number().int().positive(),reviewedUpdatedAt:z.iso.datetime(),recipientContactId:id,recipientEmail:z.email(),subject:z.string().min(1).max(998),body:z.string().min(1).max(100000)}).safeParse(await c.req.json());if(!input.success)return c.json({error:'Review the latest changed draft and its exact recipient and content.'},400);return c.json(await confirmDraftReview(database,c.req.param('id'),c.get('operator').operatorId,input.data));});
@@ -93,7 +100,14 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
     const message=await outreach.claim(context.req.param('id'),input.data.revision,actor,{...input.data,mailbox:review?.mailbox,messageIdDomain:selected.messageIdDomain,optOutTransport:!['rer','gmail','microsoft'].includes(selected.provider??'')||Boolean(selected.optOutOrigin),optOutOrigin:selected.optOutOrigin});
     if(message.state==='draft')return context.json({id:message.id,state:'draft',error:message.failure,retryAfter:message.next_attempt_at},409);
     if(message.state==='scheduled')return context.json({id:message.id,state:'scheduled',scheduledAt:message.scheduled_at});
-    const result=await new OutreachService(database,mail).submit(message);return context.json(result,result.state==='accepted'?200:502);
+    const result=await new OutreachService(database,mail).submit(message);
+    if(result.state!=='accepted'&&mail.company&&await companyMailState(rootDatabase)){
+     const saved=await new ApprovalRepository(database).message(message.id);
+     // The relay has it and Orbit settles it later; a held message keeps its approval and says why.
+     if(saved.state==='reconciling')return context.json(result,200);
+     return context.json({...result,error:saved.failure,retryAfter:saved.next_attempt_at},['draft','scheduled'].includes(saved.state)?409:502);
+    }
+    return context.json(result,result.state==='accepted'?200:502);
   });
   return app;
 }

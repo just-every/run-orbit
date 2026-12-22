@@ -20,6 +20,8 @@ import {archiveImportActive} from '../platform/archive-maintenance';
 import {sweepArchiveTrash} from "../features/records/archive-erasure";
 import {protectResponse} from "../platform/response-policy";
 import {runHostedTimers,runRequestTimers} from "../features/outreach/scheduler";
+import {flushStops} from '../features/outreach/company-mail';
+import {createCompanyRelay} from '../platform/company-relay';
 import {publicRateLimit} from "../platform/public-rate-limit";
 import {createSourceSecurity} from "../platform/source-security";
 import { createAIProvider } from "../features/assistance/provider";
@@ -44,8 +46,11 @@ import {orbitAgentDoor, orbitBusinessSettings} from '../features/agent-door';
 const worker = {
   async scheduled(_event:ScheduledController,bindings:PlatformBindings,context:ExecutionContext) {bindings=runtimeBindings(bindings);context.waitUntil(runHostedTimers(bindings.DB,mailboxTransportResolver(bindings.DB,createOutboundMail(bindings),{security:createSourceSecurity(bindings),origin:bindings.AUTH_ORIGIN})));context.waitUntil(sweepArchiveTrash(bindings.DB));context.waitUntil(dispatchSalesTaskReminders(bindings.DB));context.waitUntil(processWorkflows(bindings.DB));const security=createSourceSecurity(bindings);context.waitUntil(processMailchimpDeletions(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(processSlack(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(pollProviders(bindings.DB,security));if(security)context.waitUntil(pollCalendarLinks(bindings.DB,security));},
   // Cloudflare Email Routing delivers mail for the Orbit address here.
-  async email(message:ForwardableEmailMessage,bindings:PlatformBindings){bindings=runtimeBindings(bindings);await receiveRoutedEmail(message,bindings.DB,{security:createSourceSecurity(bindings),address:bindings.CAPTURE_MAIL_ADDRESS});},
-  async fetch(request: Request, bindings: PlatformBindings, executionContext: ExecutionContext) {return protectResponse(await handle(request,runtimeBindings(bindings),executionContext),editorOrigin(bindings),request.method==='GET'&&/^\/p\/[a-z0-9][a-z0-9-]{0,79}$/.test(new URL(request.url).pathname)?await embeddingOrigins(bindings.DB):undefined);}
+  async email(message:ForwardableEmailMessage,bindings:PlatformBindings){bindings=runtimeBindings(bindings);try{await receiveRoutedEmail(message,bindings.DB,{security:createSourceSecurity(bindings),address:bindings.CAPTURE_MAIL_ADDRESS});}finally{await flushStops(bindings.DB,createCompanyRelay(bindings));}},
+  async fetch(request: Request, bindings: PlatformBindings, executionContext: ExecutionContext) {const answer=await handle(request,runtimeBindings(bindings),executionContext);
+    // Whatever door recorded a stop, the company's mail relay hears of it at once.
+    const relay=request.method==='GET'||request.method==='HEAD'?undefined:createCompanyRelay(bindings);if(relay)executionContext.waitUntil(flushStops(bindings.DB,relay));
+    return protectResponse(answer,editorOrigin(bindings),request.method==='GET'&&/^\/p\/[a-z0-9][a-z0-9-]{0,79}$/.test(new URL(request.url).pathname)?await embeddingOrigins(bindings.DB):undefined);}
 };
 const configuredWorker = withFirstRun(worker, {
   content: companyProfile,

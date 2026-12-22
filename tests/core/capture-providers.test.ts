@@ -1,4 +1,5 @@
 import {mailboxSendProof} from '../support/mailbox-send-proof';
+import {mailboxCompanyStopProof} from '../support/mailbox-company-stop';
 import {calendarWritebackProof} from '../support/calendar-writeback';
 import {providerFixture as fixture,captureFixtureSecurity as security} from '../support/capture-provider-fixture';
 import {oversizedMessageProof,deletedEventProof} from '../support/capture-provider-items';
@@ -65,4 +66,5 @@ test('CAPTURE-006 oversized mail skips once while both providers finish other me
 
 test('CAPTURE-006 deletion and calendar consent and OUT-013 mailbox send consent, exact review, Sent, uncertainty and revocation',async()=>{
  for(const provider of ['google','microsoft'] as const){await deletedEventProof(provider);await calendarWritebackProof(provider);await mailboxSendProof(provider);}
+ await mailboxCompanyStopProof();
 });

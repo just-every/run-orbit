@@ -1,7 +1,10 @@
 import { canonicalJson,type D1Database,type D1Sql,type TargetRow } from '../../../modules/import-kit/d1/index';
 import {mailboxListSql} from './mailboxes';
+import {companyStopBindings,companyStopSql} from '../records/company-stops';
 const sql=(sql:string,...params:any[]):D1Sql=>({sql,params});
-export interface StopValue {emails:string[];proofs:{id:string;mailboxDigest:string;present:number}[];contacts:{id:string;contactability:string;contactability_revision:number;prior:string;priorRevision:number;mailboxes:string[];mailboxDigests:string[]}[];at:string}
+/** `asked`: whose row says they told the company to stop. The others are only not cleared for mail. Absent on imports made before this was kept.
+ * `unsure`: the file gives a reason that does not say, so a person decides. */
+export interface StopValue {emails:string[];asked?:string[];unsure?:string[];proofs:{id:string;mailboxDigest:string;present:number}[];contacts:{id:string;contactability:string;contactability_revision:number;prior:string;priorRevision:number;mailboxes:string[];mailboxDigests:string[]}[];at:string}
 const active="proof.action='contact.suppressed' AND NOT EXISTS(SELECT 1 FROM audit_entries cleared,json_each(cleared.details_json,'$.proofs') item WHERE cleared.action='contact.suppression_cleared' AND cleared.entity_id=proof.entity_id AND item.value=proof.id)";
 export async function stopRead(db:D1Database,destination:string,id:string):Promise<TargetRow|undefined>{
  const stored=await db.prepare('SELECT * FROM crm_import_stops WHERE id=?').bind(id).first();if(!stored)return;
@@ -29,6 +32,7 @@ export function stopWrite(target:TargetRow){
  sql(`INSERT INTO runtime_controls(name,value) SELECT 'crm_recipient_fence',NULL WHERE (SELECT json_group_array(json_array(id,contactability,contactability_revision)) FROM (SELECT id,contactability,contactability_revision FROM contacts WHERE id IN(${recipients}) ORDER BY id))<>?`,emails,emails,JSON.stringify(value.contacts.map(c=>[c.id,c.prior,c.priorRevision]))),
  sql(`INSERT INTO runtime_controls(name,value) SELECT 'crm_mailbox_fence',NULL WHERE EXISTS(SELECT 1 FROM json_each(?) expected LEFT JOIN contacts c ON c.id=json_extract(expected.value,'$.id') WHERE c.id IS NULL OR ${mailboxListSql('c')} IS NOT json_extract(expected.value,'$.mailboxes'))`,contacts),
  sql("INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT json_extract(value,'$.id'),NULL,'contact.suppressed','mailbox',json_extract(value,'$.mailboxDigest'),'{}',? FROM json_each(?) WHERE true ON CONFLICT(id) DO NOTHING",value.at,proofs),
+ sql(companyStopSql,...companyStopBindings(value.asked??[],'known')),
  sql("UPDATE contacts SET contactability='do_not_contact' WHERE id IN(SELECT json_extract(value,'$.id') FROM json_each(?))",contacts),
  sql(`UPDATE drafts SET is_stale=1,stale_reason='Imported suppression' WHERE recipient_contact_id IN(${recipients})`,emails,emails),
  sql(`UPDATE outbound_messages SET state='cancelled',failure='Imported suppression' WHERE state IN('scheduled','queued') AND contact_id IN(${recipients})`,emails,emails),

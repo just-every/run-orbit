@@ -1,5 +1,6 @@
 import type { OutboundMail } from '../../platform/outbound-mail';
 import { runOrbitTimers } from './timing-repository';
+import { disconnectCompanyMail, flushStops } from './company-mail';
 
 export async function schedulerStatus(db:D1Database,now=new Date()){
  const row=await db.prepare("SELECT value FROM runtime_controls WHERE name='outreach_timer'").first<{value:string}>();
@@ -27,6 +28,6 @@ export async function runHostedTimers(db:D1Database,mail?:OutboundMail){
  const save=(value:unknown)=>db.prepare("INSERT INTO runtime_controls(name,value) VALUES('outreach_timer',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").bind(JSON.stringify(value)).run();
  const previous=await schedulerStatus(db);
  await save({startedAt,...previous.lastRunAt?{completedAt:previous.lastRunAt}:{}});
- try{await runOrbitTimers(db,mail);await save({startedAt,completedAt:new Date().toISOString()});}
+ try{await(mail?.company?flushStops(db,mail.company):disconnectCompanyMail(db));await runOrbitTimers(db,mail);await save({startedAt,completedAt:new Date().toISOString()});}
  catch(error){await save({startedAt,failed:true});throw error;}
 }

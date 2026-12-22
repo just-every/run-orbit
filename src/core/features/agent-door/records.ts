@@ -82,7 +82,7 @@ const fieldSchema={type:'object',properties:{
   job_title:{type:['string','null'],maxLength:500},timezone:{type:['string','null'],maxLength:500},primary_domain:{type:['string','null'],maxLength:500},
   stage_id:string,owner_id:{type:['string','null'],maxLength:200},company_id:{type:['string','null'],maxLength:200},value_cents:{type:['integer','null'],minimum:0,maximum:100000000000,description:'In the workspace currency’s smallest unit. Null or left out: no value is known. Orbit stores that as 0 and reads both back as null.'},
   expected_close_at:{type:['string','null']},contact_ids:{type:'array',items:string,maxItems:1000},primary_contact_id:{type:['string','null'],maxLength:200},
-  contactability:{type:'string',enum:['contactable','do_not_contact']},custom_fields:{type:'object',additionalProperties:{type:['string','number','boolean','null']}}
+  contactability:{type:'string',enum:['contactable','do_not_contact'],description:'Set do_not_contact only when the person asked to stop. Where the company’s mail relay carries mail, that also ends every newsletter and list the company sends them, from any tool.'},custom_fields:{type:'object',additionalProperties:{type:['string','number','boolean','null']}}
 },additionalProperties:false};
 
 /** No known value is stored as 0. */

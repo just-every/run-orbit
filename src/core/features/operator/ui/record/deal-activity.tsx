@@ -16,10 +16,11 @@ const messageKind=(state:string)=>({scheduled:'Scheduled',cancelled:'Cancelled',
 /** A sent message's state in words, in its own line; a scheduled one says when, to the exact instant. */
 function messageState(message:DealMessage,tracked:boolean):ReactNode{
  if(message.state==='accepted')return message.deliveredAt?'delivered':tracked?'accepted by the mail provider · delivery not confirmed':'accepted by the mail provider';
- if(message.state==='scheduled'){const at=message.scheduledAt??message.retryAfter;return at?<>will send <time dateTime={at}>{formatDateTime(at)}</time></>:'scheduled';}
+ if(message.state==='scheduled'){const at=message.retryAfter??message.scheduledAt;return <>{at?<>will send <time dateTime={at}>{formatDateTime(at)}</time></>:'scheduled'}{message.failure?` · ${message.failure}`:''}</>;}
  if(message.state==='failed')return `failed · not delivered${message.failure?` · ${message.failure}`:''}`;
- if(message.state==='draft')return 'not sent · the provider refused it';
- if(['queued','reconciling','delivery-unknown'].includes(message.state))return 'approved · the provider has not answered yet';
+ if(message.state==='draft')return `not sent · ${message.failure??'the provider refused it'}`;
+ if(message.state==='reconciling')return 'accepted for sending · Orbit is checking that it went out';
+ if(['queued','delivery-unknown'].includes(message.state))return 'approved · the provider has not answered yet';
  return `${label(message.state).toLowerCase()}${message.failure?` · ${message.failure}`:''}`;
 }
 

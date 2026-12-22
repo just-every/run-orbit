@@ -8,6 +8,7 @@ import { permitted, localTime, nextPermitted, recentLocalTime } from './time';
 import { deferral, oneToOneLimitSql, sharedLimitSql, installationBudgetPredicate } from './sending-limits';
 import { bindOptOut, draftOptOut, relayRefusalAudit } from './opt-out';
 import { capabilityStatement } from './opt-out-capability';
+import { currentSubmission } from './submission';
 interface ImmediateReview {
  /** Server-verified prior message, possibly in the other mail store. */
  thread?:{reference:string;messageId:string;replySignalId:string|null};
@@ -76,6 +77,20 @@ export class ApprovalRepository {
   ])).slice(approvalGuards.length);}catch(error){if(/runtime_controls.value/.test(String(error)))throw new WorkbenchError(409,immediate?'Live authority, recipient policy or the exact message changed before the email was queued.':'Another submission is in progress or merge values, permissions or the opt-out state changed. Review the exact rendered message again before approving.');throw error;}
   if(result[0]!.meta.changes!==1)throw new WorkbenchError(409,'Revision already approved, changed, or is no longer permitted.');
   if(result[1]!.meta.changes>=1){const held=await deferral(this.db,actor,now,Boolean(input.mailbox));if(held)await this.db.prepare("UPDATE outbound_messages SET failure=?,next_attempt_at=? WHERE id=? AND state='draft'").bind(held.failure,held.retryAt,id).run();}
+  return this.message(id);
+ }
+ /** Send a held message again after a fresh review: the same row, words and message key. */
+ async resumeHeld(id:string,actor:string,review:ImmediateReview,now:Date){
+  const held=await this.message(id),rendered=await renderDraft(this.db,held.draft_id,actor);requireRendered(rendered.review);
+  const optOut=await draftOptOut(this.db,held.draft_id,true),at=now.toISOString();
+  if(rendered.review.reviewHash!==review.renderHash||JSON.stringify(optOut)!==JSON.stringify(review.optOut)||rendered.review.subject!==held.subject||rendered.review.body!==held.body)throw new WorkbenchError(409,'The exact rendered message or opt-out state changed since it was held.');
+  const resumed=this.db.prepare(`UPDATE outbound_messages SET state='queued',approved_at=?,claimed_at=?,first_attempt_at=?,attempt_count=1,next_attempt_at=NULL,failure=NULL,updated_at=?,reference_ids=COALESCE(?,reference_ids),render_snapshot_json=?
+   WHERE id=? AND operator_id=? AND state='draft' AND mailbox_submission_claimed=0 AND ${currentSubmission(this.db,'outbound_messages')}
+   AND (SELECT COUNT(*) FROM outbound_delivery_budget WHERE ${installationBudgetPredicate} AND claimed_at>?)<${sharedLimitSql}
+   AND (SELECT COUNT(*) FROM outbound_delivery_budget WHERE operator_id=? AND claimed_at>?)<${oneToOneLimitSql('outbound_messages.operator_id')}`)
+   .bind(at,at,at,at,review.thread?.reference??null,JSON.stringify(review.thread?{...rendered.review,conversation:review.thread}:rendered.review),id,actor,new Date(now.getTime()-60000).toISOString(),actor,new Date(now.getTime()-86400000).toISOString());
+  let result:D1Result[];try{result=await this.db.batch([...review.guards,resumed,...rendered.guards]);}catch(error){if(/runtime_controls.value/.test(String(error)))throw new WorkbenchError(409,'Live authority, recipient policy or the exact message changed before the email was queued.');throw error;}
+  if(result[review.guards.length]!.meta.changes<1)throw new WorkbenchError(409,'The held email changed or is no longer permitted.');
   return this.message(id);
  }
  async message(id:string){const row=await this.db.prepare('SELECT * FROM outbound_messages WHERE id=?').bind(id).first<OutboundMessage>();if(!row)throw new WorkbenchError(404,'Outbound message not found.');return row;}
