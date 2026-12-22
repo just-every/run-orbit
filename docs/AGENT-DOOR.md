@@ -22,6 +22,41 @@ Use the native screens and their admission requirements for other customer
 sending, scheduling and calling, marketing handoff, provider sync,
 access administration and broader erasure.
 
+## Move in from another CRM
+
+If the company still sells through HubSpot, move it before anything else. The
+[agent move-in command](../tools/hubspot-move.md) reads the exported files,
+plans the import, reports every row that will not come and why, and lists the
+work open at the switch. It uses the owner’s session: the owner approves team
+access and the reviewed plan, and the agent prepares everything before that.
+There is no import tool on this door. For Pipedrive and spreadsheets see
+[moving in](imports/MOVING.md).
+
+After the move, three things tell the agent what a person in the company knows:
+
+- `orbit.records.history` with `records:read` returns a company’s, contact’s or
+  deal’s Activity, newest first: notes, calls, meetings, tasks, stage moves and
+  imported email (`import.email`, with its `subject` and `direction`). Pass
+  `next_cursor` back as `cursor` for the page before. Company policy sees a page
+  with imported email as sensitive.
+- `orbit.tasks.list` with `records:read` returns the team’s open tasks. Set
+  `due_through` to the last day of the week for this week’s work, overdue tasks
+  included.
+- The contact’s **HubSpot email stop** field says why a person is left alone.
+
+Finish a task with `orbit.tasks.update`, its `revision` as `expected_revision`
+and `status` `completed`. Save a next step with `orbit.tasks.create`. Both need
+`records:write` held by a full operator’s agent, and neither writes to a
+customer.
+
+Someone who has imported email with the company is not a new prospect.
+`orbit.prospects.contact` refuses a first email to them and names the last one.
+An enquiry they send after it can be answered.
+
+```json
+{"name":"orbit.tasks.list","arguments":{"due_through":"2027-01-15"}}
+```
+
 ## Make the first sale on a new installation
 
 Call `orbit.start.read` with `records:read` first, and again whenever the next
@@ -1837,6 +1872,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.prospects.select` | `prospects:write` | standard |
 | `orbit.prospects.withdraw_claim` | `prospects:write` | standard |
 | `orbit.records.create` | `records:write` | standard |
+| `orbit.records.history` | `records:read` | standard, sensitive |
 | `orbit.records.list` | `records:read` | standard, sensitive |
 | `orbit.records.read` | `records:read` | standard, sensitive |
 | `orbit.records.update` | `records:write` | standard |
@@ -1852,6 +1888,9 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.signals.read` | `signals:read` | standard, sensitive |
 | `orbit.sources.read` | `sources:read` | standard |
 | `orbit.start.read` | `records:read` | standard |
+| `orbit.tasks.create` | `records:write` | standard |
+| `orbit.tasks.list` | `records:read` | standard |
+| `orbit.tasks.update` | `records:write` | standard |
 | `orbit.workflows.activate` | `workflows:activate` | live |
 | `orbit.workflows.drafts` | `workflows:preview` | standard |
 | `orbit.workflows.list` | `workflows:read` | standard |

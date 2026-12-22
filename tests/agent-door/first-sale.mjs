@@ -53,6 +53,7 @@ async function withoutSender() {
     const sender = first.next.find(step=>step.url?.endsWith('/app/settings/mail'));
     assert.equal(sender.who,'person');
     assert.equal((await worker.native('/app/settings/mail')).status,200);
+    assert.equal((await worker.native(new URL(first.next.find(step=>/moving from HubSpot/.test(step.do)).url).pathname)).status,200);
     const tools = new Set((await worker.discover('records:read records:write pipelines:write prospects:write drafts:write outreach:send forms:write briefs:read reports:read')).map(tool=>tool.name));
     for (const step of first.next) if (step.who==='agent') assert.ok(tools.has(step.tool),step.tool);
     const {results:[person]} = await done('prospects.add',write(directory(lead('Sendless'))),'prospects:write');

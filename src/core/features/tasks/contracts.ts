@@ -48,7 +48,7 @@ export interface TaskList {
  timezone: string;
  today: string;
  actorId: string;
- view: 'today' | 'overdue' | 'all';
+ view: 'today' | 'overdue' | 'open' | 'all';
  date: string | null;
  offset: number;
  more: boolean;

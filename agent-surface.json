@@ -525,6 +525,18 @@
       ]
     },
     {
+      "name": "orbit.records.history",
+      "scope": "records:read",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "RECORD-010"
+      ]
+    },
+    {
       "name": "orbit.records.list",
       "scope": "records:read",
       "readOnly": true,
@@ -699,6 +711,39 @@
       "clauses": [
         "SURFACE-001",
         "SURFACE-002"
+      ]
+    },
+    {
+      "name": "orbit.tasks.create",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "TASK-001"
+      ]
+    },
+    {
+      "name": "orbit.tasks.list",
+      "scope": "records:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "TASK-001"
+      ]
+    },
+    {
+      "name": "orbit.tasks.update",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "TASK-001"
       ]
     },
     {
@@ -1385,6 +1430,124 @@
         "id": {
           "$from": "pipelines",
           "pointer": "/pipelines/0/id"
+        }
+      }
+    },
+    {
+      "id": "history",
+      "tool": "orbit.records.history",
+      "args": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "opportunity",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "task",
+      "tool": "orbit.tasks.create",
+      "args": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "opportunity",
+          "pointer": "/id"
+        },
+        "title": "Call about the saved plan",
+        "due_at": "2027-01-15T09:00:00Z",
+        "owner_id": null
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "task_list",
+      "tool": "orbit.tasks.list",
+      "args": {
+        "include_finished": true
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "task_done",
+      "tool": "orbit.tasks.update",
+      "args": {
+        "id": {
+          "$from": "task",
+          "pointer": "/id"
+        },
+        "status": "completed",
+        "expected_revision": {
+          "$from": "task",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "opportunity",
+          "pointer": "/id"
         }
       }
     },

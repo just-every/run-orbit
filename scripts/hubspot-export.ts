@@ -4,6 +4,9 @@ import {basename, dirname, resolve} from 'node:path';
 import {z} from 'zod';
 import {parseCsv} from '../src/core/shared/csv';
 import {defaultMapping, importInput, type ImportFile} from '../src/core/features/imports/contracts';
+import {bookedMeeting, cancelledMeeting, mailDirection, readableText, unsentMail} from './hubspot-activities';
+import {mailLine, openWork} from './hubspot-switch';
+import {currencyColumn, customColumns, mergedCompany, primaryCompanyColumn, settleTable, sharedDomains, statusColumn, tableChoices, type Table} from './hubspot-tables';
 
 const path = z.string().min(1);
 const activityKinds = ['note', 'call', 'meeting', 'task', 'email'] as const;
@@ -16,7 +19,8 @@ const manifest = z.object({
   active:path, inactive:path.optional(), operatorIds:z.array(z.string().regex(/^\d+$/)),
   owners:z.record(z.string(), z.string().regex(/^\d+$/).nullable()),
  }).strict().optional(),
- subscriptions: z.object({optedIn:path, type:z.string().min(1), optedOutColumn:z.string().min(1).optional()}).strict().optional(),
+ subscriptions: z.object({optedIn:path, type:z.string().min(1), optedOutColumn:z.string().min(1).optional(), stopColumns:z.array(z.string().min(1)).default([])}).strict().optional(),
+ ...tableChoices,
 }).strict();
 
 const recordId = z.string().regex(/^\d+$/);
@@ -31,12 +35,13 @@ const page = z.object({
  }).passthrough()),
  paging:z.object({next:z.object({after:z.string()}).optional()}).optional(),
 });
-export interface SourceRow {kind:string; file:string; row:number; id:string; reviewFile?:string; reviewRow?:number}
+export interface SourceRow {kind:string; file:string; row:number; id:string; reviewKind?:string; reviewFile?:string; reviewRow?:number}
 export interface Finding extends SourceRow {reason:string}
 export interface Member extends SourceRow {email:string; name:string; approved:boolean; active:boolean}
 export interface Subscription extends SourceRow {contactId:string; email:string}
 const marker = 'Orbit: reviewed HubSpot permission';
 const stopMarker = 'Orbit: reviewed HubSpot opt-out';
+const whyColumn = 'HubSpot email stop';
 const csv = (rows:string[][]) => rows.map(row => row.map(value => '"' + value.replaceAll('"','""') + '"').join(',')).join('\r\n');
 
 function readCsv(original:string, file:string, required:string[]) {
@@ -54,9 +59,14 @@ const activityFields = {
  call:{text:'hs_call_body', occurred_at:'hs_timestamp', duration:'hs_call_duration'},
  meeting:{text:'hs_meeting_body', occurred_at:'hs_meeting_start_time', duration:'hs_meeting_end_time'},
  task:{title:'hs_task_subject', text:'hs_task_body', due_at:'hs_timestamp', status:'hs_task_status', priority:'hs_task_priority', task_type:'hs_task_type'},
+ email:{title:'hs_email_subject', text:'hs_email_text', occurred_at:'hs_timestamp', direction:'hs_email_direction'},
 };
 
-export async function readHubSpotExport(manifestPath:string) {
+const activityHeaders = (fields:Record<string,string>) => ['id', 'owner', ...Object.keys(fields), 'contact_ids', 'company_ids', 'deal_ids'];
+/** HubSpot's own bookkeeping times for a record. The activity keeps its own time. */
+const unusedDates = ['hs_createdate','hs_lastmodifieddate'];
+
+export async function readHubSpotExport(manifestPath:string, now=Date.now()) {
  const hashes = new Map<string,string>();
  const read = async (file:string) => {
   const bytes = await readFile(resolve(dirname(manifestPath),file));
@@ -67,7 +77,8 @@ export async function readHubSpotExport(manifestPath:string) {
  const readTable = async (file:string, required:string[]) => readCsv(await read(file),file,required);
  const rows:SourceRow[] = [], rejected:Finding[] = [], warnings:Finding[] = [];
  const subscriptions:Subscription[] = [], members:Member[] = [], files:ImportFile[] = [];
- const optedIn = new Map<string,string>();
+ const optedIn = new Map<string,string>(), leaveAlone = new Map<string,string>(), mails:ReturnType<typeof mailLine>[] = [];
+ let contacts:Table = {headers:[],rows:[]}, companies:Table = contacts;
  if(config.subscriptions){
   const file = config.subscriptions.optedIn, {headers, rows:values} = await readTable(file,['Record ID','Email']);
   requireShape(file,headers,values);
@@ -85,11 +96,27 @@ export async function readHubSpotExport(manifestPath:string) {
   if(!path) continue;
   const file = basename(path), idColumn = kind === 'suppression' ? 'Email' : 'Record ID';
   const explicitStop = kind === 'contact' ? config.subscriptions?.optedOutColumn : undefined;
-  const required = [idColumn, ...kind === 'contact' && config.subscriptions ? ['Email'] : [], ...explicitStop ? [explicitStop] : []];
-  const {original, headers, rows:values} = await readTable(path,required);
+  const stops = kind === 'contact' ? config.subscriptions?.stopColumns ?? [] : [];
+  const required = [idColumn, ...kind === 'contact' && config.subscriptions ? ['Email'] : [], ...explicitStop ? [explicitStop] : [], ...stops];
+  const source = await readTable(path,required), settled = settleTable(kind,source,config,file);
+  const {headers, rows:values, lines} = settled;
+  if(kind==='contact') contacts = settled;
+  if(kind==='company') companies = settled;
+  for(const {line,id,into} of settled.merged){
+   const origin = {kind,file,row:line,id};
+   rows.push(origin);
+   rejected.push({...origin,reason:`Merged into company ${into}, as the manifest says. Its people, deals and activities went with it, and ${into} took the values it lacked.`});
+  }
+  warnings.push(...settled.notes.map(({line,id,reason})=>({kind,file,row:line,id,reason})));
   const mapping = defaultMapping('hubspot',kind,headers);
+  if(kind==='deal' && headers.includes(statusColumn)) mapping.status = statusColumn;
+  if(kind==='deal' && headers.includes(currencyColumn)) mapping.currency = currencyColumn;
   if(kind==='deal' && values.length && (!mapping.amount || !mapping.currency || !mapping.status))
-   throw new Error(`${file} needs Amount, Currency and Deal Status to preserve each deal's value and outcome.`);
+   throw new Error(`${file} cannot preserve each deal's value and outcome. ${[
+    mapping.amount ? '' : 'It has no Amount column.',
+    mapping.currency ? '' : 'It has no Currency column: HubSpot writes one only for an account with several currencies. Give the account’s currency in the manifest, such as "currency": "EUR".',
+    mapping.status ? '' : 'It has no outcome: include the “Is Closed Won” and “Is closed lost” columns.',
+   ].filter(Boolean).join(' ')}`);
   if(kind==='deal'){
    const pipeline=headers.findIndex(header=>['pipeline','deal pipeline'].includes(header.trim().toLowerCase()));
    const stage=headers.indexOf(mapping.stage);
@@ -107,6 +134,7 @@ export async function readHubSpotExport(manifestPath:string) {
   if(typeStops.length>1 || explicitStop && typeStops.length && explicitStop!==typeStops[0])
    throw new Error(`${file} has conflicting opt-out columns for the selected subscription type.`);
   const optedOutColumn = typeStops[0] ?? explicitStop;
+  const stopColumns = [...new Set([...optedOutColumn ? [optedOutColumn] : [], ...stops])];
   if(kind==='contact') delete mapping.permission;
   const globalStopColumn = mapping.dnc;
   const outbound = [headers.slice()];
@@ -115,14 +143,14 @@ export async function readHubSpotExport(manifestPath:string) {
   if(withConsent){
    if(!mapping.dnc || !mapping.bounce || !mapping.quarantined) throw new Error('The contacts export needs global unsubscribe, hard bounce and quarantine columns before opt-ins can carry.');
    requireShape(file,headers,values);
-   if(headers.includes(marker)||headers.includes(stopMarker)) throw new Error(`${file} already uses a reserved Orbit column.`);
+   if([marker,stopMarker,whyColumn].some(header=>headers.includes(header))) throw new Error(`${file} already uses a reserved Orbit column.`);
    for(const value of values){
     const record = entries(headers,value), id = record[idColumn].trim();
     if(!optedIn.has(id)) continue;
     const address = record.Email.trim().toLowerCase();
     if(contactMatches.has(id)) throw new Error(`Subscribed contact ${id} appears more than once in ${file}.`);
     const stopped = stopFlag(record[mapping.dnc]) || stopFlag(record[mapping.quarantined]) ||
-     !!record[mapping.bounce]?.trim() || !!optedOutColumn && stopFlag(record[optedOutColumn]);
+     !!record[mapping.bounce]?.trim() || stopColumns.some(column=>stopFlag(record[column]));
     contactMatches.set(id,{address,stopped});
    }
    for(const sub of subscriptions){
@@ -130,9 +158,9 @@ export async function readHubSpotExport(manifestPath:string) {
     if(!matched || matched.address !== optedIn.get(sub.id)) rejected.push({...sub,reason:'Subscription contact ID and primary mailbox do not match the contacts export.'});
     else if(matched.stopped) rejected.push({...sub,reason:'A source unsubscribe, bounce or quarantine took precedence over this opt-in.'});
    }
-   outbound[0].push(marker);
+   outbound[0].push(marker,whyColumn);
    mapping.permission = marker;
-   if(optedOutColumn){
+   if(stopColumns.length){
     outbound[0].push(stopMarker);
     mapping.dnc = stopMarker;
    }
@@ -140,7 +168,7 @@ export async function readHubSpotExport(manifestPath:string) {
   const createDateHeader=headers.find(header=>header.trim().toLowerCase()==='create date');
   for(const [index, value] of values.entries()){
    const record = entries(headers,value), id = kind === 'suppression' ? String(index+2) : record[idColumn].trim();
-   const origin = {kind,file,row:index+2,id};
+   const origin = {kind,file,row:lines[index],id,...settled.changed ? {reviewFile:file,reviewRow:index+2} : {}};
    rows.push(origin);
    if(kind==='deal' && ['won','lost'].includes(record[mapping.status]?.trim().toLowerCase())){
     if(!createDateHeader || !record[createDateHeader]?.trim())
@@ -151,23 +179,31 @@ export async function readHubSpotExport(manifestPath:string) {
    if(kind==='contact' && record[mapping.company_name]?.trim() && !record[mapping.company_ids]?.trim()){
     warnings.push({...origin,reason:'Company Name is a text property. No associated company ID was supplied for this contact.'});
    }
+   if(kind!=='contact') continue;
+   // A person who said stop and a person nobody asked are both left alone, and a seller can tell them apart.
+   const why = [globalStopColumn,mapping.quarantined,...stopColumns].filter(column=>column && stopFlag(record[column]));
+   if(mapping.bounce && record[mapping.bounce]?.trim()) why.push(`${mapping.bounce}: ${record[mapping.bounce].trim()}`);
+   if(config.subscriptions && record.Email.trim() && !why.length && optedIn.get(id)!==record.Email.trim().toLowerCase()) why.push(`No opt-in recorded for ${config.subscriptions.type}`);
+   if(why.length) leaveAlone.set(id,why.join('; '));
    if(!withConsent) continue;
    const address = record.Email.trim().toLowerCase();
    const permission = address && optedIn.get(id) === address ? 'subscribed' : '';
-   const suppliedStop = optedOutColumn ? stopFlag(record[optedOutColumn]) || stopFlag(record[globalStopColumn]) : false;
-   outbound.push([...value, permission, ...optedOutColumn ? [suppliedStop ? 'true' : 'false'] : []]);
+   const suppliedStop = stopColumns.length>0 && (stopFlag(record[globalStopColumn]) || stopColumns.some(column=>stopFlag(record[column])));
+   outbound.push([...value, permission, why.join('; '), ...stopColumns.length ? [suppliedStop ? 'true' : 'false'] : []]);
   }
   // Source record timestamps and additional scalar columns can be read in the native record.
-  const customFields = kind === 'suppression' ? [] : headers.filter(header =>
-   !Object.values(mapping).includes(header) && header !== 'import_source' && header !== optedOutColumn &&
-   !(optedOutColumn && header === globalStopColumn) && !/^Associated |^Opted out of email:/i.test(header));
-  files.push({kind,name:file,csv:withConsent ? csv(outbound) : original,mapping,customFields,separator:';'});
+  const customFields = kind === 'suppression' ? [] : customColumns(kind,{headers,rows:values},header =>
+   Object.values(mapping).includes(header) || header === 'import_source' || header === optedOutColumn ||
+   !!stopColumns.length && header === globalStopColumn || primaryCompanyColumn.test(header.trim()) || /^Associated |^Opted out of email:/i.test(header),config,file,withConsent ? 99 : 100);
+  if(withConsent && outbound.slice(1).some(row=>row[headers.length+1])) customFields.push(whyColumn);
+  files.push({kind,name:file,csv:withConsent ? csv(outbound) : settled.changed ? csv([headers,...values]) : source.original,mapping,customFields,separator:';'});
  }
+ const visits = [activityHeaders(activityFields.task)];
  for(const kind of activityKinds){
   const paths = config.activities[kind];
   if(!paths) continue;
-  const file = `hubspot-${kind}.csv`, fields:Record<string,string> = kind === 'email' ? {} : activityFields[kind];
-  const outbound = [['id', 'owner', ...Object.keys(fields), 'contact_ids', 'company_ids', 'deal_ids']];
+  const file = `hubspot-${kind}.csv`, fields:Record<string,string> = activityFields[kind];
+  const outbound = [activityHeaders(fields)];
   let continuation:{archived:boolean; file:string}|undefined;
   for(const [index, path] of paths.entries()){
    const source = path, decoded = page.parse(JSON.parse(await read(path)));
@@ -185,9 +221,10 @@ export async function readHubSpotExport(manifestPath:string) {
      rows.push(attachment);
      rejected.push({...attachment,reason:`HubSpot ${kind} ${item.id} contains a file ID only. No file bytes or Orbit attachment upload are available through this import.`});
     }
-    if(item.archived || kind === 'email'){
+    const notHistory = item.archived ? 'Archived in HubSpot. Orbit leaves it out of active records.' : kind === 'email' ? unsentMail(item) : null;
+    if(notHistory){
      rows.push(origin);
-     rejected.push({...origin,reason:item.archived ? 'Archived in HubSpot. Orbit leaves it out of active records.' : 'The reviewed Orbit import has no destination for historical email activity.'});
+     rejected.push({...origin,reason:notHistory});
      continue;
     }
     if(Object.values(item.associations ?? {}).some(value=>value.paging?.next)) throw new Error(`${source} record ${item.id} has incomplete association pages.`);
@@ -196,8 +233,25 @@ export async function readHubSpotExport(manifestPath:string) {
      if(item.associations?.[key].results.length) warnings.push({...origin,reason:`Orbit cannot carry the ${key} associations for this activity.`});
     }
     const property = (key:string) => item.properties[key] ?? '';
-    const links = (key:string) => [...new Set(item.associations?.[key]?.results.map(link => link.id))].join(';');
+    const links = (key:string) => [...new Set(item.associations?.[key]?.results.map(link => key==='companies' ? mergedCompany(config,link.id) : link.id))].join(';');
+    const associated = [links('contacts'),links('companies'),links('deals')];
+    const booked = kind === 'meeting' ? bookedMeeting(item,now) : null;
+    if(booked){
+     if(cancelledMeeting(item)){rows.push(origin); rejected.push({...origin,reason:'A future meeting that HubSpot shows as cancelled.'}); continue;}
+     visits.push([`meeting-${item.id}`,property('hubspot_owner_id'),...Object.keys(activityFields.task).map(field=>booked[field as keyof typeof booked]),...associated]);
+     rows.push({...origin,reviewKind:'task',reviewFile:'hubspot-task.csv',reviewRow:visits.length});
+     warnings.push({...origin,reason:'Still to come, so Orbit carries it as a task due when it starts. No calendar entry or invitation is created.'});
+     continue;
+    }
     const values = Object.fromEntries(Object.entries(fields).map(([target,key])=>[target,property(key)]));
+    if(kind === 'email'){
+     mails.push(mailLine(item));
+     values.direction = mailDirection(item);
+     if(!values.text) values.text = property('hs_email_html');
+     if(property('hs_email_status').toUpperCase()==='BOUNCED') warnings.push({...origin,reason:'HubSpot recorded that this email bounced, so the person did not receive it.'});
+     if(values.direction==='unknown') warnings.push({...origin,reason:'HubSpot recorded no direction for this email. Orbit keeps it as an email exchanged.'});
+    }
+    if(readableText(values.text)!==values.text) values.text = readableText(values.text);
     if(kind === 'call' || kind === 'meeting'){
      const ms = kind === 'call' ? Number(values.duration) : Date.parse(values.duration)-Date.parse(values.occurred_at);
      if(values.duration) {
@@ -216,20 +270,18 @@ export async function readHubSpotExport(manifestPath:string) {
      if(!values.text) values.text = title;
      else if(title) warnings.push({...origin,reason:'Orbit keeps the activity body and has no separate field for the source title.'});
     }
-    const used = new Set([...Object.values(fields),'hubspot_owner_id','hs_attachment_ids','hs_object_id',...kind==='call'?['hs_call_title']:kind==='meeting'?['hs_meeting_title']:[]]);
+    const used = new Set([...Object.values(fields),'hubspot_owner_id','hs_attachment_ids','hs_object_id',...unusedDates,...kind==='call'?['hs_call_title']:kind==='meeting'?['hs_meeting_title','hs_timestamp']:kind==='email'?['hs_email_status','hs_email_html','hs_email_headers']:[]]);
     for(const [key,value] of Object.entries(item.properties)){
      if(value && !used.has(key)) warnings.push({...origin,reason:`Activity property ${key} stays in the source export.`});
     }
-    const location = {...origin, reviewFile:file, reviewRow:outbound.length+1};
-    rows.push(location);
-    outbound.push([item.id,property('hubspot_owner_id'),...Object.keys(fields).map(key=>values[key]),links('contacts'),links('companies'),links('deals')]);
+    if(kind==='task') visits.push([item.id,property('hubspot_owner_id'),...Object.keys(fields).map(key=>values[key]),...associated]);
+    else outbound.push([item.id,property('hubspot_owner_id'),...Object.keys(fields).map(key=>values[key]),...associated]);
+    rows.push({...origin, reviewFile:file, reviewRow:kind==='task' ? visits.length : outbound.length});
    }
   }
-  if(outbound.length > 1 && kind !== 'email'){
-   const mapping = defaultMapping('hubspot',kind,outbound[0]);
-   files.push({kind,name:file,csv:csv(outbound),mapping,separator:';'});
-  }
+  if(outbound.length > 1) files.push({kind,name:file,csv:csv(outbound),mapping:defaultMapping('hubspot',kind,outbound[0]),separator:';'});
  }
+ if(visits.length > 1) files.push({kind:'task',name:'hubspot-task.csv',csv:csv(visits),mapping:defaultMapping('hubspot','task',visits[0]),separator:';'});
  if(config.members){
   for(const [path,active] of [[config.members.active,true],[config.members.inactive,false]] as const){
    if(!path) continue;
@@ -248,7 +300,8 @@ export async function readHubSpotExport(manifestPath:string) {
  }
  const input = importInput.parse({vendor:'hubspot',account:config.account,files,requireDealValues:true});
  const digest = createHash('sha256').update(JSON.stringify([...hashes.values()])).digest('hex');
- return {input, config, rows, rejected, warnings, subscriptions, members, digest};
+ return {input, config, rows, rejected, warnings, subscriptions, members, digest,
+  sharedDomains:sharedDomains(companies),atTheSwitch:openWork(contacts,mails,leaveAlone,now)};
 }
 
 function stopFlag(value:string|undefined) {

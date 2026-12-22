@@ -636,3 +636,19 @@ is moved, so the week always starts on a Monday after today. After
 ```sh
 "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/sales-week.mjs
 ```
+
+## Moving in from HubSpot
+
+`tests/agent-door/move-in.mjs` takes an invented company of six off HubSpot on
+a Friday and works its next week in Orbit on the emitted Worker. The company,
+its mess and the page each export file rests on are in
+`tests/fixtures/hubspot-faro`. The script compares every deal, its value, close
+date and stage, the open tasks and every person’s permission with what the
+company had, saves the next step for the 40 people halfway through a sequence,
+and tries to write to someone who should not be written to. It plays the owner’s
+part (approving the team and the plan) and the customers’ part (the form). Most
+of its time is the import itself: allow about six minutes.
+
+```sh
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/move-in.mjs
+```

@@ -2,6 +2,7 @@ import {bindWorkStatements} from '../obligations/repository';
 import type { AuthenticatedOperator } from '../identity';
 import { createId } from '../../shared/ids';
 import { activeTaskOwner, commitTasks, taskAuthority, taskGuard } from './authority';
+import type { Fence } from '../identity/store';
 import { TaskError, type TaskInput, type TaskRow, type TaskStatus } from './contracts';
 import { taskAssignment, taskEffects } from './effects';
 import { insertTask, rawTask } from './repository';
@@ -26,9 +27,14 @@ export function newTask(input: TaskInput, actorId: string, now: string): TaskRow
  status: 'open', revision, assignment_revision: revision, reminder_revision: revision,
  created_by: actorId, updated_by: actorId, created_at: now, updated_at: now};
 }
-export async function createTask(db: D1Database, actor: AuthenticatedOperator, input: TaskInput & {obligationId?:string}) {
+/** A person's session is checked here; an agent call brings the authority its door already admitted. */
+type TaskActor = AuthenticatedOperator | {operatorId: string};
+const admitted = (db: D1Database, actor: TaskActor, authority?: Fence) => authority ?? taskAuthority(db, actor as AuthenticatedOperator);
+export async function createTask(db: D1Database, actor: AuthenticatedOperator, input: TaskInput & {obligationId?: string}): Promise<{id: string; revision: string}>;
+export async function createTask(db: D1Database, actor: {operatorId: string}, input: TaskInput & {obligationId?: string}, authority: Fence): Promise<{id: string; revision: string}>;
+export async function createTask(db: D1Database, actor: TaskActor, input: TaskInput & {obligationId?: string}, admission?: Fence) {
  if(input.obligationId&&(input.recordType!=='opportunity'||input.type!=='follow_up'||input.recurrence!=='none'))throw new TaskError(400,'An obligation supports one nonrecurring follow-up task on its deal.');
- const authority = await taskAuthority(db, actor), now = new Date().toISOString(), task = newTask(input, actor.operatorId, now);
+ const authority = await admitted(db, actor, admission), now = new Date().toISOString(), task = newTask(input, actor.operatorId, now);
  await commitTasks(db, authority, [inputGuard(db, input),...(input.obligationId?bindWorkStatements(db,input.obligationId,'task',task.id,input.recordId):[]),
  db.prepare('INSERT INTO sales_task_series(id,created_at) VALUES(?,?)').bind(task.series_id, now),
  insertTask(db, task), ...taskEffects(db, task, actor.operatorId, 'task.created'), ...taskAssignment(db, task, actor.operatorId), ...(await noteMentions(db, task, actor.operatorId)).statements]);
@@ -49,8 +55,10 @@ function updateStatement(db: D1Database, task: TaskRow) {
  const fields: (keyof TaskRow)[] = ['title','owner_id','due_at','priority','task_type','notes','recurrence','timezone','recurrence_time','reminder_minutes','status','revision','assignment_revision','reminder_revision','updated_by','updated_at'];
  return db.prepare(`UPDATE sales_tasks SET ${fields.map(field => `${field}=?`).join(',')} WHERE id=?`).bind(...fields.map(field => task[field]), task.id);
 }
-export async function updateTask(db: D1Database, actor: AuthenticatedOperator, id: string, input: TaskInput & {revision: string; status: TaskStatus}) {
- const authority = await taskAuthority(db, actor), previous = await rawTask(db, id);
+export async function updateTask(db: D1Database, actor: AuthenticatedOperator, id: string, input: TaskInput & {revision: string; status: TaskStatus}): Promise<{id: string; revision: string}>;
+export async function updateTask(db: D1Database, actor: {operatorId: string}, id: string, input: TaskInput & {revision: string; status: TaskStatus}, authority: Fence): Promise<{id: string; revision: string}>;
+export async function updateTask(db: D1Database, actor: TaskActor, id: string, input: TaskInput & {revision: string; status: TaskStatus}, admission?: Fence) {
+ const authority = await admitted(db, actor, admission), previous = await rawTask(db, id);
  if(input.recurrence!=='none'&&await db.prepare("SELECT 1 FROM follow_up_work WHERE kind='task' AND item_id=?").bind(id).first())throw new TaskError(409,'A meeting follow-up obligation does not authorize a recurring cadence.');
  if (previous.revision !== input.revision) throw new TaskError(409, 'The task changed. Reload before saving.');
  if (previous.status !== 'open') throw new TaskError(409, 'This occurrence has finished. Edit the next open occurrence instead.');

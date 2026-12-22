@@ -20,7 +20,7 @@ import {nextPermitted, permitted} from '../outreach/time';
 import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../records/suppression';
 import {WorkbenchError} from '../workbench/repository';
 import {ProspectEvidence} from '../prospecting/evidence';
-import {contactRefusal} from './contact-refusal';
+import {broughtMail,contactRefusal} from './contact-refusal';
 import {fullSeller} from './evidence';
 import {customerSender, senderMissing} from './mail-sender';
 import {AgentAccess, agentDatabase} from './native-access';
@@ -60,7 +60,8 @@ function basisSql(basis:Basis) {
     JOIN signal_links sourced ON sourced.signal_id=s.id AND sourced.record_type='opportunity' AND sourced.record_id=o.id`,
     where:`AND ${prospectFollowUpOpen('c.id','s.received_at')}
     AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND inquiry.wording=?6
-    AND COALESCE(NULLIF(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email'`,
+    AND COALESCE(NULLIF(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email'
+    AND NOT ${broughtMail('o.id','c.id','s.received_at')}`,
   };
   // Both bases bind the same six values; ?6 (the enquiry wording) has no role here.
   return {
@@ -70,6 +71,7 @@ function basisSql(basis:Basis) {
     JOIN prospect_candidates pc ON pc.company_id=pe.company_id AND pc.contact_id=c.id AND pc.opportunity_id=o.id
     JOIN graph_records cg ON cg.kind='contact' AND cg.id=c.id AND cg.retired_into_id IS NULL`,
     where:`AND ?6 IS NOT NULL AND o.company_id=pc.company_id AND ${prospectFollowUpOpen('c.id',"''")}
+    AND NOT ${broughtMail('o.id','c.id')}
     AND NOT EXISTS(SELECT 1 FROM prospect_reserved_acts r JOIN handoff_tasks h ON h.id=r.handoff_id
       WHERE r.contact_id=c.id AND h.status='open')
     AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals prior ON prior.id=l.signal_id
