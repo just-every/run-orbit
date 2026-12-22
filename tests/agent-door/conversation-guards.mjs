@@ -265,7 +265,9 @@ try {
   const pendingSend = await pending(trial,revoked.input);
   const seen = sends.length;
   await adopt(heldPolicy(),{revoked:{agents:[],consents:['forms-consent']}});
-  assert.equal((await pendingSend.markApproved()).status,409);
+  // The withdrawal itself closes the request, so a late approval finds it already refused.
+  const {approval} = await (await pendingSend.markApproved()).json();
+  assert.deepEqual([approval.state,approval.code],['refused','approval_authority_lost']);
   assert.equal((await send(revoked.input)).status,401);
   assert.equal(sends.length,seen);
   console.log('PASS consent revoked while waiting for approval');

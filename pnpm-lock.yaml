@@ -114,8 +114,8 @@ importers:
   tests/agent-door/verification-kit:
     devDependencies:
       '@runeditrun/rer':
-        specifier: 0.2.250
-        version: 0.2.250
+        specifier: 0.2.270
+        version: 0.2.270
 
 packages:
 
@@ -864,8 +864,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@runeditrun/rer@0.2.250':
-    resolution: {integrity: sha512-NG/IVudnxyrO0Jieu1BdQLQIqp/LyA5M8CRIFDmPtx6x0nz/nQRgalhDXSwUc//L2kCxXdKC+UOcfCS/wXjqqg==}
+  '@runeditrun/rer@0.2.270':
+    resolution: {integrity: sha512-+Ws8um9Qt4GC9BCXGsX7E2q7lc4fXZdhZtiZG+cw5XwshTioyF188jj1jYmqsr6qzfZQY9YfyP7yi8Qh8T8Jlw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2559,7 +2559,7 @@ snapshots:
 
   '@runeditrun/rer@0.2.247': {}
 
-  '@runeditrun/rer@0.2.250': {}
+  '@runeditrun/rer@0.2.270': {}
 
   '@sindresorhus/is@7.2.0': {}
 

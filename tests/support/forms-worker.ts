@@ -75,8 +75,21 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   const {result,error}=await response.json() as any;
   return {status:response.status,contents:result?.contents,data:result?.structuredContent,requestState:result?.requestState,meta:result?._meta,code:result?._meta?.['com.runeditrun/error']?.code??error?.data?.code};
  }
- async function adopt(document=autonomousPolicy(),flags={}){
-  const envelope=await policyEnvelope(ctx,document,flags);
+ // A withdrawal is permanent. A later policy that leaves it out is refused, so the
+ // agent comes back under a consent the person gives again. 'forms-consent' in a
+ // journey's revoked list means the consent its calls carry at that moment.
+ const withdrawn:string[]=[];
+ async function adopt(document=autonomousPolicy(),{revoked,...flags}:{revoked?:{agents:string[];consents:string[]};[name:string]:unknown}={}){
+  if(revoked){
+   assert.deepEqual(revoked,{agents:[],consents:['forms-consent']});
+   withdrawn.push(ctx.consent);
+  }else if(withdrawn.includes(ctx.consent)){
+   const forgetful=await request('/api/rer/agent-policy',{policy:(await policyEnvelope(ctx,document,flags)).policy});
+   assert.equal(forgetful.status,409);
+   assert.equal((await forgetful.json() as {code:string}).code,'policy_stale');
+   ctx.consent='forms-consent-'+(withdrawn.length+1);
+  }
+  const envelope=await policyEnvelope(ctx,document,{...flags,...(withdrawn.length?{revoked:{agents:[],consents:[...withdrawn]}}:{})});
   assert.equal((await request('/api/rer/agent-policy',{policy:envelope.policy})).status,200);
   ctx.seq++;ctx.revision++;
  }

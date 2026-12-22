@@ -1470,6 +1470,24 @@ saved action summary and revision; an agent confirmation is not a person's act.
 Spend caps are not enforced by this Base revision. Native quotas and recipient
 permission remain separate requirements.
 
+### Correct a refused call
+
+`invalid_arguments` names each argument that does not fit and what does, with
+its place inside a list or record: `stages[3].probability must be a number, not
+a string.` Correct it and call again. The refused attempt changed nothing.
+
+A new write with an argument the tool does not declare is refused as
+`undeclared_arguments`. The answer lists the names to remove and the names the
+tool takes. No approval request is opened, and the same `idempotency_key` still
+works. A read still runs. Its `_notice` names what it did not use, so do not
+treat that answer as filtered by it.
+
+A held call keeps the grant that opened it. It ends at the approval deadline or
+when that bearer expires, whichever is first, and when a person withdraws the
+grant, pauses agents or stops the Business. Ask again under a current bearer.
+A policy that Business sends later must keep every earlier withdrawal. An agent
+whose consent was withdrawn returns only under a new consent.
+
 ## List active workflows
 
 A manager acting for the native installation owner needs `workflows:read` for

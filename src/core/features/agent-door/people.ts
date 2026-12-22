@@ -1,4 +1,5 @@
 import type {PeopleAdapter, Person} from '../../../base/modules/agent-door/index.ts';
+import {runningPair} from '../../../base/modules/agent-door/pairing.ts';
 import type {TeamAdapter, ManagedMember} from '../../../base/modules/business-settings/types.ts';
 import {createOrbitIdentity} from '../identity/auth';
 import {personColumns, personOf, type PersonRow} from '../identity/store';
@@ -10,6 +11,9 @@ export const nativePersonAdmission = `(o.setup_owner=1 OR NOT EXISTS(SELECT 1 FR
  JOIN identity_bindings b ON b.issuer=ip.issuer AND b.operator_id=o.id
  WHERE p.domain=substr(lower(o.email),instr(o.email,'@')+1) AND ip.status='linked'
  AND EXISTS(SELECT 1 FROM identity_settings WHERE id=1 AND idp_sign_in=1)))`;
+
+/** A paired owner, a Business that has not stopped, and settings and policy that name the same installation. */
+const businessRunning = `EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0 AND typeof(owner_id)='text' AND length(owner_id)>0) AND ${runningPair}`;
 
 /** Business subjects bind to operators.id. Roster email is never a bearer identity. */
 export function orbitPeople(bindings: PlatformBindings): PeopleAdapter {
@@ -34,9 +38,10 @@ export function orbitPeople(bindings: PlatformBindings): PeopleAdapter {
     person, businessMember,
     /** Fail closed: only a paired Business whose durable settings row is positively running reads false. */
     async businessStopped() {
-      const state = await db.prepare('SELECT stopped,owner_id FROM bs_settings WHERE singleton=1').first<{stopped:number;owner_id:string|null}>();
-      return !(state?.stopped === 0 && typeof state.owner_id === 'string' && state.owner_id.length > 0);
+      return await db.prepare(`SELECT ${businessRunning} AS running`).first('running') !== 1;
     },
+    // The same answer inside a guarded write. The Stop trigger closes a bound hold in the write that stops the Business.
+    businessRunningSql: `${businessRunning} AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='agent_door_approval_stop')`,
     businessRole: subject => subject.role === 'owner' ? 'owner' : subject.role === 'admin' ? 'editor' : null,
     async sponsor({sub}) {
       const settings = await db.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1 AND stopped=0').first<{owner_id:string|null}>();

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {isolatedDatabase} from './isolated-database';
 import {identityResponse, operatorFromRequest} from '../../src/core/features/identity';
 import {orbitAgentDoor, orbitBusinessSettings} from '../../src/core/features/agent-door';
@@ -90,12 +91,39 @@ export async function agentDoorBusinessStopProof() {
     // An old Business's approval never enters a newly paired Business's feed.
     const old = await hold('Old Business Co');
     const oldFeed = (await feedIds(business)).map(row => row.id);
-    await fixture.db.prepare("UPDATE agent_door_state SET envelope=json_set(envelope,'$.business','next-company') WHERE id=1").run();
+    const pairWith = (name: string) => fixture.db.batch([
+      fixture.db.prepare("UPDATE bs_settings SET document=json_set(document,'$.business',?) WHERE singleton=1").bind(name),
+      fixture.db.prepare("UPDATE agent_door_state SET envelope=json_set(envelope,'$.business',?) WHERE id=1").bind(name)]);
+    await pairWith('next-company');
     const crossed = await old.approve();
     assert.equal(crossed.status, 200);
     const nextFeed = await feedIds('next-company');
     assert.deepEqual(nextFeed.filter(row => oldFeed.includes(row.id) || row.execution_of !== null), [], 'a newly paired Business sees no decision of the old one');
-    await fixture.db.prepare("UPDATE agent_door_state SET envelope=json_set(envelope,'$.business',?) WHERE id=1").bind(business).run();
+    await pairWith(business);
+
+    // A write with an argument the tool does not declare asks nobody and changes nothing.
+    const waiting = () => fixture.db.prepare('SELECT count(*) n FROM agent_door_approvals').first('n');
+    const before = await waiting();
+    const undeclared = await mcp('orbit.records.create', {kind: 'company', record: {name: 'Undeclared Co'}, owner: 'Ana', idempotency_key: 'stop-undeclared'}, business);
+    const answer = undeclared.body.result;
+    assert.equal(answer?._meta?.['com.runeditrun/error']?.code, 'undeclared_arguments', JSON.stringify(undeclared.body));
+    assert.match(answer.content[0].text, /does not take owner/);
+    assert.equal(await waiting(), before); assert.equal(await created('Undeclared Co'), 0);
+
+    // An approval waiting across the upgrade has no original grant. The migration marks it, so it
+    // stays decidable; one that nothing marked is refused.
+    const migration = await readFile('migrations/core/0108_agent_door_saved_authority.sql', 'utf8');
+    const mark = /UPDATE agent_door_approvals SET saved=json_set\(saved,'\$\.carried',1\)[^;]*;/.exec(migration)?.[0];
+    assert.ok(mark, 'the upgrade marks approvals that were already waiting');
+    const upgraded = await hold('Upgraded Business Co'), stopping = await hold('Stopping Business Co'), unmarked = await hold('Unmarked Business Co');
+    const forget = (id: string) => fixture.db.prepare("UPDATE agent_door_approvals SET saved=json_remove(saved,'$.businessAuthority') WHERE id=?").bind(id).run();
+    await forget(upgraded.id); await forget(stopping.id);
+    await fixture.db.prepare(mark).run();
+    await forget(unmarked.id);
+    const kept = await upgraded.approve();
+    assert.equal(kept.approval.state, 'executed', JSON.stringify(kept.approval)); assert.equal(await created(upgraded.name), 1);
+    const refusedUnmarked = await unmarked.approve();
+    assert.equal(refusedUnmarked.approval.code, 'approval_unbound', JSON.stringify(refusedUnmarked.approval)); assert.equal(await created(unmarked.name), 0);
 
     // An approval an older door saved carries no principal source; a newer one is tagged.
     const legacy = await hold('Legacy Business Co'), tagged = await hold('Tagged Business Co');
@@ -103,12 +131,12 @@ export async function agentDoorBusinessStopProof() {
     await fixture.db.prepare("UPDATE agent_door_approvals SET saved=json_remove(saved,'$.principal.source') WHERE id=?").bind(legacy.id).run();
     assert.equal(await fixture.db.prepare("SELECT json_type(saved,'$.principal.source') t FROM agent_door_approvals WHERE id=?").bind(legacy.id).first('t'), null);
 
-    // Detach: the relay answers nothing and neither held approval executes.
+    // Detach: the relay answers nothing and no held approval executes.
     const detached = await applySettings({...pairing, jti: crypto.randomUUID(), rev: 2, detached: true});
     assert.equal(detached!.status, 200, await detached!.clone().text());
     const stopped = await pull(business);
     assert.equal(stopped!.status, 404); assert.equal(await stopped!.text(), '');
-    for (const held of [legacy, tagged]) {
+    for (const held of [legacy, tagged, stopping]) {
       const refused = await held.approve();
       assert.equal(refused.status, 200, JSON.stringify(refused.approval)); assert.equal(refused.approval.state, 'refused'); assert.equal(refused.approval.code, 'sponsor_unavailable');
       assert.equal(await created(held.name), 0, 'a refused approval has no native effect');

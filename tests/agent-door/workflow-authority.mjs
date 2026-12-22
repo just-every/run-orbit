@@ -13,7 +13,10 @@ const changeAccess=()=>native('/api/v2/access/workspaces/workspace/roles/guest',
 const run=async target=>done('activate',activate(target,await finish(target)));
 const pending=async target=>{
  const args=activate(target,await finish(target));
- const response=await call('activate',{...args,confirmed:true,classes:['standard'],policy:'autonomous'});
+ const claimed=await call('activate',{...args,confirmed:true,classes:['standard'],policy:'autonomous'});
+ assert.equal(claimed.code,'undeclared_arguments');
+ assert.equal(claimed.meta['com.runeditrun/approval'],undefined);
+ const response=await call('activate',args);
  assert.equal(response.data,undefined);
  const decision=response.meta['com.runeditrun/decision'];
  assert.equal(decision.disposition,'approval');
@@ -140,7 +143,11 @@ try{
  assert.equal(refusal.code,'policy_blocked');
  const deniedDecision=refusal.meta['com.runeditrun/decision'];
  assert.equal(deniedDecision.disposition,'blocked');
- assert.deepEqual(deniedDecision.classes.map(row=>[row.class,row.do,row.facts.service]),[['live','blocked','workflows']]);
+ // The agent learns which class the policy blocks. What Orbit measured stays on the person's audit page.
+ assert.deepEqual(deniedDecision.classes.map(row=>[row.class,row.do,row.facts]),[['live','blocked',{}]]);
+ const {rows}=await native('/agents/api/audit?agent=forms-agent');
+ const deniedRow=rows.find(row=>row.id===deniedDecision.id);
+ assert.deepEqual(deniedRow.classes.map(row=>[row.class,row.facts.service]),[['live','workflows']]);
  assert.equal((await version(retry.id)).status,'draft');
  assert.deepEqual(await runs(retry.id),[]);
  const during=await done('recheck',input);
