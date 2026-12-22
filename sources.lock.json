@@ -10259,7 +10259,7 @@
       "executable": false
     },
     "tests/core/source-onboarding.test.ts": {
-      "sha256": "15fcaf2673a2321cbe0b968859bb77f9959456f1c155026dacea519afe664a94",
+      "sha256": "80f091b4f78f93a4da790e1b00965eb14d5ebcfcdc017e53a58db7132f39bda4",
       "executable": false
     },
     "tests/core/today-brief.test.ts": {

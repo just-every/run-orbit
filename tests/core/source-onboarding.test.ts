@@ -163,6 +163,7 @@ test('NOTIFY-003 opt-in personal mention DMs recheck identity and access, withdr
  assert.deepEqual((({linked,state})=>[linked,state])(await post('reviews',reviews,stranger)),[false,'held']);assert.equal(await contacts(),known,'A letter to nobody Orbit knows makes no prospect');
  const expired=await post('reviews',reviews,over);assert.equal(expired.state,'held');assert.match(expired.reason,/expired/);
  const sendLetter=async(id:string)=>{const shown=await(await f.request(`workbench/drafts/${id}/approval-preview`)).json() as any;return f.request(`workbench/drafts/${id}/approve`,'POST',{revision:1,quietHoursConfirmation:shown.localTime});};
+ assert.deepEqual(await outcomes(review,stranger,over),['received','held','held']);
  const refusedLetter=await sendLetter(expired.id);assert.equal(refusedLetter.status,409);assert.match((await refusedLetter.json() as any).error,/expired/);
  assert.equal(bodies.length,sendsBeforeSales,'Receiving a letter sends nothing');
  const letterSent=await sendLetter(taken.id);assert.equal(letterSent.status,200,await letterSent.clone().text());assert.equal(bodies.length,sendsBeforeSales+1);assert.ok(String(bodies.at(-1)!.text).includes(review.data.link));
@@ -170,7 +171,7 @@ test('NOTIFY-003 opt-in personal mention DMs recheck identity and access, withdr
  await f.db.prepare("UPDATE contacts SET contactability='do_not_contact' WHERE id=?").bind(client.id).run();
  const none=await post('reviews',reviews,stopped);assert.equal(none.state,'refused');assert.equal((await f.request(`drafts/${none.id}`)).status,404,'Someone who asked not to be written to gets no draft');
  assert.notEqual((await sendLetter((await f.db.prepare('SELECT id FROM signals WHERE source_event_id=?').bind(waiting.eventId).first<string>('id'))!)).status,200);
- assert.deepEqual(await outcomes(review,stranger,over,stopped,waiting,{eventId:'never-sent'}),['sent','held','held','refused','refused','unknown']);
+ assert.deepEqual(await outcomes(review,stranger,over,stopped,waiting,{eventId:'never-sent'}),['sent','held','refused','refused','refused','unknown'],'A stop answers for every letter not sent yet');
  assert.equal(bodies.length,sendsBeforeSales+1);
 
  }finally{globalThis.fetch=nativeFetch;await f.dispose();}
