@@ -17,26 +17,28 @@ export function prospectLeadTools(bindings: PlatformBindings) {
   return [defineTool({
     name: 'orbit.prospects.add', title: 'Add leads from a source',
     description: 'Bring up to 50 leads into the CRM from a source you chose (a pasted or fetched list, a directory or site you read, another tool). '
-      + 'Give the source a name, its as-of time and its address when it has one. Each lead needs a company and a dated fit claim with your reason; '
-      + 'add the person and an email_eligibility claim (supports, with its basis, such as a published business address or an opt-in) when you have them. '
-      + 'Orbit links an existing company by domain, skips people already in the CRM or added from the same source, refuses suppressed addresses without storing them, '
-      + 'and otherwise creates the company, person, an open deal you own and the prospect selection, with the source kept as a signal the claims cite. '
-      + 'For independent readback, give each lead a unique opaque deliveryKey and use orbit.prospects.read_delivery. '
-      + 'Each result says what happened; firstEmailEvidenceId is the evidence_id orbit.prospects.contact takes. orbit.prospects.list returns the supply numbers by source.',
+      + 'Give the source a name, its as-of time and its address when it has one. Each lead needs a company, a person, or both, and a fit: fit or not_fit with your reason, or unknown when you cannot tell. '
+      + 'Add an email_eligibility claim (supports, with its basis, such as a published business address or an opt-in) when you have one. '
+      + 'A new lead creates the company (linked by domain when known), the person, an open deal you own and the prospect selection, with the source kept as a signal. '
+      + 'No deal is opened for a lead without a person, for a second person at a company that already has a selected one, or for not_fit: opportunityId is then null and next says what to do. '
+      + 'A person already in the CRM answers existing: the new source and reason are kept as a signal, and opportunityId and openDeals name their open deals. '
+      + 'Give every enquiry its own opaque deliveryKey. Without one, a second enquiry from the same person and source answers duplicate and is not kept. '
+      + 'orbit.prospects.read_delivery finds each kept lead by that key. Suppressed addresses are refused without storing them. '
+      + 'firstEmailEvidenceId is the evidence_id orbit.prospects.contact takes. orbit.prospects.list returns the supply numbers by source.',
     scope: prospectEvidenceScopes.write, readOnly: false, classes: ['standard'], untrusted: true,
     clauses: ['PROSPECT-001', 'PROSPECT-002'], inputSchema, outputSchema,
     classify: standard,
     summary: args => {
-      const source = args.source as {name?: string; asOf?: string} | undefined, leads = (args.leads ?? []) as Array<{company?: {name?: string}}>;
+      const source = args.source as {name?: string; asOf?: string} | undefined, leads = (args.leads ?? []) as Array<{company?: {name?: string}; person?: {name?: string; email?: string; phone?: string}}>;
       return {target: {name: `Leads from ${source?.name ?? 'a source'}`}, items: [
         `${leads.length} lead${leads.length === 1 ? '' : 's'} as of ${source?.asOf ?? 'unknown'}`,
-        ...leads.map(lead => String(lead.company?.name ?? 'Unnamed company')),
+        ...leads.map(lead => String(lead.company?.name ?? lead.person?.name ?? lead.person?.email ?? lead.person?.phone ?? 'Unnamed lead')),
       ]};
     },
     run: async (args, ctx) => ({result: await LeadIntake.add(bindings, ctx, args)}),
   }), defineTool({
     name: 'orbit.prospects.read_delivery', title: 'Verify a supplied lead',
-    description: 'Find one persisted intake signal by exact sourceName and deliveryKey. Returns the original linked CRM IDs when visible, '
+    description: 'Find one persisted intake signal by exact sourceName and deliveryKey, whether orbit.prospects.add answered added or existing. Returns the source, the fit with its reason and the original linked CRM IDs when visible, '
       + 'or unavailable or ambiguous without IDs. This evidence grants no contact permission and does not establish qualification.',
     scope: prospectEvidenceScopes.read, readOnly: true, classes: ['standard'], untrusted: true,
     clauses: ['PROSPECT-001', 'PROSPECT-002'], inputSchema: {...schema(deliveryInput), type: 'object'}, outputSchema,

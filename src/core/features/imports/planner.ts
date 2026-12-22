@@ -1,3 +1,4 @@
+import {freeMailDomains} from '../records/public-mail-domains';
 import {hubSpotCents,hubSpotInstant} from './hubspot/deal-values';
 import {newTask} from '../tasks/mutations';
 import {taskInstant} from '../tasks/time';
@@ -33,7 +34,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const shapes:Record<string,Record<string,any>>={};
  for(const [kind,table] of Object.entries(tables)){const columns=(await db.prepare(`PRAGMA table_info(${table})`).all()).results;shapes[kind]=Object.fromEntries(columns.map(c=>[c.name,c.dflt_value==null?null:c.dflt_value.startsWith("'")?c.dflt_value.slice(1,-1).replaceAll("''", "'"):Number(c.dflt_value)]));}
  const nativeKind=(kind:string)=>['call','meeting'].includes(kind)?'note':kind;
- const identityKey=(row:Row)=>row.error?null:row.kind==='contact'?contactEmailKey(row.data.email):row.kind==='company'?companyDomainKey(row.data.domain,JSON.parse(settings?.free_mail_domains_json??'[]')):null;
+ const identityKey=(row:Row)=>row.error?null:row.kind==='contact'?contactEmailKey(row.data.email):row.kind==='company'?companyDomainKey(row.data.domain,freeMailDomains(settings?.free_mail_domains_json)):null;
  const stopEmails=new Set<string>(),consentHolds=new Set<string>(),matchEmail=await privacyMatcher(db as unknown as D1Database),activeStops=await activeSuppressionTokens(db as unknown as D1Database),creationStops=await activeSuppressionTokens(db as unknown as D1Database,true);
  const contactKeys=JSON.stringify(rows.filter(row=>row.kind==='contact').flatMap(row=>{const address=email(row.data.email??'');return address?[contactEmailKey(address)]:[];}));
  const known=new Set((await db.prepare("SELECT email_key AS key FROM contacts WHERE email_key IN(SELECT value FROM json_each(?)) UNION SELECT identity_key AS key FROM record_aliases WHERE record_type='contact' AND identity_key IN(SELECT value FROM json_each(?))").bind(contactKeys,contactKeys).all()).results.map(r=>r.key));
@@ -92,7 +93,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(row.kind==='company'){
    if(!data.name)throw new Error('Company name is required.');const domain=data.domain?.trim().toLowerCase().replace(/^www\./,'')||null;
    if(domain&&!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain))throw new Error('Company domain must be a domain without a URL path.');
-   Object.assign(native,{name:data.name,primary_domain:domain,primary_domain_key:companyDomainKey(domain,JSON.parse(settings?.free_mail_domains_json??'[]'))});
+   Object.assign(native,{name:data.name,primary_domain:domain,primary_domain_key:companyDomainKey(domain,freeMailDomains(settings?.free_mail_domains_json))});
   }
   if(row.kind==='contact'){
    const named=companyFor.get(row),companies=named?[references.get(`company:${named.id}`)!]:linked(row,'company','company_ids');if(named&&(named.error||duplicates.has(`company:${named.id}`)))throw new Error('The company supplied by Company Name was rejected. Check its row in the companies file.');if(companies.length>1)throw new Error('Orbit has one primary company per contact. Choose one source company ID.');

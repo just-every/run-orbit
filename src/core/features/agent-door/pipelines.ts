@@ -4,6 +4,7 @@ import {pipelineInput,requiredDealFields} from '../pipelines/contracts';
 import {PipelinesRepository} from '../pipelines/repository';
 import {AgentAccess,agentDatabase} from './native-access';
 import {objectSchema,outputSchema,standard,string} from './records';
+import {workspaceCurrency} from './deal-context';
 
 const stageSchema=objectSchema({
   id:string,
@@ -54,7 +55,7 @@ export function pipelineTools(bindings:PlatformBindings) {
   return [defineTool({
     name:'orbit.pipelines.list',
     title:'List pipelines and deal stages',
-    description:'List the default and other pipelines in the native sales workspace, with their revision, ordered stage IDs, win probability, stale interval and required deal fields. Use a stage ID to create a deal or move it within its current pipeline. Change stages with orbit.pipelines.save.',
+    description:'List the default and other pipelines in the native sales workspace, with their revision, ordered stage IDs, win probability, stale interval, required deal fields and the currency deal values are in. Use a stage ID to create a deal or move it within its current pipeline. Change stages with orbit.pipelines.save.',
     scope:'records:read',
     readOnly:true,
     inputSchema:objectSchema({}),
@@ -69,7 +70,7 @@ export function pipelineTools(bindings:PlatformBindings) {
     run:async(_args,ctx)=>{
       await new AgentAccess(bindings,ctx).fullOperator();
       const {pipelines,stages}=await new PipelinesRepository(bindings.DB).read();
-      return {result:{pipelines:pipelines.map(pipeline=>({
+      return {result:{currency:await workspaceCurrency(bindings.DB),pipelines:pipelines.map(pipeline=>({
         id:pipeline.id,
         name:pipeline.name,
         revision:pipeline.revision,

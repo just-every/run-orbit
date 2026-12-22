@@ -1,3 +1,4 @@
+import {freeMailDomains} from '../records/public-mail-domains';
 import {zoomPlan} from '../zoom/plan';
 import {meetingRow} from '../zoom/repository';
 import {readObligations} from '../obligations/repository';
@@ -43,7 +44,7 @@ async function attendees(db:D1Database,participants:string[],linked:RecordRef[],
  const resolved:Attendee[]=contacts.map(contact=>({email:contact.email,contact:{id:contact.id,name:contact.name,jobTitle:contact.jobTitle,contactability:contact.contactability,href:recordHref({type:'contact',id:contact.id})},
   company:contact.companyId?{id:contact.companyId,name:contact.companyName??'Company',href:recordHref({type:'company',id:contact.companyId})}:null,
   opportunities:opportunities.filter(row=>row.contactId===contact.id).map(row=>({id:row.id,title:row.title,href:recordHref({type:'opportunity',id:row.id})}))}));
- const settings=await db.prepare("SELECT free_mail_domains_json AS free FROM workspace_settings WHERE id='workspace'").first<{free:string}>(),free=JSON.parse(settings?.free??'[]') as string[];
+ const settings=await db.prepare("SELECT free_mail_domains_json AS free FROM workspace_settings WHERE id='workspace'").first<{free:string}>(),free=freeMailDomains(settings?.free);
  const unresolved:UnresolvedAttendee[]=[];
  for(const key of keys.filter(key=>!byKey.has(key)&&(!operators.has(key)||(candidates.get(key)?.length??0)>0))){
   const domain=companyDomainKey(key.split('@')[1],free),company=domain?await db.prepare('SELECT id,name FROM companies WHERE primary_domain_key=?').bind(domain).first<{id:string;name:string}>():null;

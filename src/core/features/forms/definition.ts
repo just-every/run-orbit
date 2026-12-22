@@ -15,6 +15,11 @@ export const formSchema=z.object({title:z.string().trim().min(1).max(120),fields
 export type FormDefinition=z.infer<typeof formSchema>;
 /** Hidden fields never appear on the page, so publication review lists them beside it. */
 export function hiddenValues(form:FormDefinition){return form.fields.flatMap(field=>field.hidden?[{label:field.label,...field.hidden}]:[]);}
+/** The page's own tags on one submission, such as a campaign: hidden values, by field.
+ * Nothing the visitor typed, and nothing that fills in the person. */
+export function submissionTags(form:FormDefinition,values:Record<string,string>){
+ return Object.fromEntries(form.fields.flatMap(field=>field.hidden&&fieldMapping(field)?.recordType!=='contact'&&values[field.id]?[[field.id,values[field.id]!]]:[]));
+}
 export const landingSchema=z.object({title:z.string().trim().min(1).max(160),heading:z.string().trim().min(1).max(200),paragraphs:z.array(z.string().trim().min(1).max(2000)).min(1).max(12)}).strict();
 export type LandingDefinition=z.infer<typeof landingSchema>;
 export const intakeSchema=z.object({revision:z.number().int().positive(),operationId:z.string().uuid(),idempotencyKey:z.string().uuid(),values:z.record(fixedField,z.string().max(4000)),consent:z.boolean().optional(),honeypot:z.string().max(4000).optional(),fillToken:z.string().max(2000).optional(),turnstileToken:z.string().max(4000).optional()}).strict();

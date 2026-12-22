@@ -36,7 +36,7 @@ export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read
   const [harbor, , , , copperline, northwindPerson, juniper] = first.results;
   assert.ok(juniper.firstEmailEvidenceId, JSON.stringify(juniper));
   assert.ok(harbor.opportunityId && harbor.firstEmailEvidenceId && harbor.claims.fit, JSON.stringify(harbor));
-  assert.equal(copperline.opportunityId, undefined);
+  assert.equal(copperline.opportunityId, null);
   assert.equal(copperline.firstEmailEvidenceId, null);
   assert.equal(northwindPerson.selected, false);
   assert.equal(await db.prepare("SELECT count(*) n FROM contacts WHERE email_key LIKE 'rae@%'").first('n'), 1);
@@ -49,7 +49,7 @@ export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read
   const leadSignal = done(await read('orbit.signals.list', {opportunity_id: harbor.opportunityId}, 'signals:read')).signals.find((row: any) => row.id === harbor.leadId);
   assert.ok(leadSignal, 'lead signal on the deal');
 
-  // A second source: a person already in the CRM is skipped; the same lead from the same source is a duplicate.
+  // A second source: a person already in the CRM opens no deal and keeps the new interest; the same lead from the same source is a duplicate.
   tick(1000); // A later batch must leave earlier leads eligible for first contact.
   const directory = {name: 'Trade directory', kind: 'directory', url: 'https://directory.example.test/kilns?page=2', asOf};
   const second = done(await call('orbit.prospects.add', {source: directory, idempotency_key: 'leads-directory-1', leads: [
@@ -58,6 +58,7 @@ export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read
       eligibility: {value: 'raises_concern', basis: 'Directory marks the listing as no unsolicited mail.'}},
   ]}));
   assert.deepEqual(second.results.map((item: any) => item.outcome), ['existing', 'added']);
+  assert.equal(second.results[0].opportunityId, harbor.opportunityId);
   const replay = done(await call('orbit.prospects.add', {source: pasted, idempotency_key: 'leads-pasted-2', leads: [{company: {name: 'Copperline Bakery'}, fit}]}));
   assert.equal(replay.results[0].outcome, 'duplicate');
   assert.equal(replay.results[0].leadId, copperline.leadId);
@@ -113,8 +114,8 @@ export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read
   assert.ok(detail.leads[0].qualifiedAt > detail.leads[0].replyReceivedAt);
   const bySource = Object.fromEntries(supply.bySource.map(({source, ...row}: any) => [source, row]));
   assert.deepEqual(bySource, {
-    'Owner pasted list': {added: 4, withPerson: 3, eligible: 1, suppressed: 0, contacted: 1, replied: 1, qualified: 1, won: 0, lost: 0, open: 2},
-    'Trade directory': {added: 1, withPerson: 1, eligible: 0, suppressed: 1, contacted: 0, replied: 0, qualified: 0, won: 0, lost: 0, open: 1},
+    'Owner pasted list': {url: null, added: 4, withPerson: 3, eligible: 1, suppressed: 0, contacted: 1, replied: 1, qualified: 1, won: 0, lost: 0, open: 2},
+    'Trade directory': {url: directory.url, added: 1, withPerson: 1, eligible: 0, suppressed: 1, contacted: 0, replied: 0, qualified: 0, won: 0, lost: 0, open: 1},
   }, JSON.stringify(supply));
   assert.equal(supply.total.added, 5);
   const later = done(await call('orbit.prospects.list', {supplyFrom: new Date(Date.now() + day).toISOString()})).supply;
@@ -142,7 +143,7 @@ export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read
   ]);
   assert.deepEqual(page.supply.total, {...supply.total, won: 1, lost: 1, open: 1});
   assert.deepEqual((await list(page.next)).supply.bySource, page.supply.bySource);
-  assert.doesNotMatch(JSON.stringify(page.supply), /Private closing reason|Separate order|@|example.test/);
+  assert.doesNotMatch(JSON.stringify(page.supply).replaceAll(directory.url, ''), /Private closing reason|Separate order|@|example.test/);
   assert.equal((await read('orbit.prospects.list', {}, 'records:read')).status, 403);
   await native('/workbench/opportunities/' + harbor.opportunityId + '/events', {
     type: 'meeting.booked', subject: 'Later meeting', occurredAt: new Date().toISOString(),

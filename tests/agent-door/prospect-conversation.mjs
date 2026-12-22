@@ -76,7 +76,7 @@ try {
   const deal = await done('records.read',{kind:'opportunity',id:person.opportunityId},'records:read');
   assert.equal(deal.fields.lifecycle,'open');
   assert.equal(deal.fields.queue_state,'next');
-  assert.equal(deal.fields.value_cents,0);
+  assert.equal(deal.fields.value_cents,null);
   const linked = {email:first.email,reference:sends[1].headers['Message-ID'],deliveryId:sends[1].custom_args.rer_delivery_id};
   await mail.report(linked,now());
   assert.equal((await receipt(result.id)).state,'delivered');

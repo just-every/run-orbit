@@ -187,11 +187,15 @@ try {
   assert.equal(before.eligible, 0);
   assert.equal(before.qualified, 0);
   assert.equal((await add([person], 'batch-002')).results[0].outcome, 'duplicate');
-  assert.equal((await add([{...person, deliveryKey: 'new'}], 'batch-003')).results[0].outcome, 'duplicate');
-  assert.deepEqual(await read('new'), unavailable);
+  assert.equal((await add([{...person, deliveryKey: 'new'}], 'batch-003')).results[0].outcome, 'existing');
+  // The same person asking again under a new key is a new enquiry on the same deal.
+  const again = await read('new');
+  assert.deepEqual([again.status, again.contactId, again.opportunityId], ['found', a.contactId, a.opportunityId]);
+  assert.notEqual(again.leadId, a.leadId);
   const other = {...source, name: 'Other'};
   assert.equal((await add([person], 'batch-004', other)).results[0].outcome, 'existing');
-  assert.deepEqual(await read('A93', other.name), unavailable);
+  const elsewhere = await read('A93', other.name);
+  assert.deepEqual([elsewhere.status, elsewhere.source.name, elsewhere.opportunityId], ['found', other.name, a.opportunityId]);
   assert.deepEqual((await list()).supply.total, before);
   await call(
     'orbit.records.update',
@@ -200,7 +204,7 @@ try {
     'operator',
   );
   assert.equal((await add([person], 'batch-005', other)).results[0].outcome, 'suppressed');
-  assert.deepEqual(await read('A93', other.name), unavailable);
+  assert.deepEqual(await read('A93', other.name), elsewhere);
   assert.deepEqual(await read('A93'), a);
   assert.equal((await list()).supply.total.suppressed, 1);
 
@@ -243,12 +247,12 @@ try {
   assert.deepEqual(await read('A93'), unavailable);
   assert.deepEqual(await read('C93'), c);
   // A legacy unkeyed lead still contributes to supply. Its URL cannot
-  // stand in for an independent delivery key, even on a duplicate.
+  // stand in for a delivery key. The later keyed enquiry can be read by its own.
   const legacy = {company: {name: 'Legacy', domain: 'legacy.example.test'}, fit};
   const oldSource = {...source, url: 'https://desk.example.test/legacy-001'};
   assert.equal((await add([legacy], 'batch-007', oldSource)).results[0].outcome, 'added');
-  assert.equal((await add([{...legacy, deliveryKey: 'legacy-001'}], 'batch-008', oldSource)).results[0].outcome, 'duplicate');
-  assert.deepEqual(await read('legacy-001'), unavailable);
+  assert.equal((await add([{...legacy, deliveryKey: 'legacy-001'}], 'batch-008', oldSource)).results[0].outcome, 'existing');
+  assert.equal((await read('legacy-001')).status, 'found');
   assert.equal((await list()).supply.total.added, 4);
 
   // Revoking one consent leaves another reader active until Business Stop.

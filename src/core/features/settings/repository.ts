@@ -3,6 +3,7 @@ import { PipelinesRepository } from '../pipelines/repository';
 import {removeWithHandover,type RemovalChoices} from './removal-handover';
 import { operatorManagementPolicy } from '../../../ext/records';
 import { companyDomainKey } from '../records/identity';
+import { freeMailDomains, ownFreeMailDomains } from '../records/public-mail-domains';
 import { createId } from '../../shared/ids';
 import { audit, RecordError, timeline, mutationJob } from '../records/shared';
 export class SettingsRepository {
@@ -13,10 +14,10 @@ export class SettingsRepository {
   if(ifUpdatedAt!==undefined){const current=await this.db.prepare("SELECT * FROM workspace_settings WHERE id='workspace'").first<{updated_at:string}>();if(current&&current.updated_at!==ifUpdatedAt)return {conflict:true as const,current,changedBy:await this.lastEditor()};}
   try{new Intl.DateTimeFormat('en',{timeZone:input.timezone});}catch{throw new RecordError(400,'Unknown workspace timezone.');}
   if(input.workingHours.start>=input.workingHours.end)throw new RecordError(400,'Working hours must end after they start.');
-  const domains=[...new Set(input.freeMailDomains.map(d=>d.trim().toLowerCase().replace(/^www\./,'')))],now=new Date().toISOString();
+  const domains=ownFreeMailDomains([...new Set(input.freeMailDomains.map(d=>d.trim().toLowerCase().replace(/^www\./,'')))]),stored=JSON.stringify(domains),inForce=freeMailDomains(stored),now=new Date().toISOString();
   const companies=(await this.db.prepare('SELECT id,primary_domain FROM companies WHERE primary_domain IS NOT NULL').all<{id:string;primary_domain:string}>()).results;
-  const statements=[this.db.prepare("UPDATE workspace_settings SET name=?,timezone=?,currency=?,working_hours_json=?,stale_interval_days=?,awaiting_response_working_days=?,free_mail_domains_json=?,updated_at=? WHERE id='workspace'").bind(input.name,input.timezone,input.currency,JSON.stringify(input.workingHours),input.staleIntervalDays,input.awaitingResponseWorkingDays,JSON.stringify(domains),now)];
-  for(const company of companies)statements.push(this.db.prepare('UPDATE companies SET primary_domain_key=? WHERE id=?').bind(companyDomainKey(company.primary_domain,domains),company.id));
+  const statements=[this.db.prepare("UPDATE workspace_settings SET name=?,timezone=?,currency=?,working_hours_json=?,stale_interval_days=?,awaiting_response_working_days=?,free_mail_domains_json=?,updated_at=? WHERE id='workspace'").bind(input.name,input.timezone,input.currency,JSON.stringify(input.workingHours),input.staleIntervalDays,input.awaitingResponseWorkingDays,stored,now)];
+  for(const company of companies)statements.push(this.db.prepare('UPDATE companies SET primary_domain_key=? WHERE id=?').bind(companyDomainKey(company.primary_domain,inForce),company.id));
   statements.push(audit(this.db,actor,'workspace.updated','workspace','workspace'));try{await this.db.batch(statements);}catch(error){if(String(error).includes('UNIQUE'))throw new RecordError(409,'Changing free-mail domains would create duplicate company keys. Resolve them first.');throw error;}return {updated:true,workspace:await this.db.prepare("SELECT * FROM workspace_settings WHERE id='workspace'").first()};
  }
  /** Who saved the workspace last, to name them when their change meets yours. */

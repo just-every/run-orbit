@@ -7,7 +7,7 @@ import {customerSignalSql} from '../signals/test-events';
 export type RawLine=Omit<BriefLine,'href'>&{link:{fixed:string}|{entries:{entryId:string;ref:RecordRef}[]};proposed?:{ref:RecordRef;name:string}[]};
 
 const label=(type:string)=>type.replaceAll(/[._:-]+/g,' ').replace(/^./,letter=>letter.toUpperCase());
-const meetingTypes=new Set(['meeting.booked','meeting.cancelled','meeting.completed']);
+const meetingTypes=new Set(['meeting.booked','meeting.rescheduled','meeting.cancelled','meeting.completed','meeting.no_show']);
 
 export async function signalEntries(db:D1Database,signalIds:string[]){
  const rows=await db.prepare("SELECT t.id AS entryId,json_extract(t.payload_json,'$.signalId') AS signalId,r.record_type AS type,r.record_id AS id FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id WHERE t.kind='signal.recorded' AND json_extract(t.payload_json,'$.signalId') IN (SELECT value FROM json_each(?))").bind(JSON.stringify(signalIds)).all<{entryId:string;signalId:string;type:RecordRef['type'];id:string}>();

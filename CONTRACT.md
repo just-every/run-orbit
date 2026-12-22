@@ -207,7 +207,7 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### RECORD-003 — Identity keys
 
-**Requirement.** A contact's key is its email address lowercased with surrounding whitespace removed; a company's key is its primary domain lowercased with a leading `www.` removed. A domain on the configured free-mail list is never a company key. Creating or changing a record to a key another record already holds returns 409 with that record's ID and writes nothing. A record with no key is created and edited normally, and signals never link to it automatically. Orbit never merges records by name similarity, fuzzy match, or score. The default is the rules in this clause.
+**Requirement.** A contact's key is its email address lowercased with surrounding whitespace removed; a company's key is its primary domain lowercased with a leading `www.` removed. A domain on the configured free-mail list is never a company key. Until an owner saves a list, the list is the common public mail providers. Creating or changing a record to a key another record already holds returns 409 with that record's ID and writes nothing. A record with no key is created and edited normally, and signals never link to it automatically. Orbit never merges records by name similarity, fuzzy match, or score. The default is the rules in this clause.
 
 **Acceptance.**
 1. Create case/whitespace email and domain collisions through Records; require a 409 naming the existing identity and no extra row; exercise free-mail and keyless records.
@@ -294,10 +294,11 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### SIGNAL-002 — Signal types
 
-**Requirement.** Orbit accepts form submissions; email sent, opened, replied, bounced, and unsubscribed events; meeting viewed, booked, completed, and canceled events; page views; chats; content downloads; and firmographic changes. A source can add a type namespaced to itself, which changes no existing type. An event whose type is neither standard nor namespaced is rejected with 400.
+**Requirement.** Orbit accepts form submissions; email sent, opened, replied, bounced, and unsubscribed events; meeting viewed, booked, rescheduled, completed, missed (no-show), and canceled events; page views; chats; content downloads; and firmographic changes. A source can add a type namespaced to itself, which changes no existing type. An event whose type is neither standard nor namespaced is rejected with 400. A later event from the same source can take back that source’s earlier attendance mark (completed or no-show): the earlier signal stays with its payload, is marked withdrawn, and counts in no score.
 
 **Acceptance.**
 1. Submit every standard type, a source-namespaced type and an unknown type; accept the first two classes and reject the unknown without writes.
+2. Mark a meeting completed, then correct it as a no-show from the same source; the deal’s score and queue reason stop resting on the withdrawn mark, and a second correction of it is refused.
 
 #### SIGNAL-003 — Idempotency
 

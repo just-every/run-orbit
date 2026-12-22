@@ -84,6 +84,17 @@
       }
     },
     {
+      "name": "orbit.contacts.record_refusal",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RECORD-012"
+      ]
+    },
+    {
       "name": "orbit.drafts.create",
       "scope": "drafts:write",
       "readOnly": false,
@@ -560,6 +571,18 @@
       "clauses": [
         "RECORD-014",
         "RECORD-018"
+      ]
+    },
+    {
+      "name": "orbit.refunds.record",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-001",
+        "OPP-001"
       ]
     },
     {
@@ -1819,6 +1842,68 @@
           "$from": "fixture",
           "pointer": "/items/0/ref/id"
         }
+      }
+    },
+    {
+      "id": "refund_record",
+      "tool": "orbit.refunds.record",
+      "args": {
+        "opportunity_id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        },
+        "source": "Synthetic payment tool",
+        "reference": "synthetic-refund-001",
+        "amount_minor": 2500,
+        "currency": "USD",
+        "refunded_at": "2025-12-01T00:00:00Z"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        }
+      }
+    },
+    {
+      "id": "record_refusal",
+      "tool": "orbit.contacts.record_refusal",
+      "args": {
+        "email": "left-alone@brightwork.example.test",
+        "source": "Synthetic phone call"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
       }
     },
     {

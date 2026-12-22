@@ -623,6 +623,17 @@ resuming. On .55 require independent evidence as described in the
 [manager guide](docs/AGENT-DOOR.md#review-a-buyer-request-without-sending).
 No migration, link reconstruction, replay or resend is needed.
 
+## Leads from other tools
+
+`tests/agent-door/lead-continuity.mjs` plays an agent that brings enquiries
+from other tools into the emitted Worker: people at public mail providers, a
+known person asking again, unknown prices and fits, corrected meetings, an
+answered reply, a refund and a refusal.
+
+```sh
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/lead-continuity.mjs
+```
+
 ## Working sales week
 
 `tests/agent-door/sales-week.mjs` plays five days of an invented company's

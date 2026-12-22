@@ -28,10 +28,10 @@ export function createSignalIngress(db:D1Database,security?:SourceSecurity){
     }else{
       if(vendor!=='automation'&&!await security.verify(await security.open(source.secret_ciphertext),raw,c.req.header('X-Orbit-Timestamp')??'',c.req.header('X-Orbit-Signature')??''))return c.json({error:'Source signature is missing, invalid or expired.'},401);
       let parsed;try {parsed=eventSchema.safeParse(JSON.parse(raw));}catch{parsed=undefined;}
-      if(!parsed?.success){await repository.reject(source.id,null,'Invalid event schema');return c.json({error:'Invalid event schema.'},400);}
+      if(!parsed?.success){const issue=parsed?.error.issues[0];await repository.reject(source.id,null,'Invalid event schema');return c.json({error:'Invalid event schema.',...(issue?{field:issue.path.join('.'),reason:issue.message}:{})},400);}
       event=parsed.data;
     }
-    if((!standardTypes.has(event.type)&&!event.type.startsWith(`${source.id}:`))||Date.parse(event.occurredAt)>Date.now()){await repository.reject(source.id,event.eventId,'Invalid event type or future occurred time');return c.json({error:'Invalid event type or future occurred time.'},400);}
+    if((!standardTypes.has(event.type)&&!event.type.startsWith(`${source.id}:`))||Date.parse(event.occurredAt)>Date.now()){await repository.reject(source.id,event.eventId,'Invalid event type or future occurred time');const known=standardTypes.has(event.type)||event.type.startsWith(`${source.id}:`);return c.json({error:'Invalid event type or future occurred time.',field:known?'occurredAt':'type',...(known?{}:{types:[...standardTypes],reason:`Use a listed type, or your own that starts with ${source.id}:`})},400);}
     try{const result=await repository.ingest(source.id,event,await payloadHash(raw),raw,source);if((vendor==='calcom'||vendor==='calendly')&&'replayed' in result)return c.json({error:'This booking event was already received.'},409);return c.json(result,201);}
     catch(error){if(error instanceof IngestionError){if(error.status!==403)await repository.reject(source.id,event.eventId,error.message);return c.json({error:error.message},error.status);}return c.json({error:'Signal persistence failed; replay the same event identity.'},503);}
   });return app;

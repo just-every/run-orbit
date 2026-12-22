@@ -68,7 +68,7 @@ reopens a closed deal. `pipelines:write` is a separate grant.
 Read the deal with `orbit.records.read`, then call `orbit.opp.lifecycle` with
 `records:write`, the deal `id`, `state` (`won` or `lost`), a `reason`, that
 read’s `ref.revision` as `expected_revision` and a new key. Take the reason for
-a yes or a no from the reply. Use `lost` for junk, a competitor or a poor fit.
+a yes or a no from the reply. Use `lost` for a deal that turns out to be junk, a competitor or a poor fit.
 A deal that changed since you read it is refused. Company policy can hold the
 call for a person’s approval or block it. Pause and Stop end it.
 
@@ -78,6 +78,13 @@ payment or a signed contract. Closing a deal again the same way answers
 `changed: false` with the reason first saved. A deal closed the other way is
 refused. Only a person reopens a deal, on the deal’s page. Email that closing
 cancelled stays cancelled.
+
+When a payment tool gives money back, record it with `orbit.refunds.record`
+(`records:write`): the deal, the tool’s name, the refund’s own `reference`,
+`amount_minor`, `currency` and `refunded_at`. `orbit.records.read` then returns
+`refunds` and their sum as `refunded`. The deal keeps its value, outcome and
+reason. A saved refund cannot be changed. Orbit moves no money, and the record
+is your report, not proof of payment.
 
 `orbit.records.list` then shows `closed_at` and `close_reason`,
 `orbit.prospects.list` counts supplied deals won and lost by source, and
@@ -361,14 +368,15 @@ Replace the example IDs in these signed MCP `tools/call` parameters.
 
 For a new buyer who needs a deal, choose
 `createOpportunity: true` before publication. The example above leaves it off.
-Keep the form as the source. `orbit.prospects.add` skips existing contacts
-and the supply report counts only supplied leads.
+Keep the form as the source. For a person already in the CRM `orbit.prospects.add` keeps the
+new interest and opens no deal, and the supply report counts only supplied leads.
 
 1. **Find the enquiry.** Use `orbit.forms.list` (`forms:read`) to discover the
    form ID and stages. Page through `orbit.forms.submissions`
    (`forms:submissions`) for that `formId`. Pass `nextBefore` as `before` until
    null (25 per page by default, up to 100). Keep the receipt’s `id`,
-   `operation_id`, `contact_id`, `signal_id` and `contact_basis`. With
+   `operation_id`, `contact_id`, `signal_id`, `contact_basis` and `tags`, the
+   page’s own hidden values by field, such as a campaign. With
    `orbit.signals.read` (`signals:read`), look up that signal ID. Check
    `form.submitted`, source `form:<formId>`, `source_event_id` equal to the
    receipt ID, and the exact contact and opportunity links. Use the opportunity
@@ -489,10 +497,30 @@ estimates separate from payment, legal acceptance and independently observed
 customer events. Prepare and revise an exact saved draft, then inspect it. Draft
 preparation does not approve, schedule or send a message.
 
+### Start on the right deal
+
+`orbit.briefs.read` returns `deals` beside the brief: every open deal in NOW or
+named in a brief line, in working order. NOW comes first, then `overdue`, then
+the rest, the larger known value first. Each has its value, stage, `queue_reason`
+and `next_due_at`. `currency` says what the values are in. A `value_cents` of
+null means no value is known. Orbit stores an unknown value as 0, so a deal
+truly priced at 0 also reads as null.
+
+A customer's reply keeps a deal in NOW until something answers it. When you ask
+the owner a question or set a date to come back, save it with
+`orbit.handoffs.upsert`: `status: "open"`, a future `dueAt`, and the customer's
+newest signal id in `content.evidence`. The deal then waits in NEXT until that
+date as “Waiting for: ” and your title. The answer's `queue` says where the deal
+is and, when it stays in NOW, which signal or date is missing. A newer customer
+signal, the date itself, or completing or cancelling the handoff brings it back.
+Delivery problems stay in NOW. A handoff saved with delegated record access
+does not move the deal.
+
 ## Follow up a deal that has gone quiet
 
 `orbit.briefs.read` gives the stale interval in days and what is already overdue.
-`orbit.records.list` with `kind` `opportunity` gives each deal's `lifecycle`,
+`orbit.records.list` with `kind` `opportunity` (narrowed by `contact_id` or
+`lifecycle` when you need it) gives each deal's `lifecycle`,
 `queue_state`, `next_due_at` and `updated_at`, so an open deal untouched past
 that interval is due, and `stage_name` says where each deal stands.
 `orbit.records.read` of the deal lists its `contacts`, primary first;
@@ -515,27 +543,42 @@ into the CRM from any source you choose. Examples are a list the owner pasted, a
 list you fetched, a public directory or site you read, or another tool's export.
 Describe the source once as `source: {name, asOf, kind?, url?}`. Use `asOf` for
 when the source was read or dated. Each lead takes `company: {name, domain?}`,
-an optional `person: {name?, email?, jobTitle?}`, a `fit: {value, reason}`
-claim and, when you have the basis, `eligibility: {value: "supports" |
+`person: {name?, email?, phone?, jobTitle?}` or both, a `fit: {value, reason}`
+claim (`fit`, `not_fit`, or `unknown`, which needs no reason) and, when you have the basis, `eligibility: {value: "supports" |
 "raises_concern", basis}`. Fit and eligibility take an optional `expiresAt`. The
 default is 90 days after `asOf`. `stageId` sets the stage of new deals. The
 default is the first stage of the default pipeline.
 
-Each result reports one `outcome`:
+Send what you know and leave out the rest. People at public mail providers such
+as gmail.com are never joined into one company by their address. An owner can
+replace that list of providers in Settings.
+
+Each result reports one `outcome`, the `opportunityId` of the open deal (null
+when there is none) and, when something is left to do, `next`:
 
 - `added`: Orbit created the company, or linked an existing one by domain key. It
   also created the person, an open deal owned by your sponsor and the prospect
   selection. It recorded an immutable `orbit-leads:added` signal, which carries
   the source and its as-of time, and the fit and eligibility claims citing it.
+  A lead that names no person, or is marked `not_fit`, opens no deal and says so.
+  A lead without a company opens a deal for the person alone.
   `firstEmailEvidenceId` is the `evidence_id` for `orbit.prospects.contact` when
   fit is `fit` and eligibility `supports`. When the company already has a
   selected person, the new person is only added to it (`selected: false`).
 - `existing`: the person, or a company-only lead's company, is already in the
-  CRM. Nothing was written. Use the returned IDs with the tools above.
-- `duplicate`: the same lead was already added from this source, or appears
-  earlier in the call.
+  CRM. The new interest is kept as an `orbit-leads:interest` signal with its
+  source and reason, on their open deals. `openDeals` lists several, and
+  `lastClosedDeal` names one that closed when none is open. No deal is opened:
+  use `orbit.records.create` if this is a separate sale. `notSaved` lists details
+  that differ from the CRM; correct them with `orbit.records.update` if right.
+- `duplicate`: this lead was already added from this source under the same
+  `deliveryKey`, or carries none. Give a new enquiry its own key to keep it.
 - `suppressed`: the address unsubscribed, bounced permanently or was erased,
   or the person is do-not-contact. Nothing about the person was stored.
+  When someone asks to be left alone, call `orbit.contacts.record_refusal`
+  (`records:write`) with the `email` and the `source` where they said it. It
+  creates no contact and does not keep the address. A person already in the CRM
+  becomes do-not-contact. Only a person can lift it.
 - `refused` or `failed`: the reason says what to fix. Leads before it are kept.
 
 ### Verify a delivery after losing the write response
@@ -544,7 +587,8 @@ Give each lead an optional `deliveryKey` of 1–200 printable ASCII characters
 without spaces. Use a unique opaque value per assertion within the named
 source. Keep personal details and secrets out of keys and source URLs.
 The batch's `idempotency_key` controls write retries. The lead's key records
-provenance and leaves deduplication by source and lead identity unchanged.
+provenance and tells a new enquiry from a repeat: the same person with a new
+key is a new enquiry on the same records.
 
 For example, call `orbit.prospects.add` with `prospects:write` after the operator
 has assessed fit. Omit `eligibility` for a person shared only for CRM use.
@@ -578,8 +622,8 @@ trimmed source name.
 - `ambiguous` returns no IDs when multiple visible intake signals share the
   pair. Never choose a record by name or assume the most recent one wins.
 - `unavailable` returns no IDs when there is no matching visible signal or its
-  original targets cannot be verified. Existing matches and suppressed leads
-  create no such signal. A duplicate cannot attach a new key. Earlier
+  original targets cannot be verified. Suppressed leads create no such signal.
+  Earlier
   unkeyed intake and erased contacts cannot be recovered by this lookup.
 
 A match proves the intake signal and linked records only. Check the cited
@@ -590,7 +634,9 @@ qualification nor permission to contact anyone.
 ### Read supply counts
 
 `orbit.prospects.list` returns `supply` with each page. These are the numbers
-per source name for leads added in `[supplyFrom, supplyTo)`:
+per source name and address (`source.url`) for leads added in
+`[supplyFrom, supplyTo)`. `supply.leads` names each lead’s `sourceUrl` and
+`deliveryKey`. A later enquiry from a known person is not counted again:
 
 - `added` and `withPerson`.
 - `eligible`: ready for a first email now and not yet contacted.
@@ -1800,6 +1846,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.briefs.read` | `briefs:read` | standard |
 | `orbit.capture.address_read` | `capture:read` | standard |
 | `orbit.capture.address_rotate` | `capture:write` | security |
+| `orbit.contacts.record_refusal` | `records:write` | standard |
 | `orbit.drafts.create` | `drafts:write` | standard |
 | `orbit.drafts.discard` | `drafts:write` | destructive |
 | `orbit.drafts.read` | `drafts:read` | standard, sensitive |
@@ -1840,6 +1887,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.records.list` | `records:read` | standard, sensitive |
 | `orbit.records.read` | `records:read` | standard, sensitive |
 | `orbit.records.update` | `records:write` | standard |
+| `orbit.refunds.record` | `records:write` | standard |
 | `orbit.reports.compute` | `reports:write` | standard, sensitive |
 | `orbit.reports.delete` | `reports:write` | destructive |
 | `orbit.reports.deletion_preview` | `reports:write` | standard |
