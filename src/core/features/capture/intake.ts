@@ -1,3 +1,4 @@
+import {freeMailDomains} from '../records/public-mail-domains';
 import {stopLinkedContactFollowUps} from '../outreach/contact-follow-up-stop';
 import {capturedOwnMailboxMessage} from '../outreach/mailbox/capture-identity';
 import {captureFences} from './fences';
@@ -38,7 +39,7 @@ export function evidenceSummary(fact:Fact,sourceName:string){
 async function resolve(db:D1Database,participants:Participant[]):Promise<Known[]>{
  const operators=new Set((await db.prepare('SELECT lower(trim(email)) AS email FROM operators').all<{email:string}>()).results.map(row=>row.email));
  const settings=await db.prepare("SELECT free_mail_domains_json FROM workspace_settings WHERE id='workspace'").first<{free_mail_domains_json:string}>();
- const freeMail=JSON.parse(settings?.free_mail_domains_json??'[]') as string[],seen=new Set<string>(),known:Known[]=[];
+ const freeMail=freeMailDomains(settings?.free_mail_domains_json),seen=new Set<string>(),known:Known[]=[];
  for(const person of participants){
   if(operators.has(person.email)||seen.has(person.email))continue;seen.add(person.email);
   const key=contactEmailKey(person.email),domain=companyDomainKey(person.email.split('@')[1],freeMail);

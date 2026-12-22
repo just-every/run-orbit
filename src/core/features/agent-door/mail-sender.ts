@@ -1,11 +1,10 @@
 import {ToolRefusal} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
-import {createOutboundMail,type OutboundMail} from '../../platform/outbound-mail';
+import {createOutboundMail,readyToSend,type OutboundMail} from '../../platform/outbound-mail';
 
-/** The installation's customer-mail sender. A demo's local sink never counts. */
+/** The installation's customer-mail sender, when it is ready to send. */
 export function customerSender(bindings:PlatformBindings):OutboundMail|null {
-  const mail=createOutboundMail(bindings);
-  return mail&&mail.provider!=='development'?mail:null;
+  return readyToSend(createOutboundMail(bindings));
 }
 
 /** Where a person connects it. Provider sign-in and credentials stay with them. */

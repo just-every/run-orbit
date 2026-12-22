@@ -49,6 +49,12 @@ export async function agentDoorAIInputProof(context:TestContext,{bindings,door,c
   const response=await door.handle(new Request(origin+'/agents/api/approvals/'+id+action,{method:body?'POST':'GET',headers:{Cookie:session,Origin:origin,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}));assert.ok(response);return response;
  };
  const expected=[{class:'external',facts:{measure:1,counterparty:'known',provider:'openai'}}];
+ // A waiting call names its class to the agent. The computed facts stay with the person's review and audit.
+ const assertWaiting=async(result:any)=>{
+  assert.deepEqual(classes(result),[{class:'external',facts:{}}]);
+  const row=JSON.parse((await db.prepare('SELECT row FROM agent_door_audit WHERE id=?').bind(result._meta['com.runeditrun/decision'].id).first<string>('row'))!);
+  assert.deepEqual(row.classes,expected);assert.equal(row.outcome,'pending');
+ };
  try {
   const proofs=[];
   for(const feature of ['draft','explanation']) {
@@ -59,8 +65,8 @@ export async function agentDoorAIInputProof(context:TestContext,{bindings,door,c
     assert.deepEqual(p.preview,http.preview,'MCP and HTTP return the identical native model input');
     const args=argsFor(feature,p),before=await inventory();
     let result=await invoke('generate',args);
-    assert.deepEqual(classes(result),expected);
     if(mode==='held') {
+     await assertWaiting(result);
      assert.equal(result.resultType,'input_required');assert.equal(result.structuredContent,undefined);
      assert.deepEqual(await inventory(),before,'held call makes no model request and saves no result');
      const handle=result._meta['com.runeditrun/approval'],review=await (await person(handle.id)).json() as any,approval=review.approval;
@@ -75,7 +81,7 @@ export async function agentDoorAIInputProof(context:TestContext,{bindings,door,c
      const approved=await person(handle.id,'/approve',exact);assert.equal(approved.status,200);const approvalResult=await approved.json() as any;assert.equal(approvalResult.approval.state,'executed',JSON.stringify({feature,mode,approval:approvalResult.approval}));
      result=await invoke('generate',args);assert.deepEqual(result._meta['com.runeditrun/receipt'].approved_by,[ownerId]);
     }
-    assert.equal(result.isError,false,JSON.stringify(result));
+    assert.equal(result.isError,false,JSON.stringify(result));assert.deepEqual(classes(result),expected);
     const after=await inventory();assert.equal(after.requests,before.requests+1);assert.equal(after.calls,Number(before.calls)+1);assert.equal(after.drafts,Number(before.drafts)+(feature==='draft'?1:0));assert.equal(after.outbound,before.outbound);assert.equal(after.recordOutbound,before.recordOutbound);
     assert.deepEqual(JSON.parse(requests.at(-1).input),p.preview);assert.equal(requests.at(-1).store,false);assert.equal(requests.at(-1).model,p.model);
     const output=result.structuredContent.output;
@@ -112,7 +118,7 @@ export async function agentDoorAIInputProof(context:TestContext,{bindings,door,c
   const injected=await invoke('generate',argsFor('explanation',await preview('explanation')));assert.equal(injected.isError,false);assert.deepEqual(classes(injected),classes(baseline));assert.equal(injected._meta['com.runeditrun/decision'].disposition,baseline._meta['com.runeditrun/decision'].disposition);assert.deepEqual(injected._meta['com.runeditrun/decision'].classes,baseline._meta['com.runeditrun/decision'].classes);assert.equal(injected._meta['com.runeditrun/decision'].revision,baseline._meta['com.runeditrun/decision'].revision);
   await adopt(heldPolicy());
   const heldBefore=await inventory(),heldInjected=await invoke('generate',argsFor('draft',await preview('draft')));
-  assert.equal(heldInjected.resultType,'input_required');assert.deepEqual(classes(heldInjected),expected);
+  assert.equal(heldInjected.resultType,'input_required');await assertWaiting(heldInjected);
   assert.equal(heldInjected._meta['com.runeditrun/decision'].disposition,'approval');assert.deepEqual(await inventory(),heldBefore,'stored internal claims cannot bypass the shipped held policy');
   const pendingInjected=heldInjected._meta['com.runeditrun/approval'];
   const reviewInjected=(await (await person(pendingInjected.id)).json() as any).approval;

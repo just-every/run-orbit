@@ -318,6 +318,10 @@ WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/prospect-conversation.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-guards.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/conversation-enquiry.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/website-enquiry.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/enquiry-consent.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/source-results.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/switch-on.mjs
 "$HOME/reap" corepack pnpm@10.12.4 run agent:surface
 "$HOME/reap" corepack pnpm@10.12.4 run check:boundaries
 "$HOME/reap" corepack pnpm@10.12.4 run check --profile first-party
@@ -343,6 +347,18 @@ After a source change, stage the reviewed files including new tests and run
   non-trigger targets. A new draft leaves its predecessor active. Native
   replacement, signed revision change, consent revocation and Pause stop
   delayed edits. Business Stop also blocks a waiting field approval.
+- `website-enquiry.mjs` signs enquiries as another website tool would. The agent
+  starts at `orbit.enquiries.list`, answers once, and the tool reads its outcomes
+  by its own ids. It covers the documented signatures, an enquiry with only the
+  required fields, missing consent, another source's ids, replay, changed content, opt-out, an ambiguous address, two open deals, approval,
+  a source switched off while approval waits, unmarking and Business Stop.
+- `enquiry-consent.mjs` sends the same enquiry with different agreed words: a
+  reply line, a marketing line, both, the older sentence and other wording. It
+  checks that someone who only asked a question gets one answer and no
+  researched email, and that an email in a loaded send log since they asked
+  stops an unapproved answer.
+- `source-results.mjs` records spend and job costs and compares sources by week.
+  `switch-on.mjs` loads past sends and reads the plan before sending is on.
 - `workflow-custody.mjs` distinguishes bearer expiry from signed policy expiry.
   It checks erasure, agent revocation and prevention of chained effects.
   Removing the sponsoring owner through native handover stops a queued run.
@@ -622,6 +638,17 @@ Discard cursors and decision inputs. Verify access and records before
 resuming. On .55 require independent evidence as described in the
 [manager guide](docs/AGENT-DOOR.md#review-a-buyer-request-without-sending).
 No migration, link reconstruction, replay or resend is needed.
+
+## Leads from other tools
+
+`tests/agent-door/lead-continuity.mjs` plays an agent that brings enquiries
+from other tools into the emitted Worker: people at public mail providers, a
+known person asking again, unknown prices and fits, corrected meetings, an
+answered reply, a refund and a refusal.
+
+```sh
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/lead-continuity.mjs
+```
 
 ## Working sales week
 

@@ -3,7 +3,7 @@ import {assertRequiredFields,stagePolicy,stagePolicyFence} from '../pipelines/st
 import {createId} from '../../shared/ids';
 import {RecordError} from '../records/shared';
 import type {FormDefinition} from './definition';
-export async function formOpportunity(db:D1Database,form:FormDefinition,values:Record<string,any>,input:{newContact:boolean;contactId:string;companyId:string|null;ownerId:string|null;email:string;name?:string;at:string}){
+export async function formOpportunity(db:D1Database,form:Pick<FormDefinition,'createOpportunity'|'opportunity'>,values:Record<string,any>,input:{newContact:boolean;contactId:string;companyId:string|null;ownerId:string|null;email:string;name?:string;at:string}){
  // Existing deals are never overwritten or multiplied by another enquiry.
  if(form.createOpportunity===false||!input.newContact)return {id:null,statements:[]};
  const stageId=form.opportunity?.stageId??await db.prepare('SELECT id FROM pipeline_stages ORDER BY position LIMIT 1').first<string>('id');

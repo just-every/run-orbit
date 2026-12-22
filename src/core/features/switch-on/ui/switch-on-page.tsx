@@ -1,0 +1,92 @@
+import {useCallback,useState} from 'react';
+import {OperatorShell,OperatorState} from '../../operator/ui/operator-shell';
+import {recordsRequest} from '../../operator/ui/records-api';
+import {useOperatorResource} from '../../operator/ui/use-operator-resource';
+import type {LoadedLog,PlannedPerson,SwitchOnPlan} from '../model';
+import {PlannedPersonCard} from './planned-person';
+import {RowReports} from './row-reports';
+import {SendLogLoader} from './send-log-loader';
+import {count,day} from './words';
+import '../../operator/ui/settings/settings.css';
+import './switch-on.css';
+
+const groups:[PlannedPerson['standing'],string][] = [['contacted','Already contacted'],['unknown','Collision unknown'],['not_in_log','Not in your log']];
+
+/** What would go out if outbound were on, beside what already went out. This page has no way to send. */
+export function SwitchOnPage() {
+  const resource = useOperatorResource('switch-on',useCallback(()=>recordsRequest<SwitchOnPlan>('switch-on'),[])), plan = resource.data;
+  return <OperatorShell eyebrow={<a href="/app/settings/mail">Mail</a>} title="Before you switch on">
+    <div className="switch-on">
+      {resource.loading && <OperatorState>Loading the plan…</OperatorState>}
+      {resource.error && <OperatorState kind="error">{resource.error.message}</OperatorState>}
+      {plan && <>
+        <Summary plan={plan}/>
+        <Needs plan={plan}/>
+        <section id="send-logs" className="operator-surface settings-card" aria-labelledby="send-logs-title">
+          <h2 id="send-logs-title">What your scripts already sent</h2>
+          {plan.logs.length>0 && <ul className="switch-on-logs">{plan.logs.map(log=><Log key={log.id} log={log} onRemoved={resource.reload}/>)}</ul>}
+          <SendLogLoader onLoaded={resource.reload}/>
+        </section>
+        <section className="switch-on-people" aria-labelledby="switch-on-people-title">
+          <h2 id="switch-on-people-title">What would be sent, person by person</h2>
+          {!plan.people.length && <p>No proposals, drafts or scheduled messages yet. Ask your sales manager to show you what it would send, or save a draft on a deal.</p>}
+          {groups.map(([standing,title])=>{
+            const people = plan.people.filter(person=>person.standing===standing);
+            return people.length ? <section key={standing} className="switch-on-group" aria-label={title}><h3 className="switch-on-group__title">{title} <span>{people.length}</span></h3>
+              {people.map(person=><PlannedPersonCard key={person.key} person={person} logged={plan.logs.length>0} logEnds={plan.coverage?.to ?? null}/>)}</section> : null;
+          })}
+        </section>
+      </>}
+    </div>
+  </OperatorShell>;
+}
+
+function Summary({plan}:{plan:SwitchOnPlan}) {
+  const {counts,coverage,logs,notes} = plan;
+  return <section className="operator-surface settings-card" aria-labelledby="switch-on-summary">
+    <h2 id="switch-on-summary">{count(counts.sends,'email')} planned{counts.shown<counts.sends ? '' : ` for ${count(counts.people,'person','people')}`}</h2>
+    {counts.shown<counts.sends && <p className="settings-card__line">This page and its counts cover {count(counts.shown,'email')} to {count(counts.people,'person','people')}, those in your files first. The other {count(counts.sends-counts.shown,'email')} {counts.sends-counts.shown===1 ? 'is' : 'are'} not checked here.</p>}
+    <dl className="switch-on-counts">
+      <div className={counts.contacted ? 'is-hit' : undefined}><dt>Already contacted</dt><dd>{logs.length ? counts.contacted : counts.contacted ? `${counts.contacted} known` : 'Unknown'}</dd></div>
+      <div><dt>Not in your log</dt><dd>{logs.length ? counts.notInLog : 'Unknown'}</dd></div>
+      <div><dt>Orbit would not send</dt><dd>{counts.blocked}</dd></div>
+    </dl>
+    <p className="settings-card__line">{!logs.length ? 'No send log is loaded, so Orbit cannot tell who your scripts have already written to.'
+      : coverage?.from && coverage.to ? <>Your loaded files run from {day(coverage.from)} to {day(coverage.to)}. Sends outside those dates{logs.length>1 && ', or in a gap between files,'} are unknown.</> : 'Your loaded files have no readable times, so their dates are unknown.'}
+      {counts.logOnly>0 && ` ${count(counts.logOnly,'other person','other people')} in your files ${counts.logOnly===1 ? 'is' : 'are'} not in this plan.`}</p>
+    {notes?.summary && <p className="switch-on-note">{notes.by ?? 'Your manager'}: {notes.summary}</p>}
+    <p className="settings-card__line">This page sends nothing and enrols nobody.</p>
+  </section>;
+}
+
+function Needs({plan}:{plan:SwitchOnPlan}) {
+  const {logs,counts,coverage,senderReady,notes} = plan, untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
+  const needs = [
+    !logs.length && <><a href="#send-logs">Load an export</a> of what your scripts have sent.</>,
+    counts.contacted>0 && <>Decide what happens to the {count(counts.contacted,'person','people')} already contacted. An agent cannot send a first email to anyone in your files unless you approve it. It can still answer what they ask after your scripts last wrote, and their replies.</>,
+    logs.length>0 && <>Stop your scripts, then load one last export before switching on.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
+    untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. To show when, remove that file and load a corrected one.</>,
+    !senderReady && <>Set up the <a href="/app/settings/mail#mail-sender">mail sender</a>. Orbit cannot send yet.</>,
+    ...(notes?.needs ?? []).map(need=><>{notes?.by ?? 'Your manager'} asks: {need}</>),
+  ].filter(Boolean);
+  return needs.length ? <section className="operator-surface settings-card" aria-labelledby="switch-on-needs"><h2 id="switch-on-needs">What is needed from you</h2>
+    <ul className="switch-on-needs">{needs.map((need,index)=><li key={index}>{need}</li>)}</ul></section> : null;
+}
+
+function Log({log,onRemoved}:{log:LoadedLog;onRemoved:()=>void}) {
+  const [confirming,setConfirming] = useState(false), [busy,setBusy] = useState(false), [error,setError] = useState('');
+  async function remove() {
+    setBusy(true); setError('');
+    try { await recordsRequest(`switch-on/logs/${log.id}`,'DELETE'); onRemoved(); }
+    catch (problem) { setError((problem as Error).message); setBusy(false); }
+  }
+  return <li>
+    <div><strong>{log.name}</strong>
+      <p>{count(log.sends,'send')} to {count(log.people,'person','people')}{log.coveredFrom && log.coveredTo ? `, ${day(log.coveredFrom)} to ${day(log.coveredTo)}` : ''}. Loaded {day(log.loadedAt)}{log.loadedBy ? ` by ${log.loadedBy}` : ''}.</p>
+      {log.reading.reports.length>0 && <details><summary>{count(log.reading.reports.reduce((sum,item)=>sum+item.rows.length,0),'row')} to check</summary><RowReports reports={log.reading.reports}/></details>}
+      {error && <OperatorState kind="error">{error}</OperatorState>}
+    </div>
+    {confirming ? <div className="switch-on-confirm"><p>Remove it? Orbit will forget these sends.</p><button type="button" disabled={busy} onClick={()=>void remove()}>Remove file</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setConfirming(false)}>Keep it</button></div>
+      : <button type="button" className="operator-text-button" aria-label={`Remove ${log.name}`} onClick={()=>setConfirming(true)}>Remove</button>}
+  </li>;
+}

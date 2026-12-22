@@ -19,6 +19,7 @@ import {sharedPresentation} from '../../features/access/shared-presentation';
 import {sharedEntries} from '../../features/records/shared-entries';
 import {createDashboardRoutes} from '../../features/dashboards/routes';
 import {createForecastRoutes} from '../../features/forecast/routes';
+import {createSourceRoutes} from '../../features/sources/routes';
 export function createFoldRoutes(db:D1Database,clock:Clock=systemClock){const app=new Hono<AppEnvironment>(),access=new AccessService(db),metrics=new AnalyticsMetrics(new OperationsStore(db,access,domainEventStatements),new NativeAnalyticsSources(access)),graph=new GraphRecords(db,access,domainEventStatements);
  app.onError((error,c)=>{if(!(error instanceof AccessError||error instanceof ZodError))logUnexpected('access',error);return c.json({error:error instanceof AccessError||error instanceof ZodError?error.message:'The operation was not confirmed.'},error instanceof AccessError?error.status:error instanceof ZodError?400:503);});
  app.route('/access',createAccessRoutes(db));
@@ -26,6 +27,7 @@ export function createFoldRoutes(db:D1Database,clock:Clock=systemClock){const ap
  app.route('/workspaces/:workspace/operations',createAnalyticsReportRoutes(metrics,{searchRecords:(context,input)=>graph.scanRecords(context,{...input,limit:1000})}));
  app.route('/workspaces/:workspace/dashboards',createDashboardRoutes(metrics,clock));
  app.route('/workspaces/:workspace/forecast',createForecastRoutes(db));
+ app.route('/workspaces/:workspace/sources',createSourceRoutes(db));
  const recordKind=z.enum(['company','contact','opportunity']);
  app.get('/workspaces/:workspace/records',async c=>c.json(await graph.searchRecords(c.get('actor'),{types:[recordKind.parse(c.req.query('kind')??'contact')],query:c.req.query('q')??'',fields:[],filters:{},limit:50,...(c.req.query('cursor')?{cursor:c.req.query('cursor')}: {})})));
  app.get('/workspaces/:workspace/records/:kind/:id',async c=>{const actor=c.get('actor'),kind=recordKind.parse(c.req.param('kind')),record=await graph.getRecord(actor,{...actor,type:kind,id:c.req.param('id')},[]);const editableFields=await recordEditableFields(access,actor,kind,record);return c.json({...record,editableFields,...(c.req.query('presentation')==='readable'?{presentation:await sharedPresentation(db,record,editableFields)}:{})});});

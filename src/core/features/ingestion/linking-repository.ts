@@ -1,3 +1,4 @@
+import {freeMailDomains} from '../records/public-mail-domains';
 import { companyDomainKey,contactEmailKey } from '../records/identity';
 import type { SignalEvent } from './contracts';
 export interface SignalTarget {type:'contact'|'company'|'opportunity';id:string;basis:string}
@@ -6,7 +7,7 @@ export async function resolveTarget(db:D1Database,event:SignalEvent):Promise<Sig
   if(event.record){const table={contact:'contacts',company:'companies',opportunity:'opportunities'}[event.record.type];if(await db.prepare(`SELECT id FROM ${table} WHERE id=?`).bind(event.record.id).first())return {...event.record,basis:'Explicit Orbit record ID'};return;}
   const settings=await db.prepare("SELECT free_mail_domains_json FROM workspace_settings WHERE id='workspace'").first<{free_mail_domains_json:string}>();
   const type=event.email?'contact':event.domain?'company':undefined;if(!type)return;
-  const key=type==='contact'?contactEmailKey(event.email):companyDomainKey(event.domain,JSON.parse(settings?.free_mail_domains_json??'[]'));
+  const key=type==='contact'?contactEmailKey(event.email):companyDomainKey(event.domain,freeMailDomains(settings?.free_mail_domains_json));
   if(!key)return;
   const table=type==='contact'?'contacts':'companies',column=type==='contact'?'email_key':'primary_domain_key';
   const result=await db.prepare(`SELECT id FROM ${table} WHERE ${column}=? UNION SELECT survivor_id AS id FROM record_aliases WHERE record_type=? AND identity_key=?`).bind(key,type,key).all<{id:string}>();

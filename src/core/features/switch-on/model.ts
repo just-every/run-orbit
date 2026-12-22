@@ -1,0 +1,65 @@
+import {z} from 'zod';
+import {validZone} from './send-times';
+
+const text = (max:number) => z.string().trim().min(1).max(max);
+const instant = z.iso.datetime({offset:true}).transform(value=>new Date(value).toISOString());
+
+export const sendLogInput = z.strictObject({
+  name:text(160),
+  csv:z.string().min(1).max(2_000_000),
+  /** The clock the file's times were written on, when they carry no zone. The workspace's own by default. */
+  timezone:text(80).refine(validZone,'Use a timezone name such as Australia/Sydney.').optional(),
+  dateOrder:z.enum(['day-first','month-first']).optional(),
+  /** When the export was taken, if it is complete later than its last send. */
+  coveredTo:instant.optional(),
+  preview:z.boolean().optional(),
+});
+export const proposedSend = z.strictObject({
+  email:z.email().max(320),
+  name:text(200).optional(),
+  step:text(80).default('First email'),
+  sendAt:instant.optional(),
+  subject:text(998),
+  body:text(20_000),
+  reason:text(1000).optional(),
+});
+export const proposalInput = z.strictObject({
+  proposals:z.array(proposedSend).max(50).default([]),
+  summary:text(2000).optional(),
+  needs:z.array(text(500)).max(20).optional(),
+  replace:z.boolean().optional(),
+});
+export const planQuery = z.strictObject({emails:z.array(z.email().max(320)).min(1).max(100).optional()});
+
+/** Who is acting. An agent's name is kept as a label; a person is named only in the audit trail. */
+export interface Actor {operatorId:string;agent:string|null}
+
+export type Standing = 'contacted'|'unknown'|'not_in_log';
+export interface PlannedSend {
+  kind:'proposal'|'draft'|'scheduled'; id:string; step:string; sendAt:string|null;
+  subject:string; body:string; reason:string|null; by:string|null; draftId:string|null; needsReview:string|null;
+  /** The send falls after the last thing any loaded log covers. */
+  afterLog:boolean;
+}
+export interface ActualSend {
+  source:'log'|'mailbox'|'by_hand'|'orbit'; id:string; at:string|null; dayOnly:boolean;
+  subject:string|null; body:string|null; step:string|null; campaign:string|null; status:string|null; log:string|null;
+}
+export interface PlannedPerson {
+  key:string; email:string; name:string|null; company:string|null; contactId:string|null;
+  standing:Standing; blocked:string|null; planned:PlannedSend[]; actual:ActualSend[]; replies:string[];
+}
+export interface LoadedLog {
+  id:string; name:string; loadedBy:string|null; loadedAt:string; coveredFrom:string|null; coveredTo:string|null;
+  sends:number; people:number; untimed:number; reading:StoredReading;
+}
+export interface StoredReading {
+  rows:number; reports:{kind:string;reason:string;rows:number[]}[]; columns:Record<string,string>;
+  guessed:string[]; ignored:string[]; dateOrder:string|null; timezone:string;
+}
+export interface SwitchOnPlan {
+  asOf:string; senderReady:boolean; logs:LoadedLog[]; people:PlannedPerson[];
+  counts:{people:number;sends:number;contacted:number;unknown:number;notInLog:number;blocked:number;shown:number;logOnly:number};
+  coverage:{from:string|null;to:string|null}|null;
+  notes:{summary:string|null;needs:string[];by:string|null;at:string}|null;
+}

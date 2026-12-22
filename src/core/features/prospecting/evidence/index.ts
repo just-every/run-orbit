@@ -16,7 +16,7 @@ import {
   activeSignals,claimStates,draftReferences,evidenceContext,oneCandidate,targetQuery,type CandidateRow,type ClaimRow,type NativeSignal
 } from './queries';
 import {leadSupplySourceId} from '../../ingestion/source-authority';
-import {leadSignalType,supplyDetailsSql,supplyMeaning,supplySql,supplyTotals,type SuppliedLead,type SupplyRow} from '../leads/supply';
+import {interestSignalType,interestSql,leadSignalType,supplyDetailsSql,supplyMeaning,supplySql,supplyTotals,type SuppliedLead,type SupplyRow} from '../leads/supply';
 import {deliveryInput} from '../leads/model';
 import {deliverySql,deliveryResult,type DeliveryRow} from '../leads/delivery';
 
@@ -139,7 +139,7 @@ export class ProspectEvidence {
   async readDelivery(raw:unknown) {
     if (!this.canRead) deny('Prospect read scope required.');
     const {sourceName,deliveryKey} = parse(deliveryInput,raw);
-    const [matches] = await this.read(this.query(deliverySql,leadSupplySourceId,leadSignalType,sourceName,deliveryKey));
+    const [matches] = await this.read(this.query(deliverySql,leadSupplySourceId,leadSignalType,interestSignalType,sourceName,deliveryKey));
     return deliveryResult(matches!.results as DeliveryRow[]);
   }
 
@@ -150,9 +150,10 @@ export class ProspectEvidence {
     const query = evidenceContext('SELECT * FROM prospect_candidates WHERE company_id>?');
     const window = [qualifiedStageId??null,leadSupplySourceId,leadSignalType,from,from,to,to];
     const deal = supplyOpportunityId??null;
-    const [result,supply,details] = await this.read(
+    const [result,supply,interest,details] = await this.read(
       this.query(query+' SELECT * FROM current_records ORDER BY company_id LIMIT ?',after??'',limit+1),
       this.query(supplySql,...window,asOf,asOf,asOf,asOf),
+      this.query(interestSql,leadSupplySourceId,interestSignalType,from,from,to,to),
       ...(includeLeads || afterLead || deal ? [this.query(supplyDetailsSql,...window,afterLead??'',deal,deal,limit+1)] : [])
     );
     const rows = result!.results as CandidateRow[];
@@ -160,7 +161,7 @@ export class ProspectEvidence {
     const bySource = (supply!.results as SupplyRow[]).map(row=>({...row,source:String(row.source)}));
     const leads = details?.results.slice(0,limit) as SuppliedLead[]|undefined;
     return {items:page.map(candidate),next:rows.length>limit ? page.at(-1)!.company_id : null,
-      supply:{asOf,qualifiedStageId:qualifiedStageId??null,window:{from,to,end:'exclusive'},total:supplyTotals(bySource),bySource,meaning:supplyMeaning,
+      supply:{asOf,qualifiedStageId:qualifiedStageId??null,window:{from,to,end:'exclusive'},total:supplyTotals(bySource),bySource,newInterest:interest!.results,meaning:supplyMeaning,
         ...(details && leads ? {leads,nextLead:details.results.length>limit ? leads.at(-1)!.leadId : null} : {})}};
   }
 

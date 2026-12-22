@@ -1,0 +1,19 @@
+import {identityMatch,identityPatterns} from '../records/erasure-identity';
+
+const named = (columns:string[]) => columns.map(identityMatch).join(' OR ');
+const sendText = ['name','subject','body','step','campaign','status'], proposalText = ['name','step','subject','body','reason'];
+
+/** Erasing a person removes every send and proposal under their addresses. A send to someone else that names them
+ * stays as a fact without its words. */
+export function switchOnContactErasure(db:D1Database, contact:string, identities:string[]) {
+  return [db.prepare('DELETE FROM outside_sends WHERE contact_id=?').bind(contact),...identities.flatMap(identity=>{
+    const patterns = identityPatterns(identity), key = identity.trim().toLowerCase(), each = (columns:string[]) => columns.flatMap(()=>patterns);
+    return [
+      db.prepare('DELETE FROM outside_sends WHERE email_key=?').bind(key),
+      db.prepare(`UPDATE outside_sends SET ${sendText.map(column=>`${column}=NULL`).join(',')} WHERE ${named(sendText)}`).bind(...each(sendText)),
+      db.prepare(`UPDATE outside_send_logs SET name='Send log' WHERE ${named(['name'])}`).bind(...patterns),
+      db.prepare(`DELETE FROM send_proposals WHERE email_key=? OR ${named(proposalText)}`).bind(key,...each(proposalText)),
+      db.prepare(`DELETE FROM send_proposal_notes WHERE ${named(['summary','needs_json'])}`).bind(...patterns,...patterns),
+    ];
+  })];
+}

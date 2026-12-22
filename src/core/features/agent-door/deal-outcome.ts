@@ -21,7 +21,7 @@ export function dealOutcomeTools(bindings:PlatformBindings) {
   }
   return [defineTool({
     name:'orbit.opp.lifecycle',title:'Close a deal as won or lost',
-    description:'Close an open deal as won or lost with the reason. Take the reason for a yes or a no from what the customer wrote; use lost for a lead that is junk, a competitor or not a fit. The reason appears in the won and lost reasons report, so keep the wording consistent. Send the deal’s ref.revision from orbit.records.read as expected_revision, so a deal that changed since you read it is refused. Set value_cents with orbit.records.update before closing as won, then read the deal again. Closing takes the deal out of NOW, makes its unsent drafts out of date and cancels its scheduled email. It sends nothing and is a sales result, never a payment or a signed contract. Closing it again the same way returns changed: false with the reason first saved. Only a person can reopen a closed deal or change won to lost.',
+    description:'Close an open deal as won or lost with the reason. Take the reason for a yes or a no from what the customer wrote; use lost for a lead that is junk, a competitor or not a fit. The reason appears in the won and lost reasons report, so keep the wording consistent. Send the deal’s ref.revision from orbit.records.read as expected_revision, so a deal that changed since you read it is refused. Set value_cents with orbit.records.update before closing as won, then read the deal again. Closing takes the deal out of NOW, makes its unsent drafts out of date and cancels its scheduled email. It sends nothing and is a sales result, never a payment or a signed contract. Closing it again the same way returns changed: false with the reason first saved. Record money given back with orbit.refunds.record, not in the reason. Only a person can reopen a closed deal or change won to lost.',
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['OPP-001','SURFACE-002'],outputSchema,
     inputSchema:objectSchema({id:string,state:{type:'string',enum:['won','lost']},reason:{type:'string',minLength:1,maxLength:2000}}),
     target:async(args,ctx)=>({kind:'opportunity',id:(await deal(args,ctx)).ref.id}),
@@ -44,7 +44,7 @@ export function dealOutcomeTools(bindings:PlatformBindings) {
           throw error;
         }
       }
-      const row=await bindings.DB.prepare('SELECT lifecycle,closed_at,close_reason,value_cents FROM opportunities WHERE id=?').bind(id).first();
+      const row=await bindings.DB.prepare('SELECT lifecycle,closed_at,close_reason,NULLIF(value_cents,0) AS value_cents FROM opportunities WHERE id=?').bind(id).first();
       return {result:{id,changed,...row},resources:[{uri:recordUri('opportunity',id),name:'Closed deal'}]};
     },
   })];

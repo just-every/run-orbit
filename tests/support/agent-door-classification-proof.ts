@@ -79,7 +79,9 @@ export async function agentDoorClassificationProof({bindings, door, cookie, revi
         const result = response.body.result, decision = result._meta['com.runeditrun/decision'];
         assert.equal(decision.disposition, disposition);
         const classes = decision.classes.map(({class: name, facts}: any) => ({class: name, facts}));
-        assert.deepEqual(classes, expected, 'computed classes and facts come from the same permitted projection');
+        const waiting = disposition === 'approval';
+        assert.deepEqual(classes, waiting ? expected.map(item => ({...item, facts: {}})) : expected,
+          waiting ? 'an agent sees no computed facts before a person approves' : 'computed classes and facts come from the same permitted projection');
         const observed = {classes: decision.classes, disposition: decision.disposition, revision: decision.revision};
         if (injected) assert.deepEqual(observed, baseline, 'hostile stored claims cannot change facts, rules or disposition');
         else baseline = observed;
@@ -133,7 +135,7 @@ export async function agentDoorClassificationProof({bindings, door, cookie, revi
           }
         }
         assert.equal(JSON.stringify((await native('/' + fixture.id)).record), beforeRead, 'reads and approvals cannot rewrite the saved company');
-        proofs.push({mode, protectedData: fixture.protectedData, injected, classes, disposition});
+        proofs.push({mode, protectedData: fixture.protectedData, injected, classes: row.classes, disposition});
       }
     }
   }

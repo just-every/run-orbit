@@ -165,7 +165,6 @@ try {
       for (const l of leads) {
         const d = book[l.key];
         if (d.outcome !== 'added' || !d.opportunityId) continue;
-        if (l.notFit) { await close(l.key, 'lost', 'Not a prospect: ' + l.notFit); continue; }
         await edit('opportunity', d.opportunityId, {value_cents: script.yearly(l.sites)});
         if (l.ownerOnly) {
           const {signals} = await act('signals.list', {opportunity_id: d.opportunityId}, 'signals:read');
@@ -202,9 +201,10 @@ try {
   const lost = Object.fromEntries(by('lost').map(d => [d.fields.id, d.fields.close_reason]));
   assert.equal(lost[book.brightwater.opportunityId], script.replies.find(r => r.kind === 'no').reason);
   assert.equal(lost[book.rowan.opportunityId], 'Asked us to stop emailing');
-  assert.equal(by('lost').length, 7);
+  // Leads marked not a fit never opened a deal, so only real sales are lost.
+  assert.equal(by('lost').length, 2);
   // The Earlier pipeline came in before the week, so its lost deal is not in the week's sources.
-  assert.equal(supply.bySource.reduce((sum, r) => sum + r.lost, 0), 6);
+  assert.equal(supply.bySource.reduce((sum, r) => sum + r.lost, 0), 1);
 } finally {
   await worker.dispose();
   await clock.dispose();

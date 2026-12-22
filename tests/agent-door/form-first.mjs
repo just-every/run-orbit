@@ -37,7 +37,8 @@ async function journey(worker, mail) {
     const saved = await operator(forms, {
       form: {title, consentWording, createOpportunity, companyByEmailDomain: true,
         assignment: seller ? {mode: 'fixed', operatorIds: [seller]} : {mode: 'unassigned', operatorIds: []},
-        fields: ['name', 'email', 'message'].map(id => ({id, label: id, required: true}))},
+        fields: [...['name', 'email', 'message'].map(id => ({id, label: id, required: true})),
+          {id: 'campaign', label: 'Campaign', required: false, type: 'hidden', hidden: {value: 'autumn-mailer'}}]},
       landing: {title, heading: title, paragraphs: ['Tell us what you need.']},
     });
     const capture = {maxRecords: 5, expiresAt: new Date(Date.now() + 3600000).toISOString()};
@@ -83,11 +84,16 @@ async function journey(worker, mail) {
   async function enquiry(formId, receipt) {
     const evidence = await signal(receipt.signal_id);
     assert.equal(evidence.signal.type, 'form.submitted');
+    assert.deepEqual(receipt.tags, {campaign: 'autumn-mailer'});
     assert.equal(evidence.signal.source_id, 'form:' + formId);
     assert.equal(evidence.signal.source_event_id, receipt.id);
     assert.equal(evidence.signal.received_at, receipt.created_at);
     assert.deepEqual(ids(evidence, 'contact'), [receipt.contact_id]);
     assert.doesNotMatch(JSON.stringify([receipt, evidence]), /@|Please follow up/);
+    // What the person wrote is one named read away, marked as their own words.
+    const {enquiry: words} = await manager('signals.read', {id: receipt.signal_id, customer_words: true}, 'signals:read');
+    assert.equal(words.said_by, 'customer');
+    assert.ok(words.answers.some(item => item.question === 'message' && item.answer), JSON.stringify(words));
     return evidence;
   }
 

@@ -4,10 +4,18 @@ export const mailProviderSourceIds=['sendgrid-events','sendgrid-replies'] as con
 export const leadSupplySourceId='orbit-leads';
 /** What an agent read about a proposal in another tool is recorded under this native source. */
 export const proposalSourceId='orbit-proposals';
-const nativeSourceIds=[...mailProviderSourceIds,leadSupplySourceId,proposalSourceId];
-/** Capture, the mail provider, lead supply and recorded proposals own their namespaces even before a source is connected. */
-export const signedSourcePredicate=`type NOT IN('capture','mail_provider','lead_supply','proposal_record') AND lower(substr(id,1,8))<>'capture-' AND lower(id) NOT IN(${nativeSourceIds.map(id=>`'${id}'`).join(',')})`;
+/** Refunds an agent read in a payment tool are recorded under this native source. */
+export const refundSourceId='orbit-refunds';
+/** A signed source sends events. One the owner marks also sends website enquiries: a person asking for a direct answer. */
+export const signedSource='signed_webhook',websiteEnquirySource='website_enquiries';
+export const externalSourceTypes=[signedSource,websiteEnquirySource] as const;
+export const externalSourceSql=`type IN(${externalSourceTypes.map(type=>`'${type}'`).join(',')})`;
+/** Orbit writes this on an enquiry it accepted from a marked source; a sender cannot supply it. */
+export const websiteEnquiryBasis='Website enquiry';
+const nativeSourceIds=[...mailProviderSourceIds,leadSupplySourceId,proposalSourceId,refundSourceId];
+/** Capture, the mail provider, lead supply, recorded proposals and refunds own their namespaces even before a source is connected. */
+export const signedSourcePredicate=`type NOT IN('capture','mail_provider','lead_supply','proposal_record','refund_record') AND lower(substr(id,1,8))<>'capture-' AND lower(id) NOT IN(${nativeSourceIds.map(id=>`'${id}'`).join(',')})`;
 export function isNativeSource(id:string,type?:string){
  const key=id.toLowerCase();
- return key.startsWith('capture-')||(nativeSourceIds as readonly string[]).includes(key)||type==='capture'||type==='mail_provider'||type==='lead_supply'||type==='proposal_record';
+ return key.startsWith('capture-')||(nativeSourceIds as readonly string[]).includes(key)||type==='capture'||type==='mail_provider'||type==='lead_supply'||type==='proposal_record'||type==='refund_record';
 }

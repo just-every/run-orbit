@@ -2,7 +2,7 @@ import {useEffect,useId,useRef,useState} from 'react';
 import {FoldWorkspace} from '../../fold-ui/workspace';
 import {FormsConsole} from '../../forms/console';
 import {formEmbedCode} from '../../forms/embed-code';
-export interface RecipeContext {contacts:{id:string;name:string|null;email:string|null}[];forms:{slug:string;operationId:string;revision:number;parameters:string[]}[]}
+export interface RecipeContext {sellers:{id:string;name:string}[];contacts:{id:string;name:string|null;email:string|null}[];forms:{slug:string;operationId:string;revision:number;parameters:string[]}[]}
 export {CopyText} from './recipe-snippet';
 import {Snippet} from './recipe-snippet';
 import {AutomationRecipe} from './automation-recipe';

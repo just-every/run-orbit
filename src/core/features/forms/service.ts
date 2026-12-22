@@ -5,7 +5,7 @@ import {validateFormAssignment} from './assignment';
 import {stagePolicy} from '../pipelines/stage-policy';
 import {previousRefusal,recordRefusal,refusalResult} from './abuse-store';
 import {RecordError} from '../records/shared';
-import {formSchema,hiddenValues,landingSchema,intakeSchema,type FormDefinition,type FormIntake,type PublicationApproval,type CompileInput} from './definition';
+import {formSchema,hiddenValues,submissionTags,landingSchema,intakeSchema,type FormDefinition,type FormIntake,type PublicationApproval,type CompileInput} from './definition';
 import {captureTerms,currentAuthority,hasCapacity,newAuthority,publicFormSql} from './capture-authority';
 import {publicationApprovalStatements,captureStatus} from './publication-approval';
 import {publicationUnavailableReason} from './publication-availability';
@@ -146,9 +146,9 @@ export class FormService extends ScopedMutations{
   await this.custodian(c,'content.read');
   // Older captures kept accepted checkbox wording in consent_events before signals included contactBasis.
   // An erased submission has no signal link, so its retained consent receipt is never shown.
-  const rows=await this.read<{id:string;operation_id:string;contact_id:string|null;signal_id:string|null;created_at:string;review_required:number;signal_payload:string|null;consent_receipt:string|null}>(c,`
+  const rows=await this.read<{id:string;operation_id:string;contact_id:string|null;signal_id:string|null;created_at:string;review_required:number;signal_payload:string|null;consent_receipt:string|null;tag_values:string;tag_form:string|null}>(c,`
    SELECT ${page?'m.id,m.operation_id,m.contact_id,m.signal_id,m.created_at,m.review_required':'m.*'},
-    json_extract(s.payload_json,'$.contactBasis') AS signal_payload,
+    json_extract(s.payload_json,'$.contactBasis') AS signal_payload,m.values_json AS tag_values,f.body_json AS tag_form,
     CASE WHEN s.id IS NOT NULL AND json_extract(s.payload_json,'$.contactBasis') IS NULL THEN (
      SELECT json_object('kind','marketing','wording',e.wording,'accepted',json('true'),
       'formRevision',e.form_revision,'artifactHash',e.artifact_hash,'occurredAt',e.occurred_at)
@@ -156,11 +156,13 @@ export class FormService extends ScopedMutations{
      LIMIT 1
     ) END AS consent_receipt
    FROM marketing_form_submissions m LEFT JOIN signals s ON s.id=m.signal_id
+   LEFT JOIN publication_operations p ON p.id=m.operation_id
+   LEFT JOIN content_revisions f ON f.id=m.form_id AND f.revision=p.form_revision AND f.kind='form'
    WHERE m.form_id=? ${page?.before?'AND m.rowid<(SELECT rowid FROM marketing_form_submissions WHERE form_id=? AND id=?)':''}
    ORDER BY ${page?'m.rowid DESC LIMIT ?':'m.created_at DESC'}`,[formId,...(page?.before?[formId,page.before]:[]),...(page?[page.limit]:[])]);
-  return rows.results.map(({signal_payload,consent_receipt,...submission})=>{
+  return rows.results.map(({signal_payload,consent_receipt,tag_values,tag_form,...submission})=>{
    const captured=signal_payload?JSON.parse(signal_payload):null;
-   return {...submission,contact_basis:captured??(consent_receipt?JSON.parse(consent_receipt):null)};
+   return {...submission,tags:tag_form?submissionTags(formSchema.parse(JSON.parse(tag_form).form),JSON.parse(tag_values)):null,contact_basis:captured??(consent_receipt?JSON.parse(consent_receipt):null)};
   });
  }
 }

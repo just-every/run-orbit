@@ -9,6 +9,7 @@ import {useHashMap} from '../hash-target';
 import {OperatorState} from '../operator-shell';
 import {saveRequest} from '../record/record-api';
 import {recordsRequest} from '../records-api';
+import {freeMailDomains} from '../../../records/public-mail-domains';
 import {SettingsArea} from './area';
 import {useWorkspaceSettings} from './use-workspace-settings';
 
@@ -27,7 +28,7 @@ const whole=(min:number,max:number,unit:string):Parse=>text=>{const value=Number
 /** The workspace as the fields its page saves. */
 function workspaceValues(workspace:any):Values{
  const hours=JSON.parse(workspace.working_hours_json);
- return {name:workspace.name,timezone:workspace.timezone,currency:workspace.currency,days:hours.days,start:hours.start,end:hours.end,staleIntervalDays:workspace.stale_interval_days,awaitingResponseWorkingDays:workspace.awaiting_response_working_days,freeMailDomains:JSON.parse(workspace.free_mail_domains_json).join('\n'),updated_at:workspace.updated_at};
+ return {name:workspace.name,timezone:workspace.timezone,currency:workspace.currency,days:hours.days,start:hours.start,end:hours.end,staleIntervalDays:workspace.stale_interval_days,awaitingResponseWorkingDays:workspace.awaiting_response_working_days,freeMailDomains:freeMailDomains(workspace.free_mail_domains_json).join('\n'),updated_at:workspace.updated_at};
 }
 
 /** Settings › Workspace: each value saves as it changes; currency asks once. */
@@ -45,7 +46,7 @@ export function WorkspaceArea(){
   {settings.error?<OperatorState kind="error">{settings.error.message}</OperatorState>:null}
   {copy?<><WorkspaceCard form={form}/><HoursCard form={form}/><TimingCard form={form}/>
    <section className="operator-surface settings-card" aria-labelledby="workspace-free-mail"><h2 id="workspace-free-mail">Free-mail domains</h2>
-    <AutosaveField form={form} field="freeMailDomains" label="Mail from these domains never makes a company"><textarea rows={3} placeholder="gmail.com" {...textProps(form,'freeMailDomains',{multiline:true,parse:text=>{const bad=text.split(/[\s,]+/).filter(Boolean).find(domain=>!/^[a-zA-Z0-9.-]+$/.test(domain));return bad?{error:`${bad} is not a domain. Enter domains such as gmail.com, one per line or separated by commas.`}:{value:text};}})}/></AutosaveField>
+    <AutosaveField form={form} field="freeMailDomains" label="Mail from these domains never makes a company. Clear the list to go back to the common public domains."><textarea rows={3} placeholder="gmail.com" {...textProps(form,'freeMailDomains',{multiline:true,parse:text=>{const bad=text.split(/[\s,]+/).filter(Boolean).find(domain=>!/^[a-zA-Z0-9.-]+$/.test(domain));return bad?{error:`${bad} is not a domain. Enter domains such as gmail.com, one per line or separated by commas.`}:{value:text};}})}/></AutosaveField>
    </section></>:settings.error?null:<OperatorState>Loading workspace…</OperatorState>}
   <AIUsage/>
  </SettingsArea>;

@@ -18,7 +18,7 @@ async function post(path:string,body:unknown){
  const result=await response.json().catch(()=>({})) as {error?:string};if(!response.ok)throw new Error(result.error??'Orbit could not apply that review.');
 }
 const queue=(value:string|null)=>{if(!value)return 'Not set';const parsed=JSON.parse(value) as {state:string;reason:string|null;dueAt?:string|null};return `${parsed.state==='none'?'Not in NOW or NEXT':parsed.state.toUpperCase()}${parsed.reason?` · ${parsed.reason}`:''}${parsed.dueAt?` · until ${formatDate(parsed.dueAt)}`:''}`;};
-const kinds:Record<string,string>={'email.replied':'reply','email.sent':'sent message','email.bounced':'delivery report','meeting.booked':'booked meeting','meeting.completed':'completed meeting','meeting.cancelled':'cancelled meeting'};
+const kinds:Record<string,string>={'email.replied':'reply','email.sent':'sent message','email.bounced':'delivery report','meeting.booked':'booked meeting','meeting.completed':'completed meeting','meeting.cancelled':'cancelled meeting','meeting.rescheduled':'rescheduled meeting','meeting.no_show':'missed meeting'};
 const evidenceKind=(type:string)=>type.endsWith(':email.auto_replied')?'automatic reply':type.endsWith(':email.forwarded')?'forwarded message':kinds[type]??'evidence';
 /** A meeting's evidence is dated when the meeting starts; the signal's own date is when it was booked or ended. */
 const meetingStart=(proposal:CaptureProposal)=>proposal.signal_type.startsWith('meeting.')?proposal.details.evidence.quote.map(line=>/^Starts (\d{4}-\d{2}-\d{2}T[\d:.]+Z)$/.exec(line)?.[1]).find(Boolean):undefined;

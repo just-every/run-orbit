@@ -28,6 +28,7 @@ import {agentDoorGraphProof} from './agent-door-graph-proof';
 import type {CaptureSecurityProofContext} from './agent-door-capture-security-proof';
 import {agentDoorStalledRiskProof} from './agent-door-stalled-risk-proof';
 import {agentDoorForecastProof} from './agent-door-forecast-proof';
+import {agentDoorSourceResultsProof} from './agent-door-source-results-proof';
 import {RecordsRepository} from '../../src/core/features/records/repository';
 import type {CollaboratorProofContext} from './agent-door-collaborator-proof';
 
@@ -338,6 +339,7 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
       door = originalDoor;
       context.mock.timers.reset();
     }
+    await agentDoorSourceResultsProof({bindings,businessCall});
     await settingsRepository.remove(teammate.id,owner.operatorId,undefined,owner.sessionId);
     assert.equal((await businessCall('orbit.records.read',{kind:'company',id:companyId},{sub:'business-jamie',email:mappedTeammate!.email,act:{sub:'jamie-assistant',name:'Jules'}})).status,401,'native teammate removal overrides a still-applied Business mapping');
     await agentCapacityProof(context,bindings,{privateKey:keys.privateKey,kid:'test',issuer,installationId:installation},sign);

@@ -1,5 +1,6 @@
 import {bindWorkStatements} from '../obligations/repository';
 import {currentGrant,guard} from './authority';
+import {handoffQueue} from './handoff-queue';
 import {nativeAuthority} from './native-authority';
 import {foreignEvidence,handoffContent,snapshot} from './evidence';
 import {deny,revision,random,scoped,type Effect,type Grant} from './protocol';
@@ -32,9 +33,12 @@ export async function writeHandoff(db:D1Database,input:Effect,identity:{grant?:G
  if(review&&(!old?.source_client_id||(review==='dismissed')!==(input.content.status==='cancelled')))deny(409,'REVISION_CONFLICT');
  const evidence=input.content.evidence??(old?.evidence as string[]|undefined)??[];
  const task={id:parts[3],opportunity_id:parts[1],title:input.content.title,description:input.content.description,assignee_id:input.content.assigneeId,due_at:input.content.dueAt,status:input.content.status,source_client_id:g?.client_id??identity.agent??null,actor_id:actor,revision:random(),created_at:old?.created_at??now,updated_at:now};
- const afterRevision=await revision({...before.value,handoff:evidence.length?{...task,evidence}:task});
+ // A person's grant to an application covers the handoff alone, never the deal's place in the queue.
+ const deal=before.value.opportunity as Record<string,unknown>,planned=g?null:await handoffQueue(db,deal,input.content,evidence,old,now);
+ const afterRevision=await revision({...before.value,...(planned?.fields?{opportunity:{...deal,...planned.fields}}:{}),handoff:evidence.length?{...task,evidence}:task});
  const record={id,operationKey:input.operationKey,requestHash,provider:'orbit',installationId:before.installationId,accountId:'workspace',principalId:actor,operation:input.operation,target:input.target,beforeRevision:before.revision,afterRevision,committedAt:now};
  const statements=[guard(db,id,before.epoch,g,actor),db.prepare(`INSERT INTO handoff_tasks(id,opportunity_id,title,description,assignee_id,due_at,status,source_client_id,actor_id,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,assignee_id=excluded.assignee_id,due_at=excluded.due_at,status=excluded.status,source_client_id=excluded.source_client_id,actor_id=excluded.actor_id,revision=excluded.revision,updated_at=excluded.updated_at`).bind(...Object.values(task)),db.prepare("INSERT INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json) VALUES(?,?,?,?,'operator',?,'orbit-handoff',?)").bind(id,review?(review==='dismissed'?'handoff.dismissed':'handoff.accepted'):'handoff.updated',now,now,actor,JSON.stringify({handoffId:task.id,title:task.title,status:task.status,assigneeId:task.assignee_id,dueAt:task.due_at,sourceClientId:task.source_client_id,evidence,...(review?{review,proposedBy:old!.source_client_id}:{})})),db.prepare("INSERT INTO timeline_entry_records VALUES(?,'opportunity',?)").bind(id,task.opportunity_id)];
+ if(planned?.fields)statements.push(db.prepare('UPDATE opportunities SET queue_state=?,queue_reason=?,next_due_at=?,updated_at=? WHERE id=?').bind(...Object.values(planned.fields),task.opportunity_id));
  // RECORD-017: a person's handoff notifies the colleagues it mentions; an application's proposal notifies nobody until a person accepts or edits it.
  if(!g&&!identity.agent)try{statements.push(...(await mentionPlan(db,{source:'handoff',sourceId:task.id!,kind:'opportunity',recordId:task.opportunity_id!,label:'handoff',text:String(task.description??''),author:actor})).statements);}catch(error){if(error instanceof MentionAccessError)deny(409,'MENTION_WITHOUT_ACCESS');if(error instanceof RecordError)deny(409,'MENTION_AMBIGUOUS');throw error;}
  if(identity.obligationId)statements.push(...bindWorkStatements(db,identity.obligationId,'handoff',task.id!,task.opportunity_id!));
@@ -43,5 +47,5 @@ export async function writeHandoff(db:D1Database,input:Effect,identity:{grant?:G
  statements.push(db.prepare('DELETE FROM delegation_guards WHERE id=?').bind(id));
  try{await db.batch(statements);}catch(error){if(g){const existing=await db.prepare('SELECT request_hash FROM delegation_receipts WHERE client_id=? AND principal_id=? AND account_id=? AND operation_key=?').bind(g.client_id,g.principal_id,g.account_id,input.operationKey).first<{request_hash:string}>();if(existing){if(existing.request_hash!==requestHash)deny(409,'OPERATION_CONFLICT');return receipt(db,g,input.operationKey);}}if(String(error).includes('delegation_guards'))deny(409,'REVISION_CONFLICT');throw error;}
  if(g)await currentGrant(db,g.id,g);else await nativeAuthority(db,actor);
- return {state:'confirmed' as const,receipt:record,observed:{target:input.target,revision:afterRevision,content:input.content,observedAt:now}};
+ return {state:'confirmed' as const,receipt:record,observed:{target:input.target,revision:afterRevision,content:input.content,observedAt:now},...(planned?{queue:planned.queue}:{})};
 }

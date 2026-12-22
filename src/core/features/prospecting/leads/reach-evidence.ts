@@ -19,10 +19,12 @@ receipts AS (
   WHERE s.source_id=?3 AND s.type=?7 AND s.confidence='observed' AND ${customerSignalSql()}
     AND s.received_at>=?4 AND s.received_at<?5 AND s.created_at<=?6 AND ${visibleLinks('s.id')}
   GROUP BY s.id HAVING count(*) FILTER (WHERE l.record_type='company')=1
+    OR (count(*) FILTER (WHERE l.record_type='company')=0 AND json_extract(s.payload_json,'$.withoutCompany')=1)
 ),
 intake AS (
   SELECT r.*,c.id AS contact_id,
     CASE WHEN people>1 THEN 'ambiguous_contact'
+      WHEN r.company_id IS NULL THEN 'missing_relationship'
       WHEN people=0 OR c.id IS NULL THEN 'missing_contact'
       WHEN c.contactability='do_not_contact' THEN 'suppressed'
       WHEN deals>1 THEN 'ambiguous_opportunity'
@@ -33,8 +35,8 @@ intake AS (
       WHEN op.id IS NULL OR oc.contact_id IS NULL THEN 'missing_relationship'
       ELSE 'linked' END AS link
   FROM receipts r
-  JOIN graph_records company ON company.kind='company' AND company.id=r.company_id
-    AND company.tenant_id=?1 AND company.workspace_id=?2
+  JOIN graph_records owner ON owner.kind=IIF(r.company_id IS NULL,'contact','company') AND owner.id=COALESCE(r.company_id,r.person)
+    AND owner.tenant_id=?1 AND owner.workspace_id=?2
   LEFT JOIN graph_records person ON person.kind='contact' AND person.id=r.person
   LEFT JOIN contacts c ON c.id=person.id AND (c.company_id=r.company_id OR EXISTS (
     SELECT 1 FROM contact_company_relationships rel WHERE rel.contact_id=c.id AND rel.company_id=r.company_id))

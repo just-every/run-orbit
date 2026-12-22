@@ -11,11 +11,12 @@ import {CreateDashboardDialog,CreateMenu,NewCustomReport,type CreateChoice} from
 /** Reports at rest: one list of what opens, the dashboards first (the viewer's default first), then the reports, with one
  * create control for viewers who can define. Nothing else is laid open. */
 function ReportList({catalog}:{catalog:ReadyCatalog}){
- const {suite,reports,forecast}=catalog,builtIns=builtInIds(suite),saved=suite.canDefine?reports.filter(report=>!builtIns.has(report.id)):reports;
- const empty=!forecast&&!saved.length&&!suite.canDefine;
+ const {suite,reports,forecast,full}=catalog,builtIns=builtInIds(suite),saved=suite.canDefine?reports.filter(report=>!builtIns.has(report.id)):reports;
+ const empty=!full&&!saved.length&&!suite.canDefine;
  return <section className="reports-section" aria-labelledby="reports-list-heading"><h2 id="reports-list-heading">Reports</h2>
   {empty?<p className="reports-empty">No reports are shared with you yet.</p>:<ul className="reports-list">
    {forecast&&<Row target={{to:'/app/reports/forecast'}} name="Sales forecast" line="Weighted pipeline, bookings and quota attainment."/>}
+   {full&&<Row target={{to:'/app/reports/sources'}} name="Lead sources" line="What each source cost, what came back and what is still open, by week."/>}
    {saved.map(report=><Row key={report.id} target={{to:'/app/reports/$id',params:{id:report.id}}} name={report.name} line={report.description||undefined}/>)}
    {suite.canDefine&&suite.templates.map(template=><Row key={template.id} target={{to:'/app/reports/$id',params:{id:template.id}}} name={template.definition.name} line={template.definition.description}/>)}
    {suite.canDefine&&<Row target={{to:'/app/reports/$id',params:{id:OPEN_OPPORTUNITIES}}} name="Open opportunities" line="Count of the open opportunities you may read."/>}

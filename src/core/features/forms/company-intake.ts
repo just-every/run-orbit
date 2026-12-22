@@ -1,3 +1,4 @@
+import {freeMailDomains} from '../records/public-mail-domains';
 import {RecordsRepository} from '../records/repository';
 import {companyDomainKey} from '../records/identity';
 import {RecordError} from '../records/shared';
@@ -5,7 +6,7 @@ import {existingFieldIntake,recordSnapshotFence} from './field-intake';
 import type {FormDefinition} from './definition';
 export async function formCompany(db:D1Database,form:FormDefinition,values:Record<string,any>,email:string,actor:string,at:string){
  if(!form.companyByEmailDomain&&!Object.keys(values).length)return {id:null,created:false,statements:[],proposals:[]};
- const settings=await db.prepare('SELECT free_mail_domains_json FROM workspace_settings').first<{free_mail_domains_json:string}>(),free=JSON.parse(settings?.free_mail_domains_json??'[]');
+ const settings=await db.prepare('SELECT free_mail_domains_json FROM workspace_settings').first<{free_mail_domains_json:string}>(),free=freeMailDomains(settings?.free_mail_domains_json);
  const domain=String(values.primary_domain??email.split('@')[1]).toLowerCase(),key=companyDomainKey(domain,free);
  // Shared freemail domains never identify a company, even with a submitted company name.
  if(!key)return {id:null,created:false,statements:[],proposals:[]};

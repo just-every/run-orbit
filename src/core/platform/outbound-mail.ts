@@ -29,6 +29,8 @@ export function customerMailStatus(env:OutreachEnvironment):CustomerMailStatus{
  if(managed&&env.MAIL_RELAY_URL?.trim())try{validateRerConfig({relayUrl:env.MAIL_RELAY_URL});}catch{problem='The mail relay address must be the assigned HTTPS address.';}
  return {provider:managed?'rer':'sendgrid',present:settings.length-missing.length,total:settings.length,missing,problem};
 }
+/** The one answer to "is this ready to send?": a complete sender that reaches customers. A demo's local sink never counts. */
+export const readyToSend=(mail:OutboundMail|null|undefined):OutboundMail|null=>mail&&mail.provider!=='development'?mail:null;
 /** Customer mail, or undefined until every setting is present: a partly configured installation keeps running and says what is missing. */
 export function createOutboundMail(env:OutreachEnvironment):OutboundMail|undefined {
  const demo = env.RER_DEMO === '1';

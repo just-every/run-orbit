@@ -7,7 +7,7 @@ import {digest} from '../../../base/modules/agent-door/execution.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {transientSubmission, type OutboundMail} from '../../platform/outbound-mail';
 import {renderDraft, requireRendered} from '../drafts/render';
-import {inquiryDisclosure, prospectInquirySql} from '../prospecting/inquiry-authority';
+import {inquiryDisclosure, noMarketingSql, prospectInquirySql} from '../prospecting/inquiry-authority';
 import {openDraftFence} from '../obligations/repository';
 import {ApprovalRepository} from '../outreach/approval-repository';
 import {MailboxSendError} from '../outreach/mailbox/errors';
@@ -23,6 +23,7 @@ import {ProspectEvidence} from '../prospecting/evidence';
 import {contactRefusal} from './contact-refusal';
 import {fullSeller} from './evidence';
 import {customerSender, senderMissing} from './mail-sender';
+import {loggedContact, loggedContactFence, type LoggedContact} from '../switch-on/logged-contact';
 import {AgentAccess, agentDatabase} from './native-access';
 import {objectSchema, outputSchema, string} from './records';
 import {z} from 'zod';
@@ -48,7 +49,30 @@ interface Candidate {
 
 type Basis = 'inquiry'|'research';
 
-/** A published one-to-one enquiry from the person, or the seller's own saved
+/** An enquiry can be linked to several open deals; it still permits one direct answer in all, whether Orbit sent it,
+ * a person sent it by hand or a connected mailbox holds it. A follow-up scheduled on Orbit's own form enquiry can coexist. */
+const unansweredElsewhere = `NOT EXISTS(SELECT 1 FROM (
+        SELECT id,contact_id,opportunity_id,state,approved_at,first_attempt_at FROM outbound_messages
+        UNION ALL
+        SELECT id,contact_id,opportunity_id,state,approved_at,first_attempt_at FROM record_mail_outbound_messages
+      ) answer JOIN signal_links other ON other.signal_id=s.id AND other.record_type='opportunity' AND other.record_id=answer.opportunity_id
+      WHERE answer.id IS NOT ?4 AND answer.contact_id=c.id AND answer.approved_at>=s.received_at
+        AND (answer.first_attempt_at IS NOT NULL OR answer.state='queued' OR answer.state='scheduled' AND inquiry.origin='website'))
+    AND NOT EXISTS(SELECT 1 FROM signal_links other JOIN timeline_entry_records link ON link.record_type='opportunity' AND link.record_id=other.record_id
+      JOIN timeline_entries entry ON entry.id=link.timeline_entry_id
+      WHERE other.signal_id=s.id AND other.record_type='opportunity' AND entry.kind='draft.sent-by-hand' AND entry.occurred_at>=s.received_at
+        AND lower(trim(json_extract(entry.payload_json,'$.recipient')))=lower(trim(c.email)))
+    AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals wrote ON wrote.id=l.signal_id
+      WHERE l.record_type='contact' AND l.record_id=c.id AND wrote.type='email.sent' AND wrote.occurred_at>=s.received_at)`;
+
+/** Someone a person wrote to by hand on any of their deals has had their first email. */
+const unwrittenByHand = `NOT EXISTS(SELECT 1 FROM opportunity_contacts mine
+      JOIN timeline_entry_records link ON link.record_type='opportunity' AND link.record_id=mine.opportunity_id
+      JOIN timeline_entries entry ON entry.id=link.timeline_entry_id
+      WHERE mine.contact_id=c.id AND entry.kind='draft.sent-by-hand'
+        AND lower(trim(json_extract(entry.payload_json,'$.recipient')))=lower(trim(c.email)))`;
+
+/** A one-to-one enquiry from the person through Orbit's own form or a marked website source, or the seller's own saved
  * research: the selection names this contact and deal, and the cited
  * eligibility claim is still current. Research reaches nobody already in
  * conversation, stopped, or holding an open reserved or unsettled touch. */
@@ -58,8 +82,9 @@ function basisSql(basis:Basis) {
     join:`JOIN signals s ON s.id=?5
     JOIN (${prospectInquirySql}) inquiry ON inquiry.id=s.id AND inquiry.contact_id=c.id
     JOIN signal_links sourced ON sourced.signal_id=s.id AND sourced.record_type='opportunity' AND sourced.record_id=o.id`,
-    where:`AND ${prospectFollowUpOpen('c.id','s.received_at')}
-    AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND inquiry.wording=?6
+    where:`AND ${prospectFollowUpOpen('c.id','s.occurred_at')}
+    AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND (inquiry.origin='website' OR inquiry.wording=?6)
+    AND ${unansweredElsewhere}
     AND COALESCE(NULLIF(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email'`,
   };
   // Both bases bind the same six values; ?6 (the enquiry wording) has no role here.
@@ -69,16 +94,16 @@ function basisSql(basis:Basis) {
       AND pe.dimension='email_eligibility' AND pe.value='supports' AND pe.invalidation IS NULL
     JOIN prospect_candidates pc ON pc.company_id=pe.company_id AND pc.contact_id=c.id AND pc.opportunity_id=o.id
     JOIN graph_records cg ON cg.kind='contact' AND cg.id=c.id AND cg.retired_into_id IS NULL`,
-    where:`AND ?6 IS NOT NULL AND o.company_id=pc.company_id AND ${prospectFollowUpOpen('c.id',"''")}
+    where:`AND ?6 IS NOT NULL AND NOT ${noMarketingSql('c.id')} AND ${unwrittenByHand} AND o.company_id=pc.company_id AND ${prospectFollowUpOpen('c.id',"''")}
     AND NOT EXISTS(SELECT 1 FROM prospect_reserved_acts r JOIN handoff_tasks h ON h.id=r.handoff_id
       WHERE r.contact_id=c.id AND h.status='open')
     AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals prior ON prior.id=l.signal_id
       WHERE l.record_type='contact' AND l.record_id=c.id AND prior.type IN('email.sent','email.replied'))
     AND NOT EXISTS(SELECT 1 FROM (
-        SELECT id,contact_id,state,first_attempt_at FROM outbound_messages
+        SELECT id,contact_id,recipient_email,state,first_attempt_at FROM outbound_messages
         UNION ALL
-        SELECT id,contact_id,state,first_attempt_at FROM record_mail_outbound_messages
-      ) touch WHERE touch.id IS NOT ?4 AND touch.contact_id=c.id AND
+        SELECT id,contact_id,recipient_email,state,first_attempt_at FROM record_mail_outbound_messages
+      ) touch WHERE touch.id IS NOT ?4 AND (touch.contact_id=c.id OR lower(trim(touch.recipient_email))=lower(trim(c.email))) AND
         (touch.state IN('scheduled','queued','accepted','delivered','reconciling','delivery-unknown')
           OR touch.state='cancelled' AND touch.first_attempt_at IS NOT NULL))`,
   };
@@ -117,6 +142,9 @@ function candidateSql(db:D1Database, basis:Basis) {
         (prior.state IN('queued','accepted','delivered','bounced','reconciling','delivery-unknown')
           OR prior.state IN('scheduled','cancelled') AND prior.first_attempt_at IS NOT NULL)))`;
 }
+
+/** The line a person approves when their own scripts already wrote to this contact. */
+const loggedLine = ({sends,last,asked}:LoggedContact) => `Already contacted outside Orbit${asked ? ' since they asked' : ''}: ${sends} email${sends===1 ? '' : 's'} in the loaded send log${last ? `, the last on ${last.slice(0,10)}` : ''}. Approving sends ${asked ? 'an answer as well' : 'another first email'}.`;
 
 /** The shared door already decides policy. Read that execution's admission
  * against the live signed revision, Pause and revocations in the send fence. */
@@ -203,12 +231,26 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     if (optOut.refusal) throw new ToolRefusal('native_unavailable',optOut.refusal,{reason:optOut.refusal});
     if (rendered.review.revision!==revision||rendered.review.recipientEmail!==candidate.recipient) throw new ToolRefusal('revision_conflict','The draft or its recipient changed after that revision. Nothing was sent.',{current_revision:rendered.review.revision,next:`Read the draft with orbit.drafts.read, then resend with revision ${rendered.review.revision} if it is still the email to send.`});
     const thread = await history?.thread(candidate.thread,rendered.review);
-    return {id,revision,db,sql,input,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
+    // An email the agent starts repeats any logged send. An answer repeats one only if it went after the person asked.
+    const asked = research || continuing ? null : await root.prepare('SELECT occurred_at FROM signals WHERE id=?').bind(candidate.evidence_id).first<string>('occurred_at');
+    const logged = continuing ? null : await loggedContact(root,candidate.contact_id,asked);
+    return {logged,asked,id,revision,db,sql,input,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
   }
 
   type Prepared = Awaited<ReturnType<typeof prepare>>;
+  function alreadyContacted({logged,id,candidate}:Prepared, late = false) {
+    return refused('already_contacted',{recipient:candidate.recipient,sends:logged!.sends,last_sent_at:logged!.last,asked:Boolean(logged!.asked),late,
+      draft_url:new URL(`/app/drafts/${id}`,bindings.AUTH_ORIGIN).href,log_url:new URL('/app/settings/mail/switch-on',bindings.AUTH_ORIGIN).href});
+  }
+  /** What a person approved must have told them about the earlier contact. A log loaded after they were asked did not. */
+  async function approvedKnowing(prepared:Prepared, ctx:ToolContext) {
+    if (!prepared.logged || !ctx.approvers.length) return;
+    const shown = await root.prepare(`SELECT 1 FROM agent_door_approvals a,json_each(a.saved,'$.summary.items') item
+      WHERE a.state='executing' AND json_extract(a.saved,'$.decision_id')=? AND item.value=?`).bind(ctx.operationId,loggedLine(prepared.logged)).first();
+    if (!shown) throw alreadyContacted(prepared,true);
+  }
   async function summary(prepared:Prepared) {
-    const {id,revision,candidate,research,rendered:{review},mail,optOut,thread} = prepared;
+    const {logged,id,revision,candidate,research,rendered:{review},mail,optOut,thread} = prepared;
     const sender = bindings.MAIL_FROM!;
     const fingerprint = await digest({candidate,...(thread?{thread}:{}),render:review.reviewHash,optOut,sender,provider:mail.provider,
       replyTo:bindings.MAIL_REPLY_TO??null,optOutOrigin:mail.optOutOrigin??null,
@@ -224,6 +266,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
           `Prior accepted message: ${thread.messageId}`,`Contact: ${candidate.contact_id}`,
           `Thread reference: ${thread.reference}`,
         ] : [research ? 'First one-to-one email from saved prospect research on the cited opportunity.' : 'First one-to-one email on the cited opportunity.']),
+        ...(logged ? [loggedLine(logged)] : []),
         `Draft revision: ${revision}`,
         `Opportunity: ${candidate.opportunity_id}`,
         ...(research ? research.claims.map(item=>`Evidence ${item.dimension} ${item.value}: ${
@@ -260,7 +303,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   return defineTool({
     ...(continuing ? conversationTool : {
       name,scope:'outreach:send',title:'Contact a prospect using the exact saved email draft',
-      description:'Submit the exact saved first email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim. Use the installation sender and company policy. Read the outreach receipt afterwards.',
+      description:'Submit the exact saved first email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim. Someone who asked a question and has not agreed to marketing gets only the answer. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
       clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
       inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
     }),
@@ -283,7 +326,9 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       return [{class:'external',facts:{measure:1,counterparty:continuing?'known':'new'}}];
     },
     summary:async(args,ctx)=>{
-      const display = await summary(await prepare(args,ctx));
+      const prepared = await prepare(args,ctx);
+      await approvedKnowing(prepared,ctx);
+      const display = await summary(prepared);
       if (continuing) reviews.set(args,display.items.at(-1)!);
       return display;
     },
@@ -292,6 +337,10 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const {db,id,revision,candidate,research,tokens,mail,optOutTransport,optOut,rendered:{review,guards}} = prepared;
       const {person:{id:actor}} = ctx;
       const now = new Date(ctx.now());
+      if (prepared.logged && !ctx.approvers.length) throw alreadyContacted(prepared);
+      await approvedKnowing(prepared,ctx);
+      // A log loaded from here on was shown to nobody, whether or not a person approved.
+      const unlogged = !continuing && !prepared.logged;
       await sendingWindow(prepared,actor,now);
       if (continuing && reviews.get(args)!==(await summary(prepared)).items.at(-1)) throw refused('approval_evidence_changed');
       if (ctx.approvers.length) {
@@ -309,6 +358,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         immediateReview:{renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
           ...(prepared.history?.guards(write,ctx.now())??[]),
           ...suppressionContextFence(write,tokens),
+          ...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
           fence(write,prepared,ctx,null,ctx.now())
         ]}
       });
@@ -338,7 +388,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         try {
           const committed = await mailWrite.batch([
             ...guards,optOutGuard!,...suppressionContextFence(write,tokens),
-            ...(prepared.history?.guards(write,at)??[]),fence(write,prepared,ctx,message.id,at),native,
+            ...(prepared.history?.guards(write,at)??[]),...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
+            fence(write,prepared,ctx,message.id,at),native,
             ...(route?[returnRouteStatement(mailWrite,message.id,route,new Date(at).toISOString())]:[])
           ]);
           return Boolean(committed.at(route?-2:-1)?.meta.changes);
@@ -362,6 +413,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       if (submitted.state==='cancelled') {
         await db.prepare(`UPDATE outbound_messages SET claimed_at=NULL,first_attempt_at=NULL,attempt_count=0
           WHERE id=? AND state='cancelled'`).bind(message.id).run();
+        const logged = unlogged ? await loggedContact(root,candidate.contact_id,prepared.asked) : null;
+        if (logged) throw alreadyContacted({...prepared,logged},ctx.approvers.length>0);
       }
       const receipt = await new ApprovalRepository(db).message(message.id);
       const uri = `orbit://outreach/${receipt.id}`;

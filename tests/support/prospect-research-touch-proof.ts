@@ -74,6 +74,14 @@ export async function prospectResearchTouchProof({tick, bindings, door, cookie, 
     {fit: 'current', role: 'conflict', timing: 'gap', email_eligibility: 'current'});
   assert.equal(sends.length, sentBefore);
 
+  // The company's own scripts already wrote to this person: the agent alone is refused and told why.
+  const log = done(await call('orbit.switch_on.load_sends', {name: 'scripts.csv', csv: `to,sent_at\n${recipient},${observedAt}`, idempotency_key: 'research-log'}));
+  const repeated = await touch(eligible, 'research-touch-logged');
+  assert.equal(code(repeated)?.code, 'already_contacted', JSON.stringify(repeated.body));
+  assert.match(repeated.body.result.content[0].text, /own scripts already wrote to/);
+  assert.equal(sends.length, sentBefore);
+  await db.prepare('DELETE FROM outside_send_logs WHERE id=?').bind(log.id).run();
+
   // Prepared under the company's held policy, then the identity changes.
   await adopt(heldPolicy());
   const held = await touch(eligible, 'research-touch-stale');

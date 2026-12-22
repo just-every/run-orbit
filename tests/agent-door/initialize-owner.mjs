@@ -1,10 +1,12 @@
+import {createHmac} from 'node:crypto';
+
 /** Disposable verifier setup uses only the seed's supported public lifecycle. */
 export default async function initialize({request,origin,email,displayName,claim,returnTo,reviewers}) {
  const bootstrap=await request(new URL(claim.path,origin).href,{method:'POST',redirect:'manual',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({token:claim.token,displayName,returnTo})});
  if(bootstrap.status!==303)return bootstrap;
  const cookie=bootstrap.headers.getSetCookie().map(value=>value.split(';',1)[0]).join('; ');
- async function native(path,body) {
-  const response=await request(new URL(path,origin).href,{method:body===undefined?'GET':'POST',redirect:'manual',headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ async function native(path,body,method='POST') {
+  const response=await request(new URL(path,origin).href,{method:body===undefined?'GET':method,redirect:'manual',headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
   if(!response.ok)throw new Error(`Native fixture lifecycle refused ${path}: HTTP ${response.status}`);
   return response.json();
  }
@@ -17,6 +19,13 @@ export default async function initialize({request,origin,email,displayName,claim
  const regulated=await native('/api/v1/records/opportunity',{title:'Door regulated AI fixture opportunity',stage_id:inventory.stages[0].id,value_cents:750000,company_id:company.id,contact_ids:[contact.id],primary_contact_id:contact.id});
  await native(`/api/v1/workbench/opportunities/${regulated.id}/events`,{type:'form.submitted',subject:'Synthetic regulated identifier 123-45-6789',occurredAt:new Date().toISOString(),eventId:'door-regulated-ai-evidence',contactId:contact.id});
  await native('/api/v1/capture/forward',{});
+ // A website tool's signed enquiry, through the public door a real sender uses.
+ const {secret}=await native('/api/v1/sources/door-website',{name:'Door website fixture',enabled:true,websiteEnquiries:true},'PUT');
+ const enquiry=JSON.stringify({eventId:'door-website-enquiry',type:'form.submitted',subject:'Door website enquiry',occurredAt:new Date().toISOString(),email:'enquirer@example.test',
+  data:{name:'Robin Vale',message:'Could you send the outline?',page:'/outline',consent:{text:'Please reply to me by email about this enquiry.',at:new Date().toISOString()}}});
+ const time=String(Math.floor(Date.now()/1000)),signature=createHmac('sha256',secret).update(`${time}.${enquiry}`).digest('hex');
+ const sent=await request(new URL('/api/v1/signals/door-website',origin).href,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json','X-Orbit-Timestamp':time,'X-Orbit-Signature':signature},body:enquiry});
+ if(sent.status!==201)throw new Error(`Website enquiry fixture refused: HTTP ${sent.status}`);
  await reviewers.initialize('sales-review',{cookie});
  return bootstrap;
 }

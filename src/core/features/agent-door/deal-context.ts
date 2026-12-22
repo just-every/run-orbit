@@ -4,8 +4,16 @@ import {DelegationError} from '../delegation/protocol';
 import type {PlatformBindings} from '../../platform/assets';
 import type {RecordProjection} from '../../shared/expansion-contracts';
 
+/** The currency every deal value in this workspace is in. */
+export const workspaceCurrency = (db:D1Database) => db.prepare("SELECT currency FROM workspace_settings WHERE id='workspace'").first<string>('currency');
+
+/** Orbit stores no price as 0. A reader gets null, so an unpriced deal is never taken for a free one. */
+export const withKnownValue = (record:RecordProjection):RecordProjection =>
+  record.kind==='opportunity' && record.fields.value_cents===0 ? {...record,fields:{...record.fields,value_cents:null}} : record;
+
 /** A deal's stage is saved as an id; a reader who may see that id also gets its name, as the owner's screens show it. */
-export async function withStageNames(db:D1Database,records:RecordProjection[]) {
+export async function withStageNames(db:D1Database,saved:RecordProjection[]) {
+  const records=saved.map(withKnownValue);
   const ids=records.flatMap(record=>record.kind==='opportunity'&&typeof record.fields.stage_id==='string'?[record.fields.stage_id]:[]);
   if(!ids.length)return records;
   const rows=(await db.prepare('SELECT id,name FROM pipeline_stages WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all<{id:string;name:string}>()).results;

@@ -1,11 +1,13 @@
 import {ToolRefusal} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
+import {websiteEnquiryBasis} from '../ingestion/source-authority';
+import {marketingWithdrawnSql,questionOnlySql} from '../prospecting/inquiry-authority';
 
 interface State {
   revision:number;is_stale:number;stale_reason:string|null;recipient_email:string|null;recipient_contact_id:string|null;
   opportunity_id:string|null;owner_id:string|null;lifecycle:string|null;company_id:string|null;
   contact_email:string|null;contactability:string|null;on_deal:number;
-  message_id:string|null;message_state:string|null;corresponded:number;by_hand:number;import_review:number;
+  message_id:string|null;message_state:string|null;corresponded:number;by_hand:number;question_only:number;marketing_withdrawn:number;import_review:number;
 }
 const refusal=(message:string,next:string,details:object={})=>new ToolRefusal('resource_unavailable',message+' Nothing was sent.',{reason:message,next,...details});
 
@@ -23,6 +25,7 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
         AND (l.record_type='opportunity' AND l.record_id=o.id OR ?2 AND l.record_type='contact' AND l.record_id=c.id)) AS corresponded,
       EXISTS(SELECT 1 FROM timeline_entry_records l JOIN timeline_entries e ON e.id=l.timeline_entry_id
         WHERE l.record_type='opportunity' AND l.record_id=o.id AND e.kind='draft.sent-by-hand') AS by_hand,
+      ${questionOnlySql('c.id')} AS question_only,${marketingWithdrawnSql('c.id')} AS marketing_withdrawn,
       EXISTS(SELECT 1 FROM crm_import_reviews WHERE safety_pending=1) AS import_review
     FROM ${input.recordMail?'record_mail_drafts':'drafts'} d
     LEFT JOIN opportunities o ON o.id=d.opportunity_id LEFT JOIN contacts c ON c.id=d.recipient_contact_id
@@ -51,13 +54,19 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
   if(state.import_review)return refusal('An import is waiting for a person’s safety review, which holds all first emails.','Ask the owner to finish the import review in Orbit, then resend with a new idempotency_key.');
   const claims=state.company_id?` at orbit://prospects/${state.company_id} (prospects:read)`:'';
   if(!research) {
-    const signal=await bindings.DB.prepare('SELECT type FROM signals WHERE id=?').bind(evidenceId).first<{type:string}>();
+    const signal=await bindings.DB.prepare('SELECT linking_basis FROM signals WHERE id=?').bind(evidenceId).first<{linking_basis:string|null}>();
+    if(signal?.linking_basis===websiteEnquiryBasis)return refusal('This website enquiry does not permit an answer from you now.',
+      'Read it with orbit.enquiries.read: why_not says what stops the answer. Leave it to a person unless you can put that right.',{field:'evidence_id'});
     return signal
-      ? refusal('The cited signal is not a current one-to-one email enquiry from this person on this deal, or the person has since asked for no follow-up.',`For someone who asked through a form, use the submission’s signal_id from orbit.forms.submissions while its page is still published. For someone you researched, use the email_eligibility claim${claims}.`,{field:'evidence_id'})
+      ? refusal('The cited signal is not a current one-to-one email enquiry from this person on this deal, it was already answered, or the person has since asked for no follow-up.',`For someone who asked through a form, use the submission’s signal_id from orbit.forms.submissions while its page is still published. For someone you researched, use the email_eligibility claim${claims}.`,{field:'evidence_id'})
       : refusal('No enquiry or evidence claim has this evidence_id.',`Use firstEmailEvidenceId from orbit.prospects.add, the claimId from orbit.prospects.record_claim (email_eligibility, supports), or the submission’s signal_id from orbit.forms.submissions. Existing claims are${claims||' listed by orbit.prospects.list'}.`,{field:'evidence_id'});
   }
   if(research.contactId!==state.recipient_contact_id||research.opportunityId!==state.opportunity_id)return refusal('The cited evidence is for a different person or deal than this draft.',
     'Save the exact person and deal with orbit.prospects.select, record the evidence for them, then send that claim.',{field:'evidence_id'});
+  if(state.marketing_withdrawn)return refusal('This person withdrew their agreement to marketing, so research does not permit an email to them.',
+    'Leave them, and carry on with other prospects. If they ask a question themselves, answer that.',{field:'evidence_id'});
+  if(state.question_only)return refusal('This person asked a question and has not agreed to marketing, so research does not permit an email to them.',
+    'Answer what they asked instead: cite the enquiry from orbit.enquiries.list or the signal_id from orbit.forms.submissions as evidence_id. If it was answered already, leave the next step to them or to a person.',{field:'evidence_id'});
   return refusal('A researched first email needs a current saved draft to the selected contact on your open selected opportunity. The person must have no stop, reply, earlier send, unsettled or scheduled email, or open reserved step.',
     'Check this person’s other deals with orbit.drafts.read and orbit.signals.list. If an email is scheduled or a stop is recorded, leave them and carry on with other prospects.');
 }

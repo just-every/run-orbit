@@ -1,0 +1,48 @@
+import type {ActualSend,PlannedPerson,PlannedSend} from '../model';
+import {collision,day,plannedWhen,sourceWords,when} from './words';
+
+const kindWords:Record<PlannedSend['kind'],string> = {proposal:'Proposed',draft:'Saved draft',scheduled:'Scheduled in Orbit'};
+
+function Mark({person,send,logEnds}:{person:PlannedPerson;send:PlannedSend;logEnds:string|null}) {
+  if (person.standing==='contacted') return <span className="switch-on-mark switch-on-mark--hit">{collision(person,send)}</span>;
+  if (person.standing==='unknown') return <span className="switch-on-mark switch-on-mark--unknown">Collision unknown</span>;
+  return <span className="switch-on-mark">{send.afterLog ? `Not in your log${logEnds ? `, which ends ${day(logEnds)}` : ''}` : 'Not in your log'}</span>;
+}
+
+function Planned({person,send,logEnds}:{person:PlannedPerson;send:PlannedSend;logEnds:string|null}) {
+  return <li>
+    <p className="switch-on-line"><strong>{send.step}</strong><span>{plannedWhen(send)}</span></p>
+    <Mark person={person} send={send} logEnds={logEnds}/>
+    <details><summary>{send.subject || 'No subject'}</summary><p className="switch-on-body">{send.body}</p></details>
+    {send.reason && <p>Why: {send.reason}</p>}
+    {send.needsReview && <p>Needs review first: {send.needsReview}</p>}
+    <p className="switch-on-quiet">{kindWords[send.kind]}{send.by ? ` by ${send.by}` : ''}{send.draftId && <> · <a href={`/app/drafts/${send.draftId}`}>Open draft</a></>}</p>
+  </li>;
+}
+
+const status = (send:ActualSend) => send.source!=='log' ? send.status?.replaceAll('-',' ') : send.status && !/^(sent|ok|yes|true|1)$/i.test(send.status) ? `file says “${send.status}”` : null;
+
+function Actual({send}:{send:ActualSend}) {
+  const detail = [sourceWords[send.source],send.step,send.campaign,status(send)].filter(Boolean).join(' · ');
+  return <li>
+    <p className="switch-on-line"><strong>{when(send)}</strong><span>{detail}</span></p>
+    {send.body ? <details><summary>{send.subject || 'No subject'}</summary><p className="switch-on-body">{send.body}</p></details> : <p>{send.subject || 'Subject not in the file'}</p>}
+  </li>;
+}
+
+/** One person: what would be sent on the left, what already was on the right. */
+export function PlannedPersonCard({person,logged,logEnds}:{person:PlannedPerson;logged:boolean;logEnds:string|null}) {
+  return <article className={`operator-surface switch-on-person switch-on-person--${person.standing}`}>
+    <header>
+      <h3>{person.contactId ? <a href={`/app/contacts/${person.contactId}`}>{person.name ?? person.email}</a> : person.name ?? person.email}</h3>
+      <p>{[person.name ? person.email : null,person.company].filter(Boolean).join(' · ')}</p>
+      {person.blocked && <p className="switch-on-blocked">{person.blocked}. Orbit would not send to this person.</p>}
+    </header>
+    <section><h4>Would be sent</h4><ol>{person.planned.map(send=><Planned key={send.kind+send.id} person={person} send={send} logEnds={logEnds}/>)}</ol></section>
+    <section><h4>Already sent</h4>
+      {person.actual.length ? <ol>{person.actual.map(send=><Actual key={send.source+send.id} send={send}/>)}</ol>
+        : <p>{logged ? 'Nothing in the files you loaded.' : 'Unknown until you load a send log.'}</p>}
+      {person.replies.length>0 && <p>Reply received {person.replies.map(at=>day(at)).join(', ')}.</p>}
+    </section>
+  </article>;
+}

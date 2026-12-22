@@ -1,3 +1,5 @@
+import {freeMailDomains} from './public-mail-domains';
+import {keepLoggedSends} from '../switch-on/logged-contact';
 import {sortViewRecords,type ViewSort} from './saved-views';
 import {advanceObligationsStatements} from '../obligations/repository';
 import {workflowAssociationEvent} from '../workflows/events';
@@ -71,7 +73,7 @@ export class RecordsRepository extends RecordSeedRepository {
    data.primary_domain=data.primary_domain?.trim().toLowerCase().replace(/^www\./,'')||null;
    if(data.primary_domain&&!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(data.primary_domain))throw new RecordError(400,'Enter a primary domain without a URL path.');
    const settings=await this.db.prepare('SELECT free_mail_domains_json FROM workspace_settings').first<{free_mail_domains_json:string}>();
-   key=companyDomainKey(data.primary_domain,JSON.parse(settings?.free_mail_domains_json??'[]')); keyColumn='primary_domain_key';
+   key=companyDomainKey(data.primary_domain,freeMailDomains(settings?.free_mail_domains_json)); keyColumn='primary_domain_key';
   }
   if(keyColumn){data[keyColumn]=key;if(key){const duplicate=await this.db.prepare(`SELECT id FROM ${tables[kind]} WHERE ${keyColumn}=? AND id<>? UNION SELECT survivor_id AS id FROM record_aliases WHERE record_type=? AND identity_key=? AND survivor_id<>?`).bind(key,id,kind,key,id).first<{id:string}>();if(duplicate)throw new RecordError(409,'Identity already belongs to another record.',duplicate.id);}}
   const contacts:string[]=data.contact_ids??[];delete data.contact_ids;const primary=data.primary_contact_id;delete data.primary_contact_id;
@@ -135,6 +137,7 @@ export class RecordsRepository extends RecordSeedRepository {
   }
   if(kind==='contact'&&before&&Object.hasOwn(data,'company_id'))statements.push(...contactPrimaryCompanyActivity(this.db,actor,id,before.company_id??null,data.company_id??null,now));
   if(kind==='contact')statements.push(this.db.prepare("UPDATE drafts SET is_stale=1,stale_reason='Contact changed',updated_at=? WHERE recipient_contact_id=?").bind(now,id));
+  if(kind==='contact'&&before?.email_key&&before.email_key!==key)statements.push(keepLoggedSends(this.db,id,before.email_key));
   if(explicitClear)statements.push(audit(this.db,actor,'contactability.cleared','contact',id));
   if(associationsChanged)statements.push(...workflowAssociationEvent(this.db,id,now));
   // Stage/owner mutations already have their own attributed entries. Keep the

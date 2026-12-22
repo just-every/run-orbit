@@ -41,6 +41,7 @@ import { Route as AppOpportunitiesNewRouteImport } from './routes/app.opportunit
 import { Route as AppReportsIndexRouteImport } from './routes/app.reports.index'
 import { Route as AppReportsIdRouteImport } from './routes/app.reports.$id'
 import { Route as AppReportsForecastRouteImport } from './routes/app.reports.forecast'
+import { Route as AppReportsSourcesRouteImport } from './routes/app.reports.sources'
 import { Route as AppSettingsFormsRouteImport } from './routes/app.settings.forms'
 import { Route as AppSettingsIntegrationsRouteImport } from './routes/app.settings.integrations'
 import { Route as AppSettingsPipelineRouteImport } from './routes/app.settings.pipeline'
@@ -53,6 +54,7 @@ import { Route as AppSettingsDataIndexRouteImport } from './routes/app.settings.
 import { Route as AppSettingsDataImportRouteImport } from './routes/app.settings.data.import'
 import { Route as AppSettingsMailIndexRouteImport } from './routes/app.settings.mail.index'
 import { Route as AppSettingsMailLibraryRouteImport } from './routes/app.settings.mail.library'
+import { Route as AppSettingsMailSwitchOnRouteImport } from './routes/app.settings.mail.switch-on'
 import { Route as AppSettingsCaptureConnectMethodRouteImport } from './routes/app.settings.capture.connect.$method'
 
 const AppRoute = AppRouteImport.update({
@@ -215,6 +217,11 @@ const AppReportsForecastRoute = AppReportsForecastRouteImport.update({
   path: '/reports/forecast',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportsSourcesRoute = AppReportsSourcesRouteImport.update({
+  id: '/reports/sources',
+  path: '/reports/sources',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsFormsRoute = AppSettingsFormsRouteImport.update({
   id: '/forms',
   path: '/forms',
@@ -275,6 +282,11 @@ const AppSettingsMailLibraryRoute = AppSettingsMailLibraryRouteImport.update({
   path: '/mail/library',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsMailSwitchOnRoute = AppSettingsMailSwitchOnRouteImport.update({
+  id: '/mail/switch-on',
+  path: '/mail/switch-on',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsCaptureConnectMethodRoute =
   AppSettingsCaptureConnectMethodRouteImport.update({
     id: '/capture/connect/$method',
@@ -308,6 +320,7 @@ export interface FileRoutesByFullPath {
   '/app/opportunities/new': typeof AppOpportunitiesNewRoute
   '/app/reports/$id': typeof AppReportsIdRoute
   '/app/reports/forecast': typeof AppReportsForecastRoute
+  '/app/reports/sources': typeof AppReportsSourcesRoute
   '/app/settings/forms': typeof AppSettingsFormsRoute
   '/app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/app/settings/pipeline': typeof AppSettingsPipelineRoute
@@ -324,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/app/tasks/': typeof AppTasksIndexRoute
   '/app/settings/data/import': typeof AppSettingsDataImportRoute
   '/app/settings/mail/library': typeof AppSettingsMailLibraryRoute
+  '/app/settings/mail/switch-on': typeof AppSettingsMailSwitchOnRoute
   '/app/settings/capture/': typeof AppSettingsCaptureIndexRoute
   '/app/settings/data/': typeof AppSettingsDataIndexRoute
   '/app/settings/mail/': typeof AppSettingsMailIndexRoute
@@ -353,6 +367,7 @@ export interface FileRoutesByTo {
   '/app/opportunities/new': typeof AppOpportunitiesNewRoute
   '/app/reports/$id': typeof AppReportsIdRoute
   '/app/reports/forecast': typeof AppReportsForecastRoute
+  '/app/reports/sources': typeof AppReportsSourcesRoute
   '/app/settings/forms': typeof AppSettingsFormsRoute
   '/app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/app/settings/pipeline': typeof AppSettingsPipelineRoute
@@ -369,6 +384,7 @@ export interface FileRoutesByTo {
   '/app/tasks': typeof AppTasksIndexRoute
   '/app/settings/data/import': typeof AppSettingsDataImportRoute
   '/app/settings/mail/library': typeof AppSettingsMailLibraryRoute
+  '/app/settings/mail/switch-on': typeof AppSettingsMailSwitchOnRoute
   '/app/settings/capture': typeof AppSettingsCaptureIndexRoute
   '/app/settings/data': typeof AppSettingsDataIndexRoute
   '/app/settings/mail': typeof AppSettingsMailIndexRoute
@@ -401,6 +417,7 @@ export interface FileRoutesById {
   '/app/opportunities/new': typeof AppOpportunitiesNewRoute
   '/app/reports/$id': typeof AppReportsIdRoute
   '/app/reports/forecast': typeof AppReportsForecastRoute
+  '/app/reports/sources': typeof AppReportsSourcesRoute
   '/app/settings/forms': typeof AppSettingsFormsRoute
   '/app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/app/settings/pipeline': typeof AppSettingsPipelineRoute
@@ -417,6 +434,7 @@ export interface FileRoutesById {
   '/app/tasks/': typeof AppTasksIndexRoute
   '/app/settings/data/import': typeof AppSettingsDataImportRoute
   '/app/settings/mail/library': typeof AppSettingsMailLibraryRoute
+  '/app/settings/mail/switch-on': typeof AppSettingsMailSwitchOnRoute
   '/app/settings/capture/': typeof AppSettingsCaptureIndexRoute
   '/app/settings/data/': typeof AppSettingsDataIndexRoute
   '/app/settings/mail/': typeof AppSettingsMailIndexRoute
@@ -450,6 +468,7 @@ export interface FileRouteTypes {
     | '/app/opportunities/new'
     | '/app/reports/$id'
     | '/app/reports/forecast'
+    | '/app/reports/sources'
     | '/app/settings/forms'
     | '/app/settings/integrations'
     | '/app/settings/pipeline'
@@ -466,6 +485,7 @@ export interface FileRouteTypes {
     | '/app/tasks/'
     | '/app/settings/data/import'
     | '/app/settings/mail/library'
+    | '/app/settings/mail/switch-on'
     | '/app/settings/capture/'
     | '/app/settings/data/'
     | '/app/settings/mail/'
@@ -495,6 +515,7 @@ export interface FileRouteTypes {
     | '/app/opportunities/new'
     | '/app/reports/$id'
     | '/app/reports/forecast'
+    | '/app/reports/sources'
     | '/app/settings/forms'
     | '/app/settings/integrations'
     | '/app/settings/pipeline'
@@ -511,6 +532,7 @@ export interface FileRouteTypes {
     | '/app/tasks'
     | '/app/settings/data/import'
     | '/app/settings/mail/library'
+    | '/app/settings/mail/switch-on'
     | '/app/settings/capture'
     | '/app/settings/data'
     | '/app/settings/mail'
@@ -542,6 +564,7 @@ export interface FileRouteTypes {
     | '/app/opportunities/new'
     | '/app/reports/$id'
     | '/app/reports/forecast'
+    | '/app/reports/sources'
     | '/app/settings/forms'
     | '/app/settings/integrations'
     | '/app/settings/pipeline'
@@ -558,6 +581,7 @@ export interface FileRouteTypes {
     | '/app/tasks/'
     | '/app/settings/data/import'
     | '/app/settings/mail/library'
+    | '/app/settings/mail/switch-on'
     | '/app/settings/capture/'
     | '/app/settings/data/'
     | '/app/settings/mail/'
@@ -798,6 +822,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReportsForecastRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/reports/sources': {
+      id: '/app/reports/sources'
+      path: '/reports/sources'
+      fullPath: '/app/reports/sources'
+      preLoaderRoute: typeof AppReportsSourcesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/settings/forms': {
       id: '/app/settings/forms'
       path: '/forms'
@@ -882,6 +913,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsMailLibraryRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/app/settings/mail/switch-on': {
+      id: '/app/settings/mail/switch-on'
+      path: '/mail/switch-on'
+      fullPath: '/app/settings/mail/switch-on'
+      preLoaderRoute: typeof AppSettingsMailSwitchOnRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/app/settings/capture/connect/$method': {
       id: '/app/settings/capture/connect/$method'
       path: '/capture/connect/$method'
@@ -900,6 +938,7 @@ interface AppSettingsRouteChildren {
   AppSettingsWorkspaceRoute: typeof AppSettingsWorkspaceRoute
   AppSettingsDataImportRoute: typeof AppSettingsDataImportRoute
   AppSettingsMailLibraryRoute: typeof AppSettingsMailLibraryRoute
+  AppSettingsMailSwitchOnRoute: typeof AppSettingsMailSwitchOnRoute
   AppSettingsCaptureIndexRoute: typeof AppSettingsCaptureIndexRoute
   AppSettingsDataIndexRoute: typeof AppSettingsDataIndexRoute
   AppSettingsMailIndexRoute: typeof AppSettingsMailIndexRoute
@@ -914,6 +953,7 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsWorkspaceRoute: AppSettingsWorkspaceRoute,
   AppSettingsDataImportRoute: AppSettingsDataImportRoute,
   AppSettingsMailLibraryRoute: AppSettingsMailLibraryRoute,
+  AppSettingsMailSwitchOnRoute: AppSettingsMailSwitchOnRoute,
   AppSettingsCaptureIndexRoute: AppSettingsCaptureIndexRoute,
   AppSettingsDataIndexRoute: AppSettingsDataIndexRoute,
   AppSettingsMailIndexRoute: AppSettingsMailIndexRoute,
@@ -959,6 +999,7 @@ interface AppRouteChildren {
   AppOpportunitiesNewRoute: typeof AppOpportunitiesNewRoute
   AppReportsIdRoute: typeof AppReportsIdRoute
   AppReportsForecastRoute: typeof AppReportsForecastRoute
+  AppReportsSourcesRoute: typeof AppReportsSourcesRoute
   AppAssistanceIndexRoute: typeof AppAssistanceIndexRoute
   AppCompaniesIndexRoute: typeof AppCompaniesIndexRoute
   AppContactsIndexRoute: typeof AppContactsIndexRoute
@@ -989,6 +1030,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOpportunitiesNewRoute: AppOpportunitiesNewRoute,
   AppReportsIdRoute: AppReportsIdRoute,
   AppReportsForecastRoute: AppReportsForecastRoute,
+  AppReportsSourcesRoute: AppReportsSourcesRoute,
   AppAssistanceIndexRoute: AppAssistanceIndexRoute,
   AppCompaniesIndexRoute: AppCompaniesIndexRoute,
   AppContactsIndexRoute: AppContactsIndexRoute,

@@ -1,0 +1,73 @@
+import {z} from 'zod';
+import {defineTool,type ToolContext} from '../../../base/modules/agent-door/index.ts';
+import type {PlatformBindings} from '../../platform/assets';
+import {customerSender} from './mail-sender';
+import {nativeAuthority} from '../delegation/native-authority';
+import {prospectEvidenceScopes} from '../prospecting/evidence';
+import {readSwitchOnPlan} from '../switch-on/comparison';
+import {planQuery,proposalInput,sendLogInput,type Actor} from '../switch-on/model';
+import {SwitchOnRepository} from '../switch-on/repository';
+import {AgentAccess,agentDatabase} from './native-access';
+import {items,resultSchema,standard,textOrNull} from './records';
+
+const input = (schema:z.ZodType) => ({...z.toJSONSchema(schema,{io:'input'}),type:'object' as const});
+const path = '/app/settings/mail/switch-on';
+const text = {type:'string'} as const, whole = {type:'integer'} as const, part = {type:'object',additionalProperties:true} as const, texts = {type:'array',items:text} as const;
+const partOrNull = {type:['object','null'],additionalProperties:true} as const;
+// A file loaded before answers with its first reading, a preview with a sample, a new file with its id.
+const loaded = {id:text,alreadyLoaded:{type:'boolean'},preview:{type:'boolean'},sample:items,sends:whole,people:whole,untimed:whole,inEarlierLogs:whole,coveredFrom:textOrNull,coveredTo:textOrNull} as const;
+
+/** Proposals and send logs. These tools reach no draft, enrolment, approval or mail transport, so they work with sending off. */
+export function switchOnTools(bindings:PlatformBindings) {
+  const page = () => new URL(path,bindings.AUTH_ORIGIN).href;
+  async function writer(ctx:ToolContext) {
+    await nativeAuthority(bindings.DB,ctx.person.id);
+    const access = new AgentAccess(bindings,ctx), actor = await access.fullOperator();
+    const by:Actor = {operatorId:ctx.person.id,agent:ctx.agent.name};
+    return {repository:new SwitchOnRepository(agentDatabase(bindings.DB,access,actor,ctx),()=>new Date(ctx.now())),by};
+  }
+  async function read(emails:string[]|undefined, ctx:ToolContext) {
+    const plan = await readSwitchOnPlan(bindings.DB,emails ? {emails} : {},Boolean(customerSender(bindings)),new Date(ctx.now()));
+    // The words of past sends stay on the owner's page. A manager needs who, when and which step.
+    return {...plan,page:page(),people:plan.people.map(person=>({...person,
+      planned:person.planned.map(({body:_,...send})=>send),actual:person.actual.map(({body:_,...send})=>send)}))};
+  }
+  return [defineTool({
+    name:'orbit.switch_on.read',title:'See who has already been contacted',
+    description:'Read what would be sent if outbound were switched on (your saved proposals, unsent drafts and scheduled messages) beside what was actually sent to each person by the company\'s own scripts, a connected mailbox, by hand and by Orbit. '
+      + 'standing is contacted, unknown (no send log is loaded, so never assume zero) or not_in_log (absent from the loaded logs, which end at coverage.to; afterLog marks a send the logs do not reach). '
+      + 'Orbit refuses your own first email to anyone in a loaded log, and your answer to an enquiry when the log shows an email since they asked; a person can still approve either. senderReady is the same check as mail.ready in orbit.start.read. counts cover the first 1,000 planned emails (counts.shown of counts.sends). Pass emails to check exact addresses before you write to them. page is the link to give the owner. This read sends nothing.',
+    scope:prospectEvidenceScopes.read,readOnly:true,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
+    inputSchema:input(planQuery),outputSchema:resultSchema({asOf:text,senderReady:{type:'boolean'},logs:items,people:items,counts:part,coverage:partOrNull,notes:partOrNull,page:text}),classify:standard,
+    run:async (args,ctx)=>{ await new AgentAccess(bindings,ctx).fullOperator(); return {result:await read(args.emails as string[]|undefined,ctx)}; },
+  }),defineTool({
+    name:'orbit.switch_on.propose',title:'Show the owner what you would send',
+    description:'Save up to 50 emails you would send if outbound were on, so the owner can review them on one page: email, step (your own name for it, such as First email or Follow-up 2), sendAt (past or future), subject, body and reason. '
+      + 'Past times let you replay recent weeks. summary and needs are your own words to the owner: what the plan is and what you need before switching on. '
+      + 'The same email and step replaces the earlier version. replace:true clears the plan first. It creates no contact, draft or enrolment and sends nothing, and it works with sending off.',
+    scope:prospectEvidenceScopes.write,readOnly:false,classes:['standard'],clauses:['PROSPECT-008'],
+    inputSchema:input(proposalInput),outputSchema:resultSchema({saved:whole,refused:items,people:items,page:text}),classify:standard,
+    summary:args=>{ const list = (args.proposals ?? []) as {email?:string;step?:string}[];
+      return {target:{name:'Proposed sends'},items:[`${list.length} proposed send${list.length===1 ? '' : 's'}. Nothing is sent.`,...list.map(item=>`${item.email} · ${item.step ?? 'First email'}`)]}; },
+    run:async (args,ctx)=>{
+      const {repository,by} = await writer(ctx), {idempotency_key:_,...plan} = args;
+      const {saved,refused} = await repository.propose(plan,by);
+      const people = saved.length ? (await read([...new Set(saved)],ctx)).people.map(({email,standing,blocked,actual,planned})=>({
+        email,standing,blocked,sentBefore:actual.length,lastSentAt:actual.at(-1)?.at ?? null,afterLog:planned.some(send=>send.afterLog)})) : [];
+      return {result:{saved:saved.length,refused,people,page:page()}};
+    },
+  }),defineTool({
+    name:'orbit.switch_on.load_sends',title:'Load what the company\'s scripts already sent',
+    description:'Load a CSV export of emails the company already sent outside Orbit. Column names are forgiving: it needs a recipient, and reads time, subject, body, step, campaign, name and status when present. '
+      + 'Call with preview:true first. It says which columns were read, which were guessed or ignored, and every row that was refused, partial, repeated or marked as not sent, by row number. '
+      + 'A row whose time cannot be read still counts as contacted. Give dateOrder when dates could be day-first or month-first, timezone when the times are not on the workspace clock, and coveredTo when the export is complete later than its last send. '
+      + 'Up to 10,000 rows. It creates no contact and sends nothing, and these sends stay out of Orbit\'s sent, reply and deal counts.',
+    scope:prospectEvidenceScopes.write,readOnly:false,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
+    inputSchema:input(sendLogInput),outputSchema:resultSchema({rows:whole,reports:items,columns:part,guessed:texts,ignored:texts,dateOrder:textOrNull,timezone:text,page:text,...loaded},Object.keys(loaded)),classify:standard,
+    summary:args=>({target:{name:`Send log ${args.name ?? ''}`.trim()},items:[args.preview ? 'Preview only' : 'Load past sends for comparison. Nothing is sent.']}),
+    run:async (args,ctx)=>{
+      const {repository,by} = await writer(ctx), {idempotency_key:_,...log} = args;
+      return {result:{...await repository.loadLog(log,by),page:page()}};
+    },
+  })];
+}

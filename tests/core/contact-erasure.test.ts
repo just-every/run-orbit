@@ -62,7 +62,7 @@ test('DATA-002 erasure matches complete current and alias mailboxes while preser
   const sharedBefore=await db.prepare('SELECT * FROM ai_previews WHERE id=?').bind(preview).first();
   const rows:Array<{erase:boolean,ids:Record<string,string>}>=[];
   for(const [email,erase] of [['ann@example.test',true],['AnN@EXAMPLE.test',true],['OLD@example.test',true],['joann@example.test',false],['bold@example.test',false],['ann@example.test.evil.invalid',false],['x.ann@example.test',false],['ann@example.test.',true],['joann@example.test> and <ann@example.test',true]] as const){
-   const ids=Object.fromEntries(['signals','timeline_entries','notifications','ai_previews','ai_calls','audit_entries','unlinked_replies','message_library','drafts','outbound_messages'].map(table=>[table,createId()]));
+   const ids=Object.fromEntries(['signals','timeline_entries','notifications','ai_previews','ai_calls','audit_entries','unlinked_replies','message_library','drafts','outbound_messages','send_proposals','outside_sends'].map(table=>[table,createId()]));
    const content=`Customer <${email}> replied`;
    const review=JSON.stringify({sourceSubject:'Subject',sourceBody:'Hello {{contact.email}}',subject:'Subject',body:content,fields:[{name:'contact.email',value:email}],context:JSON.stringify({'contact.email':email}),reviewed:true});
    await db.batch([
@@ -77,6 +77,11 @@ test('DATA-002 erasure matches complete current and alias mailboxes while preser
     db.prepare("INSERT INTO drafts(id,opportunity_id,author_id,recipient_contact_id,recipient_email,subject,body,revision,is_stale,created_at,updated_at,library_selection_json,merge_review_json) VALUES(?,?,?,?,?,'Subject','Hello {{contact.email}}',1,0,?,?,?,?)").bind(ids.drafts,archive.id,actor,other.id,'joann@example.test',now,now,JSON.stringify({template:{id:ids.message_library,revision:1}}),review),
     db.prepare("INSERT INTO outbound_messages(id,draft_id,revision,opportunity_id,operator_id,contact_id,recipient_email,subject,body,state,created_at,updated_at,idempotency_key,message_id,approved_at,render_snapshot_json) VALUES(?,?,1,?,?,?,?,'Subject','Saved body','accepted',?,?,?,?,?,?)").bind(ids.outbound_messages,ids.drafts,archive.id,actor,other.id,'joann@example.test',now,now,ids.outbound_messages,`<${ids.outbound_messages}@orbit.test>`,now,review),
    ]);
+   await db.batch([
+    db.prepare("INSERT INTO send_proposals(id,email_key,step,subject,body,proposed_at) VALUES(?,'buyer@example.test',?,'Subject',?,?)").bind(ids.send_proposals,ids.send_proposals,content,now),
+    db.prepare("INSERT INTO outside_send_logs(id,name,content_hash,loaded_at,reading_json) VALUES(?1,'Script export',?1,?2,'{}')").bind(ids.outside_sends,now),
+    db.prepare("INSERT INTO outside_sends(id,log_id,row_number,email_key,subject,body,fingerprint) VALUES(?1,?1,2,'buyer@example.test','Subject',?2,?1)").bind(ids.outside_sends,content),
+   ]);
    rows.push({erase,ids});
   }
   async function retained(){const result:Record<string,unknown>={};for(const row of rows.filter(row=>!row.erase))for(const [table,id]of Object.entries(row.ids))result[id]=await db.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first();return result;}
@@ -86,6 +91,7 @@ test('DATA-002 erasure matches complete current and alias mailboxes while preser
   assert.deepEqual(await db.prepare('SELECT * FROM ai_previews WHERE id=?').bind(preview).first(),sharedBefore,'Another recipient on a shared opportunity retains their preview');
   for(const row of rows.filter(row=>row.erase))for(const [table,id]of Object.entries(row.ids)){
    if(table==='ai_calls')assert.deepEqual(await db.prepare('SELECT input_tokens,output_tokens,cached_input_tokens,estimated_cost,error FROM ai_calls WHERE id=?').bind(id).first(),{input_tokens:123,output_tokens:45,cached_input_tokens:6,estimated_cost:0.0123,error:null});
+   else if(table==='outside_sends')assert.deepEqual(await db.prepare('SELECT email_key,subject,body FROM outside_sends WHERE id=?').bind(id).first(),{email_key:'buyer@example.test',subject:null,body:null},'A send to another person stays without words that name the erased one');
    else if(table==='audit_entries')assert.deepEqual(await db.prepare('SELECT details_json FROM audit_entries WHERE id=?').bind(id).first(),{details_json:'{}'});
    else assert.equal(await db.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first(),null,`Target ${table} erased`);
   }

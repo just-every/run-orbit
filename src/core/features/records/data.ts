@@ -23,6 +23,7 @@ import { evaluationStatements } from '../workbench/evaluation-repository';
 import { createId } from '../../shared/ids';
 import { audit, RecordError, requireRecord, type RecordKind } from './shared';
 import {relationshipContactErasure} from '../relationships/erasure';
+import {switchOnContactErasure} from '../switch-on/privacy';
 import {messageContactErasure} from '../drafts/privacy';
 import {mailchimpErasure} from '../marketing/deletions';
 import {contactAgentErasureStatements} from '../agent-door/contact-erasure';
@@ -60,6 +61,7 @@ export class DataRepository {
    statements.push(...await workflowContactErasure(db,id,identities));
    statements.push(...apiCredentialErasure(db,kind,id,identities));
    statements.push(...messageContactErasure(db,identities));
+   statements.push(...switchOnContactErasure(db,id,identities));
    statements.push(...formAbuseErasure(db,identities));
    statements.push(...taskContactErasure(db,id,identities));
    statements.push(...relationshipContactErasure(db,id,identities));

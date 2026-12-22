@@ -18,6 +18,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    MAIL_PROVIDER:'sendgrid',MAIL_FROM:'seller@orbit.example.test',MAIL_REPLY_TO:'reply@orbit.example.test',
    SENDGRID_UNSUBSCRIBE_GROUP_ID:'1',SENDGRID_API_KEY:crypto.randomUUID(),SENDGRID_PARSE_PUBLIC_KEY:mail.parseKey,
  }:{}),AUTH_ORIGIN:origin,OWNER_EMAIL:email,SETUP_TOKEN:crypto.randomUUID().repeat(2),SESSION_SECRET:crypto.randomUUID()+crypto.randomUUID(),
+   ORBIT_ENCRYPTION_KEY:(crypto.randomUUID()+crypto.randomUUID()).replaceAll('-',''),
    RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,
    RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,keys})};
  const bindings=Object.fromEntries(Object.entries(values).map(([name,value])=>[name,{type:'secret_text' as const,value}]));
@@ -75,8 +76,21 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   const {result,error}=await response.json() as any;
   return {status:response.status,contents:result?.contents,data:result?.structuredContent,requestState:result?.requestState,meta:result?._meta,code:result?._meta?.['com.runeditrun/error']?.code??error?.data?.code};
  }
- async function adopt(document=autonomousPolicy(),flags={}){
-  const envelope=await policyEnvelope(ctx,document,flags);
+ // A withdrawal is permanent. A later policy that leaves it out is refused, so the
+ // agent comes back under a consent the person gives again. 'forms-consent' in a
+ // journey's revoked list means the consent its calls carry at that moment.
+ const withdrawn:string[]=[];
+ async function adopt(document=autonomousPolicy(),{revoked,...flags}:{revoked?:{agents:string[];consents:string[]};[name:string]:unknown}={}){
+  if(revoked){
+   assert.deepEqual(revoked,{agents:[],consents:['forms-consent']});
+   withdrawn.push(ctx.consent);
+  }else if(withdrawn.includes(ctx.consent)){
+   const forgetful=await request('/api/rer/agent-policy',{policy:(await policyEnvelope(ctx,document,flags)).policy});
+   assert.equal(forgetful.status,409);
+   assert.equal((await forgetful.json() as {code:string}).code,'policy_stale');
+   ctx.consent='forms-consent-'+(withdrawn.length+1);
+  }
+  const envelope=await policyEnvelope(ctx,document,{...flags,...(withdrawn.length?{revoked:{agents:[],consents:[...withdrawn]}}:{})});
   assert.equal((await request('/api/rer/agent-policy',{policy:envelope.policy})).status,200);
   ctx.seq++;ctx.revision++;
  }

@@ -54,7 +54,7 @@ export function ConnectedProducts({operators}:{operators:any[]}){
 
 /** Calendly and Cal.com sign their deliveries with a website and app source's secret, so their setup uses one. */
 function BookingSetup({vendor,onRefresh}:{vendor:'calendly'|'calcom';onRefresh:()=>void}){
- const load=useCallback(async()=>{const response=await fetch('/api/v1/sources');if(!response.ok)throw new Error('Sources could not load.');return (await response.json() as {sources:{id:string;name:string;type:string;enabled:number}[]}).sources.filter(source=>source.type==='signed_webhook'&&source.enabled);},[]);
+ const load=useCallback(async()=>{const response=await fetch('/api/v1/sources');if(!response.ok)throw new Error('Sources could not load.');return (await response.json() as {sources:{id:string;name:string;type:string;enabled:number}[]}).sources.filter(source=>['signed_webhook','website_enquiries'].includes(source.type)&&source.enabled);},[]);
  const sources=useOperatorResource('booking-sources',load),[chosen,setChosen]=useState('');
  if(sources.error)return <OperatorState kind="error">{sources.error.message}</OperatorState>;
  if(!sources.data)return <OperatorState>Loading sources…</OperatorState>;

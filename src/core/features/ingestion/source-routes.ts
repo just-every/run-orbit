@@ -17,19 +17,22 @@ export function createSourceRoutes(db:D1Database,security?:SourceSecurity){
   app.get('/',async c=>c.json({sources:await repository.sources(),configured:Boolean(security)}));
   app.put('/:id',async c=>{
     if(!security)return c.json({error:'ORBIT_ENCRYPTION_KEY is required to encrypt source secrets.'},503);
-    const parsed=z.object({name:z.string().trim().min(1).max(200),enabled:z.boolean()}).strict().safeParse(await c.req.json());
+    const parsed=z.object({name:z.string().trim().min(1).max(200),enabled:z.boolean(),websiteEnquiries:z.boolean().optional(),ownerId:z.string().max(100).optional()}).strict().safeParse(await c.req.json());
     if(!parsed.success||! /^[a-zA-Z0-9_-]{1,80}$/.test(c.req.param('id')))return c.json({error:'Enter a source name and enabled state. Orbit generates its signing secret.'},400);
     const secret=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
-    await repository.configure({...parsed.data,secret,id:c.req.param('id')},security);return c.json({saved:true,secret},200,{'Cache-Control':'no-store'});
+    const {websiteEnquiries,ownerId,...source}=parsed.data;
+    await repository.configure({...source,secret,id:c.req.param('id'),...(websiteEnquiries===undefined?{}:{kind:await repository.kind(websiteEnquiries,c.get('operator').operatorId,ownerId)})},security);return c.json({saved:true,secret},200,{'Cache-Control':'no-store'});
   });
-  app.patch('/:id',async c=>{const parsed=z.object({enabled:z.boolean()}).strict().safeParse(await c.req.json());if(!parsed.success)return c.json({error:'Choose whether this source is enabled.'},400);await repository.setEnabled(c.req.param('id'),parsed.data.enabled,security);return c.json({saved:true});});
+  app.patch('/:id',async c=>{const parsed=z.union([z.object({enabled:z.boolean()}).strict(),z.object({websiteEnquiries:z.boolean(),ownerId:z.string().max(100).optional()}).strict()]).safeParse(await c.req.json());if(!parsed.success)return c.json({error:'Choose whether this source is enabled, or whether it sends website enquiries.'},400);
+    if('enabled' in parsed.data)await repository.setEnabled(c.req.param('id'),parsed.data.enabled,security);else await repository.setKind(c.req.param('id'),await repository.kind(parsed.data.websiteEnquiries,c.get('operator').operatorId,parsed.data.ownerId),security);
+    return c.json({saved:true});});
   app.delete('/:id',async c=>{
     const input=z.object({confirmed:z.literal(true)}).strict().safeParse(await c.req.json());
     if(!input.success)return c.json({error:'Confirm removing this source.'},400);
     if(!/^[a-zA-Z0-9_-]{1,80}$/.test(c.req.param('id')))return c.json({error:'Invalid source ID.'},400);
     await repository.remove(c.req.param('id'));return c.json({removed:true});
   });
-  app.get('/recipe-context',async c=>c.json({contacts:await repository.recipeContacts(),forms:await repository.publishedForms()}));
+  app.get('/recipe-context',async c=>c.json({contacts:await repository.recipeContacts(),forms:await repository.publishedForms(),sellers:await repository.sellers()}));
   app.post('/:id/calendly',async c=>{
     c.header('Cache-Control','no-store');
     if(!security)return c.json({error:'Source encryption is not configured.'},503);

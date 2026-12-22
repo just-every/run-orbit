@@ -45,10 +45,13 @@ export async function savedReportDeletionProof({bindings,door,cookie,reviewerCoo
  assert.equal(scope.reportCount,1);assert.equal(scope.snapshotCount,2);assert.equal(scope.affectedItemCount,3);
  const httpPreview=await native(autonomousId);assert.equal(httpPreview.status,200);assert.deepEqual(await httpPreview.json(),scope,'both doors derive the same saved scope');
  const unrelated=await nativeState(),args=deletion(autonomousId,scope.revision,'autonomous');
- const autonomous=await call('orbit.reports.delete',{...args,classes:['standard'],affected_item_count:0,confirmed:true});
+ const claimed=await call('orbit.reports.delete',{...args,classes:['standard'],affected_item_count:0,confirmed:true});
+ assert.equal(claimed.isError,true);assert.equal(claimed._meta['com.runeditrun/error'].code,'undeclared_arguments');
+ assert.deepEqual(await nativeState(),unrelated,'a deletion with caller flags does not run');
+ const autonomous=await call('orbit.reports.delete',args);
  assert.equal(autonomous.isError,false,JSON.stringify(autonomous));assert.deepEqual(autonomous.structuredContent,{deleted:true});
  assert.equal(autonomous._meta['com.runeditrun/decision'].disposition,'autonomous');
- assert.deepEqual(autonomous._meta['com.runeditrun/decision'].classes.map(({class:cls,facts}:any)=>({class:cls,facts})),[{class:'destructive',facts:{measure:3}}],'caller flags cannot change native affected item facts');
+ assert.deepEqual(autonomous._meta['com.runeditrun/decision'].classes.map(({class:cls,facts}:any)=>({class:cls,facts})),[{class:'destructive',facts:{measure:3}}],'native affected item facts, on the key the refused call sent');
  assert.equal(await db.prepare('SELECT count(*) n FROM analytics_definitions WHERE id=?').bind(autonomousId).first('n'),0);
  assert.equal(await db.prepare('SELECT count(*) n FROM analytics_snapshots WHERE definition_id=?').bind(autonomousId).first('n'),0);
  assert.equal(await db.prepare('SELECT count(*) n FROM analytics_snapshot_sources WHERE snapshot_id IN(SELECT value FROM json_each(?))').bind(JSON.stringify(snapshotIds)).first('n'),0);

@@ -6,7 +6,7 @@ import {evidenceAfter,verifyHistory,type History,type ReplyLink,type VerifiedHis
 
 export interface ReachRow {kind:'lead'|'mail'|'reply'; data:string}
 interface Lead {
-  leadId:string; addedAt:string; source:string; companyId:string; contactId:string|null; opportunityId:string|null;
+  leadId:string; addedAt:string; source:string; companyId:string|null; contactId:string|null; opportunityId:string|null;
   link:'linked'|'suppressed'|'missing_contact'|'ambiguous_contact'|'no_opportunity'|'ambiguous_opportunity'|'missing_relationship'|'changed_link';
 }
 type Page = {

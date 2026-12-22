@@ -10,6 +10,7 @@ import {useWorkspaceSettings} from './use-workspace-settings';
 export function MailArea(){
  const settings=useWorkspaceSettings();
  return <SettingsArea title="Mail">
+  <LinkCard title="Before you switch on" text="See what would be sent, to whom and when, beside what your own scripts already sent." href="/app/settings/mail/switch-on"/>
   <SenderStatus local={settings.data?.local}/>
   <SendingCapacity/>
   <OptOutSettings/>

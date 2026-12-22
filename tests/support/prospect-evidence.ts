@@ -6,9 +6,9 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {getPlatformProxy} from 'wrangler';
 import {defineTool} from '../../src/base/modules/agent-door/index.ts';
-import {autonomousPolicy,policyEnvelope} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {autonomousPolicy,policyEnvelope,signJws} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {AccessError} from '../../src/core/features/access/errors';
-import {orbitAgentDoor} from '../../src/core/features/agent-door';
+import {orbitAgentDoor,orbitBusinessSettings} from '../../src/core/features/agent-door';
 import {nativeTool} from '../../src/core/features/agent-door/errors';
 import {standard} from '../../src/core/features/agent-door/records';
 import {operatorFromRequest} from '../../src/core/features/identity';
@@ -246,22 +246,35 @@ async function agentSelectionProof(bindings:ReturnType<typeof identityBindings>,
     classify:async(_args,ctx)=>{await ProspectEvidence.forAgent(bindings,ctx);return standard();},
     run:async(args,ctx)=>({result:await (await ProspectEvidence.forAgent(bindings,ctx)).saveSelection(args)})
   }));
-  const door = orbitAgentDoor({
+  const publicKey = await crypto.subtle.exportKey('jwk',key.publicKey);
+  const paired = {
     ...bindings,RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,
-    RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify({test:await crypto.subtle.exportKey('jwk',key.publicKey)})
-  },[tool],[]);
+    RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify({test:publicKey}),
+    RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,keys:{test:publicKey}})
+  };
+  const door = orbitAgentDoor(paired,[tool],[]);
   const who = {person:{id:owner},agent:{id:'prospect-fixture-agent',name:'Prospect test agent'},scopes:[prospectEvidenceScopes.write]};
   const args = {companyId,contactId:null,opportunityId:null,expectedRevision:0,idempotency_key:'synthetic-selection'};
   const call = ()=>door.invoke(tool.name,args,who);
   assert.equal((await call()).code,'policy_unset');
   const policy = autonomousPolicy();
-  async function adopt(seq:number,paused:boolean) {
+  async function adopt(seq:number,paused:boolean,status=200) {
     const envelope = await policyEnvelope({origin,business:'prospect-test-company',seq:seq-1,revision:0,
       signer:{privateKey:key.privateKey,kid:'test',issuer,installationId}},policy,{paused});
     const response = await door.handle(new Request(origin+'/api/rer/agent-policy',{method:'POST',
       headers:{'Content-Type':'application/json'},body:JSON.stringify({policy:envelope.policy})}));
-    assert.equal(response?.status,200,await response?.text());
+    assert.equal(response?.status,status,await response?.text());
   }
+  // A policy waits for the Business settings of the same installation.
+  await adopt(1,true,409);
+  await bindings.DB.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(owner).run();
+  const now = Math.floor(Date.now()/1000);
+  const settings = await signJws(key.privateKey,'test','rer-business-settings+jwt',{v:1,iss:issuer,aud:origin,sub:installationId,
+    business:'prospect-test-company',email:'owner@orbit.test',jti:crypto.randomUUID(),iat:now,exp:now+300,rev:1,
+    values:{display_name:'Prospect proof'},logo:null,team:[],owner_id:'prospect-business-owner'});
+  const saved = await orbitBusinessSettings(paired).handle(new Request(origin+'/api/rer/business-settings',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({settings})}));
+  assert.equal(saved?.status,200,await saved?.text());
   await adopt(1,true);
   assert.equal((await call()).code,'agents_paused');
   assert.equal(await bindings.DB.prepare('SELECT revision FROM prospect_candidates WHERE company_id=?').bind(companyId).first(),null);

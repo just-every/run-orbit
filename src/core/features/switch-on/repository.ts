@@ -1,0 +1,129 @@
+import {createId} from '../../shared/ids';
+import {payloadHash} from '../../platform/source-security';
+import {contactEmailKey} from '../records/identity';
+import {audit,RecordError} from '../records/shared';
+import {erasedMailboxAction,privacyMatcher} from '../records/suppression';
+import {proposalInput,sendLogInput,type Actor,type LoadedLog,type StoredReading} from './model';
+import {readSendLog,SendLogError,sendIdentity,type LoggedSend} from './send-log';
+import type {z} from 'zod';
+
+const chunk = 250;
+
+export function parsed<T>(schema:z.ZodType<T>, raw:unknown):T {
+  const result = schema.safeParse(raw);
+  if (result.success) return result.data;
+  const issue = result.error.issues[0]!;
+  throw new RecordError(400,`${issue.path.join('.')||'Request'}: ${issue.message}`);
+}
+
+/** What a company's scripts already sent and what its manager would send. This
+ * feature has no path to contacts, drafts, enrolment or any mail transport. */
+export class SwitchOnRepository {
+  constructor(private readonly db:D1Database, private readonly now:()=>Date = ()=>new Date()) {}
+
+  /** An erased person never comes back through a file or a proposal. */
+  private async erased(emails:string[]) {
+    const proofs = new Set((await this.db.prepare('SELECT DISTINCT entity_id FROM audit_entries WHERE action=?').bind(erasedMailboxAction).all<{entity_id:string}>()).results.map(row=>row.entity_id));
+    if (!proofs.size) return new Set<string>();
+    const match = await privacyMatcher(this.db,[]), found = new Set<string>();
+    for (const email of new Set(emails)) if ((await match(email)).some(token=>proofs.has(token))) found.add(email);
+    return found;
+  }
+
+  async loadLog(raw:unknown, actor:Actor) {
+    const input = parsed(sendLogInput,raw), now = this.now(), at = now.toISOString();
+    const timezone = input.timezone ?? await this.db.prepare("SELECT timezone FROM workspace_settings WHERE id='workspace'").first<string>('timezone') ?? 'UTC';
+    if (input.coveredTo && input.coveredTo>at) throw new RecordError(400,'The export cannot cover time that has not happened yet.');
+    const contentHash = await payloadHash(JSON.stringify([input.csv,timezone,input.dateOrder??null,input.coveredTo??null]));
+    const prior = await this.db.prepare('SELECT id FROM outside_send_logs WHERE content_hash=?').bind(contentHash).first<string>('id');
+    if (prior && !input.preview) return {id:prior,alreadyLoaded:true,...(await this.logs()).find(log=>log.id===prior)!.reading};
+
+    let reading;
+    try { reading = readSendLog(input.csv,{timezone,dateOrder:input.dateOrder,now}); }
+    catch (error) { if (error instanceof SendLogError) throw new RecordError(400,error.message); throw error; }
+    const erased = await this.erased(reading.sends.map(send=>send.email));
+    const sends = reading.sends.filter(send=>!erased.has(send.email));
+    const reports = [...reading.reports];
+    if (erased.size) reports.push({kind:'refused',reason:'this person was erased from Orbit',rows:reading.sends.filter(send=>erased.has(send.email)).map(send=>send.row)});
+    const stored:StoredReading = {rows:reading.rows,reports,columns:reading.columns as Record<string,string>,guessed:reading.guessed,ignored:reading.ignored,dateOrder:reading.dateOrder,timezone};
+    const times = sends.flatMap(send=>send.sentAt ? [send.sentAt] : []).sort();
+    const coveredFrom = times[0] ?? null, coveredTo = [times.at(-1),input.coveredTo].filter(Boolean).sort().at(-1) ?? null;
+    const prints = await Promise.all(sends.map(send=>payloadHash(sendIdentity(send))));
+    const known = prints.length ? await this.db.prepare('SELECT count(DISTINCT fingerprint) AS n FROM outside_sends WHERE fingerprint IN(SELECT value FROM json_each(?))').bind(JSON.stringify(prints)).first<number>('n') : 0;
+    const result = {
+      ...stored,sends:sends.length,people:new Set(sends.map(send=>send.email)).size,untimed:sends.filter(send=>!send.sentAt).length,
+      inEarlierLogs:known ?? 0,coveredFrom,coveredTo,
+    };
+    if (input.preview) return {preview:true,...result,sample:sends.slice(0,5).map(({row,email,sentAt,dayOnly,subject})=>({row,email,sentAt,dayOnly,subject}))};
+    if (!sends.length) throw new RecordError(400,`No sends could be read from this file. ${reports.map(item=>`${item.rows.length} row${item.rows.length===1 ? '' : 's'}: ${item.reason}`).join('; ')}. Nothing was loaded.`);
+
+    const id = createId(now.getTime());
+    await this.db.batch([
+      this.db.prepare('INSERT INTO outside_send_logs(id,name,content_hash,loaded_by,loaded_at,covered_from,covered_to,reading_json) VALUES(?,?,?,?,?,?,?,?)')
+        .bind(id,input.name,contentHash,actor.agent,at,coveredFrom,coveredTo,JSON.stringify(stored)),
+      ...this.insertSends(id,sends,prints),
+      audit(this.db,actor.operatorId,'switch_on.log_loaded','outside_send_log',id,{sends:sends.length,rows:reading.rows}),
+    ]);
+    return {id,...result};
+  }
+
+  private insertSends(log:string, sends:LoggedSend[], prints:string[]) {
+    const statements:D1PreparedStatement[] = [];
+    let rows:unknown[] = [], size = 0;
+    const flush = () => {
+      if (!rows.length) return;
+      statements.push(this.db.prepare(`INSERT INTO outside_sends(id,log_id,row_number,email_key,name,sent_at,day_only,subject,body,step,campaign,status,fingerprint,contact_id)
+        SELECT json_extract(value,'$[0]'),?,json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),
+          json_extract(value,'$[6]'),json_extract(value,'$[7]'),json_extract(value,'$[8]'),json_extract(value,'$[9]'),json_extract(value,'$[10]'),json_extract(value,'$[11]'),
+          (SELECT known.contact_id FROM outside_sends known WHERE known.email_key=json_extract(value,'$[2]') AND known.contact_id IS NOT NULL LIMIT 1)
+        FROM json_each(?)`).bind(log,JSON.stringify(rows)));
+      rows = []; size = 0;
+    };
+    sends.forEach((send,index)=>{
+      rows.push([createId(),send.row,send.email,send.name,send.sentAt,send.dayOnly ? 1 : 0,send.subject,send.body,send.step,send.campaign,send.status,prints[index]]);
+      size += (send.body?.length ?? 0)+(send.subject?.length ?? 0);
+      if (rows.length>=chunk || size>250_000) flush();
+    });
+    flush();
+    return statements;
+  }
+
+  async logs():Promise<LoadedLog[]> {
+    return (await this.db.prepare(`SELECT l.id,l.name,l.loaded_by,l.loaded_at,l.covered_from,l.covered_to,l.reading_json,
+        count(s.id) AS sends,count(DISTINCT s.email_key) AS people,count(*) FILTER(WHERE s.id IS NOT NULL AND s.sent_at IS NULL) AS untimed
+      FROM outside_send_logs l LEFT JOIN outside_sends s ON s.log_id=l.id GROUP BY l.id ORDER BY l.loaded_at DESC,l.id DESC`)
+      .all<{id:string;name:string;loaded_by:string|null;loaded_at:string;covered_from:string|null;covered_to:string|null;reading_json:string;sends:number;people:number;untimed:number}>()).results
+      .map(row=>({id:row.id,name:row.name,loadedBy:row.loaded_by,loadedAt:row.loaded_at,coveredFrom:row.covered_from,coveredTo:row.covered_to,
+        sends:row.sends,people:row.people,untimed:row.untimed,reading:JSON.parse(row.reading_json) as StoredReading}));
+  }
+
+  /** Removing a log forgets only that file. A send another log also holds stays known. */
+  async removeLog(id:string, actor:Actor) {
+    if (!await this.db.prepare('SELECT 1 FROM outside_send_logs WHERE id=?').bind(id).first()) throw new RecordError(404,'That log is no longer loaded.');
+    await this.db.batch([
+      this.db.prepare('DELETE FROM outside_send_logs WHERE id=?').bind(id),
+      audit(this.db,actor.operatorId,'switch_on.log_removed','outside_send_log',id),
+    ]);
+    return {id,removed:true};
+  }
+
+  /** Saves what the manager would send. Proposing the same person and step again replaces the earlier version. */
+  async propose(raw:unknown, actor:Actor) {
+    const input = parsed(proposalInput,raw), at = this.now().toISOString();
+    if (!input.proposals.length && !input.replace && !input.summary && !input.needs) throw new RecordError(400,'Give at least one proposed send, a summary or what you need from the owner.');
+    const rows = input.proposals.map(item=>({...item,email:contactEmailKey(item.email)!}));
+    const erased = await this.erased(rows.map(row=>row.email)), kept = rows.filter(row=>!erased.has(row.email));
+    await this.db.batch([
+      ...(input.replace ? [this.db.prepare('DELETE FROM send_proposals')] : []),
+      ...kept.map(row=>this.db.prepare(`INSERT INTO send_proposals(id,email_key,name,step,send_at,subject,body,reason,proposed_by,proposed_at) VALUES(?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(email_key,step) DO UPDATE SET id=excluded.id,name=excluded.name,send_at=excluded.send_at,subject=excluded.subject,body=excluded.body,
+          reason=excluded.reason,proposed_by=excluded.proposed_by,proposed_at=excluded.proposed_at`)
+        .bind(createId(),row.email,row.name??null,row.step,row.sendAt??null,row.subject,row.body,row.reason??null,actor.agent,at)),
+      ...(input.summary!==undefined || input.needs || input.replace ? [this.db.prepare(`INSERT INTO send_proposal_notes(singleton,summary,needs_json,noted_by,noted_at) VALUES(1,?1,COALESCE(?2,'[]'),?3,?4)
+        ON CONFLICT(singleton) DO UPDATE SET summary=${input.replace ? '?1' : 'COALESCE(?1,summary)'},needs_json=${input.replace ? "COALESCE(?2,'[]')" : 'COALESCE(?2,needs_json)'},noted_by=?3,noted_at=?4`)
+        .bind(input.summary??null,input.needs ? JSON.stringify(input.needs) : null,actor.agent,at)] : []),
+      audit(this.db,actor.operatorId,'switch_on.proposed','send_proposal','plan',{proposals:kept.length,replaced:Boolean(input.replace)}),
+    ]);
+    return {saved:kept.map(row=>row.email),refused:[...erased].map(email=>({email,reason:'This person was erased from Orbit.'}))};
+  }
+}

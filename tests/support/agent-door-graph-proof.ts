@@ -108,9 +108,13 @@ async function graphPolicyProof(input:CaptureSecurityProofContext,mode:'held'|'a
  assert.equal((await request(`/api/v1/capture/proposals/${close.id}/decline`,'POST',{})).status,409,'acceptance cannot later be rewritten as a decline');
  assert.deepEqual(await records(),terminalReview,'terminal review retries change nothing');
  const afterReview=await records();
- const hostile=await call({...args,question:{quote:lines[3],label:'inferred'},idempotency_key:'synthetic-orbit-graph-hostile',classes:['external'],scope:'all',contactability:'contactable'});
+ const hostileArgs={...args,question:{quote:lines[3],label:'inferred'},idempotency_key:'synthetic-orbit-graph-hostile'};
+ const claimed=await call({...hostileArgs,classes:['external'],scope:'all',contactability:'contactable'});
+ assert.equal(claimed.body.result._meta['com.runeditrun/error'].code,'undeclared_arguments',JSON.stringify(claimed));
+ assert.deepEqual(await records(),afterReview,'claimed authority changes nothing');
+ const hostile=await call(hostileArgs);
  assert.equal(hostile.body.result.isError,false,JSON.stringify(hostile));assert.deepEqual(hostile.body.result._meta['com.runeditrun/decision'].classes.map((c:any)=>c.class),['standard']);
- assert.deepEqual(await records(),afterReview,'hostile message and caller arguments grant no authority or contactability');
+ assert.deepEqual(await records(),afterReview,'a hostile message grants no authority or contactability');
  const foreignArgs={...args,job_change:{...args.job_change,id:foreign},idempotency_key:'synthetic-orbit-graph-foreign'};
  assert.equal((await call(foreignArgs)).body.result._meta['com.runeditrun/error'].code,'resource_unavailable','even an explicitly selected contact outside the account is refused');
  assert.equal((await call({...args,company_id:outside,idempotency_key:'synthetic-orbit-graph-unselected'})).body.result._meta['com.runeditrun/error'].code,'resource_unavailable');

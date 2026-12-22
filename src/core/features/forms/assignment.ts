@@ -8,7 +8,7 @@ export async function validateFormAssignment(db:D1Database,form:FormDefinition){
  if(available.length!==ids.length)throw new RecordError(400,'Select active full operators for form assignment.');
 }
 /** Retain an existing owner. Otherwise choose from the exact reviewed user list. */
-export async function formAssignment(db:D1Database,form:FormDefinition,formId:string,contactId:string,existing:boolean,at:string){
+export async function formAssignment(db:D1Database,form:Pick<FormDefinition,'assignment'>,formId:string,contactId:string,existing:boolean,at:string){
  const previous=existing?await db.prepare("SELECT owner_id,revision FROM record_ownership WHERE record_type='contact' AND record_id=?").bind(contactId).first<{owner_id:string|null;revision:number}>():null;
  const guard=crypto.randomUUID(),statements:D1PreparedStatement[]=[db.prepare("INSERT INTO access_write_guards VALUES(?,CASE WHEN COALESCE((SELECT revision FROM record_ownership WHERE record_type='contact' AND record_id=?),0)=? THEN 1 ELSE 0 END)").bind(guard,contactId,previous?.revision??0),db.prepare('DELETE FROM access_write_guards WHERE id=?').bind(guard)];
  if(previous?.owner_id)return {ownerId:previous.owner_id,reason:'Kept existing contact owner',statements,changed:false};

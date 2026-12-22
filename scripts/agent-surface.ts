@@ -44,6 +44,8 @@ step('signal','signals.read',{id:from('signals','/signals/0/id')});
 step('signal_cutoff','signals.read',{id:from('signals','/signals/0/id'),asOf:from('signals','/signals/0/received_at')});
 step('signal_correspondence','signals.read',{id:from('signals','/signals/0/id'),reply_opportunity_id:from('fixture','/items/0/ref/id')},
  [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
+step('enquiries','enquiries.list',{limit:1});
+step('enquiry','enquiries.read',{id:from('enquiries','/enquiries/0/id')},[...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
 step('meeting','meetings.read',{id:from('signals','/signals/0/id')});
 step('brief','briefs.read',{});
 step('risks','risks.read',{id:from('opportunity','/id')});
@@ -55,6 +57,9 @@ journey.find(item=>item.id==='rotate_address').target={kind:'capture_source',id:
 step('proposal_record','proposals.record',{opportunity_id:from('fixture','/items/0/ref/id'),source:'Synthetic proposal tool',proposal_id:'synthetic-proposal-001',revision:1,status:'sent',
  occurred_at:'2025-12-01T00:00:00Z',title:'Brightwork Team plan',buyer_email:from('fixture_contact','/items/0/fields/email'),amount_minor:750000,currency:'USD'});
 journey.at(-1).target={kind:'opportunity',id:from('fixture','/items/0/ref/id')};
+step('refund_record','refunds.record',{opportunity_id:from('fixture','/items/0/ref/id'),source:'Synthetic payment tool',reference:'synthetic-refund-001',amount_minor:2500,currency:'USD',refunded_at:'2025-12-01T00:00:00Z'});
+journey.at(-1).target={kind:'opportunity',id:from('fixture','/items/0/ref/id')};
+step('record_refusal','contacts.record_refusal',{email:'left-alone@brightwork.example.test',source:'Synthetic phone call'});
 step('proposal_list','proposals.list',{opportunity_id:from('fixture','/items/0/ref/id')});
 step('handoff','handoffs.read',{opportunity_id:from('opportunity','/id'),id:from('opportunity','/id')});
 step('save_handoff','handoffs.upsert',{target:from('handoff','/target'),source_revision:from('handoff','/revision'),audience_revision:from('handoff','/audienceRevision'),content:{title:'Prepare buyer follow-up',description:'Use current source evidence; this is an internal handoff.',assigneeId:{$sponsor:'id'},dueAt:null,status:'open'}});
@@ -85,6 +90,12 @@ step('report_delete','reports.delete',{id:from('definition','/id'),review_hash:f
 // caller facts and replay without re-reading a report that no longer exists.
 delete journey.find(item=>item.id==='report_delete').inject;
 journey.find(item=>item.id==='report_delete').target={kind:'report',id:from('definition','/id')};
+step('spend','costs.record',{kind:'spend',source:'Door fixture directory',incurredOn:'2026-01-05',amountCents:120000});
+step('spend_correction','costs.correct',{id:from('spend','/entry/id'),amountCents:12000,reason:'The invoice says 120.00.',expected_revision:from('spend','/entry/revision')});
+journey.find(item=>item.id==='spend_correction').target={kind:'cost_entry',id:from('spend','/entry/id')};
+step('cost_list','costs.list',{id:from('spend','/entry/id')});
+step('source_results','sources.results',{from:'2026-01-05',through:'2026-01-11'});
+step('source_deals','sources.deals',{unattributed:true,limit:1});
 step('forecast','forecasts.read',{opportunity_id:from('opportunity','/id')});
 step('protected_opportunity','records.create',{kind:'opportunity',record:{title:'Protected native forecast',stage_id:from('fixture','/items/0/fields/stage_id'),value_cents:750000,custom_fields:{private_amount:1200}}});
 step('protected_forecast','forecasts.read',{opportunity_id:from('protected_opportunity','/id')},sensitive);
@@ -132,6 +143,10 @@ step('prospect_list','prospects.list',{});
 step('prospect_reach','prospects.list',{supplyFrom:'2025-10-01T00:00:00Z',supplyTo:'2025-11-01T00:00:00Z',
  supplyReach:{asOf:'2025-12-01T00:00:00Z'},limit:1},
  [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:0}}]);
+step('switch_on_load','switch_on.load_sends',{name:'Synthetic script export',csv:'to,sent_at,subject\nlead@lead-supply.example.invalid,2025-11-20T09:00:00Z,Synthetic earlier email\n'});
+step('switch_on_propose','switch_on.propose',{proposals:[{email:'lead@lead-supply.example.invalid',step:'First email',sendAt:'2025-12-02T09:00:00Z',subject:'Synthetic proposal',body:'Synthetic proposed email.'}],needs:['Confirm the synthetic sender.']});
+for(const id of ['switch_on_load','switch_on_propose'])delete journey.find(item=>item.id===id).inject;
+step('switch_on_read','switch_on.read',{emails:['lead@lead-supply.example.invalid']});
 step('prospect_claim','prospects.record_claim',{companyId,expectedRevision:from('prospect_selection','/revision'),
  dimension:'email_eligibility',value:'supports',source:{kind:'signal',id:emailProspect('signalId'),link:'contact',basis:'observed'},expiresAt:prospect('/expiresAt')});
 journey.find(item=>item.id==='prospect_claim').target={kind:'company',id:companyId};

@@ -1,0 +1,252 @@
+// After the Orbit build, run pnpm exec tsx tests/agent-door/switch-on.mjs [--screens=DIR].
+// The owner's page and the signed agent door, on fictional people, with sending off.
+import assert from 'node:assert/strict';
+import {mkdirSync, mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {chromium, expect as playwrightExpect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import {unstable_DevEnv} from 'wrangler';
+import {isolatedDatabase} from '../support/isolated-database.ts';
+import {signJws, policyEnvelope, autonomousPolicy, accessToken} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+
+const port = 18746, origin = `https://127.0.0.1:${port}`, issuer = 'https://business.example.test', installationId = 'lab', business = 'lab-company', email = 'owner@orbit.test';
+const screens = process.argv.find((item) => item.startsWith('--screens='))?.slice(10);
+if (screens) mkdirSync(screens, {recursive: true});
+const {privateKey, publicKey} = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+const keys = {test: await crypto.subtle.exportKey('jwk', publicKey)}, signer = {privateKey, kid: 'test', issuer, installationId};
+const values = {
+  RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId, RER_OWNER_CLAIM_APP_ORIGIN: origin,
+  RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys), AUTH_ORIGIN: origin, OWNER_EMAIL: email,
+  SESSION_SECRET: crypto.randomUUID().repeat(2), SETUP_TOKEN: crypto.randomUUID().repeat(2),
+  RER_BUSINESS_TRUST: JSON.stringify({v: 1, issuer, audience: origin, subject: installationId, keys}),
+};
+const bindings = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, {type: 'secret_text', value}]));
+const fixture = await isolatedDatabase(), browserHome = mkdtempSync(join(tmpdir(), 'orbit-switch-on-'));
+let outbound = 0, runtime, worker, browser, page, Cookie;
+const problems = [], expect = playwrightExpect.configure({timeout: 40_000});
+
+async function start() {
+  runtime = new unstable_DevEnv();
+  worker = await runtime.startWorker({config: 'dist/server/wrangler.json', bindings, dev: {
+    remote: false, persist: fixture.directory, watch: false, inspector: false, origin: {secure: true},
+    server: {hostname: '127.0.0.1', port, secure: true}, outboundService: async () => { outbound++; throw Error('unexpected outbound'); },
+  }});
+  await worker.ready;
+}
+/** Work on the stored rows while the worker is down. */
+async function stored(work) {
+  await page?.goto('about:blank');
+  await runtime.teardown();
+  await fixture.reopen();
+  const result = await work(fixture.db);
+  await fixture.close();
+  await start();
+  return result;
+}
+async function request(method, path, body, status = 200) {
+  const response = await worker.fetch(origin + path, {method, headers: {Origin: origin, 'Content-Type': 'application/json', ...(Cookie ? {Cookie} : {})}, ...(body ? {body: JSON.stringify(body)} : {}), redirect: 'manual'});
+  const text = await response.text();
+  assert.equal(response.status, status, `${method} ${path} ${response.status} ${text.slice(0, 300)}`);
+  return Object.assign(text.startsWith('{') ? JSON.parse(text) : {}, {cookie: response.headers.get('set-cookie')});
+}
+let sequence = 0;
+async function tool(name, args, scope = 'prospects:write', status = 200) {
+  const bearer = await accessToken({signer, origin, business, agentId: 'manager', person: {sub: 'owner', email}, surface: {tools: []}, consent: 'manager-consent'}, {scope, client_id: 'manager-client'});
+  const write = !name.endsWith('.read') && !name.endsWith('.list');
+  const response = await worker.fetch(origin + '/mcp', {method: 'POST',
+    headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + bearer, 'MCP-Protocol-Version': '2026-07-28', 'MCP-Method': 'tools/call', 'MCP-Name': name},
+    body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name, arguments: {...args, ...(write ? {idempotency_key: `switch-on-${++sequence}`} : {})}, _meta: {'io.modelcontextprotocol/protocolVersion': '2026-07-28'}}})});
+  assert.equal(response.status, status, `${name} ${response.status}`);
+  if (status !== 200) return null;
+  const body = await response.json();
+  if (body.error || body.result?.isError) throw Error(`${name} ${body.error?.message ?? body.result.content[0].text}`);
+  return body.result.structuredContent;
+}
+async function rowCounts(db) {
+  const {results} = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%'").all();
+  const counts = await db.batch(results.map(({name}) => db.prepare(`SELECT count(*) AS n FROM "${name}"`)));
+  return Object.fromEntries(results.map(({name}, index) => [name, counts[index].results[0].n]));
+}
+const ago = (days, hour = 9) => { const at = new Date(Date.now() - days * 86_400_000); at.setUTCHours(hour, 15, 0, 0); return at.toISOString().replace('.000', ''); };
+const standings = (plan) => Object.fromEntries(plan.people.map((person) => [person.email, person.standing]));
+const reported = (reading) => Object.fromEntries(reading.reports.map((item) => [`${item.kind}: ${item.reason}`, item.rows]));
+
+try {
+  await fixture.close();
+  await start();
+  const seconds = Math.floor(Date.now() / 1000);
+  await request('GET', '/api/v1/switch-on', null, 401);
+  const claimed = await request('POST', '/auth/owner-claim', {displayName: 'Seller', returnTo: '/setup', token: await signJws(privateKey, 'test', 'rer-owner-claim+jwt',
+    {v: 1, iss: issuer, aud: origin, installationId, email, jti: crypto.randomUUID(), iat: seconds, exp: seconds + 300})}, 303);
+  Cookie = claimed.cookie.split(';')[0];
+  await request('POST', '/api/v1/setup', {ownerName: 'Seller', name: 'Synthetic', timezone: 'UTC', currency: 'USD', stages: 'Open\nQualified\nProposal'});
+  await request('POST', '/api/rer/business-settings', {settings: await signJws(privateKey, 'test', 'rer-business-settings+jwt', {v: 1, iss: issuer, aud: origin, sub: installationId,
+    business, email, jti: crypto.randomUUID(), iat: seconds, exp: seconds + 300, rev: 1, values: {display_name: 'Synthetic'}, logo: null, team: [], owner_id: 'owner'})});
+  await request('POST', '/api/rer/agent-policy', {policy: (await policyEnvelope({origin, business, seq: 0, revision: 0, signer}, autonomousPolicy())).policy});
+
+  // People Orbit already knows: one contacted by a script under an old address, one who said stop, one with a waiting draft.
+  const company = (await request('POST', '/api/v1/records/company', {name: 'Alder Joinery', primary_domain: 'alder.example.test'}, 201)).id;
+  const contact = async (name, address, more = {}) => (await request('POST', '/api/v1/records/contact', {name, email: address, company_id: company, ...more}, 201)).id;
+  const ana = await contact('Ana Alder', 'ana@alder.example.test'), dana = await contact('Dana Birch', 'dana@birch.example.test');
+  await contact('Sam Stop', 'sam@stop.example.test', {contactability: 'do_not_contact'});
+  const settings = await request('GET', '/api/v1/settings');
+  const deal = (await request('POST', '/api/v1/records/opportunity', {title: 'Birch refit', stage_id: settings.stages[0].id, value_cents: 0, contact_ids: [dana], primary_contact_id: dana}, 201)).id;
+  const draft = await tool('orbit.drafts.create', {kind: 'opportunity', id: deal, contact_id: dana, subject: 'Your refit dates', body: 'Hello Dana, are the May dates still open?'}, 'drafts:write');
+  const before = await stored(rowCounts), supply = (await tool('orbit.prospects.list', {}, 'prospects:read')).supply.total;
+
+  // Nothing loaded: collisions are unknown, never zero.
+  const empty = await request('GET', '/api/v1/switch-on');
+  assert.equal(empty.senderReady, false);
+  assert.equal(empty.coverage, null);
+  assert.deepEqual(standings(empty), {'dana@birch.example.test': 'unknown'});
+  const proposal = (address, step, sendAt, subject) => ({email: address, step, sendAt, subject, body: `Hello, a short note about ${subject.toLowerCase()}.\n\nThe Synthetic team`, reason: 'They asked for workshop scheduling at the spring fair.'});
+  const proposed = await tool('orbit.switch_on.propose', {
+    summary: 'I would write to these people over the next week, one email each, then follow up once after five working days.',
+    needs: ['Confirm which name the emails should come from.'],
+    proposals: [
+      {...proposal('ANA@alder.example.test', 'First email', ago(-2), 'Workshop scheduling'), name: 'Ana Alder'},
+      proposal('ana@alder.example.test', 'Follow-up', ago(-9), 'Workshop scheduling, once more'),
+      {...proposal('ben@cedar.example.test', 'First email', ago(-2, 10), 'Fewer missed deliveries'), name: 'Ben Cedar'},
+      {...proposal('cleo@dogwood.example.test', 'First email', ago(20), 'Quieter handovers'), name: 'Cleo Dogwood'},
+      {...proposal('sam@stop.example.test', 'First email', ago(-3), 'Workshop scheduling'), name: 'Sam Stop'},
+      {...proposal('eli@elm.example.test', 'First email', ago(-3, 11), 'Quotes that follow up'), name: 'Eli Elm'},
+    ],
+  });
+  assert.equal(proposed.saved, 6);
+  assert.ok(proposed.people.every((person) => person.standing === 'unknown'));
+  assert.equal(proposed.page, origin + '/app/settings/mail/switch-on');
+  await assert.rejects(tool('orbit.switch_on.propose', {proposals: [{email: 'not an address', subject: 'x', body: 'y'}]}));
+  await tool('orbit.switch_on.propose', {proposals: []}, 'prospects:read', 403);
+
+  // A messy export. Every row that is not kept whole is named by its row number.
+  const cedar = ago(12), csv = ['Recipient Email,Date Sent,Subject,Outcome,Notes',
+    `ana@alder.example.test,${ago(18)},Workshop scheduling,sent,`,
+    `"Old Ana <ana.old@alder.example.test>",${ago(30)},"Hello, Ana",no,`,
+    `cleo@dogwood.example.test,${ago(23)},Quieter handovers,sent,`,
+    `eli@elm.example.test,sometime in May,Quotes,sent,`,
+    `ben at cedar,${cedar},Deliveries,sent,`,
+    `,${cedar},Deliveries,sent,`,
+    `ben@cedar.example.test,${cedar},Deliveries,failed,bounced before sending`,
+    `ana@alder.example.test,${ago(18)},Workshop scheduling,sent,`,
+    `finn@fir.example.test,${ago(5)},Hello,sent,`].join('\r\n');
+  const preview = await tool('orbit.switch_on.load_sends', {name: 'march-script.csv', csv, preview: true});
+  assert.deepEqual([preview.rows, preview.sends, preview.people, preview.untimed], [9, 5, 5, 1]);
+  assert.deepEqual(preview.columns, {recipient: 'Recipient Email', time: 'Date Sent', subject: 'Subject', status: 'Outcome'});
+  assert.deepEqual(preview.ignored, ['Notes']);
+  assert.deepEqual(reported(preview), {'partial: the time could not be read': [5], 'refused: the recipient is not an email address': [6], 'refused: there is no recipient': [7],
+    'not_sent: the file says "failed"': [8], 'repeated: the same send is on an earlier row': [9]});
+  assert.equal((await request('GET', '/api/v1/switch-on')).logs.length, 0, 'A preview stores nothing');
+
+  // The owner loads it on the page.
+  browser = await chromium.launch({headless: true, args: ['--use-mock-keychain', '--password-store=basic'], env: {...process.env, HOME: process.env.RER_OWNER_BROWSER_HOME ?? browserHome}});
+  const context = await browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1440, height: 900}, locale: 'en-AU', timezoneId: 'UTC'});
+  const [name, ...rest] = Cookie.split('=');
+  await context.addCookies([{name, value: rest.join('='), url: origin}]);
+  page = await context.newPage();
+  page.setDefaultTimeout(40_000);
+  page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text()); });
+  page.on('pageerror', (error) => problems.push(error.message));
+  const look = async (label) => {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({width, height: 900});
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} fits ${width}`);
+      const axe = await new AxeBuilder({page}).include('main').analyze();
+      assert.deepEqual(axe.violations.filter((item) => ['serious', 'critical'].includes(item.impact)).map((item) => [item.id, item.nodes.map((node) => node.html.slice(0, 160))]), [], label);
+      if (screens) await page.screenshot({path: join(screens, `${label}-${width}.png`), fullPage: true});
+    }
+    await page.setViewportSize({width: 1440, height: 900});
+  };
+  await page.goto(origin + '/app/settings/mail');
+  await page.locator('a[href="/app/settings/mail/switch-on"]').click();
+  await expect(page.getByText('Collision unknown').first()).toBeVisible();
+  await expect(page.getByText('Orbit cannot tell who your scripts have already written to')).toBeVisible();
+  await look('1-nothing-loaded');
+  await page.getByLabel(/Export from your scripts/).setInputFiles({name: 'march-script.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)});
+  await expect(page.getByRole('heading', {name: /5 sends to 5 people, from 9 rows/})).toBeVisible();
+  await look('2-preview');
+  await page.getByRole('button', {name: 'Load 5 sends'}).click();
+  await expect(page.getByText('Loaded 5 sends from march-script.csv.')).toBeVisible();
+  await expect(page.getByText(/Already contacted 2\d days earlier/).first()).toBeVisible();
+  await look('3-loaded');
+
+  const loaded = await tool('orbit.switch_on.read', {}, 'prospects:read');
+  assert.deepEqual(standings(loaded), {'ana@alder.example.test': 'contacted', 'cleo@dogwood.example.test': 'contacted', 'eli@elm.example.test': 'contacted',
+    'ben@cedar.example.test': 'not_in_log', 'dana@birch.example.test': 'not_in_log', 'sam@stop.example.test': 'not_in_log'});
+  assert.equal(loaded.people.find((person) => person.email === 'sam@stop.example.test').blocked, 'Marked do not contact');
+  assert.equal(loaded.counts.logOnly, 2);
+  assert.ok(!JSON.stringify(loaded).includes('"body"'));
+  assert.equal((await tool('orbit.switch_on.read', {emails: ['finn@fir.example.test']}, 'prospects:read')).people[0].standing, 'contacted');
+  await tool('orbit.switch_on.load_sends', {name: 'x', csv}, 'prospects:read', 403);
+
+  // Approving a draft to someone the scripts wrote to says so beside the button.
+  const second = ['to,sent', `ana@alder.example.test,${ago(18)}`, `dana@birch.example.test,${ago(3)}`].join('\n');
+  assert.equal((await tool('orbit.switch_on.load_sends', {name: 'april-script.csv', csv: second, coveredTo: ago(1)})).sends, 2);
+  assert.equal((await tool('orbit.switch_on.load_sends', {name: 'again.csv', csv: second, coveredTo: ago(1)})).alreadyLoaded, true);
+  await page.goto(`${origin}/app/drafts/${draft.id}`);
+  await expect(page.getByText(/already contacted outside Orbit/)).toBeVisible();
+  await look('4-draft-approval');
+
+  // Nothing outside this feature changed, and it all survives a restart.
+  const after = await stored(rowCounts);
+  const moved = Object.keys(after).filter((table) => after[table] !== before[table]);
+  console.log('Tables that changed', moved);
+  for (const table of ['contacts', 'opportunities', 'signals', 'signal_links', 'timeline_entries', 'drafts', 'outbound_messages', 'record_mail_drafts', 'record_mail_outbound_messages', 'workflow_enrollments', 'workflow_enrolments', 'outbound_delivery_budget'])
+    if (table in after) assert.equal(after[table], before[table], table);
+  assert.deepEqual((await tool('orbit.prospects.list', {}, 'prospects:read')).supply.total, supply);
+  const kept = await request('GET', '/api/v1/switch-on');
+  assert.deepEqual(kept.logs.map((log) => log.name), ['april-script.csv', 'march-script.csv']);
+
+  // What Orbit and a connected mailbox sent sits in the same list, and an old address is the same person.
+  await stored(async (db) => {
+    const at = ago(6), source = 'switch-on-source';
+    await db.batch([
+      db.prepare("INSERT INTO signal_sources(id,name,type,enabled,created_at,updated_at) VALUES(?,'Mailbox','signed_webhook',1,?,?)").bind(source, at, at),
+      ...[['sent-1', 'email.sent', 'Checking in'], ['reply-1', 'email.replied', 'Re: Checking in']].flatMap(([id, type, subject]) => [
+        db.prepare("INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,payload_hash,confidence,linking_basis,created_at,payload_json) VALUES(?,?,?,?,?,?,?,'hash','observed','Address',?,'{}')").bind(id, source, id, type, subject, at, at, at),
+        db.prepare("INSERT INTO signal_links(signal_id,record_type,record_id,linking_basis,linked_at) VALUES(?,'contact',?,'Address',?)").bind(id, ana, at)]),
+      db.prepare("INSERT INTO record_aliases VALUES('contact','ana.old@alder.example.test',?,'switch-on-merge',?)").bind(ana, at),
+      db.prepare("INSERT INTO record_mail_outbound_messages(id,draft_id,revision,opportunity_id,operator_id,contact_id,recipient_email,subject,body,state,created_at,updated_at,idempotency_key,message_id,approved_at) SELECT 'orbit-1',id,revision,opportunity_id,author_id,recipient_contact_id,recipient_email,subject,body,'accepted',?1,?1,'orbit-1','<orbit-1@orbit.test>',?1 FROM record_mail_drafts WHERE id=?2").bind(at, draft.id),
+    ]);
+  });
+  const joined = await request('GET', '/api/v1/switch-on?email=ana@alder.example.test'), person = joined.people[0];
+  assert.equal(joined.people.length, 1);
+  assert.deepEqual(person.actual.map((send) => send.source).sort(), ['log', 'log', 'mailbox']);
+  assert.equal(person.replies.length, 1);
+  assert.deepEqual((await request('GET', '/api/v1/switch-on?email=dana@birch.example.test')).people[0].actual.map((send) => send.source).sort(), ['log', 'orbit']);
+  await page.goto(origin + '/app/settings/mail/switch-on');
+  await expect(page.getByText('Connected mailbox')).toBeVisible();
+  await look('5-every-source');
+
+  // Removing one file forgets only that file.
+  await page.getByRole('button', {name: 'Remove march-script.csv'}).click();
+  await page.getByRole('button', {name: 'Remove file'}).click();
+  await expect(page.getByRole('button', {name: 'Remove march-script.csv'})).toHaveCount(0);
+  assert.equal((await request('GET', '/api/v1/switch-on?email=cleo@dogwood.example.test')).people[0].standing, 'not_in_log');
+  assert.equal((await request('GET', '/api/v1/switch-on?email=ana@alder.example.test')).people[0].standing, 'contacted');
+
+  // An erased person leaves the plan and the logs, and a file cannot bring them back.
+  await request('DELETE', '/api/v1/records/contact/' + ana, {confirmed: true});
+  const gone = await request('GET', '/api/v1/switch-on');
+  assert.ok(!JSON.stringify(gone).includes('ana@alder'));
+  const refused = await tool('orbit.switch_on.load_sends', {name: 'march-script.csv', csv});
+  assert.deepEqual(reported(refused)['refused: this person was erased from Orbit'], [2, 3]);
+  assert.equal((await tool('orbit.switch_on.propose', {proposals: [proposal('ana@alder.example.test', 'First email', ago(-2), 'Again')]})).refused.length, 1);
+  assert.ok(!JSON.stringify(await request('GET', '/api/v1/switch-on')).includes('ana@alder'));
+
+  // Files that cannot be read at all say why and load nothing.
+  await request('POST', '/api/v1/switch-on/logs', {name: 'x', csv: 'name,when\nAna,today'}, 400);
+  await request('POST', '/api/v1/switch-on/logs', {name: 'x', csv: 'to,subject\na@x.example.test,"open\nb@x.example.test,two'}, 400);
+  assert.equal(outbound, 0);
+  assert.deepEqual(problems, []);
+  console.log('Switch-on proof passed');
+} catch (error) {
+  if (page) console.log(page.url(), problems, (await page.locator('body').innerText().catch(() => '')).slice(0, 1500));
+  if (page && screens) await page.screenshot({path: join(screens, 'failed.png')}).catch(() => {});
+  throw error;
+} finally {
+  await browser?.close();
+  await runtime?.teardown();
+  await fixture.dispose();
+  rmSync(browserHome, {recursive: true, force: true});
+}
