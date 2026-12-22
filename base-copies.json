@@ -1241,7 +1241,12 @@
       "adapted": {
         "src/base/modules/agent-door/operator-people.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35",
         "src/base/modules/agent-door/saved-authority.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35",
-        "src/base/modules/agent-door/approvals.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35"
+        "src/base/modules/agent-door/approvals.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+        "src/base/modules/agent-door/events.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+        "src/base/modules/agent-door/pages.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+        "src/base/modules/agent-door/policy-head.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+        "src/base/modules/agent-door/policy-store.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+        "src/base/modules/agent-door/types.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35"
       },
       "acknowledged": {
         "src/base/modules/agent-door/operator-people.ts": {
@@ -1254,6 +1259,26 @@
         },
         "src/base/modules/agent-door/approvals.ts": {
           "sha256": "aa17d8063e5341df4edcb65d56fd3656ebf0222c0a4cde9342bded160fbbbbfc",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/events.ts": {
+          "sha256": "0f64c6ca9580a1b45655b0d70aa3cef81165d8077bbdfb41b2ff9bf9c91ce101",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/pages.ts": {
+          "sha256": "6dcf543eded8b8d559f5a90d59ce6f6659e2c6f6b852d2c104df4f2f9784ec1a",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/policy-head.ts": {
+          "sha256": "a3a5a19cd6afb8ab08b3c9ff1bb7aa2ac5439b6d90423d275b983d017f023df1",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/policy-store.ts": {
+          "sha256": "dc2bee33180636a6d7a8b97d40cb46cec630b97195e1a5d7dcf951613e81a6cb",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/types.ts": {
+          "sha256": "1c94c9cfe43e2198e96933b0a86cb080ddfcd76a3107bf2db501cc424d24492d",
           "mode": "100644"
         }
       }

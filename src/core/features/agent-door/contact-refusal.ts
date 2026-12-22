@@ -1,6 +1,8 @@
 import {ToolRefusal} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {websiteEnquiryBasis} from '../ingestion/source-authority';
+import {discardedDraft} from '../drafts/discard';
+import {discardedNext,discardedWords} from './discarded-drafts';
 import {byHandSince,triedSince} from './mail-since';
 import {marketingWithdrawnSql,questionOnlySql} from '../prospecting/inquiry-authority';
 
@@ -50,6 +52,8 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
         OR (prior.draft_id=d.id OR ?2 AND prior.opportunity_id=o.id) AND (prior.state IN('queued','accepted','delivered','bounced','reconciling','delivery-unknown')
         OR prior.state IN('scheduled','cancelled') AND prior.first_attempt_at IS NOT NULL)
     WHERE d.id=?1 LIMIT 1`).bind(id,research?1:0,evidenceId).first<State>();
+  const discarded=state?null:await discardedDraft(bindings.DB,id);
+  if(discarded)return refusal(discardedWords(discarded),discardedNext(discarded),{field:'id'});
   if(!state)return refusal('No saved draft has this id.','Save the email with orbit.drafts.create for the deal and person, read it with orbit.drafts.read, then send its id and revision with a new idempotency_key.',{field:'id'});
   if(!state.opportunity_id)return refusal('This draft is not on a deal.','Save the email with orbit.drafts.create with kind opportunity, the deal’s id and the person’s contact_id.',{field:'id'});
   if(state.message_id&&!research)return refusal(`This enquiry permits one answer, and an email to this person went out after it arrived (state ${state.message_state}).`,

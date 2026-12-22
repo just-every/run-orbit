@@ -26,6 +26,7 @@ import {publicRateLimit} from "../platform/public-rate-limit";
 import {createSourceSecurity} from "../platform/source-security";
 import { createAIProvider } from "../features/assistance/provider";
 import { firstRunComplete } from "../features/setup/repository";
+import { setupHref, setupReturnTo } from "../features/setup/return-to";
 import { companyProfile } from '../features/setup/company-profile';
 import { applyCompanyProfile } from '../features/setup/company-repository';
 import { companyLobby } from '../features/setup/company-lobby';
@@ -116,11 +117,11 @@ async function handle(request: Request, bindings: PlatformBindings, executionCon
         const signIn=await identityResponse(new Request(signInUrl,{method:request.method==='HEAD'?'HEAD':'GET'}),bindings,{waitUntil:promise=>executionContext.waitUntil(promise),ownerClaimed:async()=>true});
         return new Response(signIn?.body??null,{status:401,headers:signIn?.headers});
       }
-      if (!operator) return await invitationLanding(bindings.DB, url, request.method, bindings.AUTH_LOCAL === "true") ?? new Response(null, { status: 302, headers: { Location: `/signin?returnTo=${encodeURIComponent(setupPath ? "/setup" : path + url.search)}` } });
-      // Unfinished first-run setup lives at /setup; a finished one continues into the app.
+      if (!operator) return await invitationLanding(bindings.DB, url, request.method, bindings.AUTH_LOCAL === "true") ?? new Response(null, { status: 302, headers: { Location: `/signin?returnTo=${encodeURIComponent(setupPath ? setupHref(setupReturnTo(url.searchParams.get("returnTo"))) : path + url.search)}` } });
+      // Unfinished first-run setup lives at /setup; a finished one continues to the page the person was opening.
       const complete = await firstRunComplete(bindings.DB);
-      if (setupPath && complete) return new Response(null, { status: 302, headers: { Location: "/app" } });
-      if (!setupPath && !complete) return new Response(null, { status: 302, headers: { Location: "/setup" } });
+      if (setupPath && complete) return new Response(null, { status: 302, headers: { Location: setupReturnTo(url.searchParams.get("returnTo")) } });
+      if (!setupPath && !complete) return new Response(null, { status: 302, headers: { Location: setupHref(setupReturnTo(path + url.search)) } });
       // A collaborator signing in again (sign-in returns to /app), following an old link or typing an owner
       // page lands on the pages their profile can use instead of an owner page that refuses them.
       if (!setupPath) { const landing = await collaboratorLanding(bindings.DB, operator.operatorId, path); if (landing) return new Response(null, { status: 302, headers: { Location: landing } }); }

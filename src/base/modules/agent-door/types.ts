@@ -115,6 +115,8 @@ export interface InstallerGrantOptions {
   sponsor(): Promise<Person | null>
   jobs: InstallerJob[]
 }
+/** `path` is the page of this installation where the person acts on it. */
+export interface WaitingWork { title: string; detail: string; path: string }
 export interface AgentDoorOptions {
   erasure?: import("./erasure.ts").AgentErasureOptions
   seed: string; name: string; specialist: string; version?: string; db: D1Database; origin: string; trust: Trust | null
@@ -136,6 +138,8 @@ export interface AgentDoorOptions {
   companyPolicy?: { decide(input: CompanyPolicyInput, ctx: CompanyPolicyContext): CompanyPolicyDecision | Promise<CompanyPolicyDecision> }
   currentScopes?(principal: Principal): Promise<string[]>
   paths?: string[]; limits?: { requestsPerMinute?: number; maxBodyBytes?: number }
+  /** Work outside the door's own queues that waits for this person, such as saved drafts, for /agents to list. */
+  waiting?(person: Person): Promise<WaitingWork[]>
   onEvent?(event: AgentEvent): void | Promise<void>; now?(): number
   /** The seed's own refusal codes -> {message, next}; an entry replaces the door's entry for the same code. */
   answers?: Record<string, import('./answers.ts').AnswerEntry>

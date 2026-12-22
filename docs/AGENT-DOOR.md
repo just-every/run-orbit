@@ -63,11 +63,24 @@ An enquiry they send after it can be answered. The rest is in
 
 Call `orbit.start.read` with `records:read` first, and again whenever the next
 step is unclear. It returns the company and what it sells, the default
-pipeline’s stages, whether customer mail is connected, how many enquiries and
+pipeline’s stages, how many enquiries and
 replies are `waiting` for an answer, deal counts, and `next`: the open steps in
 order. Each step names the tool and scope an agent uses, or
 the page where a person acts. The steps grant nothing. Company policy still
-decides every call.
+decides every call. It also says how these stand:
+
+- `mail.sender` is `connected` or `missing`. `mail.outside` says whether mail to
+  people outside the company goes out: `on`, `off`, or `not_known` until the
+  first try. `mail.ready` is `null` while that is not known. `mail.says` gives
+  the reason in words.
+- `policy.first_email` is what company policy does now with your first email to
+  someone: `autonomous`, `review`, `approval`, `blocked` or `unset`. The send
+  call decides again.
+- `deals.yours_without_email` counts your open deals nobody has written to yet.
+  `drafts.saved` says for how many of those a first email is saved, and
+  `drafts.refused` names those where a person discarded it, when and why.
+- Until `setup_confirmed` is true, a link to any page in Orbit opens first-run
+  setup. The person reaches the linked page straight after they finish it.
 
 1. **Stages.** Read `orbit.pipelines.list`. To change them, call
    `orbit.pipelines.save` with `pipelines:write`, the pipeline’s `id`, its
@@ -78,18 +91,26 @@ decides every call.
    and why this person may be emailed, or
    [publish an enquiry form](#publish-and-renew-an-enquiry-form). When a lead has
    no reason to be emailed, its result says in `next` what to record.
-3. **The first email.** Save it with `orbit.drafts.create`, then follow
+3. **The first email.** Save it with `orbit.drafts.create`. Read `policy` in
+   `orbit.start.read` before the send call. When it says `approval`, or the
+   owner wants to see the message first, give them the draft page
+   (`/app/drafts/<draft id>`) and wait for their word. Then follow
    [Make a first contact](#make-a-first-contact). A refusal names the fact that
    stopped it and the call that moves on. If the deal changed after the draft
    was saved, save a new draft. Only a person can revive the old one.
 4. **The reply.** `orbit.briefs.read` shows who answered.
-   [Work the reply](#act-on-a-reply) and move the deal to its next stage.
+   [Work the reply](#act-on-a-reply) and move the deal to its next stage. A deal
+   is Qualified when you or a person moves it to the stage with that name. Orbit
+   never moves it there by itself. Source counts add it only when the buyer had
+   replied before the move.
 5. **The result.** When the buyer decides, [close the deal](#close-a-deal).
    Set `value_cents` first when it is won.
 6. **The numbers.** `orbit.reports.list` returns saved reports and the built-in
    ones. Save a built-in `definition` with `orbit.reports.update`, then call
    `orbit.reports.preview` with its `id`, `version` and the first and last
-   calendar month. `sales-reasons` counts won and lost deals by reason.
+   calendar month. `sales-pipeline` says what the pipeline is worth: the number
+   and value of open deals by pipeline, stage and owner. A deal without a value
+   adds nothing to it. `sales-reasons` counts won and lost deals by reason.
    `sales-monthly` holds every measure. `orbit.reports.compute` saves the
    reviewed result.
 
@@ -650,9 +671,13 @@ is not on the deal, or who must not be contacted, is refused with the reason.
 The draft shows at once in the owner's NOW and Brief, with its link
 (`/app/drafts/<draft id>`), and on the deal's Activity as "not sent". It leaves
 NOW and the Brief once it is discarded, sent or marked sent by hand. An owner
-can use **Discard draft** on the draft page. A manager with `drafts:write` can call
+can use **Discard draft** on the draft page and say why in a few words.
+`orbit.drafts.read` then answers `draft: null` with `discarded`: when, by whom
+and the `reason` when one was given. Do not write that message again unless the
+reason or the person asks for another. A manager with `drafts:write` can call
 `orbit.drafts.discard` with `id`, `revision` from `orbit.drafts.read`, and an
-`idempotency_key`. Company policy governs discard. The receipt stays in Activity.
+`idempotency_key`, and an optional `reason`. Company policy governs discard. The
+receipt and the reason stay in Activity.
 
 ## Bring in your own leads
 
@@ -671,10 +696,20 @@ Send what you know and leave out the rest. People at public mail providers such
 as gmail.com are never joined into one company by their address. An owner can
 replace that list of providers in Settings.
 
+**Name the company whenever you know it.** A name given decides before a mail
+domain does, because separate companies can share one (a market hall, a group, a
+website host). One company under two spellings, such as `Alder Bakery` and
+`ALDER BAKERY Ltd.`, stays one. Orbit keeps a domain on one company only, so
+another company at that domain is saved without it. A lead that names no company
+joins the one that has its mail domain, unless several companies have people
+there. When Orbit is unsure it keeps companies apart. `maybeSameCompany` then
+names each saved company it might be and `reason` says why. If it is one of them,
+set that `company_id` on the person and the deal with `orbit.records.update`.
+
 Each result reports one `outcome`, the `opportunityId` of the open deal (null
 when there is none) and, when something is left to do, `next`:
 
-- `added`: Orbit created the company, or linked an existing one by domain key. It
+- `added`: Orbit created the company, or linked one it already had. It
   also created the person, an open deal owned by your sponsor and the prospect
   selection. It recorded an immutable `orbit-leads:added` signal, which carries
   the source and its as-of time, and the fit and eligibility claims citing it.
@@ -682,7 +717,12 @@ when there is none) and, when something is left to do, `next`:
   A lead without a company opens a deal for the person alone.
   `firstEmailEvidenceId` is the `evidence_id` for `orbit.prospects.contact` when
   fit is `fit` and eligibility `supports`. When the company already has a
-  selected person, the new person is only added to it (`selected: false`).
+  selected person, the new person is only added to it (`selected: false`) and
+  no deal is opened. `claimsNotRecorded` then holds the fit and eligibility you
+  gave: they stay with the lead, and count for a first email once you select the
+  person with `orbit.prospects.select` and record them with
+  `orbit.prospects.record_claim`. `notSaved` holds other details that differ from
+  the saved records, such as a second spelling or a `dealTitle` without a deal.
 - `existing`: the person is already in the CRM, or a company-only lead's
   company is already a prospect. The new interest is kept as an `orbit-leads:interest` signal with its
   source and reason, on their open deals. `openDeals` lists several, and
@@ -1337,8 +1377,8 @@ the same way when a loaded log shows an email since they asked, or one without a
 Earlier emails do not stop the answer. A loaded log does not affect a follow-up on an
 Orbit thread.
 Orbit knows only the logs that are loaded, so still check `standing`, and `afterLog`,
-before you write. `senderReady` is the same check as `mail.ready` in
-`orbit.start.read`.
+before you write. `senderReady` says only that a sender is connected. `mail` in
+`orbit.start.read` also says whether mail to people outside the company is on.
 
 ## Who may be written to
 
@@ -1384,6 +1424,13 @@ known. Record dated fit, role, timing and contact eligibility with
 `orbit.prospects.record_claim`. Read the resulting facts and gaps from
 `orbit://prospects/<company id>`. Request `prospects:read` for those reads and
 `prospects:write` for changes.
+
+`emailPermission` says what is recorded about writing to the selected person.
+`nothing_recorded` means no stop and no current eligibility claim, so nobody has
+recorded a basis. `basis_recorded`, `concern_recorded` and `conflict` reflect the
+current `email_eligibility` claims. An enquiry the person sent is a basis of its
+own and shows in `nativeSignals`. On a contact record, `contactable` means only
+that no stop is recorded.
 
 The `evidence` summary covers the whole company. A conflict can span several
 pages of `claims`. When `nextClaim` has a value, use `resources/read` again with
@@ -2169,6 +2216,11 @@ resume, re-preview or activate to reconcile. Never repair the store by hand.
 - Scheduled checks can take several passes. A record can trigger once per
   version per UTC day. The hourly write limit, delayed condition and current
   value checks still apply. Check execution history before acting on a delay.
+
+To read one kind of event only, pass its `type` to `orbit.events.list`:
+`approval.decided` for decisions, `draft.discarded` for refused messages. Keep the
+same `type` while you follow the cursor. `policy.adopted` is written when the
+policy changes, not each time the Business sends the same one again.
 
 After a confirmed native erasure, discard old previews. With `events:read`
 and `records:read`, continue `orbit.events.list` from the last event ID.

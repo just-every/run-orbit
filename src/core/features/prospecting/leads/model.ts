@@ -70,8 +70,12 @@ export type LeadOutcome = {
   openDeals?:OpenDeal[];
   /** The most recent closed deal, when none is open. */
   lastClosedDeal?:{id:string;title:string;lifecycle:'won'|'lost';closedAt:string|null};
-  /** Details in this lead that differ from the saved person. Orbit did not change the person. */
+  /** Details in this lead that differ from the saved person, company or deal. Orbit did not change those. */
   notSaved?:Record<string,string>;
+  /** Fit and eligibility kept with the lead only, because this person is not the company's selected prospect. */
+  claimsNotRecorded?:{fit?:{value:string;reason:string};email_eligibility?:{value:string;basis:string}};
+  /** Saved companies this lead's company might be. Orbit did not join them; reason says why. */
+  maybeSameCompany?:{id:string;name:string;why:string}[];
   /** Other people saved with this phone number. */
   samePhoneContactIds?:string[];
   leadId?:string;

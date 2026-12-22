@@ -12,7 +12,7 @@ import {deliveryOutcomesStatus,deliveryOutcomesTracked,type DeliveryOutcomeKeys}
 import {onboardingState} from './onboarding';
 import { confirmDraftReview } from '../outreach/review-repository';
 import { markDraftSentByHand } from '../outreach/sent-by-hand';
-import { discardDraft } from '../drafts/discard';
+import { discardDraft, discardReason } from '../drafts/discard';
 import { evaluateOpportunity } from './evaluation-repository';
 import { completeAction } from './action-repository';
 import { ApprovalRepository } from '../outreach/approval-repository';
@@ -70,9 +70,9 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
   app.post('/drafts/:id/sent-by-hand',async c=>c.json(await markDraftSentByHand(await draftMailDatabase(rootDatabase,c.req.param('id')),c.req.param('id'),c.get('operator').operatorId)));
   app.post('/drafts/:id/discard', async c => {
     const key = id.safeParse(c.req.param('id'));
-    const input = z.object({ revision: z.number().int().positive() }).strict().safeParse(await c.req.json().catch(() => null));
-    if (!key.success || !input.success) return c.json({ error: 'Choose the current draft revision.' }, 400);
-    return c.json(await discardDraft(rootDatabase, key.data, input.data.revision, c.get('operator').operatorId));
+    const input = z.object({ revision: z.number().int().positive(), reason: discardReason }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!key.success || !input.success) return c.json({ error: 'Choose the current draft revision and keep the reason to 500 characters.' }, 400);
+    return c.json(await discardDraft(rootDatabase, key.data, input.data.revision, c.get('operator').operatorId, input.data.reason));
   });
   app.get('/mailboxes',async c=>c.json({mailboxes:await sendMailboxes(database,c.get('operator').operatorId)}));
   app.get('/drafts/:id/approval-preview',async context=>{const database=await draftMailDatabase(rootDatabase,context.req.param('id'));

@@ -34,10 +34,13 @@ interface ClaimTarget {
 }
 interface ClaimSummary {dimension:ProspectDimension;fresh:number;distinct_values:number}
 
-function candidate(row:CandidateRow) {
+/** What the fresh email_eligibility claims say, or that nobody recorded any. No stop is not a permission. */
+type EmailBasis = 'nothing_recorded'|'basis_recorded'|'concern_recorded'|'conflict';
+
+function candidate(row:CandidateRow, basis:EmailBasis) {
   const emailPermission = !row.live_contact_id ? 'needs_exact_contact'
     : row.contactability==='do_not_contact' ? 'do_not_contact'
-    : !row.has_email ? 'missing_email' : 'recorded_contactable';
+    : !row.has_email ? 'missing_email' : basis;
   return {
     company:{id:row.company_id,name:row.company_name,ownerId:row.company_owner_id},
     revision:row.revision,
@@ -160,9 +163,21 @@ export class ProspectEvidence {
     const page = rows.slice(0,limit);
     const bySource = (supply!.results as SupplyRow[]).map(row=>({...row,source:String(row.source)}));
     const leads = details?.results.slice(0,limit) as SuppliedLead[]|undefined;
-    return {items:page.map(candidate),next:rows.length>limit ? page.at(-1)!.company_id : null,
+    const basis = await this.emailBasis(page.map(item=>item.company_id),asOf);
+    return {items:page.map(item=>candidate(item,basis(item.company_id))),next:rows.length>limit ? page.at(-1)!.company_id : null,
       supply:{asOf,qualifiedStageId:qualifiedStageId??null,window:{from,to,end:'exclusive'},total:supplyTotals(bySource),bySource,newInterest:interest!.results,meaning:supplyMeaning,
         ...(details && leads ? {leads,nextLead:details.results.length>limit ? leads.at(-1)!.leadId : null} : {})}};
+  }
+
+  private async emailBasis(companyIds:string[], asOf:string) {
+    const [found] = await this.read(this.query(evidenceContext('SELECT * FROM prospect_candidates WHERE company_id IN(SELECT value FROM json_each(?))')
+      +activeSignals+claimStates+` SELECT company_id,min(value) AS lowest,max(value) AS highest FROM claim_states
+        WHERE dimension='email_eligibility' AND stale_reason IS NULL GROUP BY company_id`,JSON.stringify(companyIds),asOf));
+    const rows = new Map((found!.results as {company_id:string;lowest:string;highest:string}[]).map(row=>[row.company_id,row]));
+    return (companyId:string):EmailBasis => {
+      const row = rows.get(companyId);
+      return !row ? 'nothing_recorded' : row.lowest!==row.highest ? 'conflict' : row.lowest==='supports' ? 'basis_recorded' : 'concern_recorded';
+    };
   }
 
   async readCandidate(raw:unknown) {
@@ -184,9 +199,10 @@ export class ProspectEvidence {
     const row = record!.results[0] as CandidateRow|undefined;
     if (!row) throw new RecordError(404,'Prospect candidate is unavailable.');
     const page = (claims!.results as ClaimRow[]).slice(0,claimPageSize);
+    const basis = await this.emailBasis([companyId],asOf);
     const counts = new Map((summary!.results as ClaimSummary[]).map(item=>[item.dimension,item]));
     return {
-      ...candidate(row),asOf,
+      ...candidate(row,basis(companyId)),asOf,
       evidence:prospectDimensions.map(dimension=>{
         const count = counts.get(dimension);
         return {dimension,status:!count ? 'gap' : count.distinct_values>1 ? 'conflict' : 'current',freshClaims:count?.fresh??0};

@@ -154,7 +154,7 @@ export async function prospectEvidenceProof() {
     });
     const {draft:saved} = await json<{draft:{id:string;revision:number;subject:string;body:string}}>('/drafts/'+draft.id);
     view = await read();
-    assert.equal(view.emailPermission,'recorded_contactable');
+    assert.equal(view.emailPermission,'nothing_recorded','The stop is lifted and the eligibility claim is withdrawn.');
     assert.equal(stale(role1),'record_changed');
     assert.equal(stale(role2),'record_changed');
     assert.deepEqual(view.drafts,[{id:saved.id,revision:saved.revision,isStale:false,store:'opportunity'}]);

@@ -16,24 +16,20 @@ import {ProspectEvidence} from '../evidence';
 import {parse} from '../evidence/model';
 import {interestSignalType,leadSignalType} from './supply';
 import {schemas} from '../../records/schema';
+import {CompanyMatcher} from './company-match';
+import {foldedText as folded} from './company-name';
+import {bareDomain,leftOver} from './left-over';
 import {addLeadsInput,defaultClaimDays,leadInput,type LeadInput,type LeadOutcome,type LeadSource,type OpenDeal} from './model';
 
 const day = 86_400_000;
-const folded = (value:string) => value.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
 const digits = (value:string) => value.replace(/\D+/g,'').replace(/^00/,'');
 const ids = (companyId:string|null, contactId:string|null) => ({...(companyId?{companyId}:{}),...(contactId?{contactId}:{})});
 
 interface KnownContact {id:string;company_id:string|null;contactability:string;name:string|null;phone:string|null;job_title:string|null}
 interface Prior {id:string;deliveryKey:string|null;companyId:string|null;contactId:string|null}
 
-function bareDomain(value:string|undefined) {
-  if (!value) return undefined;
-  const host = value.trim().toLowerCase().replace(/^[a-z]+:\/\//,'').split(/[/?#]/)[0]!.replace(/^www\./,'');
-  return host || undefined;
-}
-
 /** Brings leads from a source the agent chose into the CRM as prospect cases.
- * Each new lead is a company (linked by domain key when Orbit already knows it),
+ * Each new lead is a company (linked when Orbit already knows it: company-match.ts),
  * the person when known, an open deal the seller owns, the saved selection, an
  * immutable signal naming the source and its as-of time, and claims citing it.
  * A person Orbit already knows keeps their records; the new interest becomes a
@@ -48,6 +44,7 @@ export class LeadIntake {
     private readonly freeMail:string[],
     private readonly stageId:string,
     private readonly source:LeadSource,
+    private readonly companies:CompanyMatcher,
   ) {}
 
   static async add(bindings:PlatformBindings, ctx:ToolContext, raw:unknown) {
@@ -64,7 +61,7 @@ export class LeadIntake {
       ORDER BY p.is_default DESC,s.position LIMIT 1`).first<string>('id');
     check(stage,'Orbit has no pipeline stage for a new deal.');
     const intake = new LeadIntake(bindings,ctx,agentDatabase(bindings.DB,access,actor,ctx),
-      (actor.principal as {operatorId:string}).operatorId,evidence,freeMailDomains(settings?.free_mail_domains_json),stage!,source);
+      (actor.principal as {operatorId:string}).operatorId,evidence,freeMailDomains(settings?.free_mail_domains_json),stage!,source,new CompanyMatcher(bindings.DB));
     const seen = new Set<string>(), results:LeadOutcome[] = [];
     for (const [index,lead] of leads.entries()) {
       const partial:LeadOutcome = {index,outcome:'failed'};
@@ -89,9 +86,11 @@ export class LeadIntake {
     if (lead.eligibility && !email) return {index,outcome:'refused',reason:'Email eligibility needs the person’s email address.'};
     const domain = bareDomain(lead.company?.domain) ?? (email ? email.split('@')[1] : undefined);
     const domainKey = companyDomainKey(domain,this.freeMail), emailKey = contactEmailKey(email);
-    // A business address names its company by domain. A public mailbox names none.
-    const companyName = lead.company?.name ?? domainKey;
-    const companyIdentity = domainKey ? `domain:${domainKey}` : `name:${folded(lead.company?.name ?? '')}`;
+    // A business address names its company by domain only for a lead that gives no name. A public mailbox names none.
+    const given = lead.company?.name, domainOwner = await this.companies.byDomain(domainKey);
+    const {company:found,maybe,apart} = await this.companies.find(given,domainKey,domainOwner), matched = found?.id ?? null;
+    const another = domainKey && given && domainOwner && matched!==domainOwner.id;
+    const companyIdentity = domainKey ? `domain:${domainKey}${another ? `|name:${folded(given)}` : ''}` : `name:${folded(given ?? '')}`;
     const personIdentity = person && !emailKey ? `|person:${person.phone ? digits(person.phone) : folded(person.name!)}` : '';
     const identity = emailKey ? `email:${emailKey}` : companyIdentity+personIdentity;
     const baseId = await this.eventId(identity), keyedId = lead.deliveryKey ? await this.eventId(`${identity}|delivery:${lead.deliveryKey}`) : baseId;
@@ -122,8 +121,10 @@ export class LeadIntake {
       const contactId = known?.id ?? prior.contactId, companyId = known ? known.company_id : prior.companyId;
       const repeat = priors.find(item=>!lead.deliveryKey || item.deliveryKey===lead.deliveryKey);
       if (!repeat) return this.interest(index,keyedId,lead,contactId,companyId,known);
-      return {index,outcome:'duplicate',reason:'Already added from this source.',leadId:repeat.id,...ids(companyId,contactId),...await this.deals(contactId,companyId),
-        ...(lead.deliveryKey ? {} : {next:'If this is a new enquiry from the same person, send it again with its own deliveryKey. Orbit then keeps it with its reason.'})};
+      const deals = await this.deals(contactId,companyId), {notSaved} = (await this.leftOver(lead,companyId,known,deals)).answer;
+      return {index,outcome:'duplicate',reason:'Already added from this source. This copy was not kept.',leadId:repeat.id,...ids(companyId,contactId),...deals,...(notSaved ? {notSaved} : {}),
+        ...(lead.deliveryKey ? {} : {next:'If this is a new enquiry from the same person, send it again with its own deliveryKey. Orbit then keeps it with its reason.'
+          +(notSaved ? ' notSaved holds what this copy gave that differs from the saved records; save what is right with orbit.records.update.' : '')})};
     }
     if (known) return this.interest(index,baseId,lead,known.id,known.company_id,known);
 
@@ -131,7 +132,9 @@ export class LeadIntake {
     // Check the person before the company is saved, so a refused lead leaves nothing behind.
     const refused = contact && schemas.contact.safeParse(contact).error?.issues[0];
     if (refused) return {index,outcome:'refused',reason:`person: ${refused.message}`};
-    const matched = companyName ? await this.company(companyName,domainKey) : null;
+    // A domain that several companies use names none of them.
+    const companyName = given ?? (domainOwner && !found ? null : domainKey);
+    const unsure = maybe.length ? {maybeSameCompany:maybe,reason:apart!+(given ? ' If it is one of maybeSameCompany, set company_id to that id on this person and deal with orbit.records.update.' : '')} : {};
     const candidate = matched ? await db.prepare('SELECT contact_id,revision FROM prospect_candidates WHERE company_id=?').bind(matched).first<{contact_id:string|null;revision:number}>() : null;
     if (!person && candidate) return this.interest(index,baseId,lead,null,matched,null);
 
@@ -142,29 +145,36 @@ export class LeadIntake {
       return plan.id;
     };
     const companyDeals = matched ? (await this.deals(null,matched)).openDeals : undefined, elsewhere = companyDeals ? {openDeals:companyDeals} : {};
-    const companyId = matched ?? (companyName ? await create('company',{name:companyName,primary_domain:domainKey??null}) : null);
-    if (companyId) partial.companyId = companyId;
+    // Orbit keeps a domain on one company, so another company at a shared domain is saved without it.
+    const ownDomain = domainOwner ? null : domainKey;
+    const companyId = matched ?? (companyName ? await create('company',{name:companyName,primary_domain:ownDomain}) : null);
+    const company = found ?? (companyId ? {id:companyId,name:companyName!,domain:ownDomain} : null);
+    if (company) partial.companyId = company.id;
+    if (company && !found) await this.companies.saved(company);
     const contactId = contact ? partial.contactId = await create('contact',{...contact,company_id:companyId}) : null;
     const samePhoneContactIds = person?.phone ? await this.samePhone(person.phone,contactId!) : [];
     const samePhone = samePhoneContactIds.length ? {samePhoneContactIds} : {};
     const selectable = Boolean(companyId) && !candidate?.contact_id;
     const opens = contactId && lead.fit.value!=='not_fit' && (selectable || !companyId);
+    const dealTitle = opens ? lead.dealTitle??companyName??person!.name??email??person!.phone! : null;
     const opportunityId = opens ? partial.opportunityId = await create('opportunity',{
-      title:lead.dealTitle??companyName??person!.name??email??person!.phone,stage_id:this.stageId,owner_id:this.operatorId,value_cents:0,
+      title:dealTitle,stage_id:this.stageId,owner_id:this.operatorId,value_cents:0,
       company_id:companyId,contact_ids:[contactId],primary_contact_id:contactId,
     }) : null;
     let revision = candidate?.revision ?? 0;
     if (selectable) revision = (await this.evidence.saveSelection({companyId,contactId,opportunityId,expectedRevision:revision})).revision;
     const leadId = partial.leadId = await this.signal(baseId,leadSignalType,lead,{companyId,contactId,opportunityId},[opportunityId]);
-    if (!companyId) return {index,outcome:'added',contactId:contactId!,opportunityId,leadId,selected:false,firstEmailEvidenceId:null,...samePhone,
-      next:'No company was given and the address does not name one, so none was saved. A first email needs one: create it with orbit.records.create, '
+    const left = leftOver(lead,{company,dealTitle});
+    if (!companyId) return {index,outcome:'added',contactId:contactId!,opportunityId,leadId,selected:false,firstEmailEvidenceId:null,...samePhone,...unsure,...left.answer,
+      next:(maybe.length ? 'A first email needs a company: choose one of maybeSameCompany or create it with orbit.records.create, '
+          : 'No company was given and the address does not name one, so none was saved. A first email needs one: create it with orbit.records.create, ')
         + 'set company_id on this contact and deal with orbit.records.update, then choose them with orbit.prospects.select and record why they fit and may be emailed with orbit.prospects.record_claim.'
         + (opportunityId ? '' : ' No deal was opened, because the lead is marked not a fit.')};
-    if (!selectable) return {index,outcome:'added',companyId,contactId:contactId!,opportunityId:null,...elsewhere,...samePhone,leadId,selected:false,firstEmailEvidenceId:null,
-      reason:'The company already has a selected person. This person was added to it; use orbit.prospects.select to switch.',
+    if (!selectable) return {index,outcome:'added',companyId,contactId:contactId!,opportunityId:null,...elsewhere,...samePhone,leadId,selected:false,firstEmailEvidenceId:null,...left.answer,
+      reason:`${company!.name} already has a selected person. This person was added to it; use orbit.prospects.select to switch.`,
       next:'No deal was opened for this person. '+(companyDeals
         ? 'openDeals lists the company’s open deals: add this person to one with orbit.records.update (contact_ids), or open their own with orbit.records.create.'
-        : 'If they want something of their own, open a deal with orbit.records.create, naming company_id, contact_ids and primary_contact_id.')};
+        : 'If they want something of their own, open a deal with orbit.records.create, naming company_id, contact_ids and primary_contact_id.')+left.next};
 
     const expires = (given?:string) => given ?? new Date(Date.parse(this.source.asOf)+defaultClaimDays*day).toISOString();
     const claim = async (dimension:'fit'|'email_eligibility', value:string, link:'company'|'contact', basis:'observed'|'inferred', note:string, expiresAt:string) => {
@@ -185,8 +195,8 @@ export class LeadIntake {
       : lead.eligibility ? undefined
       : email ? `A first email needs a reason this person may be emailed. When you have one, ${record('email_eligibility','supports')} Its claimId is the evidence_id orbit.prospects.contact takes.`
       : 'This person has no email address, so there is no first email to send yet.';
-    return {index,outcome:'added',companyId,...(contactId?{contactId}:{}),opportunityId,...elsewhere,...samePhone,leadId,selected:true,claims,
-      firstEmailEvidenceId:ready ? claims.email_eligibility! : null,...(next?{next}:{})};
+    return {index,outcome:'added',companyId,...(contactId?{contactId}:{}),opportunityId,...elsewhere,...samePhone,leadId,selected:true,claims,...unsure,
+      ...leftOver(lead,{company,dealTitle,claims}).answer,firstEmailEvidenceId:ready ? claims.email_eligibility! : null,...(next?{next}:{})};
   }
 
   private async eventId(identity:string) {
@@ -207,17 +217,20 @@ export class LeadIntake {
   private async interest(index:number, eventId:string, lead:LeadInput, contactId:string|null, companyId:string|null, known:KnownContact|null):Promise<LeadOutcome> {
     const deals = await this.deals(contactId,companyId), opportunityId = deals.opportunityId;
     const leadId = await this.signal(eventId,interestSignalType,lead,{companyId,contactId,opportunityId},deals.openDeals?.map(deal=>deal.id) ?? []);
-    const person = lead.person;
-    const notSaved = known && person ? Object.fromEntries(([['name',person.name,known.name],['phone',person.phone,known.phone],['job_title',person.jobTitle,known.job_title]] as const)
-      .filter(([,given,saved])=>given && folded(given)!==folded(saved??'')).map(([field,given])=>[field,given!])) : {};
+    const left = await this.leftOver(lead,companyId,known,deals);
     return {index,outcome:'existing',reason:contactId ? 'This person is already in the CRM. The new interest was kept with its source and reason.'
         : 'This company is already a prospect case. The new interest was kept with its source and reason.',
-      ...ids(companyId,contactId),...deals,leadId,...(Object.keys(notSaved).length?{notSaved}:{}),
+      ...ids(companyId,contactId),...deals,leadId,...left.answer,
       next:(opportunityId
         ? 'If they want something else, open a second deal with orbit.records.create, kind opportunity'
         : 'No deal is open. If they want to buy, open one with orbit.records.create, kind opportunity')
-        + `, naming title, stage_id${companyId?', company_id':''}${contactId?', contact_ids and primary_contact_id':''}.`
-        + (Object.keys(notSaved).length ? ' notSaved holds details that differ from the saved person; save the right ones with orbit.records.update.' : '')};
+        + `, naming title, stage_id${companyId?', company_id':''}${contactId?', contact_ids and primary_contact_id':''}.`+left.next};
+  }
+
+  /** What a lead about records Orbit already has gave beyond them. */
+  private async leftOver(lead:LeadInput, companyId:string|null, person:KnownContact|null, deals:Pick<LeadOutcome,'opportunityId'|'openDeals'>) {
+    return leftOver(lead,{person,company:companyId ? await this.companies.byId(companyId) : null,
+      dealTitle:deals.openDeals?.find(deal=>deal.id===deals.opportunityId)?.title ?? null});
   }
 
   /** The open deals of this person, or of the company when no person is given. */
@@ -238,16 +251,6 @@ export class LeadIntake {
     const rows = (await this.bindings.DB.prepare("SELECT id,phone FROM contacts WHERE phone LIKE ? AND id<>? LIMIT 200")
       .bind(`%${wanted.slice(-2).split('').join('%')}%`,contactId).all<{id:string;phone:string}>()).results;
     return rows.filter(row=>digits(row.phone)===wanted).map(row=>row.id).slice(0,10);
-  }
-
-  /** PROSPECT-001: an existing company is linked by its domain key, or by its
-   * exact name when the lead has no domain and only one company has it. */
-  private async company(name:string, domainKey:string|null) {
-    const db = this.bindings.DB;
-    if (domainKey) return db.prepare(`SELECT id FROM companies WHERE primary_domain_key=?
-      UNION SELECT survivor_id FROM record_aliases WHERE record_type='company' AND identity_key=? LIMIT 1`).bind(domainKey,domainKey).first<string>('id');
-    const named = (await db.prepare('SELECT id FROM companies WHERE lower(trim(name))=lower(trim(?)) LIMIT 2').bind(name).all<{id:string}>()).results;
-    return named.length===1 ? named[0]!.id : null;
   }
 
   /** The lead's provenance: an immutable signal on the native lead-supply source. */

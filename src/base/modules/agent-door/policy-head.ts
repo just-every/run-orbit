@@ -17,6 +17,8 @@ async function sha256(text: string) {
 }
 const binding = (h: PolicyHead) => [h.iss, h.aud, h.sub, h.business]
 const authority = ({ iat, exp, receipt_sha256, ...claims }: Stored) => canonical(claims)
+// The issuer sends the policy again before each envelope expires. Only its sequence and times are new then.
+const renews = (previous: Stored, next: PolicyHead) => authority({ ...previous, seq: next.seq }) === authority(next)
 function follows(previous: Stored, next: PolicyHead) {
   if (next.seq < previous.seq || canonical(binding(previous)) !== canonical(binding(next))) return false
   if (next.seq === previous.seq) return next.iat > previous.iat && authority(previous) === authority(next)
@@ -53,8 +55,9 @@ export async function installHead(rt: Runtime, next: PolicyHead, compact: string
     .bind(JSON.stringify({ ...next, receipt_sha256: digest }), previous, next.exp * 1000, rt.now(), ...pairing.bindings)
   // Each following statement is conditional on the preceding write. The
   // installed triggers handle bound pending, executing and retryable reads.
-  const statements = [write, db.prepare(`INSERT INTO agent_door_events(id,uri,event)
-    SELECT ?,?,? WHERE changes()=1`).bind(event.id, event.uri, JSON.stringify(event))]
+  const statements = [write], renewal = previous !== null && renews(JSON.parse(previous), next)
+  if (!renewal) statements.push(db.prepare(`INSERT INTO agent_door_events(id,uri,event)
+    SELECT ?,?,? WHERE changes()=1`).bind(event.id, event.uri, JSON.stringify(event)))
   if (next.revoked) statements.push(db.prepare(`UPDATE agent_door_approvals SET state='expired'
     WHERE changes()=1 AND state='pending' AND json_extract(saved,'$.businessAuthority') IS NULL
       AND (json_extract(saved,'$.principal.agent.id') IN (SELECT value FROM json_each(?1,'$.agents'))
@@ -66,7 +69,7 @@ export async function installHead(rt: Runtime, next: PolicyHead, compact: string
       .bind(next.exp * 1000, rt.now()).first('ok')) return error('policy_unavailable', 503)
     return error('policy_stale', 409)
   }
-  await rt.options.onEvent?.(event)
+  if (!renewal) await rt.options.onEvent?.(event)
   return digest
 }
 
