@@ -19,7 +19,7 @@ export const expectedHubSpotCounts = {
  call:{input:12,carried:12,reportedNotCarried:0},
  meeting:{input:10,carried:10,reportedNotCarried:0},
  task:{input:14,carried:14,reportedNotCarried:0},
- email:{input:3,carried:0,reportedNotCarried:3},
+ email:{input:3,carried:3,reportedNotCarried:0},
  member:{input:24,carried:22,reportedNotCarried:2},
  subscription:{input:42,carried:41,reportedNotCarried:1},
 };
@@ -114,7 +114,7 @@ export async function hubSpotMoveProof(){
   const loaded = await snapshot();
   assert.deepEqual([loaded.companies.length,loaded.contacts.length,loaded.opportunities.length,loaded.sales_tasks.length],[62,179,83,14]);
   assert.equal(loaded.contacts.filter(row=>row.contactability==='contactable').length,41);
-  assert.deepEqual(['import.note','manual.call','manual.meeting'].map(kind=>loaded.timeline_entries.filter(row=>row.kind===kind).length),[41,12,10]);
+  assert.deepEqual(['import.note','manual.call','manual.meeting','import.email'].map(kind=>loaded.timeline_entries.filter(row=>row.kind===kind).length),[41,12,10,3]);
   assert.deepEqual([loaded.access_invitations.length,loaded.identity_proofs.length,loaded.outbound_messages.length,loaded.record_mail_outbound_messages.length],[0,0,0,0]);
   await checkHubSpotRecords(f.request);
   for(const [kind,id] of [['contact','9901000000000000'],['company','801000'],['deal','540000']]){

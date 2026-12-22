@@ -5,6 +5,8 @@ import {websiteEnquiryBasis,websiteEnquirySource} from '../ingestion/source-auth
 import {websiteMarketingSql,websiteReplySql} from '../ingestion/website-consent';
 import {usableEmail} from '../ingestion/website-enquiry';
 import {refused} from './answers';
+import {broughtMail} from './contact-refusal';
+import {askedToStop} from './correspondence';
 import {fullSeller} from './evidence';
 import {items,objectSchema,resultSchema,standard,string,textOrNull} from './records';
 import {loggedContactSql} from '../switch-on/logged-contact';
@@ -19,6 +21,7 @@ const facts=`SELECT s.id,s.source_id,source.name AS source_name,s.subject,s.occu
   (SELECT reason FROM unlinked_signals WHERE signal_id=s.id AND resolved_at IS NULL) AS held,
   c.id AS contact_id,c.contactability,json_extract(s.payload_json,'$.email') AS email,lower(trim(c.email))=lower(trim(json_extract(s.payload_json,'$.email'))) AS same_address,
   EXISTS(SELECT 1 FROM prospect_follow_up_stops stop WHERE stop.contact_id=c.id AND stop.stopped_at>=s.occurred_at) AS stopped,${loggedContactSql('c.id','s.occurred_at')} AS logged,
+  EXISTS(SELECT 1 FROM signal_links x WHERE x.signal_id=s.id AND x.record_type='opportunity' AND ${broughtMail('x.record_id','c.id','s.occurred_at')}) AS brought,
   (SELECT json_group_array(json_object('id',o.id,'lifecycle',o.lifecycle,'owner_id',o.owner_id,'contacted',json(CASE WHEN
      EXISTS(SELECT 1 FROM signal_links x JOIN signals prior ON prior.id=x.signal_id WHERE x.record_type='opportunity' AND x.record_id=o.id AND prior.type IN('email.sent','email.replied'))
      OR EXISTS(SELECT 1 FROM timeline_entry_records r JOIN timeline_entries t ON t.id=r.timeline_entry_id WHERE r.record_type='opportunity' AND r.record_id=o.id AND t.kind='draft.sent-by-hand')
@@ -28,7 +31,7 @@ const facts=`SELECT s.id,s.source_id,source.name AS source_name,s.subject,s.occu
  LEFT JOIN signal_links person ON person.signal_id=s.id AND person.record_type='contact'
  LEFT JOIN contacts c ON c.id=person.record_id
  WHERE s.linking_basis='${websiteEnquiryBasis}'`;
-interface Row {id:string;source_id:string;source_name:string;subject:string;occurred_at:string;received_at:string;page:string|null;source:string|null;medium:string|null;campaign:string|null;agreed:number;allows_reply:number;allows_marketing:number;live:number;held:string|null;contact_id:string|null;contactability:string|null;email:string|null;same_address:number|null;stopped:number;logged:number;deals:string}
+interface Row {id:string;source_id:string;source_name:string;subject:string;occurred_at:string;received_at:string;page:string|null;source:string|null;medium:string|null;campaign:string|null;agreed:number;allows_reply:number;allows_marketing:number;live:number;held:string|null;contact_id:string|null;contactability:string|null;email:string|null;same_address:number|null;stopped:number;logged:number;brought:number;deals:string}
 interface Deal {id:string;lifecycle:string;owner_id:string|null;contacted:boolean}
 
 /** Why one direct answer cannot go out now, in words the agent can act on, or null. */
@@ -48,20 +51,22 @@ function blocked(row:Row,deals:Deal[],answer:string,person:string){
  const mine=open.filter(deal=>deal.owner_id===person);
  if(!mine.length)return 'Its open deal belongs to another seller, or to nobody. Its owner answers, or a person assigns the deal to you.';
  if(mine.every(deal=>deal.contacted))return 'There is already mail with this person on the deal, so this is not a first answer. Leave it to a person, or answer their latest reply through orbit.prospects.continue.';
+ if(row.brought)return 'The history brought from the old CRM shows email with this person since they asked, so it may be answered already. Read orbit.records.history and leave the answer to a person.';
  if(row.logged)return 'A loaded send log shows an email from the company’s own scripts after they asked, or at an unknown time. A person can approve an answer; you cannot send it alone.';
  return null;
 }
 
 async function project(db:D1Database,rows:Row[],ctx:ToolContext){
  const outcomes=await enquiryOutcomes(db,rows.map(row=>row.id));
- return rows.map(row=>{
+ return Promise.all(rows.map(async row=>{
   const {enquiryId,state,answer,booked,closed}=outcomes.get(row.id)!,deals=JSON.parse(row.deals) as Deal[];
-  const why_not=blocked(row,deals,answer.status,ctx.person.id);
+  const why_not=blocked(row,deals,answer.status,ctx.person.id)
+   ??(await askedToStop(db,row.contact_id!)?'This person asked not to be written to. Record it with orbit.contacts.record_refusal; only a person can lift it.':null);
   const deal=deals.find(deal=>deal.lifecycle==='open'&&deal.owner_id===ctx.person.id&&!deal.contacted);
   return {id:row.id,enquiry_id:enquiryId,source_id:row.source_id,source_name:row.source_name,subject:row.subject,sent_at:row.occurred_at,received_at:row.received_at,
    page:row.page,source:row.source,medium:row.medium,campaign:row.campaign,allows:{reply:Boolean(row.allows_reply),marketing:Boolean(row.allows_marketing)},state,answer,booked,closed,contact_id:row.contact_id,opportunity_ids:deals.map(deal=>deal.id),
    can_answer:!why_not,...(why_not?{why_not}:{answer_with:{tool:'orbit.prospects.contact',evidence_id:row.id,opportunity_id:deal!.id,contact_id:row.contact_id}})};
- });
+ }));
 }
 
 /** SIGNAL-009, PROSPECT-003: enquiries that connected website tools sent, found without knowing a deal. */

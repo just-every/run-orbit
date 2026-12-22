@@ -19,7 +19,14 @@ export default async function workflowFixture({request,origin,cookie,database}){
  const deal=await native('/records/opportunity',{title:'Synthetic conformance meeting goal',stage_id:stages[0].id,owner_id:owner.id,value_cents:0,contact_ids:[contact.id],primary_contact_id:contact.id});
  const meeting=await native(`/workbench/opportunities/${deal.id}/events`,{type:'meeting.completed',subject:'Synthetic conformance completed meeting',occurredAt:new Date().toISOString(),eventId:crypto.randomUUID(),contactId:contact.id});
  const obligation={meetingId:meeting.id,opportunityId:deal.id,contactId:contact.id,ownerId:owner.id,dueAt:new Date(Date.now()+86400000).toISOString(),goalStageId:stages[1].id,title:'Synthetic conformance follow-up',stopCondition:'Stop at the goal stage or an explicit human stop'};
+ // One email of the kind a move from another CRM brings, so the history read is exercised with correspondence in it.
+ const db=await database('DB'),mail=crypto.randomUUID(),at=new Date().toISOString();
+ await db.prepare("INSERT INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json) VALUES(?,'import.email',?,?,'import','synthetic-conformance','hubspot',?)")
+  .bind(mail,at,at,JSON.stringify({subject:'Synthetic earlier email',direction:'sent',text:'Synthetic earlier words.'})).run();
+ await db.prepare("INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) VALUES(?,'contact',?)").bind(mail,contact.id).run();
+ // Giving access needs an email confirmation from the last ten minutes. A whole run can take longer, so the owner confirms again for each phase.
+ await db.prepare('UPDATE identity_sessions SET proof_at=? WHERE proof_at IS NOT NULL').bind(Date.now()).run();
  const graph=await graphFixture({request,origin,cookie});
  const prospects=await prepareProspects({request,origin,cookie,database},owner.id);
- return {...graph,values:{...graph.values,workflow,delegated,obligation,prospects}};
+ return {...graph,values:{...graph.values,workflow,delegated,obligation,prospects,correspondent:{id:contact.id}}};
 }

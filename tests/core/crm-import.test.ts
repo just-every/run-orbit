@@ -1,5 +1,6 @@
 import {hubSpotMoveRegressions} from '../support/hubspot-move-regressions';
 import {hubSpotMoveProof} from '../support/hubspot-move-proof';
+import {hubSpotSingleCurrency} from '../support/hubspot-single-currency';
 import {pipedriveApiProof} from '../support/pipedrive-api-proof';
 import {hubspotApiFlow,hubspotRegressionFlow} from '../support/hubspot-api-proof';
 import {hubspotExportFlow} from '../support/hubspot-export';
@@ -19,6 +20,7 @@ import {json,finish,genericCsvFlow,resumeImportFlow,sourceConflictFlow,malformed
 import {parseCsv} from '../../src/core/shared/csv';
 test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spreadsheets dry-run, reconcile, re-import and undo through current operator routes',async t=>{
  await hubSpotMoveRegressions();
+ await hubSpotSingleCurrency();
  await hubSpotMoveProof();
  const callFixture=await launchFixture();try{await hubspotRegressionFlow(callFixture,'textless-call');}finally{await callFixture.dispose();}
  const f=await launchFixture();try{for(const vendor of ['hubspot','pipedrive'] as const){

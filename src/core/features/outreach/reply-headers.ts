@@ -31,5 +31,5 @@ export function replyHeaders(form:FormData){
   ||(values.get('precedence')??[]).some(value=>/auto[_-]reply/i.test(value));
  const parents=values.get('in-reply-to')??[];
  if(parents.length>1||parents.some(value=>!value))ambiguous=true;
- return {ambiguous,visible:values.get('to')??[],sender,automatic,messageId:messages[0],occurredAt:new Date(dates[0]!).toISOString(),references:[...(values.get('references')??[]),...parents].join(' ')};
+ return {ambiguous,parent:parents[0]??'',visible:values.get('to')??[],sender,automatic,messageId:messages[0],occurredAt:new Date(dates[0]!).toISOString(),references:[...(values.get('references')??[]),...parents].join(' ')};
 }

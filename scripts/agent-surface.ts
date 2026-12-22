@@ -34,6 +34,13 @@ for(const id of ['save_pipeline','change_pipeline']){
  item.target={kind:'pipeline',id:pipelineTarget.id};
  delete item.inject;
 }
+step('history','records.history',{kind:'opportunity',id:from('opportunity','/id')});
+step('history_correspondence','records.history',{kind:'contact',id:{$fixture:'correspondent',pointer:'/id'}},
+ [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
+step('task','tasks.create',{kind:'opportunity',id:from('opportunity','/id'),title:'Call about the saved plan',due_at:'2027-01-15T09:00:00Z',owner_id:null});
+step('task_list','tasks.list',{include_finished:true});
+step('task_done','tasks.update',{id:from('task','/id'),status:'completed',expected_revision:from('task','/revision')});
+journey.find(item=>item.id==='task_done').target={kind:'opportunity',id:from('opportunity','/id')};
 step('protected_company','records.create',{kind:'company',record:{name:'Protected seller context',custom_fields:{private_note:'Protected internal buyer context'}}});
 step('protected_read','records.read',{kind:'company',id:from('protected_company','/id')},sensitive);
 step('protected_list','records.list',{kind:'company',query:'Protected seller context',limit:1},sensitive);

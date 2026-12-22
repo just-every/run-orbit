@@ -12,7 +12,7 @@ import {signalKind} from './next-action';
 /** A timeline line as both record reads give it. */
 export interface TimelineLine{id:string;kind:string;occurredAt:string;recordedAt:string;actorType:string;actorName:string|null;sourceName:string;signalType?:string|null;payload:Record<string,unknown>}
 
-const words:Record<string,string>={'action.completed':'Done','manual.note':'Note','manual.call':'Call','manual.meeting':'Meeting','stage.changed':'Moved','owner.changed':'Changed','record.updated':'Changed','record.created':'Created','lifecycle.changed':'Closed','message.accepted':'Sent','provider.delivered':'Delivered','provider.bounce':'Bounce','provider.open':'Opened','provider.click':'Clicked'};
+const words:Record<string,string>={'action.completed':'Done','manual.note':'Note','manual.call':'Call','manual.meeting':'Meeting','stage.changed':'Moved','owner.changed':'Changed','record.updated':'Changed','record.created':'Created','lifecycle.changed':'Closed','reply.read':'Read as','message.accepted':'Sent','provider.delivered':'Delivered','provider.bounce':'Bounce','provider.open':'Opened','provider.click':'Clicked'};
 const text=(value:unknown)=>typeof value==='string'?value:'';
 const firstLine=(value:string)=>value.split('\n')[0]??'';
 const restLines=(value:string)=>value.split('\n').slice(1).join('\n');
@@ -34,6 +34,7 @@ export function timelineEntry({line,kind,recordId,contactNames,reload,onChanged}
  else if(line.kind==='signal.recorded'){kindWord=signalKind(type||'email.replied');rest=by;}
  else if(/^(email|meeting|form|page|content)\./.test(line.kind)){rest=text(payload.body)?quote(text(payload.body)):by;}
  else if(line.kind==='draft.sent-by-hand'){const recipient=text(payload.recipient);kindWord='Sent';title=text(payload.subject);rest=`To ${contactNames.get(recipient.toLowerCase())??(recipient||'the recipient')} · sent by ${line.actorName??'a person'} from their own mailbox · Orbit did not send it`;}
+ else if(line.kind==='import.email'){const received=payload.direction==='received';kindWord=received?'Email received':payload.direction==='sent'?'Email sent':'Email';title=text(payload.subject)||firstLine(text(payload.text));rest=[text(payload.text)?quote(text(payload.text)):'',`${line.actorName??'Imported'} · Orbit did not send it`].filter(Boolean).join('\n');}
  else if(line.kind==='draft.discarded'){kindWord='Discarded draft';title=text(payload.subject);rest=by;}
  else if(line.kind==='message.accepted'){const recipient=text(payload.recipient);rest=`To ${contactNames.get(recipient.toLowerCase())??(recipient||'the recipient')} · accepted by the mail provider`;}
  else if(line.kind==='action.completed'){const skipped=text(payload.outcome)==='skipped';kindWord=skipped?'Skipped':'Done';title=skipped?'Skipped the next action':'Marked the next action done';rest=text(payload.note)||by;}

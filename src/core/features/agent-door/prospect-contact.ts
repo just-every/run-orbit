@@ -2,6 +2,7 @@ import {prospectFollowUpOpen} from '../outreach/contact-follow-up-stop';
 import {defineTool, ToolRefusal, type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import {refused} from './answers';
 import {answerScope,conversation,conversationTool} from './prospect-conversation';
+import {isKnown,refuseStopped,refuseUnlinked} from './correspondence';
 import {unavailable} from './conversation-history';
 import {digest} from '../../../base/modules/agent-door/execution.ts';
 import type {PlatformBindings} from '../../platform/assets';
@@ -20,7 +21,7 @@ import {nextPermitted, permitted} from '../outreach/time';
 import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../records/suppression';
 import {WorkbenchError} from '../workbench/repository';
 import {ProspectEvidence} from '../prospecting/evidence';
-import {contactRefusal} from './contact-refusal';
+import {broughtMail,contactRefusal} from './contact-refusal';
 import {fullSeller} from './evidence';
 import {customerSender, senderMissing} from './mail-sender';
 import {loggedContact, loggedContactFence, type LoggedContact} from '../switch-on/logged-contact';
@@ -41,8 +42,10 @@ interface Candidate {
   recipient: string;
   timezone: string;
   opportunity_id: string;
+  /** Null when the letter is history on a closed deal. */
+  draft_opportunity_id: string|null;
   contact_id: string;
-  evidence_id: string;
+  evidence_id: string|null;
   snapshot: string;
   thread?: string;
 }
@@ -84,7 +87,7 @@ function basisSql(basis:Basis) {
     JOIN signal_links sourced ON sourced.signal_id=s.id AND sourced.record_type='opportunity' AND sourced.record_id=o.id`,
     where:`AND ${prospectFollowUpOpen('c.id','s.occurred_at')}
     AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND (inquiry.origin='website' OR inquiry.wording=?6)
-    AND ${unansweredElsewhere}
+    AND ${unansweredElsewhere} AND NOT ${broughtMail('o.id','c.id','s.occurred_at')}
     AND COALESCE(NULLIF(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email'`,
   };
   // Both bases bind the same six values; ?6 (the enquiry wording) has no role here.
@@ -95,6 +98,8 @@ function basisSql(basis:Basis) {
     JOIN prospect_candidates pc ON pc.company_id=pe.company_id AND pc.contact_id=c.id AND pc.opportunity_id=o.id
     JOIN graph_records cg ON cg.kind='contact' AND cg.id=c.id AND cg.retired_into_id IS NULL`,
     where:`AND ?6 IS NOT NULL AND NOT ${noMarketingSql('c.id')} AND ${unwrittenByHand} AND o.company_id=pc.company_id AND ${prospectFollowUpOpen('c.id',"''")}
+    AND NOT ${broughtMail('o.id','c.id')}
+    AND NOT EXISTS(SELECT 1 FROM unlinked_replies u WHERE u.opportunity_id IS NULL AND lower(trim(u.sender))=lower(trim(c.email)))
     AND NOT EXISTS(SELECT 1 FROM prospect_reserved_acts r JOIN handoff_tasks h ON h.id=r.handoff_id
       WHERE r.contact_id=c.id AND h.status='open')
     AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals prior ON prior.id=l.signal_id
@@ -115,7 +120,7 @@ function candidateSql(db:D1Database, basis:Basis) {
   const drafts = isRecordMailDatabase(db) ? 'record_mail_drafts' : 'drafts';
   const source = basisSql(basis);
   return `SELECT d.recipient_email AS recipient,COALESCE(c.timezone,w.timezone) AS timezone,
-    o.id AS opportunity_id,c.id AS contact_id,${source.evidence} AS evidence_id,
+    o.id AS opportunity_id,d.opportunity_id AS draft_opportunity_id,c.id AS contact_id,${source.evidence} AS evidence_id,
     json_array(o.id,o.stage_id,d.updated_at,d.recommendation_id,c.id,c.contactability_revision,
       COALESCE(c.timezone,w.timezone),${source.version}) AS snapshot
     FROM ${drafts} d JOIN opportunities o ON o.id=d.opportunity_id
@@ -198,24 +203,38 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
 
   async function prepare(args:Record<string,unknown>, ctx:ToolContext) {
     await admit(ctx);
-    if (continuing && args.reply_signal_id!==null) {
-      if (!args.clear_request_sha256) unavailable('Review the full thread and exact answer before submitting a clear_request_sha256.');
+    const known = continuing && await isKnown(root,String(args.contact_id));
+    // Writing to someone in conversation needs the consent to read and answer them.
+    const requireAnswering = () => {
       for (const scope of [answerScope,'signals:read','drafts:read'])
         if (!ctx.scopes.includes(scope)) throw refused('insufficient_scope',{scope});
+    };
+    if (continuing && args.reply_signal_id!==null) {
+      if (!args.clear_request_sha256) unavailable('Review the full thread and exact answer before submitting a clear_request_sha256.');
+      requireAnswering();
     }
     const id = String(args.id), revision = Number(args.revision), actor = ctx.person.id;
-    const db = await draftMailDatabase(root,id);
-    const research = await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(String(args.evidence_id));
+    const db = await draftMailDatabase(root,id), evidence = args.evidence_id===null ? null : String(args.evidence_id);
+    const recipient = await db.prepare(`SELECT c.id FROM drafts d JOIN contacts c ON c.id=d.recipient_contact_id
+      WHERE d.id=? AND c.contactability='contactable'`).bind(id).first<string>('id');
+    if (recipient) await refuseStopped(root,recipient);
+    const research = evidence===null ? null : await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(evidence);
     if (research?.refusal) throw new ToolRefusal('resource_unavailable',research.refusal,{reason:research.refusal,
-      next:`Read the person's claims at orbit://prospects/${research.companyId} (prospects:read). Record what is missing or out of date with orbit.prospects.record_claim, then resend with the current email_eligibility claim's id and a new idempotency_key.`});
+      next:`${known ? 'This person has written back or is a client, so evidence_id may be null. Otherwise read' : 'Read'} the person's claims at orbit://prospects/${research.companyId} (prospects:read). Record what is missing or out of date with orbit.prospects.record_claim, then resend with the current email_eligibility claim's id and a new idempotency_key.`});
+    // Nobody has read what an unlinked letter says. Only an enquiry's own answer goes out beside one.
+    const writingTo = continuing ? String(args.contact_id) : research && recipient;
+    if (writingTo) await refuseUnlinked(root,writingTo);
     const history = continuing
-      ? await conversation(db,root,args,await new AgentAccess(bindings,ctx).fullOperator(),research) : null;
+      ? await conversation(db,root,args,await new AgentAccess(bindings,ctx).fullOperator(),research,known,ctx.now()) : null;
+    if (known) requireAnswering();
     const sql = history?.sql ?? candidateSql(db,research ? 'research' : 'inquiry');
     const input = history?.input ?? inquiryDisclosure;
-    const candidate = await root.prepare(sql).bind(id,actor,revision,null,String(args.evidence_id),input).first<Candidate>();
+    const candidate = await root.prepare(sql).bind(id,actor,revision,null,evidence,input).first<Candidate>();
     if (!candidate || !email.safeParse(candidate.recipient).success) {
-      if (continuing) unavailable('This needs a fresh draft on your open deal, an exact permitted recipient, current evidence and an unambiguous accepted message. Check for a newer reply, stop or competing delivery.');
-      throw await contactRefusal(bindings,{id,revision,evidenceId:String(args.evidence_id),actor,recordMail:isRecordMailDatabase(db),research});
+      if (continuing) unavailable(known
+        ? 'This needs a draft written after the latest letter, on a deal you own that is open or won (a lost deal can only be answered), to the person’s current address, with every earlier email sent by you and none bounced, unsubscribed or reported. Check for a stop, a booked callback or another seller’s mail.'
+        : 'This needs a fresh draft on your open deal, an exact permitted recipient, current evidence and an unambiguous accepted message. A person who has never written back gets one second touch, and none once other mail with them is on record, here or in the history from another CRM.');
+      throw await contactRefusal(bindings,{id,revision,evidenceId:String(evidence),actor,recordMail:isRecordMailDatabase(db),research});
     }
     // A check must not create a matching context during discovery or approval.
     const tokens = await (await privacyMatcher(root,[]))(candidate.recipient);
@@ -234,7 +253,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     // An email the agent starts repeats any logged send. An answer repeats one only if it went after the person asked.
     const asked = research || continuing ? null : await root.prepare('SELECT occurred_at FROM signals WHERE id=?').bind(candidate.evidence_id).first<string>('occurred_at');
     const logged = continuing ? null : await loggedContact(root,candidate.contact_id,asked);
-    return {logged,asked,id,revision,db,sql,input,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
+    return {logged,asked,id,revision,db,sql,input,known,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut};
   }
 
   type Prepared = Awaited<ReturnType<typeof prepare>>;
@@ -250,7 +269,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     if (!shown) throw alreadyContacted(prepared,true);
   }
   async function summary(prepared:Prepared) {
-    const {logged,id,revision,candidate,research,rendered:{review},mail,optOut,thread} = prepared;
+    const {logged,id,revision,candidate,research,known,rendered:{review},mail,optOut,thread} = prepared;
     const sender = bindings.MAIL_FROM!;
     const fingerprint = await digest({candidate,...(thread?{thread}:{}),render:review.reviewHash,optOut,sender,provider:mail.provider,
       replyTo:bindings.MAIL_REPLY_TO??null,optOutOrigin:mail.optOutOrigin??null,
@@ -259,19 +278,24 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     return {
       target:{id,name:review.subject},recipients:[review.recipientEmail],
       items:[
-        ...(thread?.replySignalId ? ['The agent identifies a clear current request after reviewing the full thread and exact answer.',
+        ...(thread?.replySignalId ? ['The agent answers after reviewing the full thread and exact answer.',
           'Request review SHA-256: '+thread.clearRequestSha256] : []),
+        // A person decides here with the agent's reading of a possible refusal in view.
+        ...(thread?.reading ? [exactText('A letter could be a refusal. The agent reads it as',thread.reading.text),
+          `Letters read: ${thread.reading.signalIds.join(', ')}`] : []),
         ...(thread ? [
-          thread.replySignalId ? `Answer inbound question: ${thread.replySignalId}` : 'Second touch after one unanswered email.',
+          thread.replySignalId ? `Answer inbound question: ${thread.replySignalId}`
+            : known ? 'New letter to someone who has written back or is a client.' : 'Second touch after one unanswered email.',
           `Prior accepted message: ${thread.messageId}`,`Contact: ${candidate.contact_id}`,
-          `Thread reference: ${thread.reference}`,
+          thread.reference ? `Thread reference: ${thread.reference}` : 'Starts a new thread.',
         ] : [research ? 'First one-to-one email from saved prospect research on the cited opportunity.' : 'First one-to-one email on the cited opportunity.']),
         ...(logged ? [loggedLine(logged)] : []),
         `Draft revision: ${revision}`,
         `Opportunity: ${candidate.opportunity_id}`,
         ...(research ? research.claims.map(item=>`Evidence ${item.dimension} ${item.value}: ${
           item.source.kind==='external' ? `${item.source.url} (${item.source.version})` : `signal ${item.source.id}`
-        }, observed ${item.observedAt}, ${item.basis}, expires ${item.expiresAt}`) : [`Linked enquiry: ${candidate.evidence_id}`]),
+        }, observed ${item.observedAt}, ${item.basis}, expires ${item.expiresAt}`)
+          : [candidate.evidence_id===null ? 'Basis: their own letters or their won deal' : `Linked enquiry: ${candidate.evidence_id}`]),
         `Installation sender: ${sender}`,
         ...(bindings.MAIL_REPLY_TO?[`Reply-to: ${bindings.MAIL_REPLY_TO}`]:[]),
         `Opt-out: ${optOut.carries?'Included':'Off under the saved one-to-one settings'}`,
@@ -303,7 +327,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   return defineTool({
     ...(continuing ? conversationTool : {
       name,scope:'outreach:send',title:'Contact a prospect using the exact saved email draft',
-      description:'Submit the exact saved first email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim. Someone who asked a question and has not agreed to marketing gets only the answer. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
+      description:'Submit the exact saved first email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
       clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
       inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
     }),
@@ -359,7 +383,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
           ...(prepared.history?.guards(write,ctx.now())??[]),
           ...suppressionContextFence(write,tokens),
           ...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
-          fence(write,prepared,ctx,null,ctx.now())
+          fence(write,prepared,ctx,null,ctx.now()),
+          ...(prepared.history?.record(write,actor)??[]),
         ]}
       });
 
@@ -373,7 +398,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         // Cited research that expires before submission no longer supports the touch.
         if (research && new Date(at).toISOString()>=research.expiresAt) return false;
         if (prepared.thread && (message.reference_ids!==prepared.thread.reference || message.subject!==review.subject
-          || message.body!==review.body || message.opportunity_id!==candidate.opportunity_id || message.operator_id!==actor)) return false;
+          || message.body!==review.body || message.opportunity_id!==candidate.draft_opportunity_id || message.operator_id!==actor)) return false;
         const [optOutGuard] = bindOptOut(mailWrite,message.id,id,optOut);
         // Keep the history assertion and provider claim in one D1 batch.
         // Separate statements keep the combined record-mail and conversation
@@ -381,9 +406,9 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         const native = write.prepare(`UPDATE ${messageTable} SET mailbox_submission_claimed=1,updated_at=?
           WHERE id=? AND state='queued' AND mailbox_submission_claimed=-1
           AND ${currentSubmission(db,messageTable,draftTable)}
-          ${prepared.thread?`AND draft_id=? AND operator_id=? AND revision=? AND opportunity_id=? AND contact_id=?
+          ${prepared.thread?`AND draft_id=? AND operator_id=? AND revision=? AND opportunity_id IS ? AND contact_id=?
             AND recipient_email=? AND subject=? AND body=? AND reference_ids=?`:''}`)
-          .bind(new Date(at).toISOString(),message.id,...(prepared.thread?[id,actor,revision,candidate.opportunity_id,
+          .bind(new Date(at).toISOString(),message.id,...(prepared.thread?[id,actor,revision,candidate.draft_opportunity_id,
             candidate.contact_id,review.recipientEmail,review.subject,review.body,prepared.thread.reference]:[]));
         try {
           const committed = await mailWrite.batch([

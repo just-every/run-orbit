@@ -6,10 +6,10 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/bas
 import {isolatedDatabase} from './isolated-database';
 
 /** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
-export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; config?:string; setup?:object; respond?:()=>Promise<Response>},eventKey=mail?.eventKey){
+export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; config?:string; setup?:object; owner?:string; respond?:()=>Promise<Response>},eventKey=mail?.eventKey){
  const port=await availablePort(),origin='https://127.0.0.1:'+port,issuer='https://business.example.test',installationId='orbit-forms',business='test-business';
  const {privateKey,publicKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
- const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},email='owner@orbit.example.test';
+ const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},email=mail?.owner??'owner@orbit.example.test';
  const ctx={origin,business,person:{sub:'company-owner',email},agentId:'forms-agent',consent:'forms-consent',
   signer:{issuer,installationId,privateKey,kid:'test'},surface:{specialist:'sales rep',tools:[]},seq:0,revision:0};
  const fixture=await isolatedDatabase();
@@ -94,6 +94,8 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   assert.equal((await request('/api/rer/agent-policy',{policy:envelope.policy})).status,200);
   ctx.seq++;ctx.revision++;
  }
+ /** The Business sends the same policy again before it expires. Its revision stays, so earlier decisions hold. */
+ const refresh=()=>{ctx.revision--;return adopt();};
  const dispose=async()=>{await runtime.teardown();await fixture.dispose();assert.equal(outbound,0);};
  try{
   worker=await start();
@@ -130,6 +132,6 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    const result=await emitted.scheduled({cron:'* * * * *',scheduledTime:new Date()});
    assert.equal(result.outcome,'ok');
   };
-  return {request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,dispose,restart,settings,tick,stop:()=>settings(2,true)};
+  return {request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,refresh,dispose,restart,settings,tick,stop:()=>settings(2,true)};
  }catch(error){await dispose();throw error;}
 }

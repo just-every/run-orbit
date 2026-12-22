@@ -42,7 +42,7 @@ export interface PlannedSend {
   afterLog:boolean;
 }
 export interface ActualSend {
-  source:'log'|'mailbox'|'by_hand'|'orbit'; id:string; at:string|null; dayOnly:boolean;
+  source:'log'|'mailbox'|'old_crm'|'by_hand'|'orbit'; id:string; at:string|null; dayOnly:boolean;
   subject:string|null; body:string|null; step:string|null; campaign:string|null; status:string|null; log:string|null;
 }
 export interface PlannedPerson {

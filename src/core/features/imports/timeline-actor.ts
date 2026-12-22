@@ -15,7 +15,7 @@ export function importTimelineActor(entry: {
   source: string;
   payloadJson: string;
 }): string | null {
-  const sourceKind:Record<string,string>={'import.note':'note','manual.call':'call','manual.meeting':'meeting','task.created':'task-entry'};
+  const sourceKind:Record<string,string>={'import.note':'note','manual.call':'call','manual.meeting':'meeting','import.email':'email','task.created':'task-entry'};
   const kind=sourceKind[entry.kind];
   if (!kind || !Object.hasOwn(vendors, entry.source)) return null;
   if (entry.actorType !== 'import' && !(kind==='note' && entry.actorType === 'source' && entry.actorId === null)) return null;

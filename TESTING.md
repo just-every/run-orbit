@@ -355,8 +355,8 @@ After a source change, stage the reviewed files including new tests and run
 - `enquiry-consent.mjs` sends the same enquiry with different agreed words: a
   reply line, a marketing line, both, the older sentence and other wording. It
   checks that someone who only asked a question gets one answer and no
-  researched email, and that an email in a loaded send log since they asked
-  stops an unapproved answer.
+  researched email, that an email in a loaded send log since they asked
+  stops an unapproved answer, and that an enquiry asking to be left alone gets none.
 - `source-results.mjs` records spend and job costs and compares sources by week.
   `switch-on.mjs` loads past sends and reads the plan before sending is on.
 - `workflow-custody.mjs` distinguishes bearer expiry from signed policy expiry.
@@ -650,6 +650,26 @@ answered reply, a refund and a refusal.
 "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/lead-continuity.mjs
 ```
 
+## Thirty letters
+
+`tests/agent-door/letters.mjs` reads and answers thirty invented letters in
+English, German and Spanish on the emitted Worker: plain stops, polite refusals,
+ordinary sentences with “not”, anger, absence notes, clients with a new subject
+and clients silent for two months. It prints what the agent could do with each,
+then checks that no stop was missed. `letters-script.mjs` holds the letters. The
+script plays the customers, and the owner once to link a letter that starts its
+own thread. English also tries people who withdrew marketing, who have email or a
+stop in the history from another CRM, and whose letter nobody has linked. Run the languages side by side after `build:app`, about a minute:
+
+```sh
+for language in en de es; do
+  "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/letters.mjs $language &
+done; wait
+```
+
+`tests/support/reply-reading-proof.ts` holds the stop sentences themselves. Add a
+sentence there when one is missed. `tests/core/launch-reply-sender.test.ts` runs it.
+
 ## Working sales week
 
 `tests/agent-door/sales-week.mjs` plays five days of an invented company's
@@ -662,4 +682,20 @@ is moved, so the week always starts on a Monday after today. After
 
 ```sh
 "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/sales-week.mjs
+```
+
+## Moving in from HubSpot
+
+`tests/agent-door/move-in.mjs` takes an invented company of six off HubSpot on
+a Friday and works its next week in Orbit on the emitted Worker. The company,
+its mess and the page each export file rests on are in
+`tests/fixtures/hubspot-faro`. The script compares every deal, its value, close
+date and stage, the open tasks and every person’s permission with what the
+company had, saves the next step for the 40 people halfway through a sequence,
+and tries to write to someone who should not be written to. It plays the owner’s
+part (approving the team and the plan) and the customers’ part (the form). Most
+of its time is the import itself: allow about six minutes.
+
+```sh
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/move-in.mjs
 ```

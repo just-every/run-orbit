@@ -14,6 +14,8 @@ export async function taskAuthority(db: D1Database, actor: AuthenticatedOperator
  if (!result.allowed) throw new TaskError(403, 'An active full operator session is required.');
  return fence;
 }
+/** An agent has no session. The door's own database fences its person and grant in the same batch. */
+export const agentTaskAuthority = (operatorId: string): Fence => ({sql: `${activeTaskOwner} AND ${tasksAvailable}`, args: [operatorId]});
 export function taskGuard(db: D1Database, fence: Fence, authority = false) {
  return db.prepare(`INSERT INTO sales_task_guards(id,authority,revision) SELECT ?,${authority ? `CASE WHEN ${fence.sql} THEN 1 ELSE 0 END,1` : `1,CASE WHEN ${fence.sql} THEN 1 ELSE 0 END`}`).bind(createId(), ...fence.args);
 }

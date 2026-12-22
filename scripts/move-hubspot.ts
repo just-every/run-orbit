@@ -6,6 +6,7 @@ import {z} from 'zod';
 import {credentials, loopback, privateText} from './capture-proof/input.mjs';
 import {nativeId} from '../src/core/features/imports/source';
 import {readHubSpotExport, type Finding, type SourceRow} from './hubspot-export';
+import {byReason, inOrbit} from './hubspot-switch';
 
 type Export = Awaited<ReturnType<typeof readHubSpotExport>>;
 export type RequestOrbit = (path:string, method?:'GET'|'POST', body?:unknown) => Promise<Response>;
@@ -42,7 +43,7 @@ function totals(rows:SourceRow[], omitted:Finding[], carried:boolean){
  return counts;
 }
 const key = (row:SourceRow) => `${row.kind}/${row.file}#${row.row}`;
-const reviewLocation = (row:SourceRow) => row.reviewFile ? `${row.kind}/${row.reviewFile}#${row.reviewRow}` : key(row);
+const reviewLocation = (row:SourceRow) => row.reviewFile ? `${row.reviewKind??row.kind}/${row.reviewFile}#${row.reviewRow}` : key(row);
 const location = ({kind,file,row,id}:SourceRow) => ({kind,file,row,id});
 
 async function ownerSettings(request:RequestOrbit){
@@ -132,10 +133,13 @@ export async function moveReceipt(request:RequestOrbit, source:Export, prepared:
    else if(native.record.contactability!=='contactable') omitted.push({...location(row),reason:'An email stop or existing Orbit permission took precedence over this opt-in.'});
   }
  }
+ const notCarried = new Set(omitted.map(row=>`${row.kind}:${row.id}`));
+ const linked = new Map(source.rows.flatMap(row=>{const recordId=outcomes.get(reviewLocation(row))?.recordId; return recordId ? [[`${row.kind}:${row.id}`,recordId] as const] : [];}));
+ const atTheSwitch = inOrbit(source.atTheSwitch,(kind,id)=>notCarried.has(`${kind}:${id}`) ? null : linked.get(`${kind}:${id}`) ?? nativeId(`orbit:hubspot:${source.input.account}`,kind,id));
  const rows = [...source.rows,...source.members,...source.subscriptions];
  return {review:reviewKey.parse(review),job,addedMembers:added,counts:totals(rows,omitted,apply),
   ...(apply ? {} : {eligible:totals(rows,omitted,true)}),
-  reportedNotCarried:omitted,warnings:deviations,
+  reportedNotCarried:omitted,warnings:deviations,sharedDomains:source.sharedDomains,atTheSwitch,
   unassignedOwners:review.owners.filter(owner=>!owner.ownerId).map(({count})=>({count})),
   ...(source.config.subscriptions ? {subscriptionType:source.config.subscriptions.type} : {})};
 }
@@ -178,12 +182,15 @@ export async function orbitConnection(origin:string, sessionFile?:string, devKey
   if(login.status!==303 || !session) throw new Error(`Local Orbit owner sign-in returned HTTP ${login.status} or no session.`);
   cookie = session.split(';',1)[0];
  }
- const timeLimit = AbortSignal.timeout(8*60_000);
  return (path,method='GET',body) => fetch(`${url.origin}/api/v1/${path}`,{
   method,headers:{Cookie:cookie,Origin:url.origin,'Content-Type':'application/json',...(devKey?{'x-rer-dev-key':devKey}:{})},
-  redirect:'error',signal:timeLimit,...body===undefined?{}:{body:JSON.stringify(body)},
+  redirect:'error',signal:AbortSignal.timeout(2*60_000),...body===undefined?{}:{body:JSON.stringify(body)},
  });
 }
+
+type Receipt = Awaited<ReturnType<typeof moveReceipt>>;
+/** What the command prints: each reason once. The receipt file has every row. */
+const shortReceipt = (receipt:Receipt) => ({...receipt,reportedNotCarried:byReason(receipt.reportedNotCarried),warnings:byReason(receipt.warnings)});
 
 async function main(){
  const {values,positionals:args} = parseArgs({
@@ -193,14 +200,16 @@ async function main(){
  if(args.length!==1 || !['plan','apply'].includes(args[0]) || !values.origin || !values.manifest || !values['receipt-file']){
   throw new Error('Usage: pnpm exec tsx scripts/move-hubspot.ts plan|apply --origin URL --session-file FILE|--dev-key-file FILE --manifest FILE --receipt-file FILE [--confirm-team for plan]');
  }
- console.error('Reading HubSpot export files');
- const source = await readHubSpotExport(values.manifest);
  const output = values['receipt-file'];
  const previousText = await readFile(output,'utf8').catch((error:NodeJS.ErrnoException)=>{
   if(error.code!=='ENOENT') throw error;
   return null;
  });
  const previous = previousText===null ? null : JSON.parse(previousText);
+ // A visit booked for tomorrow is work today and history next week. Read the export as it was planned.
+ const readAt:number = previous?.readAt ?? Date.now();
+ console.error('Reading HubSpot export files');
+ const source = await readHubSpotExport(values.manifest,readAt);
  const origin=new URL(values.origin).origin;
  if(previous && previous.origin!==origin) throw new Error('This receipt belongs to another origin or predates destination binding. Plan again with a new receipt path.');
  if(previous && previous.digest!==source.digest) throw new Error('The manifest or selected export changed after review. Choose a new receipt path to plan again.');
@@ -212,15 +221,15 @@ async function main(){
    const saved = reviewKey.parse(previous.review);
    const current = await json<Review>(request,`imports/${saved.id}`);
    if(current.fingerprint!==saved.fingerprint) throw new Error('Orbit withdrew or changed this review. Plan again with a new receipt path.');
-   console.log(JSON.stringify(previous.receipt));
+   console.log(JSON.stringify(shortReceipt(previous.receipt)));
    return;
   }
   console.error('Preparing the Orbit review');
   const prepared = await prepareMove(request,source,!!values['confirm-team']);
   const receipt = await moveReceipt(request,source,prepared);
   const {review,...team} = prepared;
-  await writeFile(output,JSON.stringify({origin,review:reviewKey.parse(review),team,receipt,digest:source.digest,confirmedTeam:!!values['confirm-team']},null,2)+'\n',{mode:0o600,flag:'wx'});
-  console.log(JSON.stringify(receipt));
+  await writeFile(output,JSON.stringify({origin,review:reviewKey.parse(review),team,receipt,digest:source.digest,readAt,confirmedTeam:!!values['confirm-team']},null,2)+'\n',{mode:0o600,flag:'wx'});
+  console.log(JSON.stringify(shortReceipt(receipt)));
  } else {
   if(values['confirm-team']) throw new Error('Use --confirm-team only with plan.');
   if(!previous) throw new Error('Plan and review the import before applying it.');
@@ -236,7 +245,8 @@ async function main(){
     reportedCheckpoint = job.checkpoint;
    }
   });
-  console.log(JSON.stringify(receipt));
+  await writeFile(output,JSON.stringify({...previous,applied:receipt},null,2)+'\n',{mode:0o600});
+  console.log(JSON.stringify(shortReceipt(receipt)));
  }
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){

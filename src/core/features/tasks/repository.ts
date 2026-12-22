@@ -32,7 +32,7 @@ export async function taskHistory(db: D1Database, id: string): Promise<TaskHisto
  WHERE l.task_id=? ORDER BY e.occurred_at DESC,e.id LIMIT 100`).bind(id).all<Omit<TaskHistory, 'payload'> & {payload_json: string;actor_type:string;actor_id:string|null;source:string}>()).results;
  return rows.map(({payload_json,actor_type,actor_id,source,...row}) => ({...row,actorName:importTimelineActor({id:row.id,kind:row.kind,actorType:actor_type,actorId:actor_id,source,payloadJson:payload_json})??row.actorName,payload:JSON.parse(payload_json)}));
 }
-export interface TaskQuery {view: 'today' | 'overdue' | 'all'; owner?: string; date?: string; offset: number}
+export interface TaskQuery {view: 'today' | 'overdue' | 'open' | 'all'; owner?: string; date?: string; dueThrough?: string; offset: number}
 export async function listTasks(db: D1Database, actorId: string, query: TaskQuery): Promise<TaskList> {
  const [workspace, operators] = await Promise.all([
   db.prepare("SELECT timezone FROM workspace_settings WHERE id='workspace'").first<{timezone: string}>(),
@@ -47,6 +47,7 @@ export async function listTasks(db: D1Database, actorId: string, query: TaskQuer
  if (query.view === 'overdue') {clauses.push('t.due_at<?'); args.push(now);}
  const date = query.date ?? (query.view === 'today' ? today : null);
  if (date) {clauses.push('t.due_at>=? AND t.due_at<?'); args.push(...taskDayWindow(date, timezone));}
+ if (query.dueThrough) {clauses.push('t.due_at<?'); args.push(taskDayWindow(query.dueThrough, timezone)[1]);}
  const rows = (await db.prepare(`${taskSelect} ${clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''}
  ORDER BY t.due_at,CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,t.id LIMIT 101 OFFSET ?`).bind(...args, query.offset).all<JoinedTask>()).results;
  return {tasks: rows.slice(0, 100).map(presentTask), operators: operators.results, timezone, today, actorId, view: query.view, date, offset: query.offset, more: rows.length > 100};

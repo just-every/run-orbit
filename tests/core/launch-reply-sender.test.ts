@@ -8,8 +8,10 @@ import {createMailEventRoutes} from '../../src/core/features/outreach/provider-r
 import {createId} from '../../src/core/shared/ids';
 import {signedReplies,bindReturnMailbox,routeReply,seedAcceptance} from '../support/signed-reply';
 import {contactFollowUpStopProof} from '../support/contact-follow-up-stop';
+import {proveReplyReading} from '../support/reply-reading-proof';
 
 test('OUT-004 OUT-007 DATA-002 signed reply headers cannot impersonate another contact; normalized legitimate threads apply once to their sender only',async()=>{
+ proveReplyReading();
  const f=await launchFixture();try{
   const a=await f.customer(),b=await f.customer(),sentA=await f.message(a.contactId,a.opportunityId,'accepted'),sentB=await f.message(b.contactId,a.opportunityId,'accepted'),scheduledA=await f.message(a.contactId,a.opportunityId),scheduledB=await f.message(b.contactId,a.opportunityId);
   await f.db.prepare('INSERT INTO opportunity_contacts VALUES(?,?,0,?)').bind(a.opportunityId,b.contactId,new Date().toISOString()).run();

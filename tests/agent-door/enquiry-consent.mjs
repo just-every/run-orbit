@@ -119,6 +119,15 @@ try {
   assert.equal(sends.length,total+2);
   assert.equal((await contact(both.person,both.id)).data?.state,'accepted');
 
+  // The words that allow a reply do not outweigh a plain stop in the message itself.
+  const stop = enquiry('robin-stop@example.test',replyLine);
+  stop.data.message = 'Please remove me from your list.';
+  await deliver(stop);
+  const stopped = await find(stop.eventId);
+  assert.match(stopped.why_not??'',/asked not to be written to/);
+  assert.equal((await contact({contactId:stopped.contact_id,opportunityId:stopped.opportunity_ids[0]},stopped.id)).code,'resource_unavailable');
+  assert.equal(sends.length,total+3);
+
   // The source the website named is credited with its enquiries.
   const {sources} = await done('sources.results',{},'reports:read');
   assert.ok(sources.some(item=>item.source==='Direct'&&item.leads>0),JSON.stringify(sources));

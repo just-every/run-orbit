@@ -7,9 +7,17 @@ interface State {
   revision:number;is_stale:number;stale_reason:string|null;recipient_email:string|null;recipient_contact_id:string|null;
   opportunity_id:string|null;owner_id:string|null;lifecycle:string|null;company_id:string|null;
   contact_email:string|null;contactability:string|null;on_deal:number;
-  message_id:string|null;message_state:string|null;corresponded:number;by_hand:number;question_only:number;marketing_withdrawn:number;import_review:number;
+  message_id:string|null;message_state:string|null;corresponded:number;by_hand:number;brought:string|null;question_only:number;marketing_withdrawn:number;import_review:number;
 }
 const refusal=(message:string,next:string,details:object={})=>new ToolRefusal('resource_unavailable',message+' Nothing was sent.',{reason:message,next,...details});
+
+/** Email with this person or on this deal that came with the company's history from another CRM.
+ * It was sent from there, so the next one is not a first email. An enquiry the person made
+ * afterwards may be answered: `since` is when it arrived. */
+export const broughtMail=(deal:string,contact:string,since?:string)=>`EXISTS(SELECT 1 FROM timeline_entry_records brought
+      JOIN timeline_entries mail ON mail.id=brought.timeline_entry_id AND mail.kind='import.email'
+      WHERE (brought.record_type='opportunity' AND brought.record_id=${deal} OR brought.record_type='contact' AND brought.record_id=${contact})
+        ${since?`AND mail.occurred_at>=${since}`:''})`;
 
 /** The first email's candidate query already refused. Name the one fact that
  * refused it and the call that moves on. This decides nothing: an unexplained
@@ -26,6 +34,10 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
       EXISTS(SELECT 1 FROM timeline_entry_records l JOIN timeline_entries e ON e.id=l.timeline_entry_id
         WHERE l.record_type='opportunity' AND l.record_id=o.id AND e.kind='draft.sent-by-hand') AS by_hand,
       ${questionOnlySql('c.id')} AS question_only,${marketingWithdrawnSql('c.id')} AS marketing_withdrawn,
+      (SELECT json_object('at',e.occurred_at,'direction',json_extract(e.payload_json,'$.direction'),'subject',json_extract(e.payload_json,'$.subject'))
+        FROM timeline_entry_records l JOIN timeline_entries e ON e.id=l.timeline_entry_id AND e.kind='import.email'
+        WHERE (l.record_type='opportunity' AND l.record_id=o.id OR l.record_type='contact' AND l.record_id=c.id)
+          AND (?2 OR e.occurred_at>=COALESCE((SELECT occurred_at FROM signals WHERE id=?3),'')) ORDER BY e.occurred_at DESC,e.id LIMIT 1) AS brought,
       EXISTS(SELECT 1 FROM crm_import_reviews WHERE safety_pending=1) AS import_review
     FROM ${input.recordMail?'record_mail_drafts':'drafts'} d
     LEFT JOIN opportunities o ON o.id=d.opportunity_id LEFT JOIN contacts c ON c.id=d.recipient_contact_id
@@ -33,13 +45,18 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
       UNION ALL SELECT id,draft_id,opportunity_id,state,first_attempt_at FROM record_mail_outbound_messages) prior
       ON (prior.draft_id=d.id OR prior.opportunity_id=o.id) AND (prior.state IN('queued','accepted','delivered','bounced','reconciling','delivery-unknown')
         OR prior.state IN('scheduled','cancelled') AND prior.first_attempt_at IS NOT NULL)
-    WHERE d.id=?1 LIMIT 1`).bind(id,research?1:0).first<State>();
+    WHERE d.id=?1 LIMIT 1`).bind(id,research?1:0,evidenceId).first<State>();
   if(!state)return refusal('No saved draft has this id.','Save the email with orbit.drafts.create for the deal and person, read it with orbit.drafts.read, then send its id and revision with a new idempotency_key.',{field:'id'});
   if(!state.opportunity_id)return refusal('This draft is not on a deal.','Save the email with orbit.drafts.create with kind opportunity, the deal’s id and the person’s contact_id.',{field:'id'});
   if(state.message_id)return refusal(`This deal already has an earlier email (state ${state.message_state}).`,
-    `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. For a reply or a second touch use orbit.prospects.continue (outreach:continue).`,{message_id:state.message_id});
+    `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. To answer, follow up or write about something new use orbit.prospects.continue (outreach:continue).`,{message_id:state.message_id});
   if(state.corresponded||state.by_hand)return refusal('An email with this person is already on record, so this is no longer a first email.',
-    'Read the conversation with orbit.signals.list and orbit.drafts.read, and leave the next message with the deal’s owner unless orbit.prospects.continue accepts it.');
+    'Read the conversation with orbit.signals.list and orbit.drafts.read, then write with orbit.prospects.continue (outreach:continue). Leave what it refuses to the deal’s owner.');
+  if(state.brought&&state.contactability==='contactable'){
+    const mail=JSON.parse(state.brought) as {at:string;direction:string;subject:string};
+    return refusal(`This person already has email from the company in the history brought from its old CRM (last ${mail.direction==='received'?'received':'sent'} ${mail.at}: “${mail.subject}”), so this is not a first email.`,
+      'Read orbit.records.history for the deal and the person. Save the next step as a task for the deal’s owner with orbit.tasks.create, who writes it from their own mailbox. If the person writes or sends an enquiry again, you can answer that.');
+  }
   if(state.lifecycle!=='open')return refusal(`This deal is recorded as ${state.lifecycle}.`,'Carry on with open deals. Only a person can reopen this one.');
   if(!state.owner_id)return refusal('This deal has no owner.',`If it is yours to work, set owner_id to ${actor} with orbit.records.update (records:write), then check and save the draft again.`);
   if(state.owner_id!==actor)return refusal('This deal belongs to another seller.','Leave the email with the deal’s owner, or ask a person to reassign the deal.');
