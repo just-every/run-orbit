@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {answerRequest, requestShown} from './approve-request';
+import type {ResearchTouchContext} from './prospect-research-touch-proof';
+
+const minute = 60_000, day = 86_400_000;
+
+/** PROSPECT-003: under a policy that lets everything run, the owner says yes to the first email the company starts.
+ * That yes covers the later ones until they take it back, and never sends more than the email it answered. */
+export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, call, read, done, sends}: ResearchTouchContext) {
+  const db = bindings.DB, origin = bindings.AUTH_ORIGIN!, start = sends.length;
+  const error = (answer: any) => answer.body.result?._meta?.['com.runeditrun/error'];
+  const request = (answer: any): string => {
+    assert.equal(error(answer)?.code ?? 'approval_required', 'approval_required', JSON.stringify(answer.body));
+    return answer.body.result._meta['com.runeditrun/approval'].id;
+  };
+  const shown = (id: string) => requestShown(door, origin, cookie, id);
+  const answer = (id: string, review: any, action?: 'approve' | 'reject') => answerRequest(door, origin, cookie, id, review, action);
+  const standing = async () => (await (await door.handle(new Request(origin + '/agents/api/standing', {headers: {Cookie: cookie}})))!.json() as any).standing;
+  const takeBack = async () => {
+    const [row] = await standing();
+    assert.equal(row.revoked_at, null);
+    const response = await door.handle(new Request(origin + '/agents/api/standing/' + row.id + '/take-back', {method: 'POST', headers: {Cookie: cookie, Origin: origin}}));
+    assert.equal(response!.status, 200, await response!.clone().text());
+  };
+  const permission = async () => done(await read('orbit.start.read', {}, 'records:read')).first_email.state;
+  let made = 0;
+  const lead = async () => {
+    const name = 'yes-' + ++made, domain = name + '.example.test';
+    const {results: [person]} = done(await call('orbit.prospects.add', {source: {name: 'First email yes', asOf: new Date().toISOString()}, idempotency_key: name,
+      leads: [{company: {name, domain}, person: {name: 'Reader', email: ['reader', domain].join('@')}, fit: {value: 'fit', reason: 'Runs field crews.'},
+        eligibility: {value: 'supports', basis: 'Published business address.'}}]}));
+    return person;
+  };
+  const draft = async (person: any, subject: string) => {
+    const {id} = done(await call('orbit.drafts.create', {kind: 'opportunity', id: person.opportunityId, contact_id: person.contactId, subject, body: 'Would a route view help?', idempotency_key: crypto.randomUUID()}));
+    return {id, revision: done(await call('orbit.drafts.read', {id})).draft.revision};
+  };
+  const first = async (person: any) => {
+    const args = {...await draft(person, 'Routes'), evidence_id: person.firstEmailEvidenceId, idempotency_key: crypto.randomUUID()};
+    return {send: () => call('orbit.prospects.contact', args)};
+  };
+  const secondTouch = async (person: any, message: string) => {
+    tick(1000); // The clock is frozen, and a second touch is written after the first email went.
+    return call('orbit.prospects.continue', {...await draft(person, 'Routes again'), opportunity_id: person.opportunityId,
+      contact_id: person.contactId, message_id: message, evidence_id: person.firstEmailEvidenceId, reply_signal_id: null, idempotency_key: crypto.randomUUID()}, 'outreach:continue');
+  };
+
+  await adopt(autonomousPolicy());
+  if ((await standing())[0]?.revoked_at === null) await takeBack();
+  assert.equal(await permission(), 'first_asks');
+
+  // No: nothing is sent and nothing stands.
+  const declined = await first(await lead()), no = request(await declined.send());
+  assert.equal((await answer(no, await shown(no), 'reject')).status, 200);
+  assert.equal(error(await declined.send()).code, 'approval_rejected');
+  assert.deepEqual([sends.length, await permission()], [start, 'first_asks']);
+
+  // Yes, twice at once: one email and one standing approval. Another waiting request keeps its own answer.
+  const approvedLead = await lead(), approved = await first(approvedLead), waiting = await first(await lead());
+  const yes = request(await approved.send()), other = request(await waiting.send()), review = await shown(yes);
+  assert.deepEqual([review.approvers, review.yes], [['role:owner'], 'standing']);
+  assert.match(review.standing.words, /without asking you, until you take it back on the Agents page/);
+  assert.equal((await answer(yes, {...review, yes: undefined})).status, 409);
+  assert.equal((await answer(yes, {...review, yes: 'once'})).status, 409);
+  assert.equal(sends.length, start);
+  const answers = await Promise.all([answer(yes, review), answer(yes, review)]);
+  assert.ok(answers.some(item => item.status === 200), JSON.stringify(answers.map(item => item.status)));
+  const approvedMail = done(await approved.send());
+  assert.equal(approvedMail.state, 'accepted');
+  assert.equal(sends.length, start + 1);
+  assert.equal((await standing()).filter((row: any) => !row.revoked_at).length, 1);
+  assert.equal(await permission(), 'allowed');
+  assert.equal((await waiting.send()).body.result._meta['com.runeditrun/approval'].id, other);
+
+  // The next first email goes without asking, on that yes.
+  const later = await lead(), ran = await (await first(later)).send();
+  assert.equal(done(ran).state, 'accepted');
+  assert.equal(ran.body.result._meta['com.runeditrun/receipt'].standing_approval, (await standing())[0].id);
+  assert.equal(sends.length, start + 2);
+
+  // Taken back: the next one asks again, and so does the second touch no person began. The one they approved continues.
+  await takeBack();
+  assert.equal(await permission(), 'first_asks');
+  request(await (await first(await lead())).send());
+  request(await secondTouch(later, done(ran).id));
+  assert.equal(sends.length, start + 2);
+  assert.equal(done(await secondTouch(approvedLead, approvedMail.id)).state, 'accepted');
+  assert.equal(sends.length, start + 3);
+
+  // A yes given after hours sends nothing then. It stands, and the email goes in hours without another question.
+  const hours = new Date().setUTCHours(17, 58, 0, 0) - Date.now();
+  assert.ok(hours > 0);
+  tick(hours);
+  await adopt(autonomousPolicy());
+  const lateLead = await lead(), late = await first(lateLead), evening = request(await late.send()), asked = await shown(evening);
+  tick(3 * minute);
+  assert.equal((await answer(evening, asked)).status, 200);
+  assert.equal(error(await late.send()).code, 'outside_sending_hours');
+  assert.equal(sends.length, start + 3);
+  do tick(day); while ([0, 6].includes(new Date().getUTCDay()));
+  tick(-60 * minute);
+  await adopt(autonomousPolicy());
+  assert.equal(done(await (await first(lateLead)).send()).state, 'accepted');
+  assert.equal(sends.length, start + 4);
+  await takeBack();
+  assert.equal(await db.prepare('SELECT count(*) n FROM agent_door_standing_approvals WHERE revoked_at IS NULL').first('n'), 0);
+  console.log(JSON.stringify({proof: 'PROSPECT-003.first-email-yes', declined: 0, sent: sends.length - start}));
+}

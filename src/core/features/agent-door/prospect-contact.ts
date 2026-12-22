@@ -29,6 +29,7 @@ import {fullSeller} from './evidence';
 import {customerSender, senderMissing} from './mail-sender';
 import {loggedContact, loggedContactFence, type LoggedContact} from '../switch-on/logged-contact';
 import {AgentAccess, agentDatabase} from './native-access';
+import {assertStanding, firstEmailStanding, standingFence} from './first-emails';
 import {objectSchema, outputSchema, string} from './records';
 import {z} from 'zod';
 
@@ -343,11 +344,11 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   return defineTool({
     ...(continuing ? conversationTool : {
       name,scope:'outreach:send',title:'Answer an enquiry or send a first email from the exact saved draft',
-      description:'Submit the exact saved email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person, or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim, for a first email. Each enquiry permits one answer, also when earlier mail exists or its form has since changed or been taken down; any mail with the person since it arrived closes it. An answer to an enquiry goes at any time. A first email the company starts goes Monday to Friday, 08:00 to 18:00 the recipient’s time. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
+      description:'Submit the exact saved email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person, or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim, for a first email. Each enquiry permits one answer, also when earlier mail exists or its form has since changed or been taken down; any mail with the person since it arrived closes it. An answer to an enquiry goes at any time and waits for no first yes. The first email the company starts waits for the owner’s yes, as first_email in orbit.start.read says before you call. A first email the company starts goes Monday to Friday, 08:00 to 18:00 the recipient’s time. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
       clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
       inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
     }),
-    readOnly:false,classes:['external'],untrusted:true,outputSchema,
+    readOnly:false,classes:['external'],untrusted:true,outputSchema,standing:firstEmailStanding(root,continuing),
     target:async(args,ctx)=>{
       await admit(ctx);
       const id = String(args.id), db = await draftMailDatabase(root,id);
@@ -397,12 +398,12 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
           ...(prepared.history?.guards(write,ctx.now())??[]),
           ...suppressionContextFence(write,tokens),
           ...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
-          fence(write,prepared,ctx,prepared.heldId,ctx.now()),
+          fence(write,prepared,ctx,prepared.heldId,ctx.now()),...standingFence(write,ctx),
           ...(prepared.history?.record(write,actor)??[])
         ]};
-      const message = prepared.heldId ? await approval.resumeHeld(prepared.heldId,actor,immediateReview,now) : await approval.approve(id,revision,actor,{
+      const message = await (prepared.heldId ? approval.resumeHeld(prepared.heldId,actor,immediateReview,now) : approval.approve(id,revision,actor,{
         now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin,immediateReview
-      });
+      })).catch(async error=>{await assertStanding(root,ctx);throw error;});
 
       const outcomes = outcomeDatabase(root,ctx);
       const receiptDb = isRecordMailDatabase(db) ? recordMailDatabase(outcomes) : outcomes;
@@ -430,7 +431,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
           const committed = await mailWrite.batch([
             ...guards,optOutGuard!,...suppressionContextFence(write,tokens),
             ...(prepared.history?.guards(write,at)??[]),...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
-            fence(write,prepared,ctx,message.id,at),native,
+            fence(write,prepared,ctx,message.id,at),...standingFence(write,ctx),native,
             ...(route?[returnRouteStatement(mailWrite,message.id,route,new Date(at).toISOString())]:[])
           ]);
           return Boolean(committed.at(route?-2:-1)?.meta.changes);
@@ -456,6 +457,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
           WHERE id=? AND state='cancelled'`).bind(message.id).run();
         const logged = unlogged ? await loggedContact(root,candidate.contact_id,prepared.asked) : null;
         if (logged) throw alreadyContacted({...prepared,logged},ctx.approvers.length>0);
+        await assertStanding(root,ctx);
       }
       const receipt = await new ApprovalRepository(db).message(message.id);
       const uri = `orbit://outreach/${receipt.id}`, relay = prepared.company && await relayReceipt(db,message.id);

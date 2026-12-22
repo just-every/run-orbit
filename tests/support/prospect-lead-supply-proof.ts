@@ -2,6 +2,7 @@ import {routeReply} from './signed-reply';
 import assert from 'node:assert/strict';
 import {createMailEventRoutes} from '../../src/core/features/outreach/provider-routes';
 import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {approve} from './approve-request';
 import type {ResearchTouchContext} from './prospect-research-touch-proof';
 
 const day = 86_400_000;
@@ -10,7 +11,7 @@ const at = (local: string, domain: string) => [local, domain].join('@');
 /** PROSPECT-001/002: an agent supplies its own leads from sources it chose,
  * deduped and with suppression honoured; a lead it added takes the first email
  * as-is, and the supply numbers by source follow it to the reply. */
-export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read, native, done, sends, providerKeys}: ResearchTouchContext) {
+export async function prospectLeadSupplyProof({tick, bindings, door, cookie, adopt, call, read, native, done, sends, providerKeys}: ResearchTouchContext) {
   const db = bindings.DB, origin = bindings.AUTH_ORIGIN!;
   const sentBefore = sends.length;
   await adopt(autonomousPolicy());
@@ -70,7 +71,11 @@ export async function prospectLeadSupplyProof({tick, bindings, adopt, call, read
     kind: 'opportunity', id: harbor.opportunityId, contact_id: harbor.contactId, subject, body: 'Would a weekly route view help your crews?', idempotency_key: 'leads-draft',
   }));
   const revision = done(await call('orbit.drafts.read', {id: draft.id})).draft.revision;
-  const sent = done(await call('orbit.prospects.contact', {id: draft.id, revision, evidence_id: harbor.firstEmailEvidenceId, idempotency_key: 'leads-touch'}));
+  const touch = {id: draft.id, revision, evidence_id: harbor.firstEmailEvidenceId, idempotency_key: 'leads-touch'};
+  const held = await call('orbit.prospects.contact', touch);
+  assert.equal(sends.length, sentBefore);
+  await approve(door, origin, cookie, held.body.result._meta['com.runeditrun/approval'].id);
+  const sent = done(await call('orbit.prospects.contact', touch));
   assert.equal(sent.state, 'accepted', JSON.stringify(sent));
   assert.equal(sends.length, sentBefore + 1);
   assert.equal(sends.at(-1)!.personalizations?.[0]?.to[0]?.email, ines);

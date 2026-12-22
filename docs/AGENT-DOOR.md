@@ -73,9 +73,8 @@ decides every call. It also says how these stand:
   people outside the company goes out: `on`, `off`, or `not_known` until the
   first try. `mail.ready` is `null` while that is not known. `mail.says` gives
   the reason in words.
-- `policy.first_email` is what company policy does now with your first email to
-  someone: `autonomous`, `review`, `approval`, `blocked` or `unset`. The send
-  call decides again.
+- `first_email` says whether your next first email to someone
+  [waits for a yes](#when-the-owner-has-to-say-yes). The send call decides again.
 - `deals.yours_without_email` counts your open deals nobody has written to yet.
   `drafts.saved` says for how many of those a first email is saved, and
   `drafts.refused` names those where a person discarded it, when and why.
@@ -91,11 +90,11 @@ decides every call. It also says how these stand:
    and why this person may be emailed, or
    [publish an enquiry form](#publish-and-renew-an-enquiry-form). When a lead has
    no reason to be emailed, its result says in `next` what to record.
-3. **The first email.** Save it with `orbit.drafts.create`. Read `policy` in
-   `orbit.start.read` before the send call. When it says `approval`, or the
-   owner wants to see the message first, give them the draft page
-   (`/app/drafts/<draft id>`) and wait for their word. Then follow
-   [Make a first contact](#make-a-first-contact). A refusal names the fact that
+3. **The first email.** Save it with `orbit.drafts.create`, then follow
+   [Make a first contact](#make-a-first-contact). `first_email` in
+   `orbit.start.read` says whether the
+   [owner has to say yes](#when-the-owner-has-to-say-yes) first. The approval
+   page shows them the exact email. A refusal names the fact that
    stopped it and the call that moves on. If the deal changed after the draft
    was saved, save a new draft. Only a person can revive the old one.
 4. **The reply.** `orbit.briefs.read` shows who answered.
@@ -1523,6 +1522,40 @@ cited source. A reply to the email lands on the same opportunity as an
 `email.replied` signal, cancels the deal’s scheduled follow-ups and puts the deal
 in NOW with the reason `Customer reply`.
 
+### When the owner has to say yes
+
+The first email the company starts waits for the owner’s yes, even where one
+policy rule for `*` lets everything run. Read `first_email` in `orbit.start.read`
+before you call `orbit.prospects.contact`. It reads the policy as it is now:
+
+- `first_asks`: the call opens a request for the owner and sends nothing. Their
+  yes sends that email. It also stands: from then on first emails to people who
+  have not written to the company, and one follow-up to each, go without asking.
+  Ask with one email, then carry on with other work until it is answered.
+- `allowed`: the email goes at once. The owner’s yes stands, or company policy
+  gives it: a rule for the class `external` that says `autonomous` is that yes,
+  while a rule for `*` alone is not. With a daily cap or other limit the policy
+  decides by itself, and past the limit its next rule does.
+- `allowed_with_review`: it goes at once and a person looks at it afterwards.
+- `each_asks`: company policy asks for a yes on every first email. One yes covers
+  one email.
+- `blocked` or `not_set`: do not call. A person changes the policy.
+
+A No sends nothing and changes nothing: the next first email asks again. Each
+request that waits needs its own answer, also after a yes to another one. The
+owner takes the yes back on the Agents page under **Standing approvals**. The
+next first email then asks again. A yes given outside the
+[sending hours](#when-it-may-be-sent) sends nothing then, but it stands: the
+request ends with `outside_sending_hours`, and you send the same draft revision
+again with a new `idempotency_key` when they open.
+
+These do not need that yes: an answer to an enquiry, a letter to somebody who has
+written back or is on a won deal, and the second touch after an enquiry’s answer
+or after a first email that a person sent or approved themselves. Company policy
+still decides each of them. The yes changes no other rule: refusals, the reason
+the person may be emailed, a loaded send log, sending hours, limits, Pause and
+Stop apply to every email.
+
 Wait for the receipt before preparing another touch. An uncertain receipt
 requires reconciliation before another submission. If the enquiry or
 mail authority is unavailable, retain the evidence and continue research.
@@ -1617,7 +1650,9 @@ This review cannot confer or override any of them.
   three letters in a row without an answer, one every 30 days. If they withdrew
   their agreement to marketing, they get answers and no new letter.
 - **Anybody else** gets one second touch after one unanswered first email. Mail
-  brought from another CRM since that first email ends this too.
+  brought from another CRM since that first email ends this too. After a
+  researched first email that no person sent or approved, it needs the
+  [owner’s yes](#when-the-owner-has-to-say-yes) to first emails.
 
 [Who may be written to](#who-may-be-written-to) has the same rules for a first
 email.

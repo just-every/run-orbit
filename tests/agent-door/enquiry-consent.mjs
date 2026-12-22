@@ -105,7 +105,10 @@ try {
 
   // With the marketing line the first email may go, and then it is the only one.
   const keen = await lead(), agreed = await received((await operator('records/contact/'+keen.contactId)).record.email,replyLine+'\n'+newsLine);
-  assert.equal((await contact(keen,keen.firstEmailEvidenceId)).data?.state,'accepted');
+  // It is the first email this company starts, so the owner says yes to it.
+  const held = await contact(keen,keen.firstEmailEvidenceId), request = '/agents/api/approvals/'+held.meta['com.runeditrun/approval'].id;
+  const {approval} = await (await native(request)).json();
+  assert.equal((await native(request+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes})).status,200);
   assert.equal((await contact(keen,agreed.id)).code,'resource_unavailable');
   assert.equal(sends.length,total+2);
 

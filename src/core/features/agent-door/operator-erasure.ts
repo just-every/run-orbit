@@ -10,9 +10,11 @@ import { operatorAgentArtifacts } from './erasure';
  * The tombstone ties every redacted record and retirement marker back to the `operator.erased` audit entry.
  */
 export async function operatorRetirementStatements(db: D1Database, operatorId: string, secret: string | undefined, tombstone: Tombstone): Promise<D1PreparedStatement[]> {
-  return agentErasureStatements({
+  return [...await agentErasureStatements({
     db, map: operatorAgentArtifacts, secret: secret ?? '',
     subject: { values: JSON.stringify([operatorId]), policyRefs: JSON.stringify(await operatorPolicyRefs(db, operatorId)) },
     tombstone, checkpoint: () => redactionStatements(db),
-  });
+  }),
+  // A standing approval ends with the owner who gave it. Its columns are immutable, so the row goes whole.
+  db.prepare('DELETE FROM agent_door_standing_approvals WHERE native_owner=?1 OR revoked_by=?1').bind(operatorId)];
 }

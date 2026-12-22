@@ -29,7 +29,8 @@ async function call(tool, args, scope) {
     refusals.push({at: new Date().toISOString(), tool, refused});
     return {refused};
   }
-  return body.result.structuredContent;
+  const request = body.result._meta?.['com.runeditrun/approval'];
+  return request ? {request: request.id} : body.result.structuredContent;
 }
 async function act(tool, args, scope) {
   const answer = await call(tool, args, scope);
@@ -57,12 +58,25 @@ async function add(source, leads) {
   answer.results.forEach((row, i) => { book[leads[i].key] = {...leads[i], ...row}; });
   return answer;
 }
+let asked = 0;
+/** The owner's part: read the request and say yes. */
+async function ownerApproves(id) {
+  const path = '/agents/api/approvals/' + id, {approval} = await (await worker.native(path)).json();
+  assert.equal(approval.yes, 'standing');
+  assert.equal((await worker.native(path + '/approve', {revision: approval.revision, summary_sha256: approval.summary_sha256, yes: approval.yes})).status, 200);
+  asked++;
+}
 /** Prepare the exact text, then submit it under company policy. The mail edge is a local fake. */
 async function firstEmail(k, subject, body) {
   const d = book[k];
   const {id} = await write('drafts.create', {kind: 'opportunity', id: d.opportunityId, contact_id: d.contactId, subject, body}, 'drafts:write');
   const {draft} = await act('drafts.read', {id}, 'drafts:read');
-  const sent = await write('prospects.contact', {id, revision: draft.revision, evidence_id: d.firstEmailEvidenceId}, 'outreach:send');
+  const args = {id, revision: draft.revision, evidence_id: d.firstEmailEvidenceId, idempotency_key: key()};
+  let sent = await act('prospects.contact', args, 'outreach:send');
+  if (sent.request) {
+    await ownerApproves(sent.request);
+    sent = await act('prospects.contact', args, 'outreach:send');
+  }
   assert.equal(sent.state, 'accepted');
   Object.assign(d, {message: sent.id, reference: sends.at(-1).headers['Message-ID']});
 }
@@ -196,6 +210,7 @@ try {
   show('not closed', unclosed);
   show('refusals', refusals);
   show('calls', tally);
+  assert.equal(asked, 1, 'one yes covers every first email of the week');
   assert.deepEqual(unclosed, []);
   assert.deepEqual(by('won').map(d => [d.fields.title, d.fields.value_cents]), [['Maple Court Care: 6 sites', script.yearly(6)]]);
   const lost = Object.fromEntries(by('lost').map(d => [d.fields.id, d.fields.close_reason]));

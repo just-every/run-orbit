@@ -13,7 +13,8 @@ import {autonomousPolicy, heldPolicy} from '../../src/base/modules/agent-door/co
 import {mailTransportKeys} from './mail-transport-client';
 import {submitProspectInquiry} from './prospect-inquiry-fixture';
 import {enquiryAnswersProof} from './enquiry-answers-proof';
-import {prospectResearchTouchProof} from './prospect-research-touch-proof';
+import {firstEmailYesProof} from './first-email-yes-proof';
+import {prospectResearchTouchProof, type ResearchTouchContext} from './prospect-research-touch-proof';
 import type {CaptureSecurityProofContext} from './agent-door-capture-security-proof';
 
 export const prospectFixtureSender = {
@@ -249,8 +250,10 @@ export async function prospectFirstContactProof(context: TestContext, {
     assert.equal(await db.prepare("SELECT id FROM handoff_tasks WHERE id='new-id-same-callback'").first(),null);
     assert.equal(sends.length, 1);
 
-    await prospectResearchTouchProof({tick: ms => context.mock.timers.tick(ms), bindings, door, cookie, ownerId, adopt, call, native, done, sends, providerKeys,
-      read: (name, args, scope) => businessCall(name, args, {act: actor, scope}, name ? 'tools/call' : 'resources/read', ++rpc)});
+    const touches: ResearchTouchContext = {tick: ms => context.mock.timers.setTime(Date.now() + ms), bindings, door, cookie, ownerId, adopt, call, native, done, sends, providerKeys,
+      read: (name, args, scope) => businessCall(name, args, {act: actor, scope}, name ? 'tools/call' : 'resources/read', ++rpc)};
+    await prospectResearchTouchProof(touches);
+    await firstEmailYesProof(touches);
     await enquiryAnswersProof({app, tick: ms => context.mock.timers.tick(ms), bindings, cookie, adopt, call, done, sends});
   } finally {
     sendEdge.mock.restore();
