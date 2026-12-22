@@ -329,6 +329,17 @@
       ]
     },
     {
+      "name": "orbit.opp.lifecycle",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "OPP-001"
+      ]
+    },
+    {
       "name": "orbit.pipelines.list",
       "scope": "records:read",
       "readOnly": true,
@@ -2298,6 +2309,103 @@
           "standard"
         ],
         "policy": "autonomous"
+      }
+    },
+    {
+      "id": "closing_deal",
+      "tool": "orbit.records.create",
+      "args": {
+        "kind": "opportunity",
+        "record": {
+          "title": "Deal the customer declined",
+          "stage_id": {
+            "$from": "fixture",
+            "pointer": "/items/0/fields/stage_id"
+          },
+          "value_cents": 750000
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "closing_read",
+      "tool": "orbit.records.read",
+      "args": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "closing_deal",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "deal_closed",
+      "tool": "orbit.opp.lifecycle",
+      "args": {
+        "id": {
+          "$from": "closing_deal",
+          "pointer": "/id"
+        },
+        "state": "lost",
+        "reason": "Signed with another supplier",
+        "expected_revision": {
+          "$from": "closing_read",
+          "pointer": "/ref/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "closing_deal",
+          "pointer": "/id"
+        }
       }
     },
     {

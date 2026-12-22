@@ -338,6 +338,14 @@ and the supply report counts only supplied leads.
    `id`, `fields.stage_id`, `expected_revision` from `ref.revision` and a new
    key. Verify the same deal's `movementHistory` entry, actor, destination
    and time after receipt. A stage alone proves neither a reply nor a sale.
+6. **Close the deal when it is decided.** Call `orbit.opp.lifecycle`
+   (`records:write`) with the deal's `id`, `state` (`won`, `lost` or `open`
+   to reopen), `reason`, `expected_revision` from `ref.revision` and a new
+   key. Take the reason for a yes or a no from the reply. Use `lost` for
+   junk, a competitor or a poor fit. Closing cancels scheduled follow-ups and
+   marks drafts stale. It sends nothing and does not prove a payment.
+   `orbit.records.list` then shows `closed_at` and `close_reason`, and
+   `orbit.prospects.list` counts won and lost by source.
 
 For a lost draft or stage update response, retry with the same agent,
 arguments and key within 30 days of completion. Check current authority and read back the
@@ -1699,6 +1707,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.meetings.read` | `meetings:read` | standard |
 | `orbit.obligations.accept` | `handoffs:write` | standard |
 | `orbit.operations.read` | `operations:read` | standard |
+| `orbit.opp.lifecycle` | `records:write` | standard |
 | `orbit.pipelines.list` | `records:read` | standard |
 | `orbit.prospects.add` | `prospects:write` | standard |
 | `orbit.prospects.callback_status` | `prospects:read` | standard |

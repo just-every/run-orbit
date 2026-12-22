@@ -2104,7 +2104,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | `orbit.capture.captured_data` | Captured data | CAPTURE-007 | standard or external (+ sensitive · gated) | planned |
 | `orbit.capture.orbit_address` | Orbit address | CAPTURE-008 | standard or external (+ sensitive · gated · security) | planned |
 | `orbit.capture.calendar_link` | Calendar link | CAPTURE-009 | standard or external (+ sensitive · gated · security) | planned |
-| `orbit.opp.lifecycle` | Lifecycle | OPP-001 | standard | planned |
+| `orbit.opp.lifecycle` | Lifecycle | OPP-001 | standard | available |
 | `orbit.opp.independent_state` | Independent state | OPP-002 | standard | planned |
 | `orbit.opp.evaluation` | Evaluation | OPP-003 | standard | planned |
 | `orbit.opp.explainability` | Explainability | OPP-004 | standard | planned |

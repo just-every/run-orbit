@@ -75,6 +75,10 @@ step('protected_preview','reports.preview',{id:from('protected_definition','/id'
 step('protected_snapshot','reports.compute',{id:from('protected_definition','/id'),version:1,from:'2026-01-01T00:00:00Z',through:'2027-01-01T00:00:00Z',review_hash:from('protected_preview','/reviewHash')},sensitive);
 step('protected_report','reports.read',{id:from('protected_snapshot','/id')},sensitive);
 step('forecast_update','forecasts.update',{id:from('opportunity','/id'),forecast:{probability:40,category:'pipeline',closeDate:null,schedules:[],reason:'CRM estimate from current buyer evidence'}});
+step('closing_deal','records.create',{kind:'opportunity',record:{title:'Deal the customer declined',stage_id:from('fixture','/items/0/fields/stage_id'),value_cents:750000}});
+step('closing_read','records.read',{kind:'opportunity',id:from('closing_deal','/id')});
+step('deal_closed','opp.lifecycle',{id:from('closing_deal','/id'),state:'lost',reason:'Signed with another supplier',expected_revision:from('closing_read','/ref/revision')});
+journey.find(item=>item.id==='deal_closed').target={kind:'opportunity',id:from('closing_deal','/id')};
 step('active_workflows','workflows.list',{});
 step('save_workflow_draft','workflows.save_draft',{id:{$fixture:'workflow',pointer:'/id'},source_version:{$fixture:'workflow',pointer:'/version'},name:'synthetic-orbit-conformance-draft',definition:{trigger:{kind:'schedule',recordType:'opportunity',staleDays:14},conditions:[{field:'title',operator:'equals',value:'synthetic-orbit-no-trigger'}],actions:[{kind:'set',field:'title',value:'synthetic-orbit-draft-only'}]}});
 journey.find(item=>item.id==='save_workflow_draft').target={kind:'workflow',id:{$fixture:'workflow',pointer:'/id'}};

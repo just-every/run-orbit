@@ -620,3 +620,17 @@ Discard cursors and decision inputs. Verify access and records before
 resuming. On .55 require independent evidence as described in the
 [manager guide](docs/AGENT-DOOR.md#review-a-buyer-request-without-sending).
 No migration, link reconstruction, replay or resend is needed.
+
+## Working sales week
+
+`tests/agent-door/sales-week.mjs` plays five days of an invented company's
+sales agent on the emitted Worker: 40 leads from four sources, six quiet
+deals, six replies and a Friday report. `week-script.mjs` holds the people,
+dates and prices. The script plays the owner's part (handing over lists) and
+the customers' part (signed replies). Mail stops at a local edge. The clock
+is moved, so the week always starts on a Monday after today. After
+`build:app` it takes about a minute:
+
+```sh
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/sales-week.mjs
+```

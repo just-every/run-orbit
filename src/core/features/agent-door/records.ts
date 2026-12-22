@@ -136,6 +136,21 @@ export function recordTools(bindings:PlatformBindings) {
         const result=await restrictedEdit(db,actor,args.kind as RecordKind,String(args.id),args.fields,{access,expectedRevision:args.expected_revision as number|undefined});
         const uri=recordUri(String(args.kind),String(args.id));return {result,resources:[{uri,name:'Updated CRM record'}]};
       }}),
+    defineTool({name:'orbit.opp.lifecycle',title:'Close or reopen a deal',description:'Record that an open deal was won or lost, with the reason, or reopen a closed one. Cite what the customer wrote as the reason for a yes or a no; use lost for a lead that is junk, a competitor or not a fit. Closing takes the deal out of the queue, marks its drafts stale and cancels its scheduled follow-ups. It sends nothing and is never a payment or legal acceptance. Reopening keeps the stage and owner. orbit.records.list shows lifecycle, closed_at and close_reason.',scope:'records:write',readOnly:false,
+      inputSchema:objectSchema({id:string,state:{type:'string',enum:['won','lost','open']},reason:{type:'string',minLength:1,maxLength:2000,pattern:'\\S'}}),outputSchema,classes:['standard'],clauses:['OPP-001'],
+      target:async(args,ctx)=>({kind:'opportunity',id:(await readRecord(bindings,ctx,'opportunity',String(args.id))).ref.id}),
+      revision:async(args,ctx)=>(await readRecord(bindings,ctx,'opportunity',String(args.id))).ref.revision,
+      classify:async(args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();await readRecord(bindings,ctx,'opportunity',String(args.id));return standard();},
+      summary:async(args,ctx)=>({target:{id:String(args.id),name:String((await readRecord(bindings,ctx,'opportunity',String(args.id))).fields.title??args.id)},items:[`State: ${args.state}`,`Reason: ${args.reason}`]}),
+      run:async(args,ctx)=>{
+        const access=new AgentAccess(bindings,ctx),actor=await access.fullOperator(),id=String(args.id),state=args.state as 'won'|'lost'|'open';
+        const {ref,fields}=await readRecord(bindings,ctx,'opportunity',id);
+        if(fields.lifecycle===state)throw new ToolRefusal('invalid_arguments',`This deal is already ${state}. Nothing changed.`,{field:'state',reason:'unchanged',next:'Carry on; orbit.records.read shows its lifecycle, closed_at and close_reason.'});
+        // The native action commits only while the deal is still at the revision read here, or the one the caller named.
+        access.addDependencyFences(actor,revisionGuard('graph_records',id,actor.workspaceId,Number(args.expected_revision??ref.revision),'opportunity'),'lifecycle');
+        const result=await new RecordsRepository(agentDatabase(bindings.DB,access,actor,ctx)).lifecycle(id,state,String(args.reason),ctx.person.id);
+        return {result:{...result,reason:args.reason},resources:[{uri:recordUri('opportunity',id),name:state==='open'?'Reopened deal':'Closed deal'}]};
+      }}),
   ];
 }
 
