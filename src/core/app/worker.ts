@@ -9,7 +9,7 @@ import { staticAssetResponse } from '../../base/static-assets';
 import { lobbyResponse } from '../../base/lobby';
 import { claimedWhen, setupStateResponse } from '../../base/setup-state';
 import { identity as editionIdentity } from '../../identity';
-import { ACCESS_REVOCATION_PATH } from '../../base/modules/agent-access-revocation/index.ts';
+import { isAgentDoorPath } from '../../base/modules/agent-door/index.ts';
 const claimed = claimedWhen("SELECT 1 FROM operators WHERE setup_owner = 1 AND status = 'active'");
 import {pollProviders} from '../features/capture/providers/service';
 import {pollCalendarLinks} from '../features/capture/calendar-link/source';
@@ -83,7 +83,7 @@ async function handle(request: Request, bindings: PlatformBindings, executionCon
     if (expectedHost && url.host !== expectedHost && !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) return new Response("Not found", { status: 404 });
     const asset = await staticAssetResponse(request, bindings);
     if (asset) return asset;
-    if (path === '/mcp' || path.startsWith('/agents') || path === '/api/rer/agent-decisions' || path === '/api/rer/agent-policy' || path === ACCESS_REVOCATION_PATH || path.startsWith('/.well-known/oauth-protected-resource') || path === '/api/rer/business-settings' || path.startsWith('/rer-business')) {
+    if (isAgentDoorPath(path) || path === '/api/rer/business-settings' || path.startsWith('/rer-business')) {
       try {
         const response = await orbitBusinessSettings(bindings).handle(request) ?? await orbitAgentDoor(bindings).handle(request);
         if (response) return response;

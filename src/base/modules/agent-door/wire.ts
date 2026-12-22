@@ -2,6 +2,7 @@ import { capabilitySet, offers } from './capabilities.mjs'
 import { json } from './errors.ts'
 import { said, type Said } from './explain.ts'
 import { noticedResult } from './arguments.ts'
+import { isYes } from './standing.ts'
 import type { CallResult, Runtime, ToolDefinition } from './types.ts'
 
 export const versions = ['2026-07-28', '2025-11-25', '2025-06-18']
@@ -27,7 +28,7 @@ export function doorCapabilities(rt: Runtime) {
     ...(offers(rt.options.capabilities, 'prompts') ? { prompts: { listChanged: false } } : {}) }
 }
 export function discovery(rt: Runtime) {
-  return { ...cache, supportedVersions: versions, capabilities: doorCapabilities(rt), instructions: `${rt.options.name}: ${rt.options.instructions ? `${rt.options.instructions} Its tools are for the ${rt.options.specialist} specialist.` : `tools for the ${rt.options.specialist} specialist.`} Act for the sponsoring person under their company policy; people decide approvals at the supplied URL.`,
+  return { ...cache, supportedVersions: versions, capabilities: doorCapabilities(rt), instructions: `${rt.options.name}: ${rt.options.instructions ? `${rt.options.instructions} Its tools are for the ${rt.options.specialist} specialist.` : `tools for the ${rt.options.specialist} specialist.`} Act for the sponsoring person under their company policy; people decide approvals at the supplied URL. An approval_required answer with status "pending" is a wait for a person, not a failure, even where the result is marked isError.`,
     _meta: { 'com.runeditrun/capabilities': capabilitySet(rt.options.capabilities), 'io.modelcontextprotocol/serverInfo': { name: rt.options.name, version: rt.options.version ?? '1' }, 'com.runeditrun/limits': rt.options.limits, 'com.runeditrun/notTools': rt.options.notTools ?? [] } }
 }
 // Classification can read the report before admission. Only a completed call
@@ -35,6 +36,14 @@ export function discovery(rt: Runtime) {
 export function agentDecision({ outcome, decision }: CallResult) {
   if (!decision || outcome === 'done') return decision
   return { ...decision, classes: decision.classes.map(({ class: cls, rule, do: action }) => ({ class: cls, rule, do: action, facts: {} })) }
+}
+/** A wait for a person, on the protocol versions that have no result type for one. It stays `isError`: clients check a
+ * successful result against the tool's output schema and refuse this answer for having no structured content. */
+const held = (result: CallResult) => result.outcome === 'pending' ? { status: 'pending', approval: result.approval, ...(result.business_request ? { business_request: result.business_request } : {}) } : {}
+/** Which yes the owner gave, for clients that do not show an agent the receipt. */
+const yesText = {
+  once: 'The owner said yes to this one only. The next one of this kind waits for the owner again.',
+  standing: 'This ran on the owner\'s lasting yes. Later ones of this kind go out without asking until the owner takes it back.',
 }
 export function toolResult(result: CallResult, answer: Said | null, version: string, clientCapabilities: unknown, tool?: ToolDefinition) {
   const meta: Record<string, unknown> = { 'com.runeditrun/decision': agentDecision(result) }
@@ -45,15 +54,17 @@ export function toolResult(result: CallResult, answer: Said | null, version: str
   const notice = result.notice?.message
   if (result.outcome === 'pending' && version === '2026-07-28') {
     meta['com.runeditrun/approval'] = result.approval
+    if (result.business_request) meta['com.runeditrun/business-request'] = result.business_request
     const elicits = (clientCapabilities as { elicitation?: { url?: unknown } } | null)?.elicitation?.url !== undefined
     return { resultType: 'input_required', requestState: result.requestState, _meta: meta,
       ...(elicits ? { inputRequests: { approval: { method: 'elicitation/create', params: { mode: 'url', url: result.approval!.url, message: notice ? `${answer!.message} ${notice}` : answer!.message } } } } : {}) }
   }
   const code = result.outcome === 'pending' ? 'approval_required' : result.code
-  if (code) meta['com.runeditrun/error'] = { code, ...result.fields, ...(result.outcome === 'pending' ? { approval: result.approval } : {}) }
+  if (code) meta['com.runeditrun/error'] = { code, ...result.fields, ...(result.outcome === 'pending' ? { approval: result.approval, ...(result.business_request ? { business_request: result.business_request } : {}) } : {}) }
   const { value, text } = noticedResult(result, tool)
-  return { resultType: 'complete', ...(result.outcome === 'pending' ? { requestState: result.requestState } : {}), content: [{ type: 'text', text: JSON.stringify(code ? { ...answer, ...result.fields, ...(notice ? { notice } : {}) } : value ?? null) },
+  return { resultType: 'complete', ...(result.outcome === 'pending' ? { requestState: result.requestState } : {}), content: [{ type: 'text', text: JSON.stringify(code ? { ...answer, ...result.fields, ...held(result), ...(notice ? { notice } : {}) } : value ?? null) },
     ...(!code && text ? [{ type: 'text', text }] : []),
+    ...(!code && isYes(result.receipt?.yes) ? [{ type: 'text', text: yesText[result.receipt.yes] }] : []),
     ...(!code ? (result.resources ?? []).map(resource => ({ type: 'resource_link', ...resource })) : [])],
     ...(!code ? { structuredContent: value } : {}), isError: !!code, _meta: meta }
 }
@@ -65,21 +76,25 @@ export function headerName(value: string | null): string | null {
 export async function parseRequest(rt: Runtime, request: Request): Promise<Rpc | Response> {
   if (request.headers.has('origin') && request.headers.get('origin') !== rt.options.origin) return rpcError(null, -32600, said(rt, 'origin_refused', { from: request.headers.get('origin') }), 403)
   if (new URL(request.url).searchParams.has('access_token')) return rpcError(null, -32001, said(rt, 'token_in_query'), 401, challenge(rt))
-  const max = rt.options.limits!.maxBodyBytes!
-  if (Number(request.headers.get('content-length')) > max) return rpcError(null, -32600, said(rt, 'body_too_large', { max_bytes: max }), 413)
-  const reader = request.body?.getReader(), chunks: Uint8Array[] = []; let length = 0
+  const max = rt.options.limits!.maxBodyBytes!, sent = Number(request.headers.get('content-length'))
+  const tooLarge = (fields: { sent_bytes?: number } = {}) => rpcError(null, -32600, said(rt, 'body_too_large', { max_bytes: max, ...fields }), 413)
+  if (sent > max) return tooLarge({ sent_bytes: sent })
+  // Decode as it arrives: a large file is then held once, as text, and not also as bytes.
+  const reader = request.body?.getReader(), decoder = new TextDecoder('utf-8', { fatal: true }); let length = 0, text = '', readable = true
+  const decode = (bytes?: Uint8Array) => { try { text += bytes ? decoder.decode(bytes, { stream: true }) : decoder.decode() } catch { readable = false } }
   if (reader) while (true) {
     const chunk = await reader.read()
     if (chunk.done) break
     length += chunk.value.byteLength
-    if (length > max) { await reader.cancel(); return rpcError(null, -32600, said(rt, 'body_too_large', { max_bytes: max }), 413) }
-    chunks.push(chunk.value)
+    if (length > max) { await reader.cancel(); return tooLarge() }
+    if (readable) decode(chunk.value)
   }
+  if (readable) decode()
   let rpc: Rpc
   try {
-    const bytes = new Uint8Array(length); let offset = 0
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length }
-    rpc = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Rpc
+    if (!readable) throw new Error()
+    rpc = JSON.parse(text) as Rpc
+    text = ''
     if (!rpc || typeof rpc !== 'object' || Array.isArray(rpc) || rpc.jsonrpc !== '2.0' || typeof rpc.method !== 'string' ||
       (rpc.params !== undefined && (!rpc.params || typeof rpc.params !== 'object' || Array.isArray(rpc.params))) ||
       (rpc.id !== undefined && rpc.id !== null && typeof rpc.id !== 'string' && typeof rpc.id !== 'number')) throw new Error()

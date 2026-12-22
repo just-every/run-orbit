@@ -42,9 +42,12 @@ export interface ToolContext {
   /** During a saved Business mutation only. First write must affect exactly one row. */
   readonly approvalBatch?: (effect: D1PreparedStatement, dependents?: D1PreparedStatement[]) => Promise<D1Result[]>
   readonly approvers: readonly Readonly<{ id: string; name: string }>[]
+  /** While a call runs on the owner's lasting yes: a condition for the tool's own write, false once the yes is taken back. */
+  readonly standing?: Readonly<StandingGuard>
   readonly now: () => number
   readonly emit: (type: string, uri: string, data?: Record<string, unknown>) => void
 }
+export interface StandingGuard { sql: string; values: ReadonlyArray<string>; /** The lasting yes this call runs on. */ standing: string }
 export interface NativeTarget { kind: string; id: string }
 /** SHA-256 of the entire visible report snapshot, including detail outside this page. */
 export interface FixedRead { revision: string | number; snapshot: string }
@@ -55,10 +58,14 @@ export interface InvocationIdentity {
 }
 
 export interface ApprovalSummary {
+  /** The words this action sends or publishes, exactly as their reader will see them. The pages show them first, with their line breaks. */
+  text?: string
   target?: { id?: string; name?: string; email?: string }; recipients?: string[]
   amount?: { value: number; currency: string }; payee?: string; role?: string; items?: string[]
 }
-export type ApprovalDisplaySummary = (ApprovalSummary | { arguments: Record<string, unknown> } | { uri: string }) & { nativeTarget?: NativeTarget; company_policy?: CompanyPolicyDecision }
+export type ApprovalDisplaySummary = (ApprovalSummary | { arguments: Record<string, unknown> } | { uri: string }) & { nativeTarget?: NativeTarget; company_policy?: CompanyPolicyDecision
+  /** Once the call can no longer run: the parts of the summary the record dropped as private. */
+  withheld?: string[] }
 export interface UndoContext {
   db: D1Database; person: Person; agent: null; actor: { kind: 'person'; person: { id: string; name: string }; label: string }
   seed: string; origin: string; now(): number; door: 'mcp' | 'embedded'
@@ -88,6 +95,18 @@ export interface ToolDefinition {
   proof?: 'native'; proofKind?: string
   widens?: false; narrowing?: { effect: 'revoke' | 'narrow'; target: string | string[] }
   untrusted?: boolean
+  /** The new ways this tool writes to a company's customers. Without it the tool behaves as it always did. */
+  standing?: StandingKinds
+}
+/** The first call of each kind waits for the owner's yes, also where company policy lets the call run. */
+export interface StandingKinds {
+  /** One entry per kind, named `<seed>.<...>`, with the sentence the owner reads on what a lasting yes allows. */
+  words: Readonly<Record<string, string>>
+  /** The kind this call is, or null when it is no first approach of its own: the call sends nothing to a customer, or it
+   * carries out something the owner already approved. Read it from the tool's own records, never from what the agent says. */
+  kind(args: Record<string, unknown>, ctx: ToolContext, classes: readonly ClassAndFacts[]): string | null | Promise<string | null>
+  /** A yes to these kinds never stands: each send asks. */
+  once?: true
 }
 export type ResourceContext = Principal & { db: D1Database }
 export interface ResourceDefinition {
@@ -115,7 +134,7 @@ export interface InstallerGrantOptions {
   sponsor(): Promise<Person | null>
   jobs: InstallerJob[]
 }
-/** `path` is the page of this installation where the person acts on it. */
+/** Work that waits for a person outside the door's own queues: what it is, why it waits, and the page on this origin that opens it. */
 export interface WaitingWork { title: string; detail: string; path: string }
 export interface AgentDoorOptions {
   erasure?: import("./erasure.ts").AgentErasureOptions
@@ -155,7 +174,10 @@ export interface CallResult {
   /** A refusal's words: what happened and what the agent can do next (`ToolRefusal` message, else the answers table). */
   message?: string; next?: string
   fields?: Record<string, unknown>; resources?: Array<{ uri: string; name: string }>; review?: { id: string }
-  approval?: { id: string; url: string; expires_at: string }; receipt?: Record<string, unknown>; requestState?: string; untrusted?: boolean; execution_id?: string
+  approval?: { id: string; url: string; expires_at: string }
+  /** While it waits for the owner of the Business that asked: the Business tool that puts it on their Today, and its arguments. */
+  business_request?: { tool: string; arguments: import('./business-today.ts').BusinessRequest }
+  receipt?: Record<string, unknown>; requestState?: string; untrusted?: boolean; execution_id?: string
 }
 export interface AgentDoor {
   handle(request: Request): Promise<Response | null>

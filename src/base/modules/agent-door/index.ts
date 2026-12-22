@@ -14,10 +14,15 @@ import { callTool } from './pipeline.ts'
 import { revoked } from './execution.ts'
 import { json } from './errors.ts'
 import { relayDecisions } from './relay.ts'
+import { NATIVE_APPROVAL_READ_PATH, relayNativeApproval } from './native-approval-read.ts'
+import { STANDING_READ_PATH, relayStanding } from './standing-wire.ts'
 import { INSTALLER_GRANT_PATH, issueInstallerGrant, validateInstaller } from './installer-grants.ts'
+import { expireReplayCalls as expireCalls } from './erasure.ts'
+import { dropFinishedPayloads } from './held-payload.ts'
 import { BEARER_MAX_LIFETIME_SECONDS } from './bearer-lifetime.ts'
 
-export { REPLAY_WINDOW_MS, expireReplayCalls, agentErasureStatements, checkAgentArtifacts } from './erasure.ts'
+export { REPLAY_WINDOW_MS, agentErasureStatements, checkAgentArtifacts, relatedDecisions } from './erasure.ts'
+export { heldCallErasure } from './held-payload.ts'
 export type { AgentArtifactMap, AgentArtifact, Tombstone } from './erasure.ts'
 export { CORE_CAPABILITIES, OPTIONAL_CAPABILITIES } from './capabilities.mjs'
 export type { Capability } from './capabilities.mjs'
@@ -34,6 +39,16 @@ export type * from './types.ts'
 export type { DiscoveryPrincipal } from './tool-list.ts'
 export type { ClassId, ClassFacts } from './policy/catalogue.ts'
 
+/** Whether this door answers a path. Route on it, and a later door needs no new route. An app that serves more `paths` adds its own. */
+export const isAgentDoorPath = (path: string) => path === '/mcp' || path === '/agents' || path.startsWith('/agents/') || path.startsWith('/.well-known/oauth-protected-resource') ||
+  ['/api/rer/agent-decisions', '/api/rer/agent-policy', ACCESS_REVOCATION_PATH, INSTALLER_GRANT_PATH, NATIVE_APPROVAL_READ_PATH, STANDING_READ_PATH].includes(path)
+
+/** For the app's scheduled cleanup: forget answers past the replay window and the contents of held calls that can no longer run. */
+export async function expireReplayCalls(rt: Parameters<typeof dropFinishedPayloads>[0]) {
+  await expireCalls(rt)
+  await dropFinishedPayloads(rt)
+}
+
 export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
   if (options.filterTools !== undefined && typeof options.filterTools !== 'function') throw new TypeError('Invalid tool discovery filter')
   if (options.companyPolicy !== undefined && (!options.companyPolicy || typeof options.companyPolicy.decide !== 'function')) throw new TypeError('Invalid company policy hook')
@@ -45,7 +60,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
     if (offers(options.capabilities, 'resources') && !options.resources?.length) throw new TypeError('Declared resources must offer a resource')
     if (offers(options.capabilities, 'prompts') && !options.prompts?.length) throw new TypeError('Declared prompts must offer a prompt')
   }
-  const limits = { requestsPerMinute: 600, maxBodyBytes: 1048576, ...options.limits }
+  const limits = { requestsPerMinute: 600, maxBodyBytes: 8 * 1048576, ...options.limits }
   if (Object.values(limits).some(value => !Number.isSafeInteger(value) || value < 1)) throw new TypeError('Invalid capacity limits')
   const rt: Runtime = { options: { ...options, limits }, tools: registry(options), now: options.now ?? Date.now }
   rt.tools = [...rt.tools, ...(offers(options.capabilities, 'events') ? [eventsTool(rt)] : [])].sort((a, b) => a.name.localeCompare(b.name))
@@ -54,12 +69,14 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       const path = new URL(request.url).pathname
       if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'], ...(options.trust ? { bearer_max_lifetime_seconds: BEARER_MAX_LIFETIME_SECONDS } : {}) })
       if (path === '/api/rer/agent-decisions') return relayDecisions(rt, request)
+      if (path === NATIVE_APPROVAL_READ_PATH) return relayNativeApproval(rt, request)
+      if (path === STANDING_READ_PATH) return relayStanding(rt, request)
       if (path === ACCESS_REVOCATION_PATH) return revokeAccess(rt, request)
       if (path === INSTALLER_GRANT_PATH) return issueInstallerGrant(rt, request)
       if (path === '/api/rer/agent-policy') return adoptPolicy(rt, request)
       if (path === '/mcp' || options.paths?.includes(path)) return mcp(rt, request)
       if (path.startsWith('/agents/api/')) return personDoor(rt, request)
-      if (path === '/agents' || /^\/agents\/approvals\/[^/]+$/.test(path)) {
+      if (path === '/agents' || /^\/agents\/(?:approvals|standing)\/[^/]+$/.test(path)) {
         if (request.method !== 'GET') return new Response(null, { status: 405 })
         const person = request.headers.has('authorization') ? null : await options.people.session(request)
         return agentPage(rt, request, person?.active ? person : null)

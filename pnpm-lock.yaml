@@ -60,8 +60,8 @@ importers:
         specifier: 1.64.1
         version: 1.64.1
       '@runeditrun/rer':
-        specifier: 0.2.231
-        version: 0.2.231
+        specifier: 0.2.278
+        version: 0.2.278
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(vite@8.2.6(@types/node@22.19.17)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0))
@@ -114,8 +114,8 @@ importers:
   tests/agent-door/verification-kit:
     devDependencies:
       '@runeditrun/rer':
-        specifier: 0.2.270
-        version: 0.2.270
+        specifier: 0.2.278
+        version: 0.2.278
 
 packages:
 
@@ -875,18 +875,13 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@runeditrun/rer@0.2.231':
-    resolution: {integrity: sha512-UQp//dVywphtPZsfUZrinF9pntte22y6q+wdQFy4uvcY0ViUz+nCShj/l4NxUuiXZxoQ5O9Lzyj9Ytqfk0Yjeg==}
-    engines: {node: '>=22'}
-    hasBin: true
-
   '@runeditrun/rer@0.2.247':
     resolution: {integrity: sha512-NDaI8jOuBfpZneTH37Wzt9x3/gsQIn/dA9Zy4AGXjoflVnrDH18GMFVIFPEkAXpQSKI3nWuhmKjSfFiPNBIGQQ==}
     engines: {node: '>=22'}
     hasBin: true
 
-  '@runeditrun/rer@0.2.270':
-    resolution: {integrity: sha512-+Ws8um9Qt4GC9BCXGsX7E2q7lc4fXZdhZtiZG+cw5XwshTioyF188jj1jYmqsr6qzfZQY9YfyP7yi8Qh8T8Jlw==}
+  '@runeditrun/rer@0.2.278':
+    resolution: {integrity: sha512-d5UkpNvt5HW5TctYCpdY8Q/C5rF7M9W3nen4Aj7l6qZ29dsCk5Iqc/g17VFO7/CqSvgmW4Uk/z5O2D+JionZUA==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2609,11 +2604,9 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@runeditrun/rer@0.2.231': {}
-
   '@runeditrun/rer@0.2.247': {}
 
-  '@runeditrun/rer@0.2.270': {}
+  '@runeditrun/rer@0.2.278': {}
 
   '@sindresorhus/is@7.2.0': {}
 
