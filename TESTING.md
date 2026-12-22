@@ -684,6 +684,20 @@ is moved, so the week always starts on a Monday after today. After
 "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/sales-week.mjs
 ```
 
+## A request answered a month later
+
+`tests/agent-door/held-answer-month.mjs` takes seven enquiries that arrive on a
+Saturday, has the company hold the agent's answers for a person, and moves the
+clock. A yes 29 days later sends each answer once through a synthetic company
+relay, also when it is given twice and when the relay's first answer is lost. A
+do-not-contact mark or a departure at the relay while the request waits means
+nothing is sent. No and a retired key close the request at once, and after 30
+days a yes does nothing. It takes about two minutes after the build:
+
+```sh
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/held-answer-month.mjs
+```
+
 ## Moving in from HubSpot
 
 `tests/agent-door/move-in.mjs` takes an invented company of six off HubSpot on

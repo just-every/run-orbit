@@ -75,11 +75,13 @@ Before going back:
 
 1. Pause agents, settle or reject waiting requests, and finish or undo any import that is still running, because 0.4.60 cannot read email rows.
 2. Settings → Mail must show no email that is not confirmed as sent and nobody waiting to be passed on to the relay.
-3. Ask the owner to turn the company mail switch off, and read each kept draft: 0.4.60 offers it for approval again and adds its own unsubscribe text.
+3. Ask the owner to turn the company mail switch off. Read each kept email and do not retry it on 0.4.60: a retry there hands the words to the relay as ordinary mail, with no reply address, and with an unsubscribe link only if Orbit’s own opt-out setting is on.
+
+What 0.4.60 then shows, tried there and back once on one store with a synthetic relay: a waiting request is listed as still waiting, with its 30-day date; an email the relay sent reads as accepted, in the contact’s history and to the agent, and repeating the call sends nothing; there is no company mail section; and nothing goes to the relay until somebody sends or retries.
 
 **Tell owners not to answer old requests after going back.** On 0.4.60 a request made on 0.4.61 stays listed, but a yes given after the asking bearer expired closes it as `approval_authority_lost`. Nothing runs, and it stays closed after going forward again: the agent must ask again. Requests nobody answered meanwhile can be answered again after going forward. 0.4.60 refuses a day-long bearer because it accepts 15 minutes at most, so Business reads the metadata again and issues short ones.
 
-0.4.60 does not tell the relay who asked to stop. Make no archive with it on this store: it does not know that the 0107 tables stay behind. Record a refusal on every person who asked to stop in a letter: 0.4.60 misses plain stops in German and Spanish. Replies that name a whole thread arrive unlinked again, and records already imported, tasks and sent letters stay.
+0.4.60 does not tell the relay who asked to stop. After going forward again, an unsubscribe recorded meanwhile reaches the relay within a day, with the next daily comparison, and a person who was only marked Do not contact is listed in Settings → Mail for somebody to say whether they asked. Make no archive with it on this store: it does not know that the 0107 tables stay behind. Record a refusal on every person who asked to stop in a letter: 0.4.60 misses plain stops in German and Spanish. Replies that name a whole thread arrive unlinked again, and records already imported, tasks and sent letters stay.
 
 ## Recovery
 

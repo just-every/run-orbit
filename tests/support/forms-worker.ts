@@ -100,7 +100,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   ctx.seq++;ctx.revision++;
  }
  /** The Business sends the same policy again before it expires. Its revision stays, so earlier decisions hold. */
- const refresh=()=>{ctx.revision--;return adopt();};
+ const refresh=(document?:ReturnType<typeof autonomousPolicy>)=>{ctx.revision--;return adopt(document);};
  const dispose=async()=>{await runtime.teardown();await fixture.dispose();assert.equal(outbound,0);};
  try{
   worker=await start();
@@ -128,6 +128,13 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    assert.equal(health.status,200);
    assert.equal((await health.json() as {ok:boolean}).ok,true);
   }
+  /** The Business retires one agent key, named by its token id. */
+  const retireKey=async(jti:string,exp:number)=>{
+   const iat=Math.floor(Date.now()/1000);
+   const revocation=await signJws(privateKey,'test','rer-agent-access-revocation+jwt',{iss:issuer,aud:origin,installation_id:installationId,
+    business,token_id:jti,token_exp:exp,iat,exp:iat+200});
+   assert.equal((await request('/api/rer/agent-access/revoke',{revocation})).status,200);
+  };
   const tick=async()=>{
    // The Wrangler proxy handles fetch. Dispatch Cron directly to the
    // emitted Worker in its local runtime, as in records-layout.test.ts.
@@ -137,6 +144,6 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    const result=await emitted.scheduled({cron:'* * * * *',scheduledTime:new Date()});
    assert.equal(result.outcome,'ok');
   };
-  return {request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,refresh,dispose,restart,settings,tick,stop:()=>settings(2,true)};
+  return {request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,refresh,dispose,restart,settings,tick,retireKey,stop:()=>settings(2,true)};
  }catch(error){await dispose();throw error;}
 }

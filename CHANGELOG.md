@@ -11,7 +11,7 @@
 
 Before updating, review grants with their issuer: outreach:send, outreach:answer, signals:read, records:read and records:write gain uses without a new consent. Clients should list the tools again. Back up the installation and apply migration 0107, which only adds tables.
 
-To undo, return to signed 0.4.60 with its own source lock on the same store, leaving the 0107 tables in place. Tell owners not to answer old requests after going back: on 0.4.60 a yes given after the asking key ended closes the request and nothing runs. RELEASE.md has the full upgrade, undo and recovery instructions, the limits and the known faults.
+To undo, return to signed 0.4.60 with its own source lock on the same store, leaving the 0107 tables in place. Tell owners not to answer old requests after going back: on 0.4.60 a yes given after the asking key ended closes the request and nothing runs. Do not retry a kept company email there. RELEASE.md has the full upgrade, undo and recovery instructions, the limits and the known faults.
 
 ## 0.4.60 — 2026-12-22
 

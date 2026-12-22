@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "638910e8a48b7769409264a80b93dc138d972752107b72fc87ab9fdb45c1a8e3",
+      "sha256": "f4eb81db5ff56e79812796689cb6ddffb89819c86ca173975ad7c06b568033d0",
       "executable": false
     },
     "CLAUDE.md": {
@@ -819,7 +819,7 @@
       "executable": false
     },
     "docs/managed-mail-relay.md": {
-      "sha256": "123b57898ea8c489b2820a7ab65f0c9cce5e46816ad4db2a5393015737c4bc0b",
+      "sha256": "e41045c287dbbe049b4bb03624b24a70662164ab8f14f981e7ae23a86aaa8d45",
       "executable": false
     },
     "docs/overview.md": {
@@ -2959,11 +2959,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "c32b7c899d839ee7296c1b2aec21131f4883653db9bba1af284fe5d18b5ed946",
+      "sha256": "431c50ee38b672415a83397b238ab7f278891b1df6c2af7594a65c65eda3a9cf",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "c14bc9969eda8f516f937c1aa6100405086a81564dc1adb868b1ab831bf306a1",
+      "sha256": "e02b888bc0d348df776f91a10b2aee620836593a631ff48f496a6604ec910036",
       "executable": false
     },
     "rer-project.json": {
@@ -10031,7 +10031,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "0a045654905e624cd5392a0429da337bc7590da742019bce2381dafe9f1a76ab",
+      "sha256": "ca76c1c19e4596a4067f53a99a23ead0464f310abfd90e5be335e679461e1712",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
@@ -10164,6 +10164,10 @@
     },
     "tests/agent-door/graph-fixture.mjs": {
       "sha256": "466f8b90e3eb198c86f5214947039bff9b7efbcc93045d8c296497880761ab12",
+      "executable": false
+    },
+    "tests/agent-door/held-answer-month.mjs": {
+      "sha256": "1a333b4c514653e26dc1d270bd6727c84ad3cbc4d94e0806ec0122341c3a9554",
       "executable": false
     },
     "tests/agent-door/initialize-owner.mjs": {
@@ -11695,7 +11699,7 @@
       "executable": false
     },
     "tests/support/forms-worker.ts": {
-      "sha256": "102e5f40be5f37101b789fb2464841dcc71f859b9697c311131235d3bdc0599c",
+      "sha256": "db1b99810ebcfdb447d04b5838915295b889ce04fe74ee8f0031816044aeb3d6",
       "executable": false
     },
     "tests/support/http-listener-fixture.ts": {
