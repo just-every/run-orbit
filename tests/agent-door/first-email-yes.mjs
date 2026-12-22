@@ -1,6 +1,7 @@
 // After build: pnpm exec tsx tests/agent-door/first-email-yes.mjs
 // The owner's one yes to first emails, on the emitted Worker: what the agent is told before it calls, the page the
-// owner reads, No, yes, later emails without asking, take back, and a stricter policy that keeps deciding.
+// owner reads, No, a lasting yes, later emails without asking, take back, a yes to one email only, and a stricter
+// policy that keeps deciding.
 import assert from 'node:assert/strict';
 import {autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {lab,key} from './conversation-lab.mjs';
@@ -21,9 +22,9 @@ async function submit(person) {
   return {...await send(),again:send};
 }
 /** The owner's step: read the page and answer with what it showed. */
-async function owner(id,action) {
+async function owner(id,action,yes) {
   const path = '/agents/api/approvals/'+id, {approval} = await (await native(path)).json();
-  const answer = {revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes};
+  const answer = {revision:approval.revision,summary_sha256:approval.summary_sha256,...(yes ? {yes} : {})};
   assert.equal((await agentPost(path+'/'+action,answer)).status,403);
   return {approval,answer:() => native(path+'/'+action,answer)};
 }
@@ -44,13 +45,13 @@ try {
   const yes = await submit(await lead());
   assert.ok(yes.request);
   const shown = await page('/agents/approvals/'+yes.request);
-  assert.match(shown,/Your yes sends this email and lets .* until you take it back on the Agents page under Standing approvals\./);
-  said('owner reads on the page',/Your yes sends[^.]*\./.exec(shown)[0]);
-  const approve = await owner(yes.request,'approve');
+  assert.match(shown,/First emails to people who have not written to your company, and one follow-up to each\./);
+  assert.match(shown,/Yes, to this and later ones .* Yes to this one only/);
+  const approve = await owner(yes.request,'approve','standing');
   await Promise.all([approve.answer(),approve.answer()]);
   assert.equal((await yes.again()).data?.state,'accepted');
   assert.equal(sends.length,1);
-  said('owner says yes, twice','sent once');
+  said('held again, owner gives a lasting yes, pressed twice','sent once');
 
   assert.equal((await permission()).state,'allowed');
   const second = await submit(await lead());
@@ -60,33 +61,48 @@ try {
 
   const {standing:[row]} = await (await native('/agents/api/standing')).json();
   assert.equal(second.receipt.standing_approval,row.id);
-  assert.match(await page('/agents'),/Standing approvals First emails/);
-  assert.match(await page('/agents/standing/'+row.id),/Your agents can do this without asking you\./);
+  assert.match(await page('/agents'),/Goes out without asking you .* First emails to people/);
+  assert.match(await page('/agents/standing/'+row.id),/Agents do this without asking you\./);
   assert.notEqual((await agentPost('/agents/api/standing/'+row.id+'/take-back',{})).status,200);
   assert.equal((await native('/agents/api/standing/'+row.id+'/take-back',{})).status,200);
-  assert.match(await page('/agents/standing/'+row.id),/Taken back .* The next one asks you again, unless your company policy decides these itself\./);
-  const person = await lead(), third = await submit(person);
+  assert.match(await page('/agents/standing/'+row.id),/Taken back .* The next one of this kind asks you again\./);
+  const third = await submit(await lead());
   assert.ok(third.request);
   assert.equal(sends.length,2);
   said('taken back, next contact','held again');
 
-  // A policy rule that names customer sends and lets them run is the owner's yes already. The bare "*" is not.
+  // A yes to this one only sends this one. The next one asks.
+  assert.equal((await (await owner(third.request,'approve','once')).answer()).status,200);
+  assert.equal((await third.again()).data?.state,'accepted');
+  assert.equal(sends.length,3);
+  assert.equal((await permission()).state,'first_asks');
+  const person = await lead();
+  assert.ok((await submit(person)).request);
+  said('yes to this one only','sent, and the next one is held');
+
+  // A bare "*" with a daily cap has not named customer sends either, so the first one still asks.
   const open = autonomousPolicy();
+  await worker.adopt({...open,rules:[{id:'capped',class:'*',seed:'orbit',do:'autonomous',max_per_day:1000},...open.rules]});
+  assert.equal((await permission()).state,'first_asks');
+  assert.ok((await submit(await lead())).request);
+  said('"*" with a daily cap','still held');
+
+  // A policy rule that names customer sends and lets them run is the owner's yes already. The bare "*" is not.
   await worker.adopt({...open,rules:[...open.rules,{id:'sends',class:'external',do:'autonomous'}]});
   assert.equal((await permission()).state,'allowed');
   const named = await submit(person);
   assert.equal(named.data?.state,'accepted',named.code+' '+named.text);
   assert.equal(named.receipt,undefined);
-  assert.equal(sends.length,3);
+  assert.equal(sends.length,4);
   said('same contact, with a rule that lets external sends run','sent without asking');
 
   // A policy that asks each time decides by itself: its own request, no lasting yes.
   await worker.adopt(heldPolicy());
   assert.equal((await permission()).state,'each_asks');
-  for (const count of [4,5]) {
+  for (const count of [5,6]) {
     const each = await submit(await lead());
     assert.ok(each.request);
-    assert.doesNotMatch(await page('/agents/approvals/'+each.request),/Your yes sends/);
+    assert.doesNotMatch(await page('/agents/approvals/'+each.request),/Yes, to this and later ones/);
     assert.equal((await (await owner(each.request,'approve')).answer()).status,200);
     assert.equal((await each.again()).data?.state,'accepted');
     assert.equal(sends.length,count);
@@ -95,7 +111,7 @@ try {
   const {standing} = await (await native('/agents/api/standing')).json();
   assert.ok(standing.every(item=>item.revoked_at));
 
-  // A daily cap decides by itself too: it lets its number through and asks past it.
+  // A daily cap on customer sends decides by itself too: it lets its number through and asks past it.
   await worker.adopt({...open,rules:[...open.rules,{id:'cap',class:'external',seed:'orbit',do:'autonomous',max_per_day:sends.length+1},
     {id:'past',class:'external',do:'approval',approver:['role:owner'],wait:'PT1H'}]});
   said('daily cap, before any call',(await permission()).explanation);
@@ -105,7 +121,7 @@ try {
   assert.equal(within.receipt,undefined);
   const past = await submit(await lead());
   assert.ok(past.request,past.code+' '+past.text);
-  assert.equal(sends.length,6);
+  assert.equal(sends.length,7);
   said('daily cap','one inside the cap sent, the next held by the policy');
 
   await worker.stop();

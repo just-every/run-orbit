@@ -115,7 +115,7 @@ async function firstSale() {
     refusedWith(await send(write({...contact,id:'missing'})),'resource_unavailable',/No saved draft/,/orbit\.drafts\.create/);
     refusedWith(await send(write({...contact,revision:2})),'resource_unavailable',/at revision 1, not 2/,/orbit\.drafts\.read/);
     refusedWith(await send(write({...contact,evidence_id:'missing'})),'resource_unavailable',/No enquiry or evidence claim/,/firstEmailEvidenceId/);
-    refusedWith(await send(write({...contact,evidence_id:person.leadId})),'resource_unavailable',/not a current one-to-one email enquiry/,new RegExp('orbit://prospects/'+person.companyId));
+    refusedWith(await send(write({...contact,evidence_id:person.leadId})),'resource_unavailable',/not a one-to-one email enquiry from this person on this deal/,new RegExp('orbit://prospects/'+person.companyId));
     refusedWith(await ask('records.update',write({kind:'opportunity',id:person.opportunityId,fields:{stage_id:'Qualified'}}),'records:write'),'invalid_arguments',/not a stage name/,/orbit\.pipelines\.list/);
     await done('records.update',write({kind:'opportunity',id:person.opportunityId,fields:{value_cents:120000,stage_id:saved.stages.at(-1).id}}),'records:write');
     const stale = await send(write(contact));

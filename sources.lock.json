@@ -10211,11 +10211,11 @@
       "executable": false
     },
     "tests/agent-door/first-email-yes.mjs": {
-      "sha256": "d05485c7e10e716107e89c14a030f02699e2a547c45decd592cb9f4c5cd42ac9",
+      "sha256": "2efd07631b7e803a4f5ed351ec7202f641a3ba1d45968435ae24f3607870619e",
       "executable": false
     },
     "tests/agent-door/first-sale.mjs": {
-      "sha256": "7113940d5aa27a8188fbcc6e8aaf85f815269dad307c20417f92be409ea4b78c",
+      "sha256": "64719214154412dd867bc915521723812b7617dc1a8a6947f77dd8f7f4f18498",
       "executable": false
     },
     "tests/agent-door/form-cohort.mjs": {
