@@ -572,6 +572,33 @@ the [discovery error](README.md#errors-and-capacity) before reading the list.
    response after commit. Inspect primary and dependent rows, owner pages,
    relay and a retry with another valid token.
 
+### Let a request wait for 30 days
+
+From rer 0.2.275 a request outlives the bearer that asked for it, and the door
+accepts and advertises day-long Business bearers. There is no migration. Refresh
+all of `modules/agent-door` with `modules/agent-access-revocation`, rebuild and
+deploy. In a copy with its own edits, merge these together: `bearer-lifetime.ts`
+(new), `credentials.ts`, `index.ts`, `transport.ts`, `native-write.ts`,
+`execution.ts`, `saved-authority.ts`, `approvals.ts`, `approval-execution.ts`,
+`pipeline.ts`, `audit.ts`, `policy-store.ts`, `pages.ts`, `page-style.ts` and
+`modules/agent-access-revocation/index.ts`.
+
+- Never take the advertised lifetime without `credentials.ts` and
+  `bearer-lifetime.ts`. They end a long bearer when a newer policy is adopted.
+- A company policy that sets its own `wait` keeps it. A `companyPolicy` hook that
+  returns a shorter one still shortens the request.
+- `agent_door_events` dates the adoption of a policy. If the app deletes old
+  events, keep the first `policy.adopted` event of the current sequence.
+  Without it a renewal can end a long bearer early; the issuer mints another.
+- Requests already waiting keep the deadline they were given. One that has
+  expired stays expired and the agent must ask again.
+- To undo, put the earlier copies back. Under the earlier door a yes given after
+  the asking bearer expired closes the request as `approval_authority_lost`.
+  Nothing runs and the agent must ask again.
+
+Check with `rer verify`. The conformance run fails a door that does not
+advertise the lifetime (`BASE-AGENT-004.3.day.advertised`).
+
 ### Make the native effect conditional
 
 The door checks saved authority before dispatch. To close the gap between

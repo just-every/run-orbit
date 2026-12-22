@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {isolatedDatabase} from './isolated-database';
 import {identityResponse, operatorFromRequest} from '../../src/core/features/identity';
 import {orbitAgentDoor, orbitBusinessSettings} from '../../src/core/features/agent-door';
-import {heldPolicy, policyEnvelope} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {heldPolicy, policyEnvelope, renewalEnvelope} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 
 /**
  * A Business that stops or detaches ends its relay, its held approvals and every
@@ -12,6 +12,9 @@ import {heldPolicy, policyEnvelope} from '../../src/base/modules/agent-door/conf
  */
 export async function agentDoorBusinessStopProof() {
   const fixture = await isolatedDatabase();
+  const realNow = Date.now;
+  let clock = 0;
+  Date.now = () => realNow() + clock;
   try {
     const origin = 'https://orbit.example.test', issuer = 'https://business.example.test', installation = 'orbit-stop-test';
     const keys = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
@@ -47,27 +50,31 @@ export async function agentDoorBusinessStopProof() {
     const adopted = await policyEnvelope({origin, business, seq: 0, revision: 0, signer: {privateKey: keys.privateKey, kid: 'test', issuer, installationId: installation}}, policy);
     assert.equal((await door.handle(post('/api/rer/agent-policy', {policy: adopted.policy})))!.status, 200);
 
-    const mcp = async (name: string, args: Record<string, unknown>, business: string) => {
+    const mcp = async (name: string, args: Record<string, unknown>, business: string, claims: object = {}) => {
       const issued = Math.floor(Date.now() / 1000);
       const bearer = await sign('at+jwt', {iss: issuer, aud: origin + '/mcp', sub: 'business-owner', email: bindings.OWNER_EMAIL, act: {sub: 'stop-agent', name: 'Stop agent'},
-        client_id: 'stop-client', business, scope: 'records:read records:write', consent: 'stop-consent', jti: crypto.randomUUID(), iat: issued, exp: issued + 300});
+        client_id: 'stop-client', business, scope: 'records:read records:write', consent: 'stop-consent', jti: crypto.randomUUID(), iat: issued, exp: issued + 300, ...claims});
       const response = await door.handle(new Request(origin + '/mcp', {method: 'POST', headers: {Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2026-07-28', 'MCP-Method': 'tools/call', 'MCP-Name': name},
       body: JSON.stringify({jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: {name, arguments: args, _meta: {'io.modelcontextprotocol/protocolVersion': '2026-07-28'}}})}));
       return {status: response!.status, body: await response!.json() as any};
     };
-    const hold = async (name: string) => {
-      const held = await mcp('orbit.records.create', {kind: 'company', record: {name}, idempotency_key: 'stop-' + crypto.randomUUID()}, business);
+    const hold = async (name: string, claims: object = {}) => {
+      const args = {kind: 'company', record: {name}, idempotency_key: 'stop-' + crypto.randomUUID()};
+      const held = await mcp('orbit.records.create', args, business, claims);
       const id = held.body.result?._meta?.['com.runeditrun/approval']?.id as string | undefined;
       assert.ok(id, 'a running Business holds the call for approval: ' + JSON.stringify(held.body));
       const request = (action = '', body?: object) => new Request(origin + '/agents/api/approvals/' + id + action, {method: action ? 'POST' : 'GET',
         headers: {Cookie: cookie, Origin: origin, 'Content-Type': 'application/json'}, ...(body ? {body: JSON.stringify(body)} : {})});
       const review = (await (await door.handle(request()))!.json() as any).approval;
-      return {id, name, approve: async () => {
-        const response = await door.handle(request('/approve', {revision: review.revision, summary_sha256: review.summary_sha256}));
+      const decide = async (action: string) => {
+        const response = await door.handle(request(action, {revision: review.revision, summary_sha256: review.summary_sha256}));
         const body = await response!.json() as any;
         return {status: response!.status, approval: body.approval ?? body};
-      }};
+      };
+      // The same call and idempotency key under a key minted now.
+      return {id, name, expires: Date.parse(review.expires_at), approve: () => decide('/approve'), reject: () => decide('/reject'),
+        again: async () => (await mcp('orbit.records.create', args, business)).body.result?._meta};
     };
     const created = async (name: string) => Number(await fixture.db.prepare('SELECT count(*) n FROM companies WHERE name=?').bind(name).first('n'));
     const pull = async (feedBusiness: string, after = 0) => {
@@ -80,6 +87,61 @@ export async function agentDoorBusinessStopProof() {
       assert.equal(response!.status, 200);
       return ((await response!.json() as any).decisions as Array<{id: string; execution_of: string | null}>);
     };
+
+    // A person has 30 days to answer, not the five minutes of the key that asked. The clock only moves forward:
+    // everything below this runs a month later.
+    const signer = {privateKey: keys.privateKey, kid: 'test', issuer, installationId: installation};
+    const monthly = structuredClone(policy);
+    monthly.rules = [{...monthly.rules[0]!, wait: 'P30D'}] as typeof policy.rules;
+    let envelope = adopted, seq = 1;
+    const push = async (next: typeof envelope) => {
+      envelope = next;
+      assert.equal((await door.handle(post('/api/rer/agent-policy', {policy: next.policy})))!.status, 200);
+    };
+    const adopt = async (document: typeof policy, flags: object = {}) => {
+      await push(await policyEnvelope({origin, business, seq, revision: seq, signer}, document, flags));
+      seq++;
+    };
+    const after = async (ms: number) => {
+      clock = now * 1000 + ms - realNow();
+      await push(await renewalEnvelope({signer}, envelope.payload));
+    };
+    await adopt(monthly);
+    await fixture.db.prepare("UPDATE sessions SET expires_at='2999-01-01T00:00:00.000Z'").run();
+    const key = {jti: crypto.randomUUID(), exp: now + 300};
+    const soon = await hold('Six Minutes Co'), nextDay = await hold('Next Day Co'), month = await hold('Month Co'), late = await hold('Late Co Asked');
+    const no = await hold('Declined Co'), retired = await hold('Retired Key Co', key), forbidden = await hold('Forbidden Co');
+    assert.ok(month.expires - now * 1000 >= 30 * 86_400_000 - 60_000, 'the policy wait, not the key, sets the deadline');
+    const once = async (held: typeof soon) => {
+      assert.equal((await held.again())['com.runeditrun/approval'].id, held.id, 'a later key finds the same request');
+      for (let yes = 0; yes < 2; yes++) assert.equal((await held.approve()).approval.state, 'executed', held.name);
+      const receipt = (await held.again())['com.runeditrun/receipt'];
+      assert.equal(receipt.approval_id, held.id);
+      assert.deepEqual((await held.again())['com.runeditrun/receipt'], receipt);
+      assert.equal(await created(held.name), 1);
+    };
+    assert.equal((await no.reject()).approval.state, 'rejected');
+    assert.equal((await no.approve()).approval.state, 'rejected');
+    await after(6 * 60_000);
+    await once(soon);
+    const issued = Math.floor(Date.now() / 1000);
+    assert.equal((await door.handle(post('/api/rer/agent-access/revoke', {revocation: await sign('rer-agent-access-revocation+jwt', {iss: issuer, aud: origin,
+      installation_id: installation, business, token_id: key.jti, token_exp: key.exp, iat: issued, exp: issued + 200})})))!.status, 200, 'an expired key can still be retired');
+    assert.equal((await retired.approve()).approval.code, 'approval_authority_lost');
+    await adopt({...monthly, rules: [{id: 'all', class: '*', do: 'blocked'}] as typeof policy.rules});
+    assert.equal((await forbidden.approve()).approval.code, 'policy_blocked');
+    await adopt(monthly);
+    await after(25 * 3_600_000);
+    await once(nextDay);
+    await after(29 * 86_400_000);
+    await once(month);
+    await after(31 * 86_400_000);
+    assert.equal((await late.approve()).approval.code, 'approval_expired');
+    const paused = await hold('Paused Co');
+    await adopt(monthly, {paused: true});
+    assert.equal((await paused.approve()).approval.code, 'approval_authority_lost');
+    await adopt(monthly);
+    for (const held of [no, retired, forbidden, late, paused]) assert.equal(await created(held.name), 0, held.name);
 
     // A running Business: its approval executes and its relay answers.
     const running = await hold('Running Business Co');
@@ -132,7 +194,8 @@ export async function agentDoorBusinessStopProof() {
     assert.equal(await fixture.db.prepare("SELECT json_type(saved,'$.principal.source') t FROM agent_door_approvals WHERE id=?").bind(legacy.id).first('t'), null);
 
     // Detach: the relay answers nothing and no held approval executes.
-    const detached = await applySettings({...pairing, jti: crypto.randomUUID(), rev: 2, detached: true});
+    const unpairedAt = Math.floor(Date.now() / 1000);
+    const detached = await applySettings({...pairing, jti: crypto.randomUUID(), rev: 2, detached: true, iat: unpairedAt, exp: unpairedAt + 300});
     assert.equal(detached!.status, 200, await detached!.clone().text());
     const stopped = await pull(business);
     assert.equal(stopped!.status, 404); assert.equal(await stopped!.text(), '');
@@ -143,5 +206,5 @@ export async function agentDoorBusinessStopProof() {
     }
     assert.equal((await mcp('orbit.records.create', {kind: 'company', record: {name: 'Late Co'}, idempotency_key: 'stop-late'}, business)).status, 401);
     assert.equal(await created('Late Co'), 0);
-  } finally { await fixture.dispose(); }
+  } finally { Date.now = realNow; await fixture.dispose(); }
 }

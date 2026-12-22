@@ -100,7 +100,9 @@ export async function prospectFirstContactProof(context: TestContext, {
     assert.equal(await db.prepare('SELECT count(*) n FROM record_mail_outbound_messages WHERE draft_id=?').bind(draft.id).first('n'),0);
     assert.equal(sends.length,0);
 
-    await adopt(heldPolicy());
+    const monthly = heldPolicy();
+    monthly.rules = [{...monthly.rules[0]!, wait: 'P30D'}, ...monthly.rules.slice(1)] as typeof monthly.rules;
+    await adopt(monthly);
     const held = await call('orbit.prospects.contact', exact);
     const id = held.body.result?._meta?.['com.runeditrun/approval']?.id;
     assert.ok(id, JSON.stringify(held.body));
@@ -109,11 +111,20 @@ export async function prospectFirstContactProof(context: TestContext, {
     const reviewResponse = await door.handle(new Request(path, {headers: {Cookie: cookie}}));
     const review = (await reviewResponse!.json() as any).approval;
     assert.ok(review.summary_sha256);
-    const approval = await door.handle(new Request(path + '/approve', {
+    // The person says yes after the asking key has gone and the policy was issued again, then says it twice more.
+    context.mock.timers.tick(6 * 60_000);
+    await adopt(monthly);
+    const approve = () => door.handle(new Request(path + '/approve', {
       method: 'POST', headers: {Cookie: cookie, Origin: origin, 'Content-Type': 'application/json'},
       body: JSON.stringify({revision: review.revision, summary_sha256: review.summary_sha256}),
     }));
-    assert.equal(approval!.status, 200, await approval!.clone().text());
+    // Two at the same moment: one takes it, and the other sees the outcome or is told it lost.
+    const together = await Promise.all([approve(), approve()]);
+    assert.ok(together.some(answer => answer!.status === 200));
+    for (const answer of together) if (answer!.status !== 200)
+      assert.deepEqual([answer!.status, (await answer!.json() as any).code], [409, 'approval_conflict']);
+    const again = await approve();
+    assert.equal(again!.status, 200, await again!.clone().text());
     const sent = done(await call('orbit.prospects.contact', exact));
     const deliveredResource = await businessCall('', {uri:`orbit://outreach/${sent.id}`}, {act:actor,scope:'drafts:read'}, 'resources/read', ++rpc);
     assert.equal(deliveredResource.status,200);
