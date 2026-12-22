@@ -1239,11 +1239,15 @@ a full operator.
 4. Call `orbit.switch_on.read` (`prospects:read`) before you write to anyone, with
    up to 100 exact `emails` or none for the whole plan.
 
-| `standing` | What it means |
-| --- | --- |
-| `contacted` | A loaded log, a connected mailbox or a sent-by-hand record shows an earlier send to this person, at any address Orbit holds for them. Leave them out unless the owner approves another email. |
-| `unknown` | No send log is loaded. Never read this as no earlier contact. |
-| `not_in_log` | Not in the loaded logs. `coverage` gives the dates they reach, and `afterLog` marks a planned send they do not reach. It is not proof that nobody wrote. |
+`standing` is one of:
+
+- `contacted`: a loaded log, a connected mailbox or a sent-by-hand record shows an
+  earlier send to this person, at any address Orbit holds for them. Leave them out
+  unless the owner approves another email.
+- `unknown`: no send log is loaded. Never read this as no earlier contact.
+- `not_in_log`: not in the loaded logs. `coverage` gives the dates they reach, and
+  `afterLog` marks a planned send they do not reach. It is not proof that nobody
+  wrote.
 
 `actual` lists each earlier send with its `source`. `replies` gives the times of
 linked replies and says nothing about what caused them. Loaded sends are not
