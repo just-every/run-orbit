@@ -24,6 +24,20 @@ function customValues(values:Record<string,string>,vendor:ImportInput['vendor'])
  }));
 }
 
+/** A permission value that is the person's own stop, not merely a missing permission. */
+const leftList=(value:string|undefined)=>/^\s*(un[- ]?subscribed?|opt(ed)?[- ]?out|do[- ]not[- ](contact|e-?mail|mail))\b/i.test(value??'');
+
+/** Why somebody is on a do-not-contact list. No reason, or one that says they asked, is their own stop; a bounce or a missing permission is
+ * not. Where it says both or neither, as a mail server's "address refused" does, Orbit cannot tell, so a person decides. */
+const notTheirs=[/bounc|invalid|undeliver|\bcleaned|mail action|\b[45]\.\d{1,3}\.\d{1,3}\b|\b55\d\b/i,
+ /\b(mailbox|user|account|address|recipient|connection|delivery|relay\w*|access)\b.{0,12}\b(unknown|unavailable|full|disabled|not found|refused|rejected|denied)/i,
+ /\bnever (opt|subscrib|ask|request|agreed|consent)|\b(not|didn.?t) (opt(ed)?[- ]?in|subscribed?|ask|request)|\b(no|without|missing) (permission|consent|opt[- ]?in|request)/i];
+const listReason=(value:string|undefined)=>{
+ const reason=value?.trim()??'',held=notTheirs.some(words=>words.test(reason));
+ const asked=/unsubscribed?|opt(ed)?[- ]?out|complain|abuse|(marked|reported).{0,9}spam|spam report|\basked|request|refus|\bstop|do[- ]not[- ]|\bdnc\b/i.test(reason);
+ return !reason||asked&&!held?'asked':held&&!asked?'held':'unsure';
+};
+
 export async function prepareImport(input:ImportInput,context:D1ImportContext,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource){
  const {source,rows,namespace}=readImport(input,connected),db=context.storage.database,at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
  source.artifacts.push(...originals);
@@ -35,14 +49,15 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  for(const [kind,table] of Object.entries(tables)){const columns=(await db.prepare(`PRAGMA table_info(${table})`).all()).results;shapes[kind]=Object.fromEntries(columns.map(c=>[c.name,c.dflt_value==null?null:c.dflt_value.startsWith("'")?c.dflt_value.slice(1,-1).replaceAll("''", "'"):Number(c.dflt_value)]));}
  const nativeKind=(kind:string)=>['call','meeting','email'].includes(kind)?'note':kind;
  const identityKey=(row:Row)=>row.error?null:row.kind==='contact'?contactEmailKey(row.data.email):row.kind==='company'?companyDomainKey(row.data.domain,freeMailDomains(settings?.free_mail_domains_json)):null;
- const stopEmails=new Set<string>(),consentHolds=new Set<string>(),matchEmail=await privacyMatcher(db as unknown as D1Database),activeStops=await activeSuppressionTokens(db as unknown as D1Database),creationStops=await activeSuppressionTokens(db as unknown as D1Database,true);
+ const stopEmails=new Set<string>(),asked=new Set<string>(),unsure=new Set<string>(),consentHolds=new Set<string>(),matchEmail=await privacyMatcher(db as unknown as D1Database),activeStops=await activeSuppressionTokens(db as unknown as D1Database),creationStops=await activeSuppressionTokens(db as unknown as D1Database,true);
  const contactKeys=JSON.stringify(rows.filter(row=>row.kind==='contact').flatMap(row=>{const address=email(row.data.email??'');return address?[contactEmailKey(address)]:[];}));
  const known=new Set((await db.prepare("SELECT email_key AS key FROM contacts WHERE email_key IN(SELECT value FROM json_each(?)) UNION SELECT identity_key AS key FROM record_aliases WHERE record_type='contact' AND identity_key IN(SELECT value FROM json_each(?))").bind(contactKeys,contactKeys).all()).results.map(r=>r.key));
  const emailTokens=new Map<string,string[]>();
- for(const row of rows){if(row.kind==='suppression'){const address=email(row.data.email??'');if(address)stopEmails.add(address);else row.error??='Suppression email is invalid.';}if(row.kind==='contact'){
+ for(const row of rows){if(row.kind==='suppression'){const address=email(row.data.email??'');if(address){stopEmails.add(address);const why=listReason(row.data.reason);if(why==='asked')asked.add(address);else if(why==='unsure')unsure.add(address);}else row.error??='Suppression email is invalid.';}if(row.kind==='contact'){
   const address=email(row.data.email??'');if(row.data.email&&!address)row.error??='Email is invalid; provide one address per row.';
   if(address){const tokens=await matchEmail(address);emailTokens.set(address,tokens);if(tokens.some(token=>activeStops.has(token)||!known.has(contactEmailKey(address))&&creationStops.has(token)))stopEmails.add(address);}
-  if(address&&(positive(row.data.dnc)||!!row.data.bounce||positive(row.data.quarantined)))stopEmails.add(address);else if(address&&!permission(row))consentHolds.add(address);
+  if(address&&(positive(row.data.dnc)&&listReason(row.data.dnc)!=='held'||leftList(row.data.permission))){stopEmails.add(address);asked.add(address);}
+  else if(address&&(!!row.data.bounce||positive(row.data.quarantined)||positive(row.data.dnc)))stopEmails.add(address);else if(address&&!permission(row))consentHolds.add(address);
  }}
  // A missing permission holds only people new to Orbit: a contact already here keeps the contactability its operators set.
  for(const address of consentHolds)if(!known.has(contactEmailKey(address)))stopEmails.add(address);
@@ -179,7 +194,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  if(ownerMappingTable.length){const payload={owners:ownerMappingTable},ownerSource:SourceRecord={namespace,kind:'owner-mapping',sourceId:nativeId(namespace,'owner-mapping',canonicalJson(payload)),payload,payloadHash:sha256(canonicalJson(payload)),artifactHash:source.artifacts[0].sha256,location:{artifact:source.artifacts[0].name,pointer:'/owner-mapping'}};ownershipSources.push(ownerSource);results.set(ownerSource,{effects:[]});}
  // All positive stops and no-consent holds publish in the first atomic kit entry, before any customer creation.
  const saved=await db.prepare('SELECT value_json FROM crm_import_stops WHERE id=?').bind(stopId).first();
- const value:StopValue=saved?JSON.parse(saved.value_json):{emails,proofs:[],contacts:[],at};
+ const value:StopValue=saved?JSON.parse(saved.value_json):{emails,asked:[...asked].sort(),unsure:[...unsure].filter(address=>!asked.has(address)).sort(),proofs:[],contacts:[],at};
  if(!saved&&emails.length){const match=await privacyMatcher(db as unknown as D1Database),tokens=[...new Set((await Promise.all(emails.map(address=>match(address)))).flat())];value.proofs=tokens.map(token=>({mailboxDigest:token,id:nativeId(namespace,'proof',`${stopId}:${token}`),present:1}));
  const contacts=(await db.prepare(`SELECT c.id,c.contactability,c.contactability_revision,${mailboxListSql('c')} AS mailboxes_json FROM contacts c WHERE lower(trim(c.email)) IN(SELECT value FROM json_each(?)) OR c.id IN(SELECT survivor_id FROM record_aliases WHERE record_type='contact' AND lower(trim(identity_key)) IN(SELECT value FROM json_each(?))) ORDER BY c.id`).bind(JSON.stringify(emails),JSON.stringify(emails)).all()).results;
  value.contacts=await Promise.all(contacts.map(async c=>{const mailboxes=JSON.parse(c.mailboxes_json) as string[],mailboxDigests=[...new Set((await Promise.all(mailboxes.map(address=>match(address)))).flat())].sort();return{id:c.id,contactability:'do_not_contact',contactability_revision:c.contactability_revision+1,prior:c.contactability,priorRevision:c.contactability_revision,mailboxes,mailboxDigests};}));}

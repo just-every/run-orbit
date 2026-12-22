@@ -14,7 +14,7 @@ import { DraftContentFields } from "../../drafts/ui/draft-content-fields";
 import { workbenchRequest } from './workbench-api';
 
 interface SubmittedMessage {sendingMailbox?:string; draftId: string; revision: number; state: string; scheduledAt: string | null;recipientEmail:string;subject:string;body:string }
-const submittedTitles: Record<string, string> = { scheduled: "Scheduled message", failed: "Message not sent", bounced: "Message bounced", "delivery-unknown":"Delivery unresolved", reconciling:"Reconciling provider acceptance", queued:"Submission in progress", delivered:"Delivered message" };
+const submittedTitles: Record<string, string> = { draft: "Kept as a draft", scheduled: "Scheduled message", failed: "Message not sent", bounced: "Message bounced", "delivery-unknown":"Delivery unresolved", reconciling:"Accepted for sending", queued:"Submission in progress", delivered:"Delivered message" };
 
 export function DraftPage() {
   const { id } = useParams({ from: "/app/drafts/$id" });

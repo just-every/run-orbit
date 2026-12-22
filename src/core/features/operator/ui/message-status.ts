@@ -4,7 +4,7 @@ export function messageStatus(state: string): string {
     accepted: 'Accepted by the mail provider.',
     delivered: 'Delivery reported by the mail provider.',
     queued: 'Approved and waiting for the mail provider.',
-    reconciling: 'Checking whether the mail provider accepted this message.',
+    reconciling: 'Accepted for sending. Orbit is checking that it went out.',
     'delivery-unknown': 'The mail provider’s acceptance is unresolved.',
     failed: 'The mail provider did not accept this message.',
     bounced: 'The mail provider reported a delivery problem.',

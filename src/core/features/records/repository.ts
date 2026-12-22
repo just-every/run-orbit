@@ -15,6 +15,7 @@ import {assertRequiredFields,stagePolicy,stagePolicyFence,type StagePolicy} from
 import {movementHistory,movementPayload} from '../pipelines/movement';
 import {contactPrimaryCompanyActivity} from '../relationships';
 import { erasedAddressPredicate, suppressionContextFence, suppressionHashes, suppressionPredicate, clearSuppressionStatements, suppressionStatements, contactSuppressionStatements } from './suppression';
+import { companyStopFollows } from './company-stops';
 import { opportunityAssignmentPolicy } from '../../../ext/records';
 import { eligibleOpportunityOwners } from '../ownership/writes';
 import { contactEmailKey, companyDomainKey } from './identity';
@@ -110,7 +111,9 @@ export class RecordsRepository extends RecordSeedRepository {
   const explicitClear=kind==='contact'&&!!before&&!options.ordinaryEdit&&(input as any)?.contactability==='contactable';
   if(explicitClear&&!await this.db.prepare("SELECT id FROM operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id)").bind(actor).first())throw new RecordError(409,'An active operator must review this action.');
   if(kind==='contact'&&before?.contactability==='do_not_contact'&&!explicitClear)statements.push(...await contactSuppressionStatements(this.db,id));
-  if(kind==='contact'&&data.contactability==='do_not_contact')statements.push(...await suppressionStatements(this.db,[data.email]));
+  // Somebody marking a contactable person passes on a stop, and the page says so. A new record, or a workflow's rule, says only that they are not cleared for mail.
+  if(kind==='contact'&&data.contactability==='do_not_contact')statements.push(...await suppressionStatements(this.db,[data.email],before?.contactability==='contactable'&&!options.workflowContactIds?'asked':undefined));
+  if(kind==='contact'&&before?.contactability==='do_not_contact'&&!explicitClear&&before.email&&data.email&&before.email!==data.email)statements.push(companyStopFollows(this.db,[before.email],await suppressionHashes(this.db,before.email),[data.email]));
   if(explicitClear)statements.push(this.db.prepare("INSERT INTO runtime_controls(name,value) SELECT 'contact_clear_class',NULL WHERE NOT EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id))").bind(actor),...clearSuppressionStatements(this.db,emailTokens));
   const contactabilityValue=(update:boolean)=>`CASE WHEN ${update&&!explicitClear?"contactability='do_not_contact' OR ":''}${suppressionPredicate(emailTokens,!update)} THEN 'do_not_contact' ELSE ? END`;
 

@@ -208,6 +208,8 @@ async function finish(db: D1Database, job: ImportJob, p: Progress, catalog: Arch
     );
     statements.push(...restoreMailDispatchStatements(db,'outbound_messages',restoredAt));
     statements.push(...invalidateSuppressedWork(db));
+    // The restored records can hold stops the company's mail relay was never told about.
+    statements.push(db.prepare('UPDATE company_mail_connection SET list_queued_at=NULL,list_passed_at=NULL'));
     statements.push(db.prepare(`UPDATE owner_bootstrap SET owner_id=(SELECT id FROM operators WHERE setup_owner=1 AND status='active'),email=(SELECT email FROM operators WHERE setup_owner=1 AND status='active'),display_name=(SELECT display_name FROM operators WHERE setup_owner=1 AND status='active'),workspace_name=COALESCE((SELECT name FROM workspace_settings),workspace_name),timezone=COALESCE((SELECT timezone FROM workspace_settings),timezone),currency=COALESCE((SELECT currency FROM workspace_settings),currency),stages_json=(SELECT json_group_array(json_object('id',id,'name',name)) FROM (SELECT id,name FROM pipeline_stages ORDER BY position)) WHERE EXISTS(SELECT 1 FROM operators WHERE setup_owner=1 AND status='active')`));
     const actor = await db.prepare(`SELECT ${cell('id')} AS id FROM ${operators} WHERE ${cell('id')}=? OR lower(${cell('email')})=lower((SELECT email FROM operators WHERE id=?)) LIMIT 1`).bind(job.actor_id,job.actor_id).first<{id:string}>();
     statements.push(audit(db, actor?.id ?? job.actor_id, 'data.restored', 'workspace', 'workspace', { initiatedBy: job.actor_id }));

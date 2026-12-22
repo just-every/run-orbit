@@ -1,3 +1,4 @@
+import {CompanyStopNote} from './company-mail';
 import {useCallback,useState} from 'react';
 import './capture-proposals.css';
 import {ScrollToHash} from './hash-target';
@@ -68,6 +69,7 @@ export function CaptureProposals({recordType,recordId,source,onChanged,whenWaiti
    {proposal.details.preparedBy&&<p>Proposed by {proposal.details.preparedBy.label} · {proposal.details.label} · Evidence {e.signalId} · Captured item {e.itemId}</p>}
    {proposal.details.preparedBy&&<p>Occurred <time dateTime={e.date}>{e.date}</time>{e.capturedAt&&<> · Captured <time dateTime={e.capturedAt}>{e.capturedAt}</time></>}</p>}
    <Change proposal={proposal}/>
+   {proposal.kind==='do_not_contact'&&proposal.signal_type!=='email.bounced'&&<CompanyStopNote about="stop"/>}
    {editing===proposal.id?<form className="workbench-form" onSubmit={event=>{event.preventDefault();void review(proposal,'accept',value);}}><label>{proposal.kind==='create_contact'?'Contact name':`New ${fieldWord(proposal.field)}`}<input value={value} onChange={event=>setValue(event.target.value)} maxLength={200}/></label><div className="workbench-actions"><button className="orbit-button orbit-button--primary" disabled={busy===proposal.id}>Accept edited value</button><button type="button" className="orbit-button orbit-button--quiet" onClick={()=>setEditing('')}>Cancel editing</button></div></form>
    :<div className="workbench-actions"><button className="orbit-button orbit-button--primary" disabled={busy===proposal.id} onClick={()=>void review(proposal,'accept')}>Accept</button>{editable&&<button className="orbit-button orbit-button--secondary" disabled={busy===proposal.id} onClick={()=>{setEditing(proposal.id);setValue(proposal.kind==='create_contact'?proposal.details.name??'':proposal.proposed_value??'');}}>Edit</button>}<button className="orbit-button orbit-button--quiet" disabled={busy===proposal.id} onClick={()=>void review(proposal,'decline')}>Decline</button></div>}
   </article>;})}

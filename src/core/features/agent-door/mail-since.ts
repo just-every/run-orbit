@@ -30,7 +30,7 @@ export const mailSince = (contact:string,since:string,website:string,except='NUL
 
 /** Each person's latest answer that is on its way or arrived. A failed, bounced or unconfirmed one leaves them waiting. */
 export const lastAnswers = `SELECT contact_id,max(at) AS at FROM (
-    SELECT contact_id,COALESCE(first_attempt_at,approved_at) AS at FROM (${messages}) WHERE state IN('queued','scheduled','accepted','delivered')
+    SELECT contact_id,COALESCE(first_attempt_at,approved_at) AS at FROM (${messages}) WHERE state IN('queued','scheduled','reconciling','accepted','delivered')
     UNION ALL SELECT l.record_id,wrote.occurred_at FROM signals wrote JOIN signal_links l ON l.signal_id=wrote.id AND l.record_type='contact' WHERE wrote.type='email.sent'
     UNION ALL SELECT c.id,entry.occurred_at FROM timeline_entries entry JOIN contacts c ON c.email_key=lower(trim(json_extract(entry.payload_json,'$.recipient')))
       WHERE entry.kind='draft.sent-by-hand') GROUP BY contact_id`;

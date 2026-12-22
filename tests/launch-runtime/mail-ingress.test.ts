@@ -21,10 +21,12 @@ import {publicIdentity} from '../../src/core/platform/public-rate-limit';
 import {identityVarArgs} from '../support/worker-identity.mjs';
 
 import {verifyManagedRelay} from './managed-relay';
+import {verifyCompanyRelay} from './company-relay';
 
 test('emitted Worker threads managed receipts, checks signed outcomes, replies and opt-out, verifies each provider before its separate limit, shows a signed bounce as the message outcome, and supports the reviewed native do-not-contact clear',async()=>{
  // Keep managed submissions and their callbacks separate from the saturated ingress buckets.
  await verifyManagedRelay();
+ await verifyCompanyRelay();
  const fixture=await isolatedDatabase(),port=await availablePort(),origin=`http://127.0.0.1:${port}`,secret=crypto.randomUUID()+crypto.randomUUID(),keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKey=keys.publicKey.export({type:'spki',format:'der'}).toString('base64');
  let worker:ReturnType<typeof spawn>|undefined,browser:Awaited<ReturnType<typeof chromium.launch>>|undefined;
  try{

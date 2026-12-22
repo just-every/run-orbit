@@ -91,7 +91,7 @@ export class WorkbenchRepository {
       if(['email.replied','email.bounced'].includes(input.type))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=?,next_due_at=NULL WHERE id=? AND lifecycle='open'").bind(input.type==='email.replied'?'Customer reply':'Delivery problem',opportunityId));
     }
     if(input.contactId&&['email.replied','meeting.booked'].includes(input.type))statements.push(...stopExactContactFollowUps(this.db,input.contactId,timestamp,stopReason(input.type)));
-    if(stopsContact)statements.push(...await contactStopStatements(this.db,input.contactId!));
+    if(stopsContact)statements.push(...await contactStopStatements(this.db,input.contactId!,[],input.type==='email.unsubscribed'?'asked':undefined));
     if (input.contactId) statements.push(this.db.prepare("INSERT INTO signal_links(signal_id,record_type,record_id,linking_basis,linked_at) VALUES(?,'contact',?,'operator-attested contact ID',?)").bind(id,input.contactId,timestamp));
     if(input.type==='email.replied')statements.push(...replyNotificationStatements(this.db,id,`reply:${id}`,[opportunityId],timestamp,input.contactId?[input.contactId]:[]));
     try { await this.db.batch(statements); }

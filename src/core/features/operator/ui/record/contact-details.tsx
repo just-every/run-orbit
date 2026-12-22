@@ -1,3 +1,4 @@
+import {CompanyStopNote} from '../company-mail';
 import {useCallback,useMemo,useState} from 'react';
 import {Link} from '@tanstack/react-router';
 import {AutosaveField,choiceProps,labelId,textProps} from '../autosave/field';
@@ -36,8 +37,8 @@ function PermissionField({id,name,row,onSaved}:{id:string;name:string;row:Values
  const [asking,setAsking]=useState<string|null>(null),saved=String(form.value('contactability')??'contactable');
  const keep=()=>setAsking(null);
  return <AutosaveField form={form} field="contactability" label="Email permission" quiet describe={value=>value==='do_not_contact'?'Do not contact':'Contactable'}
-  after={<>{asking==='do_not_contact'?<InlineConfirm sentence={`Stop all mail to ${name}? Their scheduled follow-ups are cancelled.`} action="Stop mail" keep="Keep contactable" onConfirm={()=>{form.commit('contactability','do_not_contact');keep();}} onKeep={keep}/>:null}
-   {asking==='contactable'?<InlineConfirm sentence={`Clear do-not-contact for ${row.email??name}? Future messages will require a new operator review. Cancelled messages stay cancelled.`} action="Clear do-not-contact" keep="Keep do not contact" onConfirm={()=>{form.commit('contactability','contactable');keep();}} onKeep={keep}/>:null}
+  after={<>{asking==='do_not_contact'?<InlineConfirm sentence={`Stop all mail to ${name}? Their scheduled follow-ups are cancelled.`} action="Stop mail" keep="Keep contactable" onConfirm={()=>{form.commit('contactability','do_not_contact');keep();}} onKeep={keep}><CompanyStopNote about="stop"/></InlineConfirm>:null}
+   {asking==='contactable'?<InlineConfirm sentence={`Clear do-not-contact for ${row.email??name}? Future messages will require a new operator review. Cancelled messages stay cancelled.`} action="Clear do-not-contact" keep="Keep do not contact" onConfirm={()=>{form.commit('contactability','contactable');keep();}} onKeep={keep}><CompanyStopNote about="clear"/></InlineConfirm>:null}
    {saved==='do_not_contact'&&!asking?<DoNotContactReason record={row}/>:null}</>}>
   <select aria-labelledby={labelId(form,'contactability')} value={asking??saved} onChange={event=>setAsking(event.target.value===saved?null:event.target.value)}><option value="contactable">Contactable</option><option value="do_not_contact">Do not contact</option></select>
  </AutosaveField>;

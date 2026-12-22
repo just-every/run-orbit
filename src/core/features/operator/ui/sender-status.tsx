@@ -2,6 +2,7 @@ import {useCallback} from 'react';
 import {readOnboarding,type MailSettings} from './setup-line';
 import {useOperatorResource} from './use-operator-resource';
 import {MailSenderSetup} from './mail-sender-setup';
+import {CompanyMail} from './company-mail';
 
 const settings:Record<string,{name:string;help:string}>={
  SENDGRID_API_KEY:{name:'SendGrid key',help:'Create a key with Mail Send access in SendGrid → Settings → API Keys.'},
@@ -25,6 +26,7 @@ export function SenderStatus({local}:{local?:boolean}){
   {resource.error?<p role="alert">{resource.error.message}</p>:data?<>
    <p className="settings-card__line" data-testid="mail-sender-status">{data.mailConfigured?`${managed?'Managed by Run Edit Run':'SendGrid'} · set up and checked.${data.mailChecked?' Test received.':' Send yourself a test to finish.'}`:notSetUp(data.mailSettings)}</p>
    {!data.mailConfigured&&data.mailSettings?.missing.length?<ul>{data.mailSettings.missing.map(key=><li key={key}><strong>{settings[key]?.name??'Mail setting'}.</strong> {settings[key]?.help??'Follow the sender setup steps below.'}</li>)}</ul>:null}
+   {managed&&data.mailConfigured?<CompanyMail/>:null}
    <MailSenderSetup provider={data.mailSettings?.provider} local={local} configured={data.mailConfigured}/>
   </>:<p>Checking sender configuration…</p>}
  </section>;

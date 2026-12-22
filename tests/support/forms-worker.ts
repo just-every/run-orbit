@@ -6,7 +6,9 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/bas
 import {isolatedDatabase} from './isolated-database';
 
 /** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
-export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; config?:string; setup?:object; owner?:string; respond?:()=>Promise<Response>},eventKey=mail?.eventKey){
+export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; config?:string; setup?:object; owner?:string; respond?:()=>Promise<Response>;
+ /** Sell through a company mail relay instead: everything Orbit asks of it arrives at `answer`. */
+ relay?:{url:string;key:string;/** Null: none is set. */replyTo?:string|null;answer:(request:Request)=>Promise<Response>}},eventKey=mail?.eventKey){
  const port=await availablePort(),origin='https://127.0.0.1:'+port,issuer='https://business.example.test',installationId='orbit-forms',business='test-business';
  const {privateKey,publicKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
  const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},email=mail?.owner??'owner@orbit.example.test';
@@ -25,9 +27,12 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
  const returnRoutes=new Map<string,string>();
  let runtime=new unstable_DevEnv(),cookie='',rpc=0,outbound=0;
  const start=async()=>{
+  if(mail?.relay?.replyTo===null)delete bindings.MAIL_REPLY_TO;
+  if(mail?.relay)Object.assign(bindings,Object.fromEntries(Object.entries({MAIL_PROVIDER:'rer',MAIL_RELAY_URL:mail.relay.url,MAIL_API_KEY:mail.relay.key,...(mail.relay.replyTo?{MAIL_REPLY_TO:mail.relay.replyTo}:{})}).map(([name,value])=>[name,{type:'secret_text' as const,value}])));
   const instance=await runtime.startWorker({config:mail?.config??'dist/server/wrangler.json',bindings,dev:{
    remote:false,persist:fixture.directory,watch:false,inspector:false,origin:{secure:true},server:{hostname:'127.0.0.1',port},
    outboundService:async request=>{
+    if(mail?.relay&&new URL(request.url).origin===new URL(mail.relay.url).origin)return mail.relay.answer(request as unknown as Request);
     if(mail && request.method==='POST' && request.url==='https://api.sendgrid.com/v3/mail/send'){
      const wire=await request.json() as ReturnWire;
      mail.sends.push(wire);

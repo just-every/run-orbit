@@ -1,3 +1,4 @@
+import type {CompanyRelay} from './company-relay';
 import type {ReturnRoute} from '../features/outreach/submission';
 import { createManagedOutboundMail, ManagedMailError } from './managed-outbound-mail';
 import { validateRerConfig } from '../../base/modules/mail/src/adapters/rer/contract.mjs';
@@ -16,6 +17,9 @@ export interface OutboundMail {
  lookup?(idempotencyKey:string):Promise<{providerMessageId:string}|undefined>;
  /** The sender's domain, so each Message-ID names a real domain instead of a placeholder. */
  messageIdDomain?:string;
+
+ /** Present where Orbit may send to people outside the company through the company's mail relay. */
+ company?:CompanyRelay;
 }
 export interface OutreachEnvironment { AUTH_ORIGIN?:string; RER_DEMO?:string; DB?:D1Database; MAIL_PROVIDER?:string; MAIL_RELAY_URL?:string; MAIL_API_KEY?:string; MAIL_FROM?: string; SENDGRID_API_KEY?: string; SENDGRID_UNSUBSCRIBE_GROUP_ID?:string; MAIL_REPLY_TO?:string; SENDGRID_WEBHOOK_PUBLIC_KEY?:string }
 /** The four settings customer mail needs, in the order Settings → Customer mail sender sets them. */

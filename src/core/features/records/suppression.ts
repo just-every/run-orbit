@@ -1,4 +1,5 @@
 import { createId } from '../../shared/ids';
+import { companyStopStatements, type CompanyStop } from './company-stops';
 import { audit, RecordError, requireRecord, timeline } from './shared';
 
 function newPrivacyContext(){
@@ -48,15 +49,16 @@ export function suppressionContextFence(db:D1Database,tokens:readonly string[]){
 export function suppressionProof(db:D1Database,token:string,condition='1=1',bindings:unknown[]=[]){
  return db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT ?,NULL,'contact.suppressed','mailbox',?,'{}',? WHERE ${condition} AND NOT EXISTS(SELECT 1 FROM audit_entries proof WHERE proof.entity_id=? AND ${activeProof})`).bind(createId(),token,new Date().toISOString(),...bindings,token);
 }
-export async function suppressionStatements(db:D1Database,emails:Array<string|null|undefined>){
+/** `stop` only when the person themselves told the company to stop: see company-stops.ts. */
+export async function suppressionStatements(db:D1Database,emails:Array<string|null|undefined>,stop?:CompanyStop){
  const statements:D1PreparedStatement[]=[];if(!emails.some(email=>email?.trim()))return statements;
  const match=await privacyMatcher(db,statements),tokens=[...new Set((await Promise.all(emails.map(email=>match(email)))).flat())];
- return [...statements,...tokens.map(token=>suppressionProof(db,token))];
+ return [...statements,...tokens.map(token=>suppressionProof(db,token)),...companyStopStatements(db,emails.flatMap(email=>email??[]),stop)];
 }
-export async function contactSuppressionStatements(db:D1Database,id:string){
+export async function contactSuppressionStatements(db:D1Database,id:string,stop?:CompanyStop){
  const contact=await db.prepare('SELECT email FROM contacts WHERE id=?').bind(id).first<{email:string|null}>();
  const aliases=(await db.prepare("SELECT identity_key FROM record_aliases WHERE record_type='contact' AND survivor_id=?").bind(id).all<{identity_key:string}>()).results;
- return suppressionStatements(db,[contact?.email,...aliases.map(row=>row.identity_key)]);
+ return suppressionStatements(db,[contact?.email,...aliases.map(row=>row.identity_key)],stop);
 }
 export function clearSuppressionStatements(db:D1Database,tokens:string[]){
  // Append a truthful clear receipt naming anonymous proofs; never delete or rewrite audit history.
