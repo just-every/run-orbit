@@ -130,7 +130,7 @@ The response holds no personal data. 400 names the wrong field, 401 and 403 mean
 
 ### What an enquiry permits
 
-One direct answer to what was asked, from the deal's owner or their agent, through [the first email](docs/AGENT-DOOR.md#answer-an-enquiry-from-another-website-tool). Company policy, approval, sending hours and limits, Stop and opt-outs apply. It permits no second unanswered email, no phone callback and no marketing. Turning the source off, unmarking it or removing it withdraws that permission for all its enquiries.
+One direct answer to what was asked, from the deal's owner or their agent, through [the first email](docs/AGENT-DOOR.md#answer-an-enquiry-from-another-website-tool). Company policy, approval, sending limits, Stop and opt-outs apply. An agent’s answer goes at any hour; the weekday sending hours hold only what the company starts. Any email with the person since the enquiry arrived closes it, and a later enquiry from them permits its own answer. It permits no second unanswered email, no phone callback and no marketing. Turning the source off, unmarking it or removing it withdraws that permission for all its enquiries.
 
 ## Mail and calendar capture
 

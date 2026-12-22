@@ -63,8 +63,9 @@ An enquiry they send after it can be answered. The rest is in
 
 Call `orbit.start.read` with `records:read` first, and again whenever the next
 step is unclear. It returns the company and what it sells, the default
-pipeline’s stages, whether customer mail is connected, deal counts, and `next`:
-the open steps in order. Each step names the tool and scope an agent uses, or
+pipeline’s stages, whether customer mail is connected, how many enquiries and
+replies are `waiting` for an answer, deal counts, and `next`: the open steps in
+order. Each step names the tool and scope an agent uses, or
 the page where a person acts. The steps grant nothing. Company policy still
 decides every call.
 
@@ -456,6 +457,32 @@ For a lost draft or stage update response, retry with the same agent,
 arguments and key within 30 days of completion. Check current authority and read back the
 result before deciding what to do next. Respect approval holds and Stop.
 
+## See who is waiting for an answer
+
+Call `orbit.waiting.list` (`signals:read`) at the start of every turn. It lists
+what people sent and nobody has answered yet, oldest first: enquiries from
+website tools (`enquiry`), submissions of Orbit’s own forms (`form`), each
+person’s latest unanswered reply (`reply`), and letters a person has to link
+first (`unlinked`). Each item has `name`, `contact_id`, `opportunity_ids`,
+`received_at` and `waited_hours`. `can_answer` comes with `answer_with`, the
+tool and IDs for the answer, or with `why_not`. The sending tool checks
+everything again.
+
+```json
+{"name":"orbit.waiting.list","arguments":{"since":"2026-12-19T09:00:00Z"}}
+```
+
+Pass the last `as_of` as `since` for only what arrived after it. `total` and
+`longest_wait_hours` still count everything waiting, so leave `since` out when
+`total` is higher than what you know of. Read the words before you answer, with
+`orbit.enquiries.read`, `orbit.forms.submissions` or `orbit.signals.read`.
+
+One email answers everything the person sent before it, so cover all their items
+in it. An item leaves the list when an email goes to the person, when they book,
+stop or are refused, or when its deal closes. An answer given by phone does not
+show here. Orbit does not email or text anybody about a new enquiry, so an agent
+that does not look does not know.
+
 ## Answer an enquiry from another website tool
 
 A source the owner marked as sending website enquiries adds each one as a
@@ -488,8 +515,12 @@ is documented for any website tool. You need no deal ID to start.
    `orbit.drafts.read`, then call `orbit.prospects.contact`
    (`outreach:send`) with the draft's `id` and `revision` and the enquiry's
    `id` as `evidence_id`. Answer what was asked and nothing more.
-4. **Follow up.** Only the person's own later reply can be answered, through
-   `orbit.prospects.continue` as below. A second unanswered email is refused.
+   Any email with the person since the enquiry arrived closes it. Earlier email
+   does not, so a second enquiry from the same person permits its own answer.
+   The answer goes at any hour, also at the weekend.
+4. **Follow up.** After that the person's own later reply can be answered, through
+   `orbit.prospects.continue` as below, or a new enquiry from them. A second
+   unanswered email is refused.
    Read `state` again for answered, booked, won or lost.
 
 A held enquiry waits for a person under Review in Orbit. Do not contact stays
@@ -1332,6 +1363,17 @@ as the email leaves. No tool sends past them.
   cannot tell an ordinary letter from an advertisement, so this one is up to the
   agent and whoever approves the letter.
 
+### When it may be sent
+
+An answer to a person’s own enquiry, or to their latest letter, goes at any time.
+Everything the company starts goes Monday to Friday, 08:00 to 18:00 in the
+recipient’s timezone: a researched first email, a second touch, a new letter, a
+scheduled email and a sequence. Orbit decides by the evidence the call cites: an
+enquiry in `orbit.prospects.contact`, or a `reply_signal_id` in
+`orbit.prospects.continue`. Outside the hours the others answer
+`outside_sending_hours` with the time to resend. Company policy, approval,
+sending limits, Pause, Stop and refusals apply at every hour.
+
 ## Make a first contact
 
 Use `orbit.prospects.list` to review the shortlist. Use
@@ -1357,7 +1399,7 @@ or prospect selection is needed. Only with separate sending authority,
 call `orbit.prospects.contact` (`outreach:send`) with the saved draft’s
 `id` and `revision`, `evidence_id` set to the submission’s **`signal_id`**,
 and a stable `idempotency_key`. Follow any approval link for that exact
-recipient and message. Honor recipient hours, denial, Pause and Stop.
+recipient and message. This answer goes at any hour. Honor denial, Pause and Stop.
 Read `orbit://outreach/<returned id>` (`drafts:read`) and
 [verify the reply](#answer-the-enquiry-and-verify-a-reply).
 
@@ -1475,8 +1517,9 @@ This review cannot confer or override any of them.
 [Who may be written to](#who-may-be-written-to) has the same rules for a first
 email.
 
-Company policy, approval, recipient hours, sending limits, Pause and Stop
-apply to every letter. History is per person, across their deals.
+Company policy, approval, sending limits, Pause and Stop apply to every letter.
+[Sending hours](#when-it-may-be-sent) hold a new letter and a second touch, not
+an answer. History is per person, across their deals.
 
 **Stops are settled in code.** An unsubscribe, a recorded refusal, a bounce, a
 spam report and a plain request to stop in English, German or Spanish block
@@ -1606,7 +1649,8 @@ letter of theirs is unanswered the tool names it, so answer that one.
 For one unanswered first email to anybody else, check that no booking,
 automatic reply, stop or competing delivery exists and pass `null` with the
 current `evidence_id`. This references the first email. There is no automatic
-sequence, arbitrary destination or agent quiet-hours override.
+sequence, arbitrary destination or agent quiet-hours override. Only an answer
+to the person’s own letter or enquiry goes outside the hours.
 
 ```json
 {"name":"orbit.prospects.continue","arguments":{"id":"A","revision":1,"contact_id":"C","opportunity_id":"D","message_id":"M","evidence_id":"E","reply_signal_id":null,"idempotency_key":"lab-follow-up-1"}}
@@ -2211,6 +2255,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.tasks.create` | `records:write` | standard |
 | `orbit.tasks.list` | `records:read` | standard |
 | `orbit.tasks.update` | `records:write` | standard |
+| `orbit.waiting.list` | `signals:read` | standard |
 | `orbit.workflows.activate` | `workflows:activate` | live |
 | `orbit.workflows.drafts` | `workflows:preview` | standard |
 | `orbit.workflows.list` | `workflows:read` | standard |

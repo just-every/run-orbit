@@ -11,6 +11,8 @@ import { capabilityStatement } from './opt-out-capability';
 interface ImmediateReview {
  /** Server-verified prior message, possibly in the other mail store. */
  thread?:{reference:string;messageId:string;replySignalId:string|null};
+ /** This answers the person's own enquiry or letter, so the sending hours do not hold it. */
+ answers:boolean;
  renderHash:string;
  optOut:Awaited<ReturnType<typeof draftOptOut>>;
  guards:D1PreparedStatement[];
@@ -32,8 +34,8 @@ export class ApprovalRepository {
  async approve(draftId:string,revision:number,actor:string,input:ApprovalInput={}) {
   const now=input.now??new Date(),at=now.toISOString(),preview=await this.preview(draftId,now);
   const immediate=input.immediateReview;
-  if(immediate&&(input.mailbox||input.scheduledAt||input.quietHoursConfirmation))throw new WorkbenchError(400,'This approval is for immediate submission within recipient hours using the installation sender.');
-  if(!input.scheduledAt&&preview.quietHours&&!recentLocalTime(input.quietHoursConfirmation,now,preview.timezone))throw new WorkbenchError(409,`Outside recipient sending hours (${preview.localTime}, ${preview.timezone}). Review the recipient time again; confirmation stays valid for ten minutes.`);
+  if(immediate&&(input.mailbox||input.scheduledAt||input.quietHoursConfirmation))throw new WorkbenchError(400,'This approval is for immediate submission using the installation sender.');
+  if(!input.scheduledAt&&preview.quietHours&&!immediate?.answers&&!recentLocalTime(input.quietHoursConfirmation,now,preview.timezone))throw new WorkbenchError(409,`Outside recipient sending hours (${preview.localTime}, ${preview.timezone}). Review the recipient time again; confirmation stays valid for ten minutes.`);
   if(input.scheduledAt&&(!Number.isFinite(Date.parse(input.scheduledAt))||Date.parse(input.scheduledAt)<=now.getTime()))throw new WorkbenchError(400,'Schedule a future time.');
   const scheduled=input.scheduledAt?nextPermitted(new Date(input.scheduledAt),preview.timezone).toISOString():null;
   if(input.scheduledAtConfirmation&&input.scheduledAtConfirmation!==scheduled)throw new WorkbenchError(409,'The permitted schedule changed. Review the schedule again before approving.');

@@ -6,6 +6,7 @@ import {broughtMail} from './contact-refusal';
 import {AgentAccess} from './native-access';
 import {customerSender,senderSettings} from './mail-sender';
 import {objectSchema,outputSchema,standard} from './records';
+import {waitingNow} from './waiting';
 
 interface Step {who:'agent'|'person';do:string;tool?:string;scope?:string;url?:string}
 
@@ -13,8 +14,9 @@ interface Step {who:'agent'|'person';do:string;tool?:string;scope?:string;url?:s
  * It reads saved state only. Company policy still decides every call it names. */
 async function readStart(bindings:PlatformBindings,operatorId:string) {
   const db=bindings.DB;
-  const [setup,stages,deals]=await Promise.all([
+  const [setup,waiting,stages,deals]=await Promise.all([
     readSetup(db,operatorId),
+    waitingNow(db),
     db.prepare(`SELECT s.name FROM pipeline_stages s JOIN pipeline_stage_rules r ON r.stage_id=s.id
       JOIN pipelines p ON p.id=r.pipeline_id WHERE p.is_default=1 ORDER BY s.position,s.id`).all<{name:string}>(),
     db.prepare(`SELECT
@@ -31,6 +33,7 @@ async function readStart(bindings:PlatformBindings,operatorId:string) {
   const {tasks_due,...counts}=deals!,total=counts.open+counts.won+counts.lost,ready=Boolean(customerSender(bindings));
   const offers=(companyProfile?.offers??[]).map(offer=>offer.name);
   const next:Step[]=[
+    ...(waiting.total?[{who:'agent' as const,do:`${waiting.total===1?'1 enquiry or reply is':`${waiting.total} enquiries and replies are`} waiting for an answer, the longest for ${waiting.longest_wait_hours} hours. Look here at the start of every turn: an answer goes at any time, also at the weekend.`,tool:'orbit.waiting.list',scope:'signals:read'}]:[]),
     ...(setup.complete?[]:[{who:'person' as const,do:'Confirm the workspace name, timezone and currency in Orbit.',url:new URL('/app',bindings.AUTH_ORIGIN!).href}]),
     ...(offers.length?[]:[{who:'person' as const,do:'Tell the agent what the company sells and to whom. No offer was saved at installation, so do not guess one in a message.'}]),
     ...(ready?[]:[{who:'person' as const,do:'Connect the customer-mail sender. Everything up to a saved draft works without it; no email can be sent until it is connected.',url:senderSettings(bindings)}]),
@@ -55,6 +58,7 @@ async function readStart(bindings:PlatformBindings,operatorId:string) {
   return {
     company:{name:setup.workspace?.name??null,timezone:setup.workspace?.timezone??null,currency:setup.workspace?.currency??null,about:companyProfile?.about??null,offers},
     you:{operator_id:operatorId},
+    waiting,
     setup_confirmed:setup.complete,
     default_pipeline:{stages:stages.results.map(stage=>stage.name)},
     mail:{ready,settings_url:senderSettings(bindings)},
@@ -66,7 +70,7 @@ async function readStart(bindings:PlatformBindings,operatorId:string) {
 export function startTools(bindings:PlatformBindings) {
   return [defineTool({
     name:'orbit.start.read',title:'See what this installation needs next',
-    description:'Start here on a new installation, or whenever you do not know the next step. Returns the company and what it sells, the pipeline stages, whether customer mail can be sent, deal counts, and the open steps in order. Each step names the tool and scope for an agent, or the page where a person does it.',
+    description:'Start here on a new installation, or whenever you do not know the next step. Returns the company and what it sells, the pipeline stages, whether customer mail can be sent, how many enquiries and replies wait for an answer, deal counts, and the open steps in order. Each step names the tool and scope for an agent, or the page where a person does it.',
     scope:'records:read',readOnly:true,inputSchema:objectSchema({}),outputSchema,classes:['standard'],clauses:['SURFACE-001','SURFACE-002'],untrusted:true,
     classify:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return standard();},
     run:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return {result:await readStart(bindings,ctx.person.id)};},

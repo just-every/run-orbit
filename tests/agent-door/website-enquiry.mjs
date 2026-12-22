@@ -97,6 +97,17 @@ try {
   assert.equal((await contact(reply(found,await draft(person(found))))).code,'resource_unavailable');
   assert.equal((await send(args(person(found),first.data,await draft(person(found))))).code,'resource_unavailable','no unanswered second touch');
   assert.deepEqual(await list(),[]);
+  // A second question from the same person permits its own one answer, whoever of two calls comes first.
+  const more = enquiry(asked.email);
+  await deliver(more);
+  const [repeat] = await list(), {waiting:[queued]} = await done('waiting.list',{},'signals:read');
+  assert.equal(repeat.can_answer,true,repeat.why_not);
+  assert.deepEqual([queued.id,queued.answer_with],[repeat.id,repeat.answer_with]);
+  const pair = [await draft(person(repeat)),await draft(person(repeat))];
+  const calls = await Promise.all(pair.map(saved=>contact(reply(repeat,saved))));
+  assert.deepEqual(calls.map(item=>item.data?.state??item.code).sort(),['accepted','resource_unavailable']);
+  assert.equal(sends.length,2);
+  assert.equal((await done('waiting.list',{},'signals:read')).total,0);
   const answered = await outcome(asked.eventId);
   assert.equal(answered.state,'answered');
   assert.ok(answered.at>=asked.occurredAt);
@@ -139,8 +150,8 @@ try {
   assert.equal((await deliver(enquiry('typo@shop.example.test',{},{contactBasis:{kind:'inquiry'}}))).status,400);
 
   // The customer replies; answering that reply stays possible.
-  const asking = await question(person(found),{reference:sends[0].headers['Message-ID'],email:asked.email});
-  const next = await send(args(person(found),first.data,await draft(person(found)),asking));
+  const asking = await question(person(found),{reference:sends[1].headers['Message-ID'],email:asked.email});
+  const next = await send(args(person(found),calls.find(item=>item.data).data,await draft(person(found)),asking));
   assert.equal(next.data?.state,'accepted',next.code);
 
   // The customer books, then the seller closes the deal.

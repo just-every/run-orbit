@@ -35,17 +35,15 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
   const contact = (args = exact, scope = 'outreach:send') => call('orbit.prospects.contact', args, scope);
   assert.equal((await contact(exact, 'drafts:write')).status, 403);
   assert.equal((await contact({...exact, evidence_id: receipt.id, idempotency_key: crypto.randomUUID()})).code, 'resource_unavailable');
-  // Deny a correctly linked request even during permitted recipient hours.
+  // Deny a correctly linked request.
   const restricted = autonomousPolicy();
   restricted.rules.push({id: 'deny-send', class: 'external', do: 'blocked'});
   await worker.adopt(restricted);
   const path = '/api/v1/workbench/drafts/' + exact.id;
   const previewTime = async () => (await native(path + '/approval-preview')).json();
-  const beforeCall = await previewTime();
+  // An answer to the person's own enquiry is not held by the hours, so policy decides at any time.
   const denial = await contact();
-  const afterCall = await previewTime();
-  const expected = [beforeCall, afterCall].map(p => p.quietHours ? 'outside_sending_hours' : 'policy_blocked');
-  assert.ok(expected.includes(denial.code), denial.code);
+  assert.equal(denial.code, 'policy_blocked');
   console.log('PASS denied exact outreach', denial.code);
   await worker.adopt(undefined, {revoked: {agents: [], consents: ['forms-consent']}});
   assert.equal((await contact()).status, 401);

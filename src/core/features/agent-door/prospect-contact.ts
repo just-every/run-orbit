@@ -22,6 +22,7 @@ import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../
 import {WorkbenchError} from '../workbench/repository';
 import {ProspectEvidence} from '../prospecting/evidence';
 import {broughtMail,contactRefusal} from './contact-refusal';
+import {mailSince} from './mail-since';
 import {fullSeller} from './evidence';
 import {customerSender, senderMissing} from './mail-sender';
 import {loggedContact, loggedContactFence, type LoggedContact} from '../switch-on/logged-contact';
@@ -52,28 +53,24 @@ interface Candidate {
 
 type Basis = 'inquiry'|'research';
 
-/** An enquiry can be linked to several open deals; it still permits one direct answer in all, whether Orbit sent it,
- * a person sent it by hand or a connected mailbox holds it. A follow-up scheduled on Orbit's own form enquiry can coexist. */
-const unansweredElsewhere = `NOT EXISTS(SELECT 1 FROM (
-        SELECT id,contact_id,opportunity_id,state,approved_at,first_attempt_at FROM outbound_messages
-        UNION ALL
-        SELECT id,contact_id,opportunity_id,state,approved_at,first_attempt_at FROM record_mail_outbound_messages
-      ) answer JOIN signal_links other ON other.signal_id=s.id AND other.record_type='opportunity' AND other.record_id=answer.opportunity_id
-      WHERE answer.id IS NOT ?4 AND answer.contact_id=c.id AND answer.approved_at>=s.received_at
-        AND (answer.first_attempt_at IS NOT NULL OR answer.state='queued' OR answer.state='scheduled' AND inquiry.origin='website'))
-    AND NOT EXISTS(SELECT 1 FROM signal_links other JOIN timeline_entry_records link ON link.record_type='opportunity' AND link.record_id=other.record_id
-      JOIN timeline_entries entry ON entry.id=link.timeline_entry_id
-      WHERE other.signal_id=s.id AND other.record_type='opportunity' AND entry.kind='draft.sent-by-hand' AND entry.occurred_at>=s.received_at
-        AND lower(trim(json_extract(entry.payload_json,'$.recipient')))=lower(trim(c.email)))
-    AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals wrote ON wrote.id=l.signal_id
-      WHERE l.record_type='contact' AND l.record_id=c.id AND wrote.type='email.sent' AND wrote.occurred_at>=s.received_at)`;
-
 /** Someone a person wrote to by hand on any of their deals has had their first email. */
 const unwrittenByHand = `NOT EXISTS(SELECT 1 FROM opportunity_contacts mine
       JOIN timeline_entry_records link ON link.record_type='opportunity' AND link.record_id=mine.opportunity_id
       JOIN timeline_entries entry ON entry.id=link.timeline_entry_id
       WHERE mine.contact_id=c.id AND entry.kind='draft.sent-by-hand'
         AND lower(trim(json_extract(entry.payload_json,'$.recipient')))=lower(trim(c.email)))`;
+
+const touches = ['outbound_messages','record_mail_outbound_messages']
+  .map(table=>`SELECT id,draft_id,opportunity_id,state,first_attempt_at FROM ${table}`).join(' UNION ALL ');
+const tried = (mail:string) => `(${mail}.state IN('queued','accepted','delivered','bounced','reconciling','delivery-unknown')
+          OR ${mail}.state IN('scheduled','cancelled') AND ${mail}.first_attempt_at IS NOT NULL)`;
+
+/** The company starts here, so any earlier email on the deal, to anybody, means this is not a first one. */
+const unwrittenDeal = `NOT EXISTS(SELECT 1 FROM signal_links link JOIN signals prior ON prior.id=link.signal_id
+      WHERE link.record_type='opportunity' AND link.record_id=o.id AND prior.type IN('email.sent','email.replied'))
+    AND NOT EXISTS(SELECT 1 FROM timeline_entry_records link JOIN timeline_entries entry ON entry.id=link.timeline_entry_id
+      WHERE link.record_type='opportunity' AND link.record_id=o.id AND entry.kind='draft.sent-by-hand')
+    AND NOT EXISTS(SELECT 1 FROM (${touches}) prior WHERE prior.id IS NOT ?4 AND prior.opportunity_id=o.id AND ${tried('prior')})`;
 
 /** A one-to-one enquiry from the person through Orbit's own form or a marked website source, or the seller's own saved
  * research: the selection names this contact and deal, and the cited
@@ -87,7 +84,7 @@ function basisSql(basis:Basis) {
     JOIN signal_links sourced ON sourced.signal_id=s.id AND sourced.record_type='opportunity' AND sourced.record_id=o.id`,
     where:`AND ${prospectFollowUpOpen('c.id','s.occurred_at')}
     AND lower(trim(json_extract(inquiry.values_json,'$.email')))=lower(trim(d.recipient_email)) AND (inquiry.origin='website' OR inquiry.wording=?6)
-    AND ${unansweredElsewhere} AND NOT ${broughtMail('o.id','c.id','s.occurred_at')}
+    AND NOT ${mailSince('c.id','s.received_at',"inquiry.origin='website'",'?4')} AND NOT ${broughtMail('o.id','c.id','s.occurred_at')}
     AND COALESCE(NULLIF(lower(trim(json_extract(inquiry.values_json,'$.preferred_channel'))),''),'email')='email'`,
   };
   // Both bases bind the same six values; ?6 (the enquiry wording) has no role here.
@@ -97,7 +94,7 @@ function basisSql(basis:Basis) {
       AND pe.dimension='email_eligibility' AND pe.value='supports' AND pe.invalidation IS NULL
     JOIN prospect_candidates pc ON pc.company_id=pe.company_id AND pc.contact_id=c.id AND pc.opportunity_id=o.id
     JOIN graph_records cg ON cg.kind='contact' AND cg.id=c.id AND cg.retired_into_id IS NULL`,
-    where:`AND ?6 IS NOT NULL AND NOT ${noMarketingSql('c.id')} AND ${unwrittenByHand} AND o.company_id=pc.company_id AND ${prospectFollowUpOpen('c.id',"''")}
+    where:`AND ?6 IS NOT NULL AND NOT ${noMarketingSql('c.id')} AND ${unwrittenByHand} AND ${unwrittenDeal} AND o.company_id=pc.company_id AND ${prospectFollowUpOpen('c.id',"''")}
     AND NOT ${broughtMail('o.id','c.id')}
     AND NOT EXISTS(SELECT 1 FROM unlinked_replies u WHERE u.opportunity_id IS NULL AND lower(trim(u.sender))=lower(trim(c.email)))
     AND NOT EXISTS(SELECT 1 FROM prospect_reserved_acts r JOIN handoff_tasks h ON h.id=r.handoff_id
@@ -114,8 +111,7 @@ function basisSql(basis:Basis) {
   };
 }
 
-/** First email for the opportunity, with native evidence and an exact saved recipient.
- * A scheduled follow-up can coexist, but an attempted or in-flight first send cannot. */
+/** An answer to an enquiry, or a researched first email, with native evidence and an exact saved recipient. */
 function candidateSql(db:D1Database, basis:Basis) {
   const drafts = isRecordMailDatabase(db) ? 'record_mail_drafts' : 'drafts';
   const source = basisSql(basis);
@@ -134,18 +130,7 @@ function candidateSql(db:D1Database, basis:Basis) {
     AND (d.recommendation_id IS NULL OR EXISTS(SELECT 1 FROM recommendations r WHERE r.id=d.recommendation_id AND r.is_current=1))
     ${recordMailRecipientScope(db)}${openDraftFence()}
     AND NOT EXISTS(SELECT 1 FROM crm_import_reviews WHERE safety_pending=1)
-    AND NOT EXISTS(SELECT 1 FROM signal_links link JOIN signals prior ON prior.id=link.signal_id
-      WHERE link.record_type='opportunity' AND link.record_id=o.id AND prior.type IN('email.sent','email.replied'))
-    AND NOT EXISTS(SELECT 1 FROM timeline_entry_records link JOIN timeline_entries entry ON entry.id=link.timeline_entry_id
-      WHERE link.record_type='opportunity' AND link.record_id=o.id AND entry.kind='draft.sent-by-hand')
-    AND NOT EXISTS(
-      SELECT 1 FROM (
-        SELECT id,draft_id,opportunity_id,state,first_attempt_at FROM outbound_messages
-        UNION ALL
-        SELECT id,draft_id,opportunity_id,state,first_attempt_at FROM record_mail_outbound_messages
-      ) prior WHERE prior.id IS NOT ?4 AND (prior.draft_id=d.id OR prior.opportunity_id=o.id AND
-        (prior.state IN('queued','accepted','delivered','bounced','reconciling','delivery-unknown')
-          OR prior.state IN('scheduled','cancelled') AND prior.first_attempt_at IS NOT NULL)))`;
+    AND NOT EXISTS(SELECT 1 FROM (${touches}) prior WHERE prior.id IS NOT ?4 AND prior.draft_id=d.id AND ${tried('prior')})`;
 }
 
 /** The line a person approves when their own scripts already wrote to this contact. */
@@ -288,7 +273,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
             : known ? 'New letter to someone who has written back or is a client.' : 'Second touch after one unanswered email.',
           `Prior accepted message: ${thread.messageId}`,`Contact: ${candidate.contact_id}`,
           thread.reference ? `Thread reference: ${thread.reference}` : 'Starts a new thread.',
-        ] : [research ? 'First one-to-one email from saved prospect research on the cited opportunity.' : 'First one-to-one email on the cited opportunity.']),
+        ] : [research ? 'First one-to-one email from saved prospect research on the cited opportunity.' : 'The one direct answer to the cited enquiry.']),
         ...(logged ? [loggedLine(logged)] : []),
         `Draft revision: ${revision}`,
         `Opportunity: ${candidate.opportunity_id}`,
@@ -313,8 +298,12 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     return write.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'prospect_contact_claim',NULL WHERE NOT (${allowed})`).bind(...values);
   }
 
-  async function sendingWindow({db,candidate}:Prepared, actor:string, now:Date) {
-    if (!permitted(now,candidate.timezone)) {
+  /** An answer to the person's own enquiry or latest letter goes at any time. What the company starts keeps to the
+   * hours. The verified evidence decides, never what the call or the text says. */
+  const answers = ({research,thread}:Prepared) => continuing ? Boolean(thread?.replySignalId) : !research;
+  async function sendingWindow(prepared:Prepared, actor:string, now:Date) {
+    const {db,candidate} = prepared;
+    if (!answers(prepared) && !permitted(now,candidate.timezone)) {
       throw refused('outside_sending_hours',{retry_at:nextPermitted(now,candidate.timezone).toISOString()});
     }
     const pace = await deferral(db,actor,now);
@@ -326,8 +315,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   const reviews = new WeakMap<Record<string,unknown>,string>();
   return defineTool({
     ...(continuing ? conversationTool : {
-      name,scope:'outreach:send',title:'Contact a prospect using the exact saved email draft',
-      description:'Submit the exact saved first email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
+      name,scope:'outreach:send',title:'Answer an enquiry or send a first email from the exact saved draft',
+      description:'Submit the exact saved email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person, or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim, for a first email. Each enquiry permits one answer, also when earlier mail exists; any mail with the person since it arrived closes it. An answer to an enquiry goes at any time. A first email the company starts goes Monday to Friday, 08:00 to 18:00 the recipient’s time. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
       clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
       inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
     }),
@@ -379,7 +368,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const approval = new ApprovalRepository(mailWrite);
       const message = await approval.approve(id,revision,actor,{
         now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin,
-        immediateReview:{renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
+        immediateReview:{answers:answers(prepared),renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
           ...(prepared.history?.guards(write,ctx.now())??[]),
           ...suppressionContextFence(write,tokens),
           ...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
@@ -394,7 +383,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const draftTable = isRecordMailDatabase(db) ? 'record_mail_drafts' : 'drafts';
       const admitSubmission: SubmissionAdmission = async (_db, _id, _lease, route) => {
         const at = ctx.now();
-        if (!permitted(new Date(at),candidate.timezone)) return false;
+        if (!answers(prepared) && !permitted(new Date(at),candidate.timezone)) return false;
         // Cited research that expires before submission no longer supports the touch.
         if (research && new Date(at).toISOString()>=research.expiresAt) return false;
         if (prepared.thread && (message.reference_ids!==prepared.thread.reference || message.subject!==review.subject

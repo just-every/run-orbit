@@ -569,7 +569,7 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### OUT-008 — Quiet hours
 
-**Requirement.** A draft can be written at any time. Sending outside 08:00–18:00 Monday to Friday in the contact's timezone, or the workspace timezone when the contact has none, requires a second confirmation naming the recipient's local time; a scheduled send waits for the next permitted minute. The default is the window in this clause, with no holiday calendar.
+**Requirement.** A draft can be written at any time. Sending outside 08:00–18:00 Monday to Friday in the contact's timezone, or the workspace timezone when the contact has none, requires a second confirmation naming the recipient's local time; a scheduled send waits for the next permitted minute. An agent's answer to a person's own enquiry or latest letter may go at any time; an agent's other email outside the window is refused with the next permitted time. The default is the window in this clause, with no holiday calendar.
 
 **Acceptance.**
 1. Approve outside recipient-local quiet hours, including daylight-saving boundaries; require the extra immediate confirmation or delay the schedule to the permitted window.
@@ -2177,6 +2177,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | `orbit.proposals.record` | Save once on its deal what another proposal tool says about a proposal | SIGNAL-001, SIGNAL-002 | standard | available |
 | `orbit.proposals.list` | Read each recorded proposal with its latest saved outcome | SIGNAL-001 | standard | available |
 | `orbit.signals.read` | Read a signal, its links or a linked reply with an optional observation cutoff | SIGNAL-001 | standard (+ sensitive for reply text) | available |
+| `orbit.waiting.list` | See enquiries and replies still waiting for an answer, oldest first | SIGNAL-009, PROSPECT-003 | standard | available |
 | `orbit.enquiries.list`, `orbit.enquiries.read` | Find website enquiries without a deal id, then read one and its outcome | SIGNAL-009, PROSPECT-003 | standard (+ sensitive for the enquiry text) | available |
 | `orbit.prospects.continue` | Answer or write to a person in conversation or a client, or submit a single unanswered follow-up | OUT-001, OUT-003, OUT-004, PROSPECT-005, PROSPECT-006, PROSPECT-008 | external | available |
 | `orbit.prospects.list` | Read lead supply or compare verified conversations by source | PROSPECT-001, PROSPECT-006 | standard (+ sensitive for comparison) | available |

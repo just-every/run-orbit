@@ -51,6 +51,7 @@ step('signal','signals.read',{id:from('signals','/signals/0/id')});
 step('signal_cutoff','signals.read',{id:from('signals','/signals/0/id'),asOf:from('signals','/signals/0/received_at')});
 step('signal_correspondence','signals.read',{id:from('signals','/signals/0/id'),reply_opportunity_id:from('fixture','/items/0/ref/id')},
  [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
+step('waiting','waiting.list',{limit:1});
 step('enquiries','enquiries.list',{limit:1});
 step('enquiry','enquiries.read',{id:from('enquiries','/enquiries/0/id')},[...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
 step('meeting','meetings.read',{id:from('signals','/signals/0/id')});

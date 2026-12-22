@@ -885,6 +885,18 @@
       ]
     },
     {
+      "name": "orbit.waiting.list",
+      "scope": "signals:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-009",
+        "PROSPECT-003"
+      ]
+    },
+    {
       "name": "orbit.workflows.activate",
       "scope": "workflows:activate",
       "readOnly": false,
@@ -1959,6 +1971,29 @@
           "class": "sensitive",
           "facts": {
             "kind": "customer_correspondence",
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "waiting",
+      "tool": "orbit.waiting.list",
+      "args": {
+        "limit": 1
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
             "measure": 1
           }
         }

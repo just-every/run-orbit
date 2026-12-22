@@ -1,6 +1,7 @@
 import {ToolRefusal} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {websiteEnquiryBasis} from '../ingestion/source-authority';
+import {byHandSince,triedSince} from './mail-since';
 import {marketingWithdrawnSql,questionOnlySql} from '../prospecting/inquiry-authority';
 
 interface State {
@@ -9,6 +10,8 @@ interface State {
   contact_email:string|null;contactability:string|null;on_deal:number;
   message_id:string|null;message_state:string|null;corresponded:number;by_hand:number;brought:string|null;question_only:number;marketing_withdrawn:number;import_review:number;
 }
+/** Research starts the conversation, so all earlier mail counts. An enquiry is answered once, so mail since it arrived does. */
+const since="COALESCE((SELECT received_at FROM signals WHERE id=?3),'')",website=`EXISTS(SELECT 1 FROM signals WHERE id=?3 AND linking_basis='${websiteEnquiryBasis}')`;
 const refusal=(message:string,next:string,details:object={})=>new ToolRefusal('resource_unavailable',message+' Nothing was sent.',{reason:message,next,...details});
 
 /** Email with this person or on this deal that came with the company's history from another CRM.
@@ -30,9 +33,9 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
       EXISTS(SELECT 1 FROM opportunity_contacts oc WHERE oc.opportunity_id=o.id AND oc.contact_id=c.id) AS on_deal,
       prior.id AS message_id,prior.state AS message_state,
       EXISTS(SELECT 1 FROM signal_links l JOIN signals s ON s.id=l.signal_id WHERE s.type IN('email.sent','email.replied')
-        AND (l.record_type='opportunity' AND l.record_id=o.id OR ?2 AND l.record_type='contact' AND l.record_id=c.id)) AS corresponded,
-      EXISTS(SELECT 1 FROM timeline_entry_records l JOIN timeline_entries e ON e.id=l.timeline_entry_id
-        WHERE l.record_type='opportunity' AND l.record_id=o.id AND e.kind='draft.sent-by-hand') AS by_hand,
+        AND (?2 AND l.record_type='opportunity' AND l.record_id=o.id OR l.record_type='contact' AND l.record_id=c.id AND (?2 OR s.occurred_at>=${since}))) AS corresponded,
+      (NOT ?2 AND ${byHandSince('c.id',since)} OR ?2 AND EXISTS(SELECT 1 FROM timeline_entry_records l JOIN timeline_entries e ON e.id=l.timeline_entry_id
+        WHERE l.record_type='opportunity' AND l.record_id=o.id AND e.kind='draft.sent-by-hand')) AS by_hand,
       ${questionOnlySql('c.id')} AS question_only,${marketingWithdrawnSql('c.id')} AS marketing_withdrawn,
       (SELECT json_object('at',e.occurred_at,'direction',json_extract(e.payload_json,'$.direction'),'subject',json_extract(e.payload_json,'$.subject'))
         FROM timeline_entry_records l JOIN timeline_entries e ON e.id=l.timeline_entry_id AND e.kind='import.email'
@@ -41,16 +44,19 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
       EXISTS(SELECT 1 FROM crm_import_reviews WHERE safety_pending=1) AS import_review
     FROM ${input.recordMail?'record_mail_drafts':'drafts'} d
     LEFT JOIN opportunities o ON o.id=d.opportunity_id LEFT JOIN contacts c ON c.id=d.recipient_contact_id
-    LEFT JOIN (SELECT id,draft_id,opportunity_id,state,first_attempt_at FROM outbound_messages
-      UNION ALL SELECT id,draft_id,opportunity_id,state,first_attempt_at FROM record_mail_outbound_messages) prior
-      ON (prior.draft_id=d.id OR prior.opportunity_id=o.id) AND (prior.state IN('queued','accepted','delivered','bounced','reconciling','delivery-unknown')
+    LEFT JOIN (SELECT id,draft_id,opportunity_id,contact_id,recipient_email,state,approved_at,first_attempt_at FROM outbound_messages
+      UNION ALL SELECT id,draft_id,opportunity_id,contact_id,recipient_email,state,approved_at,first_attempt_at FROM record_mail_outbound_messages) prior
+      ON NOT ?2 AND ${triedSince('prior','c.id',since,website)}
+        OR (prior.draft_id=d.id OR ?2 AND prior.opportunity_id=o.id) AND (prior.state IN('queued','accepted','delivered','bounced','reconciling','delivery-unknown')
         OR prior.state IN('scheduled','cancelled') AND prior.first_attempt_at IS NOT NULL)
     WHERE d.id=?1 LIMIT 1`).bind(id,research?1:0,evidenceId).first<State>();
   if(!state)return refusal('No saved draft has this id.','Save the email with orbit.drafts.create for the deal and person, read it with orbit.drafts.read, then send its id and revision with a new idempotency_key.',{field:'id'});
   if(!state.opportunity_id)return refusal('This draft is not on a deal.','Save the email with orbit.drafts.create with kind opportunity, the deal’s id and the person’s contact_id.',{field:'id'});
+  if(state.message_id&&!research)return refusal(`This enquiry permits one answer, and an email to this person went out after it arrived (state ${state.message_state}).`,
+    `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. If they write back, answer that with orbit.prospects.continue (outreach:continue). A new enquiry from them permits its own answer.`,{message_id:state.message_id});
   if(state.message_id)return refusal(`This deal already has an earlier email (state ${state.message_state}).`,
     `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. To answer, follow up or write about something new use orbit.prospects.continue (outreach:continue).`,{message_id:state.message_id});
-  if(state.corresponded||state.by_hand)return refusal('An email with this person is already on record, so this is no longer a first email.',
+  if(state.corresponded||state.by_hand)return refusal(research?'An email with this person is already on record, so this is no longer a first email.':'There has been an email with this person since the enquiry arrived, so it no longer permits an answer.',
     'Read the conversation with orbit.signals.list and orbit.drafts.read, then write with orbit.prospects.continue (outreach:continue). Leave what it refuses to the deal’s owner.');
   if(state.brought&&state.contactability==='contactable'){
     const mail=JSON.parse(state.brought) as {at:string;direction:string;subject:string};

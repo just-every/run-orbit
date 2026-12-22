@@ -6,7 +6,7 @@ export const orbitAnswers = {
     next:'Report this to the person you work for; a person sets it up in Orbit. Carry on with other tools.'},
   audience_changed: {message:'Who can see this handoff changed after you read it. Nothing was written.',
     next:'Read the handoff again with orbit.handoffs.read, then resend with its current audience revision and a new idempotency_key.'},
-  outside_sending_hours: f=>({message:`It is outside the recipient's sending hours, so the email was not sent.`,
+  outside_sending_hours: f=>({message:`It is outside the recipient's sending hours, so the email was not sent. The hours hold every email the company starts; an answer to a person's own enquiry or latest letter goes at any time.`,
     next:`Resend the same call with the same idempotency_key at or after ${f.retry_at}; carry on with other work meanwhile.`}),
   sending_limit: f=>({message:`Orbit's sending pace holds this email for now${f.reason?`: ${f.reason}`:''}. Nothing was sent.`,
     next:`Resend the same call with the same idempotency_key at or after ${f.retry_at}; carry on with other work meanwhile.`}),
