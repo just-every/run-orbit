@@ -31,7 +31,7 @@ const reconcile = 'For an unresolved earlier call, keep its key and arguments an
 export const doorAnswers = {
   // Approval and review
   approval_required: f => f.url ? {
-    message: `${f.approvers} must approve ${f.action} at ${f.url} before ${f.expires_at}. This request is pending.`,
+    message: `${f.approvers} must approve ${f.action} at ${f.url} before ${f.expires_at}. This request is pending.${f.standing ? ` The page tells the owner: "${f.standing}"` : ''}`,
     next: `Wait for the decision. Approval can start the action immediately. To check this request afterward, keep the same arguments. Use the original idempotency_key for a change${f.requestState ? `, or requestState "${f.requestState}" for a read` : ''}. Current policy still applies. Do not start another action.`,
   } : f.method ? {
     message: `Company policy asks a person to approve everyday work, and ${f.method} cannot open an approval request.`,
@@ -54,6 +54,8 @@ export const doorAnswers = {
     next: `Leave this request closed. ${reconcile}` },
   approval_evidence_changed: { message: 'The record, policy or approvers changed. This approval no longer applies.',
     next: `Read the current record and check the terms before proposing new work. ${reconcile}` },
+  standing_approval_withdrawn: { message: 'The owner took back the standing approval for this kind of action before this call could act. Nothing was sent.',
+    next: 'Send the call again. That opens a new request for the owner.' },
   review_required: { message: 'Current review rules prevent this call from returning the earlier outcome. The earlier action may have taken effect.',
     next: reconcile },
 

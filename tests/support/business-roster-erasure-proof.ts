@@ -168,6 +168,8 @@ export async function businessRosterErasureProof() {
     const alexId = invited.get(alex.business)!;
     const alexValues = [alex.name, alex.email];
     assert.ok((await tablesHolding(...alexValues)).some(hit => hit.startsWith('agent_door_')), 'before: the agent door holds the sponsor\'s name');
+    // A yes Alex gave while they were the owner goes with them.
+    await db.prepare("INSERT INTO agent_door_standing_approvals(id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval) VALUES('alex-yes','b','i',?,?,'orbit.prospects.first-emails','ask-customer-send','[\"external\"]','2026-01-01T00:00:00.000Z','alex-approval')").bind(alex.business, alexId).run();
     const erased = await retire(alexId);
     assert.equal(erased.status, 200); assert.deepEqual(await erased.json(), {erased: true});
     const trace = async (person: typeof alex, operatorId: string) => {

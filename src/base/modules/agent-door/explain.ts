@@ -15,9 +15,10 @@ export async function explain(rt: Runtime, result: CallResult): Promise<Said | n
   if (result.outcome === 'done') return null
   if (result.outcome === 'pending') {
     const row = await rt.options.db.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(result.approval!.id).first<{ saved: string }>()
-    const saved = JSON.parse(row!.saved) as { tool: string; approvers: string[] }
+    const saved = JSON.parse(row!.saved) as { tool: string; approvers: string[]; standing?: { surface: string } }
+    const standing = saved.standing && rt.tools.find(tool => tool.name === saved.tool)?.standing?.words[saved.standing.surface]
     const answer = answerFor('approval_required', { url: result.approval!.url, expires_at: result.approval!.expires_at, requestState: result.requestState,
-      approvers: await approverNames(rt, saved.approvers), action: actionName(rt, saved.tool) }, rt.options.answers)!
+      approvers: await approverNames(rt, saved.approvers), action: actionName(rt, saved.tool), standing }, rt.options.answers)!
     return { code: 'approval_required', ...answer }
   }
   const code = result.code!

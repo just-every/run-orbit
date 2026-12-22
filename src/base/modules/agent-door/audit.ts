@@ -6,6 +6,7 @@ import type { Rule, PolicyDocument } from './policy/document.ts'
 import type { ClassId } from './policy/catalogue.ts'
 import type { CallResult, ClassAndFacts, CompanyPolicyDecision, DecisionMeta, NativeTarget, Principal, Runtime } from './types.ts'
 import { preparedBy } from './people.ts'
+import { holdDecision, STANDING_RULE } from './standing.ts'
 
 export interface AuditRow {
   tombstone?: import('./erasure.ts').Tombstone
@@ -25,6 +26,8 @@ export interface AuditRow {
 export interface Evidence {
   company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown
   fixedRead?: string; readResult?: string
+  /** The owner's standing approval that answered this call. */
+  standing?: string
 }
 export function newAudit(rt: Runtime, principal: Principal, tool: string, door: AuditRow['door'], trace: unknown): AuditRow {
   const id = crypto.randomUUID()
@@ -158,8 +161,11 @@ export async function auditPage(rt: Runtime, url: URL) {
     if (record.evidence) {
       const evidence: Evidence = JSON.parse(record.evidence)
       const result = decide({ document: evidence.document, revision: row.revision, call: { seed: rt.options.seed, specialist: row.agent.specialist ?? null, agent: row.agent.id, classes: evidence.classes }, usageToday: usageToday(evidence.usage) })
-      const effective = restrictDecision(result, evidence.company_policy)
-      if (canonical(row.company_policy ?? null) !== canonical(evidence.company_policy ?? null) || effective.result !== row.decision || effective.result !== evidence.result || JSON.stringify(result.classes) !== JSON.stringify(evidence.rules) || JSON.stringify(result.classes) !== JSON.stringify(row.rules)) differs++
+      const allowed = restrictDecision(result, evidence.company_policy)
+      // The tool's own first ask holds a call the policy let run.
+      const asked = allowed.result === 'autonomous' && Array.isArray(evidence.rules) && evidence.rules.some(item => item.rule === STANDING_RULE)
+      const effective = asked ? holdDecision(allowed) : allowed
+      if (canonical(row.company_policy ?? null) !== canonical(evidence.company_policy ?? null) || effective.result !== row.decision || effective.result !== evidence.result || JSON.stringify(effective.classes) !== JSON.stringify(evidence.rules) || JSON.stringify(effective.classes) !== JSON.stringify(row.rules)) differs++
     }
     if (row.approval) {
       const item = await rt.options.db.prepare('SELECT approvals FROM agent_door_approvals WHERE id=?').bind(row.approval.id).first<{ approvals: string }>()

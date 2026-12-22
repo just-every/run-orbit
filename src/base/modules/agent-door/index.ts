@@ -58,7 +58,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       if (path === '/api/rer/agent-policy') return adoptPolicy(rt, request)
       if (path === '/mcp' || options.paths?.includes(path)) return mcp(rt, request)
       if (path.startsWith('/agents/api/')) return personDoor(rt, request)
-      if (path === '/agents' || /^\/agents\/approvals\/[^/]+$/.test(path)) {
+      if (path === '/agents' || /^\/agents\/(?:approvals|standing)\/[^/]+$/.test(path)) {
         if (request.method !== 'GET') return new Response(null, { status: 405 })
         const person = request.headers.has('authorization') ? null : await options.people.session(request)
         return agentPage(rt, request, person?.active ? person : null)

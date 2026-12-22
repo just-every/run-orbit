@@ -3,6 +3,7 @@ import type {PlatformBindings} from '../../platform/assets';
 import {companyProfile} from '../setup/company-profile';
 import {readSetup} from '../setup/repository';
 import {broughtMail} from './contact-refusal';
+import {firstEmailPermission} from './first-emails';
 import {AgentAccess} from './native-access';
 import {customerSender,senderSettings} from './mail-sender';
 import {objectSchema,outputSchema,standard} from './records';
@@ -47,7 +48,7 @@ async function readStart(bindings:PlatformBindings,operatorId:string) {
     ...(counts.unassigned?[{who:'agent' as const,do:`Give ${counts.unassigned} open deal${counts.unassigned===1?'':'s'} an owner by setting owner_id. A first email needs a deal its sender owns.`,tool:'orbit.records.update',scope:'records:write'}]:[]),
     ...(counts.yours_without_email?[
       {who:'agent' as const,do:`Draft the first email for ${counts.yours_without_email} of your open deals that ${counts.yours_without_email===1?'has':'have'} none.`,tool:'orbit.drafts.create',scope:'drafts:write'},
-      ...(ready?[{who:'agent' as const,do:'Submit the saved draft. Company policy decides whether a person approves it first.',tool:'orbit.prospects.contact',scope:'outreach:send'}]:[]),
+      ...(ready?[{who:'agent' as const,do:'Submit the saved draft. first_email here says whether the owner has to say yes to it first.',tool:'orbit.prospects.contact',scope:'outreach:send'}]:[]),
     ]:[]),
     ...(counts.open?[
       {who:'agent' as const,do:'Read who replied and what is due.',tool:'orbit.briefs.read',scope:'briefs:read'},
@@ -70,9 +71,9 @@ async function readStart(bindings:PlatformBindings,operatorId:string) {
 export function startTools(bindings:PlatformBindings) {
   return [defineTool({
     name:'orbit.start.read',title:'See what this installation needs next',
-    description:'Start here on a new installation, or whenever you do not know the next step. Returns the company and what it sells, the pipeline stages, whether customer mail can be sent, how many enquiries and replies wait for an answer, deal counts, and the open steps in order. Each step names the tool and scope for an agent, or the page where a person does it.',
+    description:'Start here on a new installation, or whenever you do not know the next step. Returns the company and what it sells, the pipeline stages, whether customer mail can be sent, whether a first email needs a person’s yes (first_email), how many enquiries and replies wait for an answer, deal counts, and the open steps in order. Each step names the tool and scope for an agent, or the page where a person does it.',
     scope:'records:read',readOnly:true,inputSchema:objectSchema({}),outputSchema,classes:['standard'],clauses:['SURFACE-001','SURFACE-002'],untrusted:true,
     classify:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return standard();},
-    run:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return {result:await readStart(bindings,ctx.person.id)};},
+    run:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return {result:{...await readStart(bindings,ctx.person.id),first_email:await firstEmailPermission(bindings,ctx)}};},
   })];
 }

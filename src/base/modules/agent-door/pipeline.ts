@@ -17,6 +17,7 @@ import { openReview } from './reviews.ts'
 import { appendEvents } from './events.ts'
 import { acquireDecision, releaseDecision, startExecution, startPending } from './counting.ts'
 import { preparedBy } from './people.ts'
+import { activeStanding, callKind, holdDecision, standingApplies, standingCall, standingGuard, STANDING_RULE, type StandingKind, type StandingRow } from './standing.ts'
 import type { ToolDefinition } from './types.ts'
 import { nativeTarget } from './target.ts'
 import { nativeProof } from './native-proof.ts'
@@ -186,7 +187,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       call: { seed: rt.options.seed, specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes }, usageToday: usageToday(sums) })
     // A native item identity and the operation-scoped key protect this one effect.
     // Any daily total it could contribute to, or a held/replayed call, still takes the lease.
-    const itemDecision = door === 'embedded' && item !== undefined && claimKey !== null && !previous && !rt.options.companyPolicy
+    const itemDecision = door === 'embedded' && item !== undefined && claimKey !== null && !previous && !rt.options.companyPolicy && !tool.standing
       && !countsTowardDailyLimit(rt, state.document!, principal, classes)
       ? policyDecision({}) : undefined
     const admission = itemDecision?.result === 'autonomous' ? 'independent' : await acquireDecision(rt, row.id)
@@ -245,6 +246,20 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       evidence.company_policy = company; evidence.result = decision.result
       if (company.decision === 'deny') return refuse('company_policy_denied', { rule: company.rule, revision: company.revision })
     }
+    // A customer-reaching kind waits for the owner's first yes even where his policy lets the call run; his yes stands
+    // for the kind until he takes it back.
+    const surface = completed || !state.business ? null : await callKind(rt, tool, args, ctx, classes)
+    let standing: StandingRow | null = null, kind: StandingKind | undefined
+    if (surface && standingApplies(tool, surface, state.document, decision, standingCall(rt, principal), company)) {
+      standing = await activeStanding(rt, surface, state.business!, rt.options.trust!.installationId)
+      if (!standing) {
+        decision = holdDecision(decision)
+        meta.disposition = decision.result
+        meta.classes = decision.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts }))
+        evidence.result = decision.result; evidence.rules = decision.classes
+        kind = { surface, rule: STANDING_RULE, classes: classes.map(item => item.class).sort() }
+      }
+    }
     // A new write must not go ahead, or reach an approver, without something its
     // caller thought it had said. A saved outcome and queued work already admitted
     // cannot be corrected, and a read has no effect: those answer with the notice.
@@ -293,7 +308,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       owned = key !== null
       result = await openApproval(rt, { decision_id: row.id, revision: state.revision, tool: name, args, digest: requestDigest, key, claimKey,
         classes, principal, businessAuthority: rt.admission?.businessAuthority, summary: savedSummary, summary_sha256, approvers: decision.approvers!, expires_at: new Date(rt.now() + durationSeconds(decision.wait)! * 1000).toISOString(), door, evidence,
-        result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) }, state.seq)
+        ...(kind ? { standing: kind } : {}), result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) }, state.seq)
       if (result.outcome !== 'pending') return { result }
       effected = true
       await saveCall(rt, principal, claimKey, result)
@@ -301,13 +316,20 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     } else {
       // Once execution begins, retain the claim even on an unexpected failure:
       // an action may already have committed and must never be executed twice.
-      await startExecution(rt, row, principal, classes, state, evidence, locked, claim)
+      // The owner's standing approval for this kind is asserted in the start and in the tool's own write.
+      const guard = standing ? standingGuard(standing) : undefined
+      if (standing) evidence.standing = standing.id
+      await startExecution(rt, row, principal, classes, state, evidence, locked, claim, guard)
       owned = key !== null
       locked = false
       effected = true
-      const run = await runTool(rt, tool, args, principal, result, door, approvers)
+      const run = await runTool(rt, tool, args, principal, result, door, approvers, row.id, undefined, guard)
       confirmRead = run.confirmRead
       result = run.result
+      if (standing && result.outcome === 'done') {
+        result.receipt = { id: crypto.randomUUID(), decision_id: row.id, standing_approval: standing.id, approved_by: [standing.native_owner], prepared_by: preparedBy(principal) }
+        run.effects.push({ type: 'approval.standing', uri: `${rt.options.origin}/agents/standing/${standing.id}`, data: { decision_id: row.id, standing_approval: standing.id, surface: standing.surface } })
+      }
       if (result.outcome === 'done' && decision.result === 'review') result.review = await openReview(rt, name, principal, row.id, evidence, run.undo, door, savedSummary)
       if (result.code && result.code !== 'output_invalid') effected = false
       if (effected) await saveCall(rt, principal, claimKey, result)

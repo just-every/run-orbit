@@ -5,6 +5,7 @@ import {createMailEventRoutes} from '../../src/core/features/outreach/provider-r
 import {autonomousPolicy, heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import type {CaptureSecurityProofContext} from './agent-door-capture-security-proof';
 import type {mailTransportKeys} from './mail-transport-client';
+import {approve} from './approve-request';
 import {prospectLeadSupplyProof} from './prospect-lead-supply-proof';
 
 type Answer = {status: number; body: any};
@@ -174,15 +175,4 @@ export async function prospectResearchTouchProof({tick, bindings, door, cookie, 
     refusals: ['no-fit', 'conflict', 'stale-identity', 'competing-deal', 'after-reply'], sends: sends.length - sentBefore,
     reply: 'email.replied on the same opportunity', nextAction: deal.queue_reason}));
   await prospectLeadSupplyProof({tick, bindings, door, cookie, ownerId, adopt, call, read, native, done, sends, providerKeys});
-}
-
-async function approve(door: CaptureSecurityProofContext['door'], origin: string, cookie: string, id: string) {
-  const path = origin + '/agents/api/approvals/' + id;
-  const review = (await (await door.handle(new Request(path, {headers: {Cookie: cookie}})))!.json() as any).approval;
-  const approved = await door.handle(new Request(path + '/approve', {
-    method: 'POST', headers: {Cookie: cookie, Origin: origin, 'Content-Type': 'application/json'},
-    body: JSON.stringify({revision: review.revision, summary_sha256: review.summary_sha256}),
-  }));
-  assert.equal(approved!.status, 200, await approved!.clone().text());
-  return review.summary;
 }

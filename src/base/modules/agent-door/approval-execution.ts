@@ -18,6 +18,7 @@ import { savedTool } from './resource-tool.ts'
 import { nativeTarget } from './target.ts'
 import { narrowPrincipal, savedPrincipal } from './principal.ts'
 import { fixedRead, readResult } from './fixed-read.ts'
+import { callKind, holdDecision, standingApplies, standingCall } from './standing.ts'
 
 /** This person request executes once and has an audit separate from the held call. */
 export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[]) {
@@ -96,7 +97,12 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         const sums = await usage(rt, state.document!, principal)
         const policy = decide({ document: state.document, revision: state.revision, call: { seed: rt.options.seed, specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes }, usageToday: usageToday(sums) })
         const company = policy.result === 'blocked' || policy.result === 'unset' ? undefined : await companyDecision(rt, saved.tool, saved.args, classes, target, policy, ctx)
-        const fresh = restrictDecision(policy, company)
+        let fresh = restrictDecision(policy, company)
+        // A first ask the tool held must still be the same kind. The policy lets the call run; the tool's own hold asked.
+        if (saved.standing) {
+          if (await callKind(rt, tool, saved.args, ctx, classes) !== saved.standing.surface) throw refused('approval_evidence_changed')
+          if (standingApplies(tool, saved.standing.surface, state.document, fresh, standingCall(rt, principal), company)) fresh = holdDecision(fresh)
+        }
         evidence = { document: state.document!, usage: sums, classes, result: fresh.result, rules: fresh.classes, ...(company ? { company_policy: company } : {}) }
         result.decision = { ...(company ? { company_policy: company } : {}), id: saved.decision_id, disposition: fresh.result, revision: state.revision, classes: fresh.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts })) }
         recordDecision(row, result.decision)
@@ -149,6 +155,8 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
     rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,result=${stored.sql} WHERE id=? AND state='executing' AND json_extract(saved,'$.tombstone') IS NULL`).bind(state, stored.value, id),
     ...(saved.key === null ? [] : [rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=? AND decision_id=?`)
       .bind(uncertain ? 'uncertain' : result.outcome, stored.value, rt.now() + REPLAY_WINDOW_MS, saved.principal.agent.id, saved.claimKey ?? saved.key, saved.decision_id)]),
+    // His yes was to words or a policy that no longer hold, so it leaves nothing standing.
+    ...(saved.standing && result.code === 'approval_evidence_changed' ? [rt.options.db.prepare('DELETE FROM agent_door_standing_approvals WHERE granted_by_approval=?').bind(id)] : []),
   ])
   if (row.outcome === 'running') row.outcome = result.outcome
   outcomeRow(row, result); row.approval = { id, by }

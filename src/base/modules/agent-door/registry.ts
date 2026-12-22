@@ -28,6 +28,10 @@ export function registry(options: AgentDoorOptions): ToolDefinition[] {
     if (tool.target !== undefined && typeof tool.target !== 'function') throw new TypeError(`Invalid target resolver: ${tool.name}`)
     if (tool.fixedRead !== undefined && (!tool.readOnly || !tool.target || typeof tool.fixedRead !== 'function')) throw new TypeError(`Invalid fixed read: ${tool.name}`)
     if (tool.continuationItem !== undefined && (tool.readOnly || typeof tool.continuationItem !== 'function')) throw new TypeError(`Invalid continuation item resolver: ${tool.name}`)
+    const standing = tool.standing
+    if (standing !== undefined && (tool.readOnly || !standing || typeof standing.kind !== 'function' || !standing.words || typeof standing.words !== 'object' ||
+      !Object.keys(standing.words).length || Object.entries(standing.words).some(([kind, words]) => !kind.startsWith(options.seed + '.') ||
+        typeof words !== 'string' || !words.trim() || words.length > 400))) throw new TypeError(`Invalid standing approval kinds: ${tool.name}`)
     if (tool.authority === 'none' && !recordOnlyAuthority(tool)) throw new TypeError(`Invalid no-subject authority: ${tool.name}`)
     if (tool.classes.some(cls => cls === 'access' || cls === 'security') && tool.authority !== 'none' && typeof tool.authority !== 'function') throw new TypeError(`Missing authority: ${tool.name}`)
     if ((tool.widens !== undefined || tool.narrowing !== undefined) && (!tool.classes.some(cls => cls === 'access' || cls === 'security') || tool.readOnly || !narrowingContract(tool))) throw new TypeError(`Invalid narrowing-only contract: ${tool.name}`)

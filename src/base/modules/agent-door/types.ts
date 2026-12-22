@@ -42,6 +42,8 @@ export interface ToolContext {
   /** During a saved Business mutation only. First write must affect exactly one row. */
   readonly approvalBatch?: (effect: D1PreparedStatement, dependents?: D1PreparedStatement[]) => Promise<D1Result[]>
   readonly approvers: readonly Readonly<{ id: string; name: string }>[]
+  /** The owner's standing approval this call sends under. Native writes assert it in their own transaction. */
+  readonly standing?: Readonly<import('./audit.ts').SqlGuard & { standing: string }>
   readonly now: () => number
   readonly emit: (type: string, uri: string, data?: Record<string, unknown>) => void
 }
@@ -83,6 +85,12 @@ export interface ToolDefinition {
   /** Resolve persisted native queue identity, bound to its originating admission. */
   continuationItem?(args: Record<string, unknown>, ctx: ToolContext): { id: string; operationId: string } | null | Promise<{ id: string; operationId: string } | null>
   undo?(saved: unknown, ctx: UndoContext): Promise<void>
+  /**
+   * Customer-reaching kinds: the first call of a kind waits for the owner's yes on the exact words, even where his
+   * policy lets it run, and his yes stands for the kind until he takes it back. `words` is the sentence his first
+   * request shows for each kind. `kind` names the kind a call sends, or null when it sends none of them.
+   */
+  standing?: { words: Readonly<Record<string, string>>; kind(args: Record<string, unknown>, ctx: ToolContext, classes: readonly ClassAndFacts[]): string | null | Promise<string | null> }
   authority?: 'none' | ((args: Record<string, unknown>, ctx: ToolContext) => Promise<{ subject: string; widens: boolean } | null>)
   effect?: { kind: 'record'; justification: string }
   proof?: 'native'; proofKind?: string
@@ -151,7 +159,7 @@ export interface CallResult {
   /** A refusal's words: what happened and what the agent can do next (`ToolRefusal` message, else the answers table). */
   message?: string; next?: string
   fields?: Record<string, unknown>; resources?: Array<{ uri: string; name: string }>; review?: { id: string }
-  approval?: { id: string; url: string; expires_at: string }; receipt?: Record<string, unknown>; requestState?: string; untrusted?: boolean; execution_id?: string
+  approval?: { id: string; url: string; expires_at: string; standing_approval?: string }; receipt?: Record<string, unknown>; requestState?: string; untrusted?: boolean; execution_id?: string
 }
 export interface AgentDoor {
   handle(request: Request): Promise<Response | null>

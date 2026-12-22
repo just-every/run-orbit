@@ -38,6 +38,7 @@ const messages = {
   revision_conflict: 'The policy changed. Reload and review the request again.',
   approval_evidence_changed: 'The facts or policy changed. Ask the agent to prepare a new request.',
   approval_summary_mismatch: 'The request changed. Reload and review it again.',
+  approval_effect_changed: 'The company policy changed while this page was open, and your yes would now do something else. Your answer was not used. Reload, read what a yes does now, then answer again.',
   approval_expired: 'This request has expired. Ask the agent to prepare a new request.',
   policy_managed_by_business: 'This policy is managed in Business.',
   policy_incomplete: 'Answer every kind of action.',
@@ -84,6 +85,7 @@ document.addEventListener('submit', async event => {
     let body = {};
     if (form.elements.namedItem('revision')) body.revision = JSON.parse(form.elements.namedItem('revision').value);
     if (form.elements.namedItem('summary_sha256')) body.summary_sha256 = form.elements.namedItem('summary_sha256').value;
+    if (form.elements.namedItem('yes')) body.yes = form.elements.namedItem('yes').value;
     if (form.elements.namedItem('paused')) body.paused = form.elements.namedItem('paused').value === 'true';
     if (form.hasAttribute('data-create-policy')) {
       const rules = Array.from(form.querySelectorAll('[data-policy-class]')).map(select => ({id: select.dataset.policyClass, class: select.dataset.policyClass, do: select.value, ...(select.value === 'approval' ? {approver:['role:owner'], wait:'P1D'} : {})}));
