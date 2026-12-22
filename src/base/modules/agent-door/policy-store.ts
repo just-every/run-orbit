@@ -17,7 +17,7 @@ const localDefault: PolicyDocument = {
   ], spend: { none: true },
 }
 
-export async function policyState(rt: Runtime): Promise<PolicyState> {
+export async function policyState(rt: { options: Pick<Runtime['options'], 'db' | 'trust' | 'origin'> }): Promise<PolicyState> {
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_state WHERE id=1').first<{ envelope: string | null; local_document: string | null; local_revision: number; local_paused: number }>()
   const envelope = row?.envelope ? JSON.parse(row.envelope) : null
   const { trust, origin } = rt.options

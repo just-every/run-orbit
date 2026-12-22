@@ -10,6 +10,9 @@ import { formatDateTime, label, reasonWords } from "./formatters";
 import { OperatorApiError, operatorApi, type OperatorDraft } from "./operator-api";
 import { OperatorShell, OperatorState } from "./operator-shell";
 import { useOperatorResource } from "./use-operator-resource";
+import { useOperatorDialog } from "./operator-dialog";
+import { DiscardedDraftPage } from "./discarded-draft";
+import type { DiscardedDraft } from "../../drafts/discard";
 import { DraftContentFields } from "../../drafts/ui/draft-content-fields";
 import { workbenchRequest } from './workbench-api';
 
@@ -36,6 +39,7 @@ export function DraftPage() {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reviewed, setReviewed] = useState(false);
+  const { ask, dialog } = useOperatorDialog();
   const [justSubmitted, setJustSubmitted] = useState<Pick<SubmittedMessage, "state" | "scheduledAt"> | null>(null);
 
   useEffect(() => {
@@ -69,11 +73,14 @@ export function DraftPage() {
   }
 
   async function discard() {
-    if (!draft || !window.confirm('Discard this draft? The record will keep a note that it was discarded.')) return;
+    if (!draft) return;
+    const reason = await ask({ title: 'Discard this draft?', description: 'It will not be sent. The record keeps when it was discarded and your reason, and the agent that wrote it can read both.',
+      confirmLabel: 'Discard draft', field: { label: 'Reason (optional)', maxLength: 500 } });
+    if (reason === null) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await workbenchRequest(`/drafts/${draft.id}/discard`, { revision: draft.revision });
+      await workbenchRequest(`/drafts/${draft.id}/discard`, { revision: draft.revision, reason });
       resource.reload();
     } catch (error) {
       setSaveError((error as Error).message);
@@ -85,7 +92,7 @@ export function DraftPage() {
   if (resource.loading) return <OperatorShell title="Draft"><OperatorState>Loading draft…</OperatorState></OperatorShell>;
   if (resource.error) {
     if (resource.error instanceof OperatorApiError && resource.error.status === 410) {
-      return <OperatorShell title="Draft discarded" action={<Link className="operator-back-link" to="/app">← Back to NOW</Link>} />;
+      return <DiscardedDraftPage discarded={(resource.error.payload as { discarded: DiscardedDraft }).discarded} />;
     }
     const notFound = resource.error instanceof OperatorApiError && resource.error.status === 404;
     return <OperatorShell title="Draft"><OperatorState kind="error">{notFound ? "Draft not found." : resource.error.message}</OperatorState></OperatorShell>;
@@ -102,6 +109,7 @@ export function DraftPage() {
       title={byHand ? "Sent by you" : submitted ? submittedTitles[submitted.state] ?? "Sent message" : "Editable draft"}
       action={draft.opportunityId?<Link className="operator-back-link" to="/app/opportunities/$id" params={{ id: draft.opportunityId }}>← Opportunity detail</Link>:<a className="operator-back-link" href={`/app/contacts/${draft.recipientContactId}#record-mail`}>← Contact detail</a>}
     >
+      {dialog}
       <section className="operator-draft-editor" style={{display:"block"}} data-testid="draft-editor">
         {draft.preparedByLabel&&<p>Prepared by {draft.preparedByLabel}</p>}
         {byHand ? <OperatorState>{byHand.by ?? "Someone"} said they sent this from their own mailbox on <time dateTime={byHand.at}>{formatDateTime(byHand.at, presentation)}</time>. Orbit did not send it and has no delivery report. To write to this customer again, start a new follow-up from the record.</OperatorState> : null}

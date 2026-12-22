@@ -6,7 +6,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/bas
 import {isolatedDatabase} from './isolated-database';
 
 /** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
-export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; config?:string; setup?:object; owner?:string; respond?:()=>Promise<Response>;
+export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; config?:string; /** Null leaves first-run setup to the owner. */setup?:object|null; owner?:string; respond?:()=>Promise<Response>;
  /** Sell through a company mail relay instead: everything Orbit asks of it arrives at `answer`. */
  relay?:{url:string;key:string;/** Null: none is set. */replyTo?:string|null;answer:(request:Request)=>Promise<Response>}},eventKey=mail?.eventKey){
  const port=await availablePort(),origin='https://127.0.0.1:'+port,issuer='https://business.example.test',installationId='orbit-forms',business='test-business';
@@ -58,8 +58,8 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   return worker.fetch(upload.url,{method:upload.method,body:new Uint8Array(await upload.arrayBuffer()),redirect:'manual',
     headers:{Origin:origin,Cookie:cookie,'Content-Type':upload.headers.get('content-type')!}});
  };
- const formPost=(path:string,fields:Record<string,string>,operator=false)=>worker.fetch(origin+path,{
-  method:'POST',headers:{Origin:origin,...(operator?{Cookie:cookie}:{})},body:new URLSearchParams(fields),redirect:'manual'});
+ const formPost=(path:string,fields:Record<string,string>,operator=false,headers:Record<string,string>={})=>worker.fetch(origin+path,{
+  method:'POST',headers:{Origin:origin,...(operator?{Cookie:cookie}:{}),...headers},body:new URLSearchParams(fields),redirect:'manual'});
  const inbound=(body:Uint8Array<ArrayBuffer>,headers:Record<string,string>)=>worker.fetch(origin+'/api/v1/mail/events/reply',{
   method:'POST',body,headers,redirect:'manual'});
  const signed=(scope:string,claims:object={})=>accessToken(ctx,{...claims,scope});
@@ -109,7 +109,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   const claim=await request('/auth/owner-claim',{token,displayName:'Test Owner',returnTo:'/setup'});
   assert.equal(claim.status,303);
   cookie=claim.headers.get('set-cookie')!.split(';')[0];
-  assert.equal((await native('/api/v1/setup',{ownerName:'Test Owner',name:'Test Business',timezone:mail?.timezone??'UTC',currency:'USD',stages:'Open\nQualified\nProposal',...mail?.setup})).status,200);
+  if(mail?.setup!==null)assert.equal((await native('/api/v1/setup',{ownerName:'Test Owner',name:'Test Business',timezone:mail?.timezone??'UTC',currency:'USD',stages:'Open\nQualified\nProposal',...mail?.setup})).status,200);
   async function settings(rev:number,detached=false,team:object[]=[]){
    const settings=await signJws(privateKey,'test','rer-business-settings+jwt',{...claims,sub:installationId,business,jti:crypto.randomUUID(),
     rev,values:{display_name:'Test Business'},logo:null,team,owner_id:ctx.person.sub,...(detached?{detached}:{})});

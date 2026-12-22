@@ -64,16 +64,16 @@ const CHECKPOINT = /^checkpoint:(0|[1-9][0-9]{0,15})$/
  * Events after `after`, oldest first. `cursor` marks the last event whose visibility this call
  * decided: its id when that event was shown, else an opaque checkpoint. It can move without
  * returning events: a caller reads on with `after: cursor` until a call returns no events and the
- * same cursor.
+ * same cursor. `type` leaves every other kind of event unread.
  */
-export async function listEvents(rt: Runtime, principal: Principal, after: string | undefined, limit: number) {
+export async function listEvents(rt: Runtime, principal: Principal, after: string | undefined, limit: number, type?: string) {
   const checkpoint = after ? CHECKPOINT.exec(after) : null
   const position = checkpoint ? { sequence: Number(checkpoint[1]) } : after ? await rt.options.db.prepare('SELECT sequence FROM agent_door_events WHERE id=?').bind(after).first<{ sequence: number }>() : null
   if (after && !position) return { events: [], cursor: after }
   const events: AgentEvent[] = [], decided = new Map<string, boolean>()
   let sequence = position?.sequence ?? 0, cursor = after ?? null, spent = 0, scanned = 0
   for (;;) {
-    const rows = (await rt.options.db.prepare(`SELECT sequence,id,event FROM agent_door_events WHERE sequence>? ORDER BY sequence LIMIT ${PAGE_ROWS}`).bind(sequence).all<{ sequence: number; id: string; event: string }>()).results
+    const rows = (await rt.options.db.prepare(`SELECT sequence,id,event FROM agent_door_events WHERE sequence>?1 AND (?2 IS NULL OR json_extract(event,'$.type')=?2) ORDER BY sequence LIMIT ${PAGE_ROWS}`).bind(sequence, type ?? null).all<{ sequence: number; id: string; event: string }>()).results
     for (const row of rows) {
       const event: AgentEvent = JSON.parse(row.event)
       let visible = event.tombstone ? false : decided.get(event.uri)
@@ -97,9 +97,9 @@ export async function checkpointAt(db: D1Database, id: string): Promise<string |
   return row ? `checkpoint:${row.sequence}` : null
 }
 export const eventsTool = (rt: Runtime): ToolDefinition => ({
-  name: `${rt.options.seed}.events.list`, title: 'List events', description: 'Read retained changes visible to the sponsoring person, oldest first. A call does a bounded amount of work, so it can return fewer than limit, or none, while cursor moves on: pass cursor as after and read on until a call returns no events and the same cursor.', scope: 'events:read', readOnly: true,
-  inputSchema: { type: 'object', properties: { after: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false },
+  name: `${rt.options.seed}.events.list`, title: 'List events', description: 'Read retained changes visible to the sponsoring person, oldest first. A call does a bounded amount of work, so it can return fewer than limit, or none, while cursor moves on: pass cursor as after and read on until a call returns no events and the same cursor. type returns one kind only, named as in an event\'s type, such as approval.decided, approval.pending, review.flagged or policy.adopted; keep the same type while you read on.', scope: 'events:read', readOnly: true,
+  inputSchema: { type: 'object', properties: { after: { type: 'string' }, type: { type: 'string', minLength: 1, maxLength: 100 }, limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false },
   outputSchema: { type: 'object', properties: { events: { type: 'array', items: { type: 'object' } }, cursor: { type: ['string', 'null'] } }, required: ['events', 'cursor'], additionalProperties: false },
   classes: ['standard'], clauses: ['BASE-AGENT-010'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],
-  async run(args, ctx) { return { result: await listEvents(rt, { person: ctx.person, agent: ctx.agent, scopes: [...ctx.scopes], clientId: ctx.clientId }, args.after as string | undefined, Number(args.limit ?? 100)) } },
+  async run(args, ctx) { return { result: await listEvents(rt, { person: ctx.person, agent: ctx.agent, scopes: [...ctx.scopes], clientId: ctx.clientId }, args.after as string | undefined, Number(args.limit ?? 100), args.type as string | undefined) } },
 })

@@ -104,7 +104,7 @@ export type NowOpportunity = z.infer<typeof nowOpportunitySchema>;
 export type OpportunityDetail = z.infer<typeof opportunityDetailSchema>;
 export type OperatorDraft = z.infer<typeof draftSchema>;
 export class OperatorApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly payload?: unknown) {
     super(message);
   }
 }
@@ -127,7 +127,7 @@ async function requestJson<T>(path: string, schema: z.ZodType<T>, init?: Request
 
   if (!response.ok) {
     const message = z.object({ error: z.string() }).safeParse(payload);
-    throw new OperatorApiError(response.status, message.success ? message.data.error : "Orbit could not complete that request.");
+    throw new OperatorApiError(response.status, message.success ? message.data.error : "Orbit could not complete that request.", payload);
   }
 
   return schema.parse(payload);

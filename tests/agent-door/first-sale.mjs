@@ -60,7 +60,8 @@ async function withoutSender() {
     const {id} = await done('drafts.create',write({kind:'opportunity',id:person.opportunityId,contact_id:person.contactId,subject:'Workshops',body:'We equip workshops.'}),'drafts:write');
     const second = await start();
     assert.equal(second.deals.yours_without_email,1);
-    assert.ok(second.next.some(step=>step.tool==='orbit.drafts.create'));
+    assert.equal(second.drafts.saved,1);
+    assert.ok(!second.next.some(step=>step.tool==='orbit.drafts.create'));
     assert.ok(!second.next.some(step=>step.tool==='orbit.prospects.contact'));
     refusedWith(await ask('prospects.contact',write({id,revision:1,evidence_id:person.firstEmailEvidenceId}),'outreach:send'),
       'native_unavailable',/no authorized installation customer-mail sender/,/Settings › Mail .*\/app\/settings\/mail/);

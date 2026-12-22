@@ -8,10 +8,12 @@ export interface SetupView {
   workspace: { name: string; timezone: string; currency: string } | null;
   stages: string[];
   error?: string;
+  /** The page the owner was opening, which setup goes on to. */
+  returnTo?: string;
 }
 
 /**
- * First-run setup. The plain form posts before hydration; finishing it opens the app. The business name starts empty
+ * First-run setup. The plain form posts before hydration; finishing it opens the page the owner came for, or the app. The business name starts empty
  * rather than showing the stored stand-in, and an untouched default time zone becomes the browser's own once scripts run.
  */
 export function SetupPage({ view }: { view: SetupView }) {
@@ -31,8 +33,9 @@ export function SetupPage({ view }: { view: SetupView }) {
     <p className="ob-auth-eyebrow">First-run setup</p>
     <h1>Set up your workspace.</h1>
     {view.owner ? <>
-      <p className="ob-auth-lead">Welcome{ownerName ? `, ${ownerName}` : ''}. Tell us who you are and how to present your business. You can change these later in Settings.</p>
+      <p className="ob-auth-lead">Welcome{ownerName ? `, ${ownerName}` : ''}. Tell us who you are and how to present your business. You can change these later in Settings.{view.returnTo ? ' The page you were opening comes straight after.' : ''}</p>
       <form method="post" action="/api/v1/setup" className="ob-auth-form">
+        {view.returnTo && <input type="hidden" name="returnTo" value={view.returnTo} />}
         <label htmlFor="setup-owner-name">Your name</label>
         <input id="setup-owner-name" name="ownerName" required maxLength={200} autoComplete="name" defaultValue={ownerName} aria-describedby="setup-owner-name-help" />
         <p id="setup-owner-name-help" className="ob-auth-help">Shown to your team as the owner of deals and actions.</p>

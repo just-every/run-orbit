@@ -1291,7 +1291,10 @@
         "src/base/modules/agent-door/saved-authority.ts": "f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed",
         "src/base/modules/agent-door/transport.ts": "f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed",
         "src/base/modules/agent-door/types.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35",
-        "src/base/modules/agent-door/wire.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35"
+        "src/base/modules/agent-door/wire.ts": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+        "src/base/modules/agent-door/events.ts": "f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed",
+        "src/base/modules/agent-door/policy-head.ts": "f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed",
+        "src/base/modules/agent-door/policy-store.ts": "f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed"
       },
       "acknowledged": {
         "src/base/modules/agent-door/ADOPTING.md": {
@@ -1331,7 +1334,7 @@
           "mode": "100644"
         },
         "src/base/modules/agent-door/pages.ts": {
-          "sha256": "e2b4fc04a167acec89122717b1a252d6aa4afffc4216038581333d03a898d6d1",
+          "sha256": "2af1b6b36271568b05c18513cbf5d0ed300efc2103c70fd159e98e70efd4cacd",
           "mode": "100644"
         },
         "src/base/modules/agent-door/pipeline.ts": {
@@ -1351,11 +1354,23 @@
           "mode": "100644"
         },
         "src/base/modules/agent-door/types.ts": {
-          "sha256": "bf62da0f26f1a3e54ff6b2841602eb90cb0a3ba23dbd596f4ec3c6c20ec090d2",
+          "sha256": "1c94c9cfe43e2198e96933b0a86cb080ddfcd76a3107bf2db501cc424d24492d",
           "mode": "100644"
         },
         "src/base/modules/agent-door/wire.ts": {
           "sha256": "70826a005466c054d20dd822e24b1763128d936c31d5577265a93d4ee6291cfc",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/events.ts": {
+          "sha256": "0f64c6ca9580a1b45655b0d70aa3cef81165d8077bbdfb41b2ff9bf9c91ce101",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/policy-head.ts": {
+          "sha256": "a3a5a19cd6afb8ab08b3c9ff1bb7aa2ac5439b6d90423d275b983d017f023df1",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/policy-store.ts": {
+          "sha256": "5cdd86f2888e4391f574ae6683f5c2e568615c344ea9cb48f4c35240a6d21b46",
           "mode": "100644"
         }
       }
