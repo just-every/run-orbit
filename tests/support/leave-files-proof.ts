@@ -3,7 +3,6 @@ import {createHash} from 'node:crypto';
 import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {test} from 'node:test';
 import {readArchiveTables,type ArchiveRow} from '../../scripts/archive-tables';
 import {csvFile,leaveFiles} from '../../scripts/leave-files';
 import {parseCsv} from '../../src/core/shared/csv';
@@ -45,7 +44,8 @@ const hosted=()=>{
 };
 const table=(csv:string)=>{assert.ok(csv.startsWith('\uFEFF'));const [headers,...rows]=parseCsv(csv.slice(1));return rows.map(row=>Object.fromEntries(headers.map((header,index)=>[header,row[index]])));};
 
-test('A company can take everything it needs out of an export into CSV files',async()=>{
+/** A company can take everything it needs out of an export into CSV files. */
+export async function leaveFilesProof(){
  const folder=await mkdtemp(join(tmpdir(),'orbit-leave-')),open=async(content:string)=>{const path=join(folder,'export');await writeFile(path,content);return readArchiveTables(path);};
  try{
   for(const archive of [local(),hosted()]){
@@ -67,4 +67,4 @@ test('A company can take everything it needs out of an export into CSV files',as
   await assert.rejects(open(local(lines=>lines.map(line=>line.kind==='part'&&line.items.length>1?{...line,items:line.items.slice(1)}:line))),/Export again/);
   await assert.rejects(open(hosted().replace('No more emails, please.','Yes, more emails.')),/checksum/);
  }finally{await rm(folder,{recursive:true,force:true});}
-});
+}

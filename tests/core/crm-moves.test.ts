@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {applyBatches, itemKey, reviewBatches, type Item} from '../../scripts/pipedrive-batches';
+import {csvMove} from '../support/csv-move-proof';
 import {launchFixture} from '../support/launch-fixture';
 import {pipedriveMove} from '../support/pipedrive-move-proof';
 
-test('A long export goes in parts, and nothing goes before what it names',()=>{
+/** A long export goes in parts, and nothing goes before what it names. */
+function partsInOrder(){
  const item=(kind:Item['kind'],id:number,cells={}):Item=>({kind,origin:{kind,file:`${kind}.csv`,row:id+2,id:String(id)},cells:{id:String(id),...cells}});
  const items=[...Array.from({length:300},(_,n)=>item('company',n)),...Array.from({length:2100},(_,n)=>item('contact',n,{company_ids:String(n%300)})),...Array.from({length:1500},(_,n)=>item('task',n,{contact_ids:String(2099-n)}))];
  const sent=new Set<string>(),parts=applyBatches(items);
@@ -24,8 +26,9 @@ test('A long export goes in parts, and nothing goes before what it names',()=>{
   for(const row of part.items.values()){reviewed.add(itemKey(row));if(row.cells.contact_ids)assert.ok(own.has(`contact:${row.cells.contact_ids}`));}
  }
  assert.equal(reviewed.size,items.length);
-});
+}
 
-test('MIGRATE-002 a Pipedrive export moves with its deals, promises and planned work',async()=>{
- const f=await launchFixture();try{await pipedriveMove(f);}finally{await f.dispose();}
+test('RECORD-008 MIGRATE-002 one command moves a company in from Zoho or Pipedrive files, with its deals, promises and planned work, and back out',async()=>{
+ partsInOrder();
+ const f=await launchFixture();try{await csvMove(f);await pipedriveMove(f);}finally{await f.dispose();}
 });

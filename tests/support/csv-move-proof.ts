@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {test} from 'node:test';
 import {readCsvExport} from '../../scripts/csv-manifest';
 import {csvReport,planCsvMove,undoCsvMove} from '../../scripts/move-csv';
 import {applyReview} from '../../scripts/move-hubspot';
-import {launchFixture} from '../support/launch-fixture';
+import type {Fixture} from './pipedrive-files';
 
 /** The shapes another CRM exports: its own headers, long IDs, a firm entered twice, and notes and tasks that name one parent of any type. */
 const exported={
@@ -30,8 +29,9 @@ const manifest={
  stages:{} as Record<string,unknown>,owners:{'Old Seller':null},same:{company:{z_2:'z_1'},contact:{z_50:'z_10'}},
 };
 
-test('RECORD-008 an agent moves another CRM in from its own CSV files',async()=>{
- const f=await launchFixture(),folder=await mkdtemp(join(tmpdir(),'orbit-csv-'));
+/** An agent moves another CRM in from its own CSV files, and takes it back. */
+export async function csvMove(f:Fixture){
+ const folder=await mkdtemp(join(tmpdir(),'orbit-csv-'));
  try{
   await f.db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(f.actor).run();
   await f.db.prepare("UPDATE workspace_settings SET currency='EUR' WHERE id='workspace'").run();
@@ -73,5 +73,5 @@ test('RECORD-008 an agent moves another CRM in from its own CSV files',async()=>
   assert.ok(undone.kept.some(item=>item.kind==='contact'&&item.id===record.id),'What somebody changed is named');
   assert.equal(await f.db.prepare('SELECT count(*) n FROM opportunities').first('n'),0);
   assert.deepEqual((await f.db.prepare('SELECT name FROM contacts').all()).results.map(row=>row.name),['Jonas K. Voss']);
- }finally{await Promise.all([f.dispose(),rm(folder,{recursive:true,force:true})]);}
-});
+ }finally{await rm(folder,{recursive:true,force:true});}
+}

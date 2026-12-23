@@ -34,7 +34,7 @@ test('RECORD-008 DATA-002 T-098 erasure removes imported personal data from nati
  }finally{await f.dispose();}
 });
 
-test('RECORD-008 DATA-002 T-098 erasure reaches applied rejected-only uploads with no native target or suppression effect',async()=>{
+test('RECORD-008 DATA-002 T-098 erasure reaches applied rejected-only uploads with no native target or suppression effect, and leaves unrelated reviews and their undo available',async()=>{
  const f=await launchFixture();try{
   const mailbox='rejected-person@example.test',contact=await json(await f.request('records/contact','POST',{name:'Existing contact',email:mailbox}));
   const source={vendor:'hubspot',account:'Rejected contacts',files:[{kind:'contact',name:'contacts.csv',csv:`Record ID,Email,Marketing status\r\nrejected-1,${mailbox},subscribed,extra-cell`,mapping:{id:'Record ID',email:'Email',permission:'Marketing status'},separator:';'}],stages:{}};
@@ -48,11 +48,12 @@ test('RECORD-008 DATA-002 T-098 erasure reaches applied rejected-only uploads wi
   await json(await f.request(`records/contact/${contact.id}`,'DELETE',{confirmed:true}));
   assert.ok(!(await importCopies(f.db)).includes(mailbox),'Rejected source bytes must be withdrawn, including decoded base64');
   for(const dry of reviews){const status=await json(await f.request(`imports/${dry.id}`));assert.equal(status.sourceWithdrawn,true);assert.equal(status.rows,undefined,'Withdrawn reviews cannot expose rejected-row labels');await finish(f,dry,'undo');}
+  await unrelatedReviewsStay(f);
  }finally{await f.dispose();}
 });
 
-test('RECORD-008 DATA-002 T-098 unrelated company import reviews and safe undo remain available after native contact erasure',async()=>{
- const f=await launchFixture();try{
+/** Unrelated company import reviews and their safe undo remain available after native contact erasure. */
+async function unrelatedReviewsStay(f:Awaited<ReturnType<typeof launchFixture>>){
   const source={vendor:'pipedrive',account:'Company move',files:[{kind:'company',name:'companies.csv',csv:'ID,Name,Domain\r\ncompany-1,Unrelated Company,unrelated.example.test',mapping:{id:'ID',name:'Name',domain:'Domain'},separator:';'}],stages:{}};
   const dry=await json(await f.request('imports/dry-run','POST',source));await finish(f,dry);
   const pending=await json(await f.request('imports/dry-run','POST',{...source,account:'Separate pending companies'}));
@@ -60,5 +61,4 @@ test('RECORD-008 DATA-002 T-098 unrelated company import reviews and safe undo r
   const status=await json(await f.request(`imports/${dry.id}`));assert.equal(status.fingerprint,dry.fingerprint);assert.equal(status.job.state,'completed');
   assert.equal((await json(await f.request(`imports/${pending.id}`))).fingerprint,pending.fingerprint);
   await finish(f,dry,'undo');assert.equal(await f.db.prepare('SELECT id FROM companies WHERE id=?').bind(nativeId('orbit:pipedrive:Company move','company','company-1')).first(),null);
- }finally{await f.dispose();}
-});
+}

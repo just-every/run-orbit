@@ -1,3 +1,4 @@
+import {leaveFilesProof} from '../support/leave-files-proof';
 import {prospectEvidenceProof} from '../support/prospect-evidence';
 import {savedViewsProof} from '../support/saved-views-proof';
 import {typedFieldsProof} from '../support/typed-fields-proof';
@@ -14,6 +15,7 @@ async function fixture(){const actor=createId(),stage=createId(),now=new Date().
 test('RECORD-014 typed fields and saved filtered views retain current access, stable sort and archived meaning through export',async()=>{
  await typedFieldsProof();
  await savedViewsProof();
+ await leaveFilesProof();
 });
 test('RECORD-013 DATA-002 customer history survives one deal deletion, then contact erasure removes mail and linked signals and recomputes the surviving deal',async()=>{
  const {actor,stage}=await fixture(),email=`${createId()}@history.test`;

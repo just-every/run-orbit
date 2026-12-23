@@ -23,7 +23,7 @@ const minutes = {
   'tests/delegation/authority-regressions.test.ts': 2.3, // Expanded two-installation credential journey measured locally.
   'tests/core/records-complete.test.ts': 2.2, 'tests/core/today-brief.test.ts': 1.2,
   'tests/core/capture-data.test.ts': 7.3, 'tests/core/capture-erasure.test.ts': 2.9, 'tests/core/capture-replay-archive.test.ts': 3.9,
-  'tests/core/capture-mail-rules.test.ts': 11, 'tests/core/signals-outreach.test.ts': 7.5, 'tests/core/records-search.test.ts': 1.3, 'tests/core/capture-providers.test.ts': 7.8, 'tests/core/crm-import.test.ts': 8.5,
+  'tests/core/capture-mail-rules.test.ts': 11, 'tests/core/signals-outreach.test.ts': 7.5, 'tests/core/records-search.test.ts': 1.3, 'tests/core/capture-providers.test.ts': 7.8, 'tests/core/crm-import.test.ts': 8.5, 'tests/core/crm-files.test.ts': 2.5, 'tests/core/crm-moves.test.ts': 1.3,
   'tests/core/launch-inherited-stop.test.ts': 8.5, 'tests/core/onboarding-archive.test.ts': 7.7, 'tests/core/archive-transfer.test.ts': 6.2,
   'tests/core/capture-intake.test.ts': 1.7, 'tests/core/crm-import-erasure.test.ts': 1.5, 'tests/core/launch-suppression.test.ts': 1.5,
   'tests/core/launch-suppression-archive.test.ts': 5.5, 'tests/delegation/archive-regression.test.ts': 2.5, 'tests/core/contact-erasure.test.ts': 0.8,

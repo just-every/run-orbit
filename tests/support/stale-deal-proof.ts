@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
 import {ManualRepository} from '../../src/core/features/records/manual';
 import {runOrbitTimers} from '../../src/core/features/outreach/timing-repository';
-import {launchFixture} from '../support/launch-fixture';
+import type {Fixture} from './pipedrive-files';
 
-test('OPP-007 a deal somebody called again is no longer stale, and a quiet one still is',async()=>{
- const f=await launchFixture();
- try{
+/** A deal somebody called again is no longer stale, and a quiet one still is. */
+export async function staleDeal(f:Fixture){
   const add=async(title:string)=>{
    const id=(await f.records.save('opportunity',{title,stage_id:f.stage,value_cents:0},f.actor) as {id:string}).id,old=new Date(Date.now()-30*86_400_000).toISOString();
    await f.db.batch([f.db.prepare('UPDATE opportunities SET created_at=?,updated_at=? WHERE id=?').bind(old,old,id),f.db.prepare('UPDATE timeline_entries SET occurred_at=? WHERE id IN(SELECT timeline_entry_id FROM timeline_entry_records WHERE record_id=?)').bind(old,id)]);
@@ -31,5 +29,4 @@ test('OPP-007 a deal somebody called again is no longer stale, and a quiet one s
   await f.db.prepare("UPDATE opportunities SET queue_state='none',queue_reason=NULL,updated_at=? WHERE id=?").bind(new Date(Date.now()-86_400_000).toISOString(),quiet).run();
   await runOrbitTimers(f.db);
   assert.deepEqual((await queue())[1],stale,'Nor does yesterday’s handover keep it out of NOW');
- }finally{await f.dispose();}
-});
+}
