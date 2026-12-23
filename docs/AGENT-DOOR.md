@@ -1668,6 +1668,12 @@ Once a yes has run, the owner reads on the page of the request what it did, such
 as “Handed to the mail provider.” or “Waits to go out on” with the day and time.
 A repeat of the call returns the same sentence after the result.
 
+A request that waits for a yes stays good while other records change. An email
+rests on its draft, the person and whether they may be written to, the deal, the
+evidence it cites and the letters with that person. A forecast rests on its deal
+and the forecast it replaces. When one of these changes first, nothing runs: the
+request ends with `revision_conflict`, and `changed` names what is different.
+
 ## Make a first contact
 
 Use `orbit.prospects.list` to review the shortlist. Use

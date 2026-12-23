@@ -33,6 +33,7 @@ import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../
 import {WorkbenchError} from '../workbench/repository';
 import {ProspectEvidence} from '../prospecting/evidence';
 import {broughtMail,contactRefusal} from './contact-refusal';
+import {mailReads} from './mail-reads';
 import {mailSince} from './mail-since';
 import {fullSeller} from './evidence';
 import {draftDeclined} from './first-drafts';
@@ -581,6 +582,10 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const id = String(args.id), db = await draftMailDatabase(root,id);
       const contactId = await db.prepare('SELECT recipient_contact_id FROM drafts WHERE id=?').bind(id).first<string>('recipient_contact_id');
       return contactId ? {kind:'contact',id:contactId} : null;
+    },
+    reads:async(args,ctx)=>{
+      await admit(ctx);
+      return mailReads(root,args);
     },
     classify:async(args,ctx,completed)=>{
       if (completed) {

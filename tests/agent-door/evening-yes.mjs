@@ -134,8 +134,8 @@ try {
   const decided = await (await today(night.asked.arguments)).json();
   assert.ok(['executed','ended'].includes(decided.state),JSON.stringify(decided));
   assert.equal(decided.ask,undefined);
-  assert.ok((await night.again()).said.some(text => /^Waits to go out on .*08:00/.test(text)));
-  assert.match(await page('/agents/approvals/'+night.request),/Approved\. Waits to go out on .*08:00/);
+  assert.ok((await night.again()).said.some(text => /^Waits to go out on .*, 8:00 AM \(America\/Chicago\)\.$/.test(text)));
+  assert.match(await page('/agents/approvals/'+night.request),/Approved\. Waits to go out on [^.]*, 8:00 AM/);
   const twice = await night.fresh();
   assert.deepEqual([twice.error.code,twice.error.leaves_at],['already_approved',instant(1,8)]);
   const {messages} = await operator('workbench/opportunities/'+night.person.opportunityId+'/messages');
@@ -233,6 +233,45 @@ try {
   // The second touch nobody answered ran out too, so now it is one that never went.
   assert.ok((await unsent()).includes(unanswered.saved.id));
 
+  // Records nobody asked about change while requests wait: another deal closes, which also moves the forecast's own clock.
+  await at(7,14);
+  const [kept,barred,reworded] = await Promise.all([0,1,2].map(async () => first(await lead()))), other = await lead();
+  const ask = async (tool,args,scope) => { const same = {...args,idempotency_key:key()}, send = () => door(tool,same,scope); return {...await send(),again:send}; };
+  await worker.adopt({...open,rules:[{id:'asks',class:'standard',do:'approval',approver:['role:owner'],wait:'PT12H'},...open.rules]});
+  const plan = {id:kept.person.opportunityId,forecast:{probability:40,category:'best_case',closeDate:'2027-02-15',schedules:[],reason:'A synthetic estimate'}};
+  const {error:{current_revision}} = await ask('forecasts.update',{...plan,expected_revision:1},'forecasts:write');
+  const forecast = await ask('forecasts.update',{...plan,expected_revision:current_revision},'forecasts:write');
+  const closed = await ask('opp.lifecycle',{id:other.opportunityId,state:'lost',reason:'Bought elsewhere'},'records:write');
+  await owner(closed);
+  assert.ok((await closed.again()).said.includes('Closed the deal as lost.'));
+  assert.match(await page('/agents/approvals/'+closed.request),/Approved\. Closed the deal as lost\./);
+  await owner(forecast);
+  const estimated = await forecast.again();
+  assert.equal(estimated.error,undefined,estimated.text);
+  assert.ok(estimated.said.includes('Recorded the forecast for the deal. The deal itself is unchanged.'));
+  await worker.adopt(open);
+  // The owner has the requests open. One person says no and one draft gets other words before the owner presses yes.
+  const asked = await Promise.all([barred,reworded].map(async letter => (await (await native('/agents/api/approvals/'+letter.request)).json()).approval));
+  await done('contacts.record_refusal',{email:barred.person.email,source:'Telephone',idempotency_key:key()},'records:write');
+  await done('drafts.update',{id:reworded.saved.id,recipient_email:reworded.person.email,subject:reworded.saved.subject,body:'Other words.',expected_revision:reworded.saved.revision,idempotency_key:key()},'drafts:write');
+  await owner(kept,'once',2);
+  const handed = await kept.again();
+  assert.equal(handed.data?.state,'accepted',handed.text);
+  assert.ok(handed.said.includes('Handed to the mail provider.'));
+  assert.match(await page('/agents/approvals/'+kept.request),/Approved\. Handed to the mail provider\./);
+  assert.deepEqual([sends.length,to()],[7,kept.person.email]);
+  // Nothing goes to either. The owner reads what changed, and the agent that calls again reads why it may not write.
+  for (const [index,letter,names] of [[0,barred,['whether this person may be written to','the draft']],[1,reworded,['the draft']]]) {
+    const {revision,summary_sha256} = asked[index];
+    const {approval} = await (await native('/agents/api/approvals/'+letter.request+'/approve',{revision,summary_sha256,yes:'once'})).json();
+    assert.deepEqual([approval.state,approval.code,approval.changed],['refused','revision_conflict',names]);
+    assert.ok((await page('/agents/approvals/'+letter.request)).includes('Changed after this was asked: '+names.join(', ')));
+    assert.equal((await letter.again()).error.code,'resource_unavailable');
+    said('ended',approval.changed.join(', '));
+  }
+  await tick();
+  assert.equal(sends.length,7);
+
   // Stop, the evening after. The approved email ends with it.
   await at(7,20);
   const halted = await first(await lead());
@@ -242,7 +281,7 @@ try {
   const [ended] = (await operator('workbench/opportunities/'+halted.person.opportunityId+'/messages')).messages;
   assert.equal(ended.state,'draft');
   assert.match(ended.failure,/stopped or paused agents/);
-  assert.equal(sends.length,6);
+  assert.equal(sends.length,7);
   said('Business Stop',ended.failure);
   console.log('PASS a yes at any hour counts, and the email leaves once in the recipient’s hours or not at all');
 } finally { await worker.dispose(); await clock.dispose(); }

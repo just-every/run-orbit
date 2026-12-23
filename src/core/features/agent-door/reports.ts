@@ -118,6 +118,12 @@ export function reportTools(bindings:PlatformBindings) {
     defineTool({name:'orbit.forecasts.update',title:'Record a reasoned deal forecast',description:'Save a native forecast override with its required reason. Current native owner authority remains required; a forecast is CRM data.',scope:'forecasts:write',readOnly:false,
       inputSchema:objectSchema({id:string,forecast:z.toJSONSchema(dealForecastSchema)}),outputSchema,classes:['standard'],clauses:['FORECAST-001'],
       revision:async(_args,ctx)=>{await fullSeller(bindings,ctx);return (await bindings.DB.prepare('SELECT revision FROM forecast_source_clock WHERE id=1').first<{revision:number}>())!.revision;},
+      // That clock moves with every deal, person and stage. A waiting request rests on its own deal and the forecast it replaces.
+      reads:async(args,ctx)=>{
+        await fullSeller(bindings,ctx);
+        return {'the deal':await bindings.DB.prepare('SELECT owner_id,lifecycle,stage_id,value_cents,expected_close_at FROM opportunities WHERE id=?').bind(args.id).first(),
+          'the forecast it replaces':await bindings.DB.prepare("SELECT id FROM forecast_revisions WHERE kind='deal' AND target_key=? ORDER BY revision DESC LIMIT 1").bind(args.id).first<string>('id')};
+      },
       classify:async(_args,ctx)=>{await fullSeller(bindings,ctx);return standard();},summary:args=>({target:{id:String(args.id)},items:[JSON.stringify(args.forecast)]}),
       run:async(args,ctx)=>{const {actor,forecast}=await nativeReports(bindings,ctx);const result=await forecast.setDeal(actor,String(args.id),dealForecastSchema.parse(args.forecast));ctx.emit('forecast.updated','orbit://forecasts/current');return {result,did:'Recorded the forecast for the deal. The deal itself is unchanged.'};}}),
   ];
