@@ -168,17 +168,23 @@ export async function secondLoading(db:D1Database,namespace:string,rows:Row[],ch
   const text=String(value),other=String((side==='orbit'?file:orbit)??'');let at=0;while(at<text.length&&text[at]===other[at])at++;
   const from=text.length>100?Math.max(0,at-20):0;return `${from?'…':''}${text.slice(from,from+100)}${text.length>from+100?'…':''}`;
  };
- const earlier=(await db.prepare("SELECT DISTINCT j.namespace,p.target_kind,COALESCE(r.record_id,p.target_id) AS id,json_extract(p.record_json,'$.sourceKind') AS kind,json_extract(p.record_json,'$.sourceId') AS source FROM ik_provenance p JOIN ik_jobs j ON j.id=p.job_id LEFT JOIN crm_import_references r ON p.target_kind='reference' AND r.id=p.target_id WHERE p.reversed=0 AND p.destination='workspace' AND j.namespace LIKE 'orbit:csv:%'").all<{namespace:string;id:string;kind:string;source:string}>()).results
+ const own=(await db.prepare("SELECT DISTINCT p.target_kind,COALESCE(r.record_id,p.target_id) AS id,json_extract(p.record_json,'$.sourceKind') AS kind,json_extract(p.record_json,'$.sourceId') AS source FROM ik_provenance p JOIN ik_jobs j ON j.id=p.job_id LEFT JOIN crm_import_references r ON p.target_kind='reference' AND r.id=p.target_id WHERE p.reversed=0 AND p.destination='workspace' AND j.namespace=?").bind(namespace).all<{id:string;kind:string;source:string}>()).results
   .map(row=>({...row,kind:String(row.kind).replace(/-reference$/,'')})).filter(row=>nouns[row.kind]&&!String(row.source).startsWith('company-name:'));
- const loaded=new Set(rows.map(row=>`${row.kind}:${row.id}`)),kinds=[...new Set(rows.map(row=>row.kind))],own=earlier.filter(row=>row.namespace===namespace);
+ const loaded=new Set(rows.map(row=>`${row.kind}:${row.id}`)),kinds=[...new Set(rows.map(row=>row.kind))];
  const missing=own.filter(row=>kinds.includes(row.kind)&&!loaded.has(`${row.kind}:${row.source}`)),missingNames=await namesOf(db,missing.map(row=>row.id));
  const notes=new Set((await db.prepare(`SELECT id FROM timeline_entries WHERE id ${within}`).bind(JSON.stringify(missing.map(row=>row.id))).all()).results.map(row=>row.id));
  const gone=kinds.flatMap(kind=>{const still=missing.filter(row=>row.kind===kind&&(missingNames.has(row.id)||notes.has(row.id)));return still.length?[{kind,count:still.length,names:still.flatMap(row=>missingNames.get(row.id)??[]).slice(0,10)}]:[];});
  // The same record IDs under another name are most likely the same tool, about to come in a second time.
- const elsewhere=own.length?[]:earlier.filter(row=>loaded.has(`${row.kind}:${row.source}`)),name=elsewhere[0]?.namespace as string|undefined;
+ let otherImport:SecondLoading['otherImport'];
+ const others=own.length?[]:(await db.prepare("SELECT DISTINCT namespace FROM ik_jobs WHERE destination='workspace' AND namespace LIKE 'orbit:csv:%' AND namespace<>?").bind(namespace).all<{namespace:string}>()).results;
+ for(const other of others){
+  const identities=rows.filter(row=>nouns[row.kind]&&!row.derivedContacts).flatMap(row=>[row.kind,`${row.kind}-reference`].map(kind=>hash(['workspace',other.namespace,kind,row.id])));
+  const same=(await db.prepare(`SELECT count(DISTINCT source_identity) n FROM ik_provenance WHERE reversed=0 AND source_identity ${within}`).bind(JSON.stringify(identities)).first<{n:number}>())!.n;
+  if(same){otherImport={name:other.namespace.replace('orbit:csv:',''),rows:same};break;}
+ }
  return {
   changed:changed.map(({row,now,differences})=>({kind:row.kind,artifact:row.source.location.artifact,row:row.source.location.row!,name:names.get(now.row.id)??String(parsed(now.row.payload_json).subject||parsed(now.row.payload_json).text||row.id).slice(0,60),
    differences:differences.map(difference=>({field:difference.field,orbit:told(difference,'orbit',row),file:told(difference,'file',row)}))})),
-  gone,...name?{otherImport:{name:name.replace('orbit:csv:',''),rows:elsewhere.filter(row=>row.namespace===name).length}}:{},stopped:stopped.map(id=>names.get(id)??id),
+  gone,...otherImport?{otherImport}:{},stopped:stopped.map(id=>names.get(id)??id),
  };
 }
