@@ -18,6 +18,7 @@ export function SiteFooter({ name, imageUrl, showCredit }: { name: string; image
         <a className="ob-footer-licence" href={siteLinks.licence}>MIT licence</a>
       </nav>
       {showCredit ? <p className="ob-footer-credit">Powered by <a href="https://runeditrun.com">{name}<span>{" · "}</span>runeditrun.com</a></p> : null}
+      {site && <p className="ob-footer-credit"><a href={siteLinks.partOf}>Part of JustEvery</a></p>}
     </footer></HydrationUnit>
   );
 }
