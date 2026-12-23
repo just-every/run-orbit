@@ -40,9 +40,9 @@ A score is what customers did, added up. The homepage illustrates this with a bo
 
 Scores run from 0 to 100. A score of 70 or more is high and 40 or more is medium. Open any deal to see what each piece of activity added.
 
-## You approve every email
+## You approve every email you send
 
-Orbit sends nothing to a customer on its own. You review the exact message, the recipient and the subject, then approve it. If anything changes after you looked, such as a new reply from the customer, Orbit asks you to look again.
+Orbit sends nothing you write until you approve it. A connected agent can send only what your company's rules allow. You review the exact message, the recipient and the subject, then approve it. If anything changes after you looked, such as a new reply from the customer, Orbit asks you to look again.
 
 When a customer replies, Orbit cancels any follow-up you scheduled for that person. Messages you send outside the recipient's working hours wait for your confirmation of their local time.
 
