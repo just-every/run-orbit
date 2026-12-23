@@ -159,7 +159,7 @@ with a `name`), `timeZone`, `currency`, `locale`, `email`, `phone` and
 workspace opens at `/app`. Keep access and deployment secrets out of the
 company content. Setup must preserve saved deals, forecasts and reports.
 
-Use the reviewed import at `/app/import`. Preserve Orbit's native operator
+Use the reviewed import at `/app/settings/data/import`. Preserve Orbit's native operator
 and collaborator grants, field access and audit attribution. The public
 [agent guide](docs/AGENT-DOOR.md) documents the tools in `agent-surface.json`.
 Preserve scope, company policy, native review and erasure on the MCP door.
