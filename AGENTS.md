@@ -152,6 +152,11 @@ on a hosted backup. A database-only dump leaves object storage behind.
 Use Node 22.20.0 and pnpm 10.12.4. Read `README.md`, `OPERATIONS.md`,
 `DIVERGENCE.md` and any recorded owner intent before changing behavior.
 
+Before you update a deployed Orbit, note a restore point of its database and
+ask the owner once for a lasting copy, as
+[Back up the deployed database](MIGRATION-RECOVERY.md#back-up-the-deployed-database)
+describes.
+
 For local company setup, supply `OWNER_EMAIL` and `APP_NAME` in the private
 answers file. The optional `company` object takes `about`, `offers` (objects
 with a `name`), `timeZone`, `currency`, `locale`, `email`, `phone` and
