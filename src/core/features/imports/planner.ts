@@ -56,7 +56,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  // Pipedrive keeps every note as HTML. The original stays in the private copy of the file.
  const written=(text:string)=>text&&input.vendor==='pipedrive'?readableText(text):text;
  // A converted deal records what it was counted in and at which rate, so a new rate is a changed source to review.
- for(const row of rows){const code=row.kind==='deal'&&row.data.currency?.toUpperCase();if(code&&settings&&code!==settings.currency){row.source.payload={...row.source.payload as any,valuedIn:{currency:settings.currency,rate:input.rates?.[code]??null}};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}}
+ for(const row of rows){const code=row.kind==='deal'&&row.data.currency?.toUpperCase();if(code&&settings&&code!==settings.currency){row.source.payload={...row.source.payload as any,valuedIn:{currency:settings.currency,rate:row.data.currency_rate||(input.rates?.[code]??null)}};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}}
  const stages=new Set((await db.prepare('SELECT id FROM pipeline_stages').all()).results.map(r=>r.id));
  const shapes:Record<string,Record<string,any>>={};
  for(const [kind,table] of Object.entries(tables)){const columns=(await db.prepare(`PRAGMA table_info(${table})`).all()).results;shapes[kind]=Object.fromEntries(columns.map(c=>[c.name,c.dflt_value==null?null:c.dflt_value.startsWith("'")?c.dflt_value.slice(1,-1).replaceAll("''", "'"):Number(c.dflt_value)]));}
@@ -206,6 +206,8 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   // The exact original remains in kit custody. Rejected rows need only their location and reason in the resumable plan, avoiding unindexed personal-data copies.
   row.source.sourceId=`rejected:${sha256(row.source.sourceId)}`;row.source.payload={rejected:true,...row.reviewColumns?{reviewColumns:row.reviewColumns}:{}};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}}
  for(const row of rows){const result=results.get(row.source);if(row.kind==='deal'&&input.vendor==='csv'&&!row.data.amount&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:'This deal has no amount in the file. Orbit counts it as 0 until someone enters one.'}];}
+ // An old system often fills in 1 where nobody entered a rate. The deal comes as the file says, and the review names it.
+ for(const row of rows){const result=results.get(row.source),code=row.data.currency?.toUpperCase();if(row.kind==='deal'&&code&&row.data.amount&&Number(row.data.currency_rate)===1&&code!==settings?.currency&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:`The file’s own rate counts 1 ${code} as 1 ${settings?.currency}. Check that somebody meant it.`}];}
  for(const [row,missing] of partly){const result=results.get(row.source)!;if(!result.rejection)result.unmapped=[...result.unmapped??[],...missing.map(reason=>({reason:`Kept without one of its links. ${reason}`}))];}
  for(const row of rows)if(!row.error&&row.unmapped.length){const result=results.get(row.source)!;result.unmapped=[...result.unmapped??[],...row.unmapped.map(column=>({field:`column:${column}`,reason:`Column “${column}” is not imported. Orbit keeps it only in its private copy of the original file.`}))];}
  // Each task projection has its own source identity. Erasure and preserved

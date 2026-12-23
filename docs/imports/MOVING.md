@@ -8,7 +8,7 @@ For deal close dates, use `YYYY-MM-DD` to keep the calendar date in your workspa
 
 A deal is open unless the file says otherwise. If the file has a status column with `open`, `won` or `lost`, map it. If a deal is closed because of its stage, such as “Closed Won”, say beside that stage that its deals are won or lost. Their close date becomes the day they closed.
 
-Orbit counts every deal in one currency, the one in your workspace settings. Set it before you import. If your deals file has other currencies, map its currency column and say on the import what one unit of each is worth, for example `1 GBP = 1.1875 EUR`. Orbit carries the converted value and keeps **Original value** and **Rate used** on the deal. A deal in a currency without a rate is not imported, and the dry run says so. Orbit never looks up a rate. Totals in Orbit are totals at the rates you gave, so keep invoicing from the original value.
+Orbit counts every deal in one currency, the one in your workspace settings. Set it before you import. If your deals file has other currencies, map its currency column and say on the import what one unit of each is worth, for example `1 GBP = 1.1875 EUR`. If the file has such a rate on each deal, map that column too: a deal’s own rate comes before the one for its currency. Orbit carries the converted value and keeps **Original value** and **Rate used** on the deal. A deal in a currency without a rate is not imported, and the dry run says so. Orbit never looks up a rate. Totals in Orbit are totals at the rates you gave, so keep invoicing from the original value.
 
 ## Your own spreadsheet
 
