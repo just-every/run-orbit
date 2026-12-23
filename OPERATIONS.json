@@ -126,7 +126,7 @@
         "package.json",
         "scripts/installer/local.mjs"
       ],
-      "effects": "Write a new owner-only local archive of every Orbit table through Base portability, with a content hash, row counts and exclusions (sessions, sign-in links, collaborator authority, delegation credentials, archive bookkeeping, source secrets). Remote transfer is not supported here; hosted installations use Records > Archive."
+      "effects": "Write a new owner-only local archive of every Orbit table through Base portability, with a content hash, row counts and exclusions (sessions, sign-in links, collaborator authority, delegation credentials, archive bookkeeping, source secrets). With --target remote it saves the deployed Orbit in the same format; with --session-file it saves the Records archive instead."
     },
     "import": {
       "argv": [

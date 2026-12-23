@@ -69,7 +69,7 @@ Before an update, save the deployed edition commit and source lock, `.rer/deploy
 
 ## Back up the deployed database
 
-Before every update, take a restore point and a lasting copy. An agent can take the restore point. The lasting copy needs the owner.
+Before every update, take a restore point and a lasting copy.
 
 **1. The restore point is the quick way back.** Note the bookmark this prints, with the time and the deployed commit:
 
@@ -87,17 +87,25 @@ npx wrangler d1 time-travel restore sales-orbit-production-db --bookmark BOOKMAR
 
 This replaces the live database and loses everything recorded since, including which messages were sent. Check the mail provider before sending again. Put back the edition that was running at that point, because an older database does not match the newer Worker.
 
-**2. The lasting copy is a file, and the owner makes it.** Orbit exports its own Records archive:
+**2. The lasting copy is a file.** Ask the owner once, before the update: the file holds everything about their customers. Then run this in the checkout that deployed Orbit, with the same Cloudflare account and token:
+
+```sh
+rer export --target remote --output exports/orbit-before-update.rer
+```
+
+It needs no emailed link: `rer` signs in as the owner with the credentials of the deployment and signs out again. The deployed Orbit must already run 0.4.64 or newer; before that, take the Records archive below. This only exports. It starts with about 600 database queries in one request, which Cloudflare's free plan may refuse; then nothing is saved and the Records archive is the way. The file goes back into an empty local Orbit with `rer import`, as under [Local installations](#local-installations). From there the owner can move it to a hosted one.
+
+The owner can also save Orbit's Records archive, in the browser under Settings › Data › Export and restore › Prepare export, or with their own session:
 
 ```sh
 rer export --target remote --origin https://your-origin.example --session-file .rer/orbit-cookie --output exports/orbit-before-update.json
 ```
 
-It needs the session of an owner who signed in by an emailed link in the last 10 minutes. An agent has no such session. The agent notes the restore point, then asks the owner once for the lasting copy, before the update. The owner can use Settings › Data › Export and restore › Prepare export in the browser, or the command above. For the command, save only the current `__Host-orbit_session=...` cookie in an owned 0600 file under ignored `.rer/`.
+This one needs an owner who signed in by an emailed link in the last 10 minutes, and it can go straight into an empty hosted Orbit. For the command, save only the current `__Host-orbit_session=...` cookie in an owned 0600 file under ignored `.rer/`.
 
 The usual `npx wrangler d1 export sales-orbit-production-db --remote --output exports/DATE.sql` does not work here. Cloudflare refuses to export a database with full-text search tables, and Orbit has three.
 
-Pick a quiet moment. The archive is one snapshot, so later changes are not in it. Orbit keeps no files in object storage, so none are missing. The archive never holds the Worker secrets; keep these separately in private storage:
+Pick a quiet moment. Either file is one snapshot, so later changes are not in it. Orbit keeps no files in object storage, so none are missing. Neither file holds the Worker secrets; keep these separately in private storage:
 
 - `SESSION_SECRET` and `ORBIT_ENCRYPTION_KEY`
 - Mail: `OWNER_EMAIL`, `SENDGRID_API_KEY` or `MAIL_API_KEY`, `MAIL_REPLY_TO`, `CAPTURE_MAIL_ADDRESS`, `SENDGRID_UNSUBSCRIBE_GROUP_ID`, `RER_MAIL_RELAY_SECRET`, `SENDGRID_WEBHOOK_PUBLIC_KEY` and `SENDGRID_PARSE_PUBLIC_KEY`
@@ -106,7 +114,7 @@ Pick a quiet moment. The archive is one snapshot, so later changes are not in it
 
 The download link and the file hold customer data. Keep both private: never paste them into a chat, an issue or a commit.
 
-The file goes back only into an empty installation, as described under [Recover into an empty installation](#recover-into-an-empty-installation). This was tried locally only: a Records archive went back into a database without customer records, and a local `rer export` file with a few contacts went back after `rer reset`. Neither the restore point nor this export has been run on managed hosting yet.
+Both files go back only into an empty installation; for the Records archive see [Recover into an empty installation](#recover-into-an-empty-installation). This was tried locally only: a Records archive went back into a database without customer records, and the first file, taken over HTTPS from a locally running Worker in its hosted configuration, went back into an empty checkout with its records, search and stops. Neither the restore point nor these exports have been run on managed hosting yet.
 
 ### Finish and keep the archive
 

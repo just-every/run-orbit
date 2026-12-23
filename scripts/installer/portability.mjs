@@ -16,10 +16,11 @@ INSERT INTO record_search_fields(record_search_fields) VALUES('rebuild');`;
 export function orbitPortability(database) {
  // The native transfer worker imports the policy so its row transform survives
  // the process boundary instead of being serialized as an inline object.
- const base = localPortability({ database, policyModule: new URL('./portability-policy.mjs', import.meta.url), transient: ['full-text search indexes (rebuilt from restored rows)', 'local runtime caches and logs'] });
+ const base = localPortability({ database, policyModule: new URL('./portability-policy.mjs', import.meta.url), hosted: true, transient: ['full-text search indexes (rebuilt from restored rows)', 'local runtime caches and logs'] });
  return {
   remote: true,
-  export: context => context.target === 'remote' ? remoteTransfer(context, 'export') : base.export(context),
+  // Without a session file, rer signs in with the deployment's own credentials and saves the file a local import restores.
+  export: context => context.target === 'remote' && context.sessionFile ? remoteTransfer(context, 'export') : base.export(context),
   async import(context) {
    if (context.target === 'remote') return remoteTransfer(context, 'import');
    await refuseUndoing(context);

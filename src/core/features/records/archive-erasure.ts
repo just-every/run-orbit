@@ -1,3 +1,4 @@
+import { invalidateTransfersStatements } from '@runeditrun/rer/modules/portability/journal';
 import { createId } from '../../shared/ids';
 import { RecordError } from './shared';
 const trashName = /^archive_trash_[0-9a-z]{26}_[0-9]{4}$/;
@@ -15,12 +16,16 @@ export async function archiveErasureStatements(db: D1Database) {
     const tables = (await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'archive_stage_%' OR name LIKE 'archive_snapshot_%') ORDER BY name").all<{
         name: string;
     }>()).results;
+    // `rer export` copies the records for its own file; it is listed and removed the same way.
+    const rerCopies = "SELECT name FROM sqlite_master WHERE type='table' AND (name GLOB 'rer_portability_snap_*' OR name GLOB 'rer_portability_stage_*') ORDER BY name";
+    const copies = (await db.prepare(rerCopies).all<{ name: string }>()).results;
     for (const { name } of tables) if (!copyName.test(name)) throw new Error('Unexpected archive storage name.');
     const stepTrigger = await db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='archive_step_current'").first<{ sql: string }>();
     const inventory = await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='archive_part_inventory'").first();
     const epoch = createId().toLowerCase(), trash = (index: number) => `archive_trash_${epoch}_${String(index).padStart(4, '0')}`;
     // Recheck discovery inside the erasure transaction: a concurrent snapshot must not survive.
-    const statements = [db.prepare("INSERT INTO runtime_controls(name,value) SELECT 'archive_erasure',CASE WHEN (SELECT json_group_array(name) FROM (SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'archive_stage_%' OR name LIKE 'archive_snapshot_%') ORDER BY name))=? THEN 'active' ELSE NULL END").bind(JSON.stringify(tables.map(table => table.name)))];
+    const statements = [db.prepare("INSERT INTO runtime_controls(name,value) SELECT 'archive_erasure',CASE WHEN (SELECT json_group_array(name) FROM (SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'archive_stage_%' OR name LIKE 'archive_snapshot_%') ORDER BY name))=? AND (SELECT json_group_array(name) FROM (" + rerCopies + "))=? THEN 'active' ELSE NULL END").bind(JSON.stringify(tables.map(table => table.name)), JSON.stringify(copies.map(table => table.name)))];
+    statements.push(...await invalidateTransfersStatements(db));
     // Children before parents, so the sweep never cascades through a populated table.
     // Inventory is also a child of archive_parts. Leaving it live would retarget
     // its FK to a trash table, breaking every subsequent folded part upload.
