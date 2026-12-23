@@ -10,6 +10,7 @@ import { RecordError } from '../records/shared';
 import { prepareImport } from './planner';
 import { targets,sql } from './targets';
 import { prepareUndo } from './undo';
+import {takeBackTimerMarks} from './undo-timer-marks';
 import {reviewStatements,reviewPlan} from './reviews';
 import {importOwnerSummary} from './owners';
 import {importReviewRows} from './review-labels';
@@ -69,6 +70,7 @@ export class ImportRepository {
  return {id,job};
  }
  async undo(id:string){const row=await this.review(id),context=this.context(row.namespace,undefined,true);if(!row.job_id){const p=importAuthority(this.actor);await this.db.prepare(`DELETE FROM crm_import_reviews WHERE id=? AND actor_id=? AND ${p.sql}`).bind(id,this.actor.operatorId,...p.params!).run();return {id,job:null};}
+ await takeBackTimerMarks(this.db,row.job_id,importAuthority(this.actor));
  const current=await readD1ImportJob(row.job_id,context),job=await (['completed','undoing','undone'].includes(current.state)?undoD1Import:rollbackD1Import)(row.job_id,context);
  if(['undone','rolled_back'].includes(job.state)){const p=importAuthority(this.actor);await this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=0 WHERE id=? AND ${p.sql}`).bind(id,...p.params!).run();}
  return{id,job,undo:await this.undoReport(row.job_id,context)};
