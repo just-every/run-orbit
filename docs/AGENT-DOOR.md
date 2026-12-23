@@ -1505,6 +1505,8 @@ Read `orbit://outreach/<returned id>` (`drafts:read`) and
 Where the company’s own mail relay carries outreach, read
 `orbit://outreach/company-mail` (`drafts:read`) before a batch. It says whether
 the owner allows mail to customers and prospects and what stands in the way.
+Until the relay has first answered Orbit it does not exist, and you go on
+without it: `mail.outside` in `orbit.start.read` says the same.
 If `replyTo` is null, Orbit does not see replies to this mail, not even a
 request to stop: tell the owner before the first send.
 Leave your own footer and unsubscribe link out of the draft. On
