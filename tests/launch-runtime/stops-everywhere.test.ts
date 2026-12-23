@@ -37,7 +37,13 @@ async function company(worker:Worker){
  return {api,agent,take,read,customer,draft,approve,messages,record,mark,unsubscribe,lift};
 }
 
-test('RECORD-012 OUT-033 a stop said to any tool of the company reaches Orbit by an agent, holds every letter and is read back with its day and place',async()=>{
+test('RECORD-012 OUT-033 a stop said to any tool of the company holds every letter here and is read back with its day and place, and the company relay hears each once with its own time',async()=>{
+ await stopsByAgent();
+ await stopsByRelay();
+});
+
+/** Another tool's stop, carried by an agent. */
+async function stopsByAgent(){
  const sends:unknown[]=[],worker=await formsWorker({parseKey:parseKey(),sends});
  try{
   const orbit=await company(worker),{take,read,customer,draft,approve}=orbit;
@@ -139,9 +145,10 @@ test('RECORD-012 OUT-033 a stop said to any tool of the company reaches Orbit by
   assert.deepEqual([page.stops.length,page.more,rest.stops.length,rest.more],[1000,true,200,false]);
   assert.deepEqual([...page.stops,...rest.stops].map(stop=>stop.email).sort(),[...many].sort());
  }finally{await worker.dispose();}
-});
+}
 
-test('OUT-033 RECORD-012 the company relay hears every stop once with its own time, also after it was down, and what it knows is a stop here',async()=>{
+/** The relay hears every stop also after it was down, and what it knows is a stop here. */
+async function stopsByRelay(){
  const url='https://relay.example.test/api/managed-mail/send',left=new Map<string,string>(),told:Stop[]=[],posts:{to:string;listUnsubscribe?:string}[]=[];
  let up=false;
  const relay={url,key:randomUUID(),answer:async(request:Request)=>{
@@ -205,4 +212,4 @@ test('OUT-033 RECORD-012 the company relay hears every stop once with its own ti
   for(let i=0;i<100&&!posts.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
   assert.deepEqual(posts.map(post=>[post.to,post.listUnsubscribe]),[['owner@orbit.example.test',undefined]]);
  }finally{await worker.dispose();}
-});
+}

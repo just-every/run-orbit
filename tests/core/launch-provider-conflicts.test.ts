@@ -26,12 +26,30 @@ test('SIGNAL-003 SIGNAL-008 OUT-005 provider conflicts are durable acknowledged 
   assert.equal((await post([{...event,provider_detail:'changed extra field'}])).status,200);assert.equal((await f.db.prepare('SELECT count(*) n FROM mail_provider_conflicts WHERE event_id=?').bind(event.sg_event_id).first())!.n,3);
   // Failure to persist the diagnostic is still retryable rather than falsely acknowledged.
   await f.db.prepare("CREATE TRIGGER test_conflict_failure BEFORE INSERT ON mail_provider_conflicts BEGIN SELECT RAISE(ABORT,'Injected conflict persistence failure'); END").run();assert.equal((await post([{...event,event:'dropped'}])).status,503);await f.db.prepare('DROP TRIGGER test_conflict_failure').run();
+  // Equal and unequal receipts that arrive at the same moment leave exactly one set of effects.
+  const count=async(from:string)=>Number((await f.db.prepare(`SELECT count(*) n FROM ${from}`).first())!.n),effects=async()=>[await count('mail_provider_events'),await count('mail_provider_conflicts'),await count("timeline_entries WHERE kind='message.accepted'"),await count("timeline_entries WHERE kind LIKE 'provider.%'")];
+  const next=await f.customer(),second=await f.message(next.contactId,next.opportunityId,'queued'),earlier=await effects();
+  const same={sg_event_id:createId(),event:'delivered',timestamp:Math.floor(Date.now()/1000),email:next.email,rer_product:'orbit',rer_delivery_id:second.id},contested={...same,sg_event_id:createId(),event:'open'};
+  assert.deepEqual((await Promise.all([post([same]),post([same])])).map(r=>r.status),[200,200]);
+  assert.deepEqual((await Promise.all([post([contested]),post([{...contested,event:'click'}])])).map(r=>r.status),[200,200]);
+  assert.deepEqual((await effects()).map((n,index)=>n-earlier[index]!),[2,1,1,2]);
  }finally{await f.dispose();}
 });
 
-test('SIGNAL-003 SIGNAL-008 SendGrid news under its longer message ID reaches the email it belongs to, and a bounce stops the address',async()=>{
+test('SIGNAL-003 SIGNAL-008 the first provider stop writes its private matching state and its effects together, and SendGrid news under its longer message ID reaches its own email',async()=>{
  const f=await launchFixture();try{
-  const secret=crypto.randomUUID()+crypto.randomUUID(),app=createMailEventRoutes(f.db,{relaySecret:secret}),c=await f.customer(),message=await f.message(c.contactId,c.opportunityId,'accepted');
+  const secret=crypto.randomUUID()+crypto.randomUUID(),app=createMailEventRoutes(f.db,{relaySecret:secret});
+  {
+   const c=await f.customer(),message=await f.message(c.contactId,c.opportunityId,'accepted');
+   // An upgraded installation can have existing contacts and no privacy context yet.
+   await f.db.prepare('DELETE FROM privacy_matching_contexts').run();
+   const event={sg_event_id:createId(),event:'unsubscribe',timestamp:Math.floor(Date.now()/1000),email:c.email,rer_product:'orbit',rer_delivery_id:message.id},body=JSON.stringify([event]),timestamp=String(Math.floor(Date.now()/1000)),signature=await signRelayBody(secret,timestamp,body);
+   const post=()=>app.request('https://orbit.test/relay',{method:'POST',headers:{'x-rer-mail-timestamp':timestamp,'x-rer-mail-signature':signature},body});
+   await f.db.prepare("CREATE TRIGGER test_stop_failure BEFORE INSERT ON timeline_entries WHEN NEW.kind='provider.unsubscribe' BEGIN SELECT RAISE(ABORT,'Injected stop persistence failure'); END").run();
+   assert.equal((await post()).status,503);assert.equal((await f.db.prepare('SELECT count(*) n FROM privacy_matching_contexts').first())!.n,0);assert.equal((await f.db.prepare('SELECT count(*) n FROM mail_provider_events').first())!.n,0);assert.equal((await f.records.detail('contact',c.contactId)).record.contactability,'contactable');
+   await f.db.prepare('DROP TRIGGER test_stop_failure').run();assert.equal((await post()).status,200);assert.equal((await f.records.detail('contact',c.contactId)).record.contactability,'do_not_contact');assert.ok(Number((await f.db.prepare('SELECT count(*) n FROM privacy_matching_contexts').first())!.n)>0);
+  }
+  const c=await f.customer(),message=await f.message(c.contactId,c.opportunityId,'accepted');
   await f.db.prepare("UPDATE outbound_messages SET provider_message_id='14c5d75ce93.dfd.64b469' WHERE id=?").bind(message.id).run();
   const news=async(event:object)=>{const body=JSON.stringify([{sg_event_id:createId(),timestamp:Math.floor(Date.now()/1000),email:c.email,rer_product:'orbit',rer_delivery_id:message.id,...event}]),timestamp=String(Math.floor(Date.now()/1000));
    return (await (await app.request('https://orbit.test/relay',{method:'POST',headers:{'x-rer-mail-timestamp':timestamp,'x-rer-mail-signature':await signRelayBody(secret,timestamp,body)},body})).json() as any).results[0].outcome;};
@@ -46,18 +64,6 @@ test('SIGNAL-003 SIGNAL-008 SendGrid news under its longer message ID reaches th
  }finally{await f.dispose();}
 });
 
-test('SIGNAL-003 concurrent equal and unequal provider receipts commit exactly one set of effects',async()=>{
- const f=await launchFixture();try{
-  const secret=crypto.randomUUID()+crypto.randomUUID(),app=createMailEventRoutes(f.db,{relaySecret:secret}),c=await f.customer(),message=await f.message(c.contactId,c.opportunityId,'queued');
-  async function post(event:unknown){const body=JSON.stringify([event]),timestamp=String(Math.floor(Date.now()/1000));return app.request('https://orbit.test/relay',{method:'POST',headers:{'x-rer-mail-timestamp':timestamp,'x-rer-mail-signature':await signRelayBody(secret,timestamp,body)},body});}
-  const event={sg_event_id:createId(),event:'delivered',timestamp:Math.floor(Date.now()/1000),email:c.email,rer_product:'orbit',rer_delivery_id:message.id};
-  assert.deepEqual((await Promise.all([post(event),post(event)])).map(r=>r.status),[200,200]);
-  const contested={...event,sg_event_id:createId(),event:'open'};assert.deepEqual((await Promise.all([post(contested),post({...contested,event:'click'})])).map(r=>r.status),[200,200]);
-  assert.equal((await f.db.prepare('SELECT count(*) n FROM mail_provider_events').first())!.n,2);assert.equal((await f.db.prepare('SELECT count(*) n FROM mail_provider_conflicts').first())!.n,1);
-  assert.equal((await f.db.prepare("SELECT count(*) n FROM timeline_entries WHERE kind='message.accepted'").first())!.n,1);assert.equal((await f.db.prepare("SELECT count(*) n FROM timeline_entries WHERE kind LIKE 'provider.%'").first())!.n,2);
- }finally{await f.dispose();}
-});
-
 test('RECORD-012 provider stop races retain the reviewed mailbox suppression and stop a merged survivor',async()=>{
  const {ProviderRepository}=await import('../../src/core/features/outreach/provider-repository'),{ImportMergeRepository}=await import('../../src/core/features/records/import-merge'),{TestDataRepository}=await import('../support/record-data');
  const f=await launchFixture();try{
@@ -68,18 +74,5 @@ test('RECORD-012 provider stop races retain the reviewed mailbox suppression and
    if(other){assert.equal((await f.records.detail('contact',other.contactId)).record.contactability,'do_not_contact');await new TestDataRepository(f.db).remove('contact',other.contactId,f.actor);}
    const recreated=await f.records.save('contact',{name:'Recreated after raced stop',email:c.email},f.actor);assert.equal((await f.records.detail('contact',recreated.id)).record.contactability,'do_not_contact');
   }
- }finally{await f.dispose();}
-});
-
-test('SIGNAL-008 first provider stop initializes private matching state only with its atomic effects',async()=>{
- const f=await launchFixture();try{
-  const c=await f.customer(),message=await f.message(c.contactId,c.opportunityId,'accepted'),secret=crypto.randomUUID()+crypto.randomUUID(),app=createMailEventRoutes(f.db,{relaySecret:secret});
-  // An upgraded installation can have existing contacts and no privacy context yet.
-  await f.db.prepare('DELETE FROM privacy_matching_contexts').run();
-  const event={sg_event_id:createId(),event:'unsubscribe',timestamp:Math.floor(Date.now()/1000),email:c.email,rer_product:'orbit',rer_delivery_id:message.id},body=JSON.stringify([event]),timestamp=String(Math.floor(Date.now()/1000)),signature=await signRelayBody(secret,timestamp,body);
-  const post=()=>app.request('https://orbit.test/relay',{method:'POST',headers:{'x-rer-mail-timestamp':timestamp,'x-rer-mail-signature':signature},body});
-  await f.db.prepare("CREATE TRIGGER test_stop_failure BEFORE INSERT ON timeline_entries WHEN NEW.kind='provider.unsubscribe' BEGIN SELECT RAISE(ABORT,'Injected stop persistence failure'); END").run();
-  assert.equal((await post()).status,503);assert.equal((await f.db.prepare('SELECT count(*) n FROM privacy_matching_contexts').first())!.n,0);assert.equal((await f.db.prepare('SELECT count(*) n FROM mail_provider_events').first())!.n,0);assert.equal((await f.records.detail('contact',c.contactId)).record.contactability,'contactable');
-  await f.db.prepare('DROP TRIGGER test_stop_failure').run();assert.equal((await post()).status,200);assert.equal((await f.records.detail('contact',c.contactId)).record.contactability,'do_not_contact');assert.ok(Number((await f.db.prepare('SELECT count(*) n FROM privacy_matching_contexts').first())!.n)>0);
  }finally{await f.dispose();}
 });
