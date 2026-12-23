@@ -14,6 +14,7 @@ import type { ImportInput } from './contracts';
 import {plannedOwner,importOwnerSnapshots} from './owner-targets';
 import {mapImportOwners,importOwners} from './owners';
 import {namedCompanies} from './named-companies';
+import {earlierRecords} from './earlier-records';
 
 /** A custom field keeps a whole number or decimal as a number, and everything else as text. */
 function customValues(values:Record<string,string>,vendor:ImportInput['vendor']){
@@ -91,9 +92,9 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  // A linked native contact keeps its company and fields. Do not create an unused company for it.
  for(let index=rows.length-1;index>=0;index--){const row=rows[index];if(row.derivedContacts?.every(contact=>existing.has(contact)||contact.error||duplicates.has(`${contact.kind}:${contact.id}`)))rows.splice(index,1);}
  const ownerSnapshots=await importOwnerSnapshots(db,rows.filter(row=>['contact','company'].includes(row.kind)).map(row=>({kind:row.kind,id:references.get(`${row.kind}:${row.id}`)!})));
- const companyFor=named.contactCompanies;
+ const companyFor=named.contactCompanies,earlier=await earlierRecords(db as unknown as D1Database,namespace,rows,references);
  function permission(row:Row){return row.data.permission?.toLowerCase()==='subscribed'||(!row.data.permission&&input.contactability==='confirmed_contactable');}
- function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key);const file=kind==='deal'?'deals':kind==='company'?'companies':'contacts';if(match&&(duplicates.has(key)||rejectedRows.has(key)))throw new Error(`This row belongs to ${kind} ${value}, which is in the ${file} file but was not carried. Settle that row first.`);if(!match)throw new Error(`This row names a ${kind} ID that is not in the ${file} file. Add that file, or check the ID.`);return match;});}
+ function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key)??earlier.get(key);const file=kind==='deal'?'deals':kind==='company'?'companies':'contacts';if(match&&(duplicates.has(key)||rejectedRows.has(key)))throw new Error(`This row belongs to ${kind} ${value}, which is in the ${file} file but was not carried. Settle that row first.`);if(!match)throw new Error(`This row names a ${kind} ID that is not in the ${file} file, nor in an earlier import with this name. Add that file, or check the ID.`);return match;});}
  // An email is kept with whoever did come: losing it would make its reader look like someone never written to.
  const partly=new Map<Row,string[]>();
  function linkedMail(row:Row,kind:string,field:string,missing:string[]){return ids(row.data[field],row.separator).flatMap(value=>{try{return linked({...row,data:{[field]:value}},kind,field);}catch(error){missing.push((error as Error).message);return [];}});}
