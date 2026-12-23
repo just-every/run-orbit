@@ -48,7 +48,7 @@ export class ImportRepository {
  async apply(id:string,fingerprint:string){let review=await this.review(id);if(review.plan_json==='null')throw new RecordError(409,'Source review or connection authority was withdrawn. Start a new import from current source data.');if(review.fingerprint!==fingerprint)throw new RecordError(409,'The dry run changed. Review it again.');const plan=JSON.parse(review.plan_json) as ImportPlan;
  // Use saved source values so reviews written by earlier versions get the same fence.
  const currencies=new Set(plan.entries.filter(entry=>entry.source.kind==='deal'&&!entry.rejection&&entry.effects.length)
-  .map(entry=>(entry.source.payload as {data?:{currency?:string}}).data?.currency?.toUpperCase()).filter((value):value is string=>!!value));
+  .map(entry=>{const payload=entry.source.payload as {data?:{currency?:string};valuedIn?:{currency:string}};return payload.valuedIn?.currency??payload.data?.currency?.toUpperCase();}).filter((value):value is string=>!!value));
  const [currency]=currencies;
  if(currencies.size>1||currency&&currency!==await this.db.prepare("SELECT currency FROM workspace_settings WHERE id='workspace'").first('currency'))
   throw new RecordError(409,'The workspace currency differs from the reviewed deals. Review the source amounts again.');

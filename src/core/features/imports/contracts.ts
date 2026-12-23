@@ -7,6 +7,7 @@ export const importInput = z.object({
  files:z.array(z.object({kind:z.enum(kinds),name:z.string().min(1).max(150),csv:z.string().max(2_000_000),mapping:z.record(z.string().max(60),z.string().max(200)),customFields:z.array(z.string().min(1).max(200)).max(100).optional(),separator:z.enum([';',',','|']).default(';')}).strict()).min(1).max(kinds.length),
  owners:z.record(z.string().max(200),z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/).nullable()).optional(),
  stages:z.record(z.string().max(200),z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/)).default({}),
+ rates:z.record(z.string().regex(/^[A-Z]{3}$/),z.string().regex(/^\d{1,9}(\.\d{1,12})?$/).refine(rate=>Number(rate)>0)).optional(),
  requireDealValues:z.literal(true).optional(),
  contactability:z.enum(['mapped_permission','confirmed_contactable']).default('mapped_permission'),
 }).strict();
@@ -46,7 +47,7 @@ export function missingIdentityMapping(vendor:ImportInput['vendor'],file:ImportF
 export function defaultMapping(vendor:ImportInput['vendor'],kind:ImportKind,headers:string[]){
  return Object.fromEntries(fields[kind].flatMap(field=>{
   // Each vendor's preset names these columns in its own words. In a personal spreadsheet a column of that name can mean anything.
-  if(kind==='deal'&&['status','currency','created_at','closed_at'].includes(field)&&!presets[vendor].deal?.[field])return [];
+  if(kind==='deal'&&['created_at','closed_at'].includes(field)&&!presets[vendor].deal?.[field])return [];
   const expected=presets[vendor][kind]?.[field],exact=expected?headers.filter(header=>header.trim().toLowerCase()===expected.toLowerCase()):[];
   if(exact.length)return exact.length===1?[[field,exact[0]]]:[];
   for(const alias of exporterAliases[vendor]?.[kind]?.[field]??[]){
