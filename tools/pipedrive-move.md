@@ -4,7 +4,7 @@ This command takes the files Pipedrive exports, however many rows they have, and
 
 An agent can prepare everything. Two things belong to the owner: adding colleagues in **Settings › Team**, and saying yes to the plan before `apply`.
 
-1. Finish Orbit setup with the business name, the time zone Pipedrive shows its times in, and the currency most deals are in. Make a private restore point first if the installation already holds records. Rehearse on a scratch installation.
+1. Finish Orbit setup with the business name, the time zone Pipedrive shows its times in, and the currency most deals are in. Make a private restore point first if the installation already holds records. Rehearse on a scratch installation. A hosted Orbit needs Cloudflare’s paid Workers plan for a move of this kind: the free plan allows 100,000 written database rows a day, and 1,200 people with their history take more.
 2. Add everyone who sells or visits in **Settings › Team**, and the same pipelines and stages as in Pipedrive under **Settings › Pipelines**.
 3. In Pipedrive open **Tools and apps › Export data** and export organizations, people, deals, activities, notes and leads, one at a time, as CSV. Add the **ID** column of each record, and of the person, organization and deal it belongs to. For deals include Pipeline, Stage, Status, Value, Currency, Owner, Deal created, Won time and Lost time. For activities include Type, Subject, Due date, Due time, Duration, Done, Marked as done time and Assigned to user. For people include every email column and Marketing status. Leave the files as they are.
 4. Write a manifest beside the files. Run `plan` until nothing in it surprises anybody: it changes nothing in Orbit.
