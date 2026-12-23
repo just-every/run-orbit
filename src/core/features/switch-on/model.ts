@@ -41,7 +41,7 @@ export interface Actor {operatorId:string;agent:string|null}
 export type Standing = 'contacted'|'unknown'|'not_in_log';
 export interface PlannedSend {
   kind:'proposal'|'draft'|'scheduled'; id:string; step:string; sendAt:string|null;
-  subject:string; body:string; reason:string|null; by:string|null; draftId:string|null; needsReview:string|null;
+  subject:string; body:string; reason:string|null; by:string|null; draftId:string|null; needsReview:string|null; savedAt:string;
   /** The send falls after the last thing any loaded log covers. */
   afterLog:boolean;
 }
