@@ -1,6 +1,8 @@
 import { AuthError, type MailSender, type StepUpAction } from '@runeditrun/rer/modules/operator-auth';
 import type { PlatformBindings } from '../../platform/assets';
+import { installationTrust } from '../agent-door/installation-trust';
 import { createOrbitIdentity } from './auth';
+import { provesPerson } from './person-proof';
 
 /** The signed-in operator as Orbit's features see it. */
 export interface AuthenticatedOperator {
@@ -39,6 +41,9 @@ export async function requireStepUp(request: Request, bindings: PlatformBindings
   try {
     const session = await identity.auth.getSession(request);
     if (session && (bindings.RER_DEMO === '1' || bindings.AUTH_LOCAL === 'true' && session.kind === 'dev')) return null;
+    // The owner's address is where a sign-in link shows who they are, so in a linked Orbit only a person moves it.
+    if (session && action === 'email:change' && installationTrust(bindings) && !await provesPerson(identity, request)) return Response.json({
+      error: 'To change this address, open Orbit from your Business first, or sign in again with a link sent to your current address. That shows it is you.', code: 'person_proof_required' }, { status: 403 });
     await identity.auth.requireStepUp(request, action);
     return null;
   } catch (error) {

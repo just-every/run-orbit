@@ -16,7 +16,7 @@ export async function importSwitchProof({bindings, cookie, sign, door, mcp}: {bi
   const origin = bindings.AUTH_ORIGIN!, headers = {Cookie: cookie, Origin: origin, 'Content-Type': 'application/json'}, db = bindings.DB;
   const {workspace} = createDependencies(db);
   await workspace.ensureWorkspace({name: 'Switch checks', timezone: 'UTC', currency: 'USD', workingHours: {}, staleIntervalDays: 14, awaitingResponseWorkingDays: 5, freeMailDomains: []});
-  const app = (importDoor?: string) => createApp({database: db, assets: {fetch: async () => new Response(null, {status: 404})}, captureOrigin: origin, importDoor,
+  const app = (setting?: string, linked = true) => createApp({database: db, assets: {fetch: async () => new Response(null, {status: 404})}, captureOrigin: origin, importDoor: linked ? {setting} : undefined,
     authenticate: request => operatorFromRequest(request, bindings), stepUp: async () => null});
   const ask = async (path: string, method = 'GET', body?: unknown, setting?: string) => app(setting).request(`${origin}/api/v1/${path}`, {method, headers, ...(body === undefined ? {} : {body: JSON.stringify(body)})});
   const session = {request: ask};
@@ -46,6 +46,11 @@ export async function importSwitchProof({bindings, cookie, sign, door, mcp}: {bi
   for (const [path, body] of [['imports/dry-run', source], [`imports/${review.id}/apply`, confirm], ['imports/hubspot/connection', {token: 'x'}], ['imports/hubspot/pulls', {}],
     ['imports/hubspot/pulls/p/next', {}], ['imports/hubspot/pulls/p/review', {}], ['imports/pipedrive/connection', {token: 'x'}], ['imports/pipedrive/pulls', {}],
     ['imports/pipedrive/pulls/p/advance', {}], ['imports/pipedrive/pulls/p/preview', {}], ['switch-on/logs', {name: 'Log', csv}]] as const) await closed(await ask(path, 'POST', body));
+  await closed(await ask('capture/imports', 'POST', {}));
+  const form = await app().request(origin + '/api/v1/capture/imports', {method: 'POST', headers: {Cookie: cookie, Origin: origin, Accept: 'text/html'}, body: new FormData()});
+  assert.equal(form.status, 303); assert.match(new URL(form.headers.get('Location')!, origin).searchParams.get('error')!, words, 'a mail or calendar file sent without scripts reads the same words');
+  const unlinked = await app(undefined, false).request(origin + '/api/v1/imports/dry-run', {method: 'POST', headers, body: JSON.stringify({...source, account: 'Unlinked file'})});
+  assert.ok(unlinked.ok, 'an Orbit deployed without a link keeps its own rule');
   await assert.rejects(applyReview(ask, {id: review.id, fingerprint: review.fingerprint}), words, 'the move command shows the same words');
   for (const [name, args] of [['orbit.prospects.add', {source: {name: 'Export', asOf: '2026-01-01T00:00:00Z'}, leads: [{person: {name: 'Late', email: 'late@import.example.test'}, fit: {value: 'unknown'}}]}],
     ['orbit.switch_on.load_sends', {name: 'Log', csv: 'to\nlate@import.example.test'}]] as const) {
