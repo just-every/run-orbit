@@ -37,7 +37,7 @@
 .ob-import-map li { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; padding: 12px 18px; border: 1.5px solid var(--ob-line-strong); border-radius: 12px; font-size: 16.5px; }
 .ob-import-map li > span:nth-child(2) { color: var(--ob-muted); }
 .ob-import-map .ob-chip { justify-self: start; }
-.ob-import-report { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; font-size: 14.5px; color: var(--ob-body); }
+.ob-import-report { font-size: 14.5px; color: var(--ob-body); }
 .ob-import-report b { color: var(--ob-ink); font-weight: 600; }
 
 @media (max-width: 900px) {
