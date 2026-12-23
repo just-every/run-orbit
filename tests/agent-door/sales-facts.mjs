@@ -175,6 +175,19 @@ try {
   await request(`/api/v1/records/contact/${people.cleo}`, {method: 'GET', headers: owner});
   assert.deepEqual(await (await request('/api/v1/sources/unlinked', {method: 'GET', headers: owner})).json(), {signals: []}, 'A stop of a stranger is not something to review');
 
+  // The stop a tool told by itself is read back like one an agent carried, with the day and the place, and a yes from after it stands.
+  const known = await call('orbit.stops.read', {}, 'stops:read');
+  assert.deepEqual(known.stops.filter(item => item.email === 'cleo.private@example.test'), [{email: 'cleo.private@example.test', at: at(200), said_to: 'Calendar'}]);
+  assert.equal(known.address_unknown, 1);
+
+  // A call an agent wrote down stands beside the others until its tool says the same one itself.
+  const start = day(2), copied = {opportunity_id: deals.bram, source: 'Calendar', event_id: 'copy-1', booking_id: 'c8', status: 'booked', occurred_at: at(205), starts_at: start, title: 'Second call', invitee_email: mail('bram')};
+  assert.equal((await write('orbit.meetings.record', copied)).recorded, true);
+  const copiedCall = async () => (await dealOf('bram')).calls.filter(item => item.id === 'c8').map(item => [item.by, item.state, item.starts_at]);
+  assert.deepEqual(await copiedCall(), [['agent', 'booked', start]]);
+  await calendar(callEvent('c8', 'booked', 205, 'bram', {start}));
+  assert.deepEqual(await copiedCall(), [['tool', 'booked', start]]);
+
   // An erased person does not come back with what the tool still sends about the time before.
   await request('/api/v1/records/contact/' + people.bram, {method: 'DELETE', headers: owner, body: {confirmed: true}});
   assert.deepEqual((({id, linked, erased}) => ({id, linked, erased}))(await calendar(callEvent('c9', 'booked', 210, 'bram', {start: day(1)}))), {id: null, linked: false, erased: true});

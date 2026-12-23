@@ -543,8 +543,9 @@ copy a call, an offer or a payment into a deal by hand.
 
 - `deals`: each deal with its `calls`, `offers` and `payments` as they stand
   now, each with its `source`, when it happened there and when Orbit got it.
-  `todo` is what is left for the company. `by: "agent"` marks an offer that was
-  written down with `orbit.proposals.record`. A contact with `no_email: true`
+  `todo` is what is left for the company. `by: "agent"` marks an offer or a call
+  that was written down with `orbit.proposals.record` or `orbit.meetings.record`;
+  once the tool itself says the same one, its own word takes the place of yours. A contact with `no_email: true`
   asked for no more email, here or in a connected tool: do not write to them.
 - `came_in`: received and returned money per currency, over everything asked
   for. Amounts are in the currency’s smallest unit; `tax_minor` is inside them.

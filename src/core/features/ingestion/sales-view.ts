@@ -1,4 +1,4 @@
-import {proposalSourceId} from './source-authority';
+import {meetingSourceId,proposalSourceId} from './source-authority';
 import {customerSignalSql} from '../signals/test-events';
 import {stoppedAmong} from '../outreach/company-stop-list';
 import {callTypes,companyDay,companyTime,factOf,offerTypes,paymentTypes,type CallFact,type OfferFact,type PaymentFact} from './sales-facts';
@@ -44,6 +44,13 @@ function recorded(row:Row):Offer {
  const said=(JSON.parse(row.payload_json) as {proposal:Record<string,unknown>}).proposal as {source:string;proposal_id:string;title:string;status:string;revision:number;amount_minor?:number;currency?:string;note?:string;url?:string};
  return {id:said.proposal_id,title:said.title,state:states[`proposal.${said.status}`]!,opened_at:null,revision:said.revision,amount_minor:said.amount_minor??null,tax_minor:null,deposit_minor:null,currency:said.currency??null,reason:said.note??null,url:said.url??null,...from({...row,source:said.source},true)};
 }
+/** The same for a call an agent wrote down with orbit.meetings.record, its changes oldest first. */
+function recordedCall(rows:Row[],zone:string):Call {
+ const last=rows.at(-1)!,said=(JSON.parse(last.payload_json) as {meeting:{source:string;booking_id:string;title:string;starts_at:string}}).meeting;
+ return {id:said.booking_id,title:said.title,state:states[last.type]!,starts_at:said.starts_at,starts_local:`${companyTime(said.starts_at,zone)} (${zone})`,ends_at:null,reason:null,url:null,...from({...last,source:said.source},true)};
+}
+const bookingOf=(row:Row)=>{const said=(JSON.parse(row.payload_json) as {meeting:{source:string;booking_id:string}}).meeting;return `${said.source.toLowerCase()}|${said.booking_id}`;};
+const byAgent=(row:Row)=>row.source_id===proposalSourceId||row.source_id===meetingSourceId;
 function grouped<T,K>(rows:readonly T[],by:(row:T)=>K):Map<K,T[]> {
  const groups=new Map<K,T[]>();
  for(const row of rows){const key=by(row),group=groups.get(key);if(group)group.push(row);else groups.set(key,[row]);}
@@ -75,9 +82,9 @@ export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
   FROM signals s JOIN signal_sources ss ON ss.id=s.source_id LEFT JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity'
   LEFT JOIN unlinked_signals u ON u.signal_id=s.id AND u.resolved_at IS NULL
   WHERE s.type IN(SELECT value FROM json_each(?1)) AND ${customerSignalSql()} AND (l.record_id IS NOT NULL OR u.signal_id IS NOT NULL)
-   AND (json_extract(s.payload_json,'$.data.call.id') IS NOT NULL OR s.type NOT LIKE 'meeting.%') AND (?2 IS NULL OR l.record_id=?2)
+   AND (json_extract(s.payload_json,'$.data.call.id') IS NOT NULL OR s.source_id='${meetingSourceId}' OR s.type NOT LIKE 'meeting.%') AND (?2 IS NULL OR l.record_id=?2)
   ORDER BY s.occurred_at DESC,s.rowid DESC LIMIT 5001`).bind(types,filter.opportunityId??null).all<Row>();
- const incomplete=rows.length>5000,all=rows.slice(0,5000).reverse().filter(row=>row.source_id===proposalSourceId||factOf(eventOf(row)));
+ const incomplete=rows.length>5000,all=rows.slice(0,5000).reverse().filter(row=>byAgent(row)||factOf(eventOf(row)));
  const byDeal=grouped(all.filter(row=>row.deal_id),row=>row.deal_id!);
  const titles=new Map((await db.prepare(`SELECT o.id,o.title,o.lifecycle,(SELECT json_group_array(json_object('id',c.id,'name',c.name,'email',lower(trim(c.email))) ORDER BY oc.is_primary DESC) FROM opportunity_contacts oc JOIN contacts c ON c.id=oc.contact_id WHERE oc.opportunity_id=o.id) AS contacts
   FROM opportunities o WHERE o.id IN(SELECT value FROM json_each(?))`).bind(JSON.stringify([...byDeal.keys()])).all<{id:string;title:string;lifecycle:string;contacts:string}>()).results.map(row=>[row.id,{...row,contacts:JSON.parse(row.contacts) as {id:string;name:string|null;email:string|null}[]}]));
@@ -85,11 +92,12 @@ export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
  const touched=(row:Row)=>!filter.since||row.received_at>filter.since||row.occurred_at>filter.since;
  const deals=[...byDeal].flatMap(([id,facts])=>{
   const record=titles.get(id);if(!record||!facts.some(touched))return [];
-  const things=(names:readonly string[])=>[...grouped(facts.filter(row=>names.includes(row.type)),row=>`${row.source_id}|${factOf(eventOf(row))!.value.id}`).values()];
+  const things=(names:readonly string[])=>[...grouped(facts.filter(row=>!byAgent(row)&&names.includes(row.type)),row=>`${row.source_id}|${factOf(eventOf(row))!.value.id}`).values()];
   const offers=things(offerTypes).map(offerNow),agent=[...grouped(facts.filter(row=>row.source_id===proposalSourceId).map(recorded),offer=>`${offer.source}|${offer.id}`).values()].map(said=>said.at(-1)!);
+  const calls=things(callTypes).map(group=>callNow(group,zone)),copied=[...grouped(facts.filter(row=>row.source_id===meetingSourceId),bookingOf).values()].map(group=>recordedCall(group,zone));
   const deal:SalesDeal={id,title:record.title,lifecycle:record.lifecycle,contacts:record.contacts.map(({id,name,email})=>({id,name,no_email:email!==null&&stopped.has(email)})),
-   calls:things(callTypes).map(group=>callNow(group,zone)).sort((one,other)=>(one.starts_at??'').localeCompare(other.starts_at??'')),
    // The tool's own word replaces what an agent copied from it.
+   calls:[...calls,...copied.filter(call=>!calls.some(own=>own.id===call.id||own.starts_at===call.starts_at))].sort((one,other)=>(one.starts_at??'').localeCompare(other.starts_at??'')),
    offers:[...offers,...agent.filter(offer=>!offers.some(own=>own.id===offer.id))].sort((one,other)=>one.happened_at.localeCompare(other.happened_at)),
    payments:facts.filter(row=>paymentTypes.includes(row.type)).map(row=>paymentNow(row,zone)),todo:[],last_at:facts.at(-1)!.occurred_at};
   deal.todo=todo(deal,now);
