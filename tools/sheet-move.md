@@ -36,6 +36,8 @@ Use the same `source` for a later run: it updates the first one. Only `contacts.
 | `tasks.csv` | `id`, `title`, `text`, `due_at`, `contact_ids`, `company_ids`, `deal_ids`, `owner` |
 | `stops.csv` | `email` of everyone who asked not to be written to |
 
+`owner` is a name or mark from `owners` in `move.json`. That person must already be on the Orbit team; `null` leaves the work without an owner.
+
 Times are the company’s own clock unless they carry an offset. Give a task a time of day.
 
 Any other column of companies, contacts and deals becomes a custom field with its own name.
