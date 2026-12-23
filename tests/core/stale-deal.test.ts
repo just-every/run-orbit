@@ -28,5 +28,8 @@ test('OPP-007 a deal somebody called again is no longer stale, and a quiet one s
   assert.equal(await f.db.prepare("SELECT count(*) n FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id WHERE r.record_id=? AND t.kind='owner.changed'").bind(quiet).first('n'),1);
   await runOrbitTimers(f.db);
   assert.deepEqual((await queue())[1],stale,'Handing a quiet deal to a colleague is not contact with the customer');
+  await f.db.prepare("UPDATE opportunities SET queue_state='none',queue_reason=NULL,updated_at=? WHERE id=?").bind(new Date(Date.now()-86_400_000).toISOString(),quiet).run();
+  await runOrbitTimers(f.db);
+  assert.deepEqual((await queue())[1],stale,'Nor does yesterday’s handover keep it out of NOW');
  }finally{await f.dispose();}
 });
