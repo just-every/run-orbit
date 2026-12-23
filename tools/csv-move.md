@@ -37,7 +37,7 @@ File paths are relative to the manifest. This one fits the headers of a Zoho CRM
      "mapping": {"company_name": "Company", "job_title": "Title", "dnc": "Email Opt Out", "owner": "Lead Owner"},
      "customFields": ["Lead Status"]},
     {"kind": "deal", "path": "Deals.csv",
-     "mapping": {"title": "Deal Name", "company_ids": "Account Name.id", "contact_ids": "Contact Name.id", "close_date": "Closing Date"},
+     "mapping": {"title": "Deal Name", "company_ids": "Account Name.id", "contact_ids": "Contact Name.id", "close_date": "Closing Date", "currency_rate": "1 / Exchange Rate"},
      "customFields": ["Next Step", "Reason For Loss"]},
     {"kind": "note", "path": "Notes.csv",
      "mapping": {"text": "Note Content", "occurred_at": "Created Time"}, "parent": "Parent ID.id"},
@@ -64,7 +64,7 @@ File paths are relative to the manifest. This one fits the headers of a Zoho CRM
 | `parent` | A column that names one record of any type, as notes and tasks often have. The command finds which file holds it. |
 | `stages` | Each stage of the old CRM and the Orbit stage it goes to. Say `won` or `lost` as its `outcome` when its deals are closed. |
 | `owners` | Each seller as the files write them, and their Orbit email. `null` leaves their records unassigned. The files’ own name stays in the history. |
-| `rates` | What one unit of another currency is worth in Orbit’s currency. Zoho’s exchange rate is the other way round: for `1 EUR = 0.8421 GBP` write 1 ÷ 0.8421 = `1.187507`. Orbit never looks a rate up. One rate counts for every deal in that currency, old ones too. Ask the owner which rates to use, and say in every total that it was made with them. |
+| `rates` | What one unit of another currency is worth in Orbit’s currency, for deals without a rate of their own. Where the old CRM kept a rate on each deal, map it to `currency_rate`, so that an old deal keeps the value it was sold at. Zoho’s exchange rate is the other way round (`1 EUR = 0.8421 GBP`): write the column as `1 / Exchange Rate`, and here 1 ÷ 0.8421 = `1.187507`. The plan names each deal whose own rate is 1, because that is often a rate nobody entered. Orbit never looks a rate up. Ask the owner which rates to use, and say in every total that it was made with them. |
 | `same` | Companies or people entered twice: the copy, then the one to keep. This also joins a lead to the contact that person became. Everything that hangs on the copy goes to the kept one. The copy’s own fields are not merged. |
 | `contactability` | `confirmed_contactable` only when the owner confirms that these people agreed to be emailed. Without it, everyone without a permission column is held as **Do not contact**. An opt-out always wins. |
 

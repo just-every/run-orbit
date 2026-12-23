@@ -5,7 +5,7 @@ const fieldLabels:Record<string,string>={
  job_title:'Job title',company_ids:'Company ID (from the companies file)',company_name:'Company name',owner:'Owner',
  dnc:'Do not contact',bounce:'Email bounce',quarantined:'Email quarantined',permission:'Permission to contact',
  domain:'Company website domain',description:'Description',title:'Deal title',contact_ids:'Contact IDs (from the contacts file)',stage:'Pipeline stage',
- amount:'Deal value',close_date:'Expected close date',status:'Status',currency:'Currency',text:'Note text',occurred_at:'Activity date and time',
+ amount:'Deal value',close_date:'Expected close date',status:'Status',currency:'Currency',currency_rate:'What 1 of its currency is worth in yours',text:'Note text',occurred_at:'Activity date and time',
  deal_ids:'Deal IDs (from the deals file)',reason:'Reason',direction:'Sent or received',
 };
 const kindNames:Record<ImportKind,string>={contact:'Contacts',company:'Companies',deal:'Deals',note:'Notes',suppression:'Do not contact list',call:'Calls',meeting:'Meetings',email:'Emails',task:'Tasks'};

@@ -84,7 +84,12 @@ export async function readCsvExport(path:string){
   const mapping = Object.fromEntries(Object.entries(chosen).filter((entry):entry is [string,string]=>entry[1]!==null));
   for(const [field,header] of Object.entries(mapping)){
    if(!fields[file.kind].includes(field)) throw new Error(`${name}: “${field}” is not a ${file.kind} field. Use ${fields[file.kind].join(', ')}.`);
-   column(name,headers,header);
+   // Some CRMs write a deal's rate the other way round: what one unit of the home currency buys.
+   const inverse = field==='currency_rate' && !headers.includes(header) ? header.match(/^1 \/ (.+)$/)?.[1] : undefined;
+   if(!inverse){column(name,headers,header);continue;}
+   const at = column(name,headers,inverse);
+   for(const row of rows) row.push(Number(row[at])>0 ? String(Number((1/Number(row[at])).toFixed(12))) : row[at]);
+   headers.push(header);
   }
   return {...file,name,headers,rows:rows.map((values,row)=>({values,row:row+2})),mapping};
  });

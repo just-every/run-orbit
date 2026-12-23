@@ -13,7 +13,7 @@ const exported={
  'Accounts.csv':'\uFEFFRecord Id,Account Owner,Account Name,Website\r\nz_1,Ana Reis,Kettle House,https://www.kettle.example.com\r\nz_2,Old Seller,KETTLE HOUSE,www.kettle.example.com\r\nz_3,Ana Reis,"Thames, Larder",',
  'Contacts.csv':'Record Id,Contact Owner,First Name,Last Name,Account Name.id,Email,Email Opt Out\nz_10,Ana Reis,Anke,Brandt,z_1,anke@kettle.example.com,false\nz_11,Old Seller,Jonas,Voss,z_2,jonas@kettle.example.com,true',
  'Leads.csv':'Record Id,Lead Owner,Company,First Name,Last Name,Email,Email Opt Out\nz_50,Ana Reis,Kettle House,Anke,Brandt,anke@kettle.example.com,false\nz_51,Ana Reis,Falk,Ines,Falk,ines@falk.example.com,false',
- 'Deals.csv':'Record Id,Deal Owner,Deal Name,Account Name.id,Contact Name.id,Amount,Currency,Stage,Closing Date\nz_20,Old Seller,Spring order,z_2,z_10,8421,GBP,Closed Won,2026-01-12\nz_21,Ana Reis,Next order,z_3,,100.50,USD,Proposal,2026-03-01\nz_22,Ana Reis,No price yet,z_3,,,EUR,Proposal,2026-03-01',
+ 'Deals.csv':'Record Id,Deal Owner,Deal Name,Account Name.id,Contact Name.id,Amount,Currency,Exchange Rate,Stage,Closing Date\nz_20,Old Seller,Spring order,z_2,z_10,8421,GBP,0.8,Closed Won,2026-01-12\nz_21,Ana Reis,Next order,z_3,,100.50,USD,,Proposal,2026-03-01\nz_22,Ana Reis,No price yet,z_3,,,EUR,1,Proposal,2026-03-01',
  'Notes.csv':'Record Id,Note Owner,Note Content,Parent ID.id,Created Time\nz_30,Ana Reis,"Half now,\nhalf later",z_20,2026-01-20 16:40:00\nz_31,Ana Reis,Likes a call,z_2,2026-01-21 09:00:00\nz_32,Ana Reis,Met Jonas,z_11,2026-01-22 09:00:00\nz_33,Ana Reis,Met at the fair,z_51,2026-01-23 09:00:00',
  'Tasks.csv':'Record Id,Task Owner,Subject,Due Date,Contact Name.id,Related To.id,Status,Priority\nz_40,Old Seller,Send the papers,2099-02-03,z_10,z_20,Not Started,High',
 };
@@ -23,11 +23,11 @@ const manifest={
   {kind:'company',path:'Accounts.csv',mapping:{name:'Account Name',domain:'Website',owner:'Account Owner'}},
   {kind:'contact',path:'Contacts.csv',mapping:{company_ids:'Account Name.id',dnc:'Email Opt Out'}},
   {kind:'contact',path:'Leads.csv',mapping:{company_name:'Company',owner:'Lead Owner',dnc:'Email Opt Out'}},
-  {kind:'deal',path:'Deals.csv',mapping:{title:'Deal Name',company_ids:'Account Name.id',contact_ids:'Contact Name.id',close_date:'Closing Date'}},
+  {kind:'deal',path:'Deals.csv',mapping:{title:'Deal Name',company_ids:'Account Name.id',contact_ids:'Contact Name.id',close_date:'Closing Date',currency_rate:'1 / Exchange Rate'}},
   {kind:'note',path:'Notes.csv',mapping:{text:'Note Content',occurred_at:'Created Time'},parent:'Parent ID.id'},
   {kind:'task',path:'Tasks.csv',mapping:{title:'Subject',due_at:'Due Date',contact_ids:'Contact Name.id'},parent:'Related To.id'},
  ],
- stages:{} as Record<string,unknown>,owners:{'Old Seller':null},rates:{GBP:'1.25'},same:{company:{z_2:'z_1'},contact:{z_50:'z_10'}},
+ stages:{} as Record<string,unknown>,owners:{'Old Seller':null},same:{company:{z_2:'z_1'},contact:{z_50:'z_10'}},
 };
 
 test('RECORD-008 an agent moves another CRM in from its own CSV files',async()=>{
