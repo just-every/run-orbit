@@ -5,6 +5,7 @@ import {archiveImportActive} from '../../platform/archive-maintenance';
 import { createId } from '../../shared/ids';
 import { processEvaluationJobs } from '../workbench/evaluation-repository';
 import { OutreachService } from './service';
+import {endStale} from './stale-end';
 import type { OutboundMail } from '../../platform/outbound-mail';
 export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Date(),limits={mail:50,evaluations:100,transitions:-1}){
  if(await archiveImportActive(db))return;
@@ -17,6 +18,7 @@ export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Da
  // before the corresponding opportunity update runs.
  // An import brings a deal before the calls and notes that say when it was last touched, so staleness waits for an hour without a change.
  await db.batch([
+  ...endStale(db,createId(),at),
   db.prepare(`INSERT INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json)
    SELECT ?||o.id,'queue.now',?,?,'feature',NULL,'timer',json_object('opportunityId',o.id,'reason',CASE WHEN o.expected_close_at<=? THEN 'Expected close date passed' WHEN o.next_due_at<=? THEN CASE WHEN o.queue_reason LIKE 'Waiting for: %' THEN 'Due: '||substr(o.queue_reason,14) ELSE 'Awaiting-response interval elapsed' END ELSE 'Opportunity became stale' END)
    FROM opportunities o CROSS JOIN workspace_settings w LEFT JOIN pipeline_stage_rules r ON r.stage_id=o.stage_id WHERE o.lifecycle='open' AND o.queue_state<>'now'
