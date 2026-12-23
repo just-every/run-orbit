@@ -1,4 +1,4 @@
-import type {ProviderFetch} from '../capture/providers/config';
+import {defaultProviderFetch,type ProviderFetch} from '../capture/providers/config';
 import {createId} from '../../shared/ids';
 import {scheduledEvents} from './schedule';
 import {activation,retireDelegations} from './delegation';
@@ -112,7 +112,7 @@ export async function dispatchWorkflowRuns(db:D1Database,options:{at?:string;fet
      }catch(error){const allowance=await writeAllowance(db,v.workflow_id,at,d.writeLimitPerHour??10000);if(!allowance.available){await deferRun(db,run,d.writeLimitPerHour??10000,allowance.nextAt,now());held=true;break;}const failure={skipped:true,recordId:w.recordId,reason:(error as Error).message};failedRecords.add(w.recordId);results.push(failure);outcomes.push(failure);}
     }
     if(held){await stop(db,run,'needs_approval','Per-record approval required',now());break;}
-    if(p.effect&&!p.writes.length&&!failedRecords.has(run.record_id)){if(prior?.result_json){const result=JSON.parse(prior.result_json);if(result.batchId)p.effect.batchId=result.batchId;}results.push(await applyEffect(db,v,run,p.effect,index,at,options.fetcher??fetch));}
+    if(p.effect&&!p.writes.length&&!failedRecords.has(run.record_id)){if(prior?.result_json){const result=JSON.parse(prior.result_json);if(result.batchId)p.effect.batchId=result.batchId;}results.push(await applyEffect(db,v,run,p.effect,index,at,options.fetcher??defaultProviderFetch));}
     outcomes.push({action:index,results});
     await db.batch([
      guard(db,claim),
