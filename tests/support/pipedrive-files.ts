@@ -38,6 +38,26 @@ export async function sellers(f:Fixture){
  await owned.undo();
 }
 
+/** A won deal is won on the day it was won. An open one stays open, and another currency is refused by name. */
+export async function outcomes(f:Fixture){
+ const headers=['Deal - ID','Deal - Title','Stage','Value','Currency','Status','Deal created','Deal closed on','Expected close date'];
+ const deals=exported('deal',[headers,
+  ['31','Won deal','Qualified','18500','USD','Won','2026-03-02 09:15:00','2026-05-04 16:30:00','2026-06-01'],
+  ['32','Lost deal','Qualified','900','USD','Lost','2026-03-03 10:00:00','2026-04-01 08:00:00',''],
+  ['33','Open deal','Qualified','700','USD','Open','2026-03-04 10:00:00','','2027-02-01'],
+  ['34','Pound deal','Qualified','100','GBP','Open','2026-03-04 10:00:00','','']]);
+ await json(await f.request('settings','PUT',{name:'Launch checks',timezone:'Europe/Amsterdam',currency:'USD',workingHours:{days:[1,2,3,4,5],start:'09:00',end:'17:00'},staleIntervalDays:14,awaitingResponseWorkingDays:5,freeMailDomains:[]}));
+ const imported=await move(f,[deals]);
+ assert.deepEqual(imported.review.rows.map((row:any)=>row.status),['ready','ready','ready','rejected']);assert.match(imported.review.rows[3].reason,/currency differs/);
+ await imported.apply();
+ const native=(await Promise.all(['31','32','33'].map(source=>f.records.detail('opportunity',id('deal',source))))).map(({record}:any)=>[record.lifecycle,record.created_at,record.closed_at]);
+ assert.deepEqual(native,[
+  ['won','2026-03-02T08:15:00.000Z','2026-05-04T14:30:00.000Z'],
+  ['lost','2026-03-03T09:00:00.000Z','2026-04-01T06:00:00.000Z'],
+  ['open','2026-03-04T09:00:00.000Z',null]]);
+ await imported.undo();
+}
+
 /** History follows in later files. Each row keeps the records the first file brought or recognised, and names one that never came. */
 export async function laterFiles(f:Fixture){
  const known=await f.customer('known@files.example.test'),first=await move(f,[organizations,people]);
