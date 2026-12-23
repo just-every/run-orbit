@@ -9,9 +9,10 @@ const linkFields = {company_ids:'company', contact_ids:'contact', deal_ids:'deal
 const maxBytes = 1_900_000, cell = (value:string) => '"' + value.replaceAll('"','""') + '"', size = (item:Item) => Buffer.byteLength(JSON.stringify([item.cells,item.custom]));
 /**
  * What a row takes in the plan Orbit saves: its text four times over (as written, as read, as saved and in the source file), the proof around it,
- * and an owner's line of its own. Undo checks the saved plan in one database message, so an import between 1.6 and 4 MB goes in and cannot come out.
+ * and an owner's line of its own. Undo checks the saved plan of a part, and of each part it builds on, in one database message of 2 MiB. Quoted for
+ * that message a plan grows by up to half, so one between 1.44 and 4 MB goes in and cannot come out. This estimate can be a few percent short.
  */
-const maxPlan = 1_400_000, planned = (item:Item) => 1600+4*size(item)+(item.kind==='contact' || item.kind==='company' ? 2000 : 0);
+const maxPlan = 1_200_000, planned = (item:Item) => 1600+4*size(item)+(item.kind==='contact' || item.kind==='company' ? 2000 : 0);
 export const itemKey = (item:Item) => `${item.kind}:${item.cells.id}`;
 export const location = (artifact:string,row:number) => `${artifact}#${row}`;
 
