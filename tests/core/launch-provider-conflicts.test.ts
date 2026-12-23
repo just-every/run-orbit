@@ -29,6 +29,23 @@ test('SIGNAL-003 SIGNAL-008 OUT-005 provider conflicts are durable acknowledged 
  }finally{await f.dispose();}
 });
 
+test('SIGNAL-003 SIGNAL-008 SendGrid news under its longer message ID reaches the email it belongs to, and a bounce stops the address',async()=>{
+ const f=await launchFixture();try{
+  const secret=crypto.randomUUID()+crypto.randomUUID(),app=createMailEventRoutes(f.db,{relaySecret:secret}),c=await f.customer(),message=await f.message(c.contactId,c.opportunityId,'accepted');
+  await f.db.prepare("UPDATE outbound_messages SET provider_message_id='14c5d75ce93.dfd.64b469' WHERE id=?").bind(message.id).run();
+  const news=async(event:object)=>{const body=JSON.stringify([{sg_event_id:createId(),timestamp:Math.floor(Date.now()/1000),email:c.email,rer_product:'orbit',rer_delivery_id:message.id,...event}]),timestamp=String(Math.floor(Date.now()/1000));
+   return (await (await app.request('https://orbit.test/relay',{method:'POST',headers:{'x-rer-mail-timestamp':timestamp,'x-rer-mail-signature':await signRelayBody(secret,timestamp,body)},body})).json() as any).results[0].outcome;};
+  const state=async()=>(await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(message.id).first())!.state;
+  // The shapes in SendGrid's Event Webhook reference.
+  const own={sg_message_id:'14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0','smtp-id':'<14c5d75ce93.dfd.64b469@ismtpd-555>'};
+  for(const wrong of [{...own,sg_message_id:'14c5d75ce93.dfd.64b4690.filter0001.0'},{...own,'smtp-id':'<other@ismtpd-555>'},{...own,email:'other@customer.test'}])assert.equal(await news({event:'delivered',...wrong}),'conflict');
+  assert.equal(await state(),'accepted');
+  assert.equal(await news({event:'delivered',...own}),'applied');assert.equal(await state(),'delivered');
+  assert.equal(await news({event:'bounce',type:'bounce',...own,timestamp:Math.floor(Date.now()/1000)+1}),'applied');
+  assert.equal((await f.records.detail('contact',c.contactId)).record.contactability,'do_not_contact');
+ }finally{await f.dispose();}
+});
+
 test('SIGNAL-003 concurrent equal and unequal provider receipts commit exactly one set of effects',async()=>{
  const f=await launchFixture();try{
   const secret=crypto.randomUUID()+crypto.randomUUID(),app=createMailEventRoutes(f.db,{relaySecret:secret}),c=await f.customer(),message=await f.message(c.contactId,c.opportunityId,'queued');

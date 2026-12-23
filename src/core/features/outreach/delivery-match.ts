@@ -11,6 +11,13 @@ const where='idempotency_key=?1 OR provider_message_id=?2 OR message_id=?3';
 const candidates=`SELECT ${fields},0 AS record_mail FROM outbound_messages WHERE ${where}
  UNION ALL SELECT ${fields},1 AS record_mail FROM record_mail_outbound_messages WHERE ${where}`;
 
+/** SendGrid answers a send with one ID and reports each recipient under that ID with a suffix, `ID.recvd-…` or `ID.filter…`,
+ * and an SMTP ID of its own, `<ID@…>`. Both belong to the send only beside its exact delivery key.
+ * A relay's RFC receipt, `<id@host>`, has no such variations. */
+const sendId=(sent:string|null)=>sent!==null&&/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(sent);
+const ownMessage=(sent:string|null,reported:string)=>sendId(sent)&&reported.startsWith(sent+'.');
+const ownSmtp=(sent:string|null,reported:string)=>sendId(sent)&&reported.startsWith(`<${sent}@`);
+
 /** Resolve the union before checking the address. A recipient never breaks an identity tie. */
 export async function deliveryMatch(db:D1Database,event:ProviderEvent){
  const {rer_delivery_id:delivery,sg_message_id:provider,rer_product:product,messageKey,'smtp-id':smtp}=event;
@@ -24,8 +31,8 @@ export async function deliveryMatch(db:D1Database,event:ProviderEvent){
  if(rows.length!==1||!original.contact_id||!event.email.trim()||
     original.recipient_email.trim().toLowerCase()!==event.email.trim().toLowerCase()||
     delivery&&original.idempotency_key!==delivery||
-    smtp&&original.message_id!==smtp||
-    provider&&original.provider_message_id!==provider&&(!delivery||original.provider_message_id!==null)||
+    smtp&&original.message_id!==smtp&&!(delivery&&ownSmtp(original.provider_message_id,smtp))||
+    provider&&original.provider_message_id!==provider&&(!delivery||original.provider_message_id!==null&&!ownMessage(original.provider_message_id,provider))||
     messageKey&&messageKey!=='orbit:'+await payloadHash(original.idempotency_key))return 'conflict';
  // A direct event may carry the first provider ID alongside its exact local delivery key.
  // A later cross-store collision or replacement must abort the entire batch.
