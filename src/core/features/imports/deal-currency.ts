@@ -5,8 +5,9 @@ export type ImportRates=Record<string,string>;
  * and the record keeps the amount, currency and rate it came from. */
 export function dealValue(cents:number,data:{amount?:string;currency?:string},workspace:string,rates:ImportRates={}){
  const currency=data.currency?.toUpperCase();
- if(!currency||currency===workspace)return {cents,original:{}};
+ if(!currency)return {cents,original:{}};
  if(!/^[A-Z]{3}$/.test(currency))throw new Error('Deal currency must be a three-letter code such as EUR.');
+ if(currency===workspace&&data.amount)return {cents,original:{}};
  if(!data.amount)return {cents,original:{'Original value':`${currency}, no amount in the file`}};
  const rate=rates[currency];
  if(!rate)throw new Error(`The deal currency is ${currency} and this workspace counts in ${workspace}. Say on the import what 1 ${currency} is worth in ${workspace}, and Orbit carries the converted value with the original beside it.`);

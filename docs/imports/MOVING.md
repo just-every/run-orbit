@@ -20,6 +20,10 @@ Contacts need no ID column when every row has an email address: Orbit recognises
 
 Orbit emails only people who agreed to it. Unless your file has a permission column saying `subscribed`, new contacts are marked **Do not contact**, and the review says how many. If you have their permission, choose **I confirm they agreed to hear from us** before the dry run.
 
+## Zoho CRM and other CRMs
+
+Export each module as CSV and choose **Generic CSV**, or let an agent run the [CSV move command](../../tools/csv-move.md) with the installation owner’s session. The command also brings tasks, settles a company entered twice, and finds what each note belongs to when the export names only its parent. Both use the same review and undo.
+
 ## HubSpot
 
 An installation owner can run the [agent move-in command](../../tools/hubspot-move.md) on saved HubSpot exports. It uses the same reviewed importer and reports what carried and what needs separate handling. It also brings email history, settles doubled companies and people with two companies, turns booked meetings into tasks, and says how to [agree the moment of the switch](../../tools/hubspot-move.md#the-moment-of-the-switch) so that nobody is written to twice.

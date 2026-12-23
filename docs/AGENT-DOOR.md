@@ -30,8 +30,9 @@ If the company still sells through HubSpot, move it before anything else. The
 plans the import, reports every row that will not come and why, and lists the
 work open at the switch. It uses the owner’s session: the owner approves team
 access and the reviewed plan, and the agent prepares everything before that.
-There is no import tool on this door. For Pipedrive and spreadsheets see
-[moving in](imports/MOVING.md).
+There is no import tool on this door. For Zoho CRM and any other CRM that
+exports CSV, the [CSV move command](../tools/csv-move.md) works the same way.
+For Pipedrive and spreadsheets see [moving in](imports/MOVING.md).
 
 After the move, three things tell the agent what a person in the company knows:
 
