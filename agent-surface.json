@@ -773,6 +773,30 @@
       ]
     },
     {
+      "name": "orbit.sales.join",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-004",
+        "RECORD-012"
+      ]
+    },
+    {
+      "name": "orbit.sales.list",
+      "scope": "signals:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-004",
+        "SIGNAL-005"
+      ]
+    },
+    {
       "name": "orbit.signals.list",
       "scope": "signals:read",
       "readOnly": true,
@@ -2041,6 +2065,58 @@
           "standard"
         ],
         "policy": "autonomous"
+      }
+    },
+    {
+      "id": "sales",
+      "tool": "orbit.sales.list",
+      "args": {
+        "limit": 1
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "sales_join",
+      "tool": "orbit.sales.join",
+      "args": {
+        "signal_id": {
+          "$fixture": "sales",
+          "pointer": "/signalId"
+        },
+        "opportunity_id": {
+          "$fixture": "sales",
+          "pointer": "/opportunityId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$fixture": "sales",
+          "pointer": "/opportunityId"
+        }
       }
     },
     {

@@ -42,9 +42,10 @@ export function salesTools(bindings:PlatformBindings) {
       inputSchema:objectSchema({signal_id:string,opportunity_id:string,contact_id:string,title:{type:'string',minLength:1,maxLength:300,description:'Title for a new deal.'},name:{type:'string',minLength:1,maxLength:300,description:'Name of a new person, when the tool did not say it.'}},['signal_id']),
       outputSchema:resultSchema({opportunity_id:{type:'string'},contact_id:textOrNull,joined:{type:'array',items:{type:'string'}},created:{type:'array',items:{type:'string'}},address_added:{type:'boolean'},stopped:{type:'boolean'}}),
       classify:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return standard();},
+      target:args=>args.opportunity_id?{kind:'opportunity',id:String(args.opportunity_id)}:{kind:'signal',id:String(args.signal_id)},
       summary:async args=>{
         const [fact]=await openFacts(db,'s.id=?',[String(args.signal_id)]);
-        return {target:{id:String(args.signal_id),name:fact?.event.subject??'A fact from another tool'},items:[args.opportunity_id?`Join to deal ${args.opportunity_id}`:'Start a new deal with it']};
+        return {target:{id:String(args.opportunity_id??args.signal_id)},items:[fact?.event.subject??'A fact from another tool',args.opportunity_id?'Join it to this deal':'Start a new deal with it']};
       },
       run:async(args,ctx:ToolContext)=>{
         const access=new AgentAccess(bindings,ctx),actor=await access.fullOperator();

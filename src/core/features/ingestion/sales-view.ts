@@ -1,5 +1,6 @@
 import {proposalSourceId} from './source-authority';
 import {customerSignalSql} from '../signals/test-events';
+import {stoppedAmong} from '../outreach/company-stop-list';
 import {callTypes,companyDay,companyTime,factOf,offerTypes,paymentTypes,type CallFact,type OfferFact,type PaymentFact} from './sales-facts';
 import {companyZone} from './sales-ingest';
 import type {SignalEvent} from './contracts';
@@ -14,7 +15,7 @@ const from=(row:Row,agent=false):From=>({source:row.source,by:agent?'agent':'too
 export interface Call extends From {id:string;title:string|null;state:string;starts_at:string|null;starts_local:string|null;ends_at:string|null;url:string|null}
 export interface Offer extends From {id:string;title:string|null;state:string;opened_at:string|null;revision:number|null;amount_minor:number|null;tax_minor:number|null;deposit_minor:number|null;currency:string|null;reason:string|null;url:string|null}
 export interface Payment extends From {id:string;direction:'in'|'returned';kind:string|null;offer_id:string|null;amount_minor:number|null;tax_minor:number|null;currency:string|null;day:string}
-export interface SalesDeal {id:string;title:string;lifecycle:string;contacts:{id:string;name:string|null}[];calls:Call[];offers:Offer[];payments:Payment[];todo:string[];last_at:string}
+export interface SalesDeal {id:string;title:string;lifecycle:string;contacts:{id:string;name:string|null;no_email:boolean}[];calls:Call[];offers:Offer[];payments:Payment[];todo:string[];last_at:string}
 export interface OpenLine extends From {what:string;email:string|null;name:string|null;reason:string;deals:{id:string;title:string;lifecycle:string}[]}
 
 const states:Record<string,string>={'meeting.booked':'booked','meeting.rescheduled':'booked','meeting.cancelled':'cancelled','meeting.completed':'held','meeting.no_show':'missed',
@@ -49,17 +50,19 @@ function grouped<T,K>(rows:readonly T[],by:(row:T)=>K):Map<K,T[]> {
 const known=<T extends object>(value:T)=>Object.fromEntries(Object.entries(value).filter(([,part])=>part!==undefined));
 const eventOf=(row:Row)=>({...JSON.parse(row.payload_json),type:row.type}) as SignalEvent;
 
-/** Money is shown when it is known; a call that is over with no word on it is a question, not a held call. */
+/** Money is shown when it is known; a call that is over with no word on it is a question, not a held call. Nothing here asks for a letter to somebody who wants none. */
 function todo(deal:SalesDeal,now:string):string[] {
  const open=deal.lifecycle==='open',ahead=deal.calls.some(call=>call.state==='booked'&&(call.starts_at===null||call.starts_at>now)),last=deal.calls.at(-1);
  const signed=deal.offers.filter(offer=>offer.state==='signed'),paid=(offer:Offer)=>deal.payments.some(payment=>payment.direction==='in'&&(payment.offer_id===null||payment.offer_id===offer.id));
+ const stopped=deal.contacts.filter(contact=>contact.no_email),writable=open&&!stopped.length;
  return [
-  ...open&&!ahead&&last?.state==='missed'?['They missed the call. Offer a new time.']:[],
-  ...open&&!ahead&&last?.state==='cancelled'?['The call was cancelled and no new one is booked.']:[],
+  ...open?stopped.map(contact=>`${contact.name??'A contact'} asked for no more email. Do not write to them.`):[],
+  ...writable&&!ahead&&last?.state==='missed'?['They missed the call. Offer a new time.']:[],
+  ...writable&&!ahead&&last?.state==='cancelled'?['The call was cancelled and no new one is booked.']:[],
   ...deal.calls.filter(call=>call.state==='booked'&&call.starts_at!==null&&(call.ends_at??call.starts_at)<now).map(call=>`Nobody said yet whether the call of ${call.starts_local} was held.`),
   ...signed.filter(offer=>offer.deposit_minor&&!paid(offer)).map(offer=>`Signed, and its deposit is not known to have arrived: ${offer.title??offer.id}.`),
   ...open&&signed.length?['Signed. Close the deal as won with orbit.opp.lifecycle when nothing else is open.']:[],
-  ...open&&!signed.length&&deal.offers.at(-1)?.state==='declined'?['They declined. Answer them, or close the deal as lost with their reason.']:[],
+  ...open&&!signed.length&&deal.offers.at(-1)?.state==='declined'?[`They declined. ${writable?'Answer them, or close':'Close'} the deal as lost with their reason.`]:[],
  ];
 }
 
@@ -74,14 +77,15 @@ export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
   ORDER BY s.occurred_at DESC,s.rowid DESC LIMIT 5001`).bind(types,filter.opportunityId??null).all<Row>();
  const incomplete=rows.length>5000,all=rows.slice(0,5000).reverse().filter(row=>row.source_id===proposalSourceId||factOf(eventOf(row)));
  const byDeal=grouped(all.filter(row=>row.deal_id),row=>row.deal_id!);
- const titles=new Map((await db.prepare(`SELECT o.id,o.title,o.lifecycle,(SELECT json_group_array(json_object('id',c.id,'name',c.name) ORDER BY oc.is_primary DESC) FROM opportunity_contacts oc JOIN contacts c ON c.id=oc.contact_id WHERE oc.opportunity_id=o.id) AS contacts
-  FROM opportunities o WHERE o.id IN(SELECT value FROM json_each(?))`).bind(JSON.stringify([...byDeal.keys()])).all<{id:string;title:string;lifecycle:string;contacts:string}>()).results.map(row=>[row.id,row]));
+ const titles=new Map((await db.prepare(`SELECT o.id,o.title,o.lifecycle,(SELECT json_group_array(json_object('id',c.id,'name',c.name,'email',lower(trim(c.email))) ORDER BY oc.is_primary DESC) FROM opportunity_contacts oc JOIN contacts c ON c.id=oc.contact_id WHERE oc.opportunity_id=o.id) AS contacts
+  FROM opportunities o WHERE o.id IN(SELECT value FROM json_each(?))`).bind(JSON.stringify([...byDeal.keys()])).all<{id:string;title:string;lifecycle:string;contacts:string}>()).results.map(row=>[row.id,{...row,contacts:JSON.parse(row.contacts) as {id:string;name:string|null;email:string|null}[]}]));
+ const stopped=await stoppedAmong(db,[...new Set([...titles.values()].flatMap(row=>row.contacts.flatMap(contact=>contact.email??[])))]);
  const touched=(row:Row)=>!filter.since||row.received_at>filter.since||row.occurred_at>filter.since;
  const deals=[...byDeal].flatMap(([id,facts])=>{
   const record=titles.get(id);if(!record||!facts.some(touched))return [];
   const things=(names:readonly string[])=>[...grouped(facts.filter(row=>names.includes(row.type)),row=>`${row.source_id}|${factOf(eventOf(row))!.value.id}`).values()];
   const offers=things(offerTypes).map(offerNow),agent=[...grouped(facts.filter(row=>row.source_id===proposalSourceId).map(recorded),offer=>`${offer.source}|${offer.id}`).values()].map(said=>said.at(-1)!);
-  const deal:SalesDeal={id,title:record.title,lifecycle:record.lifecycle,contacts:JSON.parse(record.contacts),
+  const deal:SalesDeal={id,title:record.title,lifecycle:record.lifecycle,contacts:record.contacts.map(({id,name,email})=>({id,name,no_email:email!==null&&stopped.has(email)})),
    calls:things(callTypes).map(group=>callNow(group,zone)).sort((one,other)=>(one.starts_at??'').localeCompare(other.starts_at??'')),
    // The tool's own word replaces what an agent copied from it.
    offers:[...offers,...agent.filter(offer=>!offers.some(own=>own.id===offer.id))].sort((one,other)=>one.happened_at.localeCompare(other.happened_at)),
