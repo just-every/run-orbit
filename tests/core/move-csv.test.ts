@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {readCsvExport} from '../../scripts/csv-manifest';
-import {csvReport,planCsvMove} from '../../scripts/move-csv';
+import {csvReport,planCsvMove,undoCsvMove} from '../../scripts/move-csv';
 import {applyReview} from '../../scripts/move-hubspot';
 import {launchFixture} from '../support/launch-fixture';
 
@@ -47,6 +47,7 @@ test('RECORD-008 an agent moves another CRM in from its own CSV files',async()=>
 
   const source=await read(manifest),review=await planCsvMove(f.request,source),report=csvReport(source,review);
   assert.deepEqual(report.counts,{company:{input:3,carried:2,notCarried:1},contact:{input:4,carried:3,notCarried:1},deal:{input:3,carried:2,notCarried:1},note:{input:4,carried:4,notCarried:0},task:{input:1,carried:1,notCarried:0}});
+  assert.deepEqual([report.companiesNamedOnlyByPeople,report.email],[1,{permission:'mapped_permission',heldAsDoNotContact:3}],'The plan says which companies it adds and who may not be emailed');
   assert.equal(report.notCarried.find(row=>row.kind==='deal')?.id,'Deals.csv row 3');
   assert.match(report.notCarried.find(row=>row.kind==='deal')!.reason,/USD/);
   assert.ok(report.notes.some(row=>row.id==='Deals.csv row 4'&&/no amount in the file/.test(row.reason)));
@@ -60,5 +61,14 @@ test('RECORD-008 an agent moves another CRM in from its own CSV files',async()=>
   assert.equal(await f.db.prepare("SELECT c.name FROM contacts p JOIN companies c ON c.id=p.company_id WHERE p.email='ines@falk.example.com'").first('name'),'Falk','A lead becomes a person with the company it names');
   assert.equal(await f.db.prepare("SELECT opportunity_id FROM sales_tasks WHERE title='Send the papers'").first('opportunity_id'),deal.id);
   assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email='jonas@kettle.example.com'").first('contactability'),'do_not_contact');
+
+  // The owner renames one person, then takes the move back.
+  const {record}=await f.records.detail('contact',(await f.db.prepare("SELECT id FROM contacts WHERE email='jonas@kettle.example.com'").first('id')) as string);
+  assert.ok((await f.request(`records/contact/${record.id}`,'PUT',{...record,name:'Jonas K. Voss',custom_fields:{}})).ok);
+  const undone=await undoCsvMove(f.request,{id:review.id,fingerprint:review.fingerprint});
+  assert.equal(undone.state,'undone');
+  assert.ok(undone.kept.some(item=>item.kind==='contact'&&item.id===record.id),'What somebody changed is named');
+  assert.equal(await f.db.prepare('SELECT count(*) n FROM opportunities').first('n'),0);
+  assert.deepEqual((await f.db.prepare('SELECT name FROM contacts').all()).results.map(row=>row.name),['Jonas K. Voss']);
  }finally{await Promise.all([f.dispose(),rm(folder,{recursive:true,force:true})]);}
 });
