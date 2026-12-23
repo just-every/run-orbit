@@ -9,7 +9,10 @@ export default async function initializeReviewer({request,origin,email,owner,ret
  const requested=await post('/auth/magic-link',{email,returnTo});
  assert.equal(requested.status,202);
  await requested.body?.cancel();
- const link=mail.read().flatMap(message=>message.text.match(/https:\/\/[^\s]+/g)??[]).map(value=>new URL(value)).find(url=>url.pathname==='/auth/confirm');
+ // The answer does not wait for the mail, which would tell a stranger whether the address is known.
+ const arrived=()=>mail.read().flatMap(message=>message.text.match(/https:\/\/[^\s]+/g)??[]).map(value=>new URL(value)).find(url=>url.pathname==='/auth/confirm');
+ let link=arrived();
+ for(let i=0;!link&&i<100;i++){await new Promise(done=>setTimeout(done,100));link=arrived();}
  assert.ok(link,'the native mail edge admitted the reviewer sign-in message');
  assert.equal(link.origin,origin);
  const preview=await request(link.href,{redirect:'manual'});
