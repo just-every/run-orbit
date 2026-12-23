@@ -32,7 +32,7 @@ pnpm exec tsx scripts/move-pipedrive.ts apply \
   --manifest /path/to/manifest.json --receipt-file /private/path/pipedrive-plan.json
 ```
 
-On an installation that is not local, use `--session-file` with the owner’s current session cookie in a file only its owner can read. The development key works only on this computer. The receipt names customers, so keep it private.
+For an Orbit that is online, give its address as `--origin` and `--session-file /private/path/orbit-session` in place of `--dev-key-file`. [Let an agent bring your records in](owner-sign-in.md) says how the owner puts their sign-in into that file, step by step, and how it ends. The rehearsal installation has a sign-in of its own. The development key works only on this computer. The receipt names customers, so keep it private.
 
 ## Choices the export cannot make
 

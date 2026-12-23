@@ -21,7 +21,7 @@ pnpm exec tsx scripts/move-csv.ts undo \
   --receipt-file /private/path/review-1.json
 ```
 
-On an installation that is not local, use `--session-file` with the owner’s current session cookie in a private file (mode 0600). Keep the receipt private.
+For an Orbit that is online, give its address as `--origin` and `--session-file /private/path/orbit-session` in place of `--dev-key-file`. [Let an agent bring your records in](owner-sign-in.md) says how the owner puts their sign-in into that file, step by step, and how it ends. Keep the receipt private.
 
 ## The manifest
 
