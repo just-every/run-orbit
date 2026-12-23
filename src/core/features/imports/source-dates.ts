@@ -10,6 +10,8 @@ export function refuseUnclearDate(value:string,label:string){
 export function sheetInstant(value:string,timezone:string,label:string){
  refuseUnclearDate(value,label);
  if(/^\d{4}-\d{2}-\d{2}$/.test(value))return taskInstant(`${value}T00:00`,timezone);
+ const local=/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)$/.exec(value);
+ if(local)return taskInstant(`${local[1]}T${local[2]}`,timezone);
  const read=new Date(value);
  if(!Number.isFinite(read.getTime()))throw new Error(`${label} is invalid.`);
  if(/\d:\d/.test(value))return read.toISOString();

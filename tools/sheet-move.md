@@ -36,6 +36,8 @@ Use the same `source` for a later run: it updates the first one. Only `contacts.
 | `tasks.csv` | `id`, `title`, `text`, `due_at`, `contact_ids`, `company_ids`, `deal_ids`, `owner` |
 | `stops.csv` | `email` of everyone who asked not to be written to |
 
+Times are the company’s own clock unless they carry an offset. Give a task a time of day.
+
 Any other column of companies, contacts and deals becomes a custom field with its own name.
 
 ## What a hand-kept sheet hides
