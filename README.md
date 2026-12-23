@@ -103,6 +103,10 @@ A connected agent can also supply its own prospects from a source it chooses: a 
 
 To offer callbacks, add a `phone` field and a visible `preferred_channel` picklist with `Phone` and `Email`, and assign the form’s opportunities to the installation owner. If the customer selects `Phone` and the installation owner has connected Twilio under **Settings › Integrations**, the agent can prepare the number and opener for the owner’s configured line. The owner opens the handoff and records the outcome. The agent reads it and can check any matching signed call receipt. See [the Orbit agent guide](docs/AGENT-DOOR.md#make-a-first-contact).
 
+### Move in from another sales tool
+
+[Moving customer records](docs/imports/MOVING.md) covers every way in. An agent can bring a whole export for you: [Pipedrive](tools/pipedrive-move.md), [Zoho CRM and other CSV files](tools/csv-move.md) or [HubSpot](tools/hubspot-move.md). For an Orbit that is online, [let it in with your sign-in](tools/owner-sign-in.md) and end that afterwards.
+
 ### Capture mail and calendars
 
 Open **Capture** to import mail/calendar files or connect Gmail and Google Calendar, or Outlook mail and calendars. Each connection uses your own OAuth client and read-only permissions. Choose labels or folders and calendars before intake starts; calendar capture also has a fixed date window. Capture shows evidence and proposals for review, with the existing reply, bounce and stop-condition safeguards.

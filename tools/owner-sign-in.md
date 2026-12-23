@@ -8,7 +8,7 @@ The commands that move a company into an online Orbit work with the installation
 
 ## Before
 
-The agent makes an empty file that only its own user account can read (mode 0600, in a folder with mode 0700), outside any shared, synced or public folder and outside every repository. The owner and the agent must be able to open the same file. If they work on different computers, the owner runs the agent on theirs for this step. The code never goes into a chat, a mail, a ticket or a command line.
+The agent makes an empty file that only its own user account can read (mode 0600, in a folder with mode 0700), outside any shared, synced or public folder and outside every repository. The owner and the agent must be able to open the same file. If they work on different computers, the owner runs the agent on theirs for this step. The code never goes into a chat, a mail, a ticket or a command line. For a copy of Orbit before the move, the owner uses **Settings › Data › Export and restore**, which needs no code; `rer export` reads one only from inside the checkout.
 
 ## The owner’s steps
 
