@@ -39,8 +39,8 @@ export function csvReport({files,copies}:Export, review:Review){
  const notCarried:{kind:string;id:string;reason:string}[] = [...copies], notes:typeof notCarried = [];
  for(const {kind} of copies){count(kind).input++; count(kind).notCarried++;}
  const outcomes = new Map(review.rows.map(row=>[`${row.location.artifact}#${row.location.row}`,row]));
- for(const file of files) for(const [index,row] of file.rows.entries()){
-  const outcome = outcomes.get(`${file.kind}/${file.name}#${index+2}`), id = `${file.name} row ${row}`;
+ for(const file of files) for(const [index,place] of file.rows.entries()){
+  const outcome = outcomes.get(`${file.kind}/${file.name}#${index+2}`), id = `${place.file} row ${place.row}`;
   count(file.kind).input++;
   if(!outcome || outcome.status==='rejected'){
    count(file.kind).notCarried++;
