@@ -17,7 +17,7 @@ import {mapImportOwners,importOwners} from './owners';
 import {namedCompanies} from './named-companies';
 import {earlierRecords} from './earlier-records';
 import {readWithoutErased} from './erased-rows';
-import {differences,loadedBefore,ownerSourceId,ownerSourcePayload,pointedRecords,reusableStop,secondLoading,type Before,type ChangedRow} from './loaded-before';
+import {broughtUnder,differences,loadedBefore,ownerSourceId,ownerSourcePayload,pointedRecords,reusableStop,secondLoading,type Before,type ChangedRow,type PointedRecord} from './loaded-before';
 import {dealValue} from './deal-currency';
 import {isDomain,websiteDomain} from './website';
 import {taskDone,taskPriority} from './activity';
@@ -82,12 +82,16 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   else for(const token of await matchEmail(address))if(!activeStops.has(token))erasedStops.add(token);
  }
  // A person's own stop also holds for the record their row stands for: either side may have another address by now. A bounce is about the address alone.
- const stopRecords=new Set<string>();
+ const stopRecords=new Map<string,PointedRecord>();
+ const stopRecord=(record:PointedRecord,theirs:boolean)=>{stopRecords.set(record.id,record);for(const mailbox of record.mailboxes){stopEmails.add(mailbox);(theirs?asked:unsure).add(mailbox);}};
+ // A list may name only the address an earlier import brought them under. Whoever has that address now is stopped by it as well.
+ const broughtAs=await broughtUnder(db,[...asked,...unsure]);
+ for(const record of broughtAs)stopRecord(record,asked.has(record.address));
  for(const row of rows){
   const record=row.kind==='contact'?pointed.get(row):undefined,address=email(row.data.email??'');if(!record)continue;
   const theirs=positive(row.data.dnc)&&listReason(row.data.dnc)!=='held'||leftList(row.data.permission)||!!address&&asked.has(address);
   if(!theirs&&!(address&&unsure.has(address)))continue;
-  stopRecords.add(record.id);for(const mailbox of record.mailboxes){stopEmails.add(mailbox);(theirs?asked:unsure).add(mailbox);}
+  stopRecord(record,theirs);
  }
  const listed=new Set(rows.filter(row=>row.kind==='suppression').map(row=>email(row.data.email??'')));
  // A missing permission holds only people new to Orbit: a contact already here keeps the contactability its operators set.
@@ -95,7 +99,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const named=namedCompanies(rows,input.vendor==='csv');
  rows.push(...named.companies);
  // Resolve only explicit source IDs or unambiguous native identity keys. Existing records are linked, never overwritten.
- const emails=[...stopEmails].sort(),records=[...stopRecords].sort(),withoutAddress=[...pointed.values()].filter(record=>stopRecords.has(record.id)&&!record.mailboxes.length).map(record=>record.id).sort();
+ const emails=[...stopEmails].sort(),records=[...stopRecords.keys()].sort(),withoutAddress=[...stopRecords.values()].filter(record=>!record.mailboxes.length).map(record=>record.id).sort();
  const anonymous=[...erasedStops].sort(),stops=!!emails.length||!!records.length||!!anonymous.length;
  const stopId=await reusableStop(db,namespace,nativeId(namespace,'suppression',sha256(canonicalJson(withoutAddress.length||anonymous.length?{emails,records:withoutAddress,...anonymous.length?{anonymous}:{}}:emails))));
  const existing=new Set<Row>(),duplicates=new Set<string>();
