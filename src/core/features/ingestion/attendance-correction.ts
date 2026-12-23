@@ -5,10 +5,12 @@ const marks = ['meeting.completed','meeting.no_show'];
 const corrections = [...marks,'meeting.rescheduled','meeting.cancelled'];
 const label = (type:string) => type==='meeting.no_show' ? 'Meeting no-show' : type.replaceAll('.',' ').replace(/^./,letter=>letter.toUpperCase());
 
-/** A missed meeting needs a new time, so the deal comes to NOW unless something more pressing is there. */
-export const noShowStatements = (db:D1Database, opportunityId:string, at:string) => db.prepare(`UPDATE opportunities SET queue_state='now',
-  queue_reason=CASE WHEN queue_state='now' AND queue_reason IN('Customer reply','Delivery problem') THEN queue_reason ELSE 'Meeting no-show' END,
-  next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'`).bind(at,opportunityId);
+/** The deal comes to NOW unless something more pressing is there. */
+export const attentionStatements = (db:D1Database, opportunityId:string, at:string, reason:string) => db.prepare(`UPDATE opportunities SET queue_state='now',
+  queue_reason=CASE WHEN queue_state='now' AND queue_reason IN('Customer reply','Delivery problem') THEN queue_reason ELSE ? END,
+  next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'`).bind(reason,at,opportunityId);
+/** A missed meeting needs a new time. */
+export const noShowStatements = (db:D1Database, opportunityId:string, at:string) => attentionStatements(db,opportunityId,at,'Meeting no-show');
 
 /** Takes back the attendance mark `corrects` names. The earlier signal keeps its id, source event id and
  * original payload; its type gains `.withdrawn`, so no score, promise or meeting count rests on it, and

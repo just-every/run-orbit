@@ -15,6 +15,9 @@ import {stopReason} from '../outreach/stop-reason';
 import {stopLinkedContactFollowUps} from '../outreach/contact-follow-up-stop';
 import {formSchema,hiddenValues} from '../forms/definition';
 import {prepareReplyLink,replyEventKey,replyNotificationStatements} from '../notifications/reply-events';
+import {factOf} from './sales-facts';
+import {prepareFact} from './sales-ingest';
+import {erasedSince} from './sales-targets';
 
 interface SourceAuthority {secret_ciphertext:string|null}
 interface PreparedIngest {id:string;linked:boolean;held?:string|null;statements:D1PreparedStatement[]}
@@ -82,6 +85,12 @@ export class IngestionRepository {
       if(authority)await this.assertAuthority(source,authority);
       return this.replay(existing,hash);
     }
+    if(!isTestEvent(event)&&(factOf(event)||event.type==='email.unsubscribed')&&await erasedSince(this.db,event)){
+      // Nothing of an erased person comes back. A stop still counts: it is kept as a proof that holds no address.
+      const stop=event.type==='email.unsubscribed'?await mailboxStopStatements(this.db,event,new Date().toISOString()):[];
+      if(authority||stop.length)await this.db.batch([...(authority?[this.sourceFence(source,authority)]:[]),...stop]);
+      return {id:null,linked:false,erased:true};
+    }
     const plan=await prepare();
     try{await this.db.batch([...(authority?[this.sourceFence(source,authority)]:[]),...plan.statements]);}
     catch(error){
@@ -91,6 +100,8 @@ export class IngestionRepository {
     return {id:plan.id,linked:plan.linked,...(plan.held?{held:plan.held}:{})};
   }
   async prepare(source:string,event:SignalEvent,hash:string,raw:string){
+    const fact=isTestEvent(event)?null:factOf(event);
+    if(fact)return prepareFact(this,source,event,fact,hash,raw);
     const test=isTestEvent(event),target=test?null:await resolveTarget(this.db,event),id=createId(),at=new Date().toISOString();
     const targets=target?await targetsFor(this.db,target):[],identityFences:D1PreparedStatement[]=[];
     // An explicit deal preserves the source's deal attribution. Its exact

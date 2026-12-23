@@ -104,6 +104,29 @@ async function askedAmong(db:D1Database,rows:Stopped[],open:Stopped[],tokens:Map
  }
  return asked;
 }
+/** RECORD-012: which of these addresses belong to somebody who told the company to stop, with when Orbit recorded it if it kept that. Somebody who is
+ * only not cleared for mail (no permission given, a bounce) is not among them: their own booking or offer may still be answered. An address
+ * held back before it had a contact here was stopped as an address, so it counts. */
+export async function stoppedAmong(db:D1Database,emails:readonly string[]):Promise<Map<string,string|null>>{
+ const stopped=new Map<string,string|null>(),active=emails.length?await activeSuppressionTokens(db):new Set<string>();
+ if(!active.size)return stopped;
+ const match=await privacyMatcher(db),tokens=new Map<string,string[]>();
+ for(const email of emails){const own=await match(email);if(own.some(token=>active.has(token)))tokens.set(email,own);}
+ if(!tokens.size)return stopped;
+ const people=new Map((await db.prepare(`SELECT lower(trim(email)) AS email,id,created_at FROM contacts WHERE lower(trim(email)) IN(SELECT value FROM json_each(?1))
+  UNION SELECT lower(trim(a.identity_key)),c.id,c.created_at FROM record_aliases a JOIN contacts c ON c.id=a.survivor_id WHERE a.record_type='contact' AND lower(trim(a.identity_key)) IN(SELECT value FROM json_each(?1))`)
+  .bind(lines([...tokens.keys()])).all<{email:string;id:string;created_at:string}>()).results.map(row=>[row.email,row]));
+ const rows=[...tokens.keys()].map((email):Stopped=>({email,contactId:people.get(email)?.id??null,origin:null}));
+ const [asked,why,bounced,first]=await Promise.all([askedAmong(db,rows,rows,tokens,match),reasonsFor(db,rows),
+  db.prepare("SELECT DISTINCT lower(trim(json_extract(payload_json,'$.email'))) AS email FROM signals WHERE type='email.bounced' AND json_valid(payload_json) AND lower(trim(json_extract(payload_json,'$.email'))) IN(SELECT value FROM json_each(?))").bind(lines([...tokens.keys()])).all<{email:string}>().then(found=>new Set(found.results.map(row=>row.email))),
+  db.prepare("SELECT entity_id,min(occurred_at) AS at FROM audit_entries WHERE action='contact.suppressed' AND entity_id IN(SELECT value FROM json_each(?)) GROUP BY entity_id").bind(lines([...tokens.values()].flat())).all<{entity_id:string;at:string}>().then(found=>new Map(found.results.map(row=>[row.entity_id,row.at])))]);
+ for(const row of rows){
+  const said=asked.get(row),recorded=tokens.get(row.email)!.flatMap(token=>first.get(token)??[]).sort()[0]??null,person=people.get(row.email);
+  if(said)stopped.set(row.email,said.at??recorded);
+  else if(why(row)==='marked'||!bounced.has(row.email)&&(!person||recorded!==null&&recorded<person.created_at))stopped.set(row.email,recorded);
+ }
+ return stopped;
+}
 async function reasonsFor(db:D1Database,rows:Stopped[]){
  const ids=[...new Set(rows.flatMap(row=>row.contactId??[]))],known=new Map<string,UndecidedReason>();
  for(let from=0;from<ids.length;from+=1000)for(const row of (await db.prepare(`SELECT c.id,${reason} AS why FROM contacts c WHERE c.id IN(SELECT value FROM json_each(?))`).bind(lines(ids.slice(from,from+1000))).all<{id:string;why:UndecidedReason}>()).results)known.set(row.id,row.why);

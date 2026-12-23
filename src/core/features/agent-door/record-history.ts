@@ -5,7 +5,7 @@ import {recordTimelineQuery,type RecordKind} from '../records/shared';
 import {fullSeller} from './evidence';
 import {kindSchema,objectSchema,outputSchema,readRecord,standard,string} from './records';
 
-interface Line {id:string;kind:string;occurred_at:string;actor_type:string;actor_id:string|null;source:string;payload_json:string;actor_name:string|null}
+interface Line {id:string;kind:string;occurred_at:string;actor_type:string;actor_id:string|null;source:string;payload_json:string;actor_name:string|null;source_name:string|null}
 const kept=['subject','direction','title','dueAt','durationMinutes','note','reason','state','previousStageName','currentStageName'];
 const longest=4000;
 
@@ -24,7 +24,7 @@ export function recordHistoryTools(bindings:PlatformBindings) {
     return {next_cursor:rows.length>limit?`${last!.occurred_at}|${last!.id}`:null,entries:lines.map(line=>{
       const payload=JSON.parse(line.payload_json) as Record<string,unknown>,text=typeof payload.text==='string'?payload.text:null;
       return {id:line.id,kind:line.kind,at:line.occurred_at,
-        by:importTimelineActor({id:line.id,kind:line.kind,actorType:line.actor_type,actorId:line.actor_id,source:line.source,payloadJson:line.payload_json})??line.actor_name??line.source,
+        by:importTimelineActor({id:line.id,kind:line.kind,actorType:line.actor_type,actorId:line.actor_id,source:line.source,payloadJson:line.payload_json})??line.actor_name??line.source_name??line.source,
         ...Object.fromEntries(kept.filter(key=>payload[key]!=null&&payload[key]!=='').map(key=>[key,payload[key]])),
         ...(text===null?{}:{text:text.slice(0,longest),...(text.length>longest?{shortened_from:text.length}:{})})};
     })};

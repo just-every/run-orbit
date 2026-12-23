@@ -1,0 +1,201 @@
+// After the Orbit build, run pnpm exec tsx tests/agent-door/sales-facts.mjs.
+// Calls, offers and payments from other tools reach the right deal in the built Worker by themselves, or stay open until one join.
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {unstable_DevEnv} from 'wrangler';
+import {isolatedDatabase} from '../support/isolated-database.ts';
+import {signJws, policyEnvelope, autonomousPolicy, accessToken} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+const port = 18757, origin = 'https://127.0.0.1:' + port, issuer = 'https://business.example.test', installationId = 'lab', business = 'lab-company', email = 'owner@orbit.test';
+const {privateKey, publicKey} = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+const keys = {test: await crypto.subtle.exportKey('jwk', publicKey)}, signer = {privateKey, kid: 'test', issuer, installationId};
+const values = {
+  RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId, RER_OWNER_CLAIM_APP_ORIGIN: origin,
+  RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys), AUTH_ORIGIN: origin, OWNER_EMAIL: email,
+  SESSION_SECRET: crypto.randomUUID().repeat(2), SETUP_TOKEN: crypto.randomUUID().repeat(2),
+  ORBIT_ENCRYPTION_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex'),
+  RER_BUSINESS_TRUST: JSON.stringify({v: 1, issuer, audience: origin, subject: installationId, keys}),
+};
+const fixture = await isolatedDatabase(), runtime = new unstable_DevEnv();
+let worker, outbound = 0, sequence = 0;
+async function request(path, {method = 'POST', body, headers = {}, status = 200} = {}) {
+  const response = await worker.fetch(origin + path, {method, headers: {Origin: origin, 'Content-Type': 'application/json', ...headers},
+    body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual'});
+  assert.equal(response.status, status, path + ' ' + response.status + ' ' + (response.status === status ? '' : await response.text()));
+  return response;
+}
+/** The tool's result, or its refusal as {refused}. */
+async function call(name, args = {}, scope = 'records:read records:write prospects:write signals:read events:read') {
+  const bearer = await accessToken({signer, origin, business, agentId: 'seller', person: {sub: 'owner', email}, surface: {tools: []}, consent: 'seller-consent'}, {scope, client_id: 'seller-client'});
+  const response = await request('/mcp', {
+    body: {jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: {name, arguments: args, _meta: {'io.modelcontextprotocol/protocolVersion': '2026-07-28'}}},
+    headers: {Authorization: 'Bearer ' + bearer, 'MCP-Protocol-Version': '2026-07-28', 'MCP-Method': 'tools/call', 'MCP-Name': name},
+  });
+  const {result, error} = await response.json();
+  assert.equal(error, undefined, name + ' ' + JSON.stringify(error));
+  return result.isError ? {refused: JSON.parse(result.content[0].text)} : result.structuredContent;
+}
+const write = (name, args) => call(name, {...args, idempotency_key: crypto.randomUUID()});
+const policy = async extra => request('/api/rer/agent-policy', {body: {policy: (await policyEnvelope({origin, business, seq: sequence, revision: sequence++, signer}, autonomousPolicy(), extra)).policy}});
+try {
+  await fixture.close();
+  worker = await runtime.startWorker({
+    config: 'dist/server/wrangler.json', bindings: Object.fromEntries(Object.entries(values).map(([name, value]) => [name, {type: 'secret_text', value}])),
+    dev: {remote: false, persist: fixture.directory, watch: false, inspector: false, origin: {secure: true}, server: {hostname: '127.0.0.1', port},
+      outboundService: async () => {outbound++; throw Error('unexpected outbound');}},
+  });
+  await worker.ready;
+  const now = Math.floor(Date.now() / 1000), claims = {v: 1, iss: issuer, aud: origin, email, iat: now, exp: now + 300};
+  const claimed = await request('/auth/owner-claim', {status: 303, body: {displayName: 'Seller', returnTo: '/setup',
+    token: await signJws(privateKey, 'test', 'rer-owner-claim+jwt', {...claims, installationId, jti: crypto.randomUUID()})}});
+  const owner = {Cookie: claimed.headers.get('set-cookie').split(';')[0]};
+  await request('/api/v1/setup', {headers: owner, body: {ownerName: 'Seller', name: 'Synthetic', timezone: 'Pacific/Auckland', currency: 'EUR', stages: 'New\nOffer'}});
+  await request('/api/rer/business-settings', {body: {settings: await signJws(privateKey, 'test', 'rer-business-settings+jwt',
+    {...claims, sub: installationId, business, jti: crypto.randomUUID(), rev: 1, values: {display_name: 'Synthetic'}, logo: null, team: [], owner_id: 'owner'})}});
+  await policy();
+
+  const names = ['anna', 'bram', 'cleo', 'dina'], mail = name => `${name}@${name}.example.test`;
+  const added = await write('orbit.prospects.add', {source: {name: 'Enquiries', kind: 'email', asOf: new Date(Date.now() - 86400000).toISOString()},
+    leads: names.map(name => ({company: {name, domain: name + '.example.test'}, person: {name, email: mail(name)}, fit: {value: 'fit', reason: 'Asked for a quote.'}}))});
+  const deals = Object.fromEntries(names.map((name, index) => [name, added.results[index].opportunityId])), people = Object.fromEntries(names.map((name, index) => [name, added.results[index].contactId]));
+
+  // The owner connects two tools once each.
+  const connect = async name => {
+    const id = crypto.randomUUID(), {secret} = await (await request('/api/v1/sources/' + id, {method: 'PUT', headers: owner, body: {name, enabled: true}})).json();
+    return async (event, {path = '', status = 201} = {}) => {
+      const body = JSON.stringify(event), timestamp = String(Math.floor(Date.now() / 1000));
+      const response = await worker.fetch(`${origin}/api/v1/signals/${id}${path}`, {method: 'POST', body, headers: {'Content-Type': 'application/json', 'X-Orbit-Timestamp': timestamp, 'X-Orbit-Signature': createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex')}});
+      const answer = await response.json();
+      assert.equal(response.status, status, JSON.stringify(answer));
+      return Object.assign(answer, {source: id});
+    };
+  };
+  const calendar = await connect('Calendar'), offers = await connect('Offers');
+  const base = Date.now() - 6 * 3600000, at = minutes => new Date(base + minutes * 60000).toISOString(), day = days => new Date(Math.ceil(Date.now() / 86400000) * 86400000 + days * 86400000).toISOString();
+  const callEvent = (id, type, minutes, who, extra = {}) => ({eventId: `${id}:${type}:${minutes}`, type: 'meeting.' + type, occurredAt: at(minutes), email: mail(who), data: {name: who, call: {id, title: 'First call', ...extra}}});
+  const offerEvent = (id, type, minutes, who, extra = {}) => ({eventId: `${id}:${type}:${minutes}`, type: 'proposal.' + type, occurredAt: at(minutes), email: mail(who), data: {name: who, offer: {id, revision: 1, title: 'Website', amountMinor: 121000, taxMinor: 21000, depositMinor: 36300, currency: 'EUR', ...extra}}});
+  const sales = async args => call('orbit.sales.list', args), dealOf = async name => (await sales({opportunity_id: deals[name]})).deals[0];
+
+  // A move arrives before its booking, twice, and the booking follows. The call stands at the moved time, in the company's zone.
+  const moved = callEvent('c1', 'rescheduled', 20, 'anna', {previousStart: day(2), start: day(3)});
+  assert.equal((await calendar(moved)).linked, true);
+  assert.equal((await calendar(moved)).replayed, true);
+  await calendar({...moved, data: {...moved.data, name: 'Other'}}, {status: 409});
+  await calendar(callEvent('c1', 'booked', 10, 'anna', {start: day(2)}));
+  let anna = await dealOf('anna');
+  assert.deepEqual(anna.calls.map(item => [item.state, item.starts_at, item.source, item.by]), [['booked', day(3), 'Calendar', 'tool']]);
+  assert.match(anna.calls[0].starts_local, /, 1[23]:00 \(Pacific\/Auckland\)$/);
+  const history = (await call('orbit.records.history', {kind: 'opportunity', id: deals.anna})).entries.filter(item => item.kind === 'signal.recorded' && item.by === 'Calendar');
+  assert.equal(history.length, 2);
+  assert.match(history.at(-1).subject, /^Call booked: First call · /);
+  assert.match(history.at(-1).text, /came late/);
+
+  // Held, then corrected to missed, then an older mark that arrives last: the newest word stands.
+  await calendar(callEvent('c2', 'booked', 30, 'bram', {start: at(40), end: at(70)}));
+  assert.equal((await dealOf('bram')).todo.length, 1);
+  await calendar(callEvent('c2', 'completed', 80, 'bram'));
+  await calendar(callEvent('c2', 'no_show', 90, 'bram'));
+  await calendar(callEvent('c2', 'completed', 85, 'bram'));
+  const bram = await dealOf('bram');
+  assert.equal(bram.calls[0].state, 'missed');
+  assert.equal(bram.calls[0].starts_at, at(40), 'A mark that leaves out the time keeps the time');
+  assert.equal((await call('orbit.records.read', {kind: 'opportunity', id: deals.bram})).fields.queue_reason, 'Meeting no-show');
+
+  // An offer is opened, signed and its deposit comes in. The amounts keep their tax and currency; a payment without an amount is not zero.
+  await offers(offerEvent('o1', 'sent', 100, 'anna'));
+  await offers(offerEvent('o1', 'opened', 110, 'anna'));
+  await offers(offerEvent('o1', 'signed', 120, 'anna'));
+  assert.match((await dealOf('anna')).todo[0], /deposit is not known/);
+  const pay = (id, minutes, extra, more = {}) => ({eventId: id, type: 'payment.received', occurredAt: at(minutes), ...more, data: {payment: {id, offerId: 'o1', kind: 'deposit', ...extra}}});
+  assert.equal((await offers(pay('p1', 130, {amountMinor: 36300, currency: 'EUR'}))).linked, true, 'A payment follows its offer, also without an address');
+  await offers(pay('p2', 131, {}));
+  assert.equal((await offers(pay('p3', 132, {amountMinor: 1}), {status: 400})).field, 'data.payment.currency');
+  anna = await dealOf('anna');
+  assert.deepEqual([anna.offers[0].state, anna.offers[0].opened_at, anna.offers[0].amount_minor, anna.offers[0].tax_minor, anna.offers[0].currency], ['signed', at(110), 121000, 21000, 'EUR']);
+  assert.deepEqual(anna.payments.map(item => item.amount_minor), [36300, null]);
+  const money = (await sales()).came_in;
+  assert.deepEqual(money.find(item => item.currency === 'EUR'), {currency: 'EUR', received_minor: 36300, returned_minor: 0, payments: 1, amount_unknown: 0});
+  assert.deepEqual(money.find(item => item.currency === null), {currency: null, received_minor: null, returned_minor: null, payments: 1, amount_unknown: 1});
+  const signedDeal = await call('orbit.records.read', {kind: 'opportunity', id: deals.anna});
+  assert.deepEqual([signedDeal.fields.lifecycle, signedDeal.fields.queue_reason], ['open', 'Offer signed']);
+
+  // A deal closed meanwhile keeps its later facts and stays closed.
+  await write('orbit.opp.lifecycle', {id: deals.anna, state: 'won', reason: 'Signed', expected_revision: signedDeal.ref.revision});
+  assert.equal((await calendar(callEvent('c1', 'cancelled', 140, 'anna'))).linked, true);
+  assert.equal((await call('orbit.records.read', {kind: 'opportunity', id: deals.anna})).fields.lifecycle, 'won');
+  assert.match((await call('orbit.records.history', {kind: 'opportunity', id: deals.anna})).entries.find(item => /^Call cancelled/.test(item.subject ?? '')).text, /already won\. It stays closed/);
+
+  // A person known by another address, and one with two open deals, are never guessed. One join each settles them and what follows.
+  const unknown = {...callEvent('c3', 'booked', 150, 'cleo', {start: day(1)}), email: 'cleo.private@example.test'};
+  const held = await calendar(unknown);
+  assert.deepEqual([held.linked, held.held], [false, 'Nobody here has this address']);
+  await calendar({...callEvent('c3', 'rescheduled', 151, 'cleo', {start: day(4)}), email: 'cleo.private@example.test'});
+  assert.equal((await call('orbit.waiting.list')).open_facts, 2);
+  assert.equal((await write('orbit.sales.join', {signal_id: held.id, opportunity_id: deals.cleo, contact_id: people.dina})).refused.code, 'invalid_arguments', 'Dina is not on this deal');
+  const settled = await write('orbit.sales.join', {signal_id: held.id, opportunity_id: deals.cleo});
+  assert.deepEqual([settled.joined.length, settled.contact_id, settled.address_added], [2, people.cleo, true]);
+  assert.equal((await call('orbit.waiting.list')).open_facts, 0);
+  assert.deepEqual((await dealOf('cleo')).calls.map(item => [item.state, item.starts_at]), [['booked', day(4)]]);
+  assert.equal((await offers({...offerEvent('o3', 'sent', 160, 'cleo'), email: 'Cleo.Private@example.test'})).linked, true, 'The address is known from now on');
+  assert.match((await write('orbit.sales.join', {signal_id: held.id, opportunity_id: deals.cleo})).refused.message, /not open/);
+
+  const second = await write('orbit.records.create', {kind: 'opportunity', record: {title: 'Second job', stage_id: signedDeal.fields.stage_id, contact_ids: [people.dina], primary_contact_id: people.dina}});
+  const secondId = second.id ?? second.ref?.id ?? second.record?.ref?.id;
+  assert.ok(secondId, JSON.stringify(second));
+  const two = await calendar(callEvent('c4', 'booked', 170, 'dina', {start: day(1)}));
+  assert.equal(two.held, 'This person has more than one open deal');
+  const open = (await sales()).open;
+  assert.deepEqual([open.length, open[0].signal_id, open[0].deals.length, open[0].email], [1, two.id, 2, mail('dina')]);
+  // A person settles this one on Review.
+  await request(`/api/v1/sources/unlinked/${two.id}/link`, {headers: owner, body: {type: 'opportunity', id: secondId}});
+  assert.equal((await calendar(callEvent('c4', 'cancelled', 175, 'dina'))).linked, true, 'The same call follows its deal');
+  assert.equal((await sales({opportunity_id: secondId})).deals[0].calls[0].state, 'cancelled');
+
+  // Somebody new: one join starts the deal. The contact may not be written to, and that is not a stop.
+  const fresh = await calendar({...callEvent('c5', 'booked', 180, 'eva', {start: day(1)}), email: 'eva@example.test'});
+  const started = await write('orbit.sales.join', {signal_id: fresh.id});
+  assert.deepEqual([started.created, started.stopped], [['contact', 'deal'], false]);
+  assert.equal((await call('orbit.records.read', {kind: 'contact', id: started.contact_id})).fields.contactability, 'do_not_contact');
+  assert.deepEqual((await offers({emails: ['eva@example.test']}, {path: '/stops', status: 200})).stopped, []);
+
+  // A stop said in one tool is known to the other before its next letter, under every address of the person. Only a stop travels.
+  assert.equal((await calendar({stopped: [{email: 'cleo.private@example.test', at: at(200)}, {email: 'stranger@example.test', at: at(200)}, {email: 'not an address', at: at(200)}]}, {path: '/stops', status: 200})).recorded, 2);
+  assert.deepEqual((await calendar({stopped: [{email: 'cleo.private@example.test', at: at(200)}]}, {path: '/stops', status: 200})).recorded, 0);
+  assert.deepEqual((await offers({emails: [mail('cleo'), 'cleo.private@example.test', 'stranger@example.test', mail('bram')]}, {path: '/stops', status: 200})).stopped.map(item => item.email), [mail('cleo'), 'cleo.private@example.test', 'stranger@example.test']);
+  const cleo = await call('orbit.records.history', {kind: 'contact', id: people.cleo});
+  assert.equal(cleo.entries.filter(item => item.kind === 'contactability.stopped' && item.by === 'Calendar').length, 1);
+  await request(`/api/v1/records/contact/${people.cleo}`, {method: 'GET', headers: owner});
+  assert.deepEqual(await (await request('/api/v1/sources/unlinked', {method: 'GET', headers: owner})).json(), {signals: []}, 'A stop of a stranger is not something to review');
+
+  // An erased person does not come back with what the tool still sends about the time before.
+  await request('/api/v1/records/contact/' + people.bram, {method: 'DELETE', headers: owner, body: {confirmed: true}});
+  assert.deepEqual((({id, linked, erased}) => ({id, linked, erased}))(await calendar(callEvent('c9', 'booked', 210, 'bram', {start: day(1)}))), {id: null, linked: false, erased: true});
+  assert.deepEqual((await sales()).open, []);
+
+  // Events a calendar sends today are accepted as before, with a word on what could not be read.
+  const plain = {eventId: 'plain-1', type: 'meeting.booked', subject: 'Meeting booked', occurredAt: at(220), email: mail('dina')};
+  assert.equal((await calendar(plain)).linked, true);
+  assert.match((await calendar({...plain, eventId: 'plain-2', data: {call: {}}})).unread, /^data\.call\.id/);
+  await calendar({eventId: 'x', type: 'proposal.sent', occurredAt: at(1), email: mail('dina')}, {status: 400});
+
+  // The agent hears of each fact; taking the connection back ends it at once.
+  const heard = [];
+  for (let after; ;) {
+    const page = await call('orbit.events.list', {limit: 100, ...(after ? {after} : {})});
+    heard.push(...page.events.map(item => item.type));
+    if (!page.events.length && page.cursor === after) break;
+    after = page.cursor;
+  }
+  for (const type of ['meeting.booked', 'meeting.cancelled', 'proposal.signed', 'payment.received', 'contact.stopped']) assert.ok(heard.includes(type), type);
+  await request('/api/v1/sources/' + plainSource(await offers({}, {path: '/stops', status: 200})), {method: 'DELETE', headers: owner, body: {confirmed: true}});
+  await offers({}, {path: '/stops', status: 403});
+  assert.equal((await dealOf('cleo')).offers.length, 1, 'What was said stays on the deal');
+  await policy({paused: true});
+  assert.equal((await write('orbit.sales.join', {signal_id: fresh.id})).refused.code, 'agents_paused');
+  assert.equal((await calendar(callEvent('c5', 'cancelled', 230, 'eva'))).linked, true, 'The same call follows its deal, whatever the address');
+  assert.equal(outbound, 0);
+  console.log('Sales facts proof passed');
+} finally {
+  await runtime.teardown();
+  await fixture.dispose();
+}
+function plainSource(answer) {return answer.source;}

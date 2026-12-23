@@ -28,7 +28,8 @@ export async function meetingContext(db:D1Database,signalId:string){
  const text=(value:unknown)=>typeof value==='string'&&value?value:null;
  const participants=Array.isArray(data.participants)?data.participants.filter((value):value is string=>typeof value==='string'):[];
  const noteTarget=links.find(ref=>ref.type==='opportunity')??links.find(ref=>ref.type==='company')??links[0]!;
- return {signal,links,participants,start:text(data.start),end:text(data.end),noteTarget};
+ const call=data.call&&typeof data.call==='object'?data.call as Record<string,unknown>:{};
+ return {signal,links,participants,start:text(data.start)??text(call.start),end:text(data.end)??text(call.end),noteTarget};
 }
 
 async function attendees(db:D1Database,participants:string[],linked:RecordRef[],exactOnly=false){
