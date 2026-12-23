@@ -1,9 +1,11 @@
 import {quoted} from '../../shared/quoted';
 import {taskInstant} from '../tasks/time';
 
+/** A date in numbers alone with the year last, also behind a weekday or a time. */
+export const numericDate=/(?:^|\s)(\d{1,2})[-/.](\d{1,2})[-/.](?:\d{4}|\d{2})(?!\d)/;
 /** 03/04/2024 is 3 April in London and 4 March in New York. The file does not say which, so Orbit does not choose. */
 export function unclearDate(value:string){
- const [,first,second]=/^\s*(\d{1,2})[/.\-\s](\d{1,2})[/.\-\s]\d{2,4}\b/.exec(value)??[];
+ const [,first,second]=numericDate.exec(value)??/^\s*(\d{1,2})\s(\d{1,2})\s\d{2,4}\b/.exec(value)??[];
  return !!first&&first!==second&&Number(first)<=12&&Number(second)<=12;
 }
 const unclear=(value:string)=>`The date ${quoted(value)} does not say which number is the day and which is the month. Write it as YYYY-MM-DD.`;

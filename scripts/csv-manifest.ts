@@ -4,6 +4,7 @@ import {basename, dirname, resolve} from 'node:path';
 import {z} from 'zod';
 import {defaultMapping, fields, importInput, kinds, type ImportFile, type ImportKind} from '../src/core/features/imports/contracts';
 import {parseCsv} from '../src/core/shared/csv';
+import {datesInOrder} from './csv-dates';
 import {splitFile, writtenCsv} from './import-files';
 
 const linkable = ['company','contact','deal'] as const;
@@ -23,6 +24,8 @@ const manifestSchema = z.object({
   pipeline:z.string().min(1).optional(),
   /** One column that names a record of any type, as many CRMs write it on notes and tasks. */
   parent:z.string().min(1).optional(),
+  /** Which way round this file writes dates such as 05/01/2027. */
+  dates:z.enum(['day-first','month-first']).optional(),
   separator:z.enum([';',',','|']).default(';'),
  }).strict()).min(1),
  stages:z.record(z.string(),z.object({pipeline:z.string().min(1),stage:z.string().min(1),outcome:z.enum(['open','won','lost']).optional()}).strict()).default({}),
@@ -93,6 +96,7 @@ export async function readCsvExport(path:string){
    for(const row of rows) row.push(Number(row[at])>0 ? String(Number((1/Number(row[at])).toFixed(12))) : row[at]);
    headers.push(header);
   }
+  datesInOrder(name,headers,rows,mapping,file.dates);
   const stage = mapping.stage, pipeline = file.pipeline;
   if(pipeline){
    if(file.kind!=='deal' || !stage) throw new Error(`${name}: “pipeline” belongs to a deal file with a stage column.`);
