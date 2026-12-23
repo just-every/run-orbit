@@ -1,5 +1,6 @@
 import {verifyRerGrant} from '../../../modules/import-kit/door/grants';
 import {OWNER_CLAIM_STATUS_PATH,ownerClaimStatusResponse,type OwnerClaimStatusTrust} from '../../../base/owner-claim-status';
+import {importSwitch} from '../../../owner-claim/import-switch.mjs';
 import type {PlatformBindings} from '../../platform/assets';
 
 export {OWNER_CLAIM_STATUS_PATH};
@@ -14,6 +15,7 @@ function trust(bindings:PlatformBindings):OwnerClaimStatusTrust|null {
 }
 
 /** Run Edit Run's app.verify_owner: a signed, repeatable read of the claimed owner, answered before any sign-in. */
-export function ownerClaimStatus(request:Request,bindings:PlatformBindings){
-  return ownerClaimStatusResponse(request,{trust:()=>trust(bindings),verify:verifyRerGrant,db:bindings.DB,deployment:bindings});
+export async function ownerClaimStatus(request:Request,bindings:PlatformBindings){
+  const importDoor=await importSwitch(bindings.DB,{setting:bindings.RER_IMPORT_DOOR}).then(rule=>rule.open,()=>undefined);
+  return ownerClaimStatusResponse(request,{trust:()=>trust(bindings),verify:verifyRerGrant,db:bindings.DB,importDoor,deployment:bindings});
 }

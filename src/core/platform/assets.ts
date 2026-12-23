@@ -15,6 +15,7 @@ export interface PlatformBindings {
   RER_OWNER_CLAIM_INSTALLATION_ID?: string;
   RER_OWNER_CLAIM_APP_ORIGIN?: string;
   RER_OWNER_CLAIM_PUBLIC_KEYS?: string;
+  RER_IMPORT_DOOR?: string;
   MAIL_REPLY_TO?: string;
   SENDGRID_UNSUBSCRIBE_GROUP_ID?: string;
   RER_MAIL_RELAY_SECRET?: string;

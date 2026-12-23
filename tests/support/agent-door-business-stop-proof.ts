@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {isolatedDatabase} from './isolated-database';
+import {importSwitchProof} from './import-switch-proof';
 import {identityResponse, operatorFromRequest} from '../../src/core/features/identity';
 import {orbitAgentDoor, orbitBusinessSettings} from '../../src/core/features/agent-door';
 import {ownAgentKeyProof} from './own-agent-key-proof';
@@ -61,6 +62,7 @@ export async function agentDoorBusinessStopProof() {
       body: JSON.stringify({jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: {name, arguments: args, _meta: {'io.modelcontextprotocol/protocolVersion': '2026-07-28'}}})}));
       return {status: response!.status, body: await response!.json() as any};
     };
+    await importSwitchProof({bindings, cookie, sign, door, mcp: (name, args, claims) => mcp(name, args, business, claims)});
     const hold = async (name: string, claims: object = {}) => {
       const args = {kind: 'company', record: {name}, idempotency_key: 'stop-' + crypto.randomUUID()};
       const held = await mcp('orbit.records.create', args, business, claims);

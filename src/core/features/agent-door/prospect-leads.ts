@@ -27,7 +27,7 @@ export function prospectLeadTools(bindings: PlatformBindings) {
       + 'Give every enquiry its own opaque deliveryKey. Without one, a second enquiry from the same person and source answers duplicate and is not kept. '
       + 'orbit.prospects.read_delivery finds each kept lead by that key. Suppressed addresses are refused without storing them. '
       + 'firstEmailEvidenceId is the evidence_id orbit.prospects.contact takes. orbit.prospects.list returns the supply numbers by source.',
-    scope: prospectEvidenceScopes.write, readOnly: false, classes: ['standard'], untrusted: true,
+    scope: prospectEvidenceScopes.write, readOnly: false, imports: true, classes: ['standard'], untrusted: true,
     clauses: ['PROSPECT-001', 'PROSPECT-002'], inputSchema, outputSchema,
     classify: standard,
     summary: args => {

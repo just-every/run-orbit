@@ -164,7 +164,8 @@ test('Managed owner claim verifies RER authority and creates the native owner an
     })();
     const verified = await ownerClaimStatus(new Request(origin + '/api/rer/owner-claim-status', {method: 'POST', headers: {Authorization: `Bearer ${grant}`}, body: '{}'}), bindings);
     assert.equal(verified.status, 200);
-    assert.equal((await verified.json() as {owner: {role: string}}).owner.role, 'owner');
+    const seen = await verified.json() as {owner: {role: string}; importDoor: {enabled: boolean}};
+    assert.equal(seen.owner.role, 'owner'); assert.equal(seen.importDoor.enabled, false, 'an Orbit without a Business link answers as before');
     const cookie = claimed!.headers.get('set-cookie')!.split(';')[0]!;
     const owner = await operatorFromRequest(new Request(origin + '/app', {headers: {Cookie: cookie}}), bindings);
     assert.equal(owner?.email, bindings.OWNER_EMAIL);

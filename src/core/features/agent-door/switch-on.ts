@@ -80,7 +80,7 @@ export function switchOnTools(bindings:PlatformBindings) {
       + 'Call with preview:true first. It says which columns were read, which were guessed or ignored, and every row that was refused, partial, repeated or marked as not sent, by row number. '
       + 'A row whose time cannot be read still counts as contacted. Give dateOrder when dates could be day-first or month-first, timezone when the times are not on the workspace clock, and coveredTo when the export is complete later than its last send. '
       + 'Up to 10,000 rows. It creates no contact and sends nothing, and these sends stay out of Orbit\'s sent, reply and deal counts.',
-    scope:prospectEvidenceScopes.write,readOnly:false,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
+    scope:prospectEvidenceScopes.write,readOnly:false,imports:true,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
     inputSchema:input(sendLogInput),outputSchema:resultSchema({rows:whole,reports:items,columns:part,guessed:texts,ignored:texts,dateOrder:textOrNull,timezone:text,page:text,...loaded},Object.keys(loaded)),classify:standard,
     summary:args=>({target:{name:`Send log ${args.name ?? ''}`.trim()},items:[args.preview ? 'Preview only' : 'Load past sends for comparison. Nothing is sent.']}),
     run:async (args,ctx)=>{

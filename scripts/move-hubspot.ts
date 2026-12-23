@@ -32,7 +32,8 @@ interface Job {state:string;checkpoint:number}
 async function json<T>(request:RequestOrbit, path:string, method:'GET'|'POST'='GET', body?:unknown):Promise<T>{
  const response = await request(path,method,body);
  if(!response.ok){
-  const error = (await response.json().catch(()=>null)) as {error?:string}|null;
+  const error = (await response.json().catch(()=>null)) as {error?:string;code?:string}|null;
+  if(error?.code==='imports_closed')throw new Error(error.error);
   const reason = error?.error?.match(/^Import stopped: ([A-Z][A-Z_]+)$/)?.[1];
   throw new Error(`${method} /api/v1/${path} returned HTTP ${response.status}${reason?` (${reason})`:''}. Inspect Orbit’s import review or team settings.`);
  }
