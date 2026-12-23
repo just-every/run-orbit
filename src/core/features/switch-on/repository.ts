@@ -34,6 +34,8 @@ export class SwitchOnRepository {
     const input = parsed(sendLogInput,raw), now = this.now(), at = now.toISOString();
     const timezone = input.timezone ?? await this.db.prepare("SELECT timezone FROM workspace_settings WHERE id='workspace'").first<string>('timezone') ?? 'UTC';
     if (input.coveredTo && input.coveredTo>at) throw new RecordError(400,'The export cannot cover time that has not happened yet.');
+    if (input.sendsUntil && Date.parse(input.sendsUntil)>now.getTime()+2*366*86_400_000)
+      throw new RecordError(400,'sendsUntil can be at most two years ahead. If nobody knows the last day yet, give the day on which you will ask again.');
     const contentHash = await payloadHash(JSON.stringify([input.csv,timezone,input.dateOrder??null,input.coveredTo??null,...(input.sendsUntil || input.coveredFrom ? [input.sendsUntil??null,input.coveredFrom??null] : [])]));
     const prior = await this.db.prepare('SELECT id FROM outside_send_logs WHERE content_hash=?').bind(contentHash).first<string>('id');
     if (prior && !input.preview) return {id:prior,alreadyLoaded:true,...(await this.logs()).find(log=>log.id===prior)!.reading};
