@@ -1726,8 +1726,8 @@ before you call `orbit.prospects.contact`. It reads the policy as it is now:
   one email.
 - `blocked` or `not_set`: do not call. A person changes the policy.
 
-A No sends nothing: the next first email asks again. It also holds for that exact
-draft. A lasting yes given later does not send it, and the call answers
+A No sends nothing: the next first email asks again. It also holds for those words to
+that person, in any draft. A lasting yes given later does not send them, and the call answers
 `draft_declined` until the words change. Each
 request that waits needs its own answer, also after a yes to another one. The
 owner takes the yes back on the Agents page under **Standing approvals**. The

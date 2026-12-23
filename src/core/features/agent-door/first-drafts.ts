@@ -20,8 +20,9 @@ const askedDrafts=(where:string)=>`SELECT json_extract(a.saved,'$.summary.target
 export const declinedDrafts=askedDrafts("a.state='rejected'");
 /** Asked and not answered yet. One that ran out keeps its state, and one that was withdrawn does not. */
 export const awaitedDrafts=(now=new Date().toISOString())=>askedDrafts(`a.state IN('pending','executing') AND json_extract(a.saved,'$.expires_at')>'${now}'`);
-/** A person's No to these exact words holds under a lasting yes to others. Changed words are a new email. */
-export const draftDeclined=async(db:D1Database,id:string,revision:number)=>Boolean(await db.prepare(`SELECT 1 FROM (${declinedDrafts}) WHERE draft_id=? AND revision=?`).bind(id,revision).first());
+/** A person's No to these words for this address holds under a lasting yes to others, whichever draft holds them. Changed words are a new email. */
+export const draftDeclined=async(db:D1Database,id:string,revision:number,words:string)=>Boolean(await db.prepare(`SELECT 1 FROM (${declinedDrafts}) WHERE draft_id=?1 AND revision=?2
+  UNION ALL SELECT 1 FROM agent_door_approvals a JOIN json_each(a.saved,'$.summary.items') i ON i.value=?3 WHERE a.state='rejected'`).bind(id,revision,words).first());
 
 const saved=`(${stores.map(([drafts])=>`EXISTS(SELECT 1 FROM ${drafts} d WHERE d.opportunity_id=o.id AND (d.id,d.revision) NOT IN(SELECT draft_id,revision FROM (${declinedDrafts})))`).join(' OR ')})`;
 
