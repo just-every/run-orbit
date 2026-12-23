@@ -57,19 +57,18 @@ export async function importSwitchProof({bindings, cookie, sign, door, adopt, ke
     };
     const waits = (call: Promise<unknown>) => call.then(() => assert.fail('the rules ask first'), (error: Error) => error);
     // Rules that ask for everything ask for a look too. One yes to it lasts until the command has ended well.
-    await adopt({...held, rules: held.rules.filter((rule: {do: string}) => rule.do === 'approval')} as Policy);
+    await adopt(held);
     const look = async (path: string) => json(await (await agent())(path));
     await approve(await waits(look('settings')), /./);
     assert.deepEqual((await look('settings')).operators.map((seller: {id: string}) => seller.id), (await look('imports/owners')).owners.map((seller: {id: string}) => seller.id));
-    await adopt(held);
     const plan = async (account = source.account) => json(await (await agent())('imports/dry-run', 'POST', {...source, account}));
     await approve(await waits(plan()));
     const run = await agent(), review = await json(await run('imports/dry-run', 'POST', source)), confirm = {fingerprint: review.fingerprint, confirmed: true};
     const {next_offset: _next, _notice, ...same} = review, {job, undo: _undo, ...saved} = await json(await ask(`imports/${review.id}`));
     assert.deepEqual(same, saved, 'the person’s own session reads the same review'); assert.equal(job, null); assert.equal(review.rows.length, 250);
     const step = async () => json(await (await agent())(`imports/${review.id}/apply`, 'POST', confirm));
-    const first = await waits(applyReview(run, review));
-    await approve(first);
+    await approve(await waits(applyReview(run, review)), new RegExp(review.id));
+    await approve(await waits(applyReview(await agent(), review)));
     await adopt(autonomousPolicy());
     const checkpoint = async () => (await json(await ask(`imports/${review.id}`))).job.checkpoint as number;
     const begun = await checkpoint();

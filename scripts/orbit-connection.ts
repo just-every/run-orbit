@@ -66,6 +66,8 @@ export function agentConnection(origin:string, key:string, waitingFile:string, s
    if(said.code || said.message){
     if(held) keep(name);
     if(response!.status===401) throw new Error(`Orbit does not accept this key: it was stopped or its time is over. Nothing is lost. The owner can make a new one at ${origin}/agents/keys; put it in the same file and run the same command again.`);
+    // A yes to a look that ran out, or was given under other rules, is worth nothing. Asking anew changes nothing.
+    if(held && !write && said.code!=='approval_rejected') return call<T>(tool,args,write);
     throw new Error([said.message ?? said.code,said.next].filter(Boolean).join(' '));
    }
    const value = answer.result!.structuredContent as T, job = (value as {job?:{state:string}|null}).job;
