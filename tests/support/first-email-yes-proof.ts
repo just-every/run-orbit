@@ -88,7 +88,7 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
   // The old tool wrote to them after Orbit's first email: a second touch would be the third letter, so it is not sent.
   const reader = await db.prepare('SELECT email FROM contacts WHERE id=?').bind(approvedLead.contactId).first<string>('email');
   const logged = (days: number, status: string) => call('orbit.switch_on.load_sends', {name: 'old-tool.csv', idempotency_key: crypto.randomUUID(),
-    csv: `to,sent_at,status\n${reader},${new Date(Date.now() - days * 86_400_000).toISOString()},${status}`});
+    csv: `to,sent_at,Email Status\n${reader},${new Date(Date.now() - days * 86_400_000).toISOString()},${status}`});
   for (const [days, status] of [[0, 'sent'], [30, 'unsubscribed']] as const) {
     tick(1000);
     done(await logged(days, status));

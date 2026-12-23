@@ -30,7 +30,7 @@ const names:Record<Exclude<Field,'clock'|'copied'>,string[]> = {
   body:['body','email body','message body','body text','text','message','content'],
   step:['step','step name','step number','sequence step','touch','email number','follow up','template','template name'],
   campaign:['campaign','campaign name','sequence','sequence name','segment','list'],
-  status:['status','send status','delivery status','state','result','outcome','success','sent','email sent','is sent','was sent','ok','event','lead status'],
+  status:['status','send status','delivery status','email status','state','result','outcome','success','sent','email sent','is sent','was sent','ok','event','lead status'],
 };
 const notRecipient = /\b(from|sender|reply|cc|bcc|owner|operator|e?account|mailbox)\b/, vague = /^(e ?mail|email address|address)$/, copied = /^b?cc( (e ?mails?|address(es)?|recipients?))?$/;
 const didNotSend = /^(failed|failure|fail|error|errored|skipped|skip|dry[\s_-]?run|not[\s_-]?(yet[\s_-]?)?(sent|contacted)|unsent|pending|queued|scheduled|draft|cancell?ed|suppressed|rejected)$/i;
