@@ -145,6 +145,9 @@ export async function mailStops(f:Fixture){
  const says=(name:string)=>renderToStaticMarkup(createElement(DoNotContactReason,{record:people.find(person=>person.name===name)!}));
  assert.match(says('Asked'),/The file said they asked for no email\./);
  assert.match(says('Unknown'),/The file did not say that they agreed to email\./);
+ // Somebody the file cleared was stopped later, so the page does not blame the import.
+ const stopped=renderToStaticMarkup(createElement(DoNotContactReason,{record:{...people.find(person=>person.name==='Agreed')!,contactability:'do_not_contact'}}));
+ assert.match(stopped,/asked somebody here for no email since/);assert.doesNotMatch(stopped,/unless the file said/);
  await next.undo();
 }
 
