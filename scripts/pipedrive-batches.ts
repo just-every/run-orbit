@@ -52,10 +52,12 @@ export function applyBatches(items:Item[]):Batch[]{
 export function reviewBatches(items:Item[]):Batch[]{
  const known = new Map(items.map(item=>[itemKey(item),item]));
  const suppression = items.filter(item=>item.kind==='suppression');
- return [...byKind(items)].filter(([kind])=>kind!=='suppression').flatMap(([kind,rows])=>pieces(rows,kind==='company' || kind==='contact' ? 900 : 300).map((piece,index)=>{
+ const parts = [...byKind(items)].filter(([kind])=>kind!=='suppression').flatMap(([kind,rows])=>pieces(rows,kind==='company' || kind==='contact' ? 900 : 300).map(piece=>{
   const all = new Set(piece);
   for(const item of all) for(const [field,target] of Object.entries(linkFields)) for(const id of (item.cells[field]??'').split(';').filter(Boolean)){const record = known.get(`${target}:${id}`); if(record) all.add(record);}
-  if(kind==='company' && index===0) for(const item of suppression) all.add(item);
-  return batch(byKind([...all]));
+  return all;
  }));
+ if(suppression.length && !parts.length) parts.push(new Set());
+ for(const item of suppression) parts[0].add(item);
+ return parts.map(all=>batch(byKind([...all])));
 }
