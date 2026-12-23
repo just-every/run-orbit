@@ -58,4 +58,17 @@ Import source bytes, reviews, job authority and live undo metadata are private t
 
 For SendGrid unsubscribe reflection, configure Orbit's trusted product-scoped event relay (RER product `orbit`) or the native verified webhook. Provider-side suppression alone cannot update Orbit. The signed relay must forward unsubscribe/bounce events with the Orbit delivery correlation; forged posts are rejected. No shared provider webhook setting is changed by this importer.
 
+## Leaving Orbit
+
+An archive made with `rer export` goes back into Orbit. To go on with another service, turn it into plain CSV files. On the computer that runs Orbit, stop Orbit, then:
+
+```sh
+rer export --output exports/leaving.rer
+pnpm exec tsx scripts/leave-orbit.ts exports/leaving.rer ../leaving-orbit
+```
+
+This writes one file for each kind of record into a new folder: companies, people, deals with stage, value and close reason, the people on each deal, notes, calls, meetings, emails, tasks, payments, requests, form answers, stages and team. IDs tie the files together, `old_id` is the number from the service you came from, and `may_be_mailed` keeps every stop. A price nobody knows stays empty. The command prints how many lines each file holds, so you can compare them with Orbit, and names the tables it did not write. Your forms, saved reports, settings and unsent drafts stay in the archive.
+
+Mail that customers sent to a mailbox Orbit is not connected to is not in Orbit, and neither are attachments an import left behind: save both from where they are. The folder holds all your customer data, so keep it private. The command reads local archives; it does not read the file that Settings › Data downloads from a hosted Orbit.
+
 The HubSpot export labels were checked against the official record export, contact, company, deal, [activity properties](https://knowledge.hubspot.com/properties/hubspots-default-activity-properties) and notes documentation on 11 November 2026. The Pipedrive recipe was checked on 12 October 2026. Validation uses synthetic vendor-shaped CSVs, including the separately prepared notes/suppression recipes. No real vendor account or real customer export was supplied; real-export roundtrip remains unverified.
