@@ -8,6 +8,7 @@ import {check} from '../access/errors';
 import {AgentAccess} from './native-access';
 import {objectSchema,outputSchema,standard} from './records';
 import {refused} from './answers';
+import {publicPageWords} from './form-approval';
 
 const create=z.object({form:formSchema,landing:landingSchema}).strict();
 const operation=z.object({operationId:z.string().uuid()}).strict();
@@ -155,8 +156,8 @@ export function formTools(bindings:PlatformBindings){
     const form=await forms.entity(page.formId,'form');
     check(form.revision===input.formRevision,'Compile the current revision first.');
     return {target:{id:input.operationId,name:ctx.origin+page.path},items:[
-     'Public enquiry page',form.body_json,'Exact artifact '+page.hash,'New capture terms '+JSON.stringify(input.capture),
-     'Replaces '+input.state+' authority '+input.authorityId,
+     ...await publicPageWords(bindings.DB,JSON.parse(form.body_json),input.capture),
+     'Exact page '+page.hash+', replaces '+input.state+' '+input.authorityId,
     ]};
    },
    run:async(args,ctx)=>{

@@ -95,7 +95,12 @@ try{
  async function authorize(held){
   const reviewPath='/agents/api/approvals/'+held.meta['com.runeditrun/approval'].id;
   const {approval}=await (await native(reviewPath)).json();
-  if(approval.tool==='orbit.forms.publish')assert.match(JSON.stringify(approval.summary),/I want product news/);
+  if(approval.tool==='orbit.forms.publish'){
+   // The person who says yes reads the page’s words, not its source.
+   const words=approval.summary.items.join('\n');
+   for(const line of ['Heading: Enquire','Text: Synthetic enquiry','Asks for: Email','their consent to hear from you: I want product news','does not open a deal'])assert.ok(words.includes(line),line+' in '+words);
+   assert.doesNotMatch(words,/[{}]/);
+  }
   const mark={revision:approval.revision,summary_sha256:approval.summary_sha256};
   assert.equal((await worker.agentPost(reviewPath+'/approve',mark)).status,403);
   assert.equal((await native(reviewPath+'/approve',mark)).status,200);
