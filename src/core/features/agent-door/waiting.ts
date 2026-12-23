@@ -8,6 +8,7 @@ import {askedToStop} from './correspondence';
 import {askedToLeave,enquirer,personBlocked,personFacts,projectEnquiries,type Deal,type PersonRow} from './enquiries';
 import {fullSeller} from './evidence';
 import {lastAnswers} from './mail-since';
+import {answerScope,conversationTool} from './prospect-conversation';
 import {items,objectSchema,resultSchema,standard,textOrNull} from './records';
 
 /** The deal it came to was decided afterwards, so nobody is waiting on it. */
@@ -63,7 +64,8 @@ export async function formAnswers(db:D1Database,ids:string[],person:string){
  }));
 }
 
-async function replies(db:D1Database,ids:string[],person:string){
+async function replies(db:D1Database,ids:string[],person:string,scopes:readonly string[]){
+ const missing=[conversationTool.scope,answerScope].find(scope=>!scopes.includes(scope));
  const {results}=await db.prepare(`WITH ${conversationMail} SELECT s.id,c.id AS contact_id,
    (SELECT json_group_array(json_object('id',o.id,'lifecycle',o.lifecycle,'owner_id',o.owner_id) ORDER BY o.lifecycle='open' DESC,o.lifecycle='won' DESC,o.updated_at DESC)
     FROM opportunity_contacts oc JOIN opportunities o ON o.id=oc.opportunity_id WHERE oc.contact_id=c.id) AS deals,
@@ -77,7 +79,8 @@ async function replies(db:D1Database,ids:string[],person:string){
    :row.unread?'Another letter from this person is not linked to them yet. A person links it under Review, Unlinked replies.'
    :!last?'Orbit holds no email to this person that this answers. A person writes this one.'
    :last.by!==person?'Another seller wrote the last email to this person, so that seller answers.'
-   :!deal?'None of this person’s deals is yours. Its owner answers, or a person assigns the deal to you.':null;
+   :!deal?'None of this person’s deals is yours. Its owner answers, or a person assigns the deal to you.'
+   :missing?`Your access does not include ${missing}, which an answer needs. Ask the person who connected you to grant it.`:null;
   return [row.id,{opportunity_ids:deals.map(deal=>deal.id),answer:why_not?{why_not}:{answer_with:{tool:'orbit.prospects.continue',reply_signal_id:row.id,message_id:last!.id,opportunity_id:deal!.id,contact_id:row.contact_id}}}] as [string,Detail];
  }));
 }
@@ -85,7 +88,7 @@ async function replies(db:D1Database,ids:string[],person:string){
 async function details(db:D1Database,rows:Waiting[],ctx:ToolContext){
  const ids=(kind:Waiting['kind'])=>rows.filter(row=>row.kind===kind).map(row=>row.id),person=ctx.person.id;
  const [website,own,letters]=await Promise.all([
-  ids('enquiry').length?projectEnquiries(db,ids('enquiry'),ctx):[],ids('form').length?formAnswers(db,ids('form'),person):[],ids('reply').length?replies(db,ids('reply'),person):[]]);
+  ids('enquiry').length?projectEnquiries(db,ids('enquiry'),ctx):[],ids('form').length?formAnswers(db,ids('form'),person):[],ids('reply').length?replies(db,ids('reply'),person,ctx.scopes):[]]);
  return new Map<string,Detail>([...own,...letters,...website.map(item=>
   [item.id,{opportunity_ids:item.opportunity_ids,answer:'why_not' in item?{why_not:item.why_not!}:{answer_with:item.answer_with}}] as [string,Detail])]);
 }
