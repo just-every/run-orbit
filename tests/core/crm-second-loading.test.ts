@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {importCopies} from '../support/crm-import-privacy';
 import {launchFixture} from '../support/launch-fixture';
+import {suppressionHashes,suppressionPredicate} from '../../src/core/features/records/suppression';
 import {addNew,change,export1,grow,secondLoading} from '../support/second-loading-proof';
 
 test('RECORD-008 a second loading with one new opt-out completes and leaves earlier stops as they are',async()=>{
@@ -124,12 +125,24 @@ test('RECORD-008 a second loading costs what its new rows cost, and either loadi
 test('RECORD-008 a record erased in Orbit does not hold up the next loading',async()=>{
  const f=await launchFixture(),kit=await secondLoading(f);try{
   assert.equal((await (await kit.load(export1())).apply())!.state,'completed');
-  assert.ok((await f.request(`records/contact/${await kit.idOf('contacts','name','Jonas Voss')}`,'DELETE',{confirmed:true})).ok);
+  for(const name of ['Jonas Voss','Cleo Dunn'])assert.ok((await f.request(`records/contact/${await kit.idOf('contacts','name',name)}`,'DELETE',{confirmed:true})).ok);
+  const cleo=await suppressionHashes(f.db,'cleo@thames.example.com'),stopped=()=>f.db.prepare(`SELECT ${suppressionPredicate(cleo)} AS found`).first('found');
+  assert.equal(await stopped(),0);
   const files=export1();addNew(files);
-  const two=await kit.load(files);
-  assert.match(two.report.notCarried.find(row=>row.id==='Contacts.csv row 3')!.reason,/erased in Orbit/);
+  // The old system still has both: one opted out since, one is on its list. A row before them spans two lines.
+  files['Contacts.csv'].splice(1,0,'p0,Ana,"Eva, the\nfirst",Lind,c1,eva@kettle.example.com,0,false');
+  change(files,'Contacts.csv','p3','Email Opt Out','true');
+  files['Tasks.csv'].push('t8,Ana,Whisper to him,2099-02-03,p2,,Not Started,High');
+  files['Stops.csv']=['Email,Reason','jonas@kettle.example.com,Opted out','dora@thames.example.com,Opted out'];
+  const two=await kit.load(files,value=>value.files.unshift({kind:'suppression',path:'Stops.csv',mapping:{email:'Email',reason:'Reason'}}));
+  for(const id of ['Contacts.csv row 4','Contacts.csv row 5','Tasks.csv row 5'])assert.match(two.report.notCarried.find(row=>row.id===id)!.reason,/erased in Orbit/);
   assert.equal((await two.apply())!.state,'completed');
-  assert.deepEqual((await kit.people()).map(row=>row.split('|')[0]),['Anke Brandt','Cleo Dunn','Dora Ek','Nora New']);
+  assert.deepEqual((await kit.people()).map(row=>row.split('|').slice(0,3).join('|')),['Anke Brandt|anke@kettle.example.com|contactable','Dora Ek|dora@thames.example.com|do_not_contact',
+   'Eva, the\nfirst Lind|eva@kettle.example.com|contactable','Nora New|nora@new.example.com|contactable']);
+  const copies=await importCopies(f.db);
+  assert.ok(copies.includes('p0,Ana,"Eva, the\nfirst",Lind,c1,eva@kettle.example.com,0,false'),'The kept original has every other row as it was');
+  for(const said of ['jonas@','Voss','cleo@','Dunn','Whisper'])assert.ok(!copies.includes(said),`${said} is in no plan, stop, reference or original`);
+  assert.equal(await stopped(),1,'The new stop holds without the address');
  }finally{await kit.done();await f.dispose();}
 });
 test('RECORD-008 erasing a person also clears a later file that had them again',async()=>{
