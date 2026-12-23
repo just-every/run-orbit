@@ -83,6 +83,21 @@ export async function prospectResearchTouchProof({tick, bindings, door, cookie, 
   assert.equal(sends.length, sentBefore);
   await db.prepare('DELETE FROM outside_send_logs WHERE id=?').bind(log.id).run();
 
+  // An old tool still sends. Until its sends up to today are loaded, nobody knows whether it wrote yesterday, so the agent's email stays here.
+  const dayOf = (ago: number) => new Date(Date.now() - ago * day).toISOString().slice(0, 10), others = `to,sent_at,status\nother@old-tool.example.test,${dayOf(3)}T09:00:00Z,unsubscribed`;
+  const running = done(await call('orbit.switch_on.load_sends', {name: 'old-tool.csv', csv: others, sendsUntil: dayOf(-5), idempotency_key: 'research-old-tool'}));
+  assert.deepEqual([running.oldTool.outOfDate, running.oldTool.sendsUntil, running.stopped], [true, dayOf(-5), {people: 1, emails: ['other@old-tool.example.test']}]);
+  const behind = await touch(eligible, 'research-touch-old-tool');
+  assert.equal(code(behind)?.code, 'send_log_out_of_date', JSON.stringify(behind.body));
+  assert.match(behind.body.result.content[0].text, /still sends until/);
+  assert.ok(done(await call('orbit.start.read', {}, 'records:read')).next.some((step: any) => step.tool === 'orbit.switch_on.load_sends'));
+  // A quiet day is loaded too, and then the next refusal is about the person again.
+  const quiet = done(await call('orbit.switch_on.load_sends', {name: 'quiet.csv', csv: 'to,sent_at,status', coveredTo: new Date().toISOString(), idempotency_key: 'research-quiet'}));
+  assert.deepEqual([quiet.sends, quiet.oldTool.outOfDate], [0, false]);
+  assert.ok(!done(await call('orbit.start.read', {}, 'records:read')).next.some((step: any) => step.tool === 'orbit.switch_on.load_sends'));
+  assert.equal(sends.length, sentBefore);
+  await db.prepare('DELETE FROM outside_send_logs').run();
+
   // Prepared under the company's held policy, then the identity changes.
   await adopt(heldPolicy());
   const held = await touch(eligible, 'research-touch-stale');

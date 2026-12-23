@@ -63,11 +63,12 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
 }
 
 function Needs({plan}:{plan:SwitchOnPlan}) {
-  const {logs,counts,coverage,senderReady,notes} = plan, untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
+  const {logs,counts,coverage,oldTool,senderReady,notes} = plan, untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
   const needs = [
     !logs.length && <><a href="#send-logs">Load an export</a> of what your scripts have sent.</>,
     counts.contacted>0 && <>Decide what happens to the {count(counts.contacted,'person','people')} already contacted. An agent cannot send a first email to anyone in your files unless you approve it. It can still answer what they ask after your scripts last wrote, and their replies.</>,
-    logs.length>0 && <>Stop your scripts, then load one last export before switching on.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
+    oldTool?.outOfDate && <>Your old tool still sends until {day(oldTool.sendsUntil)}. Export what it sent and load the file: until Orbit knows its sends up to today, no agent starts an email.</>,
+    logs.length>0 && !oldTool && <>Stop your scripts, then load one last export before switching on.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
     untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. To show when, remove that file and load a corrected one.</>,
     !senderReady && <>Set up the <a href="/app/settings/mail#mail-sender">mail sender</a>. Orbit cannot send yet.</>,
     ...(notes?.needs ?? []).map(need=><>{notes?.by ?? 'Your manager'} asks: {need}</>),

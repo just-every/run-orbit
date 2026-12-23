@@ -1424,11 +1424,17 @@ a full operator.
    or were skipped. `repeated` rows count once.
 2. When `dateOrder` is `unclear`, dates such as 03/04/2026 were left without a
    time. Ask the owner, then pass `day-first` or `month-first`. Pass `timezone`
-   when the file's times are not on the workspace clock, and `coveredTo` when the
-   export was complete later than its last send. Then call again without `preview`.
+   when the file's times are not on the workspace clock. Pass `coveredFrom` and
+   `coveredTo` when the export is complete from before its first send or until after
+   its last: an export of all of December begins on 1 December, whenever the first
+   email went. Without them a comparison of that month calls its numbers `known`, a
+   minimum. Then call again without `preview`.
    Loading the same file twice changes nothing. A send in two files shows once.
    A file holds at most 2 MB, here and on the owner's page, so split a larger
    export. A call that waits for a yes holds 1.8 MB.
+   `stopped` names the people the file says opted out, complained or bounced, and
+   `replied` those who answered the old email. Record each stop with
+   `orbit.contacts.record_refusal`; a loaded file marks nobody as do-not-contact.
 3. Call `orbit.switch_on.propose` (`prospects:write`) with up to 50 emails per
    call: `email`, `step`, `sendAt`, `subject`, `body` and `reason`. Name the steps
    as you like. A past `sendAt` replays what you would have done in recent weeks.
@@ -1462,11 +1468,35 @@ policy asks a person to approve your call, the approval shows the earlier contac
 their approval sends it. If a log is loaded after you asked, the old request is refused
 with the same code: ask again so that they see it. An answer to an enquiry is refused
 the same way when a loaded log shows an email since they asked, or one without a date.
-Earlier emails do not stop the answer. A loaded log does not affect a follow-up on an
-Orbit thread.
+Earlier emails do not stop the answer. The second touch after an Orbit email is refused
+when a loaded log shows an email since that one, or says that the person opted out,
+complained or bounced. A loaded log does not affect letters to someone who has written
+back.
 Orbit knows only the logs that are loaded, so still check `standing`, and `afterLog`,
 before you write. `senderReady` says only that a sender is connected. `mail` in
 `orbit.start.read` also says whether mail to people outside the company is on.
+
+### When the old tool still sends
+
+A company that moves in may let the old tool finish a sequence. Say so once: load its
+export of sent mail with `sendsUntil`, the last day on which it sends. Then:
+
+- `oldTool` in `orbit.switch_on.load_sends` and `orbit.switch_on.read`, and `old_tool` in
+  `orbit.start.read`, give `loadedTo`, `neededTo` and `outOfDate`. `neededTo` is the start
+  of today on the company's clock, or the end of the last day once that has passed.
+- While `outOfDate` is true, an email you start (a first email, a second touch, a new
+  letter) answers `send_log_out_of_date` and sends nothing. Load the export with
+  `coveredTo` as the moment it was made, then send the same call again. An export
+  without rows is loaded the same way and says that nothing went out.
+- An email a person has approved waits instead. Orbit looks again within the hour, sends it
+  once the log reaches far enough, and ends it if the log shows a newer email to that person.
+- Answers to an enquiry or a letter go at any time.
+- To name another last day, load an export with the new `sendsUntil`. The newest file that
+  names one counts.
+
+Orbit cannot see what the old tool sends later on the same day, and a person's own emails and
+scheduled messages do not wait for the log. Ask the owner to take the people you will write to
+out of the old sequence.
 
 ### Show what would have happened
 
@@ -1482,6 +1512,9 @@ really sent, with `new`, what Orbit would have sent:
   or hold rows that could not be fully read.
 - `better` is `old`, `new` or `same` only where the records show it. A reply is known
   only for an email that was sent, so nothing says whether Orbit's would have had one.
+- Who was a customer already and who had said no comes from the records in Orbit. Bring
+  the people and deals over first: before that, both rows cannot count anybody, and
+  `not_compared` says how many of the people are not in Orbit.
 - Orbit's side assumes the scripts stopped and Orbit started when the period began.
   Someone they wrote to before that is held back for the owner, so a high number held
   back can come from this assumption alone. Someone who opted out during the period

@@ -1,4 +1,5 @@
 import {contactEmailKey} from '../records/identity';
+import {saysStop} from './logged-contact';
 import {isClock,sendTimes,type DateOrder} from './send-times';
 
 /** One send found in a company's own export. A send whose time is unknown is still a send. */
@@ -10,6 +11,8 @@ export interface LoggedSend {
 export interface RowReport {kind:'refused'|'partial'|'not_sent'|'repeated';reason:string;rows:number[]}
 export interface LogReading {
   rows:number; sends:LoggedSend[]; reports:RowReport[];
+  /** Who the file says must not be written to again, and who it says replied, sent to or not. */
+  stopped:string[]; replied:string[];
   columns:Partial<Record<Field,string>>; guessed:Field[]; ignored:string[];
   dateOrder:DateOrder|'unclear'|null;
 }
@@ -75,8 +78,9 @@ function delimiterOf(text:string) {
   return [',','\t',';','|'].map(mark=>({mark,count:first.split(mark).length})).sort((a,b)=>b.count-a.count)[0]!.mark;
 }
 
-/** Reads an export of what a company's own scripts sent. Every row that is not kept whole is reported with its row number. */
-export function readSendLog(source:string, options:{timezone:string;dateOrder?:DateOrder;now:Date}):LogReading {
+/** Reads an export of what a company's own scripts sent. Every row that is not kept whole is reported with its row number.
+ * `complete` says that the export is known to reach a time, so one without rows says that nothing was sent. */
+export function readSendLog(source:string, options:{timezone:string;dateOrder?:DateOrder;now:Date;complete?:boolean}):LogReading {
   const text = source.replace(/^\uFEFF/,'');
   if (new TextEncoder().encode(text).length>maxLogBytes) throw new SendLogError('This file is over 2 MB. Split it and load each part. Nothing was loaded.');
   const {rows:all,joined} = table(text,delimiterOf(text));
@@ -89,7 +93,11 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
   const headerless = first.some(cell=>addresses(cell).length);
   const headers = headerless ? first.map((_,index)=>`Column ${index+1}`) : first.map((cell,index)=>cell.trim() || `Column ${index+1}`);
   const rows = all.slice(headerless ? start : start+1).map((cells,index)=>({cells,number:index+start+(headerless ? 1 : 2)})).filter(row=>row.cells.some(cell=>cell.trim()));
-  if (!rows.length) throw new SendLogError('This file has column names but no rows.');
+  if (!rows.length) {
+    const recipient = headers.find(header=>names.recipient.includes(words(header)));
+    if (!options.complete || !recipient) throw new SendLogError('This file has column names but no rows. If nothing was sent, load it again with coveredTo as the moment it was exported.');
+    return {rows:0,sends:[],reports:[],stopped:[],replied:[],guessed:[],dateOrder:null,columns:{recipient},ignored:[]};
+  }
   if (rows.length>maxLogRows) throw new SendLogError(`This file has ${rows.length} rows. Load up to ${maxLogRows} at a time. Nothing was loaded.`);
 
   const labels = headers.map(words), taken = new Map<Field,number>(), guessed:Field[] = [];
@@ -140,7 +148,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     if (entry.rows.at(-1)!==row) entry.rows.push(row);
     reports.set(key,entry);
   };
-  const latest = options.now.getTime()+86_400_000, sends:LoggedSend[] = [], seen = new Set<string>();
+  const latest = options.now.getTime()+86_400_000, sends:LoggedSend[] = [], seen = new Set<string>(), stopped = new Set<string>(), replied = new Set<string>();
   for (const row of rows) {
     const written = [value(row,'recipient'),...copies.map(column=>row.cells[column] ?? '')].join(' , ');
     let people = addresses(written);
@@ -157,6 +165,8 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     }
     if (row.cells.length>headers.length && row.cells.slice(headers.length).some(cell=>cell.trim())) report('partial','there are more cells than columns, so check the subject and time',row.number);
     const status = value(row,'status');
+    if (saysStop(status)) for (const email of people) stopped.add(email);
+    else if (/repl(y|ied)|answered/i.test(status)) for (const email of people) replied.add(email);
     if (didNotSend.test(status) || (saysNo.test(status) && asksIfSent.test(labels[taken.get('status')!]!))) { report('not_sent',`the file says "${status.toLowerCase()}"`,row.number); continue; }
     if (!status && taken.has('status') && asksIfSent.test(labels[taken.get('status')!]!)) report('partial','it does not say whether it was sent, so it counts as sent',row.number);
     let sentAt:string|null = null, dayOnly = false;
@@ -177,7 +187,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
   }
   const kept = new Set([...taken.values(),...copies]);
   return {
-    rows:rows.length,sends,reports:[...reports.values()],guessed,dateOrder:times.order,
+    rows:rows.length,sends,reports:[...reports.values()],stopped:[...stopped],replied:[...replied].filter(email=>!stopped.has(email)),guessed,dateOrder:times.order,
     columns:Object.fromEntries([...[...taken].map(([field,column])=>[field,headers[column]!]),...(copies.length ? [['copied',copies.map(column=>headers[column]!).join(', ')]] : [])]),
     ignored:headers.filter((_,column)=>!kept.has(column)),
   };

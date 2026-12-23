@@ -36,7 +36,8 @@ import {fullSeller} from './evidence';
 import {draftDeclined} from './first-drafts';
 import {draftRefusal} from './draft-refusal';
 import {customerSender, senderMissing} from './mail-sender';
-import {loggedContact, loggedContactFence, type LoggedContact} from '../switch-on/logged-contact';
+import {loggedContact, loggedContactFence, type LoggedContact, type LoggedReason} from '../switch-on/logged-contact';
+import {readOldTool} from '../switch-on/old-tool';
 import {AgentAccess, agentDatabase} from './native-access';
 import {assertStanding, firstEmailStanding, standingFence} from './first-emails';
 import {objectSchema, outputSchema, string} from './records';
@@ -146,7 +147,10 @@ function candidateSql(db:D1Database, basis:Basis) {
 }
 
 /** The line a person approves when their own scripts already wrote to this contact. */
-const loggedLine = ({sends,last,asked}:LoggedContact) => `Already contacted outside Orbit${asked ? ' since they asked' : ''}: ${sends} email${sends===1 ? '' : 's'} in the loaded send log${last ? `, the last on ${last.slice(0,10)}` : ''}. Approving sends ${asked ? 'an answer as well' : 'another first email'}.`;
+const loggedLine = ({sends,last,stopped,reason}:LoggedContact) => `Already contacted outside Orbit${{first:'',answer:' since they asked',second_touch:' as well'}[reason]}: ${sends} email${sends===1 ? '' : 's'} in the loaded send log${last ? `, the last on ${last.slice(0,10)}` : ''}.${stopped ? ' The log says that this person opted out, complained or could not be reached.' : ''} Approving sends ${{first:'another first email',answer:'an answer as well',second_touch:'one more'}[reason]}.`;
+/** When the second touch counts from: the email it follows. */
+const firstTouchAt = (db:D1Database, message:unknown) => db.prepare(`SELECT coalesce(first_attempt_at,approved_at) AS at FROM (
+  SELECT id,first_attempt_at,approved_at FROM outbound_messages UNION ALL SELECT id,first_attempt_at,approved_at FROM record_mail_outbound_messages) WHERE id=?`).bind(message).first<string>('at');
 
 /** The shared door already decides policy. Read that execution's admission
  * against the live signed revision, Pause and revocations in the send fence. */
@@ -306,15 +310,19 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     if (optOut.refusal) throw new ToolRefusal('native_unavailable',optOut.refusal,{reason:optOut.refusal});
     if (rendered.review.revision!==revision||rendered.review.recipientEmail!==candidate.recipient) throw new ToolRefusal('revision_conflict','The draft or its recipient changed after that revision. Nothing was sent.',{current_revision:rendered.review.revision,next:`Read the draft with orbit.drafts.read, then resend with revision ${rendered.review.revision} if it is still the email to send.`});
     const thread = await history?.thread(candidate.thread,rendered.review);
-    // An email the agent starts repeats any logged send. An answer repeats one only if it went after the person asked.
-    const asked = research || continuing ? null : await root.prepare('SELECT occurred_at FROM signals WHERE id=?').bind(candidate.evidence_id).first<string>('occurred_at');
-    const logged = continuing ? null : await loggedContact(root,candidate.contact_id,asked);
-    return {logged,asked,id,revision,db,sql,input,known,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut,company,heldId};
+    // An email the agent starts repeats any logged send. An answer repeats one only if it went after the person asked,
+    // and a second touch only if it went after the first. Someone in conversation is written to about what they wrote.
+    const log:{reason:LoggedReason;since:string|null}|null = known ? null
+      : continuing ? {reason:'second_touch',since:await firstTouchAt(root,args.message_id)}
+      : research ? {reason:'first',since:null}
+      : {reason:'answer',since:await root.prepare('SELECT occurred_at FROM signals WHERE id=?').bind(candidate.evidence_id).first<string>('occurred_at')};
+    const logged = log && await loggedContact(root,candidate.contact_id,log.since,log.reason);
+    return {logged,log,id,revision,db,sql,input,known,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut,company,heldId};
   }
 
   type Prepared = Awaited<ReturnType<typeof prepare>>;
   function alreadyContacted({logged,id,candidate}:Prepared, late = false) {
-    return refused('already_contacted',{recipient:candidate.recipient,sends:logged!.sends,last_sent_at:logged!.last,asked:Boolean(logged!.asked),late,
+    return refused('already_contacted',{recipient:candidate.recipient,sends:logged!.sends,last_sent_at:logged!.last,reason:logged!.reason,stopped:Boolean(logged!.stopped),late,
       draft_url:new URL(`/app/drafts/${id}`,bindings.AUTH_ORIGIN).href,log_url:new URL('/app/settings/mail/switch-on',bindings.AUTH_ORIGIN).href});
   }
   /** What a person approved must have told them about the earlier contact. A log loaded after they were asked did not. */
@@ -379,10 +387,15 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   /** An answer to the person's own enquiry or latest letter goes at any time. What the company starts keeps to the
    * hours. The verified evidence decides, never what the call or the text says. */
   const answers = ({research,thread}:Prepared) => continuing ? Boolean(thread?.replySignalId) : !research;
-  /** What holds this email now, and when it may leave: the recipient's hours, the company's mail relay or a sending limit.
-   * None of them keeps an agent from asking or a person from saying yes. */
-  async function sendingWindow(prepared:Prepared, actor:string, now:Date):Promise<Later&{code:'outside_sending_hours'|'sending_limit';reason?:string}|null> {
+  /** What holds this email now, and when it may leave: an old tool whose latest sends are not loaded, the recipient's hours,
+   * the company's mail relay or a sending limit. None of them keeps an agent from asking or a person from saying yes. */
+  async function sendingWindow(prepared:Prepared, actor:string, now:Date):Promise<Later&{code:'send_log_out_of_date'|'outside_sending_hours'|'sending_limit';reason?:string;details?:Record<string,unknown>}|null> {
     const {db,candidate,company} = prepared, keepsHours = !answers(prepared), closed = keepsHours && !permitted(now,candidate.timezone);
+    // Whether the old tool wrote to this person yesterday is unknown until its sends are loaded. Orbit looks again within the hour.
+    const tool = keepsHours ? await readOldTool(root,now) : null;
+    if (tool?.outOfDate) return {code:'send_log_out_of_date',retryAt:nextPermitted(new Date(now.getTime()+3_600_000),candidate.timezone).toISOString(),
+      failure:`Approved. It waits until the old tool’s sends up to ${tool.neededTo} are loaded, because that tool still sends until ${tool.sendsUntil}.`,
+      details:{sends_until:tool.sendsUntil,loaded_to:tool.loadedTo,needed_to:tool.neededTo}};
     const holds = [company?.hold,await deferral(db,actor,now)].flatMap(hold=>hold?.retryAt ? [{failure:hold.failure.replace(' Review and retry after the displayed time.',''),retryAt:hold.retryAt}] : []);
     if (!closed && !holds.length) return null;
     const free = new Date(Math.max(now.getTime(),...holds.map(hold=>Date.parse(hold.retryAt))));
@@ -395,7 +408,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   async function deliver(prepared:Prepared, args:Record<string,unknown>, ctx:ToolContext, later:Later|null, kept?:{wait:ApprovedWait;policy:string|number}) {
     const {db,id,revision,candidate,research,tokens,mail,optOutTransport,optOut,rendered:{review,guards}} = prepared, actor = ctx.person.id, now = new Date(ctx.now());
     // A log loaded from here on was shown to nobody, whether or not a person approved.
-    const unlogged = !continuing && !prepared.logged;
+    const unlogged = prepared.logged ? null : prepared.log;
     const access = new AgentAccess(bindings,ctx), nativeActor = await access.fullOperator();
     const write = agentDatabase(root,access,nativeActor,ctx);
     const mailWrite = isRecordMailDatabase(db) ? recordMailDatabase(write) : write;
@@ -403,7 +416,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const immediateReview = {answers:answers(prepared),renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
         ...(prepared.history?.guards(write,ctx.now())??[]),
         ...suppressionContextFence(write,tokens),
-        ...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
+        ...(unlogged ? [loggedContactFence(write,candidate.contact_id,unlogged.since,unlogged.reason)] : []),
         fence(write,prepared,ctx,prepared.heldId,ctx.now(),kept?.policy),...standingFence(write,ctx),
         ...(prepared.history?.record(write,actor)??[])
       ]};
@@ -419,7 +432,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const leaves = waits ? `${localTime(new Date(receipt.next_attempt_at!),candidate.timezone).label} (${candidate.timezone})` : '';
       ctx.emit(`message.${state}`,uri,{draftId:id,opportunityId:candidate.opportunity_id,contactId:candidate.contact_id});
       return {receipt,output:{result:{id:receipt.id,draft_id:id,contact_id:candidate.contact_id,revision,state,
-        ...(waits?{leaves_at:receipt.next_attempt_at,note:`Approved, and not sent when this answer was given. Orbit sends it once at leaves_at. Do not send it again and do not ask again while it waits. A repeat of this call returns this same answer, also after the email has gone: orbit://outreach/${receipt.id} says where it stands now. If that says it was stopped, for instance by a pause, it will not leave: ask again with a new idempotency_key.`}:{}),
+        ...(waits?{leaves_at:receipt.next_attempt_at,note:`Approved, and not sent when this answer was given. Orbit sends it once at leaves_at, or later while what failure names still holds it. Do not send it again and do not ask again while it waits. A repeat of this call returns this same answer, also after the email has gone: orbit://outreach/${receipt.id} says where it stands now. If that says it was stopped, for instance by a pause, it will not leave: ask again with a new idempotency_key.`}:{}),
         ...(prepared.thread?{opportunity_id:candidate.opportunity_id,prior_message_id:prepared.thread.messageId,
           reply_signal_id:prepared.thread.replySignalId}:{}),
         provider_message_id:receipt.provider_message_id,failure:receipt.failure,
@@ -461,7 +474,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       try {
         const committed = await mailWrite.batch([
           ...guards,optOutGuard!,...suppressionContextFence(write,tokens),
-          ...(prepared.history?.guards(write,at)??[]),...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
+          ...(prepared.history?.guards(write,at)??[]),...(unlogged ? [loggedContactFence(write,candidate.contact_id,unlogged.since,unlogged.reason)] : []),
           fence(write,prepared,ctx,message.id,at,kept?.policy),...standingFence(write,ctx),native,
           ...(route?[returnRouteStatement(mailWrite,message.id,route,new Date(at).toISOString())]:[])
         ]);
@@ -486,7 +499,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     if (submitted.state==='cancelled') {
       await db.prepare(`UPDATE outbound_messages SET claimed_at=NULL,first_attempt_at=NULL,attempt_count=0
         WHERE id=? AND state='cancelled'`).bind(message.id).run();
-      const logged = unlogged ? await loggedContact(root,candidate.contact_id,prepared.asked) : null;
+      const logged = unlogged && await loggedContact(root,candidate.contact_id,unlogged.since,unlogged.reason);
       if (logged) throw alreadyContacted({...prepared,logged},ctx.approvers.length>0);
       await assertStanding(root,ctx);
     }
@@ -589,7 +602,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       await approvedKnowing(prepared,ctx);
       const later = await sendingWindow(prepared,ctx.person.id,new Date(ctx.now()));
       // Nobody said yes to this one, so nothing is kept. The agent sends it when the time comes.
-      if (later && !ctx.approvers.length) throw refused(later.code,{reason:later.reason,retry_at:later.retryAt});
+      if (later && !ctx.approvers.length) throw refused(later.code,later.details ?? {reason:later.reason,retry_at:later.retryAt});
       if (continuing && reviews.get(args)!==(await summary(prepared)).items.at(-1)) throw refused('approval_evidence_changed');
       if (ctx.approvers.length) {
         const expected = (await summary(prepared)).items.at(-1);

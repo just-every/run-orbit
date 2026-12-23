@@ -4,6 +4,7 @@ import {customerSignalSql} from '../signals/test-events';
 import {shownState} from '../outreach/approved-wait';
 import {RecordError} from '../records/shared';
 import {planScope,type ActualSend,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
+import {readOldTool} from './old-tool';
 import {parsed,SwitchOnRepository} from './repository';
 
 const mostPlanned = 1000;
@@ -95,6 +96,9 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
     all<{contact_id:string;at:string}>(`SELECT l.record_id AS contact_id,s.received_at AS at FROM signals s ${linked} AND s.type='email.replied' AND ${customerSignalSql()}
       UNION ALL SELECT l.record_id,t.occurred_at ${imported} AND json_extract(t.payload_json,'$.direction')='received' ORDER BY 2`,ids,ids),
   ]);
+  // The files come oldest first. What a later export says became of a send replaces what an earlier one said.
+  const latest = new Map(logged.flatMap(row=>row.fingerprint && row.status ? [[row.fingerprint,row.status] as const] : []));
+  for (const row of logged) row.status = latest.get(row.fingerprint ?? '') ?? row.status;
   const seen = new Set<string>(), reached = new Set(JSON.parse(keys) as string[]);
   // A send can belong to whoever holds the address now and to the contact who held it when it went.
   const holders = (row:SentRow) => [...new Set([...(row.contact_id && byId.has(row.contact_id) ? [person('',row.contact_id)] : []),...(!row.contact_id || reached.has(row.email ?? '') ? [person(row.email ?? '')] : [])])];
@@ -128,7 +132,7 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
   const logOnly = await db.prepare(`SELECT count(DISTINCT email_key) AS n FROM outside_sends WHERE email_key NOT IN(SELECT value FROM json_each(?1))
     AND (contact_id IS NULL OR contact_id NOT IN(SELECT value FROM json_each(?2))) AND email_key NOT IN(SELECT email FROM (${plannedSql}) WHERE email IS NOT NULL)`).bind(keys,ids).first<number>('n');
   return {
-    asOf,senderReady,logs,people:result,coverage,
+    asOf,senderReady,logs,people:result,coverage,oldTool:await readOldTool(db,now),
     counts:{people:result.length,sends:total ?? 0,shown:planned.length,contacted:standing('contacted'),unknown:standing('unknown'),notInLog:standing('not_in_log'),
       blocked:result.filter(entry=>entry.blocked).length,logOnly:logOnly ?? 0},
     notes:notes ? {summary:notes.summary,needs:JSON.parse(notes.needs_json) as string[],by:notes.noted_by,at:notes.noted_at} : null,

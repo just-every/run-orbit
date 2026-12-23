@@ -85,7 +85,21 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
   request(await (await first(await lead())).send());
   request(await secondTouch(later, done(ran).id));
   assert.equal(sends.length, start + 2);
-  assert.equal(done(await secondTouch(approvedLead, approvedMail.id)).state, 'accepted');
+  // The old tool wrote to them after Orbit's first email: a second touch would be the third letter, so it is not sent.
+  const reader = await db.prepare('SELECT email FROM contacts WHERE id=?').bind(approvedLead.contactId).first<string>('email');
+  const logged = (days: number, status: string) => call('orbit.switch_on.load_sends', {name: 'old-tool.csv', idempotency_key: crypto.randomUUID(),
+    csv: `to,sent_at,status\n${reader},${new Date(Date.now() - days * 86_400_000).toISOString()},${status}`});
+  for (const [days, status] of [[0, 'sent'], [30, 'unsubscribed']] as const) {
+    tick(1000);
+    done(await logged(days, status));
+    const doubled = await secondTouch(approvedLead, approvedMail.id);
+    assert.equal(error(doubled)?.code, 'already_contacted', JSON.stringify(doubled.body));
+    assert.equal(/opted out/.test(doubled.body.result.content[0].text), status === 'unsubscribed');
+    await db.prepare('DELETE FROM outside_send_logs').run();
+  }
+  done(await logged(30, 'sent'));
+  assert.equal(done(await secondTouch(approvedLead, approvedMail.id)).state, 'accepted', 'an earlier email of the old tool does not stop it');
+  await db.prepare('DELETE FROM outside_send_logs').run();
   assert.equal(sends.length, start + 3);
 
   // A yes given after hours counts. Nothing goes then, and the email goes once when the hours open, without another call.
@@ -100,10 +114,20 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
   assert.equal(kept.state, 'scheduled');
   await leaves();
   assert.equal(sends.length, start + 3);
+  // An old tool still sends. In the morning the approved email waits until that tool's evening is loaded, and then goes by itself.
+  const oldTool = (coveredTo: string) => call('orbit.switch_on.load_sends', {name: 'old-tool.csv', idempotency_key: crypto.randomUUID(), csv: 'to,sent_at', coveredTo,
+    sendsUntil: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)});
+  assert.equal(done(await oldTool(new Date().toISOString())).oldTool.outOfDate, false);
   tick(Date.parse(kept.leaves_at) + minute - Date.now());
+  await adopt(autonomousPolicy());
+  await leaves();
+  assert.equal(sends.length, start + 3);
+  assert.equal(done(await oldTool(new Date().toISOString())).oldTool.outOfDate, false);
+  tick(61 * minute);
   await adopt(autonomousPolicy());
   await Promise.all([leaves(), leaves()]);
   assert.equal(sends.length, start + 4);
+  await db.prepare('DELETE FROM outside_send_logs').run();
   assert.equal(await db.prepare(`SELECT state FROM (SELECT id,state FROM outbound_messages UNION ALL SELECT id,state FROM record_mail_outbound_messages) WHERE id=?`)
     .bind(kept.id).first('state'), 'accepted');
   await takeBack();
