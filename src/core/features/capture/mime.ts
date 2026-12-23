@@ -1,3 +1,4 @@
+import {withoutMailboxComments} from '../outreach/mailbox-comments';
 import {stripHtml} from './html';
 /** A small RFC 5322 / MIME reader for captured mail. It keeps what it read and never guesses. */
 export interface Mailbox {name:string;email:string}
@@ -102,11 +103,13 @@ export function parseMessage(raw:string):ParsedMessage{
   text:(found.plain??found.html??'').replace(/\r\n?/g,'\n'),deliveryStatus:found.deliveryStatus,returnedHeaders:found.returnedHeaders};
 }
 
-/** Split an address list on its own commas; quoted strings, comments and angle addresses keep theirs. */
+/** Split an address list on its own commas; quoted strings, comments and angle addresses keep theirs, an escaped quote or parenthesis included. */
 function listItems(value:string){
- const items:string[]=[];let current='',quoted=false,angle=false,depth=0;
+ const items:string[]=[];let current='',quoted=false,escaped=false,angle=false,depth=0;
  for(const character of value){
-  if(character==='"'&&depth===0)quoted=!quoted;
+  if(escaped)escaped=false;
+  else if(character==='\\'&&(quoted||depth))escaped=true;
+  else if(character==='"'&&depth===0)quoted=!quoted;
   else if(!quoted&&character==='(')depth++;
   else if(!quoted&&character===')'&&depth)depth--;
   else if(!quoted&&depth===0&&character==='<')angle=true;
@@ -126,17 +129,25 @@ function decodeAddressList(value:string){
  }).join(',');
 }
 
+const quotedText=/"(?:[^"\\]|\\.)*"/g;
 /**
  * Parse an undecoded address list. A mailbox without a valid address is dropped, never repaired.
- * Encoded words are decoded only inside a display name, after the list is split.
+ * Encoded words are decoded only inside a display name, after the list is split. An angle bracket
+ * outside a quoted name belongs to the address alone, so a name never supplies one.
  */
 export function mailboxes(value:string|undefined):Mailbox[]{
  if(!value)return [];
  const result:Mailbox[]=[];
  for(const item of listItems(value)){
-  const withoutComments=item.replace(/\([^()]*\)/g,' ').trim(),angled=/^(.*)<([^<>]+)>\s*$/.exec(withoutComments);
+  const withoutComments=withoutMailboxComments(item)?.trim(),angled=withoutComments&&/^(.*)<([^<>]+)>$/.exec(withoutComments);
+  if(!withoutComments||angled&&/[<>]/.test(angled[1]!.replace(quotedText,'')))continue;
   const email=(angled?angled[2]!:withoutComments).trim().toLowerCase(),name=angled?decodeHeader(unquote(angled[1]!)):'';
   if(/^[^\s@<>()",;]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email))result.push({name,email});
  }
  return result;
+}
+/** The one person a message says it is from: a single From field naming a single mailbox, or nobody. */
+export function writtenBy(message:ParsedMessage):Mailbox|null{
+ const named=message.rawHeaderAll('from').flatMap(listItems).filter(item=>item.trim());
+ return named.length===1?mailboxes(named[0])[0]??null:null;
 }
