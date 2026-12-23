@@ -95,6 +95,7 @@ export function agentConnection(origin:string, key:string, waitingFile:string, s
    return Response.json({owner:{editable:true},workspace,stages,operators:sellers.map(seller=>({...seller,status:'active',collaborator:0}))});
   }
   if(path==='imports/owners') return Response.json({owners:(await setup()).sellers});
+  if(path==='imports' && method==='GET') return Response.json(await call('orbit.imports.read',{},false));
   if(path==='imports/dry-run'){
    const plan = await call<Lists & {id:string}>('orbit.imports.plan',body as object,true);
    return Response.json(await whole(plan.id,plan));
