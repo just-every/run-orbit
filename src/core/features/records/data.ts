@@ -4,7 +4,7 @@ import {workflowContactErasure} from '../workflows/privacy';
 import {apiCredentialErasure} from '../api/privacy';
 import {payloadHash} from '../../platform/source-security';
 import {normalizedPhone} from '../calls/provider';
-import {recordMailContactErasure,recordMailRecordErasure} from '../outreach/record-mail-privacy';
+import {keepSentMail,recordMailContactErasure,recordMailRecordErasure} from '../outreach/record-mail-privacy';
 import {formMappedValueErasure} from '../forms/archive';
 import {ownershipErasureStatements} from '../ownership/privacy';
 import {forecastErasureStatements} from '../forecast/privacy';
@@ -40,7 +40,7 @@ export class DataRepository {
    const messages=(await db.prepare("SELECT * FROM outbound_messages WHERE opportunity_id=? AND state IN ('accepted','delivered','bounced','delivery-unknown')").bind(id).all<Record<string,any>>()).results;
    for(const message of messages){const entry=createId();statements.push(db.prepare("INSERT INTO timeline_entries VALUES(?,'outbound.archived',?,?,'operator',?,'mail',?)").bind(entry,message.created_at,new Date().toISOString(),message.operator_id,JSON.stringify(message)));if(message.contact_id)statements.push(db.prepare("INSERT INTO timeline_entry_records VALUES(?,'contact',?)").bind(entry,message.contact_id));if(record.company_id)statements.push(db.prepare("INSERT INTO timeline_entry_records VALUES(?,'company',?)").bind(entry,record.company_id));}
 
-   statements.push(db.prepare('UPDATE ai_calls SET error=NULL WHERE opportunity_id=?').bind(id),db.prepare("INSERT OR IGNORE INTO timeline_entry_records SELECT r.timeline_entry_id,'contact',oc.contact_id FROM timeline_entry_records r JOIN opportunity_contacts oc ON oc.opportunity_id=r.record_id JOIN timeline_entries t ON t.id=r.timeline_entry_id WHERE r.record_type='opportunity' AND r.record_id=? AND t.kind LIKE '%accepted%'").bind(id),db.prepare('DELETE FROM outbound_messages WHERE opportunity_id=?').bind(id),db.prepare('DELETE FROM evaluation_job_runs WHERE opportunity_id=?').bind(id),db.prepare('DELETE FROM action_completions WHERE recommendation_id IN(SELECT id FROM recommendations WHERE opportunity_id=?)').bind(id),db.prepare('DELETE FROM ai_previews WHERE opportunity_id=?').bind(id),db.prepare('DELETE FROM notifications WHERE opportunity_id=?').bind(id),db.prepare('DELETE FROM opportunities WHERE id=?').bind(id));
+   statements.push(db.prepare('UPDATE ai_calls SET error=NULL WHERE opportunity_id=?').bind(id),db.prepare("INSERT OR IGNORE INTO timeline_entry_records SELECT r.timeline_entry_id,'contact',oc.contact_id FROM timeline_entry_records r JOIN opportunity_contacts oc ON oc.opportunity_id=r.record_id JOIN timeline_entries t ON t.id=r.timeline_entry_id WHERE r.record_type='opportunity' AND r.record_id=? AND t.kind LIKE '%accepted%'").bind(id),db.prepare('DELETE FROM outbound_messages WHERE opportunity_id=?').bind(id),db.prepare('DELETE FROM evaluation_job_runs WHERE opportunity_id=?').bind(id),db.prepare('DELETE FROM action_completions WHERE recommendation_id IN(SELECT id FROM recommendations WHERE opportunity_id=?)').bind(id),db.prepare('DELETE FROM ai_previews WHERE opportunity_id=?').bind(id),db.prepare('DELETE FROM notifications WHERE opportunity_id=?').bind(id),db.prepare('DELETE FROM opportunities WHERE id=?').bind(id),...await keepSentMail(db,id));
   }
   if(kind==='contact'){
    statements.push(...obligationErasureStatements(db,id,actor));
