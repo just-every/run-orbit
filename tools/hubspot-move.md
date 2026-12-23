@@ -19,7 +19,7 @@ pnpm exec tsx scripts/move-hubspot.ts apply \
   --manifest /path/to/manifest.json --receipt-file /private/path/hubspot-review.json
 ```
 
-On a non-local installation use `--session-file` with the current native owner session cookie held in an owner-owned mode-0600 file. The development key is accepted only on loopback. Keep the receipt private. Each command prints the review ID, counts and reasons, with source IDs and locations for exclusions. The apply receipt reports final contact permission after Orbit’s own mail stops take effect.
+For an Orbit that is online, give its address as `--origin` and `--session-file /private/path/orbit-session` in place of `--dev-key-file`. [Let an agent bring your records in](owner-sign-in.md) says how the owner puts their sign-in into that file, step by step, and how it ends. The development key is accepted only on loopback. Keep the receipt private. Each command prints the review ID, counts and reasons, with source IDs and locations for exclusions. The apply receipt reports final contact permission after Orbit’s own mail stops take effect.
 
 A few hundred contacts with their history take a few minutes to apply; several thousand logged emails take about a quarter of an hour. If it stops partway, run the same `apply` again: it continues from the saved checkpoint and repeats nothing.
 
