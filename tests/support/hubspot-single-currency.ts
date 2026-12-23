@@ -61,6 +61,8 @@ export async function hubSpotSingleCurrency(){
   const task = await f.db.prepare('SELECT title,due_at,task_type,status FROM sales_tasks WHERE id=?').bind(id('task','meeting-50')).first();
   assert.deepEqual(task,{title:'Site visit',due_at:visit,task_type:'meeting',status:'open'});
   assert.equal(JSON.parse((await f.db.prepare('SELECT payload_json FROM timeline_entries WHERE id=?').bind(id('note','40')).first<string>('payload_json'))!).text,'Never on a Monday.\nBudget < 2.000 €');
+  // Orbit lists a bounced email as sent, so its own text says that it never arrived.
+  assert.match(JSON.parse((await f.db.prepare('SELECT payload_json FROM timeline_entries WHERE id=?').bind(id('email','32')).first<string>('payload_json'))!).text,/this email bounced/);
   // Whoever has mail in the history is not a new prospect, until they write again after it.
   const known = (contact:string,since?:string) => f.db.prepare(`SELECT ${broughtMail("'none'",'?1',since?'?2':undefined)} AS known`).bind(id('contact',contact),...since?[since]:[]).first('known');
   assert.deepEqual([await known('10'),await known('10','2026-10-20T08:00:00.000Z'),await known('10','2026-10-23T08:00:00.000Z'),await known('12')],[1,1,0,0]);
