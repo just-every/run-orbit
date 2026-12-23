@@ -16,10 +16,16 @@ import {importReviewRows} from './review-labels';
 import {planTotals} from './plan-totals';
 import type { ImportInput } from './contracts';
 export const importAuthority=(actor:AuthenticatedOperator)=>sql("EXISTS(SELECT 1 FROM sessions s JOIN operators o ON o.id=s.operator_id JOIN access_memberships m ON m.operator_id=o.id WHERE s.id=? AND s.operator_id=? AND s.revoked_at IS NULL AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND o.status='active' AND m.workspace_id='workspace' AND m.status='active' AND m.role='legacy_operator' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=o.id)) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))",actor.sessionId,actor.operatorId);
-const freshRows=100;
+const stepRows=100;
+/** Every step reads the whole plan again, so rows go 100 at a time. Rows too large to travel together, such as long letters or those an earlier
+ * import already brought with its own proof, go in smaller steps; a refused step has saved nothing. */
+async function inSteps<T>(step:(batchSize:number)=>Promise<T>){
+ for(let rows=stepRows;;rows=Math.max(10,Math.floor(rows/3)))try{return await step(rows);}
+  catch(error){if(rows===10||!/_(TRANSPORT|VALUE|STATEMENT)_LIMIT$/.test((error as Error).message))throw error;}
+}
 export class ImportRepository {
  constructor(readonly db:D1Database,readonly actor:AuthenticatedOperator){}
- context(namespace:string,review?:{id:string;fingerprint:string;currency?:string},undo=false):D1ImportContext{return{destination:'workspace',namespace,mappingVersion:'orbit-csv-v1',batchSize:undo?freshRows:10,maxBatches:1,reversalPolicy:'preserve-conflicts',storage:{database:this.db,targets:{...targets,write:target=>ownerKinds.includes(target.targetKind)?writeOwnerTarget(target,undo?this.actor.operatorId:undefined):targets.write(target),remove:(destination,kind,id)=>ownerKinds.includes(kind)?removeOwnerTarget(kind,id,undo?this.actor.operatorId:undefined):targets.remove(destination,kind,id),preparePreservedUndo:prepareUndo}},authorization:{principalId:this.actor.operatorId,predicate:(_action,destination)=>{if(destination!=='workspace')return sql('0');const p=importAuthority(this.actor);
+ context(namespace:string,review?:{id:string;fingerprint:string;currency?:string},undo=false):D1ImportContext{return{destination:'workspace',namespace,mappingVersion:'orbit-csv-v1',batchSize:10,maxBatches:1,reversalPolicy:'preserve-conflicts',storage:{database:this.db,targets:{...targets,write:target=>ownerKinds.includes(target.targetKind)?writeOwnerTarget(target,undo?this.actor.operatorId:undefined):targets.write(target),remove:(destination,kind,id)=>ownerKinds.includes(kind)?removeOwnerTarget(kind,id,undo?this.actor.operatorId:undefined):targets.remove(destination,kind,id),preparePreservedUndo:prepareUndo}},authorization:{principalId:this.actor.operatorId,predicate:(_action,destination)=>{if(destination!=='workspace')return sql('0');const p=importAuthority(this.actor);
   if(!review)return p;
   const connection=connectedReviewAuthority(review.id);
   const currency=review.currency?sql("EXISTS(SELECT 1 FROM workspace_settings WHERE id='workspace' AND currency=?)",review.currency):sql("1");
@@ -59,18 +65,12 @@ export class ImportRepository {
  if(job.checkpoint===0)job=await applyD1ImportBatches(job.id,{...context,batchSize:1});
  // The first entry is the whole suppression set, committed atomically. Contact and send fences stay shut on failure.
  if(job.checkpoint>0){const p=importAuthority(this.actor);await this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=0 WHERE id=? AND job_id=? AND EXISTS(SELECT 1 FROM ik_jobs WHERE id=? AND checkpoint>0) AND ${p.sql}`).bind(id,job.id,job.id,...p.params!).run();}
- if(job.state==='applying'||job.state==='queued'||job.state==='failed'){
-  // Every step reads the whole plan again, so new records go 100 at a time. One an earlier import brought carries that import's own proof
-  // with it, and 100 of those are more than one D1 message holds.
-  const next=JSON.stringify(plan.entries.slice(job.checkpoint,job.checkpoint+freshRows).map(entry=>entry.identity));
-  const repeated=await this.db.prepare('SELECT 1 found FROM ik_sources WHERE identity IN(SELECT value FROM json_each(?)) LIMIT 1').bind(next).first('found');
-  job=await applyD1ImportBatches(job.id,{...context,batchSize:repeated?context.batchSize:freshRows});
- }
+ if(job.state==='applying'||job.state==='queued'||job.state==='failed'){const {id:jobId}=job;job=await inSteps(batchSize=>applyD1ImportBatches(jobId,{...context,batchSize}));}
  if(job.state==='completed')await this.db.batch([importOwnerNotice(this.db,job.id,this.actor.operatorId,importAuthority(this.actor))]);
  return {id,job};
  }
  async undo(id:string){const row=await this.review(id),context=this.context(row.namespace,undefined,true);if(!row.job_id){const p=importAuthority(this.actor);await this.db.prepare(`DELETE FROM crm_import_reviews WHERE id=? AND actor_id=? AND ${p.sql}`).bind(id,this.actor.operatorId,...p.params!).run();return {id,job:null};}
- const current=await readD1ImportJob(row.job_id,context),job=await (['completed','undoing','undone'].includes(current.state)?undoD1Import:rollbackD1Import)(row.job_id,context);
+ const current=await readD1ImportJob(row.job_id,context),reverse=['completed','undoing','undone'].includes(current.state)?undoD1Import:rollbackD1Import,job=await inSteps(batchSize=>reverse(current.id,{...context,batchSize}));
  if(['undone','rolled_back'].includes(job.state)){const p=importAuthority(this.actor);await this.db.batch([this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=0 WHERE id=? AND ${p.sql}`).bind(id,...p.params!),withdrawImportOwnerNotice(this.db,job.id,p)]);}
  return{id,job,undo:await this.undoReport(row.job_id,context)};
  }
