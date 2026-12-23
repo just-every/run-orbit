@@ -48,7 +48,7 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
   }
 
   return <form className="switch-on-loader" onSubmit={event=>void load(event)}>
-    <label htmlFor={id}>Export from your scripts (CSV)</label>
+    <label htmlFor={id}>Export from your old tool (CSV)</label>
     <input id={id} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" disabled={busy} onChange={event=>void choose(event.target.files?.[0])}/>
     <p className="switch-on-quiet">Include a recipient and check the status of each send. Use one recipient per row if a stop applies to only one person. Preview changes nothing. Loading creates no contacts and sends nothing.</p>
     {busy && !preview && <OperatorState>Reading the file…</OperatorState>}
