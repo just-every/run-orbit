@@ -34,12 +34,12 @@ export class SwitchOnRepository {
     const input = parsed(sendLogInput,raw), now = this.now(), at = now.toISOString();
     const timezone = input.timezone ?? await this.db.prepare("SELECT timezone FROM workspace_settings WHERE id='workspace'").first<string>('timezone') ?? 'UTC';
     if (input.coveredTo && input.coveredTo>at) throw new RecordError(400,'The export cannot cover time that has not happened yet.');
-    const contentHash = await payloadHash(JSON.stringify([input.csv,timezone,input.dateOrder??null,input.coveredTo??null]));
+    const contentHash = await payloadHash(JSON.stringify([input.csv,timezone,input.dateOrder??null,input.coveredTo??null,...(input.sendsUntil || input.coveredFrom ? [input.sendsUntil??null,input.coveredFrom??null] : [])]));
     const prior = await this.db.prepare('SELECT id FROM outside_send_logs WHERE content_hash=?').bind(contentHash).first<string>('id');
     if (prior && !input.preview) return {id:prior,alreadyLoaded:true,...(await this.logs()).find(log=>log.id===prior)!.reading};
 
     let reading;
-    try { reading = readSendLog(input.csv,{timezone,dateOrder:input.dateOrder,now}); }
+    try { reading = readSendLog(input.csv,{timezone,dateOrder:input.dateOrder,now,complete:Boolean(input.coveredTo)}); }
     catch (error) { if (error instanceof SendLogError) throw new RecordError(400,error.message); throw error; }
     const erased = await this.erased([...reading.sends.map(send=>send.email),...reading.stopped.keys()]);
     const sends = reading.sends.filter(send=>!erased.has(send.email));
@@ -51,9 +51,9 @@ export class SwitchOnRepository {
       reports.push({kind:'refused',reason:'this person was erased from Orbit',rows:[...new Set(rows)].sort((a,b)=>a-b)});
     }
     const stored:StoredReading = {rows:reading.rows,reports,columns:reading.columns as Record<string,string>,guessed:reading.guessed,ignored:reading.ignored,dateOrder:reading.dateOrder,timezone,
-      stopped:stops.length,stopRows,replied:reading.replied.filter(email=>!erased.has(email)).length};
+      stopped:stops.length,stopRows,replied:reading.replied.filter(email=>!erased.has(email)).length,...(input.sendsUntil ? {sendsUntil:input.sendsUntil} : {})};
     const times = sends.flatMap(send=>send.sentAt ? [send.sentAt] : []).sort();
-    const coveredFrom = times[0] ?? null, coveredTo = [times.at(-1),input.coveredTo].filter(Boolean).sort().at(-1) ?? null;
+    const coveredFrom = [times[0],input.coveredFrom].filter(Boolean).sort()[0] ?? null, coveredTo = [times.at(-1),input.coveredTo].filter(Boolean).sort().at(-1) ?? null;
     const prints = await Promise.all(sends.map(send=>payloadHash(sendIdentity(send))));
     const known = prints.length ? await this.db.prepare('SELECT count(DISTINCT fingerprint) AS n FROM outside_sends WHERE fingerprint IN(SELECT value FROM json_each(?))').bind(JSON.stringify(prints)).first<number>('n') : 0;
     const result = {
@@ -61,7 +61,7 @@ export class SwitchOnRepository {
       inEarlierLogs:known ?? 0,coveredFrom,coveredTo,
     };
     if (input.preview) return {preview:true,alreadyLoaded:Boolean(prior),...result,sample:sends.slice(0,5).map(({row,email,sentAt,dayOnly,subject})=>({row,email,sentAt,dayOnly,subject}))};
-    if (!sends.length && !stops.length) throw new RecordError(400,`No sends could be read from this file. ${reports.map(item=>`${item.rows.length} row${item.rows.length===1 ? '' : 's'}: ${item.reason}`).join('; ')}. Nothing was loaded.`);
+    if (!sends.length && !stops.length && reading.rows) throw new RecordError(400,`No sends could be read from this file. ${reports.map(item=>`${item.rows.length} row${item.rows.length===1 ? '' : 's'}: ${item.reason}`).join('; ')}. Nothing was loaded.`);
 
     const id = createId(now.getTime());
     await this.db.batch([

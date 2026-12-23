@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import type {OldTool} from './old-tool';
 import {validZone} from './send-times';
 
 const text = (max:number) => z.string().trim().min(1).max(max);
@@ -10,8 +11,12 @@ export const sendLogInput = z.strictObject({
   /** The clock the file's times were written on, when they carry no zone. The workspace's own by default. */
   timezone:text(80).refine(validZone,'Use a timezone name such as Australia/Sydney.').optional(),
   dateOrder:z.enum(['day-first','month-first']).optional(),
+  /** The time from which the export is complete, if that is earlier than its first send. */
+  coveredFrom:instant.optional(),
   /** When the export was taken, if it is complete later than its last send. */
   coveredTo:instant.optional(),
+  /** The last day on which the tool this file comes from still sends by itself. */
+  sendsUntil:z.iso.date().optional(),
   preview:z.boolean().optional(),
 });
 export const proposedSend = z.strictObject({
@@ -66,11 +71,11 @@ export interface StoredReading {
   /** Older files predate stop and reply recognition. Only counts and file row numbers belong here. */
   stopped?:number; stopRows?:number[]; replied?:number;
   rows:number; reports:{kind:string;reason:string;rows:number[]}[]; columns:Record<string,string>;
-  guessed:string[]; ignored:string[]; dateOrder:string|null; timezone:string;
+  guessed:string[]; ignored:string[]; dateOrder:string|null; timezone:string; sendsUntil?:string;
 }
 export interface SwitchOnPlan {
   asOf:string; senderReady:boolean; logs:LoadedLog[]; people:PlannedPerson[];
   counts:{people:number;sends:number;contacted:number;unknown:number;notInLog:number;blocked:number;shown:number;logOnly:number};
-  coverage:{from:string|null;to:string|null}|null;
+  coverage:{from:string|null;to:string|null}|null; oldTool:OldTool|null;
   notes:{summary:string|null;needs:string[];by:string|null;at:string}|null;
 }

@@ -7,6 +7,7 @@ import {prospectEvidenceScopes} from '../prospecting/evidence';
 import {readSwitchOnPlan} from '../switch-on/comparison';
 import {periodQuery,planQuery,proposalInput,sendLogInput,type Actor} from '../switch-on/model';
 import {replay} from '../switch-on/replay';
+import {readOldTool} from '../switch-on/old-tool';
 import {parsed,SwitchOnRepository} from '../switch-on/repository';
 import {AgentAccess,agentDatabase} from './native-access';
 import {items,resultSchema,standard,textOrNull} from './records';
@@ -18,7 +19,7 @@ const partOrNull = {type:['object','null'],additionalProperties:true} as const;
 const sides = {old:textOrNull,new:textOrNull,better:{type:['string','null'],enum:['old','new','same',null]}} as const;
 // A file loaded before answers with its first reading, a preview with a sample, a new file with its id.
 const loaded = {id:text,alreadyLoaded:{type:'boolean'},preview:{type:'boolean'},sample:items,sends:whole,people:whole,untimed:whole,inEarlierLogs:whole,coveredFrom:textOrNull,coveredTo:textOrNull,
-  stopped:whole,stopRows:{type:'array',items:whole},replied:whole} as const;
+  stopped:whole,stopRows:{type:'array',items:whole},replied:whole,sendsUntil:text,oldTool:partOrNull} as const;
 
 /** Proposals and send logs work with sending off. A loaded stop can cancel pending work. */
 export function switchOnTools(bindings:PlatformBindings) {
@@ -41,7 +42,7 @@ export function switchOnTools(bindings:PlatformBindings) {
       + 'standing is contacted, unknown (no send log is loaded, so never assume zero) or not_in_log (no earlier outside send found). Check blocked independently. A stop still applies even without a send or with approval. coverage.to is where the logs end and afterLog marks a send they do not reach. '
       + 'Orbit refuses your own first email to anyone already emailed in a loaded log, and your answer to an enquiry when the log shows an email since they asked. A person can approve either if no stop applies. It also refuses a first email to anyone with email from the old CRM; the deal’s owner writes that one from their own mailbox. senderReady says only that a sender is connected; mail in orbit.start.read also says whether mail to people outside the company is on. counts cover the first 1,000 planned emails (counts.shown of counts.sends). Pass emails to check exact addresses before you write to them. page is the link to give the owner. This read sends nothing.',
     scope:prospectEvidenceScopes.read,readOnly:true,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
-    inputSchema:input(planQuery),outputSchema:resultSchema({asOf:text,senderReady:{type:'boolean'},logs:items,people:items,counts:part,coverage:partOrNull,notes:partOrNull,page:text}),classify:standard,
+    inputSchema:input(planQuery),outputSchema:resultSchema({asOf:text,senderReady:{type:'boolean'},logs:items,people:items,counts:part,coverage:partOrNull,oldTool:partOrNull,notes:partOrNull,page:text}),classify:standard,
     run:async (args,ctx)=>{ await new AgentAccess(bindings,ctx).fullOperator(); return {result:await read(args.emails as string[]|undefined,ctx)}; },
   }),defineTool({
     name:'orbit.switch_on.replay',title:'See what would have happened if Orbit had done it',
@@ -79,15 +80,17 @@ export function switchOnTools(bindings:PlatformBindings) {
     name:'orbit.switch_on.load_sends',title:'Load what the company\'s scripts already sent',
     description:'Load a CSV export of emails the company already sent outside Orbit. Column names are forgiving: it needs a recipient, and reads time, subject, body, step, campaign, name and status when present. '
       + 'Call with preview:true first. It says which columns were read, which were guessed or ignored, and every row that was refused, partial, repeated or marked as not sent, by row number. '
-      + 'A send with no readable time still counts as contacted. Give dateOrder when dates could be day-first or month-first, timezone when the times are not on the workspace clock, and coveredTo when the export is complete later than its last send. '
+      + 'A send with no readable time still counts as contacted. Give dateOrder when dates could be day-first or month-first, timezone when the times are not on the workspace clock, and coveredFrom and coveredTo when the export is complete earlier than its first send or later than its last. '
+      + 'If the tool it comes from still sends by itself for a while, a sequence in the old CRM for example, give sendsUntil, its last day. From then on Orbit starts no email of yours until that tool’s sends up to the start of today are loaded, so load its export each morning; one without rows says, with coveredTo, that nothing went. oldTool says what is missing. '
       + 'Check stopped, stopRows and replied. A stop in any recognized outcome column, including Email Status, marks Do not contact even on an unsent row. Check queued follow-ups. Suppressed alone counts as zero sends. "No reply" adds no reported reply. If alreadyLoaded, the saved reading stays unchanged. Reconcile before removing a file. Recorded stops remain. '
+      + 'Many exports leave stops out; ask for the old tool’s list of them too. '
       + 'Up to 10,000 rows. It creates no contact and sends nothing, and these sends stay out of Orbit\'s sent, reply and deal counts.',
     scope:prospectEvidenceScopes.write,readOnly:false,imports:true,classes:['standard'],untrusted:true,clauses:['RECORD-012','PROSPECT-006','PROSPECT-008'],
     inputSchema:input(sendLogInput),outputSchema:resultSchema({rows:whole,reports:items,columns:part,guessed:texts,ignored:texts,dateOrder:textOrNull,timezone:text,page:text,...loaded},Object.keys(loaded)),classify:standard,
     summary:args=>({target:{name:`Send log ${args.name ?? ''}`.trim()},items:[args.preview ? 'Preview only' : 'Load past sends and mark stops Do not contact. This can cancel queued mail and flag drafts for review. Check mail already in progress. Removing the file keeps the stops. Nothing is sent.']}),
     run:async (args,ctx)=>{
       const {repository,by} = await writer(ctx), {idempotency_key:_,...log} = args;
-      return {result:{...await repository.loadLog(log,by),page:page()}};
+      return {result:{...await repository.loadLog(log,by),oldTool:await readOldTool(bindings.DB,new Date(ctx.now())),page:page()}};
     },
   })];
 }

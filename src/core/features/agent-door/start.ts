@@ -3,6 +3,7 @@ import type {PlatformBindings} from '../../platform/assets';
 import {closedForms} from '../forms/closed-forms';
 import {companyProfile} from '../setup/company-profile';
 import {readSetup} from '../setup/repository';
+import {readOldTool} from '../switch-on/old-tool';
 import {firstDrafts} from './first-drafts';
 import {firstEmailPermission} from './first-emails';
 import {mailState} from './mail-state';
@@ -17,7 +18,8 @@ interface Step {who:'agent'|'person';do:string;tool?:string;scope?:string;url?:s
  * It reads saved state only. Company policy still decides every call it names. */
 async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|'person'>) {
   const db=bindings.DB,operatorId=who.person.id;
-  const [firstEmail,setup,closed,waiting,unsent,stages,first,mail,deals]=await Promise.all([
+  const [oldTool,firstEmail,setup,closed,waiting,unsent,stages,first,mail,deals]=await Promise.all([
+    readOldTool(db,new Date()),
     firstEmailPermission(bindings,who),
     readSetup(db,operatorId),
     closedForms(db),
@@ -41,6 +43,7 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
     ...closed.map(form=>({who:'agent' as const,do:`The form “${form.title}” is closed: visitors to ${new URL(form.path,bindings.AUTH_ORIGIN!).href} cannot open it, so nobody can write in. Inspect publication ${form.operation_id} for the reason, then publish it again.`,tool:'orbit.forms.inspect',scope:'forms:read'})),
     ...(waiting.total?[{who:'agent' as const,do:`${waiting.total===1?'1 enquiry or reply is':`${waiting.total} enquiries and replies are`} waiting for an answer, the longest for ${waiting.longest_wait_hours} hours. Look here at the start of every turn: an answer goes at any time, also at the weekend.`,tool:'orbit.waiting.list',scope:'signals:read'}]:[]),
     ...(unsent.total?[{who:'agent' as const,do:`${unsent.total===1?'1 saved letter has':`${unsent.total} saved letters have`} not gone to people you already write with: drafts.unsent names them. Tell nobody that they went. Send each one, or discard it if it is no longer wanted.`,tool:'orbit.prospects.continue',scope:'outreach:continue'}]:[]),
+    ...(oldTool?.outOfDate?[{who:'agent' as const,do:`The old tool still sends until ${oldTool.sendsUntil}, and its sends are loaded up to ${oldTool.loadedTo??'no known time'}. Get its export of sent mail and load it with coveredTo ${oldTool.neededTo} or later. Until then no email that you start leaves; answers do.`,tool:'orbit.switch_on.load_sends',scope:'prospects:write'}]:[]),
     ...(setup.complete?[]:[{who:'person' as const,do:'Finish first-run setup: confirm the workspace name, time zone, currency and stages. Until the owner has, every link to a page in Orbit, a saved draft included, opens this setup first and the linked page straight after it.',url:new URL('/setup',bindings.AUTH_ORIGIN!).href}]),
     ...(offers.length?[]:[{who:'person' as const,do:'Tell the agent what the company sells and to whom. No offer was saved at installation, so do not guess one in a message.'}]),
     ...(connected?mail.ready===false?[{who:'person' as const,do:`Put customer mail right, as last checked at ${mail.checked_at}. ${mail.says}`,url:mail.settings_url}]:[]
@@ -69,6 +72,7 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
     setup_confirmed:setup.complete,
     default_pipeline:{stages:stages.results.map(stage=>stage.name)},
     mail,
+    old_tool:oldTool,
     first_email:firstEmail,
     deals:{...counts,yours_without_email:first.unwritten},
     drafts:{saved,refused:refused.drafts,unsent:unsent.letters},

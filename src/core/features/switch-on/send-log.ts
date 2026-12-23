@@ -39,7 +39,7 @@ const saysNo = /^(false|no|n|0)$/i, asksIfSent = /^(success|((email|is|was) )?se
 const noReply = /(?:(?:\b(?:no|not|non|never|without|awaiting|waiting for|auto(?:matic|mated)?|out of office)|n['’]?t)(?:[\s_]|\b-\b)*(?:[a-z]+(?:[\s_]|\b-\b)+)?|\bun)(?:repl|answer)[a-z]*|\brepl(?:y|ies|ied)\s*:?\s*(?:none|no)\s*$/gi;
 const replyWords = /\b(reply|replied|answered|unanswered)\b/i;
 const stopWords = /\b(unsub(?:scribe[ds]?)?|opt(?:ed)? ?out|do not (?:contact|e ?mail|mail|send)|dnc|stop(?:ped)?|suppressed|bounce[ds]?|spam(?: ?report)?|complaint|complained)\b/i;
-const saysStop = (status:string) => stopWords.test(status.replace(/[_-]+/g,' ')
+export const saysStop = (status:string) => stopWords.test(status.replace(/[_-]+/g,' ')
   .replace(/\b(?:no|not|never|without|soft|temporary) (?:a |hard )?(?:bounce[ds]?|unsubscribed?|suppressed|spam|complaint|opt(?:ed)? out|stop)\b/gi,''));
 export const saysReplied = (status:string) => !saysStop(status) && replyWords.test(status.replaceAll('_',' ').replace(noReply,''));
 /** Repeated exports may add the outcome to an otherwise identical send. */
@@ -89,8 +89,9 @@ function delimiterOf(text:string) {
   return [',','\t',';','|'].map(mark=>({mark,count:first.split(mark).length})).sort((a,b)=>b.count-a.count)[0]!.mark;
 }
 
-/** Reads an export of what a company's own scripts sent. Every row that is not kept whole is reported with its row number. */
-export function readSendLog(source:string, options:{timezone:string;dateOrder?:DateOrder;now:Date}):LogReading {
+/** Reads an export of what a company's own scripts sent. Every row that is not kept whole is reported with its row number.
+ * `complete` says that the export is known to reach a time, so one without rows says that nothing was sent. */
+export function readSendLog(source:string, options:{timezone:string;dateOrder?:DateOrder;now:Date;complete?:boolean}):LogReading {
   const text = source.replace(/^\uFEFF/,'');
   if (new TextEncoder().encode(text).length>maxLogBytes) throw new SendLogError('This file is over 2 MB. Split it and load each part. Nothing was loaded.');
   const {rows:all,joined} = table(text,delimiterOf(text));
@@ -103,7 +104,11 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
   const headerless = first.some(cell=>addresses(cell).length);
   const headers = headerless ? first.map((_,index)=>`Column ${index+1}`) : first.map((cell,index)=>cell.trim() || `Column ${index+1}`);
   const rows = all.slice(headerless ? start : start+1).map((cells,index)=>({cells,number:index+start+(headerless ? 1 : 2)})).filter(row=>row.cells.some(cell=>cell.trim()));
-  if (!rows.length) throw new SendLogError('This file has column names but no rows.');
+  if (!rows.length) {
+    const recipient = headers.find(header=>names.recipient.includes(words(header)));
+    if (!options.complete || !recipient) throw new SendLogError('This file has column names but no rows. If nothing was sent, load it again with coveredTo as the moment it was exported.');
+    return {rows:0,sends:[],stopped:new Map(),replied:[],reports:[],guessed:[],dateOrder:null,columns:{recipient},ignored:[]};
+  }
   if (rows.length>maxLogRows) throw new SendLogError(`This file has ${rows.length} rows. Load up to ${maxLogRows} at a time. Nothing was loaded.`);
 
   const labels = headers.map(words), taken = new Map<Field,number>(), guessed:Field[] = [];

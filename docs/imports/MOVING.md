@@ -54,6 +54,18 @@ Map the primary email's Marketing status to permission and custom do-not-contact
 
 Official references: [export data](https://support.pipedrive.com/en/article/exporting-data-from-pipedrive), [system IDs](https://support.pipedrive.com/en/article/updating-pipedrive-data-with-a-spreadsheet), [marketing contacts](https://support.pipedrive.com/en/article/campaigns-marketing-contacts).
 
+## While the old tool still sends
+
+A sequence in the old tool can go on for days after the move. Orbit cannot see those emails, so tell it about them. This works for any tool that can export what it sent.
+
+1. Before the first email from Orbit, export the old tool’s list of sent mail as CSV. In Zoho CRM this is the report “Sent Email Status”.
+2. Load it on **Settings › Mail › Before you switch on**, or let your agent call `orbit.switch_on.load_sends`. Your agent also gives the last day on which the old tool sends (`sendsUntil`).
+3. Load a new export each morning until that day has passed, also after a day on which nothing went out. Until the sends up to the start of today are loaded, no email that an agent starts leaves Orbit. Answers to people who write to you go at any time.
+4. An agent’s first email to somebody in a loaded list is refused, unless you approve that very email. So is a second email to somebody the old tool wrote to after Orbit’s first.
+5. A list of sent mail rarely says who wants no more. Each time, also ask the old tool for the people who opted out or answered since the last export. Your agent records each opt-out in Orbit and shows you who waits for an answer.
+
+An email the old tool sends later on the same day is in nobody’s list yet. Give each person to one tool only: take the people whom Orbit will write to out of the old sequence.
+
 ## Suppression, review and undo
 
 The separate suppression CSV needs an Email column; map its header if different. Any malformed suppression address blocks application of the whole import until corrected. Positive do-not-contact, bounce and quarantine values win over permission. New contacts are held as do-not-contact by default. An explicitly mapped permission value `subscribed`, or an explicit per-import contactability choice with your attestation that you may contact these people, makes a new imported contact eligible for later operator review. Review this choice before the dry run. The attestation applies only where no permission value is supplied. Missing permission never grants contactability on its own; explicit pending, unknown and no-consent values remain held. Existing do-not-contact stops, unsubscribes, bounces and quarantine always win.

@@ -1550,8 +1550,11 @@ a full operator.
    even on those rows. Preview changes nothing.
 2. When `dateOrder` is `unclear`, dates such as 03/04/2026 were left without a
    time. Ask the owner, then pass `day-first` or `month-first`. Pass `timezone`
-   when the file's times are not on the workspace clock, and `coveredTo` when the
-   export was complete later than its last send. Then call again without `preview`.
+   when the file's times are not on the workspace clock. Pass `coveredFrom` and
+   `coveredTo` when the export is complete from before its first send or until after
+   its last: an export of all of December begins on 1 December, whenever the first
+   email went. Without them a comparison of that month calls its numbers `known`, a
+   minimum. Then call again without `preview`.
    Loading the same file twice changes nothing. Identical sends in two files show once in the comparison.
    Check `alreadyLoaded` before relying on the preview of an older file.
    Split exports above 10,000 data rows or 2 MB of UTF-8 text. A call that
@@ -1659,11 +1662,35 @@ policy asks a person to approve your call, the approval shows the earlier contac
 their approval sends it. If a log is loaded after you asked, the old request is refused
 with the same code: ask again so that they see it. An answer to an enquiry is refused
 the same way when a loaded log shows an email since they asked, or one without a date.
-Earlier sends alone do not stop the answer or a follow-up on an Orbit thread.
-A stop applies to both, even with approval.
+Earlier sends alone do not stop the answer. The second touch after an Orbit email is
+refused with the same code when a loaded log shows an email since that one, and a person
+can approve it. Letters to someone who has written back do not look at the log.
+A stop applies to all of them, even with approval.
 Orbit knows only the logs that are loaded, so still check `standing`, and `afterLog`,
 before you write. `senderReady` says only that a sender is connected. `mail` in
 `orbit.start.read` also says whether mail to people outside the company is on.
+
+### When the old tool still sends
+
+A company that moves in may let the old tool finish a sequence. Say so once: load its
+export of sent mail with `sendsUntil`, the last day on which it sends. Then:
+
+- `oldTool` in `orbit.switch_on.load_sends` and `orbit.switch_on.read`, and `old_tool` in
+  `orbit.start.read`, give `loadedTo`, `neededTo` and `outOfDate`. `neededTo` is the start
+  of today on the company's clock, or the end of the last day once that has passed.
+- While `outOfDate` is true, an email you start (a first email, a second touch, a new
+  letter) answers `send_log_out_of_date` and sends nothing. Load the export with
+  `coveredTo` as the moment it was made, then send the same call again. An export
+  without rows is loaded the same way and says that nothing went out.
+- An email a person has approved waits instead. Orbit looks again within the hour, sends it
+  once the log reaches far enough, and ends it if the log shows a newer email to that person.
+- Answers to an enquiry or a letter go at any time.
+- To name another last day, load an export with the new `sendsUntil`. The newest file that
+  names one counts.
+
+Orbit cannot see what the old tool sends later on the same day, and a person's own emails and
+scheduled messages do not wait for the log. Ask the owner to take the people you will write to
+out of the old sequence.
 
 ### Show what would have happened
 
@@ -1679,6 +1706,9 @@ really sent, with `new`, what Orbit would have sent:
   or hold rows that could not be fully read.
 - `better` is `old`, `new` or `same` only where the records show it. A reply is known
   only for an email that was sent, so nothing says whether Orbit's would have had one.
+- Who was a customer already and who had said no comes from the records in Orbit. Bring
+  the people and deals over first: before that, both rows cannot count anybody, and
+  `not_compared` says how many of the people are not in Orbit.
 - Orbit's side assumes the scripts stopped and Orbit started when the period began.
   Someone they wrote to before that is held back for the owner, so a high number held
   back can come from this assumption alone. Someone who opted out during the period

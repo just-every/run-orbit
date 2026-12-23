@@ -4,6 +4,7 @@ import {customerSignalSql} from '../signals/test-events';
 import {shownState} from '../outreach/approved-wait';
 import {RecordError} from '../records/shared';
 import {planScope,type ActualSend,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
+import {readOldTool} from './old-tool';
 import {parsed,SwitchOnRepository} from './repository';
 import {combinedStatus} from './send-log';
 
@@ -136,7 +137,7 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
   const logOnly = await db.prepare(`SELECT count(DISTINCT email_key) AS n FROM outside_sends WHERE email_key NOT IN(SELECT value FROM json_each(?1))
     AND (contact_id IS NULL OR contact_id NOT IN(SELECT value FROM json_each(?2))) AND email_key NOT IN(SELECT email FROM (${plannedSql}) WHERE email IS NOT NULL)`).bind(keys,ids).first<number>('n');
   return {
-    asOf,senderReady,logs,people:result,coverage,
+    asOf,senderReady,logs,people:result,coverage,oldTool:await readOldTool(db,now),
     counts:{people:result.length,sends:total ?? 0,shown:planned.length,contacted:standing('contacted'),unknown:standing('unknown'),notInLog:standing('not_in_log'),
       blocked:result.filter(entry=>entry.blocked).length,logOnly:logOnly ?? 0},
     notes:notes ? {summary:notes.summary,needs:JSON.parse(notes.needs_json) as string[],by:notes.noted_by,at:notes.noted_at} : null,

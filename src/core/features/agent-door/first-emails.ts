@@ -5,6 +5,7 @@ import {standingNotice} from '../../../base/modules/agent-door/standing.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {draftMailDatabase} from '../outreach/record-mail-storage';
 import {loggedContact} from '../switch-on/logged-contact';
+import {readOldTool} from '../switch-on/old-tool';
 import {refused} from './answers';
 import {isKnown} from './correspondence';
 import {installationTrust} from './installation-trust';
@@ -28,8 +29,10 @@ export const firstEmailStanding = (db:D1Database, continuing:boolean):StandingKi
   words,
   async kind(args,ctx) {
     if (!await researched(db,args.evidence_id)) return null;
-    // Somebody the company's own scripts wrote to is refused as already_contacted, not put to the owner.
+    // Somebody the company's own scripts wrote to is refused as already_contacted, not put to the owner. While an old tool's
+    // latest sends are missing nobody knows, so that is refused as send_log_out_of_date and the agent loads them first.
     if (!continuing && !ctx.approvers.length) {
+      if ((await readOldTool(db,new Date(ctx.now())))?.outOfDate) return null;
       const id = String(args.id), contact = await (await draftMailDatabase(db,id)).prepare('SELECT recipient_contact_id FROM drafts WHERE id=?').bind(id).first<string>('recipient_contact_id');
       if (contact && await loggedContact(db,contact,null)) return null;
     }
