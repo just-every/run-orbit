@@ -25,7 +25,9 @@ import {OutreachService} from '../outreach/service';
 import {currentSubmission,returnRouteStatement,type SubmissionAdmission} from '../outreach/submission';
 import {deferral} from '../outreach/sending-limits';
 import {needsPerson, openCompanyMail, type CompanyGate} from '../outreach/company-mail';
-import {heldMessage, relayOptedOut, relayReceipt, relayStopStatements} from '../outreach/company-mail-sends';
+import {heldMessage, relayReceipt, relayStop} from '../outreach/company-mail-sends';
+import {heardStop} from '../outreach/stops';
+import {stopNotice} from '../outreach/stop-reason';
 import {localTime, nextPermitted, permitted} from '../outreach/time';
 import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../records/suppression';
 import {WorkbenchError} from '../workbench/repository';
@@ -238,8 +240,9 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     }
     const {gate} = read;
     if (gate?.optedOut.size) {
-      await root.batch(await relayStopStatements(root,candidate.contact_id,candidate.recipient));
-      throw new ToolRefusal('resource_unavailable',relayOptedOut,{reason:relayOptedOut,next:'Do not email this person again; carry on with other prospects.'});
+      const {statements,words} = await relayStop(root,candidate.contact_id,candidate.recipient,[...gate.optedOut.values()][0]!);
+      if (statements.length) await root.batch(statements);
+      throw new ToolRefusal('resource_unavailable',words,{reason:words,next:'Do not email this person again; carry on with other prospects.'});
     }
     // A hold that ends by itself only moves when the email leaves.
     if (gate?.hold && !gate.hold.retryAt) {
@@ -264,8 +267,12 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     }
     const id = String(args.id), revision = Number(args.revision), actor = ctx.person.id;
     const db = await draftMailDatabase(root,id), evidence = args.evidence_id===null ? null : String(args.evidence_id);
-    const recipient = await db.prepare(`SELECT c.id FROM drafts d JOIN contacts c ON c.id=d.recipient_contact_id
-      WHERE d.id=? AND c.contactability='contactable'`).bind(id).first<string>('id');
+    const person = await db.prepare(`SELECT c.id,c.email,c.contactability FROM drafts d JOIN contacts c ON c.id=d.recipient_contact_id
+      WHERE d.id=?`).bind(id).first<{id:string;email:string|null;contactability:string}>();
+    const recipient = person?.contactability==='contactable' ? person.id : null;
+    // A stop comes before everything else that could refuse this: none of it can be put right for them.
+    const stop = person && !recipient && person.email ? await heardStop(root,person.email) : null;
+    if (stop) throw new ToolRefusal('resource_unavailable',stopNotice(stop),{reason:stopNotice(stop),next:'Do not email this person; carry on with other prospects.'});
     if (recipient) await refuseStopped(root,recipient);
     const research = evidence===null ? null : await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(evidence);
     if (research?.refusal) throw new ToolRefusal('resource_unavailable',research.refusal,{reason:research.refusal,
@@ -294,7 +301,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     // A check must not create a matching context during discovery or approval.
     const tokens = await (await privacyMatcher(root,[]))(candidate.recipient);
     if (await root.prepare(`SELECT 1 WHERE ${suppressionPredicate(tokens)}`).first()) {
-      throw new ToolRefusal('resource_unavailable','The recipient is suppressed for email. Nothing was sent.',{reason:'The recipient is suppressed for email.',next:'Do not email this person; carry on with other prospects.'});
+      const stop = await heardStop(root,candidate.recipient);
+      throw new ToolRefusal('resource_unavailable',`The recipient is suppressed for email. ${stop ? stopNotice(stop) : 'Nothing was sent.'}`,{reason:'The recipient is suppressed for email.',next:'Do not email this person; carry on with other prospects.'});
     }
     const mail = customerSender(bindings);
     if (!mail) throw senderMissing(bindings);

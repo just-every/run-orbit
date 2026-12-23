@@ -6,7 +6,7 @@ import type {OutreachEnvironment} from './outbound-mail';
 export interface CompanyMessage{to:string;subject:string;text:string;messageKey:string;references?:string}
 export type RelayAnswer={kind:'accepted';messageId:string}|{kind:'off'|'unsigned'|'key'|'reply_address'|'opted_out'|'uncertain'}|{kind:'wait';seconds:number;/** This recipient's own limit; the others can go on. */person:boolean}|{kind:'rejected';/** `malformed`: the same words would be refused again. Otherwise the reason is one Orbit does not know. */malformed:boolean;code:string};
 export type RelayOutcome='accepted'|'handed_on'|'refused'|'unconfirmed';
-export interface RelayStatus{outside:'on'|'off';optedOut:string[];sends:{messageId:string;outcome:RelayOutcome;reason:string|null}[];
+export interface RelayStatus{outside:'on'|'off';/** With when each said stop, null where the relay does not say. */optedOut:Map<string,string|null>;sends:{messageId:string;outcome:RelayOutcome;reason:string|null}[];
  /** One for each message key asked about, in that order. Null is an answer Orbit cannot read, which settles nothing. */
  keys:({messageId:string|null;outcome:RelayOutcome|'not_found';reason:string|null}|null)[]}
 /** Why a read or a hand-over gave no answer. `absent` is a relay that has no such call. */
@@ -29,6 +29,10 @@ const sendPath='/api/managed-mail/send',timeoutMs=15_000,maximumSubject=200;
 const seconds=(response:Response)=>{const value=Number(response.headers.get('Retry-After'));return Number.isFinite(value)&&value>0?Math.min(Math.ceil(value),172_800):60;};
 const words=(value:unknown)=>typeof value==='string'&&/^[a-z0-9_]{1,100}$/.test(value)?value:null;
 const list=(value:unknown):value is string[]=>Array.isArray(value)&&value.every(item=>typeof item==='string');
+const stopTimes=(value:unknown)=>new Map((Array.isArray(value)?value as (Record<string,unknown>|null)[]:[]).flatMap(item=>{
+ const time=typeof item?.at==='string'?Date.parse(item.at):NaN;
+ return typeof item?.email==='string'&&!Number.isNaN(time)?[[item.email,new Date(time).toISOString()] as const]:[];
+}));
 
 /** Undefined unless Orbit sends through a relay at the assigned path; every other setup never reaches this code. */
 export function createCompanyRelay(env:OutreachEnvironment):CompanyRelay|undefined{
@@ -80,8 +84,8 @@ export function createCompanyRelay(env:OutreachEnvironment):CompanyRelay|undefin
    const answer=await post('outside/status',ask),body=answer?.body;
    if(answer?.status!==200)return problem(answer);
    if(!body||body.outside!=='on'&&body.outside!=='off'||!list(body.opted_out)||!Array.isArray(body.sends))return {problem:'absent'};
-   const asked=ask.messageKeys??[],lines:unknown[]=Array.isArray(body.messageKeys)?body.messageKeys:[];
-   return {outside:body.outside,optedOut:body.opted_out,sends:body.sends.flatMap((item:Record<string,unknown>|null)=>
+   const times=stopTimes(body.opt_outs),asked=ask.messageKeys??[],lines:unknown[]=Array.isArray(body.messageKeys)?body.messageKeys:[];
+   return {outside:body.outside,optedOut:new Map(body.opted_out.map(email=>[email,times.get(email)??null])),sends:body.sends.flatMap((item:Record<string,unknown>|null)=>
     item&&typeof item.messageId==='string'&&outcomes.includes(item.outcome)
      ?[{messageId:item.messageId,outcome:item.outcome as RelayOutcome,reason:words(item.reason)}]:[]),
     keys:asked.map(({to,messageKey},index)=>{

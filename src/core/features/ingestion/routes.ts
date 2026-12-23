@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import {boundedRequestBody,RequestBodyTooLarge} from '../../platform/bounded-request-body';
 import {bookingEvent} from './booking-webhooks';
 import {verifyAutomationSecret} from './automation-auth';
+import type { CompanyRelay } from '../../platform/company-relay';
 import type { SourceSecurity } from '../../platform/source-security';
 import { payloadHash } from '../../platform/source-security';
 import { eventSchema, IngestionError, salesTypes, standardTypes, type SignalEvent } from './contracts';
@@ -14,7 +15,7 @@ import {withFact} from './sales-ingest';
 import {exchangeStops} from './stop-exchange';
 import { IngestionRepository } from './repository';
 
-export function createSignalIngress(db:D1Database,security?:SourceSecurity){
+export function createSignalIngress(db:D1Database,security?:SourceSecurity,relay?:CompanyRelay){
   const app=new Hono(),repository=new IngestionRepository(db);
   app.post('/:source/:vendor?',async c=>{
     const vendor=c.req.param('vendor');if(vendor&&vendor!=='calcom'&&vendor!=='calendly'&&vendor!=='automation'&&vendor!=='outcomes'&&vendor!=='stops')return c.notFound();
@@ -43,7 +44,7 @@ export function createSignalIngress(db:D1Database,security?:SourceSecurity){
       // Every tool may tell a stop and ask who stopped, whatever else it sends: RECORD-012.
       if(vendor==='stops'){
         c.header('Cache-Control','no-store');
-        try{return c.json(await exchangeStops(db,source.id,body));}
+        try{return c.json(await exchangeStops(db,source,body,relay));}
         catch(error){if(!(error instanceof IngestionError))throw error;return c.json({error:error.message},error.status);}
       }
       // An empty request says nothing: a tool checks its connection with it before the owner relies on it.

@@ -865,6 +865,30 @@
       ]
     },
     {
+      "name": "orbit.stops.read",
+      "scope": "stops:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RECORD-012",
+        "OUT-033"
+      ]
+    },
+    {
+      "name": "orbit.stops.take",
+      "scope": "stops:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RECORD-012",
+        "OUT-033"
+      ]
+    },
+    {
       "name": "orbit.switch_on.load_sends",
       "scope": "prospects:write",
       "readOnly": false,
@@ -2448,6 +2472,56 @@
         "email": "left-alone@brightwork.example.test",
         "source": "Synthetic phone call"
       },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "stops_take",
+      "tool": "orbit.stops.take",
+      "args": {
+        "stops": [
+          {
+            "email": "left-elsewhere@brightwork.example.test",
+            "at": "2025-11-30",
+            "said_to": "Synthetic newsletter, the stop link"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "stops_read",
+      "tool": "orbit.stops.read",
+      "args": {},
       "expect": [
         {
           "class": "standard",

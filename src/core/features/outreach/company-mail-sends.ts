@@ -7,6 +7,9 @@ import type {OutboundMessage} from './approval-repository';
 import {flushStops,hold,mailbox,noteAccepted,noteLimit,noteProblem,noteReplyRefused,openCompanyMail,stopWaiting,type CompanyGate,type Hold} from './company-mail';
 import {nativeMailDatabase} from './record-mail-storage';
 import {settlementStatements} from './settlement';
+import {relaySaid} from './company-stop-list';
+import {stopNotice} from './stop-reason';
+import {laterYes} from './stops';
 import {archiveSubmissionClaim,currentSubmission} from './submission';
 
 /** One message through the company's relay, and what the relay later says became of it. Orbit's approval, claim and settlement
@@ -48,30 +51,38 @@ export async function holdMessage(db:D1Database,message:OutboundMessage,reason:H
  ]);
 }
 
-/** The relay will never mail this person again for the company, so Orbit stops them too. It is not a new request: the relay has it. */
-export async function relayStopStatements(db:D1Database,contactId:string,email:string){
+const day=(at:string)=>at.slice(0,10);
+/** The relay will never mail this person again for the company, so Orbit stops them too. It is not a new request: the relay has it. `saidAt` is when
+ * they said it, by the relay. Only somebody who has told Orbit yes since then keeps that yes; the relay refuses the letter all the same. */
+export async function relayStop(db:D1Database,contactId:string,email:string,saidAt:string|null){
  const native=nativeMailDatabase(db),at=new Date().toISOString(),entry='relay-opt-out:'+createId();
- return [
-  ...await contactStopStatements(native,contactId,[email],'known'),
+ const yes=saidAt&&await laterYes(native,email,saidAt);
+ if(yes)return {statements:[],words:`They said stop on ${day(saidAt)} (${relaySaid}) and yes to Orbit on ${day(yes)}. That yes stands here, but the mail relay still refuses every letter to them. Nothing was sent.`};
+ return {words:saidAt?`${relayOptedOut} ${stopNotice({at:saidAt,said_to:relaySaid})}`:relayOptedOut,statements:[
+  ...await contactStopStatements(native,contactId,[email],'known',{at:saidAt??at,said_to:relaySaid}),
   native.prepare("INSERT OR IGNORE INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) VALUES(?,NULL,'contact.opted_out','contact',?,'{\"source\":\"mail relay\"}',?)").bind(entry,contactId,at),
   native.prepare("INSERT OR IGNORE INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json) VALUES(?,'contact.opted_out',?,?,'feature',NULL,'outreach','{\"source\":\"mail relay\"}')").bind(entry,at,at),
   native.prepare("INSERT OR IGNORE INTO timeline_entry_records(timeline_entry_id,record_type,record_id) VALUES(?,'contact',?)").bind(entry,contactId),
- ];
+ ]};
 }
-export async function stopForGood(db:D1Database,message:OutboundMessage){
+export async function stopForGood(db:D1Database,message:OutboundMessage,saidAt:string|null=null){
+ const {statements,words}=await relayStop(db,message.contact_id,message.recipient_email,saidAt);
  await db.batch([
-  ...await settlementStatements(db,message.id,message.operator_id,'failed',null,relayOptedOut),
+  ...await settlementStatements(db,message.id,message.operator_id,'failed',null,words),
   outcomeStatement(db,message.id,'refused','opted_out'),
-  ...await relayStopStatements(db,message.contact_id,message.recipient_email),
+  ...statements,
  ]);
 }
+/** Among the people the relay named, with when they said it. */
+const leftAt=(optedOut:CompanyGate['optedOut'],message:OutboundMessage)=>{const at=optedOut.get(mailbox(message.recipient_email));return at===undefined?null:{at};};
 
 /** Mail from somebody's own mailbox does not pass the relay, but a stop given to the relay holds there too. False: this message does not go now,
  * because the person left, or because the relay cannot be asked and the message waits. What holds only the relay's own mail does not hold it. */
 export async function admitMailboxMail(db:D1Database,relay:CompanyRelay,message:OutboundMessage,gate?:CompanyGate|null){
  if(gate===undefined||gate&&Date.now()-gate.at>20_000)gate=await openCompanyMail(db,relay,[message.recipient_email]);
  if(gate&&!gate.read){await holdMessage(db,message,gate.hold??hold('unreachable'));return false;}
- if(gate?.optedOut.has(mailbox(message.recipient_email))){await stopForGood(db,message);return false;}
+ const left=gate&&leftAt(gate.optedOut,message);
+ if(left){await stopForGood(db,message,left.at);return false;}
  await db.prepare("DELETE FROM company_mail_sends WHERE outbound_id=? AND outcome='held'").bind(message.id).run();
  return true;
 }
@@ -97,7 +108,8 @@ const given="outcome IN('submitted','accepted','handed_on','unconfirmed')";
 /** Submit one approved message the service has reserved. `admit` is the service's claim: false means the approval no longer holds. */
 export async function submitCompanyMail(db:D1Database,message:OutboundMessage,gate:CompanyGate,admit:()=>Promise<boolean>,attended=false):Promise<'done'|'withdrawn'>{
  if(gate.hold){await holdMessage(db,message,gate.hold,attended);return 'done';}
- if(gate.optedOut.has(mailbox(message.recipient_email))){await stopForGood(db,message);return 'done';}
+ const left=leftAt(gate.optedOut,message);
+ if(left){await stopForGood(db,message,left.at);return 'done';}
  if(await stopWaiting(db,message.recipient_email)){
   await flushStops(db,gate.relay);
   if(await stopWaiting(db,message.recipient_email)){await holdMessage(db,message,hold('stops'),attended);return 'done';}
@@ -138,16 +150,18 @@ const leaveUnknown=async(db:D1Database,message:OutboundMessage,outcome:'unconfir
 ]);
 
 /** Turned down, and no attempt that may have arrived. Who left is read from the relay's list of people, never from a mail's reason. */
-async function settleRefused(db:D1Database,message:OutboundMessage,reason:string|null,left:boolean){
- if(left)return stopForGood(db,message);
+async function settleRefused(db:D1Database,message:OutboundMessage,reason:string|null,left:ReturnType<typeof leftAt>){
+ if(left)return stopForGood(db,message,left.at);
  if(gatewayError(reason))return leaveUnknown(db,message,'unconfirmed',reason!);
  if(reason&&Object.hasOwn(heldReasons,reason)){const kind=heldReasons[reason]!;await noteProblem(db,kind);return holdMessage(db,message,hold(kind));}
  return holdMessage(db,message,refusedFor(reason));
 }
 const settleHandedOn=async(db:D1Database,message:OutboundMessage,messageId:string)=>db.batch([...await settlementStatements(db,message.id,message.operator_id,'accepted',messageId,null,messageId),outcomeStatement(db,message.id,'handed_on')]);
 /** The person left after this mail went, or while nobody knows whether it did: nothing more goes to them. */
-async function noteLeft(db:D1Database,message:OutboundMessage){
- if(await db.prepare("SELECT 1 FROM contacts WHERE id=? AND contactability='contactable'").bind(message.contact_id).first())await db.batch(await relayStopStatements(db,message.contact_id,message.recipient_email));
+async function noteLeft(db:D1Database,message:OutboundMessage,saidAt:string|null){
+ if(!await db.prepare("SELECT 1 FROM contacts WHERE id=? AND contactability='contactable'").bind(message.contact_id).first())return;
+ const {statements}=await relayStop(db,message.contact_id,message.recipient_email,saidAt);
+ if(statements.length)await db.batch(statements);
 }
 const askAgain=(db:D1Database,rows:readonly Pending[],ms:number,failure:string|null=null)=>db.prepare("UPDATE outbound_messages SET next_attempt_at=?,failure=COALESCE(?,failure) WHERE id IN(SELECT value FROM json_each(?)) AND state IN('reconciling','delivery-unknown')").bind(soon(ms),failure,JSON.stringify(rows.map(row=>row.id))).run();
 /** The relay forgets a send 30 days after it ended. Within that time "not found" says that it never had this one. */
@@ -168,8 +182,8 @@ async function readPending(db:D1Database,relay:CompanyRelay,outcome:'accepted'|'
   await askAgain(db,rows.filter(row=>!over.includes(row)),refused?60*minute:(read.seconds??60)*1000,refused?unresolved:null);
   return false;
  }
- const left=new Set(read.optedOut.map(mailbox));
- return {rows,read,fingerprint:await relay.fingerprint(),left:(row:Pending)=>left.has(mailbox(row.recipient_email))};
+ const left=new Map([...read.optedOut].map(([email,at])=>[mailbox(email),at]));
+ return {rows,read,fingerprint:await relay.fingerprint(),left:(row:Pending)=>leftAt(left,row)};
 }
 
 /** Ask the relay what became of accepted mail and settle Orbit's records by its answer. */
@@ -185,7 +199,7 @@ export async function settleCompanyMail(db:D1Database,relay:CompanyRelay,id?:str
   else if(end?.outcome==='unconfirmed')await leaveUnknown(db,message,'unconfirmed',reason??'unconfirmed');
   else if(!end&&(age>86_400_000||message.relay_fingerprint!==due.fingerprint))await leaveUnknown(db,message,'unconfirmed','no_record');
   else await askAgain(db,[message],age<30*minute?minute:60*minute);
-  if(left)await noteLeft(db,message);
+  if(left)await noteLeft(db,message,left.at);
  }
  return true;
 }
@@ -201,7 +215,7 @@ async function settleLostAnswers(db:D1Database,relay:CompanyRelay,id?:string){
   if(end?.outcome==='not_found'&&age>=minute){
    // The first request had a minute to arrive; if it still does, the relay answers the repeat as the first.
    if(message.relay_fingerprint!==due.fingerprint||forgotten(message))await leaveUnknown(db,message,'unconfirmed','no_record');
-   else if(left)await stopForGood(db,message);
+   else if(left)await stopForGood(db,message,left.at);
    else await holdMessage(db,message,{...hold('unreachable'),failure:neverArrived},Boolean(message.relay_attended));
    continue;
   }
@@ -212,7 +226,7 @@ async function settleLostAnswers(db:D1Database,relay:CompanyRelay,id?:string){
   }
   else if(forgotten(message))await leaveUnknown(db,message,'unconfirmed','no_record');
   else await askAgain(db,[message],age<30*minute?minute:60*minute);
-  if(left)await noteLeft(db,message);
+  if(left)await noteLeft(db,message,left.at);
  }
  return true;
 }

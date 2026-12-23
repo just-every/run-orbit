@@ -97,7 +97,8 @@ export class OutreachService {
    if(this.mail.company){
     if(gate===undefined)gate=await openCompanyMail(this.db,this.mail.company,rows.results.map(item=>item.recipient_email));
     if(gate?.hold&&(!message.mailbox_source_id||!gate.read)){await holdMessage(this.db,message,gate.hold);continue;}
-    if(gate?.optedOut.has(mailbox(message.recipient_email))){await stopForGood(this.db,message);continue;}
+    const left=gate?.optedOut.get(mailbox(message.recipient_email));
+    if(left!==undefined){await stopForGood(this.db,message,left);continue;}
    }
    const minute=new Date(now.getTime()-60000).toISOString(),day=new Date(now.getTime()-86400000).toISOString();
    const claim=await this.db.prepare(`UPDATE outbound_messages SET state='queued',claimed_at=?,first_attempt_at=COALESCE(first_attempt_at,?),attempt_count=attempt_count+1,updated_at=? WHERE id=? AND state='scheduled' AND COALESCE(next_attempt_at,scheduled_at)<=? AND (mailbox_source_id IS NOT NULL OR (SELECT COUNT(*) FROM outbound_delivery_budget WHERE ${installationBudgetPredicate} AND claimed_at>?)<${sharedLimitSql}) AND (SELECT COUNT(*) FROM outbound_delivery_budget WHERE operator_id=? AND claimed_at>?)<${oneToOneLimitSql('outbound_messages.operator_id')} AND ${currentSubmission(this.db,'outbound_messages')}`).bind(now.toISOString(),now.toISOString(),now.toISOString(),message.id,now.toISOString(),minute,message.operator_id,day).run();

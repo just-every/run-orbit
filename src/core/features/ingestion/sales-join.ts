@@ -1,6 +1,6 @@
-import {createId} from '../../shared/ids';
 import {formOpportunity} from '../forms/opportunity-intake';
 import {stoppedAmong} from '../outreach/company-stop-list';
+import {heardStop} from '../outreach/stops';
 import {contactEmailKey} from '../records/identity';
 import {RecordsRepository} from '../records/repository';
 import {RecordError,timeline} from '../records/shared';
@@ -113,9 +113,11 @@ export async function joinFact(db:D1Database,signalId:string,input:JoinInput,per
   statements.push(db.prepare('INSERT INTO record_aliases(record_type,identity_key,survivor_id,retired_id,created_at) VALUES(\'contact\',?,?,?,?)').bind(key,contactId,contactId,at));
   // One person, one stop: whichever address said it.
   const own=(await db.prepare("SELECT email FROM contacts WHERE id=?1 AND email IS NOT NULL UNION SELECT identity_key FROM record_aliases WHERE record_type='contact' AND survivor_id=?1").bind(contactId).all<{email:string}>()).results.map(row=>row.email.trim().toLowerCase());
-  stopped=(await stoppedAmong(db,[key!,...own])).size>0;
-  if(stopped)statements.push(...await contactStopStatements(db,contactId!,[key],'asked'),
-   db.prepare("INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) VALUES(?,?,'contact.opted_out','contact',?,'{\"source\":\"another address of theirs\"}',?)").bind(createId(),person,contactId,at));
+  const said=[...await stoppedAmong(db,[key!,...own])];stopped=said.length>0;
+  if(stopped){
+   const [email,when]=said[0]!,stop=await heardStop(db,email);
+   statements.push(...await contactStopStatements(db,contactId!,[key],'asked',{at:stop?.at??when??at,said_to:stop?.said_to??'Orbit, at another address of theirs',asked:true}));
+  }
  }
  const group=(await openFacts(db)).filter(other=>other.id===item.id||sameThing(item,other));
  for(const one of group)statements.push(...await joinStatements(db,one,targets,{id:person,type:'operator'},at));

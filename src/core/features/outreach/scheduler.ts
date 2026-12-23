@@ -29,6 +29,6 @@ export async function runHostedTimers(db:D1Database,mail?:OutboundMail,approved?
  const save=(value:unknown)=>db.prepare("INSERT INTO runtime_controls(name,value) VALUES('outreach_timer',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").bind(JSON.stringify(value)).run();
  const previous=await schedulerStatus(db);
  await save({startedAt,...previous.lastRunAt?{completedAt:previous.lastRunAt}:{}});
- try{await(mail?.company?flushStops(db,mail.company):disconnectCompanyMail(db));await runOrbitTimers(db,mail);await approved?.();await save({startedAt,completedAt:new Date().toISOString()});}
+ try{await(mail?.company?flushStops(db,mail.company,true):disconnectCompanyMail(db));await runOrbitTimers(db,mail);await approved?.();await save({startedAt,completedAt:new Date().toISOString()});}
  catch(error){await save({startedAt,failed:true});throw error;}
 }

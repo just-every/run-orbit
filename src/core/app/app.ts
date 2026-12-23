@@ -102,7 +102,7 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   app.route('/api/v1/mail/capture',createForwardInboundRoutes(input.database,{security:input.sourceSecurity,address:input.captureMailAddress,parseKey:input.mailEventKeys?.parseKey}));
   app.route('/api/v1/signals/zoom',zoomWebhookRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch,now:input.clock?()=>input.clock!.now():undefined}));
   app.route('/api/v1/signals/mailchimp',mailchimpWebhookRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin}));
-  app.route("/api/v1/signals", createSignalIngress(input.database,input.sourceSecurity));
+  app.route("/api/v1/signals", createSignalIngress(input.database,input.sourceSecurity,input.outboundMail?.company));
   app.route("/api/delegation/v1", delegationRoutes(input.database));
   app.route("/delegation", nativeDelegationRoutes(input.database,input.authenticate,input.stepUp));
   app.route('/api/v1/slack/events',createSlackEventRoutes(input.database,{security:input.sourceSecurity,origin:input.captureOrigin}));

@@ -34,7 +34,7 @@ export class IngestionRepository {
   async publishedForms(){return (await this.db.prepare(`SELECT p.slug,p.id AS operationId,p.form_revision AS revision,f.body_json
     ${publicFormSql}
     ORDER BY p.published_at DESC LIMIT 100`).all<{slug:string;operationId:string;revision:number;body_json:string}>()).results.map(({body_json,...form})=>({...form,parameters:hiddenValues(formSchema.parse(JSON.parse(body_json).form)).flatMap(item=>'parameter' in item?[item.parameter]:[])}));}
-  async source(id:string){return this.db.prepare('SELECT id,type,enabled,secret_ciphertext,removed_at FROM signal_sources WHERE id=?').bind(id).first<{id:string;type:string;enabled:number;secret_ciphertext:string|null;removed_at:string|null}>();}
+  async source(id:string){return this.db.prepare('SELECT id,name,type,enabled,secret_ciphertext,removed_at FROM signal_sources WHERE id=?').bind(id).first<{id:string;name:string;type:string;enabled:number;secret_ciphertext:string|null;removed_at:string|null}>();}
   async sources(){return (await this.db.prepare(`SELECT id,name,type,enabled,secret_ciphertext IS NOT NULL AS has_signing_secret,last_accepted_at,last_error,rejected_count,cursor,CASE WHEN type='${websiteEnquirySource}' AND json_valid(cursor) THEN json_extract(cursor,'$.ownerId') END AS owner_id FROM signal_sources WHERE removed_at IS NULL ORDER BY name`).all()).results;}
   async sellers(){return (await this.db.prepare("SELECT id,display_name AS name FROM operators WHERE status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id) ORDER BY setup_owner DESC,display_name").all<{id:string;name:string}>()).results;}
   /** Marking a source lets its enquiries permit an email, so only the installation owner does it, for an active seller. */

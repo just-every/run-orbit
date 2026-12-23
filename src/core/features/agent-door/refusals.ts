@@ -1,8 +1,10 @@
 import {defineTool,ToolRefusal} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
+import {createCompanyRelay} from '../../platform/company-relay';
+import {carriedStopStatement} from '../records/company-stops';
 import {contactEmailKey} from '../records/identity';
 import {audit,timeline} from '../records/shared';
-import {contactSuppressionStatements,suppressionHashes,suppressionPredicate,suppressionStatements} from '../records/suppression';
+import {contactSuppressionStatements,erasedAddressPredicate,suppressionHashes,suppressionPredicate,suppressionStatements} from '../records/suppression';
 import {contactStopStatements} from '../records/suppression-effects';
 import {contactSchema} from '../records/schema';
 import {AgentAccess,agentDatabase} from './native-access';
@@ -29,14 +31,18 @@ export function refusalTools(bindings:PlatformBindings) {
     classify:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return standard();},
     summary:args=>({target:{name:`An address at ${address(args).split('@')[1]}`},items:['Refuse all email to this address',`Said in: ${args.source}`]}),
     run:async(args,ctx)=>{
-      const email=address(args),access=new AgentAccess(bindings,ctx),actor=await access.fullOperator(),db=agentDatabase(bindings.DB,access,actor,ctx);
+      const email=address(args),at=new Date().toISOString(),access=new AgentAccess(bindings,ctx),actor=await access.fullOperator(),db=agentDatabase(bindings.DB,access,actor,ctx);
       const known=await bindings.DB.prepare(`SELECT id,contactability FROM contacts WHERE id IN(SELECT id FROM contacts WHERE email_key=? UNION
         SELECT survivor_id FROM record_aliases WHERE record_type='contact' AND identity_key=?)`).bind(email,email).first<{id:string;contactability:string}>();
       const refused=await bindings.DB.prepare(`SELECT 1 WHERE ${suppressionPredicate(await suppressionHashes(bindings.DB,email))}`).first();
+      const erased=await bindings.DB.prepare(`SELECT 1 WHERE ${erasedAddressPredicate(await suppressionHashes(bindings.DB,email))}`).first();
       const changed=!refused||Boolean(known&&known.contactability!=='do_not_contact');
       // The company's mail relay hears every refusal, also from somebody Orbit already held back for another reason.
       await db.batch([
-        ...!known?await suppressionStatements(db,[email],'asked'):changed
+        // Somebody Orbit has no record of is written down nowhere else, so their proof says when and where, unless they were erased. It waits for a
+        // relay not yet connected too.
+        ...!known?[...await suppressionStatements(db,[email],undefined,erased?undefined:{at,said_to:`Orbit, recorded by an agent: ${args.source}`,asked:true}),
+          ...createCompanyRelay(bindings)?[carriedStopStatement(db,[{email,at}])]:[]]:changed
           ?[...await contactStopStatements(db,known.id,[email],'asked'),...timeline(db,ctx.person.id,'contact',known.id,'contactability.stopped',{source:args.source})]
           :await contactSuppressionStatements(db,known.id,'asked'),
         // The receipt names who recorded it and where it was said, never the address.

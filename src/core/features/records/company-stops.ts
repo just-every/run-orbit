@@ -7,14 +7,22 @@
  * `asked`: somebody said stop just now, and the relay is given that time. `known`: a stop from before, at a time nobody kept: the relay is
  * given it only if it does not have the person, with the time Orbit recorded it. */
 export type CompanyStop='asked'|'known';
-export function companyStopStatements(db:D1Database,emails:readonly string[],stop:CompanyStop|undefined){
- return stop?[db.prepare(companyStopSql).bind(...companyStopBindings(emails,stop))]:[];
+export function companyStopStatements(db:D1Database,emails:readonly string[],stop:CompanyStop|undefined,at?:string){
+ return stop?[db.prepare(companyStopSql).bind(...companyStopBindings(emails,stop,at))]:[];
 }
 const keys=(emails:readonly string[])=>JSON.stringify([...new Set(emails.map(email=>email.trim().toLowerCase()).filter(Boolean))]);
-export const companyStopBindings=(emails:readonly string[],stop:CompanyStop)=>{const at=new Date().toISOString();return [at,stop==='asked'?at:null,keys(emails)];};
+export const companyStopBindings=(emails:readonly string[],stop:CompanyStop,at=new Date().toISOString())=>{return [at,stop==='asked'?at:null,keys(emails)];};
 export const companyStopSql=`INSERT INTO company_mail_stops(email_key,recorded_at,said_at) SELECT value,?,? FROM json_each(?)
  WHERE EXISTS(SELECT 1 FROM company_mail_connection)
  ON CONFLICT(email_key) DO UPDATE SET recorded_at=CASE WHEN excluded.said_at IS NULL THEN recorded_at ELSE excluded.recorded_at END,claimed_until=CASE WHEN excluded.said_at IS NULL THEN claimed_until END,said_at=COALESCE(excluded.said_at,said_at),unreadable=0`;
+
+/** Stops that come with their own time: said elsewhere, or by somebody Orbit has no record of, whose address is kept nowhere else. They wait for a
+ * relay that is set up but has not answered yet. `again`: Orbit had the stop before, so the relay is given it only if it does not have the person. */
+export function carriedStopStatement(db:D1Database,stops:readonly {email:string;at:string;again?:boolean}[]){
+ return db.prepare(`INSERT INTO company_mail_stops(email_key,recorded_at,said_at) SELECT json_extract(value,'$.email'),json_extract(value,'$.at'),CASE WHEN json_extract(value,'$.again') THEN NULL ELSE json_extract(value,'$.at') END FROM json_each(?)
+  WHERE true ON CONFLICT(email_key) DO UPDATE SET recorded_at=max(recorded_at,excluded.recorded_at),said_at=CASE WHEN excluded.said_at IS NULL THEN said_at ELSE max(COALESCE(said_at,''),excluded.said_at) END,claimed_until=NULL,unreadable=0`)
+  .bind(JSON.stringify(stops));
+}
 
 /** A stop follows the person to another address of theirs: a new email on the contact, or a merge. `tokens` are the keyed tokens of `from`. */
 export function companyStopFollows(db:D1Database,from:readonly string[],tokens:readonly string[],to:readonly string[]){

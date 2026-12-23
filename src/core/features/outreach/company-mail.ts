@@ -1,4 +1,4 @@
-import {relayBatch,type CompanyRelay,type RelayProblem} from '../../platform/company-relay';
+import {relayBatch,type CompanyRelay,type RelayProblem,type RelayStatus} from '../../platform/company-relay';
 import {archiveImportActive} from '../../platform/archive-maintenance';
 import {privacyMatcher} from '../records/suppression';
 import {queueList,toldAmong,undecidedCount} from './company-stop-list';
@@ -11,7 +11,7 @@ export type HoldKind='off'|'unsigned'|'key'|'reply_address'|'wait'|'unreachable'
 export interface Hold{kind:HoldKind;failure:string;retryAt:string|null}
 /** One reading for a batch. `hold` is set as soon as an answer inside the batch applies to all of it. `read`: the relay said who of these
  * recipients left, so `optedOut` is complete for them even when something else holds its own mail. */
-export interface CompanyGate{relay:CompanyRelay;optedOut:Set<string>;read:boolean;at:number;hold:Hold|null}
+export interface CompanyGate{relay:CompanyRelay;optedOut:RelayStatus['optedOut'];read:boolean;at:number;hold:Hold|null}
 interface Connection{fingerprint:string;outside:'on'|'off';checked_at:string;list_queued_at:string|null;list_passed_at:string|null;problem:string|null;paused_until:string|null;reply_refused:string|null}
 
 export const switchPlace='Settings > Domain, “Mail to customers and prospects”, in Run Edit Run';
@@ -100,7 +100,7 @@ async function passStops(db:D1Database,relay:CompanyRelay):Promise<RelayProblem|
    if(unsure.length){
     const read=await relay.status({emails:unsure.map(row=>row.email_key)});
     if('problem' in read)return failed(read,rows);
-    for(const email of read.optedOut)has.set(email,null);
+    for(const email of read.optedOut.keys())has.set(email,null);
    }
    if(has.size)await rememberTold(db,match,rows.filter(row=>has.has(row.email_key)));
    rows=rows.filter(row=>!has.has(row.email_key)).map(row=>({...row,said_at:row.recorded_at}));
@@ -117,11 +117,13 @@ async function passStops(db:D1Database,relay:CompanyRelay):Promise<RelayProblem|
 export const stopWaiting=async(db:D1Database,email:string)=>Boolean(await nativeMailDatabase(db).prepare('SELECT 1 FROM company_mail_stops WHERE email_key=?').bind(mailbox(email)).first());
 
 /** Right after a stop, and each minute while one waits. Once a day Orbit compares its own list with whom it has given the relay, so a stop
- * recorded while an older version ran still reaches it. Nobody is given twice by this. */
-export async function flushStops(database:D1Database,relay:CompanyRelay|undefined){
+ * recorded while an older version ran still reaches it. Nobody is given twice by this. `first`: the timer does not wait for a first email before
+ * it connects and passes on whoever asked to stop until now. */
+export async function flushStops(database:D1Database,relay:CompanyRelay|undefined,first=false){
  const db=nativeMailDatabase(database);
  const dayAgo=new Date(Date.now()-86_400_000).toISOString();
- if(!relay||!await db.prepare('SELECT 1 FROM company_mail_connection c WHERE c.list_passed_at IS NULL OR c.list_queued_at<? OR EXISTS(SELECT 1 FROM company_mail_stops WHERE unreadable=0)').bind(dayAgo).first())return;
+ if(!relay||!await db.prepare(`SELECT 1 WHERE EXISTS(SELECT 1 FROM company_mail_stops WHERE unreadable=0) OR EXISTS(SELECT 1 FROM company_mail_connection WHERE list_passed_at IS NULL OR list_queued_at<?)
+  ${first?'OR NOT EXISTS(SELECT 1 FROM company_mail_connection)':''}`).bind(dayAgo).first())return;
  // Records still being restored may be put back: an opt-out given to the relay cannot be.
  if(await archiveImportActive(db))return;
  const connected=await connect(db,relay);
@@ -134,7 +136,7 @@ export async function flushStops(database:D1Database,relay:CompanyRelay|undefine
 export async function openCompanyMail(database:D1Database,relay:CompanyRelay,recipients:string[]):Promise<CompanyGate|null>{
  const db=nativeMailDatabase(database),connected=await connect(db,relay);
  if(!connected)return null;
- const gate:CompanyGate={relay,optedOut:new Set(),read:false,at:Date.now(),hold:null},closed=(reason:Hold)=>({...gate,hold:reason});
+ const gate:CompanyGate={relay,optedOut:new Map(),read:false,at:Date.now(),hold:null},closed=(reason:Hold)=>({...gate,hold:reason});
  if('kind' in connected)return closed(connected);
  if(!connected.list_queued_at)await queueList(db,true);
  const failed=await passStops(db,relay);
@@ -143,7 +145,7 @@ export async function openCompanyMail(database:D1Database,relay:CompanyRelay,rec
  for(let from=0;from===0||from<emails.length;from+=relayBatch.emails){
   const read=await relay.status({emails:emails.slice(from,from+relayBatch.emails)});
   if('problem' in read){if(read.problem==='key')await noteProblem(db,'key');return closed(holdFor(read));}
-  outside=read.outside;for(const email of read.optedOut)gate.optedOut.add(mailbox(email));
+  outside=read.outside;for(const [email,at] of read.optedOut)gate.optedOut.set(mailbox(email),at);
  }
  gate.read=true;
  // Only a send shows that the domain is unsigned, so that problem stands until one is accepted.

@@ -75,6 +75,8 @@ journey.at(-1).target={kind:'opportunity',id:from('fixture','/items/0/ref/id')};
 step('refund_record','refunds.record',{opportunity_id:from('fixture','/items/0/ref/id'),source:'Synthetic payment tool',reference:'synthetic-refund-001',amount_minor:2500,currency:'USD',refunded_at:'2025-12-01T00:00:00Z'});
 journey.at(-1).target={kind:'opportunity',id:from('fixture','/items/0/ref/id')};
 step('record_refusal','contacts.record_refusal',{email:'left-alone@brightwork.example.test',source:'Synthetic phone call'});
+step('stops_take','stops.take',{stops:[{email:'left-elsewhere@brightwork.example.test',at:'2025-11-30',said_to:'Synthetic newsletter, the stop link'}]});
+step('stops_read','stops.read',{});
 step('proposal_list','proposals.list',{opportunity_id:from('fixture','/items/0/ref/id')});
 step('handoff','handoffs.read',{opportunity_id:from('opportunity','/id'),id:from('opportunity','/id')});
 step('save_handoff','handoffs.upsert',{target:from('handoff','/target'),source_revision:from('handoff','/revision'),audience_revision:from('handoff','/audienceRevision'),content:{title:'Prepare buyer follow-up',description:'Use current source evidence; this is an internal handoff.',assigneeId:{$sponsor:'id'},dueAt:null,status:'open'}});

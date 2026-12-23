@@ -35,7 +35,7 @@ export async function suppressionHashes(db:D1Database,email:string|null|undefine
 export async function activeSuppressionTokens(db:D1Database,includeErased=false){return new Map((await db.prepare(`SELECT entity_id,min(occurred_at) AS since FROM audit_entries proof WHERE (${activeProof})${includeErased?` OR proof.action='${erasedMailboxAction}'`:''} GROUP BY entity_id`).all<{entity_id:string;since:string}>()).results.map(row=>[row.entity_id,row.since]));}
 /** Only locally derived hexadecimal tokens may be embedded in this SQL fragment. */
 export const erasedMailboxAction='capture.erased_mailbox';
-const activeProof="proof.action='contact.suppressed' AND NOT EXISTS(SELECT 1 FROM audit_entries cleared,json_each(cleared.details_json,'$.proofs') item WHERE cleared.action='contact.suppression_cleared' AND cleared.entity_id=proof.entity_id AND item.value=proof.id)";
+export const activeProof="proof.action='contact.suppressed' AND NOT EXISTS(SELECT 1 FROM audit_entries cleared,json_each(cleared.details_json,'$.proofs') item WHERE cleared.action='contact.suppression_cleared' AND cleared.entity_id=proof.entity_id AND item.value=proof.id)";
 export function suppressionPredicate(tokens:readonly string[],includeErased=false){
  if(tokens.some(token=>! /^[a-f0-9]{32}:[a-f0-9]{64}$/.test(token)))throw new Error('Invalid privacy matching token.');
  return `EXISTS(SELECT 1 FROM audit_entries proof WHERE ((${activeProof})${includeErased?` OR proof.action='${erasedMailboxAction}'`:''}) AND proof.entity_id IN(${(tokens.length?tokens:['']).map(token=>`'${token}'`).join(',')}))`;
@@ -50,11 +50,42 @@ export function suppressionContextFence(db:D1Database,tokens:readonly string[]){
 export function suppressionProof(db:D1Database,token:string,condition='1=1',bindings:unknown[]=[]){
  return db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT ?,NULL,'contact.suppressed','mailbox',?,'{}',? WHERE ${condition} AND NOT EXISTS(SELECT 1 FROM audit_entries proof WHERE proof.entity_id=? AND ${activeProof})`).bind(createId(),token,new Date().toISOString(),...bindings,token);
 }
-/** `stop` only when the person themselves told the company to stop: see company-stops.ts. */
-export async function suppressionStatements(db:D1Database,emails:Array<string|null|undefined>,stop?:CompanyStop){
+/** A stop as its proof keeps it: when the person said it and where, never the address. It travels with the proof through every archive and
+ * restore. A proof without these says only that Orbit holds the address back. `asked`: the person's own words, passed on by somebody, where no
+ * other record of Orbit's says so. */
+export interface HeardStop{at:string;said_to:string;asked?:true}
+export type StopProof=HeardStop&{token:string};
+/** One statement for up to 250 proofs. A stop that stands with the same or a later time stays as it was first recorded. */
+export function stopProofs(db:D1Database,proofs:readonly StopProof[]){
+ const at=new Date().toISOString(),statements:D1PreparedStatement[]=[];
+ // Where they said it is somebody's own words. An address in them would be the one thing a proof never holds.
+ const rows=proofs.map(({token,said_to,...stop})=>({id:createId(),token,at:stop.at,details:JSON.stringify({...stop,said_to:said_to.replace(/\S*@\S*/g,'…')})}));
+ for(let from=0;from<rows.length;from+=250)statements.push(db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at)
+  SELECT json_extract(stop.value,'$.id'),NULL,'contact.suppressed','mailbox',json_extract(stop.value,'$.token'),json_extract(stop.value,'$.details'),? FROM json_each(?) stop
+  WHERE NOT EXISTS(SELECT 1 FROM audit_entries proof WHERE proof.entity_id=json_extract(stop.value,'$.token') AND ${activeProof}
+   AND COALESCE(json_extract(proof.details_json,'$.at'),'')>=json_extract(stop.value,'$.at')) ORDER BY stop.key`).bind(at,JSON.stringify(rows.slice(from,from+250))));
+ return statements;
+}
+/** Where Orbit stops keeping an address, only the bare proof stays: the person is held back as before, and nothing says any more when or where they
+ * said it. A new row and not an edited one, so a restore of an older archive meets no proof of the same name with other contents. */
+export async function bareProofs(db:D1Database,emails:readonly string[],condition='1=1',bindings:unknown[]=[]){
+ const tokens=(await Promise.all(emails.map(email=>suppressionHashes(db,email)))).flat(),says="proof.entity_id=? AND json_extract(proof.details_json,'$.at') IS NOT NULL";
+ return tokens.flatMap(token=>[
+  db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT ?,NULL,'contact.suppressed','mailbox',?,'{}',? WHERE ${condition} AND EXISTS(SELECT 1 FROM audit_entries proof WHERE ${says} AND ${activeProof})`).bind(createId(),token,new Date().toISOString(),...bindings,token),
+  db.prepare(`DELETE FROM audit_entries AS proof WHERE proof.action='contact.suppressed' AND ${says} AND ${condition}`).bind(token,...bindings),
+ ]);
+}
+/** The latest stop that stands for each token, where its proof says when. */
+export async function keptStops(db:D1Database){
+ return new Map((await db.prepare(`SELECT proof.entity_id AS token,max(json_extract(proof.details_json,'$.at')) AS at,json_extract(proof.details_json,'$.said_to') AS said_to,
+  json_extract(proof.details_json,'$.asked') AS asked FROM audit_entries proof WHERE ${activeProof} AND json_extract(proof.details_json,'$.at') IS NOT NULL GROUP BY proof.entity_id`)
+  .all<{token:string;at:string;said_to:string;asked:number|null}>()).results.map(row=>[row.token,row]));
+}
+/** `stop` only when the person themselves told the company to stop: see company-stops.ts. `heard`: when and where, if no other record will say. */
+export async function suppressionStatements(db:D1Database,emails:Array<string|null|undefined>,stop?:CompanyStop,heard?:HeardStop){
  const statements:D1PreparedStatement[]=[];if(!emails.some(email=>email?.trim()))return statements;
  const match=await privacyMatcher(db,statements),tokens=[...new Set((await Promise.all(emails.map(email=>match(email)))).flat())];
- return [...statements,...tokens.map(token=>suppressionProof(db,token)),...companyStopStatements(db,emails.flatMap(email=>email??[]),stop)];
+ return [...statements,...(heard?stopProofs(db,tokens.map(token=>({token,...heard}))):[]),...tokens.map(token=>suppressionProof(db,token)),...companyStopStatements(db,emails.flatMap(email=>email??[]),stop,heard?.at)];
 }
 export async function contactSuppressionStatements(db:D1Database,id:string,stop?:CompanyStop){
  const contact=await db.prepare('SELECT email FROM contacts WHERE id=?').bind(id).first<{email:string|null}>();

@@ -1748,6 +1748,45 @@ Once you have an address that works, take these steps in order:
 The owner can instead upload the returned email in
 Settings › Capture, with the same result.
 
+## Carry stops between the company's tools
+
+A person who tells one tool of the company to stop gets no more letters from any
+of them. Two calls carry such a stop. Every tool of the company that writes to
+people has the same two under its own name.
+
+- `orbit.stops.read` (`stops:read`) lists who said stop, when and where, in the
+  order Orbit learned of it. That covers a stop link, an unsubscribe, a spam
+  report, a refusal an agent recorded, a contact somebody here marked **Do not
+  contact**, an imported list, the company's mail relay and another tool. Keep the
+  `mark` and give it as `since` next time. When `more` is true, read again at once.
+- `orbit.stops.take` (`stops:write`) gives Orbit up to 1,000 stops said elsewhere:
+  `email`, `at` and `said_to`, passed on as you read them. With `since` the same
+  answer brings the stops Orbit learned of since that mark. Give an empty `since`
+  the first time.
+
+From then on Orbit sends that person no email, whether a person here, an agent or
+the schedule started it. What was written, approved or scheduled is stopped, and
+the refusal says when and where they said it. Their own sign-in email still goes.
+A stop only ever adds: the same one again changes nothing, and only a person
+lifts it in Orbit. A sales tool that is connected and tells Orbit its stops by
+itself follows the same rule.
+
+`newer_yes` lists people whose stop is older than a yes: they agreed on a form or
+an enquiry since, somebody here recorded their consent, or somebody reviewed and
+lifted their stop. They stay as they are. A stop from after that yes holds.
+
+Orbit does not keep the address of somebody it has no record of, nor of somebody
+who was erased, only a private matching token. They stay stopped, and
+`address_unknown` counts them. Pass such a stop to the other tools yourself: a
+later reading here cannot name them. A person who is **Do not contact** for
+another reason, such as a bounce or no permission given, did not say stop and is
+not listed.
+
+Where the company's mail relay carries mail, Orbit tells it every stop by itself,
+within a minute, and asks it before each email. Elsewhere the round is yours:
+before letters go out, and at least once a day. A letter can still leave between
+two of your rounds.
+
 ## Review a buyer request without sending
 
 From 0.4.57, check [direct reply evidence](managed-mail-relay.md#checking-a-buyer-answer)
@@ -2600,6 +2639,8 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.sources.read` | `sources:read` | standard |
 | `orbit.sources.results` | `reports:read` | standard |
 | `orbit.start.read` | `records:read` | standard |
+| `orbit.stops.read` | `stops:read` | standard |
+| `orbit.stops.take` | `stops:write` | standard |
 | `orbit.switch_on.load_sends` | `prospects:write` | standard |
 | `orbit.switch_on.propose` | `prospects:write` | standard |
 | `orbit.switch_on.read` | `prospects:read` | standard |
