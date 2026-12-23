@@ -4,8 +4,8 @@ import {readArchiveStream} from '../src/core/shared/archive-stream-parser';
 import type {ArchiveManifest} from '../src/core/shared/archive-transfer-profile';
 
 export type ArchiveRow = Record<string,string|number|null>;
-/** Rows by table. A table the archive leaves out, or has no rows for, reads as empty. */
-export type ArchiveTables = (table:string) => ArchiveRow[];
+/** Rows by table. A table the archive leaves out, or has no rows for, is not there. */
+export type ArchiveTables = ReadonlyMap<string,ArchiveRow[]>;
 
 /** Read a finished Orbit export: the one `rer export` writes on this computer, or the one downloaded from Settings. */
 export async function readArchiveTables(path:string):Promise<ArchiveTables>{
@@ -36,5 +36,5 @@ export async function readArchiveTables(path:string):Promise<ArchiveTables>{
    for(const [table,count] of expected) if((tables.get(table)?.length??0)!==count) throw new Error(`The export holds ${tables.get(table)?.length??0} of ${count} rows of ${table}. Export again.`);
   }
  }finally{await file.close();}
- return table=>tables.get(table)??[];
+ return tables;
 }

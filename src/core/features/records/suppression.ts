@@ -23,6 +23,10 @@ export async function privacyMatcher(db:D1Database,staged?:D1PreparedStatement[]
   }else{await privacyContextStatement(db).run();contexts=(await read()).results;}
  }
  if(!contexts.length)throw new Error('Privacy matching context is unavailable.');
+ return mailboxTokens(contexts);
+}
+/** One token for each privacy context: the same address always gives the same tokens, and no token gives its address back. */
+export async function mailboxTokens(contexts:{context_id:string;matching_key:string}[]){
  if(contexts.some(context=>! /^[a-f0-9]{32}$/.test(context.context_id)||! /^[a-f0-9]{64}$/.test(context.matching_key)))throw new Error('Privacy matching context is invalid.');
  const prepared=await Promise.all(contexts.map(async context=>({id:context.context_id,key:await crypto.subtle.importKey('raw',Uint8Array.from(context.matching_key.match(/../g)??[],value=>parseInt(value,16)),{name:'HMAC',hash:'SHA-256'},false,['sign'])})));
  return async(email:string|null|undefined):Promise<string[]>=>{
