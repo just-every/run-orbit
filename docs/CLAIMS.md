@@ -7,7 +7,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | # | Claim | Clauses | Status |
 | --- | --- | --- | --- |
 | 1 | Your next deal finds you. | `OPP-007` partial | partial |
-| 2 | When a customer replies, Orbit puts that deal in your NOW queue, scores it from real signals, and shows you why. | `OPP-003` partial; `OPP-004` partial; `OPP-007` partial | partial |
+| 2 | Connect Gmail or Outlook. When a customer replies, Orbit puts that deal in your NOW queue, scores it from real signals, and shows you why. If it can’t tell which deal, it asks you. | `OPP-003` partial; `OPP-004` partial; `OPP-007` partial | partial |
 | 3 | When company policy requires approval, Orbit shows the exact customer email for review before sending. | `OUT-001` partial | partial |
 | 4 | 100% free, open source alternative to HubSpot, Pipedrive and Salesforce. | `OPS-001` partial; `BOUNDARY-001` partial | partial |
 | 5 | Free for the whole team. No seats. No plans. No fees. MIT licensed to use, change and run. | `OPS-001` partial; `TEAM-001` partial | partial |

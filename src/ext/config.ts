@@ -9,7 +9,7 @@ import type { ProductConfig } from "../core/shared/public-config";
 export const orbitConfig = {
   public: {
     name: "Orbit",
-    description: "When a customer replies, Orbit puts that deal in your NOW queue, scores it from real signals, and shows you why. Customer email follows the company’s rules for permission and review.",
+    description: "Connect Gmail or Outlook. When a customer replies, Orbit puts that deal in your NOW queue, scores it from real signals, and shows you why. If it can’t tell which deal, it asks you. Customer email follows the company’s rules for permission and review.",
     imageUrl: null,
     showPoweredByCredit: false
   },
