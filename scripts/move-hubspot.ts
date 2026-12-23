@@ -10,7 +10,7 @@ import {byReason, inOrbit} from './hubspot-switch';
 
 type Export = Awaited<ReturnType<typeof readHubSpotExport>>;
 export type RequestOrbit = (path:string, method?:'GET'|'POST', body?:unknown) => Promise<Response>;
-const reviewKey = z.object({id:z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/),fingerprint:z.string().regex(/^[a-f0-9]{64}$/)});
+export const reviewKey = z.object({id:z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/),fingerprint:z.string().regex(/^[a-f0-9]{64}$/)});
 interface Settings {
  owner:{editable:boolean}|null;
  operators:{id:string;email:string;display_name:string;status:string;collaborator:number}[];
@@ -19,7 +19,7 @@ interface Settings {
 interface ReviewRow {
  kind:string; location:{artifact:string;row:number}; status:'ready'|'linked'|'rejected'; reason:string; recordId?:string;
 }
-interface Review extends z.infer<typeof reviewKey> {
+export interface Review extends z.infer<typeof reviewKey> {
  rows:ReviewRow[];
  owners:{value:string;ownerId:string|null;count:number}[];
  diagnostics:{code:string;location?:{artifact:string;row:number}}[];
@@ -46,7 +46,7 @@ const key = (row:SourceRow) => `${row.kind}/${row.file}#${row.row}`;
 const reviewLocation = (row:SourceRow) => row.reviewFile ? `${row.reviewKind??row.kind}/${row.reviewFile}#${row.reviewRow}` : key(row);
 const location = ({kind,file,row,id}:SourceRow) => ({kind,file,row,id});
 
-async function ownerSettings(request:RequestOrbit){
+export async function ownerSettings(request:RequestOrbit){
  const settings = await json<Settings>(request,'settings');
  if(!settings.owner?.editable) throw new Error('Use a current Orbit installation owner session for this migration.');
  return settings;

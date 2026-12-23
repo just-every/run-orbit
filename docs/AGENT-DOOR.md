@@ -31,8 +31,10 @@ plans the import, reports every row that will not come and why, and lists the
 work open at the switch. It uses the owner’s session: the owner approves team
 access and the reviewed plan, and the agent prepares everything before that.
 For Pipedrive, the [Pipedrive command](../tools/pipedrive-move.md) does the same
-with its exported CSV files, planned visits included. There is no import tool on
-this door. For spreadsheets see [moving in](imports/MOVING.md).
+with its exported CSV files, planned visits included. For Zoho CRM and any other
+CRM that exports CSV, the [CSV move command](../tools/csv-move.md) works the same
+way. There is no import tool on this door. For spreadsheets see
+[moving in](imports/MOVING.md).
 
 After the move, three things tell the agent what a person in the company knows:
 
