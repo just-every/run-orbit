@@ -46,7 +46,7 @@ export function nonToolDocsInventory({html,notTools}) {
  assert.ok(exceptions,'the contract declares the permitted non-tool parts');
  const ids=[...exceptions.matchAll(/\b([A-Z]+-\d{3}):/g)].map(match=>match[1]).sort();
  assert.deepEqual(notTools.flatMap(item=>item.clauses).sort(),ids,'all and only the declared contract exceptions are exposed');
- const reasons={installation:['TEAM-001','TEAM-003','OPS-001','BOUNDARY-001'],screen:['PUBLIC-001','PUBLIC-002','PUBLIC-003','PUBLIC-004'],device:['MOBILE-001'],'import-door':['RECORD-008','MIGRATE-001','MIGRATE-002','MIGRATE-003']};
+ const reasons={installation:['TEAM-001','TEAM-003','OPS-001','BOUNDARY-001'],screen:['PUBLIC-001','PUBLIC-002','PUBLIC-003','PUBLIC-004'],device:['MOBILE-001'],'import-door':['MIGRATE-001','MIGRATE-002','MIGRATE-003']};
  for(const item of notTools) {
   assert.ok(item.clauses.every(id=>reasons[item.reason]?.includes(id)),'each exception uses its contract kind, never risk');
   assert.equal(typeof item.description,'string');assert.ok(item.description.trim(),'each reason explains its concrete non-action part');
