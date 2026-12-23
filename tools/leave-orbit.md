@@ -1,0 +1,35 @@
+# Take everything out of Orbit into plain files
+
+For a company that goes back to its old CRM, moves on, or wants its records in a spreadsheet. An Orbit export (`.rer`, or the file from **Settings › Data › Export and restore**) restores another Orbit. This command turns such an export into CSV files that other programs read. It only reads, so it is safe to try at any time.
+
+```sh
+rer export --output exports/leaving.rer
+pnpm exec tsx scripts/leave-csv.ts --archive exports/leaving.rer --output exports/leaving
+```
+
+The folder must be new. It holds names, addresses and letters of customers, and also the notes and tasks a colleague marked private (`private` = `yes`). Keep it with the owner, and take those lines out before you pass the files on.
+
+| File | One line for each |
+| --- | --- |
+| `companies.csv`, `contacts.csv`, `deals.csv` | Record, with your own fields as `Field: …` columns and the seller’s email. `old_id` is the ID the record had in the CRM you came from. |
+| `tasks.csv` | Task, open and finished |
+| `notes.csv` | Note, call or meeting somebody wrote down |
+| `emails.csv` | Email sent from Orbit or received by it, with its text. `state` says what is known: `accepted` means the mail service took it, `delivered` or `bounced` what it reported later, and anything else that Orbit has no proof it left. `not matched` is an answer Orbit could not place on a deal. Emails that came with an import have the text they came with, which may be none. |
+| `events.csv` | Booking, form answer, refund and anything else that arrived from outside |
+| `history.csv` | Change of stage, outcome, seller, permission or field |
+| `sellers.csv` | Person with a sign-in |
+
+Text that a spreadsheet would run as a formula has a `'` in front. `company_ids`, `contact_ids` and `deal_ids` hold Orbit’s IDs, separated by `;`. Times are UTC. Amounts are in the workspace currency; a deal imported in another currency has its original amount in its own field.
+
+## Go back in six steps
+
+1. Choose a day. From then on nobody works in Orbit. Make the export and the files that day.
+2. In the other CRM, first mark everyone with `may_email` = `no`. Somebody may have asked for no more email since you left it, and it does not know that.
+3. Bring in the companies, contacts and deals that changed. Match them by `old_id`. Try one deal first.
+4. Enter the open tasks and the emails and notes since the move.
+5. Point the replies of your sending address back to your mailbox. Until then answers still arrive in Orbit.
+6. Compare the open, won and lost deals with these files. Then stop Orbit and keep its export.
+
+## What is not in the files
+
+Letters still waiting for approval, handoffs, attachments, reports, dashboards, forms, workflows, notifications and settings. Invoices and payments are in them only where somebody wrote them on a deal, because Orbit keeps no accounts. An address stopped without a contact is kept in Orbit only as an anonymous proof and cannot be listed.
