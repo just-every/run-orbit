@@ -263,9 +263,11 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(differs){compared(row,differs,{row:native,links});continue;}
   if(Object.values(native).some(v=>typeof v==='number'&&!Number.isFinite(v)))throw new Error('Native record has an unsupported default.');
   results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:{row:native,links,...row.kind==='contact'?{suppressionTokens:emailTokens.get(native.email)??[]}:{} } as any},...ownerEffects],...row.derivedContacts?{unmapped:[{reason:'New company, from the Company name column of the contacts file. Orbit does not reuse a company it already has just because the name matches.'}]}:{}});
- }catch(error){row.error=(error as Error).message;rejectedRows.add(`${row.kind}:${row.id}`);if(connected)source.diagnostics.push({severity:'warning',code:'UNSUPPORTED_RECORD',message:row.error,kind:row.kind,sourceId:row.id,location:row.source.location});
+ }catch(error){row.error=(error as Error).message;
+  // A record from an earlier import is in Orbit whatever its row says now, so new history still finds it.
+  const held=before.get(row)?.state==='differs';if(!held)rejectedRows.add(`${row.kind}:${row.id}`);if(connected)source.diagnostics.push({severity:'warning',code:'UNSUPPORTED_RECORD',message:row.error,kind:row.kind,sourceId:row.id,location:row.source.location});
   // The exact original remains in kit custody. Rejected rows need only their location and reason in the resumable plan, avoiding unindexed personal-data copies.
-  setAside(row,{effects:[],rejection:row.error},{rejected:true});}}
+  setAside(row,{effects:[],rejection:row.error},{rejected:true,...held?brought(row,false):{}});}}
  for(const row of rows){const result=results.get(row.source);if(row.kind==='deal'&&input.vendor==='csv'&&!row.data.amount&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:'This deal has no amount in the file. Orbit counts it as 0 until someone enters one.'}];}
  for(const row of rows){const result=results.get(row.source);if(row.kind==='company'&&row.data.domain?.trim()&&!websiteDomain(row.data.domain)&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:`“${row.data.domain}” is a page on a site many companies share, so Orbit takes no website domain from it.`}];}
  // An old system often fills in 1 where nobody entered a rate. The deal comes as the file says, and the review names it.
