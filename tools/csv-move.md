@@ -5,9 +5,9 @@ For an agent moving a company from Zoho CRM, a spreadsheet or any other CRM that
 1. Finish Orbit’s setup: business name, time zone, currency and pipeline stages. Set the time zone the old CRM wrote its times in. Ask the owner to add each seller in **Settings › Team**. Back up Orbit.
    Orbit counts in one currency, and its forecast page needs US dollars. Each deal of the old CRM goes to a stage you have in Orbit; a won or lost deal keeps its stage and is closed by its `outcome`, so no closing stage is needed.
 2. Export companies, contacts, leads, deals, notes and tasks with their record IDs. Leave the files as they are. History that comes only from an API, such as emails, needs a CSV of its own with one row per email and the columns `id,title,text,occurred_at,direction,contact_ids`: `title` is the subject, `direction` is `sent` or `received`. IDs must be written as in the other files; Zoho’s API leaves out the `zcrm_` that its CSV files have.
-3. Write the manifest. Run `plan`: it prints the counts and each reason once, and the receipt file lists every row. Change the manifest and plan again with a new receipt path until only what the owner accepts stays behind.
+3. Write the manifest. Run `plan`: it prints the counts, the companies that only a lead or contact names, how many people are held as **Do not contact**, the rates and each reason once. The receipt file lists every row. Change the manifest and plan again with a new receipt path until only what the owner accepts stays behind.
 4. Show the owner the counts, what does not come, the rates and who may be emailed. After their yes, run `apply` with the same manifest and receipt. If it stops, run `apply` again: it goes on from its saved checkpoint and repeats nothing.
-5. Compare the open deals, the closed deals and the people marked **Do not contact** with the old CRM. The import can be undone in **Settings › Data**, but Orbit keeps what somebody changed since, and what hangs on it. Deals that only Orbit’s own timer moved to **Now** go too. To start again from nothing on a rehearsal copy, use `rer reset`.
+5. Compare the open deals, the closed deals and the people marked **Do not contact** with the old CRM. To take the import back, run `undo` with the same receipt after the owner’s yes, or use **Settings › Data**. Orbit keeps what somebody changed since, and what hangs on it; `undo` prints each of those with its reason. Deals that only Orbit’s own timer moved to **Now** go too. To start again from nothing on a rehearsal copy, use `rer reset`.
 
 ```sh
 pnpm exec tsx scripts/move-csv.ts plan \
@@ -16,6 +16,9 @@ pnpm exec tsx scripts/move-csv.ts plan \
 pnpm exec tsx scripts/move-csv.ts apply \
   --origin http://127.0.0.1:8787 --dev-key-file .rer/local/dev-key.env \
   --manifest /path/to/manifest.json --receipt-file /private/path/review-1.json
+pnpm exec tsx scripts/move-csv.ts undo \
+  --origin http://127.0.0.1:8787 --dev-key-file .rer/local/dev-key.env \
+  --receipt-file /private/path/review-1.json
 ```
 
 On an installation that is not local, use `--session-file` with the owner’s current session cookie in a private file (mode 0600). Keep the receipt private.
@@ -58,7 +61,7 @@ File paths are relative to the manifest. This one fits the headers of a Zoho CRM
 | Line | Meaning |
 | --- | --- |
 | `account` | A name for the old CRM. Use the same name each time you import from it, so that Orbit recognises its records. |
-| `files` | The kinds are `company`, `contact`, `deal`, `note`, `call`, `meeting`, `email`, `task` and `suppression`. Leads are contacts: Orbit has one kind of person. Two files of one kind are joined. Each kind holds up to 1,000 rows and 2 MB. |
+| `files` | The kinds are `company`, `contact`, `deal`, `note`, `call`, `meeting`, `email`, `task` and `suppression`. Leads are contacts: Orbit has one kind of person. A lead’s company that is not in the company file is added, without a seller. Two files of one kind are joined. Each kind holds up to 1,000 rows and 2 MB. |
 | `mapping` | Orbit’s field, then your column. Headers Orbit recognises need no line; `null` leaves one out. A wrong field or column name is refused with the names that exist. |
 | `customFields` | Other columns to keep as fields on companies, contacts and deals. The plan lists every filled column that stays behind. |
 | `parent` | A column that names one record of any type, as notes and tasks often have. The command finds which file holds it. |

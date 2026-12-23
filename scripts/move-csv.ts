@@ -29,16 +29,18 @@ export async function planCsvMove(request:RequestOrbit, {manifest,files}:Export)
  });
  const body = await response.json();
  if(!response.ok) throw new Error(`Orbit could not plan this import: ${(body as {error?:string}).error ?? `HTTP ${response.status}`}`);
- return body as Review;
+ return body as Review & {suppressed:number};
 }
 
 /** Every row of the export is either carried or listed with its reason. */
-export function csvReport({files,copies}:Export, review:Review){
+export function csvReport({manifest,files,copies}:Export, review:Review & {suppressed:number}){
  const counts:Record<string,{input:number;carried:number;notCarried:number}> = {};
  const count = (kind:string) => counts[kind]??={input:0,carried:0,notCarried:0};
  const notCarried:{kind:string;id:string;reason:string}[] = [...copies], notes:typeof notCarried = [];
  for(const {kind} of copies){count(kind).input++; count(kind).notCarried++;}
- const outcomes = new Map(review.rows.map(row=>[`${row.location.artifact}#${row.location.row}`,row]));
+ // A company that only a person's row names is read from that row, so it stands beside the rows and not in their place.
+ const own = Map.groupBy(review.rows,row=>row.location.artifact.startsWith(`${row.kind}/`));
+ const outcomes = new Map(own.get(true)?.map(row=>[`${row.location.artifact}#${row.location.row}`,row]));
  for(const file of files) for(const [index,place] of file.rows.entries()){
   const outcome = outcomes.get(`${file.kind}/${file.name}#${index+2}`), id = `${place.file} row ${place.row}`;
   count(file.kind).input++;
@@ -50,7 +52,25 @@ export function csvReport({files,copies}:Export, review:Review){
    if(outcome.reason) notes.push({kind:file.kind,id,reason:outcome.reason});
   }
  }
- return {counts,notCarried,notes,unassignedOwners:(review.owners??[]).filter(owner=>!owner.ownerId).map(({value,count})=>({owner:value,records:count}))};
+ return {counts,companiesNamedOnlyByPeople:own.get(false)?.filter(row=>row.status==='ready').length??0,
+  email:{permission:manifest.contactability,heldAsDoNotContact:review.suppressed},rates:manifest.rates??{},notCarried,notes,unassignedOwners:(review.owners??[]).filter(owner=>!owner.ownerId).map(({value,count})=>({owner:value,records:count}))};
+}
+
+interface Undone {job:{state:string}|null; undo?:{dispositions:{targetKind:string;targetId:string;disposition:string;reason:string}[]}}
+/** Take the import back. Orbit keeps what somebody changed since and what hangs on it, and this names each of those. */
+export async function undoCsvMove(request:RequestOrbit, saved:unknown){
+ const {id} = reviewKey.parse(saved);
+ for(let seen=-1;;){
+  const response = await request(`imports/${id}/undo`,'POST',{confirmed:true}), body = await response.json() as Undone & {error?:string};
+  if(!response.ok) throw new Error(`Orbit could not undo this import: ${body.error ?? `HTTP ${response.status}`}`);
+  const dispositions = body.undo?.dispositions??[];
+  if(!body.job || ['undone','rolled_back'].includes(body.job.state)){
+   const kept = dispositions.filter(item=>item.disposition==='retained').map(({targetKind,targetId,reason})=>({kind:targetKind,id:targetId,reason}));
+   return {state:body.job?.state??'never applied',takenBack:dispositions.length-kept.length,kept};
+  }
+  if(dispositions.length<=seen) throw new Error(`The undo stopped at “${body.job.state}”. Open the import in Settings › Data.`);
+  seen = dispositions.length;
+ }
 }
 type Report = ReturnType<typeof csvReport>;
 const short = (report:Report) => ({...report,notCarried:byReason(report.notCarried),notes:byReason(report.notes)});
@@ -60,19 +80,30 @@ async function main(){
   origin:{type:'string'},'session-file':{type:'string'},'dev-key-file':{type:'string'},manifest:{type:'string'},'receipt-file':{type:'string'},
  }});
  const {origin,manifest,'receipt-file':output} = values;
- if(rest.length || !['plan','apply'].includes(action) || !origin || !manifest || !output){
-  throw new Error('Usage: pnpm exec tsx scripts/move-csv.ts plan|apply --origin URL --session-file FILE|--dev-key-file FILE --manifest FILE --receipt-file FILE');
+ if(rest.length || !['plan','apply','undo'].includes(action) || !origin || !output || !manifest && action!=='undo'){
+  throw new Error('Usage: pnpm exec tsx scripts/move-csv.ts plan|apply|undo --origin URL --session-file FILE|--dev-key-file FILE --receipt-file FILE, and --manifest FILE for plan and apply');
  }
- const source = await readCsvExport(manifest), request = await orbitConnection(origin,values['session-file'],values['dev-key-file']);
- const home = new URL(origin).origin;
+ const request = await orbitConnection(origin,values['session-file'],values['dev-key-file']), home = new URL(origin).origin;
+ const receipt = async() => {
+  const saved = JSON.parse(await readFile(output,'utf8'));
+  if(saved.origin!==home) throw new Error('This receipt belongs to another Orbit.');
+  return saved;
+ };
+ if(action==='undo'){
+  // The files may be gone by now: the receipt alone says which import it was.
+  const saved = await receipt(), undone = await undoCsvMove(request,saved.review);
+  await writeFile(output,JSON.stringify({...saved,undone},null,2)+'\n',{mode:0o600});
+  console.log(JSON.stringify({review:saved.review.id,undone},null,1));
+  return;
+ }
+ const source = await readCsvExport(manifest!);
  if(action==='plan'){
   const review = await planCsvMove(request,source), report = csvReport(source,review);
   await writeFile(output,JSON.stringify({origin:home,digest:source.digest,review:reviewKey.parse({id:review.id,fingerprint:review.fingerprint}),report},null,2)+'\n',{mode:0o600,flag:'wx'});
   console.log(JSON.stringify({review:review.id,planned:short(report)},null,1));
   return;
  }
- const saved = JSON.parse(await readFile(output,'utf8'));
- if(saved.origin!==home) throw new Error('This receipt belongs to another Orbit.');
+ const saved = await receipt();
  if(saved.digest!==source.digest) throw new Error('The manifest or a file changed after the plan. Plan again with a new receipt path.');
  await ownerSettings(request);
  const job = await applyReview(request,saved.review);
