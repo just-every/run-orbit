@@ -124,7 +124,9 @@ export class RecordsRepository extends RecordSeedRepository {
   if(kind==='contact'&&data.contactability==='do_not_contact')statements.push(...await suppressionStatements(this.db,[data.email],marked?'asked':undefined,marked?{at:now,said_to:'Orbit, marked Do not contact on their record'}:undefined));
   if(kind==='contact'&&before?.contactability==='do_not_contact'&&!explicitClear&&before.email&&data.email&&before.email!==data.email)statements.push(companyStopFollows(this.db,[before.email],await suppressionHashes(this.db,before.email),[data.email]));
   if(explicitClear)statements.push(this.db.prepare("INSERT INTO runtime_controls(name,value) SELECT 'contact_clear_class',NULL WHERE NOT EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id))").bind(actor),...clearSuppressionStatements(this.db,emailTokens));
-  const contactabilityValue=(update:boolean)=>`CASE WHEN ${update&&!explicitClear?"contactability='do_not_contact' OR ":''}${suppressionPredicate(emailTokens,!update)} THEN 'do_not_contact' ELSE ? END`;
+  // An address whose person was erased starts on Do not contact, on a new record and on one that is given it later.
+  const newAddress=!before||before.email!==data.email;
+  const contactabilityValue=(update:boolean)=>`CASE WHEN ${update&&!explicitClear?"contactability='do_not_contact' OR ":''}${suppressionPredicate(emailTokens,newAddress)} THEN 'do_not_contact' ELSE ? END`;
 
   // Validation and authority fences still run; an ordinary no-op changes no record or history.
   if(before&&options.ordinaryEdit&&!changes&&!associationsChanged)return {id,statements,key,keyColumn,kind,changed:false};
