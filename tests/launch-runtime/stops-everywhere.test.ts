@@ -60,6 +60,15 @@ async function stopsByAgent(){
   assert.ok(own.stops.every(stop=>stop.at.startsWith(today())));
   assert.deepEqual(await read(own.mark),{stops:[],mark:own.mark,more:false,address_unknown:0});
 
+  // Do not contact after a bounce is no stop the person said. When they do say it, a person here records it, and nothing else changes.
+  const returned=await customer('returned'),permission=async()=>(await orbit.api<{record:{contactability:string;asked_no_email_at:string|null}}>('records/contact/'+returned.contactId)).record;
+  await orbit.api(`workbench/opportunities/${returned.deal}/events`,{eventId:randomUUID(),type:'email.bounced',permanentBounce:true,subject:'No such mailbox',occurredAt:new Date().toISOString(),contactId:returned.contactId},201);
+  assert.deepEqual([(await permission()).asked_no_email_at,(await read(own.mark)).stops],[null,[]]);
+  const {at}=await orbit.api<{at:string}>(`records/contact/${returned.contactId}/asked-no-email`,{confirmed:true});
+  const recorded=await read(own.mark);
+  assert.deepEqual(recorded.stops,[{email:returned.email,at,said_to:'Orbit, a person here says that they asked'}]);
+  assert.deepEqual((({contactability,asked_no_email_at})=>[contactability,asked_no_email_at])(await permission()),['do_not_contact',at]);
+
   // One letter is only written, one approved for later, one written by an agent to somebody new.
   const written=await customer('written'),waiting=await customer('waiting'),unsent=await draft(written),later=await approve(await draft(waiting),{scheduledAt:new Date(Date.now()+3*86_400_000).toISOString()});
   assert.equal(later.state,'scheduled',JSON.stringify(later));
@@ -68,10 +77,10 @@ async function stopsByAgent(){
   const {id}=await orbit.agent<{id:string}>('drafts.create',{kind:'opportunity',id:lead!.opportunityId,contact_id:lead!.contactId,subject:'Workshop',body:'Would a short look help?'},'drafts:write');
   const {draft:saved}=await orbit.agent<{draft:{revision:number}}>('drafts.read',{id},'drafts:read');
   const elsewhere={at:march,said_to:link};
-  const round=await take([{email:' Written Person <WRITTEN@Customer.Example.Test> ',...elsewhere},{email:waiting.email,...elsewhere},{email:'reader@lead.example.test',...elsewhere},{email:'nobody',...elsewhere},{email:waiting.email,at:'soon',said_to:link}],own.mark);
+  const round=await take([{email:' Written Person <WRITTEN@Customer.Example.Test> ',...elsewhere},{email:waiting.email,...elsewhere},{email:'reader@lead.example.test',...elsewhere},{email:'nobody',...elsewhere},{email:waiting.email,at:'soon',said_to:link}],recorded.mark);
   assert.deepEqual([round.taken,round.already,round.newer_yes,round.unreadable],[3,0,[],[{row:3,why:'address'},{row:4,why:'day'}]]);
   assert.deepEqual([round.stops,round.more],[[],false],'What this call gave is not given back');
-  assert.deepEqual((await read(own.mark)).stops.map(stop=>stop.email).sort(),['reader@lead.example.test',waiting.email,written.email]);
+  assert.deepEqual((await read(recorded.mark)).stops.map(stop=>stop.email).sort(),['reader@lead.example.test',waiting.email,written.email]);
   assert.deepEqual((await read(round.mark)).stops,[]);
   const refused=await approve(unsent);
   assert.equal(refused.status,409);

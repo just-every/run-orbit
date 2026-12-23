@@ -69,7 +69,10 @@ test('emitted Worker threads managed receipts, checks signed outcomes, replies a
   await page.goto(origin+'/app/contacts');await page.locator('.records-list a').filter({has:page.getByRole('heading',{name:'Runtime suppressed contact',exact:true})}).click();
   // Email permission: back to Contactable is the reviewed clear, asking once under the field.
   const permission=page.getByTestId('record-details').getByLabel('Email permission',{exact:true});assert.equal(await permission.inputValue(),'do_not_contact');
-  await permission.selectOption('contactable');const review=page.getByRole('group',{name:'Confirm change',exact:true});await expect(review).toContainText('runtime-customer@orbit.test');await expect(review.getByRole('button',{name:'Clear do-not-contact',exact:true})).toBeFocused();await review.getByRole('button',{name:'Clear do-not-contact',exact:true}).click();await expect(review).toHaveCount(0);await expect(permission).toHaveValue('contactable');
+  // They asked for no email: recorded beside the mark, which stays.
+  const review=page.getByRole('group',{name:'Confirm change',exact:true}),details=page.getByTestId('record-details');
+  await details.getByRole('button',{name:'They asked for no email',exact:true}).click();await expect(review).toContainText('They stay Do not contact.');await review.getByRole('button',{name:'Record it',exact:true}).click();await expect(details.getByText(/^They asked for no email on /)).toBeVisible();await expect(permission).toHaveValue('do_not_contact');
+  await permission.selectOption('contactable');await expect(review).toContainText('runtime-customer@orbit.test');await expect(review.getByRole('button',{name:'Clear do-not-contact',exact:true})).toBeFocused();await review.getByRole('button',{name:'Clear do-not-contact',exact:true}).click();await expect(review).toHaveCount(0);await expect(permission).toHaveValue('contactable');
   await expect.poll(async()=>((await (await fetch(origin+`/api/v1/records/contact/${contact.id}`,{headers:{Cookie:`__Host-orbit_session=${session.token}`}})).json()) as any).record.contactability).toBe('contactable');
   const result=await fetch(origin+`/api/v1/records/contact/${contact.id}`,{headers:{Cookie:`__Host-orbit_session=${session.token}`}});assert.equal(result.status,200);assert.equal((await result.json() as any).record.contactability,'contactable');
  }finally{

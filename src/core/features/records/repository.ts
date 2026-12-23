@@ -16,7 +16,7 @@ import {stopContactFollowUps} from '../outreach/contact-follow-up-stop';
 import {assertRequiredFields,stagePolicy,stagePolicyFence,type StagePolicy} from '../pipelines/stage-policy';
 import {movementHistory,movementPayload} from '../pipelines/movement';
 import {contactPrimaryCompanyActivity} from '../relationships';
-import { bareProofs, erasedAddressPredicate, keptStops, stopProofs, suppressionContextFence, suppressionHashes, suppressionPredicate, clearSuppressionStatements, suppressionStatements, contactSuppressionStatements } from './suppression';
+import { activeProof, bareProofs, erasedAddressPredicate, keptStops, stopProofs, suppressionContextFence, suppressionHashes, suppressionPredicate, clearSuppressionStatements, suppressionStatements, contactSuppressionStatements } from './suppression';
 import { companyStopFollows } from './company-stops';
 import { opportunityAssignmentPolicy } from '../../../ext/records';
 import { eligibleOpportunityOwners } from '../ownership/writes';
@@ -171,6 +171,7 @@ export class RecordsRepository extends RecordSeedRepository {
   const tokens=await suppressionHashes(this.db,record.email);
   if(await this.db.prepare(`SELECT 1 WHERE ${erasedAddressPredicate(tokens)}`).first())record.contactability_reason='erased_address';
   else if(await this.db.prepare("SELECT 1 FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id WHERE r.record_type='contact' AND r.record_id=? AND (t.kind='capture.contact_created' OR (t.kind='contactability.started' AND json_extract(t.payload_json,'$.reason')='captured_evidence')) LIMIT 1").bind(id).first())record.contactability_reason='captured_evidence';
+  record.asked_no_email_at=await this.db.prepare(`SELECT max(json_extract(proof.details_json,'$.at')) AS at FROM audit_entries proof WHERE ${activeProof} AND proof.entity_id IN(SELECT value FROM json_each(?)) AND json_extract(proof.details_json,'$.asked')`).bind(JSON.stringify(tokens)).first('at');
  }if(kind==='opportunity'){const policy=await stagePolicy(this.db,record.stage_id);Object.assign(record,{pipeline_id:policy.pipeline_id,pipeline_name:policy.pipeline_name,stage_name:policy.stage_name});}
  const activity=recordTimelineQuery(kind,id),entries=await this.db.prepare(activity.sql).bind(...activity.bindings).all();
  const contacts=kind==='company'?await this.db.prepare('SELECT c.*,CASE WHEN c.company_id=? THEN 1 ELSE 0 END AS relationship_primary FROM contacts c WHERE c.company_id=? OR EXISTS(SELECT 1 FROM contact_company_relationships r WHERE r.contact_id=c.id AND r.company_id=?) ORDER BY c.name,c.id').bind(id,id,id).all():kind==='opportunity'?await this.db.prepare('SELECT c.*,oc.is_primary FROM contacts c JOIN opportunity_contacts oc ON oc.contact_id=c.id WHERE oc.opportunity_id=?').bind(id).all():{results:[]};

@@ -1,5 +1,6 @@
 import {suppressionStatements,type HeardStop} from './suppression';
 import type {CompanyStop} from './company-stops';
+import {audit,RecordError,requireRecord,timeline} from './shared';
 import {doNotContactReason} from '../outreach/stop-reason';
 import {stopContactFollowUps} from '../outreach/contact-follow-up-stop';
 
@@ -15,6 +16,18 @@ export async function contactStopStatements(db:D1Database,id:string,emails:Array
   ...stopContactFollowUps(db,recipients,bindings,at,doNotContactReason),
   db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id IN(${recipients})`).bind(at,...bindings)
  ];
+}
+
+/** Somebody here records that a person asked for no email, also of one who is Do not contact for another reason and so never counted as having asked.
+ * It is a stop like any other and only adds: the company's other tools and its mail relay hear of it. */
+export async function recordAskedNoEmail(db:D1Database,id:string,actor:string){
+ if(!(await requireRecord(db,'contact',id)).email)throw new RecordError(409,'This contact has no email address, so there is nothing to stop.');
+ const at=new Date().toISOString();
+ await db.batch([
+  ...await contactStopStatements(db,id,[],'asked',{at,said_to:'Orbit, a person here says that they asked',asked:true}),
+  ...timeline(db,actor,'contact',id,'contactability.stopped',{text:'Asked for no email'},at),audit(db,actor,'contactability.asked','contact',id,{},at),
+ ]);
+ return {id,at};
 }
 
 /** A later reviewed clear permits new work; it never revives approvals predating a stop. */

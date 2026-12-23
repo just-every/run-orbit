@@ -5,7 +5,7 @@ import {AutosaveField,choiceProps,labelId,textProps} from '../autosave/field';
 import {InlineConfirm} from '../autosave/inline-confirm';
 import {useAutosave,type AutosaveForm,type Parse,type Values} from '../autosave/use-autosave';
 import {DoNotContactReason} from '../do-not-contact-reason';
-import {formatCurrency} from '../formatters';
+import {formatCurrency,formatDate} from '../formatters';
 import {RecordSearchField} from '../record-search-field';
 import {CompanyField} from './company-field';
 import {CustomValues,type FieldDefinition} from './custom-values';
@@ -21,6 +21,15 @@ export const emailParse=(name:()=>string):Parse=>text=>{const value=text.trim();
 /** Deals: each deal's title as a link, then its stage, value and owner. */
 export function DealRows({deals,workspace}:{deals:RecordDeal[];workspace:any}){
  return deals.length?<ul className="r-deal-rows">{deals.map(deal=><li key={deal.id}><Link to="/app/opportunities/$id" params={{id:deal.id}}>{deal.title}</Link><p>{[deal.lifecycle==='open'?deal.stage_name:deal.lifecycle==='won'?'Won':'Lost',deal.value_cents?formatCurrency(deal.value_cents,workspace):null,deal.owner_name??'Unassigned'].filter(Boolean).join(' · ')}</p></li>)}</ul>:<p className="r-note">No deals yet.</p>;
+}
+
+/** Somebody already Do not contact who says "never write to me": choosing the mark again records nothing, so this does. It never lifts the mark. */
+function AskedNoEmail({id,name,askedAt,onSaved}:{id:string;name:string;askedAt?:string|null;onSaved:()=>void}){
+ const [asking,setAsking]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState<string>();
+ async function record(){setBusy(true);setError(undefined);try{await saveRequest(`records/contact/${id}/asked-no-email`,'POST',{confirmed:true});setAsking(false);onSaved();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ return <>{askedAt?<p className="r-note">They asked for no email on {formatDate(askedAt)}.</p>:null}
+  <button type="button" className="operator-text-button" aria-expanded={asking} onClick={()=>setAsking(true)}>{askedAt?'They asked again':'They asked for no email'}</button>
+  {asking?<InlineConfirm sentence={`Record that ${name} asked for no email? They stay Do not contact.`} action="Record it" keep="Cancel" busy={busy} error={error} onConfirm={()=>void record()} onKeep={()=>{setAsking(false);setError(undefined);}}><CompanyStopNote about="stop"/></InlineConfirm>:null}</>;
 }
 
 /** Email permission (RECORD-012): Do not contact asks once and stops their scheduled mail; going back to Contactable is
@@ -39,7 +48,7 @@ function PermissionField({id,name,row,onSaved}:{id:string;name:string;row:Values
  return <AutosaveField form={form} field="contactability" label="Email permission" quiet describe={value=>value==='do_not_contact'?'Do not contact':'Contactable'}
   after={<>{asking==='do_not_contact'?<InlineConfirm sentence={`Stop all mail to ${name}? Their scheduled follow-ups are cancelled.`} action="Stop mail" keep="Keep contactable" onConfirm={()=>{form.commit('contactability','do_not_contact');keep();}} onKeep={keep}><CompanyStopNote about="stop"/></InlineConfirm>:null}
    {asking==='contactable'?<InlineConfirm sentence={`Clear do-not-contact for ${row.email??name}? Future messages will require a new operator review. Cancelled messages stay cancelled.`} action="Clear do-not-contact" keep="Keep do not contact" onConfirm={()=>{form.commit('contactability','contactable');keep();}} onKeep={keep}><CompanyStopNote about="clear"/></InlineConfirm>:null}
-   {saved==='do_not_contact'&&!asking?<DoNotContactReason record={row}/>:null}</>}>
+   {saved==='do_not_contact'&&!asking?<><DoNotContactReason record={row}/>{row.email?<AskedNoEmail id={id} name={name} askedAt={row.asked_no_email_at} onSaved={onSaved}/>:null}</>:null}</>}>
   <select aria-labelledby={labelId(form,'contactability')} value={asking??saved} onChange={event=>setAsking(event.target.value===saved?null:event.target.value)}><option value="contactable">Contactable</option><option value="do_not_contact">Do not contact</option></select>
  </AutosaveField>;
 }
