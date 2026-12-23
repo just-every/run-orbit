@@ -14,19 +14,24 @@ import {items,objectSchema,resultSchema,standard,textOrNull} from './records';
 const decided=(signal:string)=>`(EXISTS(SELECT 1 FROM signal_links l JOIN opportunities o ON o.id=l.record_id WHERE l.signal_id=${signal}.id AND l.record_type='opportunity' AND o.closed_at>=${signal}.received_at)
    AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN opportunities o ON o.id=l.record_id WHERE l.signal_id=${signal}.id AND l.record_type='opportunity' AND o.lifecycle='open'))`;
 const unanswered=(contact:string,at:string)=>`COALESCE((SELECT a.at FROM answers a WHERE a.contact_id=${contact}),'')<${at}`;
+/** A handoff on its deal cites it and is done, or says when to come back to it. */
+const planned=(signal:string,now:string)=>`EXISTS(SELECT 1 FROM signal_links l JOIN handoff_tasks h ON h.opportunity_id=l.record_id AND (h.status='completed' OR h.status='open' AND h.due_at>'${now}')
+   JOIN json_each((SELECT json_extract(t.payload_json,'$.evidence') FROM timeline_entries t WHERE t.source='orbit-handoff' AND json_extract(t.payload_json,'$.handoffId')=h.id
+    ORDER BY t.recorded_at DESC,t.id DESC LIMIT 1)) cited ON cited.value=${signal}.id
+   WHERE l.signal_id=${signal}.id AND l.record_type='opportunity')`;
 /** Everything people sent that nobody has answered yet. Spam never becomes a signal, so it is never here. */
-const waiting=`WITH answers AS MATERIALIZED (${lastAnswers}),
+const waiting=(now=new Date().toISOString())=>`WITH answers AS MATERIALIZED (${lastAnswers}),
  waiting AS (
   SELECT CASE WHEN s.linking_basis='${websiteEnquiryBasis}' THEN 'enquiry' ELSE 'form' END AS kind,s.id,c.id AS contact_id,c.name,s.received_at
    FROM signals s ${enquirer}
    WHERE s.type='form.submitted' AND (s.linking_basis='${websiteEnquiryBasis}' OR substr(s.source_id,1,5)='form:') AND ${customerSignalSql()}
-    AND ${unanswered('c.id','s.received_at')} AND NOT ${decided('s')}
+    AND ${unanswered('c.id','s.received_at')} AND NOT ${decided('s')} AND NOT ${planned('s',now)}
     AND NOT EXISTS(SELECT 1 FROM prospect_follow_up_stops stop WHERE stop.contact_id=c.id AND stop.stopped_at>=s.occurred_at)
   UNION ALL
   SELECT 'reply',s.id,c.id,c.name,s.received_at
    FROM signals s JOIN signal_links person ON person.signal_id=s.id AND person.record_type='contact' JOIN contacts c ON c.id=person.record_id AND c.contactability='contactable'
    WHERE s.type='email.replied' AND ${customerSignalSql()} AND json_extract(s.payload_json,'$.data.replyClassification') IS NOT 'automatic'
-    AND ${unanswered('c.id','s.received_at')} AND NOT ${decided('s')}
+    AND ${unanswered('c.id','s.received_at')} AND NOT ${decided('s')} AND NOT ${planned('s',now)}
     AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals later ON later.id=l.signal_id WHERE l.record_type='contact' AND l.record_id=c.id
      AND (later.type IN('email.unsubscribed','email.bounced','meeting.booked') AND later.received_at>=s.received_at
       OR later.type='email.replied' AND (later.received_at,later.id)>(s.received_at,s.id)))
@@ -38,7 +43,7 @@ const hours=(since:string)=>Math.max(0,Math.round((Date.now()-Date.parse(since))
 
 /** How many people wait, and for how long the first of them has. */
 export async function waitingNow(db:D1Database){
- const row=await db.prepare(`${waiting} SELECT count(*) AS total,min(received_at) AS oldest FROM waiting`).first<{total:number;oldest:string|null}>();
+ const row=await db.prepare(`${waiting()} SELECT count(*) AS total,min(received_at) AS oldest FROM waiting`).first<{total:number;oldest:string|null}>();
  return {total:row!.total,longest_wait_hours:row!.oldest?hours(row!.oldest):null};
 }
 
@@ -92,7 +97,7 @@ export function waitingTools(bindings:PlatformBindings){
   name:'orbit.waiting.list',title:'See who is waiting for an answer',
   description:'Call this at the start of every turn. Lists enquiries (website tools and Orbit’s own forms) and replies that nobody has answered yet, oldest first, with how long each has waited, whether you can answer it now, and with what call or why not. A form that has since changed or been taken down does not close what people asked through it. An answer goes at any time, also at the weekend. '
    +'Pass the last as_of as since for only what arrived after it; total still counts everything waiting. Read the words first: orbit.enquiries.read for kind enquiry, orbit.forms.submissions for form, orbit.signals.read for reply. kind unlinked is a letter a person has to link first. '
-   +'One email answers everything the person sent before it, so cover all their items in it. An item leaves the list when it is answered, the person books, stops or is refused, or its deal closes.',
+   +'One email answers everything the person sent before it, so cover all their items in it. An item leaves the list when it is answered, the person books, stops or is refused, or its deal closes after it came. When it needs no email, or not yet, cite its id in a handoff on its open deal (orbit.handoffs.upsert): completed when it is dealt with, open with a future dueAt when you will come back to it.',
   scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-009','PROSPECT-003'],untrusted:true,
   inputSchema:objectSchema({since:{type:'string',minLength:20,maxLength:35,format:'date-time'},limit:{type:'integer',minimum:1,maximum:50}},[]),
   outputSchema:resultSchema({waiting:items,total:{type:'integer'},longest_wait_hours:{type:['number','null']},more:{type:'boolean'},as_of:textOrNull}),
@@ -101,7 +106,7 @@ export function waitingTools(bindings:PlatformBindings){
    await fullSeller(bindings,ctx);
    const as_of=new Date(ctx.now()).toISOString(),limit=Number(args.limit??20),since=args.since?new Date(String(args.since)).toISOString():'';
    const [all,{results}]=await Promise.all([waitingNow(db),
-    db.prepare(`${waiting} SELECT * FROM waiting WHERE received_at>? ORDER BY received_at,id LIMIT ?`).bind(since,limit+1).all<Waiting>()]);
+    db.prepare(`${waiting()} SELECT * FROM waiting WHERE received_at>? ORDER BY received_at,id LIMIT ?`).bind(since,limit+1).all<Waiting>()]);
    const rows=results.slice(0,limit),found=await details(db,rows,ctx);
    return {result:{waiting:rows.map(row=>{
     const {opportunity_ids,answer}=found.get(row.id)??{opportunity_ids:[],answer:{why_not:'Nobody has linked this letter to the person yet, so nobody has read it here. A person links it under Review, Unlinked replies.'}};
