@@ -70,7 +70,7 @@ test('RECORD-004 RECORD-009 matching names across companies remain review-only a
    const stoppedId=stopped==='survivor'?survivorId:retiredId,before=(await read(stoppedId)).record;
    assert.equal((await f.request(`records/contact/${stoppedId}`,'PUT',{name:before.name,contactability:'do_not_contact'})).status,200);
    const reviewedValues=({contactability,contactability_revision,updated_at,...fields}:Record<string,any>)=>fields;
-   assert.deepEqual(reviewedValues((await read(stoppedId)).record),reviewedValues(before),'Only the inherited stop changed after review');
+   assert.deepEqual(reviewedValues((await read(stoppedId)).record),{...reviewedValues(before),asked_no_email_at:null},'Only the inherited stop changed after review, and nobody recorded that they asked for it');
    const priorContacts=await Promise.all(customers.map(customer=>read(customer.contactId)));
    const priorDeals=await Promise.all(customers.map(async(customer,index)=>{
     const {opportunity}=await json(`opportunities/${customer.opportunityId}`),{messages}=await json(`workbench/opportunities/${customer.opportunityId}/messages`);

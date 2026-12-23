@@ -66,7 +66,7 @@ export async function leaveFilesProof(){
   for(const archive of [local(),hosted()]){
    const {files:written,counts}=await leaveFiles(await open(archive)),files=Object.fromEntries(Object.entries(written).map(([name,rows])=>[name,table(csvFile(rows))]));
    assert.deepEqual([files.companies[0].old_id,files.companies[0].name,files.companies[0].owner,files.companies[0]['Field: Country']],['z_1','Küche & Co','ana@example.com','Germany']);
-   assert.deepEqual(files.contacts.map(person=>[person.may_email,person.why_not]),[['no',`Stopped in Orbit on ${local10}.`],['no','The file said they asked for no email.'],['no','The file did not say whether they agreed to email.'],['no','Not recorded.']],'An opt-out is told from a permission nobody asked about');
+   assert.deepEqual(files.contacts.map(person=>[person.may_email,person.why_not]),[['no',`Stopped in Orbit on ${local10}.`],['no','The file said they asked for no email.'],['no','The file did not say that they agreed to email.'],['no','Not recorded.']],'An opt-out is told from a permission nobody asked about');
    const [deal]=files.deals;
    assert.deepEqual([deal.status,deal.amount,deal.currency,deal['Field: Original value'],deal.contact_ids,deal.stage,deal.pipeline,deal.expected_close],['won','14820.09','EUR','GBP 12480.00','k1','Proposal','Sales pipeline','2027-03-31T00:00:00+01:00'],'A date is the day the company meant');
    assert.deepEqual([deal.old_id,deal.old_owner,deal.old_stage,deal.description],['z_20','Old Seller','Lost to Competition','50% deposit']);
