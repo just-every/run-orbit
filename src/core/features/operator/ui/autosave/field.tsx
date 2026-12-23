@@ -26,7 +26,8 @@ export function textProps(form:AutosaveForm,field:string,{multiline=false,parse,
  return {
   'aria-labelledby':labelId(form,field),
   value:form.typing(field)?String(form.value(field)??''):show(form.value(field)),
-  onFocus:()=>{if(!form.typing(field))form.edit(field,editText(form.value(field)),parse);},
+  // Writing the value for typing drops the selection Tab made. Select it again, so typing replaces the old value instead of adding to it.
+  onFocus:(event:React.FocusEvent<HTMLInputElement|HTMLTextAreaElement>)=>{if(form.typing(field))return;const control=event.currentTarget,text=editText(form.value(field)),rewritten=control.value!==text;form.edit(field,text,parse);if(rewritten)queueMicrotask(()=>control.select());},
   onChange:(event:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>form.edit(field,event.target.value,parse),
   onBlur:()=>form.commit(field),
   onKeyDown:(event:React.KeyboardEvent)=>{if(event.key==='Enter'&&(!multiline||event.metaKey||event.ctrlKey)){event.preventDefault();form.commit(field);}if(event.key==='Escape'&&form.typing(field)){form.discard(field);}},
