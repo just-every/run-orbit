@@ -9,7 +9,7 @@ export const exporterAliases:Partial<Record<ImportInput['vendor'],Aliases>>={
  // Pipedrive writes the record type before each column name. An address or phone can carry its label after it.
  pipedrive:{
   company:{domain:['Organization - Website','Website'],owner:['Organization - Owner']},
-  contact:{email:['Person - Email','Person - Email - Work'],phone:['Person - Phone','Person - Phone - Work'],owner:['Person - Owner'],permission:['Person - Marketing status']},
+  contact:{email:['Person - Email','Person - Email - Work'],phone:['Person - Phone','Person - Phone - Work'],job_title:['Person - Job title'],owner:['Person - Owner'],permission:['Person - Marketing status']},
   deal:{status:['Deal - Status'],currency:['Deal - Currency of Value','Deal - Currency'],created_at:['Deal - Deal created'],closed_at:['Deal - Deal closed on'],close_date:['Deal - Expected close date']},
   note:{id:['Note - ID'],text:['Note - Content'],occurred_at:['Note - Add time'],owner:['Note - User']},
  },
