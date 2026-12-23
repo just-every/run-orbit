@@ -91,6 +91,9 @@ export async function prospectResearchTouchProof({tick, bindings, door, cookie, 
   assert.equal(code(behind)?.code, 'send_log_out_of_date', JSON.stringify(behind.body));
   assert.match(behind.body.result.content[0].text, /still sends until/);
   assert.ok(done(await call('orbit.start.read', {}, 'records:read')).next.some((step: any) => step.tool === 'orbit.switch_on.load_sends'));
+  // Another tool's file, up to now, says nothing about this one. "No reply" is not an answer.
+  const another = done(await call('orbit.switch_on.load_sends', {name: 'newsletter.csv', csv: `Recipient,Outcome\nreader@other-tool.example.test,No reply\nwriter@other-tool.example.test,Replied`, coveredTo: new Date().toISOString(), idempotency_key: 'research-another-tool'}));
+  assert.deepEqual([another.oldTool.outOfDate, another.replied], [true, 1]);
   // A quiet day is loaded too, and then the next refusal is about the person again.
   const quiet = done(await call('orbit.switch_on.load_sends', {name: 'quiet.csv', csv: 'to,sent_at,status', coveredTo: new Date().toISOString(), idempotency_key: 'research-quiet'}));
   assert.deepEqual([quiet.sends, quiet.oldTool.outOfDate], [0, false]);

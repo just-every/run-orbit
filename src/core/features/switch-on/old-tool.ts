@@ -14,11 +14,14 @@ function dayStart(day:string, zone:string) {
 const dayAfter = (day:string) => new Date(Date.parse(day)+dayMs).toISOString().slice(0,10);
 const dayOn = (now:Date, zone:string) => new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
 
-/** What the newest log that names a last day says. Null when no loaded log names one. */
+/** What the newest log that names a last day says. Null when no loaded log names one. How far its tool is loaded is read
+ * from the logs that name a last day too, have the same columns, or hold no rows: another tool's log says nothing of it. */
 export async function readOldTool(db:D1Database, now:Date):Promise<OldTool|null> {
-  const row = await db.prepare(`SELECT json_extract(reading_json,'$.sendsUntil') AS sends_until,json_extract(reading_json,'$.timezone') AS zone,
-      (SELECT max(covered_to) FROM outside_send_logs) AS loaded_to
-    FROM outside_send_logs WHERE json_extract(reading_json,'$.sendsUntil') IS NOT NULL ORDER BY loaded_at DESC,id DESC LIMIT 1`)
+  const row = await db.prepare(`SELECT json_extract(old.reading_json,'$.sendsUntil') AS sends_until,
+      coalesce((SELECT timezone FROM workspace_settings WHERE id='workspace'),'UTC') AS zone,
+      (SELECT max(log.covered_to) FROM outside_send_logs log WHERE json_extract(log.reading_json,'$.sendsUntil') IS NOT NULL
+        OR json_extract(log.reading_json,'$.rows')=0 OR json_extract(log.reading_json,'$.columns')=json_extract(old.reading_json,'$.columns')) AS loaded_to
+    FROM outside_send_logs old WHERE json_extract(old.reading_json,'$.sendsUntil') IS NOT NULL ORDER BY old.loaded_at DESC,old.id DESC LIMIT 1`)
     .first<{sends_until:string;zone:string;loaded_to:string|null}>();
   if (!row) return null;
   const neededTo = [dayStart(dayOn(now,row.zone),row.zone),dayStart(dayAfter(row.sends_until),row.zone)].sort()[0]!;
