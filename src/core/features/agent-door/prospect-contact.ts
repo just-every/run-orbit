@@ -419,7 +419,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const leaves = waits ? `${localTime(new Date(receipt.next_attempt_at!),candidate.timezone).label} (${candidate.timezone})` : '';
       ctx.emit(`message.${state}`,uri,{draftId:id,opportunityId:candidate.opportunity_id,contactId:candidate.contact_id});
       return {receipt,output:{result:{id:receipt.id,draft_id:id,contact_id:candidate.contact_id,revision,state,
-        ...(waits?{leaves_at:receipt.next_attempt_at,note:'Approved and not sent yet. Orbit sends it once at leaves_at. Do not send it again and do not ask again.'}:{}),
+        ...(waits?{leaves_at:receipt.next_attempt_at,note:`Approved, and not sent when this answer was given. Orbit sends it once at leaves_at. Do not send it again and do not ask again. A repeat of this call returns this same answer, also after the email has gone: orbit://outreach/${receipt.id} says where it stands now.`}:{}),
         ...(prepared.thread?{opportunity_id:candidate.opportunity_id,prior_message_id:prepared.thread.messageId,
           reply_signal_id:prepared.thread.replySignalId}:{}),
         provider_message_id:receipt.provider_message_id,failure:receipt.failure,
