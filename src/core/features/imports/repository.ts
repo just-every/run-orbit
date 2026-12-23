@@ -16,12 +16,12 @@ import {importReviewRows} from './review-labels';
 import {planTotals} from './plan-totals';
 import type { ImportInput } from './contracts';
 export const importAuthority=(actor:AuthenticatedOperator)=>sql("EXISTS(SELECT 1 FROM sessions s JOIN operators o ON o.id=s.operator_id JOIN access_memberships m ON m.operator_id=o.id WHERE s.id=? AND s.operator_id=? AND s.revoked_at IS NULL AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND o.status='active' AND m.workspace_id='workspace' AND m.status='active' AND m.role='legacy_operator' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=o.id)) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))",actor.sessionId,actor.operatorId);
-const stepRows=100;
-/** Every step reads the whole plan again, so rows go 100 at a time. Rows too large to travel together, such as long letters or those an earlier
- * import already brought with its own proof, go in smaller steps; a refused step has saved nothing. */
-async function inSteps<T>(step:(batchSize:number)=>Promise<T>){
- for(let rows=stepRows;;rows=Math.max(10,Math.floor(rows/3)))try{return await step(rows);}
-  catch(error){if(rows===10||!/_(TRANSPORT|VALUE|STATEMENT)_LIMIT$/.test((error as Error).message))throw error;}
+const stepRows=100,fewestRows=10;
+/** Every step reads the whole plan again, so rows go 100 at a time. Rows too large to travel together, such as long letters, go in smaller
+ * steps; a refused step has saved nothing. */
+async function inSteps<T>(step:(batchSize:number)=>Promise<T>,first=stepRows){
+ for(let rows=first;;rows=Math.max(fewestRows,Math.floor(rows/3)))try{return await step(rows);}
+  catch(error){if(rows===fewestRows||!/_(TRANSPORT|VALUE|STATEMENT)_LIMIT$/.test((error as Error).message))throw error;}
 }
 export class ImportRepository {
  constructor(readonly db:D1Database,readonly actor:AuthenticatedOperator){}
@@ -65,7 +65,12 @@ export class ImportRepository {
  if(job.checkpoint===0)job=await applyD1ImportBatches(job.id,{...context,batchSize:1});
  // The first entry is the whole suppression set, committed atomically. Contact and send fences stay shut on failure.
  if(job.checkpoint>0){const p=importAuthority(this.actor);await this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=0 WHERE id=? AND job_id=? AND EXISTS(SELECT 1 FROM ik_jobs WHERE id=? AND checkpoint>0) AND ${p.sql}`).bind(id,job.id,job.id,...p.params!).run();}
- if(job.state==='applying'||job.state==='queued'||job.state==='failed'){const {id:jobId}=job;job=await inSteps(batchSize=>applyD1ImportBatches(jobId,{...context,batchSize}));}
+ if(job.state==='applying'||job.state==='queued'||job.state==='failed'){
+  // A row an earlier import brought carries that import's own proof with it, and 100 of those never fit. Trying them first costs more than the step.
+  const {id:jobId}=job,next=JSON.stringify(plan.entries.slice(job.checkpoint,job.checkpoint+stepRows).map(entry=>entry.identity));
+  const repeated=await this.db.prepare('SELECT 1 found FROM ik_sources WHERE identity IN(SELECT value FROM json_each(?)) LIMIT 1').bind(next).first('found');
+  job=await inSteps(batchSize=>applyD1ImportBatches(jobId,{...context,batchSize}),repeated?fewestRows:stepRows);
+ }
  if(job.state==='completed')await this.db.batch([importOwnerNotice(this.db,job.id,this.actor.operatorId,importAuthority(this.actor))]);
  return {id,job};
  }
