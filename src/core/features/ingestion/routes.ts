@@ -9,6 +9,7 @@ import {verifyAutomationSecret} from './automation-auth';
 import type { SourceSecurity } from '../../platform/source-security';
 import { payloadHash } from '../../platform/source-security';
 import { eventSchema, IngestionError, salesTypes, standardTypes, type SignalEvent } from './contracts';
+import {factOf} from './sales-facts';
 import {withFact} from './sales-ingest';
 import {exchangeStops} from './stop-exchange';
 import { IngestionRepository } from './repository';
@@ -45,6 +46,8 @@ export function createSignalIngress(db:D1Database,security?:SourceSecurity){
         try{return c.json(await exchangeStops(db,source.id,body));}
         catch(error){if(!(error instanceof IngestionError))throw error;return c.json({error:error.message},error.status);}
       }
+      // An empty request says nothing: a tool checks its connection with it before the owner relies on it.
+      if(body&&typeof body==='object'&&!Array.isArray(body)&&!Object.keys(body).length)return c.json({connected:true},200,{'Cache-Control':'no-store'});
       const named=await withFact(db,body);body=named.body;unread=named.unread;
       if(named.problem){await repository.reject(source.id,null,'Invalid event schema');return c.json({error:'Invalid event schema.',...named.problem},400);}
       const parsed=eventSchema.safeParse(body);
@@ -57,7 +60,8 @@ export function createSignalIngress(db:D1Database,security?:SourceSecurity){
       }
     }
     const known=standardTypes.has(event.type)||salesTypes.has(event.type)||event.type.startsWith(`${source.id}:`);
-    if(!known||Date.parse(event.occurredAt)>Date.now()+(enquiry?300000:0)){await repository.reject(source.id,event.eventId,'Invalid event type or future occurred time');return c.json({error:'Invalid event type or future occurred time.',field:known?'occurredAt':'type',...(known?{}:{types:[...standardTypes,...salesTypes],reason:`Use a listed type, or your own that starts with ${source.id}:`})},400);}
+    // A tool that sends a fact as it happens may have a clock a little ahead of this one.
+    if(!known||Date.parse(event.occurredAt)>Date.now()+(enquiry||factOf(event)?300000:0)){await repository.reject(source.id,event.eventId,'Invalid event type or future occurred time');return c.json({error:'Invalid event type or future occurred time.',field:known?'occurredAt':'type',...(known?{}:{types:[...standardTypes,...salesTypes],reason:`Use a listed type, or your own that starts with ${source.id}:`})},400);}
     try{const hash=await payloadHash(raw),result=await repository.ingest(source.id,event,hash,raw,source,enquiry&&(()=>prepareWebsiteEnquiry(db,source.id,enquiry,hash,raw)));if((vendor==='calcom'||vendor==='calendly')&&'replayed' in result)return c.json({error:'This booking event was already received.'},409);return c.json(unread?{...result,unread}:result,201);}
     catch(error){if(error instanceof IngestionError){if(error.status!==403)await repository.reject(source.id,event.eventId,error.message);return c.json({error:error.message},error.status);}return c.json({error:'Signal persistence failed; replay the same event identity.'},503);}
   });

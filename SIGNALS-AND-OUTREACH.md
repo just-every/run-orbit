@@ -146,7 +146,7 @@ Any calendar, offer tool or payment tool can keep Orbit's deals up to date. When
 | --- | --- | --- |
 | `eventId` | yes | This event's own id, the same on every retry: 1 to 128 characters |
 | `type` | yes | One of the types below |
-| `occurredAt` | yes | When it happened in your tool, with `Z` or an offset. Orbit orders by it, so a move that arrives before its booking still ends as the moved call |
+| `occurredAt` | yes | When it happened in your tool, with `Z` or an offset, at most five minutes ahead of Orbit's clock. Orbit orders by it, so a move that arrives before its booking still ends as the moved call |
 | `email` | to find the person | The person's address as your tool has it |
 | `record` | no | `{"type":"opportunity","id":"…"}` when your tool was told which deal this belongs to |
 | `data.name` | no | The person's name |
@@ -161,6 +161,7 @@ Types: `meeting.booked`, `meeting.rescheduled`, `meeting.cancelled`, `meeting.co
 - Send `proposal.opened` only when your tool knows it was the buyer, not a mail scanner or a colleague.
 - `url` is where a teammate opens it. Never send a buyer's private signing link.
 - Send the same body on every retry. Keep the order of your own events if you can; Orbit sorts out the rest.
+- Before you keep a connection the owner pasted, send the signed body `{}`. Orbit answers 200 `{"connected":true}` and keeps nothing. 401 and 403 mean the connection is wrong, and 400 means this Orbit is too old to take these facts.
 
 ```json
 {"eventId":"bk-81-2","type":"meeting.rescheduled","occurredAt":"2026-12-23T04:26:38.000Z","email":"reader@example.com","data":{"name":"Sam Reader","call":{"id":"bk-81","title":"First call","previousStart":"2027-01-04T09:00:00.000Z","start":"2027-01-05T13:00:00.000Z","end":"2027-01-05T13:30:00.000Z","timeZone":"Europe/Amsterdam"}}}
