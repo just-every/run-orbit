@@ -25,7 +25,7 @@ test('emitted Worker preserves bounded mail transport and durable quota isolatio
  try{
   const now=Date.now();
   for(const time of [now,now+60000,now+120000]){
-   await fixture.db.prepare('INSERT INTO public_rate_limits VALUES(?,?,?)').bind(`ingress:${Math.floor(time/60000)}`,600,time+120000).run();
+   await fixture.db.prepare('INSERT INTO public_rate_limits VALUES(?,?,?)').bind(`signed-signals:${Math.floor(time/60000)}`,600,time+120000).run();
    await fixture.db.prepare('INSERT INTO public_rate_limits VALUES(?,?,?)').bind(`public:${await publicIdentity(new Request(worker.origin,{headers:{'CF-Connecting-IP':exhausted}}),time)}`,300,time+120000).run();
   }
   await fixture.close();await worker.start();

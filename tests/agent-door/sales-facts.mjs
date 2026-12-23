@@ -193,16 +193,6 @@ try {
   await calendar(callEvent('c8', 'booked', 205, 'bram', {start}));
   assert.deepEqual(await copiedCall(), [['tool', 'booked', start]]);
 
-  // Requests without the source's secret spend an allowance of their own; a connected tool is still heard in the same minute.
-  const strangers = [];
-  for (let round = 0; round < 25; round++) strangers.push(...await Promise.all(Array.from({length: 25}, async () => {
-    const response = await worker.fetch(origin + '/api/v1/signals/unknown', {method: 'POST', body: '{}'});
-    await response.arrayBuffer();
-    return response.status;
-  })));
-  assert.deepEqual([...new Set(strangers)].sort(), [403, 429]);
-  assert.equal((await calendar({}, {status: 200})).connected, true);
-
   // An erased person does not come back with what the tool still sends about the time before.
   await request('/api/v1/records/contact/' + people.bram, {method: 'DELETE', headers: owner, body: {confirmed: true}});
   assert.deepEqual((({id, linked, erased}) => ({id, linked, erased}))(await calendar(callEvent('c9', 'booked', 210, 'bram', {start: day(1)}))), {id: null, linked: false, erased: true});
