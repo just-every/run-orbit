@@ -89,6 +89,12 @@ try {
   assert.match(history.at(-1).subject, /^Call booked: First call · /);
   assert.match(history.at(-1).text, /came late/);
 
+  // A tool checks its connection without leaving anything, and one whose clock runs a little ahead loses no fact.
+  assert.equal((await calendar({}, {status: 200})).connected, true);
+  const soon = seconds => ({...callEvent('c0', 'booked', 0, 'dina', {start: day(1)}), eventId: 'c0:ahead', occurredAt: new Date(Date.now() + seconds * 1000).toISOString()});
+  assert.equal((await calendar(soon(600), {status: 400})).field, 'occurredAt');
+  assert.equal((await calendar(soon(60))).linked, true);
+
   // Held, then corrected to missed, then an older mark that arrives last: the newest word stands.
   await calendar(callEvent('c2', 'booked', 30, 'bram', {start: at(40), end: at(70)}));
   assert.equal((await dealOf('bram')).todo.length, 1);

@@ -340,10 +340,11 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### SIGNAL-008 — Ingestion failure
 
-**Requirement.** A missing or invalid signature returns 401, a request naming a source this deployment has not configured returns 403, and a payload over `seed.json → limits.signalPayloadBytes` returns 413; none of them writes anything. A persistence failure returns 503 and writes no partial signal, timeline entry, or evaluation, so the source can safely replay the same event identity. Each source shows its last accepted event, its last error, and its rejected-event count in settings.
+**Requirement.** A missing or invalid signature returns 401, a request naming a source this deployment has not configured returns 403, and a payload over `seed.json → limits.signalPayloadBytes` returns 413; none of them writes anything. A persistence failure returns 503 and writes no partial signal, timeline entry, or evaluation, so the source can safely replay the same event identity. An event more than five minutes ahead of Orbit's clock is refused. A correctly signed empty request returns 200 and writes nothing, so a tool can check its connection. Each source shows its last accepted event, its last error, and its rejected-event count in settings.
 
 **Acceptance.**
 1. POST invalid signatures, unknown sources, oversized input and injected persistence failure; verify status, no partial writes, replay safety and source diagnostics.
+2. Send a signed empty request and see 200 with nothing kept; send a call one minute and one ten minutes ahead of the clock, and see the first linked and the second refused by its field.
 
 #### SIGNAL-009 — Signed sources
 
