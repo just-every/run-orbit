@@ -36,7 +36,7 @@ export function prospectLeadTools(bindings: PlatformBindings) {
         `${leads.length} lead${leads.length === 1 ? '' : 's'} as of ${source?.asOf ?? 'unknown'}`,
         // Who may be written to follows from this list, so each lead names its person, address and reason.
         ...leads.map(lead => [lead?.company?.name, lead?.person?.name, lead?.person?.email, lead?.person?.phone,
-          lead?.eligibility && `email ${lead.eligibility.value}: ${lead.eligibility.basis}`].filter(Boolean).join(', ') || 'Unnamed lead'),
+          lead?.eligibility && `email ${lead.eligibility.value}: ${lead.eligibility.basis}`].filter(Boolean).join(', ').replace(/\s+/g, ' ') || 'Unnamed lead'),
       ]};
     },
     run: async (args, ctx) => ({result: await LeadIntake.add(bindings, ctx, args)}),
