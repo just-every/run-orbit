@@ -256,6 +256,8 @@ export async function readHubSpotExport(manifestPath:string, now=Date.now()) {
      if(values.direction==='unknown') warnings.push({...origin,reason:'HubSpot recorded no direction for this email. Orbit keeps it as an email exchanged.'});
     }
     if(readableText(values.text)!==values.text) values.text = readableText(values.text);
+    // Orbit's history knows sent and received only, so the mail itself has to say that nobody got it.
+    if(kind === 'email' && property('hs_email_status').toUpperCase()==='BOUNCED') values.text = `[HubSpot recorded that this email bounced. The person did not receive it.]\n\n${values.text}`.trim();
     if(kind === 'call' || kind === 'meeting'){
      const ms = kind === 'call' ? Number(values.duration) : Date.parse(values.duration)-Date.parse(values.occurred_at);
      if(values.duration) {
