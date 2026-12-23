@@ -10,7 +10,7 @@ import type {FormDefinition,FormIntake} from './definition';
 import {mappedFormValues} from './mappings';
 import {submittedFormValues} from './field-values';
 import {existingFieldIntake,formFieldProposals,recordSnapshotFence} from './field-intake';
-import {formCompany} from './company-intake';
+import {formCompany,typedCompanyName} from './company-intake';
 import {formOpportunity} from './opportunity-intake';
 import {formAssignment,formAssignmentTimeline,formSubmissionNotice} from './assignment';
 import {contactBasis} from './contact-basis';
@@ -19,7 +19,7 @@ export async function nativeCapture(db:D1Database,input:{form:FormDefinition;int
  const values=mappedFormValues(form.fields,submitted),email=String(values.contact.email??'');if(!email)throw new RecordError(400,'Enter a valid email address.');
  const matches=(await db.prepare("SELECT * FROM contacts WHERE email_key=? UNION SELECT c.* FROM record_aliases a JOIN contacts c ON c.id=a.survivor_id WHERE a.record_type='contact' AND a.identity_key=?").bind(email,email).all<Record<string,any>>()).results;
  if(matches.length>1)throw new RecordError(409,'This identity needs operator review before capture.');
- const at=new Date().toISOString(),basis=contactBasis(form,intake.consent,intake.revision,input.artifactHash,input.consentOccurredAt??at,input.publishedHtml),existing=matches[0],statements:D1PreparedStatement[]=[],company=await formCompany(db,form,values.company,email,input.ownerId,at);
+ const at=new Date().toISOString(),basis=contactBasis(form,intake.consent,intake.revision,input.artifactHash,input.consentOccurredAt??at,input.publishedHtml),existing=matches[0],statements:D1PreparedStatement[]=[],company=await formCompany(db,form,values.company,email,input.ownerId,at,typedCompanyName(form,submitted));
  statements.push(...company.statements);
  const contactValues={...values.contact,contactability:basis?.accepted?'contactable':'do_not_contact',...(company.id&&!company.created?{company_id:company.id}:{})},saved=existing?null:await new RecordsRepository(db).prepareSave('contact',contactValues,input.ownerId,undefined,{ordinaryEdit:true});
  const contactId=existing?.id??saved!.id,submissionId=createId(),signalId=createId(),source=`form:${input.formId}`,event={eventId:submissionId,type:'form.submitted',subject:form.title,occurredAt:at,email,record:{type:'contact' as const,id:contactId}};

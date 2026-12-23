@@ -37,7 +37,7 @@ async function journey(worker, mail) {
     const saved = await operator(forms, {
       form: {title, consentWording, createOpportunity, companyByEmailDomain: true,
         assignment: seller ? {mode: 'fixed', operatorIds: [seller]} : {mode: 'unassigned', operatorIds: []},
-        fields: [...['name', 'email', 'message'].map(id => ({id, label: id, required: true})),
+        fields: [...['name', 'email', 'message', 'company'].map(id => ({id, label: id, required: id !== 'company'})),
           {id: 'campaign', label: 'Campaign', required: false, type: 'hidden', hidden: {value: 'autumn-mailer'}}]},
       landing: {title, heading: title, paragraphs: ['Tell us what you need.']},
     });
@@ -60,7 +60,7 @@ async function journey(worker, mail) {
     const challenge = await request(path + '/challenge', {idempotencyKey});
     assert.equal(challenge.status, 200);
     const input = {operationId: page.operationId, revision: page.formRevision, idempotencyKey,
-      values: {name, email: address, message: question}, consent, fillToken: (await challenge.json()).token};
+      values: {name, email: address, message: question, company: 'Park Workshops'}, consent, fillToken: (await challenge.json()).token};
     await wait(2100);
     return async () => {
       const response = await request(path, input);
@@ -137,6 +137,8 @@ async function journey(worker, mail) {
   assert.ok(deal.fields.company_id);
   assert.deepEqual(ids(original, 'company'), [deal.fields.company_id]);
   assert.equal(person.fields.company_id, deal.fields.company_id);
+  // The company they typed names it, not the domain of their email address.
+  assert.equal((await read('company', deal.fields.company_id)).fields.name, 'Park Workshops');
   assert.deepEqual(deal.contacts, [{id: contact, primary: true}]);
   assert.equal(deal.fields.lifecycle, 'open');
   assert.equal(deal.fields.owner_id, seller ?? null);
