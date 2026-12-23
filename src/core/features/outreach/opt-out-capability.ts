@@ -1,5 +1,4 @@
-import { suppressionStatements } from '../records/suppression';
-import {stopExactContactFollowUps} from './contact-follow-up-stop';
+import {contactStopStatements} from '../records/suppression-effects';
 
 export const optOutPath='/unsubscribe/';
 export function optOutOrigin(value?:string){
@@ -24,19 +23,17 @@ export async function messageOptOutUrl(db:D1Database,messageId:string,origin:str
 const validToken=/^[a-f0-9]{64}$/;
 export async function findCapability(db:D1Database,token:string,origin:string){
  if(!validToken.test(token))return null;
- return db.prepare(`SELECT p.contact_id,c.email FROM outbound_opt_out_capabilities p JOIN contacts c ON c.id=p.contact_id
- WHERE p.token=? AND p.origin=?`).bind(token,origin).first<{contact_id:string;email:string|null}>();
+ return db.prepare(`SELECT p.contact_id,c.email,m.recipient_email FROM outbound_opt_out_capabilities p JOIN contacts c ON c.id=p.contact_id JOIN outbound_messages m ON m.id=p.message_id
+ WHERE p.token=? AND p.origin=?`).bind(token,origin).first<{contact_id:string;email:string|null;recipient_email:string}>();
 }
-/** Only the capability's contact is changed. The fence, suppression and stops commit together. */
+/** The capability's contact stops, and the mailbox its letter went to, also after the contact got another address. The fence, suppression and stops commit together. */
 export async function unsubscribe(db:D1Database,token:string,origin:string){
  const capability=await findCapability(db,token,origin);if(!capability)return false;
  const at=new Date().toISOString(),contact=capability.contact_id;
  const condition='EXISTS(SELECT 1 FROM outbound_opt_out_capabilities p JOIN contacts c ON c.id=p.contact_id WHERE p.token=? AND p.origin=? AND p.contact_id=? AND c.email IS ?)';
  const fence=db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'opt_out_capability',NULL WHERE NOT ${condition}`).bind(token,origin,contact,capability.email);
  try{await db.batch([fence,
-  ...await suppressionStatements(db,[capability.email],'asked'),
-  ...stopExactContactFollowUps(db,contact,at,'Recipient opted out'),
-  db.prepare("UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id=? AND contactability<>'do_not_contact'").bind(at,contact),
+  ...await contactStopStatements(db,contact,[capability.recipient_email],'asked'),
   db.prepare("INSERT OR IGNORE INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT 'opt-out:'||message_id,NULL,'contact.opted_out','contact',contact_id,'{}',? FROM outbound_opt_out_capabilities WHERE token=? AND origin=?").bind(at,token,origin),
   db.prepare("INSERT OR IGNORE INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json) SELECT 'opt-out:'||message_id,'contact.opted_out',?,?,'feature',NULL,'outreach','{}' FROM outbound_opt_out_capabilities WHERE token=? AND origin=?").bind(at,at,token,origin),
   db.prepare("INSERT OR IGNORE INTO timeline_entry_records(timeline_entry_id,record_type,record_id) SELECT 'opt-out:'||message_id,'contact',contact_id FROM outbound_opt_out_capabilities WHERE token=? AND origin=?").bind(token,origin)

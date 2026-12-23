@@ -10,6 +10,8 @@ import {createId} from '../../src/core/shared/ids';
 import {WorkbenchRepository} from '../../src/core/features/workbench/repository';
 import {OutreachService} from '../../src/core/features/outreach/service';
 import type {OutboundMessage} from '../../src/core/features/outreach/approval-repository';
+import {ImportMergeRepository} from '../../src/core/features/records/import-merge';
+import {reviewedMerge} from '../support/reviewed-merge';
 import {databaseDigest} from '../support/stop-attribution';
 import {nextWeeklyOccurrence} from '../support/test-clock';
 test('OUT-020 OUT-029 OUT-032 managed opt-out is approval-bound, suppresses only its recipient and stops replayed dispatch',async context=>{
@@ -190,6 +192,15 @@ test('OUT-020 OUT-029 OUT-032 managed opt-out is approval-bound, suppresses only
    assert.equal((await db.prepare('SELECT count(*) AS n FROM outbound_opt_out_capabilities WHERE contact_id=?').bind(contact).first<{n:number}>())!.n,0,'Public contact erasure removes every capability for that recipient');
    for(const method of ['GET','POST']){const response=await managedApp.request(url,{method});assert.equal(response.status,404);assert.equal(await response.text(),generic404);}
    assert.equal((await managedApp.request(otherWire.url)).status,200,'Erasing one person preserves another person’s capability');
+   // The link in a delivered letter keeps working when the person gets a new address, their record is merged and the deal is removed.
+   const door=async(path:string,method:string,body:unknown)=>{const response=await managedApp.request(`https://orbit.test/api/v1/${path}`,{method,headers:{Cookie:`__Host-orbit_session=${tokens.get(owner)}`,Origin:'https://orbit.test','Content-Type':'application/json'},body:JSON.stringify(body)});assert.ok(response.ok,`${method} ${path} ${response.status}`);return await response.json() as {id:string};};
+   await door(`records/contact/${secondContact}`,'PUT',{email:'moved@customer.invalid'});
+   const survivor=(await door('records/contact','POST',{name:'Other buyer',email:'survivor@customer.invalid'})).id;
+   await reviewedMerge(new ImportMergeRepository(db),'contact',survivor,secondContact,{name:'survivor',email:'survivor',company_id:'retired',contactability:'survivor'},owner);
+   await door(`records/opportunity/${secondDeal.id}`,'DELETE',{confirmed:true});
+   assert.equal((await managedApp.request(otherWire.url,{method:'POST'})).status,200);
+   const writtenTo=(await door('records/contact','POST',{name:'New record',email:'other@customer.invalid'})).id;
+   for(const id of [survivor,writtenTo])assert.equal((await db.prepare('SELECT contactability FROM contacts WHERE id=?').bind(id).first<{contactability:string}>())!.contactability,'do_not_contact','The stop holds for the person and for the address the letter went to');
   }finally{context.mock.timers.reset();await p.dispose();}
  }finally{globalThis.fetch=actual;}
 });
