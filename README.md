@@ -132,7 +132,7 @@ rer import --input exports/orbit.rer
 
 ### Deploy to your Cloudflare account
 
-Orbit runs on your own Cloudflare account; the free Workers plan is enough to start. You need five values. Collect them once, keep them in one private file, and pass that file to `rer deploy`.
+Orbit runs on your own Cloudflare account; the free Workers plan is enough to start. Bringing in thousands of records from another CRM needs the paid Workers plan, because the free one limits how much is written to the database in a day. You need five values. Collect them once, keep them in one private file, and pass that file to `rer deploy`.
 
 1. **Cloudflare account ID.** Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) (create a free account if you have none). The address bar then reads `dash.cloudflare.com/` followed by a 32-character code: that code is your account ID. It is also shown as **Account ID** on [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
 2. **workers.dev subdomain.** Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) once. If Cloudflare asks you to choose your `workers.dev` subdomain, pick a name and confirm. Orbit's address becomes `https://sales-orbit-production.<that name>.workers.dev`. If a subdomain is already shown, there is nothing to do.
