@@ -10,7 +10,8 @@ const shortKind:Record<string,string>={'email.replied':'Reply','email.sent':'Sen
 export const signalKind=(type:string)=>shortKind[type]??(type.startsWith('orbit-proposals:')?'Proposal':type.startsWith('orbit-refunds:')?'Refund':type.startsWith('orbit-payments:')?'Payment':type.startsWith('orbit-leads:')?'Lead':type.startsWith('meeting.')?'Meeting':type.startsWith('proposal.')?'Offer':type.startsWith('payment.')?'Payment':label(type));
 const count=(type:string,n:number)=>{const words=kindWords[type];return `${n} ${words?words[n===1?0:1]:label(type).toLowerCase()}`;};
 const firstName=(name:string)=>name.split(/\s+/)[0]??name;
-export const defaultNextLine='Write to them, or move the stage when something changes.';
+/** What to do when no signal says it. Never "write to them" about people Orbit refuses to email. */
+export const defaultNextLine=({contacts}:OpportunityDetail)=>contacts.length&&contacts.every(contact=>contact.contactability==='do_not_contact')?'Do not contact is on for them, so Orbit sends them no email. Move the stage, or mark the deal won or lost, when you know more.':'Write to them, or move the stage when something changes.';
 
 /** The contact each signal came with, where its timeline line names one. */
 export function signalContacts(opportunity:OpportunityDetail){
@@ -39,7 +40,7 @@ export function NextAction({opportunity,presentation,aiConfigured,reload,composi
  const citation=nextActionCitation(opportunity,presentation,contacts);
  const reasonChip=opportunity.lifecycle==='open'&&opportunity.queueState==='now'&&opportunity.queueReason?reasonWords(opportunity.queueReason):null;
  // The Why NOW chip already says the queue reason, so the line never repeats it.
- const line=citation.line??(reasonChip||!opportunity.queueReason?null:reasonWords(opportunity.queueReason))??defaultNextLine;
+ const line=citation.line??(reasonChip||!opportunity.queueReason?null:reasonWords(opportunity.queueReason))??defaultNextLine(opportunity);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
  async function finish(outcome:'completed'|'skipped'){if(!rec)return;setBusy(true);setError('');try{await workbenchRequest(`/recommendations/${rec.id}/complete`,{outcome,note:''});reload();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <section className="operator-surface r-next" aria-labelledby={`next-${opportunity.id}`} data-testid="next-action">
