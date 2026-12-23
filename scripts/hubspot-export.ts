@@ -125,8 +125,11 @@ export async function readHubSpotExport(manifestPath:string, now=Date.now()) {
    if(pipeline>=0 && stage>=0)for(const row of values){
     const label=row[stage]?.trim(),sourcePipeline=row[pipeline]?.trim();
     if(!label || sourcePipeline===undefined)continue;
+    // Two HubSpot pipelines often share a label. The manifest says which one it means by naming the pipeline.
+    const named=`${sourcePipeline} / ${label}`;
+    if(Object.hasOwn(config.stages,named)){row[stage]=named; settled.changed=true; continue;}
     if(stages.has(label) && stages.get(label)!==sourcePipeline)
-     throw new Error(`${file} uses stage "${label}" in multiple source pipelines. Review one pipeline per export.`);
+     throw new Error(`${file} uses stage "${label}" in several pipelines. Name the pipeline with the stage in the manifest: "${stages.get(label)} / ${label}" and "${named}".`);
     stages.set(label,sourcePipeline);
    }
   }
