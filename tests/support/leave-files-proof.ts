@@ -82,7 +82,7 @@ export async function leaveFilesProof(){
    assert.deepEqual(files['form-answers'].map(row=>[row.form,row.contact_ids,row['Answer: message']]),[['Quote request','k1','How much for twelve?']]);
    assert.equal(files.stops.length,5);
    assert.deepEqual(files.stops.find(row=>row.email==='new@example.com'),{email:'new@example.com',contact_id:'',name:'',since:local10,why:'They asked for no more email.',asked_at:local10,told:'Ana Reis'},'Somebody who is no contact and asked to be left alone is named');
-   assert.deepEqual(files.stops.filter(row=>['gill@example.com','orla@example.com'].includes(row.email)).map(({email,why,asked_at,told})=>[email,why,asked_at,told]),[['gill@example.com','The file said they asked for no email.',local10,'Orbit, an imported list'],['orla@example.com','The file did not say whether they agreed to email.','','']]);
+   assert.deepEqual(files.stops.filter(row=>['gill@example.com','orla@example.com'].includes(row.email)).map(({email,why,asked_at,told})=>[email,why,asked_at,told]),[['gill@example.com','The file said they asked for no email.',local10,'Orbit, an imported list'],['orla@example.com','The file did not say that they agreed to email.','','']]);
    assert.deepEqual(counts.deals,{won:{deals:1,amount:'14820.09',withoutAmount:0},open:{deals:1,amount:'0.00',withoutAmount:1}});
    assert.deepEqual([counts.emails,counts.notToBeWrittenTo,counts.notInTheFiles],[{sent:1,received:3,neverSent:1},{addresses:5,peopleWithoutAddress:0,stopsWithoutKnownAddress:1},{settings_nobody_reads:2,'signals: connection test':2}],'What the files leave behind is counted, and a connection test is neither money nor mail');
   }
