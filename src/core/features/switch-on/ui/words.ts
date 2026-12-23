@@ -6,7 +6,7 @@ export const day = (at:string) => formatDateTime(at).split(',')[0]!;
 export const when = (send:{at:string|null;dayOnly:boolean}) => !send.at ? 'Time unknown' : send.dayOnly ? day(send.at) : formatDateTime(send.at);
 export const plannedWhen = (send:PlannedSend) => send.sendAt ? `${Date.parse(send.sendAt)<Date.now() ? 'Would have gone ' : ''}${formatDateTime(send.sendAt)}`
   : send.kind==='draft' ? 'When someone approves it' : 'No time given';
-export const sourceWords:Record<ActualSend['source'],string> = {log:'Your scripts',mailbox:'Connected mailbox',old_crm:'Your old CRM',by_hand:'Sent by hand',orbit:'Orbit'};
+export const sourceWords:Record<ActualSend['source'],string> = {log:'Your old tool',mailbox:'Connected mailbox',old_crm:'Your old CRM',by_hand:'Sent by hand',orbit:'Orbit'};
 
 /** How far the nearest earlier contact sits from the planned send, in words a person would use. */
 export function collision(person:PlannedPerson, send:PlannedSend) {

@@ -22,11 +22,11 @@ export function SwitchOnPage() {
       {resource.loading && <OperatorState>Loading the plan…</OperatorState>}
       {resource.error && <OperatorState kind="error">{resource.error.message}</OperatorState>}
       {plan && <>
-        {from && to && <p>Everyone your scripts wrote to, or the plan would have, from {day(from)} to {day(to)}. <a href="/app/settings/mail/switch-on">Show the whole plan</a></p>}
+        {from && to && <p>Everyone your old tool wrote to, or the plan would have, from {day(from)} to {day(to)}. <a href="/app/settings/mail/switch-on">Show the whole plan</a></p>}
         <Summary plan={plan}/>
         <Needs plan={plan}/>
         <section id="send-logs" className="operator-surface settings-card" aria-labelledby="send-logs-title">
-          <h2 id="send-logs-title">What your scripts already sent</h2>
+          <h2 id="send-logs-title">What your old tool already sent</h2>
           {plan.logs.length>0 && <ul className="switch-on-logs">{plan.logs.map(log=><Log key={log.id} log={log} onRemoved={resource.reload}/>)}</ul>}
           <SendLogLoader onLoaded={resource.reload}/>
         </section>
@@ -54,7 +54,7 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
       <div><dt>Not in your log</dt><dd>{logs.length ? counts.notInLog : 'Unknown'}</dd></div>
       <div><dt>Orbit would not send</dt><dd>{counts.blocked}</dd></div>
     </dl>
-    <p className="settings-card__line">{!logs.length ? 'No send log is loaded, so Orbit cannot tell who your scripts have already written to.'
+    <p className="settings-card__line">{!logs.length ? 'No send log is loaded, so Orbit cannot tell who your old tool has already written to.'
       : coverage?.from && coverage.to ? <>Your loaded files run from {day(coverage.from)} to {day(coverage.to)}. Sends outside those dates{logs.length>1 && ', or in a gap between files,'} are unknown.</> : 'Your loaded files have no readable times, so their dates are unknown.'}
       {counts.logOnly>0 && ` ${count(counts.logOnly,'other person','other people')} in your files ${counts.logOnly===1 ? 'is' : 'are'} not in this plan.`}</p>
     {notes?.summary && <p className="switch-on-note">{notes.by ?? 'Your manager'}: {notes.summary}</p>}
@@ -65,10 +65,10 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
 function Needs({plan}:{plan:SwitchOnPlan}) {
   const {logs,counts,coverage,oldTool,senderReady,notes} = plan, untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
   const needs = [
-    !logs.length && <><a href="#send-logs">Load an export</a> of what your scripts have sent.</>,
-    counts.contacted>0 && <>Decide what happens to the {count(counts.contacted,'person','people')} already contacted. An agent cannot send a first email to anyone in your files unless you approve it. It can still answer what they ask after your scripts last wrote, and their replies.</>,
+    !logs.length && <><a href="#send-logs">Load an export</a> of what your old tool has sent.</>,
+    counts.contacted>0 && <>Decide what happens to the {count(counts.contacted,'person','people')} already contacted. An agent cannot send a first email to anyone in your files unless you approve it. It can still answer what they ask after your old tool last wrote, and their replies.</>,
     oldTool?.outOfDate && <>Your old tool still sends until {day(oldTool.sendsUntil)}. Export what it sent and load the file: until Orbit knows its sends up to today, no agent starts an email.</>,
-    logs.length>0 && !oldTool && <>Stop your scripts, then load one last export before switching on.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
+    logs.length>0 && !oldTool && <>Stop your old tool, then load one last export before switching on.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
     untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. To show when, remove that file and load a corrected one.</>,
     !senderReady && <>Set up the <a href="/app/settings/mail#mail-sender">mail sender</a>. Orbit cannot send yet.</>,
     ...(notes?.needs ?? []).map(need=><>{notes?.by ?? 'Your manager'} asks: {need}</>),

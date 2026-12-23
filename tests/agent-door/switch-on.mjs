@@ -176,9 +176,9 @@ try {
   await page.goto(origin + '/app/settings/mail');
   await page.locator('a[href="/app/settings/mail/switch-on"]').click();
   await expect(page.getByText('Collision unknown').first()).toBeVisible();
-  await expect(page.getByText('Orbit cannot tell who your scripts have already written to')).toBeVisible();
+  await expect(page.getByText('Orbit cannot tell who your old tool has already written to')).toBeVisible();
   await look('1-nothing-loaded');
-  await page.getByLabel(/Export from your scripts/).setInputFiles({name: 'march-script.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)});
+  await page.getByLabel(/Export from your old tool/).setInputFiles({name: 'march-script.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)});
   await expect(page.getByRole('heading', {name: /5 sends to 5 people, from 9 rows/})).toBeVisible();
   await look('2-preview');
   await page.getByRole('button', {name: 'Load 5 sends'}).click();

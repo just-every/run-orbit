@@ -8,7 +8,7 @@ import {sourceWords,when} from './words';
 /** Beside the approval button: this person already heard from the company outside Orbit. Silent when nothing says so. */
 export function OutsideContactNote({email}:{email:string}) {
   const {data,error} = useOperatorResource(`outside-contact:${email}`,useCallback(()=>recordsRequest<SwitchOnPlan>(`switch-on?email=${encodeURIComponent(email)}`),[email]));
-  if (error) return <OperatorState kind="error">Orbit could not check whether your scripts already wrote to this person. {error.message}</OperatorState>;
+  if (error) return <OperatorState kind="error">Orbit could not check whether your old tool already wrote to this person. {error.message}</OperatorState>;
   const sends = data?.people[0]?.actual.filter(send=>send.source!=='orbit') ?? [];
   if (!sends.length) return null;
   const last = sends.at(-1)!;
