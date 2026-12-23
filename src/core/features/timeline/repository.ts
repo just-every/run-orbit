@@ -2,6 +2,8 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { operators, signalSources, timelineEntries, timelineEntryRecords } from "../../platform/schema";
+import { legacyActorContext } from "../access/legacy-database";
+import { replyPayloadSql } from "../records/shared";
 
 export class TimelineRepository {
   constructor(private readonly binding: D1Database) {}
@@ -40,7 +42,8 @@ export class TimelineRepository {
         formName: sql<string | null>`(SELECT json_extract(body_json,'$.form.title') FROM content_entities WHERE kind='form' AND 'form:'||id=${timelineEntries.source})`,
         operatorName: sql<string | null>`CASE WHEN ${timelineEntries.actorType}='agent' THEN json_extract(${timelineEntries.payloadJson},'$.preparedBy.label') ELSE ${operators.displayName} END`,
         signalSourceName: signalSources.name,
-        payloadJson: timelineEntries.payloadJson
+        // A collaborator's scoped read does not carry a customer's reply.
+        payloadJson: legacyActorContext(this.binding) ? timelineEntries.payloadJson : sql<string>`${sql.raw(replyPayloadSql("timeline_entries"))}`
       })
       .from(timelineEntryRecords)
       .innerJoin(timelineEntries, eq(timelineEntryRecords.timelineEntryId, timelineEntries.id))

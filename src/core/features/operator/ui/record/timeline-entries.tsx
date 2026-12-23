@@ -31,7 +31,7 @@ export function timelineEntry({line,kind,recordId,contactNames,reload,onChanged}
   kindWord='Task';title=text(payload.title)||'Untitled task';
   rest=[next?'Next occurrence created':taskEvents[line.kind]||'Updated',line.kind==='task.created'&&text(payload.dueAt)?`Due ${formatDateTime(text(payload.dueAt))}`:'',by].filter(Boolean).join(' · ');
  }
- else if(line.kind==='signal.recorded'){kindWord=signalKind(type||'email.replied');rest=by;}
+ else if(line.kind==='signal.recorded'){kindWord=signalKind(type||'email.replied');rest=[text(payload.body)?quote(text(payload.body)):'',by].filter(Boolean).join('\n');}
  else if(/^(email|meeting|form|page|content)\./.test(line.kind)){rest=text(payload.body)?quote(text(payload.body)):by;}
  else if(line.kind==='draft.sent-by-hand'){const recipient=text(payload.recipient);kindWord='Sent';title=text(payload.subject);rest=`To ${contactNames.get(recipient.toLowerCase())??(recipient||'the recipient')} · sent by ${line.actorName??'a person'} from their own mailbox · Orbit did not send it`;}
  else if(line.kind==='import.email'){const received=payload.direction==='received';kindWord=received?'Email received':payload.direction==='sent'?'Email sent':'Email';title=text(payload.subject)||firstLine(text(payload.text));rest=[text(payload.text)?quote(text(payload.text)):'',`${line.actorName??'Imported'} · Orbit did not send it`].filter(Boolean).join('\n');}
