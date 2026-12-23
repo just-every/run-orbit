@@ -124,7 +124,7 @@ export async function conversation(db:D1Database,root:D1Database,args:Record<str
         AND (x.origin_type<>'opportunity' OR x.origin_id=o.id))`:''}
       ${history ? sameCorrespondence+nothingInTheWay : nothingElse}`;
   return {
-    sql,input,
+    sql,input,since:history?.since??null,
     guards:(write:D1Database,at:number)=>research?[researchGuard(write,actor,research,at)]:[],
     /** Keep how the letters were read on the person and the deal, with the letter it allowed. */
     record:(write:D1Database,person:string)=>history?.reading ? (['contact','opportunity'] as const).flatMap(kind=>

@@ -34,6 +34,7 @@ import {broughtMail,contactRefusal} from './contact-refusal';
 import {mailSince} from './mail-since';
 import {fullSeller} from './evidence';
 import {draftDeclined} from './first-drafts';
+import {draftRefusal} from './draft-refusal';
 import {customerSender, senderMissing} from './mail-sender';
 import {loggedContact, loggedContactFence, type LoggedContact} from '../switch-on/logged-contact';
 import {AgentAccess, agentDatabase} from './native-access';
@@ -283,6 +284,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const heldId = before?.id ?? await heldMessage(db,id,revision);
     const candidate = await root.prepare(sql).bind(id,actor,revision,heldId,evidence,input).first<Candidate>();
     if (!candidate || !email.safeParse(candidate.recipient).success) {
+      const draftFault = history && await draftRefusal(root,args,actor,history.since);
+      if (draftFault) throw draftFault;
       if (continuing) unavailable(known
         ? 'This needs a draft written after the latest letter, on a deal you own that is open or won (a lost deal can only be answered), to the person’s current address, with every earlier email sent by you and none bounced, unsubscribed or reported. Check for a stop, a booked callback or another seller’s mail.'
         : 'This needs a fresh draft on your open deal, an exact permitted recipient, current evidence and an unambiguous accepted message. A person who has never written back gets one second touch, and none once other mail with them is on record, here or in the history from another CRM.');
