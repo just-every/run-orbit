@@ -41,7 +41,7 @@ Pick a quiet moment. The archive is one snapshot, so later changes are not in it
 
 The download link and the file hold customer data. Keep both private: never paste them into a chat, an issue or a commit.
 
-The file goes back only into an empty installation, as described under [Recover into an empty installation](#recover-into-an-empty-installation). This was tried on a local installation: a Records archive exported with the same transfer code restored into the emptied database with the same records. Neither the restore point nor this export has been run on managed hosting yet.
+The file goes back only into an empty installation, as described under [Recover into an empty installation](#recover-into-an-empty-installation). This was tried locally only: a Records archive went back into a database without customer records, and a local `rer export` file with a few contacts went back after `rer reset`. Neither the restore point nor this export has been run on managed hosting yet.
 
 ### Finish and keep the archive
 
