@@ -4,7 +4,7 @@ import {archiveImportActive} from '../../platform/archive-maintenance';
 import { createId } from '../../shared/ids';
 import { processEvaluationJobs } from '../workbench/evaluation-repository';
 import { OutreachService } from './service';
-import {endStale} from './stale-end';
+import {activity,endStale} from './stale-end';
 import type { OutboundMail } from '../../platform/outbound-mail';
 export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Date(),limits={mail:50,evaluations:100,transitions:-1}){
  if(await archiveImportActive(db))return;
@@ -22,7 +22,7 @@ export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Da
    SELECT ?||o.id,'queue.now',?,?,'feature',NULL,'timer',json_object('opportunityId',o.id,'reason',CASE WHEN o.expected_close_at<=? THEN 'Expected close date passed' WHEN o.next_due_at<=? THEN CASE WHEN o.queue_reason LIKE 'Waiting for: %' THEN 'Due: '||substr(o.queue_reason,14) ELSE 'Awaiting-response interval elapsed' END ELSE 'Opportunity became stale' END)
    FROM opportunities o CROSS JOIN workspace_settings w LEFT JOIN pipeline_stage_rules r ON r.stage_id=o.stage_id WHERE o.lifecycle='open' AND o.queue_state<>'now'
    AND (o.expected_close_at<=? OR (o.queue_state='next' AND o.next_due_at<=? AND NOT EXISTS(SELECT 1 FROM (SELECT opportunity_id,state FROM outbound_messages UNION ALL SELECT opportunity_id,state FROM record_mail_outbound_messages) m WHERE m.opportunity_id=o.id AND m.state='scheduled'))
-   OR (o.queue_state<>'next' AND o.updated_at<=? AND julianday(COALESCE((SELECT MAX(t.occurred_at) FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id WHERE r.record_type='opportunity' AND r.record_id=o.id),o.created_at))<julianday(?)-COALESCE(r.stale_interval_days,w.stale_interval_days))) ORDER BY o.updated_at LIMIT ?`)
+   OR (o.queue_state<>'next' AND o.updated_at<=? AND julianday(COALESCE((SELECT MAX(t.occurred_at) FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id WHERE r.record_type='opportunity' AND r.record_id=o.id AND ${activity}),o.created_at))<julianday(?)-COALESCE(r.stale_interval_days,w.stale_interval_days))) ORDER BY o.updated_at LIMIT ?`)
    .bind(prefix,at,at,at,at,at,at,new Date(now.getTime()-3_600_000).toISOString(),at,limits.transitions),
   db.prepare("INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) SELECT id,'opportunity',json_extract(payload_json,'$.opportunityId') FROM timeline_entries WHERE id>=? AND id<?")
    .bind(prefix,`${run};`),
