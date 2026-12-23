@@ -203,6 +203,20 @@ send messages, change someone's contact preference or set up a provider.
 }
 ```
 
+   For a form that sells, set `createOpportunity` to `true` and add the fields
+   below. A field saves somewhere only through its ID or its `mapping`:
+
+   - `name`, `email`, `phone` and `job_title` go to the contact by their ID.
+   - `{"id":"message","label":"What do you need?","required":true}`: only the ID
+     `message` shows the person’s own words in Activity.
+   - `{"id":"firm","label":"Your firm","required":false,"mapping":{"recordType":"company","field":"name"}}`
+     names the company. Without it a new company is named after its email domain.
+     An address at a public mail service, such as Gmail, never creates a company;
+     the firm then stays in the submission, and somebody adds the company by hand.
+   - `{"recordType":"opportunity","field":"custom.service"}` as the `mapping` of a
+     picklist keeps the choice on the deal. A new deal has no amount until
+     somebody enters one.
+
 3. Call `orbit.forms.compile` with `forms:write`, a fresh key, `formId`,
    `revision`, `reviewedHash` (the saved `hash` or listed `content_hash`),
    `slug`, `maxRecords` and `expiresAt`. Choose a positive whole number of new
