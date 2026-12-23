@@ -26,6 +26,7 @@ export function proposalTools(bindings:PlatformBindings) {
         await fullSeller(bindings,ctx);
         const result=await ProposalOutcomes.record(bindings,ctx,args),current=await deal(ctx,args.opportunity_id);
         return {result:{...result,deal:{id:current.ref.id,title:current.fields.title,lifecycle:current.fields.lifecycle,revision:current.ref.revision}},
+          did:result.recorded?`Recorded on the deal that the proposal was ${args.status}.`:'This was already on the deal. Nothing changed.',
           resources:[{uri:recordUri('opportunity',current.ref.id),name:'CRM record'}]};
       }}),
     defineTool({name:'orbit.proposals.list',title:'Find recorded proposals',

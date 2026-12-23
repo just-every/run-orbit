@@ -21,7 +21,8 @@ export function stopTools(bindings:PlatformBindings) {
       summary:args=>({target:{name:`${(args.stops as Stop[]).length} stops`},items:['No more email to these people','Their own sign-in emails still go']}),
       run:async(args,ctx)=>{
         const {access,actor}=await operator(ctx);
-        return {result:await takeStops(bindings.DB,agentDatabase(bindings.DB,access,actor,ctx),{type:'operator',id:ctx.person.id},args.stops as unknown[],args.since as string|undefined,createCompanyRelay(bindings))};
+        const result=await takeStops(bindings.DB,agentDatabase(bindings.DB,access,actor,ctx),{type:'operator',id:ctx.person.id},args.stops as unknown[],args.since as string|undefined,createCompanyRelay(bindings));
+        return {result,did:`Took over ${result.taken} new stop${result.taken===1?'':'s'}. ${result.already} ${result.already===1?'was':'were'} known already.`};
       }}),
   ];
 }

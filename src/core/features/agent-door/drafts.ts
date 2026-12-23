@@ -70,7 +70,7 @@ export function draftTools(bindings:PlatformBindings) {
       classify:async(args,ctx)=>{await fullSeller(bindings,ctx);if(args.obligation_id){const saved=await obligation(bindings.DB,String(args.obligation_id));if(saved.closed_at||saved.paused||!saved.contact_id)throw refused('resource_unavailable');}return standard();},summary:args=>{const normalized=content('create',args);return {target:{id:String(args.id)},items:[normalized.subject,normalized.body,`Contact: ${args.contact_id}`]};},
       run:async(args,ctx)=>{await fullSeller(bindings,ctx);const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx);
         const result=await new RecordMailRepository(db).create(args.kind as 'contact'|'company'|'opportunity',String(args.id),{contactId:String(args.contact_id),...content('create',args),...(args.opportunity_id!==undefined?{opportunityId:args.opportunity_id as string|null}:{}),...(args.obligation_id?{obligationId:String(args.obligation_id)}:{})},ctx.person.id);
-        const id=String((result as {id:string}).id);ctx.emit('draft.created',`orbit://drafts/${id}`);return {result,resources:[{uri:`orbit://drafts/${id}`,name:'Saved draft'}]};}}),
+        const id=String((result as {id:string}).id);ctx.emit('draft.created',`orbit://drafts/${id}`);return {result,did:'Saved the draft. Nothing was sent.',resources:[{uri:`orbit://drafts/${id}`,name:'Saved draft'}]};}}),
     defineTool({name:'orbit.drafts.update',title:'Edit an exact saved draft',description:'Save permitted exact recipient/content at the current native revision. Approved or stale content cannot be silently rewritten.',scope:'drafts:write',readOnly:false,
       inputSchema:objectSchema({id:string,recipient_email:{type:'string',format:'email'},subject:{type:'string',minLength:1,maxLength:1000},body:text}),outputSchema,classes:['standard'],clauses:['OUT-001','ACTION-005'],untrusted:true,
       revision:async(args,ctx)=>{await fullSeller(bindings,ctx);return (await read(String(args.id))).revision;},classify:async(_args,ctx)=>{await fullSeller(bindings,ctx);return standard();},
@@ -83,7 +83,7 @@ export function draftTools(bindings:PlatformBindings) {
             reason:'stale_draft',next:'Read the deal again, then save the email it needs now with orbit.drafts.create. A person can still review this one in Orbit; orbit.drafts.discard removes it.'});
           throw error;
         });
-        ctx.emit('draft.updated',`orbit://drafts/${saved.id}`);return {result:{draft:result},resources:[{uri:`orbit://drafts/${saved.id}`,name:'Updated draft'}]};}}),
+        ctx.emit('draft.updated',`orbit://drafts/${saved.id}`);return {result:{draft:result},did:'Saved the new text. Nothing was sent.',resources:[{uri:`orbit://drafts/${saved.id}`,name:'Updated draft'}]};}}),
     defineTool({
       name:'orbit.drafts.discard',title:'Discard an unsent draft',
       description:'Remove an exact unsent draft from the review queue and retain a discard receipt on the record. Give a short reason when there is one: it is kept with the receipt, and orbit.drafts.read returns it.',
@@ -103,7 +103,7 @@ export function draftTools(bindings:PlatformBindings) {
         try {
           const result=await discardDraft(db,String(args.id),Number(args.revision),ctx.person.id,discardReason.parse(args.reason));
           ctx.emit('draft.discarded',`orbit://drafts/${result.id}`);
-          return {result};
+          return {result,did:'Discarded the draft. It was not sent.'};
         } catch(error) {
           if(error instanceof WorkbenchError)throw error.status===404?refused('resource_unavailable'):new ToolRefusal('revision_conflict',error.message,{next:reread});
           throw error;

@@ -21,7 +21,7 @@ export function moneyTools(bindings:PlatformBindings) {
       await fullSeller(bindings,ctx);
       const {ref}=await deal(ctx,args.opportunity_id),result=await definition.save(bindings,ctx,args);
       const money=Object.entries(await dealMoney(bindings.DB,ref.id)).filter(([key])=>key in definition.output);
-      return {result:{...result,...Object.fromEntries(money)},resources:[{uri:recordUri('opportunity',ref.id),name:'CRM record'}]};
+      return {result:{...result,...Object.fromEntries(money)},did:result.recorded?`Recorded the ${definition.label.toLowerCase()} on the deal. Orbit moved no money.`:'This was already on the deal. Nothing changed.',resources:[{uri:recordUri('opportunity',ref.id),name:'CRM record'}]};
     },
   });
   return [tool({

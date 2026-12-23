@@ -29,6 +29,8 @@ export const resultSchema = (properties:Record<string,JsonSchema>, optional:stri
 export const items = {type:'array',items:{type:'object',additionalProperties:true}} as const;
 export const textOrNull = {type:['string','null']} as const;
 export const standard = ():ClassAndFacts[] => [{class:'standard',facts:{measure:1}}];
+/** What the person who said yes calls it. */
+const kindName = {company:'company',contact:'contact',opportunity:'deal'} as const;
 export const recordUri = (kind:string,id:string) => `orbit://records/${kind}/${id}`;
 
 export async function nativeRecords(bindings:PlatformBindings,who:ToolContext|ResourceContext) {
@@ -148,7 +150,7 @@ export function recordTools(bindings:PlatformBindings) {
         const plan=await new RecordsRepository(db).prepareSave(kind,record,ctx.person.id,undefined,{ordinaryEdit:true});
         await db.batch(plan.statements);
         const uri=recordUri(kind,plan.id);
-        return {result:{id:plan.id,changed:plan.changed},resources:[{uri,name:'Created CRM record'}]};
+        return {result:{id:plan.id,changed:plan.changed},did:`Created the ${kindName[kind]}.`,resources:[{uri,name:'Created CRM record'}]};
       }}),
     defineTool({name:'orbit.records.update',title:'Update permitted CRM fields',description:'Edit supported fields at the native graph revision; field grants and recipient restrictions remain authoritative. stage_id is an ID from orbit.pipelines.list, never a stage name. To record a deal as won or lost use orbit.opp.lifecycle.',scope:'records:write',readOnly:false,
       inputSchema:objectSchema({kind:kindSchema,id:string,fields:fieldSchema}),outputSchema,classes:['standard'],clauses:['RECORD-014','RECORD-018'],
@@ -164,7 +166,9 @@ export function recordTools(bindings:PlatformBindings) {
           &&(await readRecord(bindings,ctx,'contact',String(args.id))).fields.contactability==='do_not_contact')throw refused('person_decides');
         const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx);
         const result=await restrictedEdit(db,actor,args.kind as RecordKind,String(args.id),priced(args.fields),{access,expectedRevision:args.expected_revision as number|undefined});
-        const uri=recordUri(String(args.kind),String(args.id));return {result,resources:[{uri,name:'Updated CRM record'}]};
+        const uri=recordUri(String(args.kind),String(args.id)),name=kindName[args.kind as RecordKind];
+        const now=stage===undefined?null:await bindings.DB.prepare('SELECT s.name FROM opportunities o JOIN pipeline_stages s ON s.id=o.stage_id WHERE o.id=?').bind(args.id).first<string>('name');
+        return {result,did:result.changed?`Saved the ${name}.${now?` It is in stage ${now}.`:''}`:`The ${name} already said this. Nothing changed.`,resources:[{uri,name:'Updated CRM record'}]};
       }}),
   ];
 }

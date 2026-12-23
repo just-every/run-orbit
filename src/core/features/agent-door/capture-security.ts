@@ -32,7 +32,7 @@ export function captureSecurityTools(bindings:PlatformBindings){
     const {access,actor,config,security}=await current(ctx),db=agentDatabase(bindings.DB,access,actor,ctx);
     try{
      const result=await rotateForwardAddress(db,security,config,ctx.person.id,String(args.source_revision));
-     ctx.emit('capture.address_rotated','orbit://capture/address');return {result};
+     ctx.emit('capture.address_rotated','orbit://capture/address');return {result,did:'Replaced the private address. The old one takes no more mail.'};
     }catch(error){if(error instanceof CaptureError)throw new ToolRefusal(error.status===409?'revision_conflict':'native_unavailable',error.message,error.status===409?{next:reread}:{});throw error;}
    }}),
  ];

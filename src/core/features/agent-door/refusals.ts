@@ -50,7 +50,7 @@ export function refusalTools(bindings:PlatformBindings) {
       ]);
       return {result:{refused:true,changed,contact:known?{id:known.id,contactability:'do_not_contact'}:null,
         next:'The refusal is recorded, and Orbit writes to this address no more. It covers Orbit’s own mail, and the company’s mail relay where Orbit sends through one. '
-          +'Record the stop in every other tool that can email this person too, with the scope they gave it, such as news but not bills.'}};
+          +'Record the stop in every other tool that can email this person too, with the scope they gave it, such as news but not bills.'},did:changed?'Recorded the refusal. Orbit writes to this address no more.':'This refusal was already recorded. Orbit writes to this address no more.'};
     },
   })];
 }

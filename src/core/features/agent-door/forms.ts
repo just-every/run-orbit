@@ -177,7 +177,7 @@ export function formTools(bindings:PlatformBindings){
     if(!delegation)throw refused('resource_unavailable');
     const page=await forms.publish(actor,operationId,{state,authorityId,reviewed,delegation});
     ctx.emit('publication.published','orbit://publications/'+operationId);
-    return {result:{operationId,state:page.state,authorityId:page.authority_id,receipt:JSON.parse(page.receipt_json!)}};
+    return {result:{operationId,state:page.state,authorityId:page.authority_id,receipt:JSON.parse(page.receipt_json!)},did:'Published the page.'};
    }}),
   defineTool({...routine,name:'orbit.forms.withdraw',title:'Withdraw an enquiry page',scope:'forms:publish',readOnly:false,
    description:'Unpublish the inspected operation and revoke its capture authority. Existing submissions stay in Orbit, and everyone who asked through the page may still get their one answer. When the page was wrong, abused or spammed, pass stopAnswers true: you can then answer nothing that came through it before, and a person decides. That cannot be undone. It also works on a page that is already withdrawn.',
@@ -192,7 +192,7 @@ export function formTools(bindings:PlatformBindings){
     const {forms,actor}=await admitted(bindings,ctx,'withdraw');
     const result=await forms.withdraw(actor,String(args.operationId),{expectedAuthority:String(args.authorityId),stopAnswers:args.stopAnswers===true});
     ctx.emit('publication.withdrawn','orbit://publications/'+result.id);
-    return {result};
+    return {result,did:'The page is withdrawn. It takes no more enquiries.'};
    }}),
  ];
 }

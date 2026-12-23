@@ -34,7 +34,7 @@ export function handoffTools(bindings:PlatformBindings) {
         const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx),grant=await localGrant(bindings.DB,ctx,String(args.target),'crm.handoff.write');
         const input:Effect={operation:'orbit.handoff.upsert',operationKey:String(args.idempotency_key),target:String(args.target),expectedRevision:String(args.source_revision),expectedAudienceRevision:String(args.audience_revision),content:contentSchema.parse(args.content)};
         const result=await writeHandoff(db,input,{actor:ctx.person.id,...(grant?{grant}:{}),agent:ctx.agent.id,...(args.obligation_id?{obligationId:String(args.obligation_id)}:{})});
-        const uri=`orbit://operations/${encodeURIComponent(input.target)}`;ctx.emit('handoff.updated',uri);return {result,resources:[{uri,name:'Saved handoff'}]};
+        const uri=`orbit://operations/${encodeURIComponent(input.target)}`;ctx.emit('handoff.updated',uri);return {result,did:`Saved the handoff. It is ${input.content.status}.`,resources:[{uri,name:'Saved handoff'}]};
       }}),
   ];
 }

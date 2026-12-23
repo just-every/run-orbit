@@ -49,7 +49,7 @@ export function dealOutcomeTools(bindings:PlatformBindings) {
         }
       }
       const row=await bindings.DB.prepare('SELECT lifecycle,closed_at,close_reason,NULLIF(value_cents,0) AS value_cents FROM opportunities WHERE id=?').bind(id).first();
-      return {result:{id,changed,...row},resources:[{uri:recordUri('opportunity',id),name:'Closed deal'}]};
+      return {result:{id,changed,...row},did:changed?`Closed the deal as ${args.state}.`:`The deal was already closed as ${args.state}. Nothing changed.`,resources:[{uri:recordUri('opportunity',id),name:'Closed deal'}]};
     },
   })];
 }

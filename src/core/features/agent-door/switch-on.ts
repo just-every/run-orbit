@@ -72,7 +72,7 @@ export function switchOnTools(bindings:PlatformBindings) {
       const {saved,refused} = await repository.propose(plan,by);
       const people = saved.length ? (await read([...new Set(saved)],ctx)).people.map(({email,standing,blocked,actual,planned})=>({
         email,standing,blocked,sentBefore:actual.length,lastSentAt:actual.at(-1)?.at ?? null,afterLog:planned.some(send=>send.afterLog)})) : [];
-      return {result:{saved:saved.length,refused,people,page:page()}};
+      return {result:{saved:saved.length,refused,people,page:page()},did:`Saved ${saved.length} proposed send${saved.length===1 ? '' : 's'}. Nothing was sent.`};
     },
   }),defineTool({
     name:'orbit.switch_on.load_sends',title:'Load what the company\'s scripts already sent',

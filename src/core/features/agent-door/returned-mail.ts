@@ -52,7 +52,8 @@ export function returnedMailTools(bindings:PlatformBindings) {
           audit(db,ctx.person.id,'message.returned','message',message.id,{status:said.status}),
         ]);
       }
-      return {result:{message_id:message.id,state:'bounced',changed,stopped,contact_id,opportunity_id,...stopped?{next:anotherAddress}:{}}};
+      return {result:{message_id:message.id,state:'bounced',changed,stopped,contact_id,opportunity_id,...stopped?{next:anotherAddress}:{}},
+        did:changed?`Recorded that the email came back.${stopped?' The person is now Do not contact.':''}`:'This was already recorded. Nothing changed.'};
     },
   })];
 }

@@ -30,7 +30,8 @@ async function door(tool,args,scope) {
   assert.ok(body.result,JSON.stringify(body.error));
   const {result} = body, meta = result._meta;
   return {data:result.isError || meta['com.runeditrun/approval'] ? undefined : result.structuredContent,error:meta['com.runeditrun/error'],request:meta['com.runeditrun/approval']?.id,
-    asked:meta['com.runeditrun/business-request'],text:result.content?.[0]?.text ?? ''};
+    asked:meta['com.runeditrun/business-request'],text:result.content?.[0]?.text ?? '',
+    said:(result.content ?? []).filter(part => part.type==='text').slice(1).map(part => part.text)};
 }
 async function done(tool,args,scope) {
   const {data,text} = await door(tool,args,scope);
@@ -133,7 +134,8 @@ try {
   const decided = await (await today(night.asked.arguments)).json();
   assert.ok(['executed','ended'].includes(decided.state),JSON.stringify(decided));
   assert.equal(decided.ask,undefined);
-  assert.match(await page('/agents/approvals/'+night.request),/Approved\. It leaves by itself on .*08:00/);
+  assert.ok((await night.again()).said.some(text => /^Waits to go out on .*08:00/.test(text)));
+  assert.match(await page('/agents/approvals/'+night.request),/Approved\. Waits to go out on .*08:00/);
   const twice = await night.fresh();
   assert.deepEqual([twice.error.code,twice.error.leaves_at],['already_approved',instant(1,8)]);
   const {messages} = await operator('workbench/opportunities/'+night.person.opportunityId+'/messages');

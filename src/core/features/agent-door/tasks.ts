@@ -59,7 +59,7 @@ export function taskTools(bindings:PlatformBindings) {
         const {db,actor,authority}=await writer(ctx),dueAt=instant(args.due_at),{timezone}=await listTasks(bindings.DB,ctx.person.id,{view:'today',offset:0});
         const saved=await native(()=>createTask(db,actor,{title:String(args.title).trim(),recordType:args.kind as SalesTask['recordType'],recordId:String(args.id),ownerId:args.owner_id as string|null,dueAt,
           priority:(args.priority??'normal') as SalesTask['priority'],type:(args.type??'follow_up') as SalesTask['type'],notes:String(args.notes??''),recurrence:'none',timezone,reminderMinutes:null},authority));
-        return {result:shown(await readTask(bindings.DB,saved.id)),resources:[{uri:recordUri(String(args.kind),String(args.id)),name:'The task’s record'}]};
+        return {result:shown(await readTask(bindings.DB,saved.id)),did:'Created the task.',resources:[{uri:recordUri(String(args.kind),String(args.id)),name:'The task’s record'}]};
       }}),
     defineTool({name:'orbit.tasks.update',title:'Finish or change a task',
       description:'Set status to completed when the work is done, or cancelled when it will not be done. Cancelling a repeating task (recurrence other than none) ends the whole series; complete it instead to keep the next one. Give only what changes: title, due_at, owner_id, priority, type or notes. Send the task’s revision from orbit.tasks.list as expected_revision. Completing a task records your word that it was done; it sends nothing.',
@@ -77,7 +77,8 @@ export function taskTools(bindings:PlatformBindings) {
         await native(()=>updateTask(db,actor,task.id,{title:String(args.title??task.title).trim(),recordType:task.recordType,recordId:task.recordId,ownerId:args.owner_id===undefined?task.ownerId:args.owner_id as string|null,
           dueAt:args.due_at===undefined?task.dueAt:instant(args.due_at),priority:(args.priority??task.priority) as SalesTask['priority'],type:(args.type??task.type) as SalesTask['type'],notes:String(args.notes??task.notes),
           recurrence:task.recurrence,timezone:task.timezone,reminderMinutes:task.reminderMinutes,status:(args.status??task.status) as SalesTask['status'],revision:String(args.expected_revision??task.revision)},authority));
-        return {result:shown(await readTask(bindings.DB,task.id))};
+        const saved=await readTask(bindings.DB,task.id);
+        return {result:shown(saved),did:`Saved the task. It is ${saved.status}.`};
       }}),
   ];
 }

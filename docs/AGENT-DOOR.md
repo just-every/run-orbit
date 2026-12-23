@@ -1658,6 +1658,10 @@ An email that needs no yes is not kept for you. It answers
 `outside_sending_hours` or `sending_limit` with `retry_at`: send the same call
 again then, with the same `idempotency_key`.
 
+Once a yes has run, the owner reads on the page of the request what it did, such
+as “Handed to the mail provider.” or “Waits to go out on” with the day and time.
+A repeat of the call returns the same sentence after the result.
+
 ## Make a first contact
 
 Use `orbit.prospects.list` to review the shortlist. Use

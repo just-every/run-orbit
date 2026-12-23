@@ -108,7 +108,8 @@ export function pipelineTools(bindings:PlatformBindings) {
       const {access,actor,input}=await plan(args,ctx),repository=new PipelinesRepository(agentDatabase(bindings.DB,access,actor,ctx));
       const {id}=args.id===undefined?await repository.create(input,ctx.person.id):await repository.update(String(args.id),input,ctx.person.id);
       const {pipelines,stages}=await new PipelinesRepository(bindings.DB).read(),saved=pipelines.find(item=>item.id===id)!;
-      return {result:{id,name:saved.name,revision:saved.revision,stages:stages.filter(stage=>stage.pipeline_id===id).map(stage=>({id:stage.id,name:stage.name,probability:stage.probability}))}};
+      const own=stages.filter(stage=>stage.pipeline_id===id).map(stage=>({id:stage.id,name:stage.name,probability:stage.probability}));
+      return {result:{id,name:saved.name,revision:saved.revision,stages:own},did:`${args.id===undefined?'Created':'Saved'} the pipeline with ${own.length} stage${own.length===1?'':'s'}.`};
     },
   })];
 }

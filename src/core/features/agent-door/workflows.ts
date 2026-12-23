@@ -48,6 +48,6 @@ export function workflowTools(bindings:PlatformBindings){
    const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx);
    const result=await saveWorkflowDraft(db,ctx.person.id,{name:args.name,definition:args.definition},new Date(ctx.now()).toISOString(),String(args.id),Number(args.source_version));
    ctx.emit('workflow.draft_saved',`orbit://workflows/${args.id}`);
-   return {result};
+   return {result,did:'Saved the workflow as a draft. What runs now is unchanged.'};
   })}),...workflowManagement(bindings,nativeWorkflow)];
 }

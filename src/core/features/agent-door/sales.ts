@@ -53,7 +53,7 @@ export function salesTools(bindings:PlatformBindings) {
           const joined=await joinFact(agentDatabase(db,access,actor,ctx),String(args.signal_id),{
             ...(args.opportunity_id?{opportunityId:String(args.opportunity_id)}:{}),...(args.contact_id?{contactId:String(args.contact_id)}:{}),
             ...(args.title?{title:String(args.title)}:{}),...(args.name?{name:String(args.name)}:{})},ctx.person.id);
-          return {result:{...joined},resources:[{uri:recordUri('opportunity',joined.opportunity_id),name:'Deal'}]};
+          return {result:{...joined},did:args.opportunity_id?'Joined it to the deal.':'Started a new deal with it. Nothing was sent.',resources:[{uri:recordUri('opportunity',joined.opportunity_id),name:'Deal'}]};
         }catch(error){
           if(!(error instanceof IngestionError))throw error;
           if(error.status===404)throw refused('resource_unavailable');

@@ -87,7 +87,7 @@ export function assistanceTools(bindings:PlatformBindings) {
           await fullSeller(bindings,ctx);await access.providerAdmission(actor);
         });
         ctx.emit('assistance.generated',`orbit://records/opportunity/${args.opportunity_id}`,{feature:current.preview.feature,evidenceIds:result.output.evidenceIds});
-        return {result:{...result,previewHash:current.previewHash,provider:provider.provider,model:provider.model},...(result.draftId?{resources:[{uri:`orbit://drafts/${result.draftId}`,name:'Unsent draft'}]}:{})};
+        return {result:{...result,previewHash:current.previewHash,provider:provider.provider,model:provider.model},did:`${result.draftId?'Wrote an unsent draft':'Wrote the text'}. Nothing was sent.`,...(result.draftId?{resources:[{uri:`orbit://drafts/${result.draftId}`,name:'Unsent draft'}]}:{})};
       },
     }),
   ];

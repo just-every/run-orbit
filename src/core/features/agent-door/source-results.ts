@@ -67,7 +67,7 @@ export function sourceResultTools(bindings:PlatformBindings) {
       run:async (args,ctx) => explained(async () => {
         const {costs,actor} = await admitted(bindings,ctx), result = await costs.record(actor,args);
         ctx.emit('cost.recorded',uri(result.entry.id));
-        return {result};
+        return {result,did:'Recorded the cost. Orbit paid nothing.'};
       })}),
     defineTool({name:'orbit.costs.correct',title:'Correct a recorded cost',
       description:'Change a recorded amount, date, source, currency or note, or set removed to true for an entry that should not exist. Say why. The earlier figure stays in the entry’s history and stops counting. Setting removed to false restores it.',
@@ -80,7 +80,7 @@ export function sourceResultTools(bindings:PlatformBindings) {
         const {expected_revision,...change} = args, {costs,actor} = await admitted(bindings,ctx);
         const result = await costs.correct(actor,change,expected_revision as number|undefined);
         ctx.emit('cost.corrected',uri(result.entry.id));
-        return {result};
+        return {result,did:'Corrected the recorded cost. Orbit moved no money.'};
       })}),
   ];
 }

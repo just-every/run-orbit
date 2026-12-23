@@ -23,6 +23,7 @@ export function meetingTools(bindings:PlatformBindings) {
       await fullSeller(bindings,ctx);
       const saved=await recordMeeting(bindings,ctx,args),current=await deal(ctx,args.opportunity_id);
       return {result:{...saved,deal:{id:current.ref.id,title:current.fields.title,lifecycle:current.fields.lifecycle,revision:current.ref.revision}},
+        did:saved.recorded?`Recorded the meeting on the deal as ${String(args.status).replace('_',' ')}.`:'This was already on the deal. Nothing changed.',
         resources:[{uri:recordUri('opportunity',current.ref.id),name:'CRM record'}]};
     },
   })];

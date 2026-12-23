@@ -15,5 +15,5 @@ export function obligationTools(bindings:PlatformBindings){return [defineTool({
  summary:args=>({target:{id:String(args.opportunityId)},items:[String(args.title),`Meeting: ${args.meetingId}`,`Recipient: ${args.contactId}`,`Owner: ${args.ownerId}`,`Due: ${args.dueAt}`,`Goal stage: ${args.goalStageId}`,`Stop: ${args.stopCondition}`]}),
  run:async(args,ctx)=>{await fullSeller(bindings,ctx);const parsed=acceptObligationInput.safeParse(args);if(!parsed.success)throw refused('invalid_arguments',{field:parsed.error.issues[0]?.path.join('.')||undefined});
   const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx);
-  const result=await acceptObligation(db,parsed.data,ctx.person.id);ctx.emit('obligation.accepted',`orbit://records/opportunity/${parsed.data.opportunityId}`);return {result};},
+  const result=await acceptObligation(db,parsed.data,ctx.person.id);ctx.emit('obligation.accepted',`orbit://records/opportunity/${parsed.data.opportunityId}`);return {result,did:'Accepted the follow-up on the deal. Nothing was sent.'};},
 })];}

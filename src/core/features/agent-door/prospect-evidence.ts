@@ -52,7 +52,7 @@ export function prospectEvidenceTools(bindings: PlatformBindings) {
       ]}),
       run: async (args, ctx) => {
         const result = await (await ProspectEvidence.forAgent(bindings, ctx)).saveSelection(args);
-        return {result, resources: [{uri: companyResource(result.companyId), name: 'Prospect evidence'}]};
+        return {result, did: 'Saved the selection. Nothing was sent.', resources: [{uri: companyResource(result.companyId), name: 'Prospect evidence'}]};
       },
     }),
     defineTool({
@@ -62,7 +62,7 @@ export function prospectEvidenceTools(bindings: PlatformBindings) {
       clauses: ['PROSPECT-002'], inputSchema: claimSchema, outputSchema, target,
       classify: standard,
       summary: args => ({target: {id:target(args).id}, items: [String(args.dimension), String(args.value), String(args.expiresAt)]}),
-      run: async (args, ctx) => ({result: await (await ProspectEvidence.forAgent(bindings, ctx)).recordClaim(args)}),
+      run: async (args, ctx) => ({result: await (await ProspectEvidence.forAgent(bindings, ctx)).recordClaim(args), did: 'Recorded the claim.'}),
     }),
     defineTool({
       name: 'orbit.prospects.withdraw_claim', title: 'Withdraw an outdated prospect claim',
@@ -71,7 +71,7 @@ export function prospectEvidenceTools(bindings: PlatformBindings) {
       clauses: ['PROSPECT-002'], inputSchema: input(withdrawalInput), outputSchema, target,
       classify: standard,
       summary: args => ({target: {id:target(args).id}, items: [`Withdraw claim ${args.claimId}`]}),
-      run: async (args, ctx) => ({result: await (await ProspectEvidence.forAgent(bindings, ctx)).withdrawClaim(args)}),
+      run: async (args, ctx) => ({result: await (await ProspectEvidence.forAgent(bindings, ctx)).withdrawClaim(args), did: 'Withdrew the claim. Its history is kept.'}),
     }),
   ];
 }

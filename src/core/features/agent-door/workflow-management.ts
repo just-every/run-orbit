@@ -178,7 +178,7 @@ export function workflowManagement(bindings:PlatformBindings,native:<T>(work:()=
     const {db,id,actor,delegated}=await admit(bindings,ctx,'activate',args,true);
     const result=await activateVersion(db,actor,id,String(args.preview_id),new Date(ctx.now()).toISOString(),delegated);
     ctx.emit('workflow.activated','orbit://workflows/'+id);
-    return {result:{...result,id,version:delegated.version,activation_id:delegated.operationId}};
+    return {result:{...result,id,version:delegated.version,activation_id:delegated.operationId},did:`Activated version ${delegated.version} of the workflow.`};
    })
   }),
   defineTool({...common,...admission('pause'),name:'orbit.workflows.pause',title:'Pause a delegated workflow',
@@ -189,7 +189,7 @@ export function workflowManagement(bindings:PlatformBindings,native:<T>(work:()=
     const result=await pauseWorkflow(db,actor,id,new Date(ctx.now()).toISOString(),{version:delegated.version,
      operationId:String(args.activation_id),principal:delegated.grant.principal});
     ctx.emit('workflow.paused','orbit://workflows/'+id);
-    return {result};
+    return {result,did:'Paused the workflow.'};
    })
   })
  ];

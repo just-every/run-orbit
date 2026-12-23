@@ -12,6 +12,7 @@ const minute = 60_000;
 export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, call, read, done, sends}: ResearchTouchContext) {
   const db = bindings.DB, origin = bindings.AUTH_ORIGIN!, start = sends.length;
   const error = (answer: any) => answer.body.result?._meta?.['com.runeditrun/error'];
+  const did = (answer: any): string[] => answer.body.result.content.filter((part: any) => part.type === 'text').map((part: any) => part.text);
   const request = (answer: any): string => {
     assert.equal(error(answer)?.code ?? 'approval_required', 'approval_required', JSON.stringify(answer.body));
     return answer.body.result._meta['com.runeditrun/approval'].id;
@@ -66,8 +67,9 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
   assert.equal(sends.length, start);
   const answers = await Promise.all([answer(yes, review), answer(yes, review)]);
   assert.ok(answers.some(item => item.status === 200), JSON.stringify(answers.map(item => item.status)));
-  const approvedMail = done(await approved.send());
+  const handed = await approved.send(), approvedMail = done(handed);
   assert.equal(approvedMail.state, 'accepted');
+  assert.ok(did(handed).includes('Handed to the mail provider.'));
   assert.equal(sends.length, start + 1);
   assert.equal((await standing()).filter((row: any) => !row.revoked_at).length, 1);
   assert.equal(await permission(), 'allowed');
@@ -96,7 +98,9 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
   const lateLead = await lead(), late = await first(lateLead), evening = request(await late.send()), asked = await shown(evening);
   tick(3 * minute);
   assert.equal((await answer(evening, asked)).status, 200);
-  const kept = done(await late.send()), leaves = () => approvedEmails({...bindings, ...prospectFixtureSender}, true);
+  const waits = await late.send(), kept = done(waits);
+  assert.ok(did(waits).some((text: string) => text.startsWith('Waits to go out on ')), JSON.stringify(did(waits)));
+  const leaves = () => approvedEmails({...bindings, ...prospectFixtureSender}, true);
   assert.equal(kept.state, 'scheduled');
   await leaves();
   assert.equal(sends.length, start + 3);

@@ -147,6 +147,15 @@ function candidateSql(db:D1Database, basis:Basis) {
     AND NOT EXISTS(SELECT 1 FROM (${touches}) prior WHERE prior.id IS NOT ?4 AND prior.draft_id=d.id AND ${tried('prior')})`;
 }
 
+/** What the person who said yes reads once the email was submitted. Delivery is never known here. */
+function handedOver({state,failure}:OutboundMessage, company:boolean) {
+  const carrier = company ? 'the company’s mail relay' : 'the mail provider';
+  if (state==='delivery-unknown') return `No clear answer from ${carrier}. The email may or may not have gone out.`;
+  if (state==='queued' || state==='scheduled') return 'Not sent yet.';
+  if (state==='draft' || state==='cancelled' || state==='failed') return `Not sent. ${failure ?? ''}`.trim();
+  return `Handed to ${carrier}.`;
+}
+
 /** The line a person approves when their own scripts already wrote to this contact. */
 const loggedLine = ({sends,last,asked}:LoggedContact) => `Already contacted outside Orbit${asked ? ' since they asked' : ''}: ${sends} email${sends===1 ? '' : 's'} in the loaded send log${last ? `, the last on ${last.slice(0,10)}` : ''}. Approving sends ${asked ? 'an answer as well' : 'another first email'}.`;
 
@@ -432,8 +441,9 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
           reply_signal_id:prepared.thread.replySignalId}:{}),
         provider_message_id:receipt.provider_message_id,failure:receipt.failure,
         ...(relay&&!waits?{mail_relay:relay,retry_at:receipt.state==='draft'&&!needsPerson(relay.reason)?receipt.next_attempt_at:null}:{})},
-        // The person's own page of the request shows this link, and so says when the email they approved goes.
-        resources:[{uri,name:'Native delivery receipt'},...(waits?[{uri:new URL(`/app/drafts/${id}`,bindings.AUTH_ORIGIN).href,name:`Approved. It leaves by itself on ${leaves}`}]:[])]}};
+        did:waits ? `Waits to go out on ${leaves}.` : handedOver(receipt,Boolean(prepared.company)),
+        // The person's own page of the request links to the email that waits.
+        resources:[{uri,name:'Native delivery receipt'},...(waits?[{uri:new URL(`/app/drafts/${id}`,bindings.AUTH_ORIGIN).href,name:'The email that waits'}]:[])]}};
     };
     const checked = <T>(work:Promise<T>) => work.catch(async error=>{await assertStanding(root,ctx);throw error;});
     const approval_ = {now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin};
