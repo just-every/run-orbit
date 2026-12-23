@@ -1,6 +1,7 @@
 import {freeMailDomains} from '../records/public-mail-domains';
 import {hubSpotCents} from './hubspot/deal-values';
-import {sourceInstant} from './source-time';
+import {sourceInstant,sourceMoment} from './source-time';
+import {readableText} from './readable-text';
 import {newTask} from '../tasks/mutations';
 import {taskInstant} from '../tasks/time';
 import {manualEntryPayload} from '../records/manual';
@@ -50,6 +51,9 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  // A file imported before other sources assigned deals says nothing of an owner. Without a chosen one it still reads as the same row.
  for(const row of rows)if(['deal','task'].includes(row.kind)&&row.ownerMapping&&(input.vendor==='hubspot'||row.ownerMapping.ownerId)){row.source.payload={...row.source.payload as any,chosenOwner:row.ownerMapping.ownerId};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
  const settings=await db.prepare("SELECT free_mail_domains_json, timezone, currency FROM workspace_settings WHERE id='workspace'").first<{free_mail_domains_json:string;timezone:string;currency:string}>();
+ const timezone=settings?.timezone??'UTC';
+ // Pipedrive keeps every note as HTML. The original stays in the private copy of the file.
+ const written=(text:string)=>text&&input.vendor==='pipedrive'?readableText(text):text;
  const stages=new Set((await db.prepare('SELECT id FROM pipeline_stages').all()).results.map(r=>r.id));
  const shapes:Record<string,Record<string,any>>={};
  for(const [kind,table] of Object.entries(tables)){const columns=(await db.prepare(`PRAGMA table_info(${table})`).all()).results;shapes[kind]=Object.fromEntries(columns.map(c=>[c.name,c.dflt_value==null?null:c.dflt_value.startsWith("'")?c.dflt_value.slice(1,-1).replaceAll("''", "'"):Number(c.dflt_value)]));}
@@ -162,19 +166,20 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
   }
   if(['note','call','meeting','email'].includes(row.kind)){
-   const mail=row.kind==='email';if(!data.text?.trim()&&!(mail&&data.title))throw new Error(mail?'An email needs a subject or text.':'Note text is required.');if(!data.occurred_at||!Number.isFinite(Date.parse(data.occurred_at))||Date.parse(data.occurred_at)>Date.now())throw new Error('Map a valid note occurrence time no later than now.');
+   const mail=row.kind==='email',text=written(data.text),occurredAt=sourceMoment(data.occurred_at,timezone);if(!text?.trim()&&!(mail&&data.title))throw new Error(mail?'An email needs a subject or text.':'Note text is required.');if(!occurredAt||Date.parse(occurredAt)>Date.now())throw new Error('Map a valid note occurrence time no later than now.');
    const missing:string[]=[];for(const kind of ['contact','company','deal'])for(const recordId of mail?linkedMail(row,kind,`${kind}_ids`,missing):linked(row,kind,`${kind}_ids`))links.push({timeline_entry_id:id,record_type:kind==='deal'?'opportunity':kind,record_id:recordId});
    if(!links.length)throw new Error(missing[0]??'A note requires at least one explicit record association.');
    if(missing.length)partly.set(row,missing);
    for(const field of ['created_at','updated_at'])delete native[field];const activity=row.kind==='call'||row.kind==='meeting';if(activity&&(!Number.isInteger(Number(data.duration))||Number(data.duration)<0))throw new Error('Call and meeting duration must be whole non-negative minutes.');
-   Object.assign(native,{kind:activity?`manual.${row.kind}`:`import.${row.kind}`,occurred_at:new Date(data.occurred_at).toISOString(),recorded_at:at,actor_type:'import',actor_id:namespace,source:input.vendor,payload_json:JSON.stringify({...mail?{subject:data.title??'',direction:['sent','received'].includes(data.direction)?data.direction:'unknown'}:{},...manualEntryPayload({text:data.text,durationMinutes:activity?Number(data.duration):undefined,contactIds:mail?linkedMail(row,'contact','contact_ids',[]):linked(row,'contact','contact_ids')}),importSource:provenance})});
+   Object.assign(native,{kind:activity?`manual.${row.kind}`:`import.${row.kind}`,occurred_at:occurredAt,recorded_at:at,actor_type:'import',actor_id:namespace,source:input.vendor,payload_json:JSON.stringify({...mail?{subject:data.title??'',direction:['sent','received'].includes(data.direction)?data.direction:'unknown'}:{},...manualEntryPayload({text,durationMinutes:activity?Number(data.duration):undefined,contactIds:mail?linkedMail(row,'contact','contact_ids',[]):linked(row,'contact','contact_ids')}),importSource:provenance})});
   }
   if(row.kind==='task'){
    const associations=['deal','contact','company'].flatMap(kind=>linked(row,kind,`${kind}_ids`).map(recordId=>({kind:kind==='deal'?'opportunity':kind,recordId}))),primary=associations[0];
    if(!primary)throw new Error('A task requires at least one explicit record association.');
-   if((data.text?.length??0)>20000)throw new Error('Task notes exceed 20,000 characters. Export a shorter note explicitly.');
-   if(!data.title||data.title.length>300||!Number.isFinite(Date.parse(data.due_at)))throw new Error('Task needs a title and a valid due time.');
-   const task=newTask({title:data.title,recordType:primary.kind as any,recordId:primary.recordId,ownerId:ownerMapping?.ownerId??null,dueAt:data.due_at,priority:data.priority==='HIGH'?'high':data.priority==='LOW'?'low':'normal',type:data.task_type==='CALL'?'call':data.task_type==='EMAIL'?'email':data.task_type==='MEETING'?'meeting':'other',notes:data.text??'',recurrence:'none',timezone:'UTC',reminderMinutes:null},context.authorization.principalId,at);
+   const notes=written(data.text)??'',dueAt=sourceMoment(data.due_at,timezone);
+   if(notes.length>20000)throw new Error('Task notes exceed 20,000 characters. Export a shorter note explicitly.');
+   if(!data.title||data.title.length>300||!dueAt)throw new Error('Task needs a title and a valid due time.');
+   const task=newTask({title:data.title,recordType:primary.kind as any,recordId:primary.recordId,ownerId:ownerMapping?.ownerId??null,dueAt,priority:data.priority==='HIGH'?'high':data.priority==='LOW'?'low':'normal',type:data.task_type==='CALL'?'call':data.task_type==='EMAIL'?'email':data.task_type==='MEETING'?'meeting':'other',notes,recurrence:'none',timezone:'UTC',reminderMinutes:null},context.authorization.principalId,at);
    Object.assign(native,task,{id,series_id:nativeId(namespace,'task-series',row.id),status:data.status==='COMPLETED'?'completed':'open'});
    const seriesId=native.series_id,entryId=nativeId(namespace,'task-entry',row.id),series={row:{id:seriesId,cancelled_at:null,cancelled_by:null,created_at:at},links:[]};
    const entry={row:{id:entryId,kind:'task.created',occurred_at:at,recorded_at:at,actor_type:'import',actor_id:namespace,source:input.vendor,payload_json:JSON.stringify({taskId:id,title:data.title,ownerId:task.owner_id,dueAt:task.due_at,status:native.status,importSource:provenance})},links:associations.map(record=>({timeline_entry_id:entryId,record_type:record.kind,record_id:record.recordId})).sort((a,b)=>`${a.record_type}:${a.record_id}`.localeCompare(`${b.record_type}:${b.record_id}`)),taskId:id};

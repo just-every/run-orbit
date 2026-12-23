@@ -76,6 +76,21 @@ export async function ownHeaders(f:Fixture){
  await imported.undo();
 }
 
+/** An exported time is the time on the seller's own screen, and a note reads as it was written, not as markup. */
+export async function wordsAndHours(f:Fixture){
+ const first=await move(f,[organizations]);await first.apply();
+ const headers=['id','text','at','company'],mapping={id:'id',text:'text',occurred_at:'at',company_ids:'company'};
+ const note=exported('note',[headers,['51','<p>Agreed: <b>40% on order</b>, 60% after.</p><p>Ada &amp; Bo</p>','2026-06-10 09:30:00','9'],['52','A call at ten','2026-01-10T10:00:00+02:00','9'],['53','<p></p>','2026-06-10 09:30:00','9'],['54','Never','2026-02-31 09:30:00','9']],mapping);
+ const task=exported('task',[['id','title','text','due','company'],['55','Visit','<div>Bring the meter</div>','2027-01-07 09:30','9']],{id:'id',title:'title',text:'text',due_at:'due',company_ids:'company'});
+ const history=await move(f,[note,task]);
+ assert.deepEqual(history.review.rows.map((row:any)=>row.status),['ready','ready','rejected','rejected','ready']);
+ await history.apply();
+ const entries=(await f.db.prepare("SELECT occurred_at,payload_json FROM timeline_entries WHERE kind='import.note' ORDER BY occurred_at").all<any>()).results.map(row=>[row.occurred_at,JSON.parse(row.payload_json).text]);
+ assert.deepEqual(entries,[['2026-01-10T08:00:00.000Z','A call at ten'],['2026-06-10T07:30:00.000Z','Agreed: 40% on order, 60% after.\nAda & Bo']]);
+ assert.deepEqual(await f.db.prepare('SELECT due_at,notes FROM sales_tasks WHERE id=?').bind(id('task','55')).first(),{due_at:'2027-01-07T08:30:00.000Z',notes:'Bring the meter'});
+ await history.undo();await first.undo();
+}
+
 /** History follows in later files. Each row keeps the records the first file brought or recognised, and names one that never came. */
 export async function laterFiles(f:Fixture){
  const known=await f.customer('known@files.example.test'),first=await move(f,[organizations,people]);

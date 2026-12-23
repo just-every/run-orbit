@@ -4,7 +4,8 @@ import {basename, dirname, resolve} from 'node:path';
 import {z} from 'zod';
 import {parseCsv} from '../src/core/shared/csv';
 import {defaultMapping, importInput, type ImportFile} from '../src/core/features/imports/contracts';
-import {bookedMeeting, cancelledMeeting, mailDirection, readableText, unsentMail} from './hubspot-activities';
+import {readableText} from '../src/core/features/imports/readable-text';
+import {bookedMeeting, cancelledMeeting, mailDirection, unsentMail} from './hubspot-activities';
 import {mailLine, openWork} from './hubspot-switch';
 import {currencyColumn, customColumns, mergedCompany, primaryCompanyColumn, settleTable, sharedDomains, statusColumn, tableChoices, type Table} from './hubspot-tables';
 
