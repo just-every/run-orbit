@@ -7,6 +7,8 @@ import {sourceId,type Snapshot} from './provider';
 export const exportStep='In Pipedrive open account menu > Tools and apps > Export data, select this entity with its source ID and field columns, then review the exported CSV in Orbit. Files and activity history need a separate export; they are not included in this pull.';
 export interface PullMapping {stages:Record<string,string>;owners:Record<string,string|null>}
 const kindFor={organizations:'company',persons:'contact',deals:'deal',notes:'note'} as const;
+/** A repeated pull must read as the same rows, so the deal dates only a file import maps stay in its source review. */
+const pulledFields=(kind:ImportKind)=>fields[kind].filter(field=>kind!=='deal'||!['created_at','closed_at'].includes(field));
 const scalarTypes=new Set(['varchar','text','double','date','time','enum']);
 const fieldName=(field:Record<string,any>)=>`Pipedrive ${field.key}: ${cell(field.name).slice(0,140)}`;
 const cell=(value:unknown)=>value===null||value===undefined?'':String(value);
@@ -30,7 +32,7 @@ export function pipedriveSource(snapshot:Snapshot,account:string,mapping:PullMap
   const customNames=custom.filter(field=>scalarTypes.has(field.field_type)).map(field=>fieldName(field));
   for(const field of custom)if(!scalarTypes.has(field.field_type))warn('UNSUPPORTED_FIELD',`Field ${cell(field.name)} (${field.key}) has unsupported type ${cell(field.field_type)}.`,kind,sourceId(field.id),field.key,true);
   if(customNames.length>100)throw new RecordError(409,`This entity has more than 100 supported custom fields. ${exportStep}`);
-  const headers=[...fields[kind],...customNames],rows:Record<string,string>[]=[];
+  const headers=[...pulledFields(kind),...customNames],rows:Record<string,string>[]=[];
   for(const record of snapshot[resource]??[]){
    const id=sourceId(record.id),row:Record<string,string>={id};
    if(record.is_deleted===true||record.deleted===true)errors[`${kind}:${id}`]='Deleted source records cannot be imported. Export the current record state.';
@@ -62,7 +64,7 @@ export function pipedriveSource(snapshot:Snapshot,account:string,mapping:PullMap
    for(const field of Object.keys(record.custom_fields??{}))if(!custom.some(item=>item.key===field))warn('UNSUPPORTED_FIELD',`Record ${id}: custom field ${field} has no available definition and was not imported.`,kind,id,field);
    rows.push(row);
   }
-  files.push({kind,name:`pipedrive-${resource}.csv`,csv:csv([headers,...rows.map(row=>headers.map(header=>row[header]??''))]),mapping:Object.fromEntries(fields[kind].map(field=>[field,field])),customFields:customNames,separator:';'});
+  files.push({kind,name:`pipedrive-${resource}.csv`,csv:csv([headers,...rows.map(row=>headers.map(header=>row[header]??''))]),mapping:Object.fromEntries(pulledFields(kind).map(field=>[field,field])),customFields:customNames,separator:';'});
  }
  // Displayed regardless of source size: this is deliberately a supported subset, never a full migration claim.
  for(const entity of ['leads','products','activities','files','automations'])warn('HELD_ENTITY',`${entity} are outside this supported pull and have not been reconciled.`,entity,'account');

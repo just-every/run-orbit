@@ -1,5 +1,6 @@
 import {freeMailDomains} from '../records/public-mail-domains';
-import {hubSpotCents,hubSpotInstant} from './hubspot/deal-values';
+import {hubSpotCents} from './hubspot/deal-values';
+import {sourceInstant} from './source-time';
 import {newTask} from '../tasks/mutations';
 import {taskInstant} from '../tasks/time';
 import {manualEntryPayload} from '../records/manual';
@@ -135,7 +136,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    let expectedCloseAt:string|null=null;
    if(close){
     try{
-     expectedCloseAt=reviewedDeal?hubSpotInstant(close,settings?.timezone??'UTC'):/^\d{4}-\d{2}-\d{2}$/.test(close)
+     expectedCloseAt=reviewedDeal?sourceInstant(close,settings?.timezone??'UTC'):/^\d{4}-\d{2}-\d{2}$/.test(close)
       ?taskInstant(`${close}T00:00`,settings?.timezone??'UTC')
       :new Date(close).toISOString();
     }catch{throw new Error('Close date is invalid.');}
@@ -147,9 +148,13 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    if(data.currency&&data.currency.toUpperCase()!==settings?.currency)throw new Error('Deal currency differs from the Orbit workspace currency. Orbit cannot carry this amount without changing its meaning.');
    if(reviewedDeal){
     const created=Object.entries(row.custom).find(([header])=>header.toLowerCase()==='create date')?.[1];
-    if(created)native.created_at=hubSpotInstant(created,settings?.timezone??'UTC');
+    if(created)native.created_at=sourceInstant(created,settings?.timezone??'UTC');
     if(status==='won'||status==='lost')native.closed_at=expectedCloseAt;
    }
+   // A source with its own columns for them says when a deal began and when it was won or lost.
+   const dated=(value:string,what:string)=>{try{return sourceInstant(value,settings?.timezone??'UTC');}catch(error){throw new Error(`${what} is invalid. ${(error as Error).message}`);}};
+   if(data.created_at)native.created_at=dated(data.created_at,'Created date');
+   if(data.closed_at&&(status==='won'||status==='lost'))native.closed_at=dated(data.closed_at,'Won or lost date');
    Object.assign(native,{title:data.title,lifecycle:status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:cents,expected_close_at:expectedCloseAt,score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
    for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
   }
