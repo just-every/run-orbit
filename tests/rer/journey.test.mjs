@@ -9,7 +9,7 @@ import { chromium } from '@playwright/test';
 import { freePort, freshCheckout, listening } from './checkout.mjs';
 import {privateFiles,assertPrivateRoutes,setupWithProbes} from './private-routes.mjs';
 import {devKey,localOwnerSignIn,openLink} from './sign-in.mjs';
-import {assertArchiveCarries,assertRestored,captureMail,readEvidence,seedSlack} from './archive-evidence.mjs';
+import {assertArchiveCarries,assertRestored,captureMail,readEvidence,readPeople,seedSlack,withdrawConsent} from './archive-evidence.mjs';
 import { companySetup } from './company-setup.mjs';
 
 // The README's "Run it on your computer" journey through the public rer
@@ -201,8 +201,22 @@ test('README local journey: setup, dev sign-in, /setup, reset and complete data 
   const searcher = (await openOwner(origin, await browser.newContext())).page;
   const found = await searcher.evaluate(async () => (await fetch('/api/v1/records/contact?q=Lovelace')).text());
   assert.match(found, /Ada Lovelace/, 'restored contacts are searchable');
+  // After this backup one person is erased and another says stop: only the later backup alone may come back.
+  const change = (method, path, data) => searcher.evaluate(async ([method, path, data]) => { const response = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); if (!response.ok) throw Error(`${method} ${path} answered ${response.status}`); return response.json(); }, [method, path, data]);
+  const ada = JSON.parse(found).records.find((contact) => contact.name === 'Ada Lovelace');
+  await change('POST', '/api/v1/records/contact', { name: 'Grace Hopper', email: 'grace@northwind.example', contactability: 'do_not_contact' });
+  await change('DELETE', `/api/v1/records/contact/${ada.id}`, { confirmed: true });
   await exitOf(await checkout.stop('dev'), 143, 'dev stop');
   await restored.exited;
+
+  await exitOf(await checkout.rer(['export', '--output', 'exports/later.rer']), 0, 'export after the erasure and the stop');
+  await exitOf(await checkout.rer(['reset', '--yes']), 0, 'reset before the older backup');
+  assert.match(await exitOf(await checkout.rer(['import', '--input', 'exports/first.rer', '--journal', 'exports/later.rer', '--yes']), 4, 'an older backup is refused once somebody was erased'), /erasure_epoch.*Nothing was changed\. Restore the latest backup alone/);
+  await exitOf(await checkout.rer(['import', '--input', 'exports/later.rer', '--yes']), 0, 'the latest backup alone');
+  assert.deepEqual(await readPeople(checkout.root), [{ name: 'Grace Hopper', contactability: 'do_not_contact' }], 'the erased person stays away and the stop holds');
+  await withdrawConsent(checkout.root);
+  await exitOf(await checkout.rer(['export', '--output', 'exports/last.rer']), 0, 'export after a withdrawal');
+  assert.match(await exitOf(await checkout.rer(['import', '--input', 'exports/later.rer', '--journal', 'exports/last.rer', '--yes']), 4, 'an older backup is refused once somebody withdrew their consent'), /later_stop.*Nothing was changed\. Restore the latest backup alone/);
 
   await exitOf(await checkout.rer(['reset', '--yes']), 0, 'reset before fresh setup');
   await companySetup(checkout, browser);

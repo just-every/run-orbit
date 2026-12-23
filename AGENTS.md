@@ -157,6 +157,10 @@ ask the owner once for a lasting copy, as
 [Back up the deployed database](MIGRATION-RECOVERY.md#back-up-the-deployed-database)
 describes.
 
+Restore the latest backup alone. An older one brings back people erased since
+and loses later stops, also with a later backup as `--journal`: Orbit refuses
+that restore and changes nothing. See [Moving data](OPERATIONS.md#moving-data).
+
 To update a company that already works with Orbit, start with
 [From the version you have to the newest](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest):
 one jump, what changes for that company, what only the owner can do, and the

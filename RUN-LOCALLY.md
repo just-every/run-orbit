@@ -199,6 +199,8 @@ operations and ambiguous or linked state.
 
 Local export creates a private archive with an integrity receipt and explicit
 exclusions. Import validates the archive and restores into an empty destination.
+Restore the latest backup alone: an older one brings back people erased since
+and loses later stops.
 After import, run setup to establish the owner and local configuration. Auth,
 legacy local mail state, private settings and transient runtime state are excluded. Orbit supports hosted Records transfers through `--target remote`; see
 [Operations](OPERATIONS.md) for that separate format and its session requirements.

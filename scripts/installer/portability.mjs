@@ -1,5 +1,6 @@
 import { localPortability } from '@runeditrun/rer/portability';
 import { remoteTransfer } from './remote-transfer.mjs';
+import { refuseUndoing } from './restore.mjs';
 export { default as policy } from './portability-policy.mjs';
 
 // Full-text indexes are derived from restored rows inside the same local
@@ -21,6 +22,7 @@ export function orbitPortability(database) {
   export: context => context.target === 'remote' ? remoteTransfer(context, 'export') : base.export(context),
   async import(context) {
    if (context.target === 'remote') return remoteTransfer(context, 'import');
+   await refuseUndoing(context);
    const receipt = await base.import(context);
    await context.store.run('Rebuilding search indexes', 'pnpm', ['exec', 'wrangler', 'd1', 'execute', database, '--local', '--persist-to', '.wrangler/state', '--config', 'wrangler.jsonc', '--command', searchIndex],
     { cwd: context.root, signal: context.signal, env: { ...process.env, RER_LOCAL_OPERATION: context.operationToken, WRANGLER_SEND_METRICS: 'false', X_LOCAL_EXPLORER: 'false' } });

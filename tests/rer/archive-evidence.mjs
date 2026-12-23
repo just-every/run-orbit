@@ -40,6 +40,11 @@ export async function readEvidence(root) {
   return { rows: Object.fromEntries([...kept, 'capture_signals'].map((name, index) => [name, results[index]])), authority: Object.fromEntries(authority.map((name, index) => [name, results[kept.length + 1 + index][0].n])) };
 }
 
+/** Everybody the installation holds, and whether Orbit may write to them. */
+export const readPeople = async (root) => (await sql(root, 'SELECT name,contactability FROM contacts ORDER BY name'))[0];
+/** Everybody the installation holds withdraws their consent. */
+export const withdrawConsent = (root) => sql(root, "INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT 'synthetic-withdrawal-'||id,NULL,'marketing.consent-withdrawn','contact',id,'{}','2026-11-03T09:00:00.000Z' FROM contacts");
+
 /** The archive file holds the evidence and Slack definitions, and neither authority table nor its values. */
 export function assertArchiveCarries(exported, archive, evidence) {
   const counts = Object.fromEntries(exported.tables.map((table) => [table.name, table.count]));
