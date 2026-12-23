@@ -6,7 +6,8 @@ export interface Item {kind:ImportKind; origin:Omit<Finding,'reason'>; cells:Rec
 export interface Batch {files:ImportFile[]; items:Map<string,Item>}
 const order:ImportKind[] = ['suppression','company','contact','deal','call','meeting','note','task'];
 const linkFields = {company_ids:'company', contact_ids:'contact', deal_ids:'deal'} as const;
-const maxBytes = 1_900_000, cell = (value:string) => '"' + value.replaceAll('"','""') + '"';
+/** Orbit reads the whole part again at every step, so three parts of 1,500 rows go in, and come out again, much sooner than one of 4,500. */
+const maxRows = 1500, maxBytes = 1_900_000, cell = (value:string) => '"' + value.replaceAll('"','""') + '"';
 export const itemKey = (item:Item) => `${item.kind}:${item.cells.id}`;
 export const location = (artifact:string,row:number) => `${artifact}#${row}`;
 
@@ -31,11 +32,12 @@ function pieces(items:Item[], most:number){
 }
 const byKind = (items:Item[]) => new Map(order.map(kind=>[kind,items.filter(item=>item.kind===kind)]));
 
-/** The import, at most 1,000 rows of a kind at a time. Whatever a row names comes with it or before it. */
+/** The import, at most 1,000 rows of a kind and 1,500 in all at a time. Whatever a row names comes with it or before it. */
 export function applyBatches(items:Item[]):Batch[]{
  const groups:Map<ImportKind,Item[]>[] = [new Map()];
  for(const [kind,rows] of byKind(items)) for(const piece of pieces(rows,1000)){
-  if(groups.at(-1)!.has(kind)) groups.push(new Map());
+  const part = groups.at(-1)!, rowsInPart = [...part.values()].reduce((sum,own)=>sum+own.length,0);
+  if(part.has(kind) || part.size && rowsInPart+piece.length>maxRows) groups.push(new Map());
   groups.at(-1)!.set(kind,piece);
  }
  return groups.filter(group=>group.size).map(batch);
