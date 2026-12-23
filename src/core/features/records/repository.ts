@@ -26,13 +26,16 @@ import { evaluationStatements } from '../workbench/evaluation-repository';
 import { createId } from '../../shared/ids';
 import { schemas } from './schema';
 import { audit, mutationJob, recordTimelineQuery, RecordError, requireRecord, tables, timeline, type RecordKind } from './shared';
-const changeLabels:Record<string,string>={company_id:'Company',stage_id:'Stage',owner_id:'Owner',value_cents:'Value',expected_close_at:'Expected close date',primary_domain:'Website domain'};
+const changeLabels:Record<string,string>={company_id:'Company',stage_id:'Stage',owner_id:'Owner',expected_close_at:'Expected close date',primary_domain:'Website domain'};
 const bookkeeping=new Set(['updated_at','email_key','primary_domain_key']);
 /** The timeline says which fields an edit changed, so the owner reads who changed what. */
 function changedText(before:Record<string,any>,after:Record<string,any>,definitions:TypedField[],separateFields:string[]=[]){
  const changed=Object.keys(after).filter(key=>!separateFields.includes(key)&&key!=='custom_fields_json'&&!bookkeeping.has(key)&&key in before&&(before[key]??null)!==(after[key]??null));
- const lines=changed.map(key=>changeLabels[key]??fieldLabel(key));
+ const lines=changed.filter(key=>key!=='value_cents').map(key=>changeLabels[key]??fieldLabel(key));
  const text=lines.length?[`Changed ${lines.join(', ')}`]:[];
+ // An agreed amount stays readable after it was changed. A deal without one is saved as 0.
+ const amount=(cents:number|null)=>cents?(cents/100).toLocaleString('en-US',{minimumFractionDigits:2}):'none';
+ if(changed.includes('value_cents'))text.push(`Changed Value: ${amount(before.value_cents)} → ${amount(after.value_cents)}`);
  const oldValues=JSON.parse(before.custom_fields_json),newValues=JSON.parse(after.custom_fields_json);
  const labels=new Map(definitions.map(field=>[field.field_key,field.label]));
  const display=(key:string,value:unknown)=>value===undefined||value===null||value===''?'Empty':valueText(importProvenance(key,value)??value);

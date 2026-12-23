@@ -113,6 +113,14 @@ try {
   const shown = page.timeline.find(item => item.kind === 'signal.recorded' && item.payloadJson.includes('Proposal signed: Quote for signed · revision 1 · $4,800.00'));
   assert.equal(shown.actorType, 'agent');
 
+  // A value changed after the deal was won leaves both amounts on its history.
+  for (const value_cents of [480000, 450000]) {
+    const {ref} = await call('orbit.records.read', {kind: 'opportunity', id: deals.signed});
+    assert.equal((await write('orbit.records.update', {kind: 'opportunity', id: deals.signed, expected_revision: ref.revision, fields: {value_cents}})).changed, true);
+  }
+  const amounts = (await call('orbit.records.history', {kind: 'opportunity', id: deals.signed})).entries.filter(item => item.kind === 'record.updated').map(item => item.text);
+  assert.deepEqual(amounts.slice(0, 2), ['Changed Value: 4,800.00 → 4,500.00', 'Changed Value: none → 4,800.00']);
+
   // A call booked in another tool, moved, and marked by mistake as missed: each change is on the deal once, and the last mark counts.
   const at = minutes => new Date(start + minutes * 60000).toISOString(), stopped = await write('orbit.drafts.create', {kind: 'opportunity', id: deals.changed, contact_id: added.results[3].contactId, subject: 'A call?', body: 'Shall we talk?'});
   const meet = (event, status, minutes, startsAt, extra = {}) => write('orbit.meetings.record', {opportunity_id: deals.changed, source: 'Booking tool', event_id: event, booking_id: 'b-1',
