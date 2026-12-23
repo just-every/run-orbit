@@ -101,9 +101,8 @@ interface Accepted {
   id:string;store:string;acceptance:string;message_id:string;reference_ids:string|null;subject:string;body:string;approved_at:string;recorded_at:string;
 }
 
-/** Read the whole correspondence with one person, across their deals and both mail stores. */
-export async function correspondence(db:D1Database,args:Record<string,unknown>,now:number) {
-  const contact = String(args.contact_id);
+/** Every accepted letter to and from one person, across their deals and both mail stores, newest first. */
+export async function letterThread(db:D1Database,contact:string) {
   const [{results:rows},{results:messages},unsettled] =await Promise.all([
     db.prepare(`SELECT id,source_event_id,subject,payload_json,received_at,occurred_at,payload_hash FROM signals s
       WHERE s.type='email.replied' AND EXISTS(SELECT 1 FROM signal_links l WHERE l.signal_id=s.id AND l.record_type='contact' AND l.record_id=?)
@@ -119,17 +118,18 @@ export async function correspondence(db:D1Database,args:Record<string,unknown>,n
     `Read orbit://outreach/${unsettled.id} (drafts:read). Write again once it is settled, or leave a bounced address to the deal’s owner.`,{message_id:unsettled.id});
 
   const latest = rows[0], last = messages[0];
-  if (latest && args.reply_signal_id!==null && latest.id!==args.reply_signal_id) throw refusal(`This person has written since: ${latest.id} is their latest letter.`,
-    'Read that letter with orbit.signals.read. If your answer still fits, pass its id as reply_signal_id.',{field:'reply_signal_id',signal_ids:[latest.id]});
-  // Letters whose order is unclear need a person until one of ours has answered them.
-  if (args.reply_signal_id!==null && !latest || rows.some((row,index)=>
-    index>0 && rows[index-1]!.received_at>(last?.recorded_at??'') && (row.received_at===rows[index-1]!.received_at || row.occurred_at>rows[index-1]!.occurred_at)))
-    unavailable('Select the latest verified letter from this person. Conflicting or incomplete history needs native review.');
-  if (!last || last.id!==args.message_id || messages.some(message=>!safeMessageId(message.message_id)))
-    throw refusal('message_id is not the latest accepted email to this person.',last ? `The latest is ${last.id}. Read it with orbit.drafts.read: once a deal is won or lost its new emails are listed with contact_id alone, not under the deal. Then pass its id as message_id.`
-      : 'Orbit holds no accepted email to this person. A first email goes through orbit.prospects.contact.',{field:'message_id',...(last ? {message_id:last.id} : {})});
+  return {rows,messages,latest,last,waiting:Boolean(latest && last && latest.received_at>last.recorded_at),
+    // Letters whose order is unclear need a person until one of ours has answered them.
+    unclear:rows.some((row,index)=>index>0 && rows[index-1]!.received_at>(last?.recorded_at??'')
+      && (row.received_at===rows[index-1]!.received_at || row.occurred_at>rows[index-1]!.occurred_at))};
+}
 
-  const letters = await Promise.all(rows.map(async row=>{
+export const selectLatest = 'Select the latest verified letter from this person. Conflicting or incomplete history needs native review.';
+const readAll = 'Read the draft with orbit.drafts.read and thread true';
+
+/** What each of their letters says, and the evidence it rests on. One that cannot be shown whole stops the read. */
+export function readLetters(rows:readonly Reply[]) {
+  return Promise.all(rows.map(async row=>{
     let event;
     try { event = JSON.parse(row.payload_json); }
     catch { unavailable('Unreadable reply evidence needs native review.'); }
@@ -140,17 +140,41 @@ export async function correspondence(db:D1Database,args:Record<string,unknown>,n
       || event.eventId!==row.source_event_id || event.subject!==row.subject || event.type!=='email.replied'
       || typeof data?.body!=='string' || !data.body.trim())
       unavailable('A letter from this person is incomplete or was only reported, so Orbit cannot show what it says. A person has to write this one.');
-    return {text:[row.id,row.source_event_id,row.subject,data.body],
+    return {text:[row.id,row.source_event_id,row.subject,data.body as string] as const,
       evidence:{id:row.id,event:row.source_event_id,linked,receipt:'reply:'+await payloadHash(row.source_event_id),
         reference:linked ? null : refs[0],payload:row.payload_json,hash:row.payload_hash,received:row.received_at,occurred:row.occurred_at}};
   }));
-  const replies = letters.map(letter=>letter.evidence), waiting = Boolean(latest && latest.received_at>last.recorded_at);
+}
+
+/** The digest an answer carries: the whole thread, newest first, and the exact draft. */
+export const clearRequest = (ids:{contact_id:unknown;opportunity_id:unknown;evidence_id:unknown;message_id:unknown;reply_signal_id:unknown},
+  messages:readonly {id:string;subject:string;body:string}[],inbound:readonly (readonly string[])[],
+  draft:{id:unknown;revision:unknown;recipientEmail:string;subject:string;body:string}) => payloadHash(JSON.stringify([
+    'clear-request-v1',ids.contact_id,ids.opportunity_id,ids.evidence_id,ids.message_id,ids.reply_signal_id,
+    messages.map(m=>[m.id,m.subject,m.body]),
+    inbound,
+    [draft.id,draft.revision,draft.recipientEmail,draft.subject,draft.body],
+  ]));
+
+/** Check the whole correspondence with one person against the letter this call would send. */
+export async function correspondence(db:D1Database,args:Record<string,unknown>,now:number) {
+  const contact = String(args.contact_id), {rows,messages,latest,last,waiting,unclear} = await letterThread(db,contact);
+  if (latest && args.reply_signal_id!==null && latest.id!==args.reply_signal_id) throw refusal(`This person has written since: ${latest.id} is their latest letter.`,
+    `${readAll}. If your answer still fits every letter, pass the answer fields it gives.`,{field:'reply_signal_id',signal_ids:[latest.id]});
+  if (args.reply_signal_id!==null && !latest || unclear) unavailable(selectLatest);
+  if (!last) throw refusal('Orbit holds no accepted email to this person.','A first email goes through orbit.prospects.contact.',{field:'message_id'});
+  // A letter written after a deal is won or lost names no deal, so mail read by deal misses it.
+  if (last.id!==args.message_id) throw refusal('message_id is not the latest accepted email to this person.',
+    `The latest is ${last.id}, approved ${last.approved_at}. ${readAll}: it shows every letter, also one that names no deal, and what this call needs.`,{field:'message_id',message_id:last.id});
+  if (messages.some(message=>!safeMessageId(message.message_id))) unavailable('An earlier email to this person has no usable thread identity.');
+
+  const letters = await readLetters(rows), replies = letters.map(letter=>letter.evidence);
   if (args.reply_signal_id!==null && !waiting) unavailable('That letter was already answered. To write again pass reply_signal_id null.');
   if (args.reply_signal_id===null) {
     if (args.clear_request_sha256!==undefined) unavailable('A request review requires a verified reply.');
     if (await db.prepare(`SELECT 1 WHERE ${marketingWithdrawnSql('?1')}`).bind(contact).first()) throw refusal('This person withdrew their agreement to marketing, so you may answer their letters and not start one.',
-      'Leave them until they write. Then pass that letter’s id as reply_signal_id.',{field:'reply_signal_id'});
-    if (waiting) throw refusal('Their latest letter is still unanswered.','Read it with orbit.signals.read, then answer it: pass its id as reply_signal_id.',{field:'reply_signal_id',signal_ids:[latest!.id]});
+      'Leave them until they write. Then answer that letter.',{field:'reply_signal_id'});
+    if (waiting) throw refusal('Their latest letter is still unanswered.',`${readAll}, then answer it with the answer fields that read gives.`,{field:'reply_signal_id',signal_ids:[latest!.id]});
     const chased = messages.filter(message=>!latest || message.recorded_at>latest.received_at).length;
     const next = Date.parse(last.recorded_at)+thenEveryDays*day;
     if (chased>=unansweredInARow && now<next) throw refused('sending_limit',{retry_at:new Date(next).toISOString(),

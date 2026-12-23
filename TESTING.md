@@ -685,6 +685,15 @@ done; wait
 `tests/support/reply-reading-proof.ts` holds the stop sentences themselves. Add a
 sentence there when one is missed. `tests/core/launch-reply-sender.test.ts` runs it.
 
+`tests/agent-door/whole-thread.mjs` answers a customer from one read of the draft
+with its whole thread, before and after the deal is won. It checks that an older
+read answers nothing after a new letter or an edit, that a letter on a hidden
+deal withholds the whole thread, and that a refusal names the latest email.
+
+```sh
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/whole-thread.mjs
+```
+
 ## Working sales week
 
 `tests/agent-door/sales-week.mjs` plays five days of an invented company's

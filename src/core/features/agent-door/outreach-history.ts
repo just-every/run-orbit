@@ -12,9 +12,9 @@ import {historicalMailSql,mailEvidence} from './mail-evidence';
 const scope = {opportunity_id:string,contact_id:string,asOf:asOfInput};
 const page = {after_message_id:string,limit:{type:'integer',minimum:1,maximum:50}};
 export const draftReadInput = {
-  ...objectSchema({id:string,...scope,...page,message_id:string},[]),
+  ...objectSchema({id:string,thread:{type:'boolean',description:'With id: also every letter to and from the draft’s reader.'},...scope,...page,message_id:string},[]),
   oneOf:[
-    objectSchema({id:string}),
+    objectSchema({id:string,thread:{type:'boolean'}},['id']),
     objectSchema({...scope,...page},['opportunity_id']),
     objectSchema({...scope,message_id:string},['opportunity_id','message_id']),
     objectSchema({contact_id:string,...page,message_id:string},['contact_id']),

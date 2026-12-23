@@ -2926,7 +2926,7 @@ Expose case, evidence and handoff resources with the existing role checks. Publi
 1. A customer-authorized agent takes a selected account through research, eligible first contact, verification and follow-through under its named sponsor. On a provider-reserved route the agent prepares the exact remaining step and resumes after it, using a permitted read or an attributed report. Compare evidence and attribution with the browser's timeline.
 2. Exercise the same eligible external email under a company rule that permits it directly and one that calls for review. Check the exact snapshot in both cases. Race a recorded stop or revocation with a stale call or repeat key, and verify truthful outcome, no widening of access and no second external effect.
 
-**Evidence.** `tests/support/agent-door-proof.ts`, `tests/agent-door/prospect-conversation.mjs`, `tests/agent-door/conversation-guards.mjs`, `tests/agent-door/conversation-enquiry.mjs`, `tests/agent-door/letters.mjs`
+**Evidence.** `tests/support/agent-door-proof.ts`, `tests/agent-door/prospect-conversation.mjs`, `tests/agent-door/conversation-guards.mjs`, `tests/agent-door/conversation-enquiry.mjs`, `tests/agent-door/letters.mjs`, `tests/agent-door/whole-thread.mjs`
 **Gap.** The signed door exposes shortlist, evidence, eligible first email, callback and native history under company policy. Continuation consent enables an eligible second touch. Separate answer consent also lets the agent answer and write to clients and people who have written back, bound to its review of the complete correspondence and draft. Licensed research and additional contact routes remain to qualify.
 
 ## Later
