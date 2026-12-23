@@ -8,15 +8,15 @@ export interface Evidence {id:string;ref:string;label:string;text:string;occurre
 export interface DealEvidence {deal:{id:string;title:string;lifecycle:string;stage:string|null;valueCents:number|null;expectedCloseAt:string|null};context:OpportunityContext;evidence:Evidence[];lastSend:{entryId:string;messageId:string;subject:string;approvedAt:string;contact:string|null;opens:string[]}|null;stage:{evidenceId:string;since:string;intervalDays:number};overdueTasks:string[]}
 
 const roleText={champion:'Champion',decision_maker:'Decision maker',evaluator:'Evaluator',procurement:'Procurement',other:'Other'} as const;
-const usd=(cents:number)=>`USD ${(cents/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+const money=(cents:number,currency:string)=>`${currency} ${(cents/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 
 /** Gathers the deal's current recorded evidence: fields, buying context, manual calls/meetings/notes, customer replies, approved sends and provider open reports. */
 export async function dealEvidence(db:D1Database,id:string):Promise<DealEvidence>{
- const deal=await db.prepare("SELECT o.id,o.title,o.lifecycle,o.value_cents AS valueCents,o.expected_close_at AS expectedCloseAt,s.name AS stage,o.created_at AS createdAt,COALESCE(r.stale_interval_days,w.stale_interval_days) AS intervalDays FROM opportunities o LEFT JOIN pipeline_stages s ON s.id=o.stage_id LEFT JOIN pipeline_stage_rules r ON r.stage_id=o.stage_id JOIN workspace_settings w ON w.id='workspace' WHERE o.id=?").bind(id).first<DealEvidence['deal']&{createdAt:string;intervalDays:number}>();
+ const deal=await db.prepare("SELECT o.id,o.title,o.lifecycle,o.value_cents AS valueCents,o.expected_close_at AS expectedCloseAt,s.name AS stage,o.created_at AS createdAt,COALESCE(r.stale_interval_days,w.stale_interval_days) AS intervalDays,w.currency FROM opportunities o LEFT JOIN pipeline_stages s ON s.id=o.stage_id LEFT JOIN pipeline_stage_rules r ON r.stage_id=o.stage_id JOIN workspace_settings w ON w.id='workspace' WHERE o.id=?").bind(id).first<DealEvidence['deal']&{createdAt:string;intervalDays:number;currency:string}>();
  if(!deal)throw new RecordError(404,'Opportunity not found.');
  const context=await readOpportunityContext(db,id),href=`/app/opportunities/${id}`,evidence:Evidence[]=[];
  const field=(part:string,label:string,text:string)=>evidence.push({id:`${id}#${part}`,ref:id,label,text,occurredAt:null,confidence:'observed',href});
- if(deal.valueCents!==null)field('amount','Deal amount',usd(deal.valueCents));
+ if(deal.valueCents!==null)field('amount','Deal amount',money(deal.valueCents,deal.currency));
  if(deal.expectedCloseAt)field('close','Expected close date',deal.expectedCloseAt.slice(0,10));
  field('roles','Recorded stakeholder roles',context.stakeholders.length?context.stakeholders.map(person=>`${person.name??person.email}: ${person.roles.length?person.roles.map(role=>roleText[role]).join(', '):'no role recorded'}${person.verified?' (confirmed)':''}`).join('; '):'No contacts associated');
  if(context.mutualCommitments)field('commitments','Mutual commitments',context.mutualCommitments);
