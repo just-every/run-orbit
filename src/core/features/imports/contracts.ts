@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {exporterAliases,normalizedHeader} from './header-aliases';
 export const kinds = ['suppression','company','contact','deal','note','call','meeting','email','task'] as const;
 export type ImportKind = typeof kinds[number];
 export const importInput = z.object({
@@ -32,10 +33,6 @@ const csvHeaderAliases:Record<string,string[]>={
  stage:['pipeline stage','deal stage'],
  close_date:['close date','expected close date'],occurred_at:['occurred at'],text:['note text','note body'],
 };
-// Notes exported with display labels and older prepared/API-style files both retain their meaning.
-// Prefer the occurrence time when present; creation time is the fallback for notes exports without it.
-const hubspotNoteAliases:Record<string,string[]>={id:['Note ID','hs_object_id'],text:['hs_note_body'],occurred_at:['hs_timestamp','Create date'],owner:['hubspot_owner_id']};
-const normalizedHeader=(header:string)=>header.trim().toLowerCase().replace(/[\s_-]+/g,' ');
 
 /** Required identity columns are checked beside their mapping and at the import door. */
 export function missingIdentityMapping(vendor:ImportInput['vendor'],file:ImportFile){
@@ -52,7 +49,7 @@ export function defaultMapping(vendor:ImportInput['vendor'],kind:ImportKind,head
   if(kind==='deal'&&['status','currency','created_at','closed_at'].includes(field)&&!presets[vendor].deal?.[field])return [];
   const expected=presets[vendor][kind]?.[field],exact=expected?headers.filter(header=>header.trim().toLowerCase()===expected.toLowerCase()):[];
   if(exact.length)return exact.length===1?[[field,exact[0]]]:[];
-  for(const alias of vendor==='hubspot'&&kind==='note'?hubspotNoteAliases[field]??[]:[]){
+  for(const alias of exporterAliases[vendor]?.[kind]?.[field]??[]){
    const matches=headers.filter(header=>normalizedHeader(header)===normalizedHeader(alias));
    if(matches.length)return matches.length===1?[[field,matches[0]]]:[];
   }

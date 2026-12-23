@@ -58,6 +58,24 @@ export async function outcomes(f:Fixture){
  await imported.undo();
 }
 
+/** The export's own column names need no hand mapping, and a home page says which company it is. */
+export async function ownHeaders(f:Fixture){
+ const company=exported('company',[['Organization - ID','Organization - Name','Organization - Owner','Organization - Website'],
+  ['41','Website Company','Tess Seller','https://www.Website.example.test/'],['42','Page of another','','https://social.example.test/some-page']]);
+ assert.deepEqual(company.mapping,{id:'Organization - ID',name:'Organization - Name',domain:'Organization - Website',owner:'Organization - Owner'});
+ const contact=exported('contact',[['Person - ID','Person - Name','Person - Owner','Person - Email - Work','Person - Email - Home','Person - Phone - Work','Person - Marketing status','Organization - ID'],['43','Ada Headers','Tess Seller','ada@website.example.test','','+31 10 000 0000','Subscribed','41']]);
+ assert.deepEqual(contact.mapping,{id:'Person - ID',name:'Person - Name',email:'Person - Email - Work',phone:'Person - Phone - Work',company_ids:'Organization - ID',owner:'Person - Owner',permission:'Person - Marketing status'});
+ assert.deepEqual(defaultMapping('pipedrive','deal',['Deal - ID','Deal - Title','Deal - Owner','Deal - Value','Deal - Currency of Value','Deal - Stage','Deal - Status','Deal - Deal created','Deal - Deal closed on','Deal - Expected close date','Organization - ID','Person - ID']),
+  {id:'Deal - ID',title:'Deal - Title',owner:'Deal - Owner',amount:'Deal - Value',currency:'Deal - Currency of Value',stage:'Deal - Stage',status:'Deal - Status',created_at:'Deal - Deal created',closed_at:'Deal - Deal closed on',close_date:'Deal - Expected close date',company_ids:'Organization - ID',contact_ids:'Person - ID'});
+ assert.deepEqual(defaultMapping('pipedrive','note',['Note - ID','Note - Content','Note - Add time','Note - User','Deal - ID']),{id:'Note - ID',text:'Note - Content',occurred_at:'Note - Add time',owner:'Note - User',deal_ids:'Deal - ID'});
+ const imported=await move(f,[company,contact]);
+ assert.deepEqual(imported.review.rows.map((row:any)=>row.status),['ready','rejected','ready']);assert.match(imported.review.rows[1].reason,/without a URL path/);
+ await imported.apply();
+ assert.equal((await f.records.detail('company',id('company','41'))).record.primary_domain,'website.example.test');
+ assert.equal((await f.records.detail('contact',id('contact','43'))).record.contactability,'contactable');
+ await imported.undo();
+}
+
 /** History follows in later files. Each row keeps the records the first file brought or recognised, and names one that never came. */
 export async function laterFiles(f:Fixture){
  const known=await f.customer('known@files.example.test'),first=await move(f,[organizations,people]);
