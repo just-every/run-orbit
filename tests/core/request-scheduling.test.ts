@@ -25,7 +25,7 @@ test('a fresh hosted schedule sends once through ordinary requests racing Cron, 
   const mail={send:async()=>{calls++;start();await submitted;return{providerMessageId:'synthetic-provider-receipt'};}};
   const app=createApp({database:db,assets:{fetch:async()=>new Response(null,{status:404})},outboundMail:mail,hosted:true});
   const session=await deps.auth.createSession(actor);
-  const api=(path:string,body?:unknown)=>app.request(`https://orbit.test/api/v1${path}`,{method:body?'POST':'GET',headers:{Cookie:`__Host-orbit_session=${session.token}`,Origin:'https://orbit.test','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined},undefined,{waitUntil(promise:Promise<unknown>){background.push(promise);void promise.catch(()=>{});},passThroughOnException(){}} as ExecutionContext);
+  const api=(path:string,body?:unknown,method=body?'POST':'GET')=>app.request(`https://orbit.test/api/v1${path}`,{method,headers:{Cookie:`__Host-orbit_session=${session.token}`,Origin:'https://orbit.test','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined},undefined,{waitUntil(promise:Promise<unknown>){background.push(promise);void promise.catch(()=>{});},passThroughOnException(){}} as ExecutionContext);
   const request=(path:string,body?:unknown)=>api(`/workbench/${path}`,body);
   const draft=await (await request(`opportunities/${opportunity.id}/drafts`,{contactId:contact!.contact_id,subject:'Renewal details',body:'Here is the exact reviewed renewal.'})).json() as {id:string};
   const approval=await request(`drafts/${draft.id}/approve`,{revision:1,scheduledAt:'2030-01-07T10:02:00Z'});
@@ -91,6 +91,20 @@ test('a fresh hosted schedule sends once through ordinary requests racing Cron, 
   assert.equal(transitions[0].source,'timer');assert.equal(transitions[0].actor_type,'feature');
   assert.equal(transitions[0].actor_id,null);assert.equal(transitions[0].actor_name,null);
   assert.equal(transitions[0].occurred_at,new Date().toISOString());
+  // Clearing the date takes that reason away at once. A date that moves ahead by any other write does so at the next tick.
+  const changed=await api(`/records/opportunity/${closeDeal.id}`,{changes:{expected_close_at:null},base:{expected_close_at:closeAt}},'PATCH');
+  assert.equal(changed.status,200,await changed.clone().text());
+  const cleared=await readClose();
+  assert.deepEqual([cleared.record.queue_state,cleared.record.queue_reason,cleared.record.expected_close_at],['none',null,null]);
+  assert.equal(cleared.timeline.filter(entry=>entry.kind==='queue.moved').length,1);
+  assert.equal((await readNow()).some(row=>row.id===closeDeal.id),false);
+  await Promise.all(background.splice(0));
+  await db.prepare("UPDATE opportunities SET expected_close_at='2030-02-01T00:00:00.000Z',queue_state='now',queue_reason='Expected close date passed' WHERE id=?").bind(closeDeal.id).run();
+  await runHostedTimers(db,mail);
+  const ahead=await readClose();
+  assert.deepEqual([ahead.record.queue_state,ahead.record.queue_reason],['none',null]);
+  assert.equal(ahead.timeline.filter(entry=>entry.kind==='queue.moved'&&entry.source==='timer').length,1);
+  assert.equal((await db.prepare('SELECT queue_state FROM opportunities WHERE id=?').bind(followup.id).first('queue_state')),'now','A deal in NOW for another reason stays');
   await Promise.all(background);
  }finally{release();await Promise.allSettled(background);context.mock.timers.reset();await platform.dispose();}
 });

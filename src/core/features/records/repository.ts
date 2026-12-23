@@ -1,6 +1,7 @@
 import {freeMailDomains} from './public-mail-domains';
 import {keepLoggedSends} from '../switch-on/logged-contact';
 import {approvedWaits} from '../outreach/approved-wait';
+import {closeDateSaved} from '../outreach/stale-end';
 import {sortViewRecords,type ViewSort} from './saved-views';
 import {advanceObligationsStatements} from '../obligations/repository';
 import {workflowAssociationEvent} from '../workflows/events';
@@ -140,6 +141,7 @@ export class RecordsRepository extends RecordSeedRepository {
   if(kind==='opportunity'){
    statements.push(this.db.prepare('DELETE FROM opportunity_contacts WHERE opportunity_id=? AND contact_id NOT IN(SELECT value FROM json_each(?))').bind(id,JSON.stringify(contacts)),this.db.prepare('UPDATE opportunity_contacts SET is_primary=0 WHERE opportunity_id=?').bind(id));
    for(const contact of contacts)statements.push(this.db.prepare('INSERT INTO opportunity_contacts VALUES(?,?,?,?) ON CONFLICT(opportunity_id,contact_id) DO UPDATE SET is_primary=excluded.is_primary').bind(id,contact,contact===primary?1:0,now));
+   if(before&&Object.hasOwn(data,'expected_close_at'))statements.push(...closeDateSaved(this.db,actor,before,data.expected_close_at,now));
    statements.push(...evaluationStatements(this.db,id,actor,'Opportunity fields or associations changed'),this.db.prepare("UPDATE drafts SET is_stale=1,stale_reason='Opportunity fields or associations changed',updated_at=? WHERE opportunity_id=?").bind(now,id));
    const ownerNames=before&&before.owner_id!==data.owner_id?new Map((await this.db.prepare('SELECT id,display_name FROM operators WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify([before.owner_id,data.owner_id].filter(Boolean))).all<{id:string;display_name:string}>()).results.map(person=>[person.id,person.display_name])):new Map<string,string>();
    for(const field of ['stage_id','owner_id'])if(before&&before[field]!==data[field])statements.push(...timeline(this.db,actor,kind,id,field==='stage_id'?'stage.changed':'owner.changed',field==='stage_id'?{...stageMovement,...(options.undoOf?{undoOf:options.undoOf}:{})}:{previous:before[field],current:data[field],previousOwnerName:ownerNames.get(before[field])??null,currentOwnerName:ownerNames.get(data[field])??null}));

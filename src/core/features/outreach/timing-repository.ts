@@ -5,7 +5,7 @@ import {archiveImportActive} from '../../platform/archive-maintenance';
 import { createId } from '../../shared/ids';
 import { processEvaluationJobs } from '../workbench/evaluation-repository';
 import { OutreachService } from './service';
-import {activity,endStale} from './stale-end';
+import {activity,closeDatePassed,endStale} from './stale-end';
 import type { OutboundMail } from '../../platform/outbound-mail';
 export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Date(),limits={mail:50,evaluations:100,transitions:-1}){
  if(await archiveImportActive(db))return;
@@ -20,7 +20,7 @@ export async function runOrbitTimers(db:D1Database,mail?:OutboundMail,now=new Da
  await db.batch([
   ...endStale(db,createId(),at),
   db.prepare(`INSERT INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json)
-   SELECT ?||o.id,'queue.now',?,?,'feature',NULL,'timer',json_object('opportunityId',o.id,'reason',CASE WHEN o.expected_close_at<=? THEN 'Expected close date passed' WHEN o.next_due_at<=? THEN CASE WHEN o.queue_reason LIKE 'Waiting for: %' THEN 'Due: '||substr(o.queue_reason,14) ELSE 'Awaiting-response interval elapsed' END ELSE 'Opportunity became stale' END)
+   SELECT ?||o.id,'queue.now',?,?,'feature',NULL,'timer',json_object('opportunityId',o.id,'reason',CASE WHEN o.expected_close_at<=? THEN '${closeDatePassed}' WHEN o.next_due_at<=? THEN CASE WHEN o.queue_reason LIKE 'Waiting for: %' THEN 'Due: '||substr(o.queue_reason,14) ELSE 'Awaiting-response interval elapsed' END ELSE 'Opportunity became stale' END)
    FROM opportunities o CROSS JOIN workspace_settings w LEFT JOIN pipeline_stage_rules r ON r.stage_id=o.stage_id WHERE o.lifecycle='open' AND o.queue_state<>'now'
    AND (o.expected_close_at<=? OR (o.queue_state='next' AND o.next_due_at<=? AND NOT EXISTS(SELECT 1 FROM (SELECT opportunity_id,${shownState('outbound_messages')} AS state FROM outbound_messages UNION ALL SELECT opportunity_id,${shownState('record_mail_outbound_messages')} AS state FROM record_mail_outbound_messages) m WHERE m.opportunity_id=o.id AND m.state='scheduled'))
    OR (o.queue_state<>'next' AND o.updated_at<=? AND julianday(COALESCE((SELECT MAX(t.occurred_at) FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id WHERE r.record_type='opportunity' AND r.record_id=o.id AND ${activity}),o.created_at))<julianday(?)-COALESCE(r.stale_interval_days,w.stale_interval_days))) ORDER BY o.updated_at LIMIT ?`)

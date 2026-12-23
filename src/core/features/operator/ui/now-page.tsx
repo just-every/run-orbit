@@ -4,6 +4,7 @@ import {ClosedFormsLine} from './closed-forms-line';
 import {SetupLine,readOnboarding} from './setup-line';
 import {ReviewLine,readReviewSummary} from './review-line';
 import {DraftsLine,readWaitingDrafts} from './drafts-line';
+import {OverdueTasksLine,readOverdueTasks} from './overdue-tasks-line';
 import {FilterButton,FilterChips,FilterPanel,useFilterPanel,type FilterField} from './filter-panel';
 import { useCallback, useRef, useState } from "react";
 import { useHashMap } from "./hash-target";
@@ -46,6 +47,7 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
   const onboarding = useOperatorResource('onboarding', useCallback(()=>full?readOnboarding():Promise.resolve(null), [full]));
   const review = useOperatorResource('review-summary', useCallback(()=>full?readReviewSummary():Promise.resolve(null), [full]));
   const drafts = useOperatorResource('waiting-drafts', useCallback(()=>full?readWaitingDrafts():Promise.resolve(null), [full]));
+  const overdue = useOperatorResource('overdue-tasks', useCallback(()=>full?readOverdueTasks():Promise.resolve(null), [full]));
   const panel = useFilterPanel();
   useHashMap(storedTaskLink);
   const currentResults = resource.data?.filtersKey === filtersKey;
@@ -81,11 +83,13 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
         {filtered ? <div className="now-queue__chips"><FilterChips fields={fields} values={filters} onChange={change} valueName={label} /><button type="button" className="operator-text-button" onClick={() => setFilters({})}>Clear filters</button></div> : null}
         <DraftsLine drafts={drafts.data} />
         {drafts.error ? <OperatorState kind="error">{drafts.error.message}</OperatorState> : null}
+        <OverdueTasksLine count={overdue.data} />
+        {overdue.error ? <OperatorState kind="error">{overdue.error.message}</OperatorState> : null}
         <ReviewLine summary={review.data} />
         <ClosedFormsLine forms={onboarding.data?.closedForms ?? []} />
         {onboarding.error ? <OperatorState kind="error">{onboarding.error.message}</OperatorState> : <SetupLine state={onboarding.data} />}
         {resource.error ? <OperatorState kind="error">{resource.error.message}</OperatorState> : null}
-        {!loading && !resource.error && opportunities.length === 0 ? <div className="operator-state">{filtered ? <><h2>No customers match these filters</h2><button type="button" onClick={() => setFilters({})}>Clear filters</button></> : <><h2>No customers need attention yet</h2>{onboarding.data ? <>{onboarding.data.records ? <a href="/app/opportunities">View customer records</a> : <a href="/app/opportunities/new">Add your first customer</a>} · </> : null}<a href="/demo">See an example</a></>}</div> : null}
+        {!loading && !resource.error && opportunities.length === 0 ? <div className="operator-state">{filtered ? <><h2>No customers match these filters</h2><button type="button" onClick={() => setFilters({})}>Clear filters</button></> : <><h2>{overdue.data ? "No deals need attention now" : "No customers need attention yet"}</h2>{onboarding.data ? <>{onboarding.data.records ? <a href="/app/opportunities">View customer records</a> : <a href="/app/opportunities/new">Add your first customer</a>} · </> : null}<a href="/demo">See an example</a></>}</div> : null}
         {opportunities.length > 0 && <div className="now-columns" aria-hidden="true">
           <span>Rank</span><span>Opportunity</span><span>Stage</span><span>Why NOW</span><span>Latest signal</span><span>Score ↓</span>
         </div>}
