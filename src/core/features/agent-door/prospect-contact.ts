@@ -41,6 +41,13 @@ function exactText(label:string, text:string) {
   return `${label} (JSON text): ${JSON.stringify(text).replace(/ {2,}/g, spaces=>'\\u0020'.repeat(spaces.length))}`;
 }
 
+/** A letter is reviewed line by line, as the customer reads it. It ends the list, so no line of it passes for a fact above. */
+function letter(body:string) {
+  const lines = body.split('\n');
+  return lines.length===1||lines.some(line=>/[\r\t\f]| {2}|^ | $/.test(line)) ? [exactText('Body',body)]
+    : ['Body, to the end of this list:', ...lines.map(line=>line||'\u00a0')];
+}
+
 interface Candidate {
   recipient: string;
   timezone: string;
@@ -311,8 +318,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         company ? 'Sender: the company’s name at its own domain' : `Installation sender: ${sender}`,
         ...(bindings.MAIL_REPLY_TO?[`Reply-to: ${bindings.MAIL_REPLY_TO}`]:company?['Reply-to: the company’s support email or its owner. Orbit does not see replies.']:[]),
         company ? 'Opt-out: the mail relay adds the company’s footer and a one-click unsubscribe link' : `Opt-out: ${optOut.carries?'Included':'Off under the saved one-to-one settings'}`,
-        exactText('Subject',review.subject),exactText('Body',review.body),
-        `Review fingerprint: ${fingerprint}`
+        `Review fingerprint: ${fingerprint}`,
+        exactText('Subject',review.subject),...letter(review.body)
       ]
     };
   }
