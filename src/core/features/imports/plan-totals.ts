@@ -12,5 +12,7 @@ export function planTotals(plan:ImportPlan){
   const outcome=deals[String(deal.lifecycle)]??={deals:0,valueCents:0,withoutAmount:0};
   outcome.deals++;outcome.valueCents+=Number(deal.value_cents);if(!deal.value_cents)outcome.withoutAmount++;
  }
- return {heldPeople:rows('contact').filter(person=>person.contactability==='do_not_contact').length,dealTotals:deals,ratesUsed:[...rates].map(([rate,deals])=>({rate,deals}))};
+ // Somebody an earlier import brought has no record in this plan, only the mark that they stay stopped.
+ const stayStopped=plan.entries.filter(entry=>entry.source.kind==='contact'&&(entry.source.payload as {held?:boolean}).held===true).length;
+ return {heldPeople:stayStopped+rows('contact').filter(person=>person.contactability==='do_not_contact').length,dealTotals:deals,ratesUsed:[...rates].map(([rate,deals])=>({rate,deals}))};
 }

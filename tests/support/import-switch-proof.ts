@@ -65,7 +65,9 @@ export async function importSwitchProof({bindings, cookie, sign, door, adopt, ke
     const plan = async (account = source.account) => json(await (await agent())('imports/dry-run', 'POST', {...source, account}));
     await approve(await waits(plan()));
     const run = await agent(), review = await json(await run('imports/dry-run', 'POST', source)), confirm = {fingerprint: review.fingerprint, confirmed: true};
-    const {next_offset: _next, _notice, ...same} = review, {job, undo: _undo, ...saved} = await json(await ask(`imports/${review.id}`));
+    // What an earlier import brought is told once, in the answer to the dry run, and not kept with the review.
+    const {next_offset: _next, _notice, secondLoading, ...same} = review, {job, undo: _undo, ...saved} = await json(await ask(`imports/${review.id}`));
+    assert.deepEqual(secondLoading, {changed: [], gone: [], stopped: []}, 'nothing came in before');
     assert.deepEqual(same, saved, 'the person’s own session reads the same review'); assert.equal(job, null); assert.equal(review.rows.length, 250);
     const step = async () => json(await (await agent())(`imports/${review.id}/apply`, 'POST', confirm));
     await approve(await waits(applyReview(run, review)), new RegExp(review.id));

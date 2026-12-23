@@ -37,7 +37,7 @@ export async function prepareUndo(db:D1Database,destination:string,effects:D1Und
   if(kind==='suppression'&&current){const stop=current.value as unknown as StopValue;
    const emails=JSON.stringify(stop.emails),query="SELECT id,email,contactability_revision FROM contacts WHERE lower(trim(email)) IN(SELECT value FROM json_each(?)) OR id IN(SELECT survivor_id FROM record_aliases WHERE record_type='contact' AND lower(trim(identity_key)) IN(SELECT value FROM json_each(?))) ORDER BY id",rows=(await db.prepare(query).bind(emails,emails).all()).results;
    guards.push(sql(`(SELECT json_group_array(json_array(id,email,contactability_revision)) FROM (${query}))=?`,emails,emails,JSON.stringify(rows.map(r=>[r.id,r.email,r.contactability_revision]))));
-   for(const row of rows){if(stop.contacts.some(c=>c.id===row.id))continue;const dependent=byTarget.get(`contact:${row.id}`);dependencies.push({requiredEffectId:effect.provenance.id,...dependent?{dependentEffectId:dependent.provenance.id}:{},cause:{table:'contacts',recordId:row.id},evidence:{relationship:'mailbox suppression inherited'}});}
+   for(const row of rows){if(stop.contacts.some(c=>c.id===row.id)||stop.already?.includes(row.id))continue;const dependent=byTarget.get(`contact:${row.id}`);dependencies.push({requiredEffectId:effect.provenance.id,...dependent?{dependentEffectId:dependent.provenance.id}:{},cause:{table:'contacts',recordId:row.id},evidence:{relationship:'mailbox suppression inherited'}});}
   }
  }
  return{observations,dependencies,guards};
