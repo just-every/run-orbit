@@ -53,6 +53,8 @@ export function proveReplyReading() {
     'Thursday works.\n\nVon: Seller\nGesendet: Montag\nAn: Reader\n\nBitte schreiben Sie mir nicht mehr.'])
     assert.equal(plainStop('Re: Emails',quoted,['Emails',ours]),false,quoted);
   assert.ok(plainStop('Re: Emails',`> ${ours}\n\nPlease stop emailing me.`,['Emails',ours]));
+  // A yes above our quoted email is a yes, whatever opt-out link that email ended with.
+  for (const quote of ['> ','']) assert.equal(mayRefuse('Re: Emails',`Yes, that is fine for us.\r\n\r\nOn Monday Seller wrote:\r\n${quote}Hello\r\n${quote}Unsubscribe: https://mail.example.test/u/1`,['Emails','Hello']),false);
   // What only the quoted part says is still shown to whoever reads the letter.
   assert.ok(mayRefuse('Re: Emails','Thursday works.\n> Please stop emailing me.'));
 }
