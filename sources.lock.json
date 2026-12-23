@@ -3359,7 +3359,7 @@
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
-      "sha256": "0a7ca43e63ab01dd08370d830f6067f5c8d5c70925ad15e12ae7ff8a8a3f66fa",
+      "sha256": "11b407fccf7f959fa640416f2e67e0a27902b2c44d32708e362590daaac1f124",
       "executable": false
     },
     "src/assets/design/assistance-cutout-24-607cce6690f6.png": {
@@ -4759,7 +4759,7 @@
       "executable": false
     },
     "src/core/features/agent-door/sales.ts": {
-      "sha256": "748ebd2044f013c40d0672e1456b9251e3286e0ce1244308141fff8d33381096",
+      "sha256": "2f18ea1e990275a968c1a165163e8445b2f30c91f67f08c20124579b70870593",
       "executable": false
     },
     "src/core/features/agent-door/signal-evidence.ts": {
@@ -4787,7 +4787,7 @@
       "executable": false
     },
     "src/core/features/agent-door/waiting.ts": {
-      "sha256": "2e940e88b7d0acb6989a505d91d82a57046f99d7ca63a491fa886d8cc4595ca3",
+      "sha256": "94ba2758a2ff92f61d69beb6d4e069ca275b019d4cc9f25816287e25fe2e45dd",
       "executable": false
     },
     "src/core/features/agent-door/workflow-management.ts": {
@@ -5951,7 +5951,7 @@
       "executable": false
     },
     "src/core/features/ingestion/sales-facts.ts": {
-      "sha256": "d2ced06a5d47f072db6693f1482cbd0faa56e2af1e71345ffe208d65ece3bf87",
+      "sha256": "f9ad5e36dd5c84a233d07417701fce69ef0e2a27dc391edb6b17b978d24a9834",
       "executable": false
     },
     "src/core/features/ingestion/sales-ingest.ts": {
@@ -5967,7 +5967,7 @@
       "executable": false
     },
     "src/core/features/ingestion/sales-view.ts": {
-      "sha256": "dee715dee5f6e8a38bccc1bdcff1e0d4395f719f6b1f97b5eb9abedacc0e7313",
+      "sha256": "1327dcc3619b482909519079d240e38579d1d87ac32cabc883562f37236fcd02",
       "executable": false
     },
     "src/core/features/ingestion/source-authority.ts": {
@@ -10383,7 +10383,7 @@
       "executable": false
     },
     "tests/agent-door/sales-facts.mjs": {
-      "sha256": "89e2112e87c0fa990d90ce97c9f9256fdc622fa38a71f64eacfb425cb2d92c30",
+      "sha256": "ac8f6490b949d7caa6b8ba3481b5201a3746390dc37d5c176b0b2134d3accbc6",
       "executable": false
     },
     "tests/agent-door/sales-week.mjs": {
