@@ -13,6 +13,8 @@ export const importInput = z.object({
 }).strict();
 export type ImportInput=z.infer<typeof importInput>;
 export type ImportFile=ImportInput['files'][number];
+/** The kinds whose source owner can become an Orbit user. For the others the name stays as history. */
+export const assignsOwner=(vendor:ImportInput['vendor'],kind:string)=>['contact','company'].includes(kind)||vendor!=='pipedrive'&&['deal','task'].includes(kind);
 /** Kinds whose records keep custom fields; a column of theirs can become one. */
 export const customFieldKinds:ReadonlySet<ImportKind>=new Set(['contact','company','deal']);
 export const fields:Record<ImportKind,string[]>={suppression:['id','email','reason'],company:['id','name','domain','owner','description'],contact:['id','name','first_name','last_name','email','phone','job_title','company_ids','company_name','owner','dnc','bounce','quarantined','permission'],deal:['id','title','company_ids','contact_ids','stage','owner','amount','close_date','description','status','currency'],note:['id','text','occurred_at','contact_ids','company_ids','deal_ids','owner'],call:['id','text','occurred_at','duration','contact_ids','company_ids','deal_ids','owner'],meeting:['id','text','occurred_at','duration','contact_ids','company_ids','deal_ids','owner'],email:['id','title','text','occurred_at','direction','contact_ids','company_ids','deal_ids','owner'],task:['id','title','text','due_at','status','priority','task_type','contact_ids','company_ids','deal_ids','owner']};

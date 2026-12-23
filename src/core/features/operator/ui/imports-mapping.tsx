@@ -1,5 +1,5 @@
 import { parseCsv } from '../../../shared/csv';
-import { customFieldKinds,fields,missingIdentityMapping,type ImportFile,type ImportInput,type ImportKind } from '../../imports/contracts';
+import { assignsOwner,customFieldKinds,fields,missingIdentityMapping,type ImportFile,type ImportInput,type ImportKind } from '../../imports/contracts';
 const fieldLabels:Record<string,string>={
  id:'ID in your old system',name:'Full name',first_name:'First name',last_name:'Last name',email:'Email',phone:'Phone',
  job_title:'Job title',company_ids:'Company ID (from the companies file)',company_name:'Company name',owner:'Owner',
@@ -10,7 +10,7 @@ const fieldLabels:Record<string,string>={
 };
 const kindNames:Record<ImportKind,string>={contact:'Contacts',company:'Companies',deal:'Deals',note:'Notes',suppression:'Do not contact list',call:'Calls',meeting:'Meetings',email:'Emails',task:'Tasks'};
 const linkFields=['company_ids','contact_ids','deal_ids'];
-const label=(kind:ImportKind,field:string)=>field==='name'&&kind==='company'?'Company name':field==='owner'&&!['contact','company'].includes(kind)?'Owner (kept as history only)':fieldLabels[field];
+const label=(vendor:ImportInput['vendor'],kind:ImportKind,field:string)=>field==='name'&&kind==='company'?'Company name':field==='owner'&&!assignsOwner(vendor,kind)?'Owner (kept as history only)':fieldLabels[field];
 const headersOf=(file:ImportFile)=>parseCsv(file.csv.replace(/^﻿/,''))[0]??[];
 
 /** A generic spreadsheet keeps every column it does not map, as a custom field named after the column. */
@@ -28,7 +28,7 @@ export function ImportMappingFields({vendor,files,setFiles}:{vendor:ImportInput[
   const headers=headersOf(file),others=headers.filter(header=>header.trim()&&!Object.values(file.mapping).includes(header)),custom=file.customFields??[],missing=missingIdentityMapping(vendor,file),errorId=`import-${file.kind}-identity-error`;
   return <details open className="crm-mapping" key={file.kind}><summary>{kindNames[file.kind]}: {file.name}</summary>
    <p>Choose the column in your file that holds each detail. Leave a detail as “Not in this file” when your file has no such column.</p>
-   <div className="crm-field-grid">{fields[file.kind].map(field=><label key={field}>{label(file.kind,field)}<select aria-label={label(file.kind,field)} aria-invalid={missing?.field===field||undefined} aria-describedby={missing?.field===field?errorId:undefined} value={file.mapping[field]??''} onChange={e=>map(file,field,e.target.value)}><option value="">Not in this file</option>{headers.map(header=><option key={header}>{header}</option>)}</select>{missing?.field===field?<span id={errorId} role="alert">{missing.message}</span>:null}</label>)}
+   <div className="crm-field-grid">{fields[file.kind].map(field=><label key={field}>{label(vendor,file.kind,field)}<select aria-label={label(vendor,file.kind,field)} aria-invalid={missing?.field===field||undefined} aria-describedby={missing?.field===field?errorId:undefined} value={file.mapping[field]??''} onChange={e=>map(file,field,e.target.value)}><option value="">Not in this file</option>{headers.map(header=><option key={header}>{header}</option>)}</select>{missing?.field===field?<span id={errorId} role="alert">{missing.message}</span>:null}</label>)}
     {linkFields.some(field=>file.mapping[field])?<label>Several IDs in one cell are separated by<select aria-label="Several IDs in one cell are separated by" value={file.separator} onChange={e=>update(file,{separator:e.target.value as ';'|','|'|'})}>{([[';','Semicolon ( ; )'],[',','Comma ( , )'],['|','Bar ( | )']] as const).map(([v,name])=><option key={v} value={v}>{name}</option>)}</select></label>:null}
    </div>
    {others.length?<fieldset className="crm-other-columns"><legend>Other columns in this file</legend>
