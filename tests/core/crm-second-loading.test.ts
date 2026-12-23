@@ -43,6 +43,23 @@ test('RECORD-008 a new opt-out stops the person its row points to, also at anoth
  }finally{await kit.done();await f.dispose();}
 });
 
+test('RECORD-008 a list that names an earlier address stops the person who came in under it, and whoever has it now',async()=>{
+ const f=await launchFixture(),kit=await secondLoading(f);try{
+  assert.equal((await (await kit.load(export1())).apply())!.state,'completed');
+  await kit.edit('contact',await kit.idOf('contacts','name','Cleo Dunn'),{email:'cleo.dunn@thames.example.com'});
+  await kit.edit('contact',await kit.idOf('contacts','name','Dora Ek'),{email:'cleo@thames.example.com'});
+  const load=()=>kit.load({'Stops.csv':['Email,Reason','cleo@thames.example.com,Opted out']},value=>{value.files=[{kind:'suppression',path:'Stops.csv',mapping:{email:'Email',reason:'Reason'}}];value.stages={} as any;});
+  const list=await load();
+  assert.match(list.report.stoppedInOrbit!,/^2 people in Orbit.*Cleo Dunn/);
+  assert.equal((await list.apply())!.state,'completed');
+  const people=['Anke Brandt|anke@kettle.example.com|contactable|0','Cleo Dunn|cleo.dunn@thames.example.com|do_not_contact|2','Dora Ek|cleo@thames.example.com|do_not_contact|2','Jonas Voss|jonas@kettle.example.com|do_not_contact|0'];
+  assert.deepEqual(await kit.people(),people);
+  // The same list once more leaves them as they are.
+  assert.equal((await (await load()).apply())!.state,'completed');
+  assert.deepEqual(await kit.people(),people);
+ }finally{await kit.done();await f.dispose();}
+});
+
 test('RECORD-008 a second loading brings new rows and lists every row that differs, without taking it over',async()=>{
  const f=await launchFixture(),kit=await secondLoading(f);try{
   const one=await kit.load(export1());assert.equal((await one.apply())!.state,'completed');

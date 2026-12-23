@@ -12,18 +12,32 @@ const hash=(value:unknown)=>sha256(canonicalJson(value));
 const proofs=async(db:D1Database,targets:string[])=>new Map((await db.prepare(`SELECT target_kind,target_id,record_json FROM ik_provenance WHERE destination='workspace' AND reversed=0 AND target_id ${within}`).bind(JSON.stringify(targets)).all()).results
  .map(row=>[`${row.target_kind}:${row.target_id}`,JSON.parse(row.record_json) as ProvenanceRow]));
 
+export interface PointedRecord {id:string;mailboxes:string[]}
+/** Which of these records are in Orbit, a merged one as the record that was kept. */
+async function living(db:D1Database,kind:string,ids:string[]){
+ const known=JSON.stringify(ids);
+ const merged=new Map((await db.prepare(`SELECT retired_id,survivor_id FROM record_merge_claims WHERE record_type=? AND retired_id ${within}`).bind(kind,known).all()).results.map(row=>[row.retired_id,row.survivor_id]));
+ const live=new Map((await db.prepare(`SELECT id,${kind==='contact'?mailboxListSql('r'):"'[]'"} AS mailboxes FROM ${tables[kind]} r WHERE id ${within} OR id ${within}`).bind(known,JSON.stringify([...merged.values()])).all()).results.map(row=>[row.id,JSON.parse(row.mailboxes)]));
+ return (id:string|undefined):PointedRecord|undefined=>{const now=[id,id&&merged.get(id)].find(id=>live.has(id));return now?{id:now,mailboxes:live.get(now)}:undefined;};
+}
 /** The person or company each row's source ID stands for in Orbit, whatever address either side has now. */
 export async function pointedRecords(db:D1Database,namespace:string,rows:Row[]){
- const found=new Map<Row,{id:string;mailboxes:string[]}>();
+ const found=new Map<Row,PointedRecord>();
  for(const kind of ['contact','company']){
   const own=rows.filter(row=>row.kind===kind),native=(row:Row)=>nativeId(namespace,kind,row.id),reference=(row:Row)=>nativeId(namespace,'reference',`${kind}:${row.id}`);
   const linked=new Map((await db.prepare(`SELECT id,record_id FROM crm_import_references WHERE id ${within}`).bind(JSON.stringify(own.map(reference))).all()).results.map(row=>[row.id,row.record_id]));
-  const known=JSON.stringify([...own.map(native),...linked.values()]);
-  const merged=new Map((await db.prepare(`SELECT retired_id,survivor_id FROM record_merge_claims WHERE record_type=? AND retired_id ${within}`).bind(kind,known).all()).results.map(row=>[row.retired_id,row.survivor_id]));
-  const live=new Map((await db.prepare(`SELECT id,${kind==='contact'?mailboxListSql('r'):"'[]'"} AS mailboxes FROM ${tables[kind]} r WHERE id ${within} OR id ${within}`).bind(known,JSON.stringify([...merged.values()])).all()).results.map(row=>[row.id,JSON.parse(row.mailboxes)]));
-  for(const row of own){const id=[native(row),linked.get(reference(row))].flatMap(id=>id?[id,merged.get(id)]:[]).find(id=>live.has(id));if(id)found.set(row,{id,mailboxes:live.get(id)});}
+  const record=await living(db,kind,[...own.map(native),...linked.values()]);
+  for(const row of own){const now=record(native(row))??record(linked.get(reference(row)));if(now)found.set(row,now);}
  }
  return found;
+}
+/** The people in Orbit whom any earlier import brought under one of these addresses, whatever address they have now. */
+export async function broughtUnder(db:D1Database,addresses:string[]){
+ if(!addresses.length)return [];
+ const wanted=JSON.stringify(addresses),brought=(await db.prepare(`SELECT id,lower(trim(json_extract(original_json,'$.row.email'))) AS address FROM crm_import_targets WHERE kind='contact' AND lower(trim(json_extract(original_json,'$.row.email'))) ${within}
+  UNION SELECT record_id,lower(trim(mailbox)) FROM crm_import_references WHERE record_kind='contact' AND lower(trim(mailbox)) ${within}`).bind(wanted,wanted).all<{id:string;address:string}>()).results;
+ const record=await living(db,'contact',brought.map(row=>row.id));
+ return brought.flatMap(({id,address})=>{const now=record(id);return now?[{...now,address}]:[];});
 }
 
 /** A saved stop is used again only while everything it covers is as it left it. Otherwise the file's stops get a new one beside it. */
