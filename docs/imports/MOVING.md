@@ -60,7 +60,7 @@ A sequence in the old tool can go on for days after the move. Orbit cannot see t
 
 1. Before the first email from Orbit, export the old tool’s list of sent mail as CSV. In Zoho CRM this is the report “Sent Email Status”.
 2. Load it on **Settings › Mail › Before you switch on**, or let your agent call `orbit.switch_on.load_sends`. Your agent also gives the last day on which the old tool sends (`sendsUntil`).
-3. Load a new export each morning until that day has passed, also after a day on which nothing went out. Until the sends up to the start of today are loaded, no email that an agent starts leaves Orbit. Answers to people who write to you go at any time.
+3. Load a new export each morning until that day has passed, also after a day on which nothing went out. Until the sends up to the start of today are loaded, no email that an agent starts leaves Orbit. Answers to people who write to you go at any time. Closing the sellers’ access does not stop a sequence: people already in it can still get their next email. Stop the sequence itself, and export the list once more after its last email.
 4. An agent’s first email to somebody in a loaded list is refused, unless you approve that very email. So is a second email to somebody the old tool wrote to after Orbit’s first.
 5. A list of sent mail rarely says who wants no more. Each time, also ask the old tool for the people who opted out or answered since the last export. Your agent records each opt-out in Orbit and shows you who waits for an answer.
 
