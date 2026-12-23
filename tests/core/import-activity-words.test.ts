@@ -20,3 +20,15 @@ test('RECORD-008 finished tasks stay finished and times keep the clock they were
    {title:'Old one',due_at:'2026-01-10T05:00:00.000Z',status:'completed',priority:'low'}]);
  }finally{await f.dispose();}
 });
+
+test('RECORD-008 an email without a time is refused as an email',async()=>{
+ const f=await launchFixture();
+ try{
+  const source:ImportInput={vendor:'csv',account:'Old CRM',files:[
+   {kind:'contact',name:'contacts.csv',csv:'id,name,email\n1,Ana,ana@example.com',mapping:{id:'id',name:'name',email:'email'},separator:';'},
+   {kind:'email',name:'emails.csv',csv:'id,title,at,person\n2,Prices,,1',mapping:{id:'id',title:'title',occurred_at:'at',contact_ids:'person'},separator:';'},
+  ],stages:{},contactability:'mapped_permission'};
+  const review=await json(await f.request('imports/dry-run','POST',source));
+  assert.match(JSON.stringify(review),/The occurrence time of this email is missing, unreadable or later than now/);
+ }finally{await f.dispose();}
+});

@@ -180,7 +180,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
   }
   if(['note','call','meeting','email'].includes(row.kind)){
-   const mail=row.kind==='email',text=written(data.text),occurredAt=sourceMoment(data.occurred_at,timezone);if(!text?.trim()&&!(mail&&data.title))throw new Error(mail?'An email needs a subject or text.':'Note text is required.');if(!occurredAt||Date.parse(occurredAt)>Date.now())throw new Error('Map a valid note occurrence time no later than now.');
+   const mail=row.kind==='email',text=written(data.text),occurredAt=sourceMoment(data.occurred_at,timezone);if(!text?.trim()&&!(mail&&data.title))throw new Error(mail?'An email needs a subject or text.':'Note text is required.');if(!occurredAt||Date.parse(occurredAt)>Date.now())throw new Error(`The occurrence time of this ${row.kind} is missing, unreadable or later than now. Map the column that says when it happened.`);
    const missing:string[]=[];for(const kind of ['contact','company','deal'])for(const recordId of mail?linkedMail(row,kind,`${kind}_ids`,missing):linked(row,kind,`${kind}_ids`))links.push({timeline_entry_id:id,record_type:kind==='deal'?'opportunity':kind,record_id:recordId});
    if(!links.length)throw new Error(missing[0]??'A note requires at least one explicit record association.');
    if(missing.length)partly.set(row,missing);
