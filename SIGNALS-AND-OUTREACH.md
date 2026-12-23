@@ -90,6 +90,7 @@ Store the exact body with the enquiry and send the same bytes on every retry, wi
 | 201 `{"id","linked":true}` | Recorded with a contact and a deal | Stop |
 | 201 `{"id","linked":false,"held"}` | Recorded, and waiting for a person in Review for the reason in `held` | Stop |
 | 201 `{"id","replayed":true}` | Orbit already had it; nothing new was made | Stop |
+| 201 `{"id":null,"linked":false,"erased":true}` | The person was erased in Orbit after they sent this, so nothing was kept | Stop |
 | 201 `{"id","linked":false}` without `held` | The source is not marked as sending website enquiries | Tell the owner. Sending it again does not turn it into an enquiry |
 | 400 | A field is wrong; `error` names it, for example `data.consent.at` | Do not repeat it unchanged. After a fix the same id may be used |
 | 400 `Invalid event schema.` | The source is not marked as sending website enquiries, and the body lacks a `subject` | Tell the owner. The same bytes are accepted once it is marked |
