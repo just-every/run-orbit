@@ -162,6 +162,22 @@ test('RECORD-008 a record erased in Orbit does not hold up the next loading',asy
   assert.equal(await stopped(),1,'The new stop holds without the address');
  }finally{await kit.done();await f.dispose();}
 });
+test('RECORD-008 new history on a deal comes in after its contact was erased or its company deleted',async()=>{
+ const f=await launchFixture(),kit=await secondLoading(f);try{
+  assert.equal((await (await kit.load(export1())).apply())!.state,'completed');
+  assert.ok((await f.request(`records/contact/${await kit.idOf('contacts','name','Cleo Dunn')}`,'DELETE',{confirmed:true})).ok);
+  assert.ok((await f.request(`records/company/${await kit.idOf('companies','name','Kettle House')}`,'DELETE',{confirmed:true})).ok);
+  const before=await kit.deals(),files=export1();
+  files['Notes.csv'].push('n8,Ana,Signed by the managing director,d2,2026-01-25 10:00:00','n9,Ana,Asked for an earlier date,d1,2026-01-25 11:00:00');
+  const two=await kit.load(files);
+  assert.deepEqual(two.report.counts.note,{input:3,carried:3,notCarried:0});
+  assert.match(two.report.notCarried.find(row=>row.id==='Deals.csv row 3')!.reason,/contact “p3”, which was erased in Orbit/);
+  assert.equal((await two.apply())!.state,'completed');
+  assert.deepEqual(await kit.rows("SELECT o.title,json_extract(t.payload_json,'$.text') FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id AND r.record_type='opportunity' JOIN opportunities o ON o.id=r.record_id WHERE t.kind='import.note' ORDER BY 2"),
+   ['Spring order|Asked for an earlier date','Spring order|First talk','Summer order|Signed by the managing director']);
+  assert.deepEqual(await kit.deals(),before);
+ }finally{await kit.done();await f.dispose();}
+});
 test('RECORD-008 erasing a person also clears a later file that had them again',async()=>{
  const f=await launchFixture(),kit=await secondLoading(f);try{
   // Without an address, only the record tells that the later file is about them.
