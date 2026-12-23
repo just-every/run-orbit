@@ -29,8 +29,10 @@ export async function refuseUndoing({ path, journal }) {
  // The restore itself checks both files whole and names what is wrong with one.
  catch (error) { if (error instanceof PortabilityError || error.message === 'archive_json') return; throw error; }
  if (older.sourceIdentity !== later.sourceIdentity || older.epoch > later.epoch) return;
- // Drop this check once `rer import --journal` itself stops at the redaction checkpoint again (rer 0.2.282 does not).
- if (older.epoch < later.epoch && later.journal.includes(await tombstone(later.sourceIdentity, 'rer_portability_state', { id: 1 })))
+ // An erased contact's row is gone from the later backup; its journal need not say so. A colleague's row stays, without its values.
+ const gone = [...older.openRows, ...older.closedRows].some(key => !later.openRows.has(key) && !later.closedRows.has(key));
+ // Drop the journal part once `rer import --journal` itself stops at the redaction checkpoint again (rer 0.2.282 does not).
+ if (gone || older.epoch < later.epoch && later.journal.includes(await tombstone(later.sourceIdentity, 'rer_portability_state', { id: 1 })))
   throw refuse('erasure_epoch', 'somebody was erased after the --input backup was made, and it would bring them back.');
  if ([...later.stops].some(id => !older.stops.has(id)) || [...later.closedRows].some(key => older.openRows.has(key)))
   throw refuse('later_stop', 'after the --input backup was made, somebody was marked Do not contact, withdrew their consent or lost their access, and it would undo that.');
