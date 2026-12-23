@@ -22,7 +22,10 @@ export async function readPipedriveExport(manifestPath:string, clock:{now:number
  const merged = {organization:mergeRows(organizations,choices.mergeCopies.organizations), person:mergeRows(people,choices.mergeCopies.people)};
  const known = {organization:new Set(organizations.rows.map(row=>row.id)), person:new Set(people.rows.map(row=>row.id)), deal:new Set(deals.rows.map(row=>row.id))};
  const into = {organization:choices.mergeCopies.organizations, person:choices.mergeCopies.people, deal:{} as Record<string,string>};
- for(const kind of ['organization','person'] as const) rejected.push(...merged[kind].gone.map(finding=>({...finding,kind})));
+ for(const kind of ['organization','person'] as const){
+  rejected.push(...merged[kind].gone.map(finding=>({...finding,kind})));
+  warnings.push(...merged[kind].differs.map(finding=>({...finding,kind})));
+ }
  const link = (kind:keyof typeof known, table:Table, row:Row, label:string) => {
   const column = table.headers.find(header=>plain(header)===`${kind} id`), id = text(row,column);
   if(!id) return '';

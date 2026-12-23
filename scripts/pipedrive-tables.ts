@@ -72,14 +72,16 @@ export function copies(rows:Row[], identity:(row:Row)=>string, merged:Record<str
  for(const row of rows){const key = identity(row); if(key && !merged[row.id]) groups.set(key,[...groups.get(key)??[],row]);}
  return [...groups].filter(([,group])=>group.length>1).map(([key,group])=>({shared:key, records:group.map(row=>({id:row.id,name:name(row)}))}));
 }
-/** The record that stays keeps its own values and takes the copy's where it has none, as a merge in Pipedrive does. */
+/** The record that stays keeps its own values and takes the copy's where it has none, as a merge in Pipedrive does. What the copy says differently is told. */
 export function mergeRows(table:Table, merged:Record<string,string>){
- const known = new Map(table.rows.map(row=>[row.id,row])), gone:Finding[] = [];
+ const known = new Map(table.rows.map(row=>[row.id,row])), gone:Finding[] = [], differs:Finding[] = [];
  for(const [from,into] of Object.entries(merged)){
   const copy = known.get(from), kept = known.get(into);
   if(!copy || !kept || from===into || merged[into]) throw new Error(`mergeCopies: ${from} into ${into} needs two records in ${table.file}, and the second must stay.`);
+  const other = Object.entries(copy.values).filter(([header,value])=>value && kept.values[header] && kept.values[header]!==value && !/ id$/.test(plain(header)));
   for(const [header,value] of Object.entries(copy.values)) if(value && !kept.values[header]) kept.values[header] = value;
+  if(other.length) differs.push({kind:'', file:table.file, row:copy.line, id:from, reason:`Merged into ${into}, which keeps its own values. This copy said: ${other.map(([header,value])=>`${header} “${value}”`).join('; ')}.`});
   gone.push({kind:'', file:table.file, row:copy.line, id:from, reason:'The manifest merges this copy into another record. Everything linked to it goes there.'});
  }
- return {rows:table.rows.filter(row=>!merged[row.id]), gone};
+ return {rows:table.rows.filter(row=>!merged[row.id]), gone, differs};
 }
