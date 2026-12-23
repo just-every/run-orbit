@@ -24,7 +24,7 @@ Text that a spreadsheet would run as a formula has a `'` in front. `company_ids`
 ## Go back in six steps
 
 1. Choose a day. From then on nobody works in Orbit. Make the export and the files that day.
-2. In the other CRM, first mark everyone with `may_email` = `no`. Somebody may have asked for no more email since you left it, and it does not know that.
+2. In the other CRM, first mark who may not be emailed: `may_email` = `no` in `contacts.csv`. Somebody may have asked for no more email since you left it, and it does not know that. `why_not` tells an opt-out from a person whose file never said whether they agreed. Mark that second group as unknown if the other CRM can, and as opted out if it cannot. Treat `Not recorded.` as an opt-out.
 3. Bring in the companies, contacts and deals that changed. Match them by `old_id`. Try one deal first.
 4. Enter the open tasks and the emails and notes since the move.
 5. Point the replies of your sending address back to your mailbox. Until then answers still arrive in Orbit.

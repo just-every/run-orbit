@@ -20,6 +20,7 @@ import {earlierRecords} from './earlier-records';
 import {dealValue} from './deal-currency';
 import {websiteDomain} from './website';
 import {taskDone,taskPriority} from './activity';
+import type {MailStop} from '../../shared/mail-stop';
 
 /** A custom field keeps a whole number or decimal as a number, and everything else as text. */
 function customValues(values:Record<string,string>,vendor:ImportInput['vendor']){
@@ -71,6 +72,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(address&&(positive(row.data.dnc)&&listReason(row.data.dnc)!=='held'||leftList(row.data.permission))){stopEmails.add(address);asked.add(address);}
   else if(address&&(!!row.data.bounce||positive(row.data.quarantined)||positive(row.data.dnc)))stopEmails.add(address);else if(address&&!permission(row))consentHolds.add(address);
  }}
+ const listed=new Set(rows.filter(row=>row.kind==='suppression').map(row=>email(row.data.email??'')));
  // A missing permission holds only people new to Orbit: a contact already here keeps the contactability its operators set.
  for(const address of consentHolds)if(!known.has(contactEmailKey(address)))stopEmails.add(address);
  const named=namedCompanies(rows,input.vendor==='csv');
@@ -105,6 +107,13 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const ownerSnapshots=await importOwnerSnapshots(db,rows.filter(row=>['contact','company'].includes(row.kind)).map(row=>({kind:row.kind,id:references.get(`${row.kind}:${row.id}`)!})));
  const companyFor=named.contactCompanies,earlier=await earlierRecords(db as unknown as D1Database,namespace,rows,references);
  function permission(row:Row){return row.data.permission?.toLowerCase()==='subscribed'||(!row.data.permission&&input.contactability==='confirmed_contactable');}
+ /** Why this person starts as Do not contact, kept with the record: an opt-out must not look like a permission nobody asked about. */
+ function mailStop(row:Row):MailStop|null{
+  const address=email(row.data.email??'');
+  if(address&&asked.has(address)||positive(row.data.dnc)&&listReason(row.data.dnc)!=='held'||leftList(row.data.permission))return 'asked';
+  if(address&&listed.has(address)||row.data.bounce||positive(row.data.quarantined)||positive(row.data.dnc))return 'held';
+  return permission(row)?null:'unknown';
+ }
  function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key)??earlier.get(key);const file=kind==='deal'?'deals':kind==='company'?'companies':'contacts';if(match&&(duplicates.has(key)||rejectedRows.has(key)))throw new Error(`This row belongs to ${kind} ${value}, which is in the ${file} file but was not carried. Settle that row first.`);if(!match)throw new Error(`This row names a ${kind} ID that is not in the ${file} file, nor in an earlier import with this name. Add that file, or check the ID.`);return match;});}
  // An email is kept with whoever did come: losing it would make its reader look like someone never written to.
  const partly=new Map<Row,string[]>();
@@ -119,7 +128,8 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(original&&row.kind==='task'){const seriesId=nativeId(namespace,'task-series',row.id),entryId=nativeId(namespace,'task-entry',row.id),series=nativeOriginals.get(`task-series:${seriesId}`),entry=nativeOriginals.get(`note:${entryId}`);if(!series||!entry)throw new Error('The imported task source is withdrawn. Start a fresh reviewed export.');results.set(row.source,{effects:[{targetKind:'task-series',targetId:seriesId,value:JSON.parse(series)},{targetKind:'task',targetId:id,value:JSON.parse(original)},{targetKind:'note',targetId:entryId,value:JSON.parse(entry)}]});continue;}
   if(original){results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:JSON.parse(original)},...ownerEffects]});continue;}
   const data=row.data,native:Record<string,any>={...shapes[nativeKind(row.kind)],id,created_at:at,updated_at:at},links:Record<string,any>[]=[];
-  const provenance={vendor:input.vendor,account:input.account,sourceId:row.id,owner:data.owner??null,...ownerMapping?{ownerId:ownerMapping.ownerId}:{},stage:data.stage??null,description:data.description??null,file:row.source.location.artifact.replace(/^[a-z]+\//,''),row:row.source.location.row};
+  const stopped=row.kind==='contact'?mailStop(row):null;
+  const provenance={...stopped?{mailStop:stopped}:{},vendor:input.vendor,account:input.account,sourceId:row.id,owner:data.owner??null,...ownerMapping?{ownerId:ownerMapping.ownerId}:{},stage:data.stage??null,description:data.description??null,file:row.source.location.artifact.replace(/^[a-z]+\//,''),row:row.source.location.row};
   if(['company','contact','deal'].includes(row.kind))native.custom_fields_json=JSON.stringify({...customValues(row.custom,input.vendor),import_source:JSON.stringify(provenance)});
   if(row.kind==='company'){
    if(!data.name)throw new Error('Company name is required.');const domain=websiteDomain(data.domain);

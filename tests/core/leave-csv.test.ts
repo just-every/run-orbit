@@ -14,7 +14,10 @@ const tables:Record<string,ArchiveRow[]>={
  operators:[{id:'o1',display_name:'Ana Reis',email:'ana@example.com',status:'active'}],
  pipelines:[{id:'p1',name:'Sales pipeline'}],pipeline_stages:[{id:'s1',name:'Proposal'}],pipeline_stage_rules:[{stage_id:'s1',pipeline_id:'p1'}],
  companies:[{id:'c1',name:'Küche & Co',primary_domain:'kueche.example.com',created_at:at,custom_fields_json:JSON.stringify({Country:'Germany',vat:'DE1',import_source:JSON.stringify({sourceId:'z_1'})})}],
- contacts:[{id:'k1',company_id:'c1',name:'Frida Sommer',email:'frida@kueche.example.com',phone:null,job_title:null,contactability:'do_not_contact',created_at:at,custom_fields_json:'{}'}],
+ contacts:[{id:'k1',company_id:'c1',name:'Frida Sommer',email:'frida@kueche.example.com',phone:null,job_title:null,contactability:'do_not_contact',created_at:at,custom_fields_json:JSON.stringify({import_source:JSON.stringify({sourceId:'z_10',mailStop:'unknown'})})},
+  {id:'k2',company_id:null,name:'Gill Hartley',email:'gill@example.com',phone:null,job_title:null,contactability:'do_not_contact',created_at:at,custom_fields_json:JSON.stringify({import_source:JSON.stringify({sourceId:'z_11',mailStop:'asked'})})},
+  {id:'k3',company_id:null,name:'Orla Twomey',email:'orla@example.com',phone:null,job_title:null,contactability:'do_not_contact',created_at:at,custom_fields_json:JSON.stringify({import_source:JSON.stringify({sourceId:'z_12',mailStop:'unknown'})})},
+  {id:'k4',company_id:null,name:'Tom Reed',email:'tom@example.com',phone:null,job_title:null,contactability:'do_not_contact',created_at:at,custom_fields_json:'{}'}],
  opportunities:[{id:'d1',title:'Copper range',lifecycle:'won',stage_id:'s1',owner_id:'o1',company_id:'c1',value_cents:1482009,expected_close_at:null,closed_at:at,close_reason:'Order confirmed',created_at:at,custom_fields_json:JSON.stringify({'Original value':'GBP 12480.00'})}],
  opportunity_contacts:[{opportunity_id:'d1',contact_id:'k1',is_primary:1}],
  record_ownership:[{record_type:'company',record_id:'c1',owner_id:'o1'}],
@@ -22,10 +25,11 @@ const tables:Record<string,ArchiveRow[]>={
   {id:'m2',opportunity_id:'d1',contact_id:'k1',recipient_email:'frida@kueche.example.com',subject:'Later',body:'Not gone',state:'cancelled',first_attempt_at:null}],
  signals:[{id:'g1',type:'email.replied',subject:'Re: Your order',occurred_at:at,payload_json:JSON.stringify({email:'frida@kueche.example.com',data:{body:'No more emails, please.'}})}],
  signal_links:[{signal_id:'g1',record_type:'contact',record_id:'k1'},{signal_id:'g1',record_type:'opportunity',record_id:'d1'}],
- timeline_entries:[{id:'e1',kind:'import.note',occurred_at:at,actor_id:'orbit:csv:Old CRM',payload_json:JSON.stringify({text:'Phone only',importSource:{owner:'Old Seller'}})},{id:'e2',kind:'import.email',occurred_at:at,actor_id:null,payload_json:JSON.stringify({subject:'Old mail',direction:'received',text:''})}],
+ timeline_entries:[{id:'e1',kind:'import.note',occurred_at:at,actor_id:'orbit:csv:Old CRM',payload_json:JSON.stringify({text:'Phone only',importSource:{owner:'Old Seller'}})},{id:'e2',kind:'import.email',occurred_at:at,actor_id:null,payload_json:JSON.stringify({subject:'Old mail',direction:'received',text:''})},
+  {id:'e3',kind:'contactability.stopped',occurred_at:at,actor_id:'o1',payload_json:'{}'}],
  record_custom_fields:[{kind:'company',field_key:'vat',label:'VAT number'}],entry_privacy:[{source:'entry',entry_id:'e1'}],
  unlinked_replies:[{id:'u1',sender:'new@example.com',subject:'Hello',body:'Who are you?',occurred_at:at,opportunity_id:null}],
- timeline_entry_records:[{timeline_entry_id:'e1',record_type:'company',record_id:'c1'},{timeline_entry_id:'e2',record_type:'contact',record_id:'k1'}],
+ timeline_entry_records:[{timeline_entry_id:'e1',record_type:'company',record_id:'c1'},{timeline_entry_id:'e2',record_type:'contact',record_id:'k1'},{timeline_entry_id:'e3',record_type:'contact',record_id:'k1'}],
 };
 const local=(change:(lines:any[])=>any[]=lines=>lines)=>{
  const parts=Object.entries(tables).map(([table,rows],index)=>({kind:'part',index,items:rows.map((row,at)=>({kind:'row',index:at,table,row}))}));
@@ -44,7 +48,7 @@ test('A company can take everything it needs out of an export into CSV files',as
   for(const archive of [local(),hosted()]){
    const files=Object.fromEntries(Object.entries(leaveFiles(await open(archive))).map(([name,rows])=>[name,table(csvFile(rows))]));
    assert.deepEqual([files.companies[0].old_id,files.companies[0].name,files.companies[0].owner,files.companies[0]['Field: Country']],['z_1','Küche & Co','ana@example.com','Germany']);
-   assert.equal(files.contacts[0].may_email,'no','Somebody who asked for no email is marked so');
+   assert.deepEqual(files.contacts.map(person=>[person.may_email,person.why_not]),[['no',`Stopped in Orbit on ${at}.`],['no','The file said they asked for no email.'],['no','The file did not say whether they agreed to email.'],['no','Not recorded.']],'An opt-out is told from a permission nobody asked about');
    const [deal]=files.deals;
    assert.deepEqual([deal.status,deal.amount,deal.currency,deal['Field: Original value'],deal.contact_ids,deal.stage,deal.pipeline,deal.expected_close],['won','14820.09','EUR','GBP 12480.00','k1','Proposal','Sales pipeline','']);
    assert.equal(files.companies[0]['Field: VAT number'],'DE1');

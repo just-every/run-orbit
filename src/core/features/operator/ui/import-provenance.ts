@@ -1,3 +1,5 @@
+import {mailStopReason} from '../../../shared/mail-stop';
+
 const vendors:Record<string,string>={csv:'spreadsheet',hubspot:'HubSpot export',pipedrive:'Pipedrive export'};
 /** An import's name with its kind, unless the name already says it: "HubSpot 72407 (HubSpot export)", "Spreadsheet". */
 export function importLabel(account:string,vendor:string){const kind=vendors[vendor];if(!kind)return account;return account.trim().toLowerCase()===kind.toLowerCase()||!account.trim()?account.trim()||kind[0]!.toUpperCase()+kind.slice(1):`${account} (${kind})`;}
@@ -20,6 +22,7 @@ export function importProvenance(name:string,value:unknown,operators:readonly {i
  return {imported_from:importLabel(account,String(vendor)),
   .../^(email:|company-name:)/.test(String(sourceId))?{}:{id_in_old_system:sourceId},
   ...assigned?{assigned_to:assigned}:{},
+  ...mailStopReason(source.mailStop)?{email_permission:mailStopReason(source.mailStop)}:{},
   ...owner?{owner_in_old_system:owner}:{},...stage?{stage_in_old_system:stage}:{},
   ...description?{description}:{},...typeof source.file==='string'?{file:source.file}:{},
   ...typeof source.row==='number'?{row:source.row}:{},...additional?{additional}:{}};
