@@ -1768,7 +1768,9 @@ network sink. A configured customer sender outside the lab can send real mail.
    Use the returned ID **A**. Read the revision, subject, body and recipient
    with `drafts:read`. The example assumes revision 1. Replace the copy
    before saving to fit the question or follow-up. A merge requiring human
-   review must first pass Orbit’s native exact-render review.
+   review must first pass Orbit’s native exact-render review. Change the deal’s
+   stage or close it after the letter has gone: either one puts a saved draft
+   out of date, and it has to be saved again.
 
 ```json
 {"name":"orbit.drafts.create","arguments":{"kind":"opportunity","id":"D","contact_id":"C","subject":"Workshop guide","body":"The workshop guide covers reporting.","idempotency_key":"lab-draft-1"}}
