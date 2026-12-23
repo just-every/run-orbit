@@ -29,8 +29,12 @@ const manifestSchema = z.object({
 }).strict();
 export type Manifest = z.infer<typeof manifestSchema>;
 export interface SourceFile extends ImportFile {
- /** The record's own place in the exported file, for every row that is sent. */
- rows:number[];
+ /** The record's own place in the exported files, for every row that is sent. */
+ rows:{file:string;row:number}[];
+}
+interface Settled {
+ kind:ImportKind; name:string; headers:string[]; mapping:Record<string,string>; customFields:string[]; separator:ImportFile['separator'];
+ rows:{values:string[];row:number}[];
 }
 
 const cell = (value:string) => /[",\r\n]/.test(value) ? `"${value.replaceAll('"','""')}"` : value;
@@ -46,6 +50,26 @@ function column(name:string, headers:string[], header:string){
  const index = headers.indexOf(header);
  if(index<0) throw new Error(`${name} has no column “${header}”. Its columns are: ${headers.join(', ')}.`);
  return index;
+}
+
+/** Orbit takes one file of each kind. Leads and contacts are both people, so their files travel as one, joined by what each column means. */
+function joined(files:Settled[]):SourceFile{
+ const [first] = files, custom = [...new Set(files.flatMap(file=>file.customFields))];
+ if(new Set(files.map(file=>file.separator)).size>1) throw new Error(`${files.map(file=>file.name).join(' and ')} need the same separator.`);
+ if(files.length===1){
+  const {kind,name,mapping,separator,headers,rows} = first;
+  return {kind,name,mapping,separator,...custom.length?{customFields:custom}:{},csv:written([headers,...rows.map(({values})=>values)]),rows:rows.map(({row})=>({file:name,row}))};
+ }
+ const mapping = Object.fromEntries([...new Set(files.flatMap(file=>Object.keys(file.mapping)))].map(field=>[field,`Orbit: ${field}`]));
+ const columns = files.map(file=>new Map(file.headers.map((header,index)=>[file.customFields.includes(header) ? header : `${file.name}: ${header}`,index])));
+ // A mapped column travels under Orbit's own field name; the others keep their file's name, so the plan can list them.
+ const others = [...new Set(files.flatMap((file,index)=>[...columns[index]].filter(([,at])=>!Object.values(file.mapping).includes(file.headers[at])).map(([header])=>header)))];
+ const table = files.flatMap((file,index)=>file.rows.map(({values,row})=>({place:{file:file.name,row},values:[
+  ...Object.keys(mapping).map(field=>file.mapping[field]===undefined ? '' : values[file.headers.indexOf(file.mapping[field])]??''),
+  ...others.map(header=>values[columns[index].get(header)??-1]??''),
+ ]})));
+ return {kind:first.kind,name:files.map(file=>file.name).join(' + '),mapping,separator:first.separator,...custom.length?{customFields:custom}:{},
+  csv:written([[...Object.values(mapping),...others],...table.map(({values})=>values)]),rows:table.map(({place})=>place)};
 }
 
 /** Read the manifest and its files, and settle what one file alone cannot say: copies of a record, and which type a parent is. */
@@ -73,7 +97,7 @@ export async function readCsvExport(path:string){
  for(const kind of ['company','contact'] as const) for(const [copy,kept] of Object.entries(manifest.same[kind])){
   if(![copy,kept].every(id=>known.get(id)?.has(kind)) || kept in manifest.same[kind]) throw new Error(`same.${kind}: “${copy}” and “${kept}” must both be in the ${kind} file, and the kept one cannot be a copy itself.`);
  }
- const files = read.map(({kind,name,headers,rows,mapping,customFields,separator,parent}):SourceFile=>{
+ const settled = read.map(({kind,name,headers,rows,mapping,customFields,separator,parent}):Settled=>{
   const at = (field:string) => mapping[field]===undefined ? -1 : headers.indexOf(mapping[field]);
   const merged = kind==='company'||kind==='contact' ? manifest.same[kind] : {};
   const sent = rows.filter(({values})=>{
@@ -81,12 +105,12 @@ export async function readCsvExport(path:string){
    if(kept) copies.push({kind,id,reason:`A copy of ${kept}. What hangs on it goes to ${kept}; its own fields stay in the export.`});
    return !kept;
   }).map(({values,row})=>{
-   const settled = values.slice();
+   const linked = values.slice();
    for(const target of ['company','contact'] as const){
     const index = at(linkField(target));
-    if(index>=0 && settled[index]) settled[index] = settled[index].split(separator).map(id=>manifest.same[target][id.trim()]??id).join(separator);
+    if(index>=0 && linked[index]) linked[index] = linked[index].split(separator).map(id=>manifest.same[target][id.trim()]??id).join(separator);
    }
-   return {values:settled,row};
+   return {values:linked,row};
   });
   if(parent){
    const index = column(name,headers,parent), taken = linkable.filter(target=>mapping[linkField(target)]);
@@ -105,7 +129,8 @@ export async function readCsvExport(path:string){
    }
    for(const target of targets) mapping[linkField(target)] = headers[columns[target]];
   }
-  return {kind:kind as ImportKind,name,mapping,separator,...customFields.length?{customFields}:{},csv:written([headers,...sent.map(({values})=>values)]),rows:sent.map(({row})=>row)};
+  return {kind,name,headers,mapping,customFields,separator,rows:sent};
  });
+ const files = [...new Set(settled.map(file=>file.kind))].map(kind=>joined(settled.filter(file=>file.kind===kind)));
  return {manifest,digest,files,copies};
 }

@@ -12,8 +12,9 @@ import {launchFixture} from '../support/launch-fixture';
 const exported={
  'Accounts.csv':'\uFEFFRecord Id,Account Owner,Account Name,Website\r\nz_1,Ana Reis,Kettle House,https://www.kettle.example.com\r\nz_2,Old Seller,KETTLE HOUSE,www.kettle.example.com\r\nz_3,Ana Reis,"Thames, Larder",',
  'Contacts.csv':'Record Id,Contact Owner,First Name,Last Name,Account Name.id,Email,Email Opt Out\nz_10,Ana Reis,Anke,Brandt,z_1,anke@kettle.example.com,false\nz_11,Old Seller,Jonas,Voss,z_2,jonas@kettle.example.com,true',
+ 'Leads.csv':'Record Id,Lead Owner,Company,First Name,Last Name,Email,Email Opt Out\nz_50,Ana Reis,Kettle House,Anke,Brandt,anke@kettle.example.com,false\nz_51,Ana Reis,Falk,Ines,Falk,ines@falk.example.com,false',
  'Deals.csv':'Record Id,Deal Owner,Deal Name,Account Name.id,Contact Name.id,Amount,Currency,Stage,Closing Date\nz_20,Old Seller,Spring order,z_2,z_10,8421,GBP,Closed Won,2026-01-12\nz_21,Ana Reis,Next order,z_3,,100.50,USD,Proposal,2026-03-01\nz_22,Ana Reis,No price yet,z_3,,,EUR,Proposal,2026-03-01',
- 'Notes.csv':'Record Id,Note Owner,Note Content,Parent ID.id,Created Time\nz_30,Ana Reis,"Half now,\nhalf later",z_20,2026-01-20 16:40:00\nz_31,Ana Reis,Likes a call,z_2,2026-01-21 09:00:00\nz_32,Ana Reis,Met Jonas,z_11,2026-01-22 09:00:00',
+ 'Notes.csv':'Record Id,Note Owner,Note Content,Parent ID.id,Created Time\nz_30,Ana Reis,"Half now,\nhalf later",z_20,2026-01-20 16:40:00\nz_31,Ana Reis,Likes a call,z_2,2026-01-21 09:00:00\nz_32,Ana Reis,Met Jonas,z_11,2026-01-22 09:00:00\nz_33,Ana Reis,Met at the fair,z_51,2026-01-23 09:00:00',
  'Tasks.csv':'Record Id,Task Owner,Subject,Due Date,Contact Name.id,Related To.id,Status,Priority\nz_40,Old Seller,Send the papers,2099-02-03,z_10,z_20,Not Started,High',
 };
 const manifest={
@@ -21,11 +22,12 @@ const manifest={
  files:[
   {kind:'company',path:'Accounts.csv',mapping:{name:'Account Name',domain:'Website',owner:'Account Owner'}},
   {kind:'contact',path:'Contacts.csv',mapping:{company_ids:'Account Name.id',dnc:'Email Opt Out'}},
+  {kind:'contact',path:'Leads.csv',mapping:{company_name:'Company',owner:'Lead Owner',dnc:'Email Opt Out'}},
   {kind:'deal',path:'Deals.csv',mapping:{title:'Deal Name',company_ids:'Account Name.id',contact_ids:'Contact Name.id',close_date:'Closing Date'}},
   {kind:'note',path:'Notes.csv',mapping:{text:'Note Content',occurred_at:'Created Time'},parent:'Parent ID.id'},
   {kind:'task',path:'Tasks.csv',mapping:{title:'Subject',due_at:'Due Date',contact_ids:'Contact Name.id'},parent:'Related To.id'},
  ],
- stages:{} as Record<string,unknown>,owners:{'Old Seller':null},rates:{GBP:'1.25'},same:{company:{z_2:'z_1'}},
+ stages:{} as Record<string,unknown>,owners:{'Old Seller':null},rates:{GBP:'1.25'},same:{company:{z_2:'z_1'},contact:{z_50:'z_10'}},
 };
 
 test('RECORD-008 an agent moves another CRM in from its own CSV files',async()=>{
@@ -38,13 +40,13 @@ test('RECORD-008 an agent moves another CRM in from its own CSV files',async()=>
   await Promise.all(Object.entries(exported).map(([name,csv])=>writeFile(join(folder,name),csv)));
   const read=async(value:unknown)=>{await save(value);return readCsvExport(join(folder,'manifest.json'));};
 
-  await assert.rejects(read({...manifest,same:{},files:manifest.files.slice(3)}),/z_20, which is in none of the/);
+  await assert.rejects(read({...manifest,same:{},files:manifest.files.slice(4)}),/z_20, which is in none of the/);
   await assert.rejects(read({...manifest,same:{},files:[{...manifest.files[0],mapping:{name:'Account'}}]}),/no column “Account”.*Account Name/);
   const stranger=await read({...manifest,owners:{'Old Seller':'nobody@example.com'}});
   await assert.rejects(planCsvMove(f.request,stranger),/nobody@example.com is not an active seller/);
 
   const source=await read(manifest),review=await planCsvMove(f.request,source),report=csvReport(source,review);
-  assert.deepEqual(report.counts,{company:{input:3,carried:2,notCarried:1},contact:{input:2,carried:2,notCarried:0},deal:{input:3,carried:2,notCarried:1},note:{input:3,carried:3,notCarried:0},task:{input:1,carried:1,notCarried:0}});
+  assert.deepEqual(report.counts,{company:{input:3,carried:2,notCarried:1},contact:{input:4,carried:3,notCarried:1},deal:{input:3,carried:2,notCarried:1},note:{input:4,carried:4,notCarried:0},task:{input:1,carried:1,notCarried:0}});
   assert.equal(report.notCarried.find(row=>row.kind==='deal')?.id,'Deals.csv row 3');
   assert.match(report.notCarried.find(row=>row.kind==='deal')!.reason,/USD/);
   assert.ok(report.notes.some(row=>row.id==='Deals.csv row 4'&&/no amount in the file/.test(row.reason)));
@@ -54,7 +56,8 @@ test('RECORD-008 an agent moves another CRM in from its own CSV files',async()=>
   const deal=await f.db.prepare("SELECT o.id,o.value_cents,o.lifecycle,c.name FROM opportunities o JOIN companies c ON c.id=o.company_id WHERE o.title='Spring order'").first() as any;
   assert.deepEqual([deal.value_cents,deal.lifecycle,deal.name],[1052625,'won','Kettle House']);
   const notes=(await f.db.prepare("SELECT json_extract(e.payload_json,'$.text') text,l.record_type type,c.name FROM timeline_entries e JOIN timeline_entry_records l ON l.timeline_entry_id=e.id LEFT JOIN companies c ON c.id=l.record_id WHERE e.kind='import.note' ORDER BY e.occurred_at").all()).results.map(row=>Object.values(row));
-  assert.deepEqual(notes,[['Half now,\nhalf later','opportunity',null],['Likes a call','company','Kettle House'],['Met Jonas','contact',null]]);
+  assert.deepEqual(notes,[['Half now,\nhalf later','opportunity',null],['Likes a call','company','Kettle House'],['Met Jonas','contact',null],['Met at the fair','contact',null]]);
+  assert.equal(await f.db.prepare("SELECT c.name FROM contacts p JOIN companies c ON c.id=p.company_id WHERE p.email='ines@falk.example.com'").first('name'),'Falk','A lead becomes a person with the company it names');
   assert.equal(await f.db.prepare("SELECT opportunity_id FROM sales_tasks WHERE title='Send the papers'").first('opportunity_id'),deal.id);
   assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email='jonas@kettle.example.com'").first('contactability'),'do_not_contact');
  }finally{await Promise.all([f.dispose(),rm(folder,{recursive:true,force:true})]);}
