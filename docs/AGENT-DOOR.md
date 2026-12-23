@@ -1682,7 +1682,7 @@ export of sent mail with `sendsUntil`, the last day on which it sends. Then:
 - While `outOfDate` is true, an email you start (a first email, a second touch, a new
   letter) answers `send_log_out_of_date` and sends nothing. Load the export with
   `coveredTo` as the moment it was made and `sendsUntil` as before, then send the same call
-  again. An export without rows is loaded the same way and says that nothing went out. The
+  again. An export without rows, with its column names, is loaded the same way and says that nothing went out. The
   log of another tool, with other columns and no `sendsUntil`, does not count here.
 - An email a person has approved waits instead. Orbit looks again within the hour, sends it
   once the log reaches far enough, and ends it if the log shows a newer email to that person.

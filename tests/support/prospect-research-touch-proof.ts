@@ -91,9 +91,12 @@ export async function prospectResearchTouchProof({tick, bindings, door, cookie, 
   assert.equal(code(behind)?.code, 'send_log_out_of_date', JSON.stringify(behind.body));
   assert.match(behind.body.result.content[0].text, /still sends until/);
   assert.ok(done(await call('orbit.start.read', {}, 'records:read')).next.some((step: any) => step.tool === 'orbit.switch_on.load_sends'));
-  // Another tool's file, up to now, says nothing about this one. "No reply" is not an answer.
-  const another = done(await call('orbit.switch_on.load_sends', {name: 'newsletter.csv', csv: `Recipient,Outcome\nreader@other-tool.example.test,No reply\nwriter@other-tool.example.test,Replied`, coveredTo: new Date().toISOString(), idempotency_key: 'research-another-tool'}));
-  assert.deepEqual([another.oldTool.outOfDate, another.replied], [true, 1]);
+  // Another tool's file, up to now, says nothing about this one. "No reply" is not an answer, a verified address is no outcome, and a stop counts in whichever column it stands.
+  const another = done(await call('orbit.switch_on.load_sends', {name: 'newsletter.csv', csv: `Recipient,Email Status,Outcome,Lead Status\nreader@other-tool.example.test,Verified,No reply,Open\nwriter@other-tool.example.test,Verified,Replied,Open\nleaver@other-tool.example.test,Verified,No reply,Unsubscribed`, coveredTo: new Date().toISOString(), idempotency_key: 'research-another-tool'}));
+  assert.deepEqual([another.oldTool.outOfDate, another.replied, another.stopped], [true, 1, 1]);
+  // Its quiet day says nothing about the old tool either.
+  const elsewhere = done(await call('orbit.switch_on.load_sends', {name: 'newsletter-quiet.csv', csv: 'Recipient,Outcome', coveredTo: new Date().toISOString(), idempotency_key: 'research-another-quiet'}));
+  assert.equal(elsewhere.oldTool.outOfDate, true);
   // A quiet day is loaded too, and then the next refusal is about the person again.
   const quiet = done(await call('orbit.switch_on.load_sends', {name: 'quiet.csv', csv: 'to,sent_at,status', coveredTo: new Date().toISOString(), idempotency_key: 'research-quiet'}));
   assert.deepEqual([quiet.sends, quiet.oldTool.outOfDate], [0, false]);
