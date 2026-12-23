@@ -666,7 +666,8 @@ that company policy has a new revision. What still closes the answer:
 - answers that were stopped. Whoever withdraws a page that was wrong, abused or
   spammed passes `stopAnswers: true` to `orbit.forms.withdraw`, or ticks
   **Also stop agents answering what came through this page** beside **Unpublish**
-  in Settings › Forms. This also works on a page that is already withdrawn. It
+  in Settings › Forms, after **Reopen latest publication** at that form. This
+  also works on a page that is already withdrawn. It
   covers everything that came through that publication before, cannot be undone,
   and ends an answer that waits for approval. A person can still answer in Orbit.
   Publishing the page again opens it for new questions only.
