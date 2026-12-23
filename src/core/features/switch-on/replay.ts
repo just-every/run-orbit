@@ -69,30 +69,32 @@ export function replay(plan:SwitchOnPlan, period:Period, links:{page:string;cont
   // Only then is a count of what the scripts did a total. Otherwise it is what is known.
   const whole = covered==='all' && !unread;
   const total = (test:(item:Look)=>unknown) => cases.filter(test).length;
-  const known = (n:number) => logged ? `${n}${whole ? '' : ' known'}` : null, would = (n:number) => hasPlan ? String(n) : null;
+  // Who was a customer and who had said no is written on the people Orbit holds. Nobody can be counted before they are brought in.
+  const outside = total(item=>!item.person.contactId), recorded = whole && !outside;
+  const known = (n:number, sure = whole) => logged ? `${n}${sure ? '' : ' known'}` : null, would = (n:number, sure = true) => hasPlan ? `${n}${sure ? '' : ' known'}` : null;
   /** Fewer is better. More on Orbit's side proves nothing while some of what the scripts sent may be missing. */
-  const fewer = (before:number, after:number):Better => !logged || !hasPlan ? null : after<before ? 'new' : !whole ? null : after>before ? 'old' : 'same';
+  const fewer = (before:number, after:number, sure = whole):Better => !logged || !hasPlan ? null : after<before ? 'new' : !sure ? null : after>before ? 'old' : 'same';
   const compared = (label:string, before:(item:Look)=>unknown, after:(item:Look)=>unknown):ReplayMeasure =>
     ({label,old:known(total(before)),new:would(total(after)),better:fewer(total(before),total(after))});
 
-  const stopped = total(item=>item.stoppedOld.length), replies = total(item=>item.replied), held = total(item=>item.held);
+  const stopped = total(item=>item.stoppedOld.length), undated = total(item=>item.person.blocked && item.old.length && !item.stoppedOld.length), replies = total(item=>item.replied), held = total(item=>item.held);
   // Someone who now wants no email may have replied to say so.
   const missed = (item:Look) => hasPlan && item.replied && !item.planned.length && !item.person.blocked;
+  const customers = total(item=>item.customerOld.length), customersNew = total(item=>item.customerNew.length);
   const wrote = total(item=>item.old.length), wouldWrite = total(item=>item.mine.length);
   const measures:ReplayMeasure[] = [
     {...compared('People written to',item=>item.old.length,item=>item.mine.length),better:null},
     // A second email can be a follow-up, so the number alone favours neither.
     {...compared('People written to twice or more',item=>item.old.length>1,item=>item.mine.length>1),better:null},
     compared('People written to twice within a day',item=>twiceInADay(item.old),item=>twiceInADay(item.mine)),
-    // Orbit refuses these whatever is planned.
-    {label:'People who had said no (opted out, bounced or marked do not contact)',old:known(stopped),new:'0',better:stopped ? 'new' : whole ? 'same' : null},
-    compared('People who were customers already (they or their company had a won deal)',item=>item.customerOld.length,item=>item.customerNew.length),
+    // Orbit refuses these whatever is planned. A stop it holds without an earlier date may have been one already.
+    {label:'People who had said no (opted out, bounced or marked do not contact)',old:!logged ? null : undated ? `${stopped} known, ${undated} more not sure` : known(stopped,recorded),new:'0',better:stopped ? 'new' : recorded && !undated ? 'same' : null},
+    {label:'People who were customers already (they or their company had a won deal)',old:known(customers,recorded),new:would(customersNew,!outside),better:fewer(customers,customersNew,recorded)},
     {label:'Days from first email to follow-up (middle value)',old:followUpDays(cases.flatMap(item=>item.newcomer ? [item.old] : [])),new:followUpDays(cases.map(item=>item.mine)),better:null},
     {label:'People known to have replied to what was really sent',old:logged ? `${replies} known` : null,new:null,better:null},
     {label:'People who replied and whom Orbit had no plan to write to',old:logged && hasPlan ? `${total(missed)} known` : null,new:would(0),better:total(missed) ? 'old' : null},
   ];
 
-  const undated = total(item=>item.person.blocked && item.old.length>item.stoppedOld.length), outside = total(item=>!item.person.contactId);
   // The end is not included, so a period up to midnight ends on the day before.
   const span = `From ${day(period.from)} to ${day(new Date(Date.parse(period.to)-1).toISOString())} (UTC)`, mark = (n:number, words:string) => n ? words : '';
   const saved = cases.flatMap(item=>item.person.planned.flatMap(send=>send.sendAt && send.sendAt>=period.from && send.sendAt<period.to ? [send.savedAt] : [])).sort().at(-1);
@@ -114,7 +116,7 @@ export function replay(plan:SwitchOnPlan, period:Period, links:{page:string;cont
       saved ? `Orbit's side is a plan last saved on ${day(saved)}, ${saved>period.from ? 'so it may draw on what had already happened' : 'before these dates'}. It assumes your scripts stopped and Orbit started on ${day(period.from)}, so anyone written to before then is held back for you. Had Orbit been in use earlier, it might have written to some of them. It does not replay sending hours, daily limits, permission checks or your own yes.`
         : 'No planned email has a time in this period, so what Orbit would have sent is unknown.',
       'An email that was never sent cannot show whether it would have brought a reply.',
-      `Orbit knows customers only from won deals and replies only from people it holds${mark(outside,`, and ${outside} of these ${people(cases.length)} ${outside===1 ? 'is' : 'are'} not in Orbit`)}.`,
+      `Orbit knows customers only from won deals and replies only from people it holds${mark(outside,`, and ${outside} of these ${people(cases.length)} ${outside===1 ? 'is' : 'are'} not in Orbit. Bring them and their deals over and run this again to count them`)}.`,
       `Orbit's 0 for people who had said no is its rule, not a count: it refuses everyone it holds a stop for, and cannot know of a no that never reached it.${undated ? ` ${people(undated)} your scripts wrote to ${undated===1 ? 'is' : 'are'} marked not to contact now, but Orbit recorded that later or without a date, so whether they had already said no is unknown.` : ''}`,
       'Emails sent by hand, from a connected mailbox or by Orbit itself are not counted as your scripts\' emails.',
     ].filter(sentence=>typeof sentence==='string'),
