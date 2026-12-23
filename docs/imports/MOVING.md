@@ -66,7 +66,7 @@ A sequence in the old tool can go on for days after the move. Orbit cannot see t
 4. An agent’s first email to somebody in a loaded list is refused, unless you approve that very email. So is a second email to somebody the old tool wrote to after Orbit’s first.
 5. A list of sent mail rarely says who wants no more. Each time, also ask the old tool for the people who opted out or answered since the last export. Your agent records each opt-out in Orbit and shows you who waits for an answer.
 
-An email the old tool sends later on the same day is in nobody’s list yet. Give each person to one tool only: take the people whom Orbit will write to out of the old sequence.
+Orbit cannot know what the old tool will send later the same day or on the days after. Give each person to one tool only: take the people whom Orbit will write to out of the old sequence. If you cannot take them out, and the old sequence can still reach them, let their first email from Orbit wait until the old tool has stopped. Otherwise the same person can get both.
 
 ## Suppression, review and undo
 

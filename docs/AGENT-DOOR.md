@@ -1690,9 +1690,11 @@ export of sent mail with `sendsUntil`, the last day on which it sends. Then:
 - To name another last day, load an export with the new `sendsUntil`. The newest file that
   names one counts. It can be at most two years ahead.
 
-Orbit cannot see what the old tool sends later on the same day, and a person's own emails and
-scheduled messages do not wait for the log. Ask the owner to take the people you will write to
-out of the old sequence.
+Orbit cannot see what the old tool sends later on the same day or on the days after, and a
+person's own emails and scheduled messages do not wait for the log. Ask the owner to take the
+people you will write to out of the old sequence. If nobody can, and the sequence can still
+reach them, propose their first email for the day after `sendsUntil`, or say plainly when you
+ask for a yes that the old tool may write to the same person too.
 
 ### Show what would have happened
 
