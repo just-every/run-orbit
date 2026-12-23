@@ -15,6 +15,7 @@ import type {PlatformBindings} from '../../src/core/platform/assets';
 import {undoCsvMove} from '../../scripts/move-csv';
 import {applyReview} from '../../scripts/move-hubspot';
 import {agentConnection} from '../../scripts/orbit-connection';
+import {undoMove} from '../../scripts/pipedrive-undo';
 import {finish, json} from './crm-import-flow';
 
 type Policy = ReturnType<typeof heldPolicy>;
@@ -58,11 +59,11 @@ export async function importSwitchProof({bindings, cookie, sign, door, adopt, ke
     await adopt(held);
     const plan = async (account = source.account) => json(await (await agent())('imports/dry-run', 'POST', {...source, account}));
     await approve(await waits(plan()));
-    const review = await plan(), confirm = {fingerprint: review.fingerprint, confirmed: true};
+    const run = await agent(), review = await json(await run('imports/dry-run', 'POST', source)), confirm = {fingerprint: review.fingerprint, confirmed: true};
     const {next_offset: _next, _notice, ...same} = review, {job, undo: _undo, ...saved} = await json(await ask(`imports/${review.id}`));
     assert.deepEqual(same, saved, 'the person’s own session reads the same review'); assert.equal(job, null); assert.equal(review.rows.length, 250);
     const step = async () => json(await (await agent())(`imports/${review.id}/apply`, 'POST', confirm));
-    const first = await waits(step());
+    const first = await waits(applyReview(run, review));
     await approve(first);
     await adopt(autonomousPolicy());
     const checkpoint = async () => (await json(await ask(`imports/${review.id}`))).job.checkpoint as number;
@@ -134,6 +135,16 @@ export async function importSwitchProof({bindings, cookie, sign, door, adopt, ke
     assert.equal((await applyReview(await agent(), {id: again.id, fingerprint: again.fingerprint})).state, 'completed');
     assert.equal(await here(), 250);
     assert.deepEqual(await undoCsvMove(await agent(), again), {state: 'undone', takenBack: (await json(await ask(`imports/${again.id}`))).undo.dispositions.length, kept: []});
+    const fresh = await plan();
+    assert.notEqual(fresh.id, review.id, 'the same files planned again are a new review, not the one taken back');
+    await finish(session, fresh);
+    // A part never begun goes out at once, and the one before it waits for a yes. The same command then goes on with that one.
+    let left = [fresh, await plan('Late part')].map(({id, fingerprint}, batch) => ({batch, id, fingerprint, completed: !batch}));
+    const back = async () => undoMove(await agent(), left, () => {}, async rest => {left = rest;});
+    await adopt({...held, rules: [...held.rules, {id: 'standard', class: 'standard', do: 'autonomous'}]} as Policy);
+    await approve(await waits(back()));
+    assert.deepEqual(await back(), []); assert.deepEqual(left, []);
+    await adopt(autonomousPolicy());
     const last = await plan('Last file');
     await finish(session, last);
     // Somebody this file holds back also says it themselves. That stays when the file is taken back.

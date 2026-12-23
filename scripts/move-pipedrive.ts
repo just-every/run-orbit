@@ -8,7 +8,7 @@ import {applyReview, orbitConnection, type RequestOrbit} from './move-hubspot';
 import {applyBatches, location, reviewBatches, type Batch, type Item} from './pipedrive-batches';
 import {readNewerExport, type NewerExport} from './pipedrive-newer';
 import type {Finding} from './pipedrive-tables';
-import {undoMove} from './pipedrive-undo';
+import {undoMove, type Kept} from './pipedrive-undo';
 
 interface Settings {
  owner:{editable:boolean}|null; workspace:{timezone:string; currency:string};
@@ -130,17 +130,19 @@ async function main(){
   console.log(JSON.stringify(short(plan),null,1));
   return;
  }
- const saved = JSON.parse(await readFile(output,'utf8')) as {origin:string; timezone:string; readAt:number; digest:string; plan:ReturnType<typeof report>; progress?:Progress[]};
+ const saved = JSON.parse(await readFile(output,'utf8')) as {origin:string; timezone:string; readAt:number; digest:string; plan:ReturnType<typeof report>; progress?:Progress[]; undone?:{stays:Kept[]}};
  if(args[0]==='undo'){
   if(saved.origin!==origin) throw new Error(`This receipt is of the move to ${saved.origin}.`);
-  const undone = await undoMove(request,saved.progress??[],words=>console.error(words));
-  await writeFile(output,JSON.stringify({...saved,progress:undefined,applied:undefined,undone:{stays:undone}},null,2)+'\n',{mode:0o600});
+  const keep = (progress:Progress[]|undefined,stays:Kept[]) => writeFile(output,JSON.stringify({...saved,progress,applied:undefined,undone:{stays}},null,2)+'\n',{mode:0o600});
+  const undone = await undoMove(request,saved.progress??[],words=>console.error(words),keep,saved.undone?.stays);
+  await keep(undefined,undone);
   console.log(JSON.stringify({stays:undone.length,records:undone},null,1));
   return;
  }
  // A visit booked for tomorrow is work today and history next week. Read the export as it was planned.
  const source = await readNewerExport(values.manifest,{now:saved.readAt,timezone});
  if(saved.origin!==origin || saved.timezone!==timezone || saved.digest!==source.digest) throw new Error('The export, the manifest, the time zone or the Orbit address changed after the plan. Plan again with a new receipt file.');
+ saved.undone = undefined;
  const applied = await applyMove(request,source,new Set(saved.plan.staysBehind.map(id)),saved.progress??[],async progress=>{saved.progress = progress; await writeFile(output,JSON.stringify(saved,null,2)+'\n',{mode:0o600});},words=>console.error(words));
  await writeFile(output,JSON.stringify({...saved,applied},null,2)+'\n',{mode:0o600});
  console.log(JSON.stringify(short(applied),null,1));

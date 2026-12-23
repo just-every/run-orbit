@@ -30,15 +30,17 @@ export function agentConnection(origin:string, key:string, waitingFile:string, s
   const {[name]:_,...rest} = waiting(), next = value ? {...rest,[name]:value} : rest;
   if(Object.keys(next).length) writeFileSync(waitingFile,JSON.stringify(next),{mode:0o600}); else rmSync(waitingFile,{force:true});
  };
- const answered = new Set<string>();
+ const answered = new Set<string>(), plans = new Map<string,string>();
  // A command that ends well needs its answered calls no more. One that still waits asks for them again.
  const done = (name:string) => {
   if(!answered.size) process.once('exit',code=>{if(!code) for(const name of answered) keep(name);});
   answered.add(name);
  };
 
+ const nameOf = (tool:string, args:object) => createHash('sha256').update(JSON.stringify([origin,tool,args])).digest('hex');
+
  async function call<T>(tool:string, args:object, write:boolean):Promise<T>{
-  const name = createHash('sha256').update(JSON.stringify([origin,tool,args])).digest('hex'), held = write ? waiting()[name] : undefined;
+  const name = nameOf(tool,args), held = write ? waiting()[name] : undefined;
   const step = held ?? randomUUID(), body = JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:tool,
    arguments:write ? {...args,idempotency_key:step} : args,_meta:{'io.modelcontextprotocol/protocolVersion':protocol}}});
   for(let tries=1;;tries++){
@@ -98,8 +100,11 @@ export function agentConnection(origin:string, key:string, waitingFile:string, s
   if(path==='imports' && method==='GET') return Response.json(await call('orbit.imports.read',{},false));
   if(path==='imports/dry-run'){
    const plan = await call<Lists & {id:string}>('orbit.imports.plan',body as object,true);
+   plans.set(plan.id,nameOf('orbit.imports.plan',body as object));
    return Response.json(await whole(plan.id,plan));
   }
+  // The command has this review in its receipt now. A later plan of the same files is a new one.
+  if(id && action!=='undo' && plans.has(id)) keep(plans.get(id)!);
   if(id && action==='apply') return Response.json(await call('orbit.imports.apply',{id,fingerprint:(body as {fingerprint:string}).fingerprint},true));
   if(id && action==='undo') return Response.json(await whole(id,await call<Lists>('orbit.imports.undo',{id},true)));
   if(id) return Response.json(await whole(id,await call<Lists>('orbit.imports.read',{id},false)));
