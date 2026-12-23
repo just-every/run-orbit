@@ -10,6 +10,12 @@ export const orbitAnswers = {
     next:`Resend the same call with the same idempotency_key at or after ${f.retry_at}; carry on with other work meanwhile.`}),
   sending_limit: f=>({message:`Orbit's sending pace holds this email for now${f.reason?`: ${f.reason}`:''}. Nothing was sent.`,
     next:`Resend the same call with the same idempotency_key at or after ${f.retry_at}; carry on with other work meanwhile.`}),
+  already_approved: f=>({message:`This email is approved already and has not been sent yet. Orbit sends it once, by itself, at ${f.leaves_at}.`,
+    next:'Do not send it again and do not ask again; carry on with other work. orbit://outreach/<message_id> says when it has gone, or why it did not.'}),
+  draft_declined: {message:'A person said no to this exact email. Their yes to others does not cover it, so nothing was sent.',
+    next:'Leave it unsent and carry on with other work. If they ask for other words, change the draft with orbit.drafts.update and send that revision.'},
+  approval_expired: {message:'It ran out unanswered and nothing was sent.',
+    next:'Ask again with a new idempotency_key when the owner is there.'},
   already_contacted: f=>({message:`Orbit did not send this ${f.asked?'answer':'first email'}, because the company's own scripts already wrote to ${f.recipient??'this person'}${f.asked?' since they asked':''}: ${f.sends??'one or more'} email${f.sends===1?'':'s'} in the loaded send log${typeof f.last_sent_at==='string'?`, the last on ${f.last_sent_at.slice(0,10)}`:', time unknown'}.${f.late?' That log was loaded after you asked for approval, so the person approving had not been told.':''}`,
     next:f.late?'Send the call again with a new idempotency_key. The person approving will then see the earlier contact and can decide.'
       :`Leave this person to the person you work for. The draft is saved at ${f.draft_url}, where they can approve and send it themselves; if the log is wrong they can remove the file at ${f.log_url}. You can also put the email on that page with orbit.switch_on.propose and say why it is worth sending. Check other people with orbit.switch_on.read and carry on with those not in the log.`}),

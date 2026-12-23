@@ -97,8 +97,7 @@ try {
   assert.equal((await send({...reply,message_id:first.id,idempotency_key:key()})).code,'resource_unavailable');
   await adopt(heldPolicy());
   const approval = await pending(trial,reply);
-  assert.ok(approval.items.includes('Subject: '+answer.subject));
-  assert.ok(approval.items.includes('Body: '+answer.body));
+  assert.deepEqual([approval.subject,approval.text],[answer.subject,answer.body]);
   assert.deepEqual(approval.recipients,[answer.recipientEmail]);
   const sent = await approval.approve();
   assert.equal(sent.data?.state,'accepted',sent.data?.failure??sent.code);

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {approvedEmails} from '../../src/core/features/agent-door/prospect-contact';
 import {answerRequest, requestShown} from './approve-request';
+import {prospectFixtureSender} from './prospect-first-contact-proof';
 import type {ResearchTouchContext} from './prospect-research-touch-proof';
 
-const minute = 60_000, day = 86_400_000;
+const minute = 60_000;
 
 /** PROSPECT-003: under a policy that lets everything run, the owner says yes to the first email the company starts.
  * That yes covers the later ones until they take it back, and never sends more than the email it answered. */
@@ -59,10 +61,8 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
   // Yes, twice at once: one email and one standing approval. Another waiting request keeps its own answer.
   const approvedLead = await lead(), approved = await first(approvedLead), waiting = await first(await lead());
   const yes = request(await approved.send()), other = request(await waiting.send()), review = await shown(yes);
-  assert.deepEqual([review.approvers, review.yes], [['role:owner'], 'standing']);
-  assert.match(review.standing.words, /without asking you, until you take it back on the Agents page/);
-  assert.equal((await answer(yes, {...review, yes: undefined})).status, 409);
-  assert.equal((await answer(yes, {...review, yes: 'once'})).status, 409);
+  assert.deepEqual([review.approvers, review.yes], [['person:business-owner'], 'standing']);
+  assert.match(review.standing.words, /^First emails to people who have not written to your company, and one follow-up to each\./);
   assert.equal(sends.length, start);
   const answers = await Promise.all([answer(yes, review), answer(yes, review)]);
   assert.ok(answers.some(item => item.status === 200), JSON.stringify(answers.map(item => item.status)));
@@ -88,7 +88,7 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
   assert.equal(done(await secondTouch(approvedLead, approvedMail.id)).state, 'accepted');
   assert.equal(sends.length, start + 3);
 
-  // A yes given after hours sends nothing then. It stands, and the email goes in hours without another question.
+  // A yes given after hours counts. Nothing goes then, and the email goes once when the hours open, without another call.
   const hours = new Date().setUTCHours(17, 58, 0, 0) - Date.now();
   assert.ok(hours > 0);
   tick(hours);
@@ -96,13 +96,15 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
   const lateLead = await lead(), late = await first(lateLead), evening = request(await late.send()), asked = await shown(evening);
   tick(3 * minute);
   assert.equal((await answer(evening, asked)).status, 200);
-  assert.equal(error(await late.send()).code, 'outside_sending_hours');
+  const kept = done(await late.send()), leaves = () => approvedEmails({...bindings, ...prospectFixtureSender}, true);
+  assert.equal(kept.state, 'scheduled');
+  await leaves();
   assert.equal(sends.length, start + 3);
-  do tick(day); while ([0, 6].includes(new Date().getUTCDay()));
-  tick(-60 * minute);
+  tick(Date.parse(kept.leaves_at) + minute - Date.now());
   await adopt(autonomousPolicy());
-  assert.equal(done(await (await first(lateLead)).send()).state, 'accepted');
+  await Promise.all([leaves(), leaves()]);
   assert.equal(sends.length, start + 4);
+  assert.equal(await db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(kept.id).first('state'), 'accepted');
   await takeBack();
   assert.equal(await db.prepare('SELECT count(*) n FROM agent_door_standing_approvals WHERE revoked_at IS NULL').first('n'), 0);
   console.log(JSON.stringify({proof: 'PROSPECT-003.first-email-yes', declined: 0, sent: sends.length - start}));

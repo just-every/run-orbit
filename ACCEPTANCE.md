@@ -709,7 +709,7 @@ Core · published · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS
 
 Core · published · **done** · Cites BASE-MAIL-001, BASE-ROLE-001, BASE-OPS-003 · Rules D-1
 
-**Requirement.** A draft can be written at any time. Sending outside 08:00–18:00 Monday to Friday in the contact's timezone, or the workspace timezone when the contact has none, requires a second confirmation naming the recipient's local time; a scheduled send waits for the next permitted minute. An agent's answer to a person's own enquiry or latest letter may go at any time; an agent's other email outside the window is refused with the next permitted time. The default is the window in this clause, with no holiday calendar.
+**Requirement.** A draft can be written at any time. Sending outside 08:00–18:00 Monday to Friday in the contact's timezone, or the workspace timezone when the contact has none, requires a second confirmation naming the recipient's local time; a scheduled send waits for the next permitted minute. An agent's answer to a person's own enquiry or latest letter may go at any time; an agent's other email outside the window is refused with the next permitted time, unless a person approved that exact email: then it is kept, says when it goes and leaves once at the next permitted minute, if nothing ended the approval first. The default is the window in this clause, with no holiday calendar.
 
 **Acceptance.**
 1. Approve outside recipient-local quiet hours, including daylight-saving boundaries; require the extra immediate confirmation or delay the schedule to the permitted window.
@@ -1991,7 +1991,7 @@ Core · target · **partial** · Cites SIGNAL-004, SIGNAL-006, ENRICH-001, AGENT
 
 Core · target · **partial** · Cites ACTION-003, ACTION-004, ACTION-005, OUT-001, OUT-014, OUT-017, BASE-AGENT-007 · Rules D-1, D-2, D-3
 
-**Requirement.** The agent prepares and executes the first touch where the company authorizes it and the channel allows it. Save the exact revision, named sender, recipient or destination, reason, copy or opener, relationship and supporting evidence. A timing or eligibility gap leads to further research or a sourced skip. Execution requires the current saved action and its checks. Use Orbit's existing one-to-one action for email and the same policy, attribution and reconciliation controls for any other permitted route. Give a person only the step described in PROSPECT-004 when an actual limit applies.
+**Requirement.** The agent prepares and executes the first touch where the company authorizes it and the channel allows it. Save the exact revision, named sender, recipient or destination, reason, copy or opener, relationship and supporting evidence. A timing or eligibility gap leads to further research or a sourced skip. Execution requires the current saved action and its checks. Use Orbit's existing one-to-one action for email and the same policy, attribution and reconciliation controls for any other permitted route. The first email the company starts waits for the owner's yes, unless company policy names customer sends and lets them run. The owner says yes to one email or to later ones too, and can take that back. A No to an exact email holds under a lasting yes. Give a person only the step described in PROSPECT-004 when an actual limit applies.
 
 **Acceptance.**
 

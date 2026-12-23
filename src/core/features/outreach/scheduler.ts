@@ -10,24 +10,25 @@ export async function schedulerStatus(db:D1Database,now=new Date()){
 
 // A shared lease bounds activity across isolates. Item claims in dispatchDue
 // remain the authority for sending, including a request racing the Cron.
-export async function runRequestTimers(db:D1Database,mail?:OutboundMail){
+/** `approved` sends or ends the emails a person approved while something held them. */
+export async function runRequestTimers(db:D1Database,mail?:OutboundMail,approved?:()=>Promise<void>){
  const at=Date.now();
  const claim=await db.prepare(`INSERT INTO runtime_controls(name,value) VALUES('outreach_request',?)
   ON CONFLICT(name) DO UPDATE SET value=excluded.value
   WHERE json_extract(runtime_controls.value,'$.at')<=?-CASE WHEN json_extract(runtime_controls.value,'$.running')=1 THEN 30000 ELSE 5000 END RETURNING name`)
   .bind(JSON.stringify({at,running:true}),at).first<{name:string}>();
  if(!claim)return;
- try{await runOrbitTimers(db,mail,new Date(),{mail:1,evaluations:1,transitions:50});}
+ try{await runOrbitTimers(db,mail,new Date(),{mail:1,evaluations:1,transitions:50});await approved?.();}
  finally{await db.prepare("UPDATE runtime_controls SET value=? WHERE name='outreach_request' AND json_extract(value,'$.at')=?").bind(JSON.stringify({at:Date.now(),running:false}),at).run();}
 }
 
 // Installation-local health never travels with customer archives. Only the
 // hosted scheduled handler writes it, so HTTP reads cannot pretend it ran.
-export async function runHostedTimers(db:D1Database,mail?:OutboundMail){
+export async function runHostedTimers(db:D1Database,mail?:OutboundMail,approved?:()=>Promise<void>){
  const startedAt=new Date().toISOString();
  const save=(value:unknown)=>db.prepare("INSERT INTO runtime_controls(name,value) VALUES('outreach_timer',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").bind(JSON.stringify(value)).run();
  const previous=await schedulerStatus(db);
  await save({startedAt,...previous.lastRunAt?{completedAt:previous.lastRunAt}:{}});
- try{await(mail?.company?flushStops(db,mail.company):disconnectCompanyMail(db));await runOrbitTimers(db,mail);await save({startedAt,completedAt:new Date().toISOString()});}
+ try{await(mail?.company?flushStops(db,mail.company):disconnectCompanyMail(db));await runOrbitTimers(db,mail);await approved?.();await save({startedAt,completedAt:new Date().toISOString()});}
  catch(error){await save({startedAt,failed:true});throw error;}
 }

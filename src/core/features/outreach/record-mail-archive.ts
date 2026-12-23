@@ -1,4 +1,5 @@
 import {archiveSubmissionClaim} from './submission';
+import {approvedWaits} from './approved-wait';
 import type {ArchiveTable} from '../records/archive-schema';
 import type {FoldArchiveTable} from '../records/archive-fold-catalog';
 
@@ -26,7 +27,7 @@ export function preRecordMailCatalog(catalog:ArchiveTable[]):ArchiveTable[]{
 export function restoreMailDispatchStatements(db:D1Database, table:'outbound_messages'|'record_mail_outbound_messages',at:string) {
  return [
   db.prepare(`UPDATE ${table} SET state='cancelled',failure='Archive restored; review and approve again before sending',updated_at=?
-   WHERE state='scheduled' OR (state='draft' AND ?='record_mail_outbound_messages')`).bind(at,table),
+   WHERE state='scheduled' OR ${approvedWaits(table)} OR (state='draft' AND ?='record_mail_outbound_messages')`).bind(at,table),
   db.prepare(`UPDATE ${table} SET state=CASE WHEN state='queued' THEN 'delivery-unknown' ELSE state END,
    mailbox_submission_claimed=?,failure=COALESCE(failure,'Archive restored; reconcile the interrupted submission before sending again'),updated_at=?
    WHERE state IN('queued','reconciling','delivery-unknown')`).bind(archiveSubmissionClaim,at),

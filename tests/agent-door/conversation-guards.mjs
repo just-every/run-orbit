@@ -282,7 +282,7 @@ try {
   assert.equal((await closed.send(input)).code,'outside_sending_hours');
   const preview = await closed.operator('workbench/drafts/'+saved.id+'/approval-preview');
   assert.equal(preview.quietHours,true);
-  assert.equal((await closed.send({...input,quietHoursConfirmation:preview.localTime})).code,'outside_sending_hours');
+  assert.equal((await closed.send({...input,quietHoursConfirmation:preview.localTime,idempotency_key:key()})).code,'undeclared_arguments');
   assert.equal(closed.sends.length,1);
   console.log('PASS quiet hours require the native human confirmation path');
 } finally { await closed.worker.dispose(); }

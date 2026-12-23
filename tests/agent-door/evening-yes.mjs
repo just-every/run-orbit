@@ -1,0 +1,240 @@
+// After build: pnpm exec tsx tests/agent-door/evening-yes.mjs
+// The owner answers when they have time. On the emitted Worker with a moved clock: an agent asks at night, the paired
+// Business shows the exact email, the owner says yes at night, and the email leaves once when the recipient's day
+// begins. The same for a sending limit. Whatever ends the yes in between stops it. Invented people only.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {formsWorker} from '../support/forms-worker.ts';
+import {mailTransportKeys} from '../support/mail-transport-client.ts';
+import {supplyMail} from './supply-mail.mjs';
+import {weekClock} from './week-clock.mjs';
+
+const day = 86_400_000, hour = 3_600_000, timezone = 'America/Chicago', key = () => crypto.randomUUID();
+// A Monday in Chicago winter time.
+const monday = Date.UTC(2027,0,11,6), instant = (days,hours) => new Date(monday+days*day+hours*hour).toISOString();
+const clock = await weekClock(instant(0,9)), provider = mailTransportKeys(), sends = [];
+const worker = await formsWorker({sends,parseKey:provider.bindings.SENDGRID_PARSE_PUBLIC_KEY,eventKey:provider.bindings.SENDGRID_WEBHOOK_PUBLIC_KEY,timezone,config:clock.config});
+const {native,sendCall,today,tick,stop} = worker, open = autonomousPolicy();
+const at = async (days,hours,policy=open) => { await clock.set(instant(days,hours),worker.request); await worker.adopt(policy); };
+const said = (step,value='') => console.log(`${new Date().toISOString()} | ${step} | emails sent ${sends.length}${value ? ' | '+value : ''}`);
+const page = async path => (await (await native(path)).text()).replace(/<(script|style)[\s\S]*?<\/\1>/g,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+async function operator(path,body,method) {
+  const response = await native('/api/v1/'+path,body,method);
+  assert.ok(response.ok,path+' '+response.status+' '+await response.clone().text());
+  return response.json();
+}
+const mail = supplyMail({worker,provider,sends,operator});
+async function door(tool,args,scope) {
+  const body = await (await sendCall('orbit.'+tool,args,scope)).json();
+  assert.ok(body.result,JSON.stringify(body.error));
+  const {result} = body, meta = result._meta;
+  return {data:result.isError || meta['com.runeditrun/approval'] ? undefined : result.structuredContent,error:meta['com.runeditrun/error'],request:meta['com.runeditrun/approval']?.id,
+    asked:meta['com.runeditrun/business-request'],text:result.content?.[0]?.text ?? ''};
+}
+async function done(tool,args,scope) {
+  const {data,text} = await door(tool,args,scope);
+  assert.ok(data,tool+' '+text);
+  return data;
+}
+async function lead() {
+  const id = key().slice(0,8), {results:[person]} = await done('prospects.add',{source:{name:'Evening',asOf:new Date().toISOString()},idempotency_key:id,
+    leads:[{company:{name:'Synthetic '+id,domain:id+'.example.test'},person:{name:'Reader '+id,email:'reader@'+id+'.example.test'},
+      fit:{value:'fit',reason:'Synthetic project'},eligibility:{value:'supports',basis:'Test directory'}}]},'prospects:write');
+  return {...person,email:'reader@'+id+'.example.test'};
+}
+const words = 'The workshop guide covers reporting.\n\nWould a short look help?';
+async function draft(person,subject='Workshop information') {
+  const {id} = await done('drafts.create',{kind:'opportunity',id:person.opportunityId,contact_id:person.contactId,subject,body:words,idempotency_key:key()},'drafts:write');
+  return (await done('drafts.read',{id},'drafts:read')).draft;
+}
+/** The agent's one step for a stranger. `again` repeats the same call; `fresh` asks anew. */
+async function first(person) {
+  const saved = await draft(person), args = {id:saved.id,revision:saved.revision,evidence_id:person.firstEmailEvidenceId};
+  const same = {...args,idempotency_key:key()}, send = input => door('prospects.contact',input,'outreach:send');
+  return {person,saved,...await send(same),again:() => send(same),fresh:() => send({...args,idempotency_key:key()})};
+}
+async function second(person,message) {
+  const saved = await draft(person,'Once more'), args = {id:saved.id,revision:saved.revision,opportunity_id:person.opportunityId,contact_id:person.contactId,
+    evidence_id:person.firstEmailEvidenceId,message_id:message,reply_signal_id:null,idempotency_key:key()}, send = () => door('prospects.continue',args,'outreach:continue');
+  return {person,saved,...await send(),again:send};
+}
+/** The owner reads the page and presses a button. */
+async function owner(letter,yes='once',times=1) {
+  assert.ok(letter.request,letter.text);
+  const path = '/agents/api/approvals/'+letter.request, {approval} = await (await native(path)).json();
+  const answers = await Promise.all(Array.from({length:times},() => native(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256,yes})));
+  assert.ok(answers.some(answer => answer.status===200),await answers[0].clone().text());
+  assert.ok(answers.every(answer => [200,409].includes(answer.status)));
+  return approval;
+}
+const receipt = async id => {
+  const {result} = await (await sendCall('',{uri:'orbit://outreach/'+id},'drafts:read')).json();
+  return JSON.parse(result.contents[0].text);
+};
+const standing = async () => (await (await native('/agents/api/standing')).json()).standing.filter(row => !row.revoked_at);
+const takeBack = async () => { for (const row of await standing()) assert.equal((await native('/agents/api/standing/'+row.id+'/take-back',{})).status,200); };
+const to = () => sends.at(-1).personalizations[0].to[0].email;
+/** The email the owner approved is kept, says when it goes and does not go before. */
+async function waits(letter,leaves,why='sending hours') {
+  const {data} = await letter.again();
+  assert.equal(data?.state,'scheduled',JSON.stringify(data));
+  if (leaves) assert.equal(data.leaves_at,leaves);
+  assert.match(data.failure,new RegExp(why));
+  assert.equal((await receipt(data.id)).leaves_at,data.leaves_at);
+  return data;
+}
+/** Something ended the yes: nothing left and nothing leaves. The receipt says why. */
+async function stopped(letter,reason) {
+  const {data} = await letter.again(), {state,failure,leaves_at} = await receipt(data.id);
+  assert.ok(['draft','cancelled'].includes(state) && !leaves_at,state);
+  assert.match(failure,reason);
+  assert.ok(!sends.some(sent => sent.personalizations[0].to[0].email===letter.person.email && sent.subject===letter.saved.subject),failure);
+  said('stopped',failure);
+}
+
+try {
+  // In hours: the owner answers an hour after the agent asked. The email goes at once.
+  await at(0,14);
+  const slow = await first(await lead());
+  await at(0,15);
+  await owner(slow);
+  assert.equal((await slow.again()).data?.state,'accepted');
+  assert.equal(sends.length,1);
+  said('a yes an hour later','sent at once');
+  const {id:reached} = (await slow.again()).data;
+
+  // Monday, 21:00. The agent can ask, and the paired Business shows the owner exactly what will go out.
+  await at(0,21);
+  const night = await first(await lead());
+  assert.ok(night.request,night.text);
+  assert.equal(night.asked.tool,'native_approval.reference');
+  const shown = await (await today(night.asked.arguments)).json();
+  assert.equal(shown.state,'pending',JSON.stringify(shown));
+  assert.deepEqual({title:shown.ask.title,to:shown.ask.to,subject:shown.ask.subject,text:shown.ask.text},
+    {title:'Send a first email, or answer an enquiry',to:[night.person.email],subject:night.saved.subject,text:words});
+  assert.match(shown.ask.allows,/First emails to people who have not written to your company/);
+  assert.ok(shown.ask.lines.some(line => line.includes('Outside those hours, when they next open.')),shown.ask.lines.join('\n'));
+  assert.equal(shown.standing,true);
+  said('asked at night; on the owner’s Today',JSON.stringify({title:shown.ask.title,to:shown.ask.to,subject:shown.ask.subject,text:shown.ask.text}));
+
+  // The other letters of that night, each approved for itself and each ended by something else.
+  const [changed,refused,cancelled,moved] = await Promise.all([0,1,2,3].map(async () => first(await lead())));
+  const replied = await second(slow.person,reached);
+  assert.equal(replied.request,undefined,'a person began this one, so it needs no yes');
+  assert.equal(replied.error.code,'outside_sending_hours');
+
+  // An hour later the owner says yes, to this one and later ones, twice. Nothing leaves at night.
+  await at(0,22);
+  await owner(night,'standing',2);
+  const {id} = await waits(night,instant(1,8));
+  assert.equal((await standing()).length,1);
+  const decided = await (await today(night.asked.arguments)).json();
+  assert.ok(['executed','ended'].includes(decided.state),JSON.stringify(decided));
+  assert.equal(decided.ask,undefined);
+  assert.match(await page('/agents/approvals/'+night.request),/Approved\. It leaves by itself on .*08:00/);
+  const twice = await night.fresh();
+  assert.deepEqual([twice.error.code,twice.error.leaves_at],['already_approved',instant(1,8)]);
+  const {messages} = await operator('workbench/opportunities/'+night.person.opportunityId+'/messages');
+  assert.deepEqual([messages[0].state,messages[0].scheduledAt],['scheduled',instant(1,8)]);
+  assert.doesNotMatch(await page('/agents'),new RegExp('Draft to Reader '+night.person.email.slice(7,15)));
+  for (const letter of [changed,refused,cancelled,moved]) { await owner(letter); await waits(letter,instant(1,8)); }
+  await Promise.all([tick(),tick()]);
+  assert.equal(sends.length,1);
+  said('yes at night, pressed twice; the Business reads '+decided.state,'kept, leaves '+instant(1,8));
+
+  // A new first email under the lasting yes is not kept for the agent. The same call works when the day begins.
+  const alone = await first(await lead());
+  assert.deepEqual([alone.error?.code,alone.error?.retry_at],['outside_sending_hours',instant(1,8)]);
+
+  // An approved draft cannot be reworded under its yes, only thrown away.
+  assert.equal((await door('drafts.update',{id:changed.saved.id,recipient_email:changed.person.email,subject:'Other words',body:words,expected_revision:changed.saved.revision,idempotency_key:key()},'drafts:write')).error.code,'revision_conflict');
+  await done('drafts.discard',{id:changed.saved.id,revision:changed.saved.revision,idempotency_key:key()},'drafts:write');
+  await done('contacts.record_refusal',{email:refused.person.email,source:'Telephone',idempotency_key:key()},'records:write');
+  await operator('workbench/messages/'+(await cancelled.again()).data.id+'/cancel',{});
+  const deal = await operator('records/opportunity/'+moved.person.opportunityId);
+  await done('opp.lifecycle',{id:moved.person.opportunityId,state:'lost',reason:'Bought elsewhere',
+    expected_revision:(await done('records.read',{kind:'opportunity',id:deal.record.id},'records:read')).ref.revision,idempotency_key:key()},'records:write');
+
+  // Tuesday, one minute before the day begins, and then one minute after, with the timer running twice at once.
+  await at(1,8-1/60); await tick();
+  assert.equal(sends.length,1);
+  await at(1,8+1/60);
+  await Promise.all([tick(),tick()]); await tick();
+  assert.deepEqual([sends.length,to(),sends.at(-1).subject,sends.at(-1).content[0].value],[2,night.person.email,night.saved.subject,words]);
+  assert.equal((await receipt(id)).state,'accepted');
+  assert.equal((await standing()).length,1);
+  said('the day begins','sent once');
+  await stopped(changed,/Draft discarded/);
+  await stopped(refused,/./);
+  await stopped(cancelled,/Cancelled by operator/);
+  await stopped(moved,/./);
+  const {data:met} = await alone.again();
+  assert.equal(met?.state,'accepted');
+  assert.equal((await replied.again()).data?.state,'accepted');
+  assert.equal(sends.length,4);
+
+  // Tuesday night: a yes taken back, a pause and a reply. Each ends at once, also when it is undone within the minute.
+  await at(1,20);
+  await takeBack();
+  const back = await first(await lead());
+  await owner(back,'standing'); await waits(back,instant(2,8));
+  await takeBack();
+  await stopped(back,/took back their yes/);
+  const paused = await first(await lead());
+  await owner(paused); await waits(paused,instant(2,8));
+  for (const state of [true,false]) assert.equal((await native('/agents/api/pause',{paused:state})).status,200);
+  await stopped(paused,/stopped or paused agents/);
+
+  // A second touch that needs its own yes, and a person who writes back during the night.
+  const each = {...open,rules:[{id:'each',class:'external',do:'approval',approver:['role:owner'],wait:'PT12H'},...open.rules]};
+  await at(1,21,each);
+  const touch = await second(alone.person,met.id);
+  await owner(touch); await waits(touch,instant(2,8));
+  await mail.reply({email:alone.person.email,reference:sends.find(sent => sent.personalizations[0].to[0].email===alone.person.email).headers['Message-ID']});
+  await at(2,9); await tick();
+  await stopped(touch,/./);
+  assert.equal(sends.length,4);
+
+  // A sending limit is the same: ask, say yes, and it leaves when there is room.
+  await worker.adopt(open);
+  const [{id:seller}] = (await operator('settings')).operators.filter(row => row.setup_owner===1);
+  await operator('settings/sending/operators/'+seller,{oneToOnePerDay:1},'PUT');
+  const last = await first(await lead());
+  await owner(last);
+  assert.equal((await last.again()).data?.state,'accepted');
+  const limited = await first(await lead());
+  await owner(limited);
+  const {leaves_at} = await waits(limited,undefined,'sending limit');
+  await tick();
+  assert.equal(sends.length,5);
+  said('over the sending limit','kept, leaves '+leaves_at);
+  await clock.set(new Date(Date.parse(leaves_at)+60_000).toISOString(),worker.request); await worker.adopt(open);
+  await Promise.all([tick(),tick()]);
+  assert.deepEqual([sends.length,to()],[6,limited.person.email]);
+  said('there is room again','sent once');
+
+  // A request nobody answered ran out. The agent is told to ask again, with a new key.
+  await operator('settings/sending/operators/'+seller,{oneToOnePerDay:null},'PUT');
+  const ignored = await first(await lead()), {approval:{expires_at}} = await (await native('/agents/api/approvals/'+ignored.request)).json();
+  await clock.set(new Date(Date.parse(expires_at)+60_000).toISOString(),worker.request); await worker.adopt(open);
+  const over = await ignored.again();
+  assert.equal(over.error.code,'approval_expired');
+  const {message,next} = JSON.parse(over.text);
+  assert.deepEqual([message,next],['It ran out unanswered and nothing was sent.','Ask again with a new idempotency_key when the owner is there.']);
+  assert.ok((await ignored.fresh()).request);
+  assert.equal(sends.length,6);
+
+  // Stop, the evening after. The approved email ends with it.
+  await at(7,20);
+  const halted = await first(await lead());
+  await owner(halted); await waits(halted,instant(8,8));
+  await stop();
+  await clock.set(instant(8,9),worker.request); await tick();
+  const [ended] = (await operator('workbench/opportunities/'+halted.person.opportunityId+'/messages')).messages;
+  assert.equal(ended.state,'draft');
+  assert.match(ended.failure,/stopped or paused agents/);
+  assert.equal(sends.length,6);
+  said('Business Stop',ended.failure);
+  console.log('PASS a yes at any hour counts, and the email leaves once in the recipient’s hours or not at all');
+} finally { await worker.dispose(); await clock.dispose(); }

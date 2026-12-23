@@ -77,7 +77,8 @@ decides every call. It also says how these stand:
   [waits for a yes](#when-the-owner-has-to-say-yes). The send call decides again.
 - `deals.yours_without_email` counts your open deals nobody has written to yet.
   `drafts.saved` says for how many of those a first email is saved, and
-  `drafts.refused` names those where a person discarded it, when and why.
+  `drafts.refused` names those where a person discarded it or said no to sending
+  it, when and why.
 - Until `setup_confirmed` is true, a link to any page in Orbit opens first-run
   setup. The person reaches the linked page straight after they finish it.
 
@@ -1443,9 +1444,19 @@ Everything the company starts goes Monday to Friday, 08:00 to 18:00 in the
 recipient’s timezone: a researched first email, a second touch, a new letter, a
 scheduled email and a sequence. Orbit decides by the evidence the call cites: an
 enquiry in `orbit.prospects.contact`, or a `reply_signal_id` in
-`orbit.prospects.continue`. Outside the hours the others answer
-`outside_sending_hours` with the time to resend. Company policy, approval,
-sending limits, Pause, Stop and refusals apply at every hour.
+`orbit.prospects.continue`. Company policy, approval, sending limits, Pause,
+Stop and refusals apply at every hour.
+
+You can ask for a yes at any hour, and the owner can give it at any hour. An
+email they approved outside the hours, or while the sending limit is used up,
+leaves by itself once when it may: the answer has state `scheduled` with
+`leaves_at`, and so does `orbit://outreach/<id>`. Do not send it again; a second
+call for the same draft answers `already_approved`. Discarding the draft, a
+reply, a refusal, a closed deal, a yes taken back, Pause, Stop or a policy that
+now decides otherwise ends it unsent, and the receipt’s `failure` says which.
+An email that needs no yes is not kept for you. It answers
+`outside_sending_hours` or `sending_limit` with `retry_at`: send the same call
+again then, with the same `idempotency_key`.
 
 ## Make a first contact
 
@@ -1528,10 +1539,12 @@ The first email the company starts waits for the owner’s yes, even where one
 policy rule for `*` lets everything run. Read `first_email` in `orbit.start.read`
 before you call `orbit.prospects.contact`. It reads the policy as it is now:
 
-- `first_asks`: the call opens a request for the owner and sends nothing. Their
-  yes sends that email. It also stands: from then on first emails to people who
-  have not written to the company, and one follow-up to each, go without asking.
-  Ask with one email, then carry on with other work until it is answered.
+- `first_asks`: the call opens a request for the owner and sends nothing. They
+  answer it for this email only, or for this and later ones: from then on first
+  emails to people who have not written to the company, and one follow-up to
+  each, go without asking. A rule for `*` alone asks first, also one with a
+  daily cap or a review. Ask with one email, then carry on with other work until
+  it is answered.
 - `allowed`: the email goes at once. The owner’s yes stands, or company policy
   gives it: a rule for the class `external` that says `autonomous` is that yes,
   while a rule for `*` alone is not. With a daily cap or other limit the policy
@@ -1541,13 +1554,20 @@ before you call `orbit.prospects.contact`. It reads the policy as it is now:
   one email.
 - `blocked` or `not_set`: do not call. A person changes the policy.
 
-A No sends nothing and changes nothing: the next first email asks again. Each
+A No sends nothing: the next first email asks again. It also holds for that exact
+draft. A lasting yes given later does not send it, and the call answers
+`draft_declined` until the words change. Each
 request that waits needs its own answer, also after a yes to another one. The
 owner takes the yes back on the Agents page under **Standing approvals**. The
 next first email then asks again. A yes given outside the
-[sending hours](#when-it-may-be-sent) sends nothing then, but it stands: the
-request ends with `outside_sending_hours`, and you send the same draft revision
-again with a new `idempotency_key` when they open.
+[sending hours](#when-it-may-be-sent) counts, and the email leaves by itself
+when they open. A lasting yes also ends when the email it was given for is
+refused at that moment.
+
+While a request waits, and after it ran, repeat the call with the same
+`idempotency_key`. Once it ended without sending (declined, `approval_expired`
+or refused), that key is used up: ask again with a new one, after a No only with
+a changed draft or a new reason.
 
 These do not need that yes: an answer to an enquiry, a letter to somebody who has
 written back or is on a won deal, and the second touch after an enquiry’s answer
@@ -1998,10 +2018,10 @@ policy is decided again at the yes, so an act it now forbids does not run.
 Nothing runs after No, Stop, unpairing, Pause, or a withdrawn bearer, agent or
 consent. Ask again with the same `idempotency_key` under any current bearer to
 get the same request, and then its one receipt. A yes for an email also needs
-the sending limit and the evidence to allow it at that moment, and the
-recipient's sending hours unless the email answers the person's own enquiry or
-latest letter. Otherwise the request closes without sending, and the agent asks
-again with a new `idempotency_key`.
+the evidence to allow it at that moment. Otherwise the request closes without
+sending, and the agent asks again with a new `idempotency_key`. Outside the
+recipient's sending hours, or while the sending limit is used up, the approved
+email is kept and [leaves by itself](#when-it-may-be-sent) when it may.
 A policy that Business sends later must keep every earlier withdrawal. An agent
 whose consent was withdrawn returns only under a new consent.
 

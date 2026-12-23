@@ -111,7 +111,7 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
   cookie=claim.headers.get('set-cookie')!.split(';')[0];
   if(mail?.setup!==null)assert.equal((await native('/api/v1/setup',{ownerName:'Test Owner',name:'Test Business',timezone:mail?.timezone??'UTC',currency:'USD',stages:'Open\nQualified\nProposal',...mail?.setup})).status,200);
   async function settings(rev:number,detached=false,team:object[]=[]){
-   const settings=await signJws(privateKey,'test','rer-business-settings+jwt',{...claims,sub:installationId,business,jti:crypto.randomUUID(),
+   const iat=Math.floor(Date.now()/1000),settings=await signJws(privateKey,'test','rer-business-settings+jwt',{...claims,iat,exp:iat+300,sub:installationId,business,jti:crypto.randomUUID(),
     rev,values:{display_name:'Test Business'},logo:null,team,owner_id:ctx.person.sub,...(detached?{detached}:{})});
    assert.equal((await request('/api/rer/business-settings',{settings})).status,200);
   }
@@ -135,6 +135,13 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
     business,token_id:jti,token_exp:exp,iat,exp:iat+200});
    assert.equal((await request('/api/rer/agent-access/revoke',{revocation})).status,200);
   };
+  /** The paired Business reads one request for the owner's Today, with the arguments the held call gave it. */
+  const today=async(asked:Record<string,string>)=>{
+   const iat=Math.floor(Date.now()/1000);
+   const pull=await signJws(privateKey,'test','rer-native-approval-read+jwt',{v:1,iss:issuer,aud:origin,sub:installationId,business,manager:asked.actor,
+    owner:asked.owner,approval:asked.id,decision:asked.decision,jti:crypto.randomUUID(),iat,exp:iat+60});
+   return request('/api/rer/native-approval-read',{pull},{'Rer-Native-Approval-Owner-Authority':'v1','Rer-Native-Approval-Policy-Change':'v1','Rer-Business-Today':'v1'});
+  };
   const tick=async()=>{
    // The Wrangler proxy handles fetch. Dispatch Cron directly to the
    // emitted Worker in its local runtime, as in records-layout.test.ts.
@@ -144,6 +151,6 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    const result=await emitted.scheduled({cron:'* * * * *',scheduledTime:new Date()});
    assert.equal(result.outcome,'ok');
   };
-  return {request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,refresh,dispose,restart,settings,tick,retireKey,stop:()=>settings(2,true)};
+  return {request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,refresh,dispose,restart,settings,tick,today,retireKey,stop:()=>settings(2,true)};
  }catch(error){await dispose();throw error;}
 }

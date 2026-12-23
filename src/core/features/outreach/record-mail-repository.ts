@@ -3,6 +3,7 @@ import {reconcileLegacyOwnership} from '../ownership/legacy';
 import {createId} from '../../shared/ids';
 import {WorkbenchError} from '../workbench/repository';
 import {recordMailDatabase} from './record-mail-storage';
+import {shownState,shownTime} from './approved-wait';
 export type MailRecordKind='contact'|'company'|'opportunity';
 const tables={contact:'contacts',company:'companies',opportunity:'opportunities'};
 export class RecordMailRepository {
@@ -37,7 +38,7 @@ export class RecordMailRepository {
   return {id};
  }
  async history(contactId:string){
-  const messages=(await this.db.prepare(`SELECT id,draft_id AS draftId,revision,state,recipient_email AS recipientEmail,subject,body,failure,mailbox_address AS sendingMailbox,provider_thread_id AS providerThreadId,scheduled_at AS scheduledAt,next_attempt_at AS retryAfter,created_at AS createdAt FROM record_mail_outbound_messages WHERE contact_id=? ORDER BY created_at DESC`).bind(contactId).all()).results;
+  const messages=(await this.db.prepare(`SELECT id,draft_id AS draftId,revision,${shownState('record_mail_outbound_messages')} AS state,recipient_email AS recipientEmail,subject,body,failure,mailbox_address AS sendingMailbox,provider_thread_id AS providerThreadId,${shownTime('record_mail_outbound_messages')} AS scheduledAt,next_attempt_at AS retryAfter,created_at AS createdAt FROM record_mail_outbound_messages WHERE contact_id=? ORDER BY created_at DESC`).bind(contactId).all()).results;
   const drafts=(await this.db.prepare("SELECT id,subject,is_stale AS isStale,created_at AS createdAt FROM record_mail_drafts WHERE recipient_contact_id=? AND NOT EXISTS(SELECT 1 FROM timeline_entries h WHERE h.kind='draft.sent-by-hand' AND json_extract(h.payload_json,'$.draftId')=record_mail_drafts.id) ORDER BY updated_at DESC").bind(contactId).all()).results;
   const obligations=(await this.db.prepare('SELECT message_id AS messageId,operator_id AS operatorId,owner_id AS ownerId,due_at AS dueAt,closed_at AS closedAt,closed_reason AS closedReason FROM record_mail_obligations WHERE contact_id=? ORDER BY opened_at DESC').bind(contactId).all()).results;
   return {messages,drafts,obligations};

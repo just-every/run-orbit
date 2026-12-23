@@ -30,7 +30,7 @@ import {followingErasedEvents} from './event-cursor';
 import {orbitNotTools} from './not-tools';
 import {assistanceTools} from './assistance';
 import {answerScope,conversationTool} from './prospect-conversation';
-import {prospectContactTools} from './prospect-contact';
+import {approvedEmails, prospectContactTools} from './prospect-contact';
 import {prospectEvidenceTools, prospectEvidenceResource} from './prospect-evidence';
 import {prospectCallbackTools} from './prospect-callback';
 import {prospectLeadTools} from './prospect-leads';
@@ -40,6 +40,8 @@ import {refusalTools} from './refusals';
 import {orbitAnswers} from './answers';
 import {installationTrust} from './installation-trust';
 import {waitingDrafts} from '../today/waiting-drafts';
+
+export {approvedEmails};
 
 /** The drafts NOW and the Brief list, for the Agents page. */
 async function draftsWaiting(db:D1Database) {
@@ -71,14 +73,28 @@ export function orbitAgentDoor(bindings: PlatformBindings, tools: ToolDefinition
       if (metadata.scopes_supported.includes(conversationTool.scope)) metadata.scopes_supported.push(answerScope);
       return Response.json(metadata,{headers:response.headers});
     }
-    if (response?.ok && request.method === 'POST' && new URL(request.url).pathname === '/agents/api/pause') {
-      await withdrawPausedDelegations(bindings.DB);
+    if (response?.ok && request.method === 'POST') {
+      const {pathname} = new URL(request.url);
+      if (pathname === '/agents/api/pause') await withdrawPausedDelegations(bindings.DB);
+      if (/^\/(agents\/api|api\/rer)\//.test(pathname)) await endWithdrawnEmails(bindings);
     }
     return response;
   }};
 }
 
+/** A pause, a Stop, a new policy or a yes taken back also ends the approved emails that still wait, before anyone can
+ * resume. The answer to that request stands either way; the minute timer checks them again. */
+const endWithdrawnEmails = (bindings: PlatformBindings) => approvedEmails(bindings,false).catch(()=>{});
+
 export function orbitBusinessSettings(bindings: PlatformBindings) {
+  const settings = businessSettings(bindings);
+  return {...settings, async handle(request: Request) {
+    const response = await settings.handle(request);
+    if (response?.ok && request.method === 'POST') await endWithdrawnEmails(bindings);
+    return response;
+  }};
+}
+function businessSettings(bindings: PlatformBindings) {
   return createBusinessSettings({db:bindings.DB,trust:bindings.RER_BUSINESS_TRUST,
     business:{settings:1,values:['display_name','owner_name','timezone'],team:{roles:{admin:'native',member:'native'}}},team:orbitTeam(bindings.DB)});
 }

@@ -1,6 +1,7 @@
 import {bindDraftStatements} from '../obligations/repository';
 import { ApprovalRepository, type ApprovalInput } from '../outreach/approval-repository';
 import { settlementStatements } from '../outreach/settlement';
+import { shownState, shownTime } from '../outreach/approved-wait';
 import { createId } from '../../shared/ids';
 import { commercialEmailKey } from '../../../family/sales/identity';
 import { WorkbenchError, WorkbenchRepository } from './repository';
@@ -36,6 +37,6 @@ export class OutreachRepository {
       (SELECT MIN(t.occurred_at) FROM timeline_entry_records r JOIN timeline_entries t ON t.id=r.timeline_entry_id
         WHERE r.record_type='opportunity' AND r.record_id=outbound_messages.opportunity_id AND t.kind='provider.delivered'
           AND json_extract(t.payload_json,'$.messageId')=outbound_messages.id) AS deliveredAt
-      FROM (SELECT id,draft_id,revision,state,recipient_email,subject,body,provider_message_id,mailbox_address,provider_thread_id,failure,next_attempt_at,scheduled_at,created_at,opportunity_id FROM outbound_messages UNION ALL SELECT id,draft_id,revision,state,recipient_email,subject,body,provider_message_id,mailbox_address,provider_thread_id,failure,next_attempt_at,scheduled_at,created_at,opportunity_id FROM record_mail_outbound_messages) AS outbound_messages WHERE opportunity_id=? ORDER BY created_at DESC`).bind(opportunityId).all()).results;
+      FROM (${['outbound_messages','record_mail_outbound_messages'].map(mail=>`SELECT id,draft_id,revision,${shownState(mail)} AS state,recipient_email,subject,body,provider_message_id,mailbox_address,provider_thread_id,failure,next_attempt_at,${shownTime(mail)} AS scheduled_at,created_at,opportunity_id FROM ${mail}`).join(' UNION ALL ')}) AS outbound_messages WHERE opportunity_id=? ORDER BY created_at DESC`).bind(opportunityId).all()).results;
   }
 }

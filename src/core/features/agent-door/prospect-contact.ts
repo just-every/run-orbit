@@ -1,5 +1,11 @@
 import {prospectFollowUpOpen} from '../outreach/contact-follow-up-stop';
-import {defineTool, ToolRefusal, type ToolContext} from '../../../base/modules/agent-door/index.ts';
+import {defineTool, ToolRefusal, type Runtime, type ToolContext} from '../../../base/modules/agent-door/index.ts';
+import {appendEvents} from '../../../base/modules/agent-door/events.ts';
+import {preparedBy} from '../../../base/modules/agent-door/people.ts';
+import {policyState} from '../../../base/modules/agent-door/policy-store.ts';
+import {decide} from '../../../base/modules/agent-door/policy/decide.ts';
+import {installationTrust} from './installation-trust';
+import {orbitPeople} from './people';
 import {refused} from './answers';
 import {answerScope,conversation,conversationTool} from './prospect-conversation';
 import {isKnown,refuseStopped,refuseUnlinked} from './correspondence';
@@ -10,7 +16,8 @@ import {transientSubmission, type OutboundMail} from '../../platform/outbound-ma
 import {renderDraft, requireRendered} from '../drafts/render';
 import {enquiryAnswerSql, inquiryDisclosure, noMarketingSql} from '../prospecting/inquiry-authority';
 import {openDraftFence} from '../obligations/repository';
-import {ApprovalRepository} from '../outreach/approval-repository';
+import {ApprovalRepository, type OutboundMessage} from '../outreach/approval-repository';
+import {approvedMessage, approvedWaits, endWait, readWait, shownState, waitStatements, type ApprovedWait, type Later} from '../outreach/approved-wait';
 import {MailboxSendError} from '../outreach/mailbox/errors';
 import {bindOptOut, draftOptOut} from '../outreach/opt-out';
 import {draftMailDatabase, isRecordMailDatabase, recordMailDatabase, recordMailRecipientScope} from '../outreach/record-mail-storage';
@@ -19,13 +26,14 @@ import {currentSubmission,returnRouteStatement,type SubmissionAdmission} from '.
 import {deferral} from '../outreach/sending-limits';
 import {needsPerson, openCompanyMail, type CompanyGate} from '../outreach/company-mail';
 import {heldMessage, relayOptedOut, relayReceipt, relayStopStatements} from '../outreach/company-mail-sends';
-import {nextPermitted, permitted} from '../outreach/time';
+import {localTime, nextPermitted, permitted} from '../outreach/time';
 import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../records/suppression';
 import {WorkbenchError} from '../workbench/repository';
 import {ProspectEvidence} from '../prospecting/evidence';
 import {broughtMail,contactRefusal} from './contact-refusal';
 import {mailSince} from './mail-since';
 import {fullSeller} from './evidence';
+import {draftDeclined} from './first-drafts';
 import {customerSender, senderMissing} from './mail-sender';
 import {loggedContact, loggedContactFence, type LoggedContact} from '../switch-on/logged-contact';
 import {AgentAccess, agentDatabase} from './native-access';
@@ -105,9 +113,9 @@ function basisSql(basis:Basis) {
     AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals prior ON prior.id=l.signal_id
       WHERE l.record_type='contact' AND l.record_id=c.id AND prior.type IN('email.sent','email.replied'))
     AND NOT EXISTS(SELECT 1 FROM (
-        SELECT id,contact_id,recipient_email,state,first_attempt_at FROM outbound_messages
+        SELECT id,contact_id,recipient_email,${shownState('outbound_messages')} AS state,first_attempt_at FROM outbound_messages
         UNION ALL
-        SELECT id,contact_id,recipient_email,state,first_attempt_at FROM record_mail_outbound_messages
+        SELECT id,contact_id,recipient_email,${shownState('record_mail_outbound_messages')} AS state,first_attempt_at FROM record_mail_outbound_messages
       ) touch WHERE touch.id IS NOT ?4 AND (touch.contact_id=c.id OR lower(trim(touch.recipient_email))=lower(trim(c.email))) AND
         (touch.state IN('scheduled','queued','accepted','delivered','reconciling','delivery-unknown')
           OR touch.state='cancelled' AND touch.first_attempt_at IS NOT NULL))`,
@@ -141,23 +149,28 @@ const loggedLine = ({sends,last,asked}:LoggedContact) => `Already contacted outs
 
 /** The shared door already decides policy. Read that execution's admission
  * against the live signed revision, Pause and revocations in the send fence. */
-const runningPolicy = `EXISTS(
+const policyHolds = (now:string) => `EXISTS(
   SELECT 1 FROM agent_door_state state
   JOIN agent_door_audit admission ON admission.agent=?9
-  JOIN agent_door_usage usage ON usage.decision_id=admission.id
   JOIN agent_door_agents agent ON agent.id=admission.agent AND agent.sponsor=?2 AND agent.revoked=0
-  WHERE state.id=1 AND state.local_paused=0 AND json_extract(state.envelope,'$.paused')=0
-    AND json_extract(state.envelope,'$.exp')*1000>?11
-    AND json_extract(state.envelope,'$.revision')=json_extract(admission.row,'$.revision')
+  WHERE state.id=1 AND state.local_paused=0 AND json_extract(state.envelope,'$.paused')=0 ${now}
     AND json_extract(admission.row,'$.operation_id')=?8 AND json_extract(admission.row,'$.tool')=?12
     AND json_extract(admission.row,'$.consent')=?10
     AND EXISTS(SELECT 1 FROM operators sponsor WHERE sponsor.id=?2 AND (sponsor.setup_owner=1
       OR EXISTS(SELECT 1 FROM bs_team member WHERE member.operator_id=sponsor.id AND member.state='active' AND member.business_id IS NOT NULL)))
-    AND json_extract(admission.row,'$.outcome')='running' AND json_extract(admission.row,'$.tombstone') IS NULL
+    AND json_extract(admission.row,'$.tombstone') IS NULL
     AND NOT EXISTS(SELECT 1 FROM json_each(state.envelope,'$.revoked.agents') WHERE value=?9)
     AND NOT EXISTS(SELECT 1 FROM json_each(state.envelope,'$.revoked.consents') WHERE value=?10)
     AND EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0 AND length(owner_id)>0)
 )`;
+const signedNow = "AND json_extract(state.envelope,'$.exp')*1000>?11";
+/** While the call runs. */
+const runningPolicy = policyHolds(`${signedNow} AND json_extract(state.envelope,'$.revision')=json_extract(admission.row,'$.revision')
+    AND json_extract(admission.row,'$.outcome')='running' AND EXISTS(SELECT 1 FROM agent_door_usage usage WHERE usage.decision_id=admission.id)`);
+/** When an approved email leaves later: the policy revision decided on just before (?13). */
+const releasePolicy = policyHolds(`${signedNow} AND json_extract(state.envelope,'$.revision')=?13`);
+/** While it waits. A signed policy that has run out for a while ends nothing. */
+const waitingPolicy = policyHolds('');
 
 // Settlement records an outcome of an already attempted submission. It must
 // still be attributed if the sponsoring operator loses authority in flight.
@@ -176,7 +189,31 @@ function outcomeDatabase(db:D1Database, ctx:ToolContext):D1Database {
 
 /** PROSPECT-003 and PROSPECT-008 use the published OUT-001 send boundary. */
 export function prospectContactTools(bindings:PlatformBindings) {
-  return [prospectMailTool(bindings,false),prospectMailTool(bindings,true)];
+  return [prospectMailTool(bindings,false).tool,prospectMailTool(bindings,true).tool];
+}
+
+/** Emails a person said yes to while the recipient's sending hours or a sending limit held them. Each minute, and as soon
+ * as a person stops, pauses or takes back a yes, those that no longer stand are ended. With `send`, those that are due leave. */
+export async function approvedEmails(bindings:PlatformBindings, send:boolean) {
+  const root = bindings.DB, failures:unknown[] = [];
+  const held = async (db:D1Database) => (await db.prepare(`SELECT * FROM outbound_messages WHERE ${approvedWaits('outbound_messages')} ORDER BY next_attempt_at LIMIT 200`).all<OutboundMessage>()).results;
+  const stores = await Promise.all([root,recordMailDatabase(root)].map(async db=>({db,rows:await held(db)})));
+  if (!stores.some(({rows})=>rows.length)) return;
+  // A restore or an import that still checks for stops holds all mail. Nothing ends meanwhile.
+  if (await root.prepare(`SELECT 1 WHERE EXISTS(SELECT 1 FROM crm_import_reviews WHERE safety_pending=1)
+    OR EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))`).first()) return;
+  const tools = new Map([false,true].map(continuing=>[continuing ? conversationTool.name : 'orbit.prospects.contact',prospectMailTool(bindings,continuing)]));
+  for (const {db,rows} of stores) for (const message of rows) {
+    const wait = readWait(message)!;
+    try {
+      const {release} = tools.get(wait.tool)!;
+      await release(db,message,wait,send);
+    } catch (error) {
+      if (error instanceof ToolRefusal || error instanceof WorkbenchError) await endWait(db,message.id,error.message);
+      else failures.push(error);
+    }
+  }
+  if (failures.length) throw failures[0];
 }
 
 function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
@@ -203,15 +240,16 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       await root.batch(await relayStopStatements(root,candidate.contact_id,candidate.recipient));
       throw new ToolRefusal('resource_unavailable',relayOptedOut,{reason:relayOptedOut,next:'Do not email this person again; carry on with other prospects.'});
     }
-    if (gate?.hold) {
-      const {failure,retryAt} = gate.hold;
-      if (retryAt) throw refused('sending_limit',{reason:failure,retry_at:retryAt});
+    // A hold that ends by itself only moves when the email leaves.
+    if (gate?.hold && !gate.hold.retryAt) {
+      const {failure} = gate.hold;
       throw new ToolRefusal('native_unavailable',`${failure} Nothing was sent.`,{reason:failure,next:'The saved draft is kept. Ask the owner once, carry on with other work, and send the same draft revision when this has changed. orbit://outreach/company-mail says how it stands.'});
     }
     return gate;
   }
 
-  async function prepare(args:Record<string,unknown>, ctx:ToolContext) {
+  /** `leaving` is the approved message that is being sent now. */
+  async function prepare(args:Record<string,unknown>, ctx:ToolContext, leaving?:string) {
     await admit(ctx);
     const known = continuing && await isKnown(root,String(args.contact_id));
     // Writing to someone in conversation needs the consent to read and answer them.
@@ -240,7 +278,9 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const sql = history?.sql ?? candidateSql(db,research ? 'research' : 'inquiry');
     const input = history?.input ?? inquiryDisclosure;
     // An email the company's relay held back goes again as the same message, so it does not stand in its own way.
-    const heldId = await heldMessage(db,id,revision);
+    const before = await approvedMessage(db,id,revision);
+    if (before?.waits && before.id!==leaving) throw refused('already_approved',{leaves_at:before.next_attempt_at,message_id:before.id});
+    const heldId = before?.id ?? await heldMessage(db,id,revision);
     const candidate = await root.prepare(sql).bind(id,actor,revision,heldId,evidence,input).first<Candidate>();
     if (!candidate || !email.safeParse(candidate.recipient).success) {
       if (continuing) unavailable(known
@@ -281,16 +321,24 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       WHERE a.state='executing' AND json_extract(a.saved,'$.decision_id')=? AND item.value=?`).bind(ctx.operationId,loggedLine(prepared.logged)).first();
     if (!shown) throw alreadyContacted(prepared,true);
   }
+  /** What leaves and by which route. */
+  const outgoing = ({rendered:{review},mail,optOut,thread,company}:Prepared) => ({...(thread?{thread}:{}),render:review.reviewHash,optOut,sender:bindings.MAIL_FROM!,provider:mail.provider,
+    replyTo:bindings.MAIL_REPLY_TO??null,optOutOrigin:mail.optOutOrigin??null,
+    unsubscribeGroup:mail.provider==='sendgrid'&&optOut.carries?bindings.SENDGRID_UNSUBSCRIBE_GROUP_ID:null,
+    relay:mail.provider==='rer'?bindings.MAIL_RELAY_URL:null,...(company?{company:true}:{})});
+  /** The same email to the same person for the same reason. Unlike the review fingerprint, it leaves out record
+   * timestamps, which move while an approved email waits. */
+  const exact = async (prepared:Prepared) => digest({recipient:prepared.candidate.recipient,evidence:prepared.candidate.evidence_id,
+    subject:prepared.rendered.review.subject,body:prepared.rendered.review.body,...outgoing(prepared)});
   async function summary(prepared:Prepared) {
-    const {logged,id,revision,candidate,research,known,rendered:{review},mail,optOut,thread,company} = prepared;
+    const {logged,id,revision,candidate,research,known,rendered:{review},optOut,thread,company} = prepared;
     const sender = bindings.MAIL_FROM!;
-    const fingerprint = await digest({candidate,...(thread?{thread}:{}),render:review.reviewHash,optOut,sender,provider:mail.provider,
-      replyTo:bindings.MAIL_REPLY_TO??null,optOutOrigin:mail.optOutOrigin??null,
-      unsubscribeGroup:mail.provider==='sendgrid'&&optOut.carries?bindings.SENDGRID_UNSUBSCRIBE_GROUP_ID:null,
-      relay:mail.provider==='rer'?bindings.MAIL_RELAY_URL:null,...(company?{company:true}:{})});
+    const fingerprint = await digest({candidate,...outgoing(prepared)});
     return {
-      target:{id,name:review.subject},recipients:[review.recipientEmail],
+      text:review.body,target:{id,name:review.subject},recipients:[review.recipientEmail],
       items:[
+        answers(prepared) ? 'When it goes: at once, or as soon as a sending limit allows.'
+          : `When it goes: at once from Monday to Friday, 08:00 to 18:00 the recipient’s time (${candidate.timezone}). Outside those hours, when they next open.`,
         ...(thread?.replySignalId ? ['The agent answers after reviewing the full thread and exact answer.',
           'Request review SHA-256: '+thread.clearRequestSha256] : []),
         // A person decides here with the agent's reading of a possible refusal in view.
@@ -312,39 +360,198 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         company ? 'Sender: the company’s name at its own domain' : `Installation sender: ${sender}`,
         ...(bindings.MAIL_REPLY_TO?[`Reply-to: ${bindings.MAIL_REPLY_TO}`]:company?['Reply-to: the company’s support email or its owner. Orbit does not see replies.']:[]),
         company ? 'Opt-out: the mail relay adds the company’s footer and a one-click unsubscribe link' : `Opt-out: ${optOut.carries?'Included':'Off under the saved one-to-one settings'}`,
-        exactText('Subject',review.subject),exactText('Body',review.body),
         `Review fingerprint: ${fingerprint}`
       ]
     };
   }
 
-  function fence(write:D1Database, prepared:Prepared, ctx:ToolContext, messageId:string|null, now:number) {
+  function fence(write:D1Database, prepared:Prepared, ctx:ToolContext, messageId:string|null, now:number, policy?:string|number) {
     const {id,revision,candidate,sql,tokens} = prepared;
     const allowed = `EXISTS(SELECT 1 FROM (${sql}) current WHERE current.snapshot=?7)
-      AND NOT ${suppressionPredicate(tokens)} AND ${runningPolicy}`;
-    const values = [id,ctx.person.id,revision,messageId,candidate.evidence_id,prepared.input,candidate.snapshot,ctx.operationId,ctx.agent.id,ctx.consent!,now,name];
+      AND NOT ${suppressionPredicate(tokens)} AND ${policy===undefined ? runningPolicy : releasePolicy}`;
+    const values = [id,ctx.person.id,revision,messageId,candidate.evidence_id,prepared.input,candidate.snapshot,ctx.operationId,ctx.agent.id,ctx.consent!,now,name,...(policy===undefined ? [] : [policy])];
     return write.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'prospect_contact_claim',NULL WHERE NOT (${allowed})`).bind(...values);
   }
 
   /** An answer to the person's own enquiry or latest letter goes at any time. What the company starts keeps to the
    * hours. The verified evidence decides, never what the call or the text says. */
   const answers = ({research,thread}:Prepared) => continuing ? Boolean(thread?.replySignalId) : !research;
-  async function sendingWindow(prepared:Prepared, actor:string, now:Date) {
-    const {db,candidate} = prepared;
-    if (!answers(prepared) && !permitted(now,candidate.timezone)) {
-      throw refused('outside_sending_hours',{retry_at:nextPermitted(now,candidate.timezone).toISOString()});
+  /** What holds this email now, and when it may leave: the recipient's hours, the company's mail relay or a sending limit.
+   * None of them keeps an agent from asking or a person from saying yes. */
+  async function sendingWindow(prepared:Prepared, actor:string, now:Date):Promise<Later&{code:'outside_sending_hours'|'sending_limit';reason?:string}|null> {
+    const {db,candidate,company} = prepared, keepsHours = !answers(prepared), closed = keepsHours && !permitted(now,candidate.timezone);
+    const holds = [company?.hold,await deferral(db,actor,now)].flatMap(hold=>hold?.retryAt ? [{failure:hold.failure.replace(' Review and retry after the displayed time.',''),retryAt:hold.retryAt}] : []);
+    if (!closed && !holds.length) return null;
+    const free = new Date(Math.max(now.getTime(),...holds.map(hold=>Date.parse(hold.retryAt))));
+    const retryAt = (keepsHours ? nextPermitted(free,candidate.timezone) : free).toISOString(), reason = holds.map(hold=>hold.failure).join(' ')||undefined;
+    return {retryAt,reason,code:closed ? 'outside_sending_hours' : 'sending_limit',
+      failure:`Approved. It waits for ${closed ? 'the recipient’s sending hours' : 'a sending limit'}.${reason ? ` ${reason}` : ''}`};
+  }
+
+  /** Keep the exact email under the yes a person gave, or send it. `kept` is that yes when the email leaves later. */
+  async function deliver(prepared:Prepared, args:Record<string,unknown>, ctx:ToolContext, later:Later|null, kept?:{wait:ApprovedWait;policy:string|number}) {
+    const {db,id,revision,candidate,research,tokens,mail,optOutTransport,optOut,rendered:{review,guards}} = prepared, actor = ctx.person.id, now = new Date(ctx.now());
+    // A log loaded from here on was shown to nobody, whether or not a person approved.
+    const unlogged = !continuing && !prepared.logged;
+    const access = new AgentAccess(bindings,ctx), nativeActor = await access.fullOperator();
+    const write = agentDatabase(root,access,nativeActor,ctx);
+    const mailWrite = isRecordMailDatabase(db) ? recordMailDatabase(write) : write;
+    const approval = new ApprovalRepository(mailWrite);
+    const immediateReview = {answers:answers(prepared),renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
+        ...(prepared.history?.guards(write,ctx.now())??[]),
+        ...suppressionContextFence(write,tokens),
+        ...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
+        fence(write,prepared,ctx,prepared.heldId,ctx.now(),kept?.policy),...standingFence(write,ctx),
+        ...(prepared.history?.record(write,actor)??[])
+      ]};
+    /** A person's yes counts for this email until it may leave. */
+    const yes = async ():Promise<ApprovedWait> => kept?.wait ?? {tool:name,args,exact:await exact(prepared),logged:prepared.logged ? loggedLine(prepared.logged) : null,
+      at:now.toISOString(),operation:ctx.operationId,approvers:ctx.approvers.map(person=>person.id),
+      standing:await root.prepare(`SELECT s.id FROM agent_door_approvals a JOIN agent_door_standing_approvals s ON s.granted_by_approval=a.id AND s.revoked_at IS NULL
+        WHERE a.state='executing' AND json_extract(a.saved,'$.decision_id')=?`).bind(ctx.operationId).first<string>('id'),
+      person:actor,agent:{id:ctx.agent.id,name:ctx.agent.name,specialist:ctx.agent.specialist??null},consent:ctx.consent!,scopes:[...ctx.scopes],client:ctx.clientId??null};
+    const receiptOf = async (message:string) => {
+      const receipt = await new ApprovalRepository(db).message(message), uri = `orbit://outreach/${receipt.id}`, relay = prepared.company && await relayReceipt(db,message);
+      const waits = receipt.state==='draft' && readWait(receipt)!==null, state = waits ? 'scheduled' : receipt.state;
+      const at = (instant:string|number) => `${localTime(new Date(instant),candidate.timezone).label} (${candidate.timezone})`;
+      ctx.emit(`message.${state}`,uri,{draftId:id,opportunityId:candidate.opportunity_id,contactId:candidate.contact_id});
+      return {receipt,output:{result:{id:receipt.id,draft_id:id,contact_id:candidate.contact_id,revision,state,
+        ...(waits?{leaves_at:receipt.next_attempt_at,note:'Approved and not sent yet. Orbit sends it once at leaves_at. Do not send it again and do not ask again.'}:{}),
+        ...(prepared.thread?{opportunity_id:candidate.opportunity_id,prior_message_id:prepared.thread.messageId,
+          reply_signal_id:prepared.thread.replySignalId}:{}),
+        provider_message_id:receipt.provider_message_id,failure:receipt.failure,
+        ...(relay&&!waits?{mail_relay:relay,retry_at:receipt.state==='draft'&&!needsPerson(relay.reason)?receipt.next_attempt_at:null}:{})},
+        resources:[{uri,name:'Native delivery receipt'},{uri:new URL(`/app/drafts/${id}`,bindings.AUTH_ORIGIN).href,name:waits ? `Approved. It leaves by itself on ${at(receipt.next_attempt_at!)}`
+          : ['accepted','delivered','reconciling'].includes(receipt.state) ? `Sent to ${review.recipientEmail} on ${at(ctx.now())}`
+          : `Not confirmed as sent: ${receipt.failure??receipt.state}`}]}};
+    };
+    const checked = <T>(work:Promise<T>) => work.catch(async error=>{await assertStanding(root,ctx);throw error;});
+    const approval_ = {now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin};
+    if (later) {
+      const waiting = {...immediateReview,wait:{later,approved:await yes()}};
+      const message = await checked(prepared.heldId ? approval.waitHeld(prepared.heldId,waiting) : approval.approve(id,revision,actor,{...approval_,immediateReview:waiting}));
+      return receiptOf(message.id);
     }
-    const pace = await deferral(db,actor,now);
-    if (pace) throw refused('sending_limit',{reason:pace.failure,retry_at:pace.retryAt});
+    const message = await checked(prepared.heldId ? approval.resumeHeld(prepared.heldId,actor,immediateReview,now) : approval.approve(id,revision,actor,{...approval_,immediateReview}));
+
+    const outcomes = outcomeDatabase(root,ctx);
+    const receiptDb = isRecordMailDatabase(db) ? recordMailDatabase(outcomes) : outcomes;
+    const messageTable = isRecordMailDatabase(db) ? 'record_mail_outbound_messages' : 'outbound_messages';
+    const draftTable = isRecordMailDatabase(db) ? 'record_mail_drafts' : 'drafts';
+    const admitSubmission: SubmissionAdmission = async (_db, _id, _lease, route) => {
+      const at = ctx.now();
+      if (!answers(prepared) && !permitted(new Date(at),candidate.timezone)) return false;
+      // Cited research that expires before submission no longer supports the touch.
+      if (research && new Date(at).toISOString()>=research.expiresAt) return false;
+      if (prepared.thread && (message.reference_ids!==prepared.thread.reference || message.subject!==review.subject
+        || message.body!==review.body || message.opportunity_id!==candidate.draft_opportunity_id || message.operator_id!==actor)) return false;
+      const [optOutGuard] = bindOptOut(mailWrite,message.id,id,optOut);
+      // Keep the history assertion and provider claim in one D1 batch.
+      // Separate statements keep the combined record-mail and conversation
+      // predicates within D1's expression-depth limit.
+      const native = write.prepare(`UPDATE ${messageTable} SET mailbox_submission_claimed=1,updated_at=?
+        WHERE id=? AND state='queued' AND mailbox_submission_claimed=-1
+        AND ${currentSubmission(db,messageTable,draftTable)}
+        ${prepared.thread?`AND draft_id=? AND operator_id=? AND revision=? AND opportunity_id IS ? AND contact_id=?
+          AND recipient_email=? AND subject=? AND body=? AND reference_ids=?`:''}`)
+        .bind(new Date(at).toISOString(),message.id,...(prepared.thread?[id,actor,revision,candidate.draft_opportunity_id,
+          candidate.contact_id,review.recipientEmail,review.subject,review.body,prepared.thread.reference]:[]));
+      try {
+        const committed = await mailWrite.batch([
+          ...guards,optOutGuard!,...suppressionContextFence(write,tokens),
+          ...(prepared.history?.guards(write,at)??[]),...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
+          fence(write,prepared,ctx,message.id,at,kept?.policy),...standingFence(write,ctx),native,
+          ...(route?[returnRouteStatement(mailWrite,message.id,route,new Date(at).toISOString())]:[])
+        ]);
+        return Boolean(committed.at(route?-2:-1)?.meta.changes);
+      } catch (error) {
+        if (/runtime_controls.value|access_write_guards/.test(String(error))) return false;
+        throw error;
+      }
+    };
+    const transport:OutboundMail = {...mail,async send(input) {
+      try {
+        return await mail.send(input);
+      } catch (error) {
+        // A known rate-limit refusal cannot become an unattended scheduled
+        // retry. A fresh outreach call needs live policy admission.
+        if (transientSubmission(error)) throw new MailboxSendError('The provider rate-limited this submission. No message was accepted.','failed');
+        throw error;
+      }
+    }};
+    if (message.state!=='queued') throw new WorkbenchError(409,'This email could not be claimed for immediate submission.');
+    const submitted = await new OutreachService(receiptDb,transport).submit(message,admitSubmission,{gate:prepared.company,attended:true});
+    if (submitted.state==='cancelled') {
+      await db.prepare(`UPDATE outbound_messages SET claimed_at=NULL,first_attempt_at=NULL,attempt_count=0
+        WHERE id=? AND state='cancelled'`).bind(message.id).run();
+      const logged = unlogged ? await loggedContact(root,candidate.contact_id,prepared.asked) : null;
+      if (logged) throw alreadyContacted({...prepared,logged},ctx.approvers.length>0);
+      await assertStanding(root,ctx);
+    }
+    // The company's mail relay turned it back for a while. A person has said yes to it, so it waits for that too.
+    if (submitted.state==='draft' && ctx.approvers.length) {
+      const {next_attempt_at,failure} = await new ApprovalRepository(db).message(message.id), relay = await relayReceipt(db,message.id);
+      if (relay && next_attempt_at && !needsPerson(relay.reason)) {
+        const free = new Date(next_attempt_at), retryAt = (answers(prepared) ? free : nextPermitted(free,candidate.timezone)).toISOString();
+        await db.batch(waitStatements(db,message.id,{retryAt,failure:`Approved. It waits for the company’s mail relay. ${failure??''}`.trim()},await yes()));
+      }
+    }
+    return receiptOf(message.id);
+  }
+
+  /** One approved email that waits: end it when the yes no longer stands, send it when it is due. A refusal ends it. */
+  async function release(db:D1Database, message:OutboundMessage, wait:ApprovedWait, send:boolean) {
+    const people = orbitPeople(bindings), trust = installationTrust(bindings), rt = {options:{seed:'orbit',db:root,origin:bindings.AUTH_ORIGIN!,trust,people},tools:[],now:Date.now} as unknown as Runtime;
+    const person = await people.person(wait.person), state = await policyState(rt);
+    const withdrawn = 'The company stopped or paused agents, or took back this agent’s access, before it could leave.';
+    const holds = person && state.business && await root.prepare(`SELECT ${waitingPolicy} AS holds`)
+      .bind(null,wait.person,null,null,null,null,null,wait.operation,wait.agent.id,wait.consent,null,name).first<number>('holds');
+    if (!holds) return endWait(db,message.id,withdrawn);
+    if (wait.standing && !await root.prepare('SELECT 1 FROM agent_door_standing_approvals WHERE id=? AND revoked_at IS NULL').bind(wait.standing).first())
+      return endWait(db,message.id,'The owner took back their yes before it could leave.');
+    const {result} = decide({document:state.document,revision:state.revision,usageToday:()=>0,call:{seed:'orbit',specialist:wait.agent.specialist??null,agent:wait.agent.id,
+      classes:[{class:'external',facts:{measure:1,counterparty:continuing?'known':'new'}}]}});
+    if (!['approval','autonomous','review'].includes(result)) return endWait(db,message.id,'Company policy no longer lets agents send email to customers.');
+    if (!await db.prepare(`SELECT 1 FROM outbound_messages WHERE id=? AND ${currentSubmission(db,'outbound_messages')}`).bind(message.id).first())
+      return endWait(db,message.id,'The draft, the deal or the permission to email this person changed before it could leave.');
+    const now = Date.now(), due = Date.parse(message.next_attempt_at!);
+    // The Business signs its policy again within minutes; until then nothing leaves and nothing ends.
+    if (!send || due>now || state.expires!==null && state.expires<=now) {
+      if (send && now-due>86_400_000) await endWait(db,message.id,'It could not leave within a day of its time.');
+      return;
+    }
+    const approvers = (await root.prepare('SELECT id,display_name AS name FROM operators WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify(wait.approvers)).all<{id:string;name:string}>()).results;
+    const events:{type:string;uri:string;data?:Record<string,unknown>}[] = [], agent = {id:wait.agent.id,name:wait.agent.name,...(wait.agent.specialist?{specialist:wait.agent.specialist}:{})}, actor = preparedBy({person:person!,agent});
+    const ctx:ToolContext = {db:root,person:person!,agent,consent:wait.consent,scopes:wait.scopes,...(wait.client?{clientId:wait.client}:{}),operationId:wait.operation,idempotencyKey:null,
+      actor,seed:'orbit',origin:bindings.AUTH_ORIGIN!,door:'mcp',approvers,
+      ...(wait.standing?{standing:{sql:'EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE id=? AND revoked_at IS NULL)',values:[wait.standing],standing:wait.standing}}:{}),
+      now:Date.now,emit:(type,uri,data)=>{events.push({type,uri,...(data?{data}:{})});}};
+    const prepared = await prepare(wait.args,ctx,message.id);
+    if ((prepared.logged ? loggedLine(prepared.logged) : null)!==wait.logged) throw alreadyContacted(prepared,true);
+    if (await exact(prepared)!==wait.exact) return endWait(db,message.id,'The email or how it is sent changed after the yes.');
+    const again = async () => {
+      const later = await sendingWindow(prepared,wait.person,new Date());
+      if (later) await db.batch(waitStatements(db,message.id,later,wait));
+      return Boolean(later);
+    };
+    if (await again()) return;
+    try {
+      const {receipt} = await deliver(prepared,wait.args,ctx,null,{wait,policy:state.revision!});
+      if (receipt.state==='cancelled' || receipt.state==='draft' && !readWait(receipt)) await endWait(db,message.id,receipt.failure??'It is no longer permitted.');
+    } catch (error) {
+      // Another email took the last place under the limit in the same moment.
+      if (!(error instanceof WorkbenchError && await again())) throw error;
+    }
+    await appendEvents(rt,events.map(event=>({...event,actor:{kind:'agent' as const,...actor}})));
   }
 
   // The shared door rechecks the display summary on approval. Keep the same
   // exact review through run() for immediate and review dispositions too.
   const reviews = new WeakMap<Record<string,unknown>,string>();
-  return defineTool({
+  return {tool:defineTool({
     ...(continuing ? conversationTool : {
-      name,scope:'outreach:send',title:'Answer an enquiry or send a first email from the exact saved draft',
-      description:'Submit the exact saved email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person, or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim, for a first email. Each enquiry permits one answer, also when earlier mail exists or its form has since changed or been taken down; any mail with the person since it arrived closes it. An answer to an enquiry goes at any time and waits for no first yes. The first email the company starts waits for the owner’s yes, as first_email in orbit.start.read says before you call. A first email the company starts goes Monday to Friday, 08:00 to 18:00 the recipient’s time. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
+      name,scope:'outreach:send',title:'Send a first email, or answer an enquiry',
+      description:'Submit the exact saved email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person, or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim, for a first email. Each enquiry permits one answer, also when earlier mail exists or its form has since changed or been taken down; any mail with the person since it arrived closes it. An answer to an enquiry goes at any time and waits for no first yes. The first email the company starts waits for the owner’s yes, as first_email in orbit.start.read says before you call. A first email the company starts goes Monday to Friday, 08:00 to 18:00 the recipient’s time. You can ask for a yes at any hour: state scheduled means the email is approved and leaves once by itself at leaves_at. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
       clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
       inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
     }),
@@ -363,7 +570,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
           throw refused('resource_unavailable');
         return [...completed];
       }
-      await sendingWindow(await prepare(args,ctx),ctx.person.id,new Date(ctx.now()));
+      await prepare(args,ctx);
       return [{class:'external',facts:{measure:1,counterparty:continuing?'known':'new'}}];
     },
     summary:async(args,ctx)=>{
@@ -375,14 +582,12 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     },
     run:async(args,ctx)=>{
       const prepared = await prepare(args,ctx);
-      const {db,id,revision,candidate,research,tokens,mail,optOutTransport,optOut,rendered:{review,guards}} = prepared;
-      const {person:{id:actor}} = ctx;
-      const now = new Date(ctx.now());
       if (prepared.logged && !ctx.approvers.length) throw alreadyContacted(prepared);
+      if (!ctx.approvers.length && await draftDeclined(root,prepared.id,prepared.revision)) throw refused('draft_declined');
       await approvedKnowing(prepared,ctx);
-      // A log loaded from here on was shown to nobody, whether or not a person approved.
-      const unlogged = !continuing && !prepared.logged;
-      await sendingWindow(prepared,actor,now);
+      const later = await sendingWindow(prepared,ctx.person.id,new Date(ctx.now()));
+      // Nobody said yes to this one, so nothing is kept. The agent sends it when the time comes.
+      if (later && !ctx.approvers.length) throw refused(later.code,{reason:later.reason,retry_at:later.retryAt});
       if (continuing && reviews.get(args)!==(await summary(prepared)).items.at(-1)) throw refused('approval_evidence_changed');
       if (ctx.approvers.length) {
         const expected = (await summary(prepared)).items.at(-1);
@@ -390,84 +595,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
           WHERE a.state='executing' AND json_extract(a.saved,'$.decision_id')=? AND item.value=?`).bind(ctx.operationId,expected).first();
         if (!exact) throw refused('approval_evidence_changed');
       }
-      const access = new AgentAccess(bindings,ctx), nativeActor = await access.fullOperator();
-      const write = agentDatabase(root,access,nativeActor,ctx);
-      const mailWrite = isRecordMailDatabase(db) ? recordMailDatabase(write) : write;
-      const approval = new ApprovalRepository(mailWrite);
-      const immediateReview = {answers:answers(prepared),renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
-          ...(prepared.history?.guards(write,ctx.now())??[]),
-          ...suppressionContextFence(write,tokens),
-          ...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
-          fence(write,prepared,ctx,prepared.heldId,ctx.now()),...standingFence(write,ctx),
-          ...(prepared.history?.record(write,actor)??[])
-        ]};
-      const message = await (prepared.heldId ? approval.resumeHeld(prepared.heldId,actor,immediateReview,now) : approval.approve(id,revision,actor,{
-        now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin,immediateReview
-      })).catch(async error=>{await assertStanding(root,ctx);throw error;});
-
-      const outcomes = outcomeDatabase(root,ctx);
-      const receiptDb = isRecordMailDatabase(db) ? recordMailDatabase(outcomes) : outcomes;
-      const messageTable = isRecordMailDatabase(db) ? 'record_mail_outbound_messages' : 'outbound_messages';
-      const draftTable = isRecordMailDatabase(db) ? 'record_mail_drafts' : 'drafts';
-      const admitSubmission: SubmissionAdmission = async (_db, _id, _lease, route) => {
-        const at = ctx.now();
-        if (!answers(prepared) && !permitted(new Date(at),candidate.timezone)) return false;
-        // Cited research that expires before submission no longer supports the touch.
-        if (research && new Date(at).toISOString()>=research.expiresAt) return false;
-        if (prepared.thread && (message.reference_ids!==prepared.thread.reference || message.subject!==review.subject
-          || message.body!==review.body || message.opportunity_id!==candidate.draft_opportunity_id || message.operator_id!==actor)) return false;
-        const [optOutGuard] = bindOptOut(mailWrite,message.id,id,optOut);
-        // Keep the history assertion and provider claim in one D1 batch.
-        // Separate statements keep the combined record-mail and conversation
-        // predicates within D1's expression-depth limit.
-        const native = write.prepare(`UPDATE ${messageTable} SET mailbox_submission_claimed=1,updated_at=?
-          WHERE id=? AND state='queued' AND mailbox_submission_claimed=-1
-          AND ${currentSubmission(db,messageTable,draftTable)}
-          ${prepared.thread?`AND draft_id=? AND operator_id=? AND revision=? AND opportunity_id IS ? AND contact_id=?
-            AND recipient_email=? AND subject=? AND body=? AND reference_ids=?`:''}`)
-          .bind(new Date(at).toISOString(),message.id,...(prepared.thread?[id,actor,revision,candidate.draft_opportunity_id,
-            candidate.contact_id,review.recipientEmail,review.subject,review.body,prepared.thread.reference]:[]));
-        try {
-          const committed = await mailWrite.batch([
-            ...guards,optOutGuard!,...suppressionContextFence(write,tokens),
-            ...(prepared.history?.guards(write,at)??[]),...(unlogged ? [loggedContactFence(write,candidate.contact_id,prepared.asked)] : []),
-            fence(write,prepared,ctx,message.id,at),...standingFence(write,ctx),native,
-            ...(route?[returnRouteStatement(mailWrite,message.id,route,new Date(at).toISOString())]:[])
-          ]);
-          return Boolean(committed.at(route?-2:-1)?.meta.changes);
-        } catch (error) {
-          if (/runtime_controls.value|access_write_guards/.test(String(error))) return false;
-          throw error;
-        }
-      };
-      const transport:OutboundMail = {...mail,async send(input) {
-        try {
-          return await mail.send(input);
-        } catch (error) {
-          // A known rate-limit refusal cannot become an unattended scheduled
-          // retry. A fresh outreach call needs live policy admission.
-          if (transientSubmission(error)) throw new MailboxSendError('The provider rate-limited this submission. No message was accepted.','failed');
-          throw error;
-        }
-      }};
-      if (message.state!=='queued') throw new WorkbenchError(409,'This email could not be claimed for immediate submission.');
-      const submitted = await new OutreachService(receiptDb,transport).submit(message,admitSubmission,{gate:prepared.company,attended:true});
-      if (submitted.state==='cancelled') {
-        await db.prepare(`UPDATE outbound_messages SET claimed_at=NULL,first_attempt_at=NULL,attempt_count=0
-          WHERE id=? AND state='cancelled'`).bind(message.id).run();
-        const logged = unlogged ? await loggedContact(root,candidate.contact_id,prepared.asked) : null;
-        if (logged) throw alreadyContacted({...prepared,logged},ctx.approvers.length>0);
-        await assertStanding(root,ctx);
-      }
-      const receipt = await new ApprovalRepository(db).message(message.id);
-      const uri = `orbit://outreach/${receipt.id}`, relay = prepared.company && await relayReceipt(db,message.id);
-      ctx.emit(`message.${receipt.state}`,uri,{draftId:id,opportunityId:candidate.opportunity_id,contactId:candidate.contact_id});
-      return {result:{id:receipt.id,draft_id:id,contact_id:candidate.contact_id,revision,state:receipt.state,
-        ...(prepared.thread?{opportunity_id:candidate.opportunity_id,prior_message_id:prepared.thread.messageId,
-          reply_signal_id:prepared.thread.replySignalId}:{}),
-        provider_message_id:receipt.provider_message_id,failure:receipt.failure,
-        ...(relay?{mail_relay:relay,retry_at:receipt.state==='draft'&&!needsPerson(relay.reason)?receipt.next_attempt_at:null}:{})},
-        resources:[{uri,name:'Native delivery receipt'}]};
+      return (await deliver(prepared,args,ctx,later)).output;
     }
-  });
+  }),release};
 }

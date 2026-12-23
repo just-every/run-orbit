@@ -43,9 +43,9 @@ import { collaboratorLanding } from "../features/access/collaborator-home";
 import { movedPage } from "./moved-pages";
 import { OWNER_CLAIM_STATUS_PATH, ownerClaimStatus } from '../features/identity/owner-claim-status';
 import { optOutResponse } from '../features/outreach/opt-out-public';
-import {orbitAgentDoor, orbitBusinessSettings} from '../features/agent-door';
+import {approvedEmails, orbitAgentDoor, orbitBusinessSettings} from '../features/agent-door';
 const worker = {
-  async scheduled(_event:ScheduledController,bindings:PlatformBindings,context:ExecutionContext) {bindings=runtimeBindings(bindings);context.waitUntil(runHostedTimers(bindings.DB,mailboxTransportResolver(bindings.DB,createOutboundMail(bindings),{security:createSourceSecurity(bindings),origin:bindings.AUTH_ORIGIN})));context.waitUntil(sweepArchiveTrash(bindings.DB));context.waitUntil(dispatchSalesTaskReminders(bindings.DB));context.waitUntil(processWorkflows(bindings.DB));const security=createSourceSecurity(bindings);context.waitUntil(processMailchimpDeletions(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(processSlack(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(pollProviders(bindings.DB,security));if(security)context.waitUntil(pollCalendarLinks(bindings.DB,security));},
+  async scheduled(_event:ScheduledController,bindings:PlatformBindings,context:ExecutionContext) {bindings=runtimeBindings(bindings);context.waitUntil(runHostedTimers(bindings.DB,mailboxTransportResolver(bindings.DB,createOutboundMail(bindings),{security:createSourceSecurity(bindings),origin:bindings.AUTH_ORIGIN}),()=>approvedEmails(bindings,true)));context.waitUntil(sweepArchiveTrash(bindings.DB));context.waitUntil(dispatchSalesTaskReminders(bindings.DB));context.waitUntil(processWorkflows(bindings.DB));const security=createSourceSecurity(bindings);context.waitUntil(processMailchimpDeletions(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(processSlack(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(pollProviders(bindings.DB,security));if(security)context.waitUntil(pollCalendarLinks(bindings.DB,security));},
   // Cloudflare Email Routing delivers mail for the Orbit address here.
   async email(message:ForwardableEmailMessage,bindings:PlatformBindings){bindings=runtimeBindings(bindings);try{await receiveRoutedEmail(message,bindings.DB,{security:createSourceSecurity(bindings),address:bindings.CAPTURE_MAIL_ADDRESS});}finally{await flushStops(bindings.DB,createCompanyRelay(bindings));}},
   async fetch(request: Request, bindings: PlatformBindings, executionContext: ExecutionContext) {const answer=await handle(request,runtimeBindings(bindings),executionContext);
@@ -128,7 +128,7 @@ async function handle(request: Request, bindings: PlatformBindings, executionCon
       if (!setupPath && (request.method === "GET" || request.method === "HEAD")) { const moved = await movedPage(bindings.DB, url, operator.operatorId); if (moved) return moved; }
       // While an archive is restored every page waits on Settings › Data, which shows the restore's progress.
       if(path!=="/app/settings/data"&&await archiveImportActive(bindings.DB))return new Response(null,{status:302,headers:{Location:"/app/settings/data"}});
-      if(bindings.AUTH_LOCAL!=="true"&&request.method==='GET')executionContext.waitUntil(runRequestTimers(bindings.DB,mailboxTransportResolver(bindings.DB,createOutboundMail(bindings),{security:createSourceSecurity(bindings),origin:bindings.AUTH_ORIGIN})));
+      if(bindings.AUTH_LOCAL!=="true"&&request.method==='GET')executionContext.waitUntil(runRequestTimers(bindings.DB,mailboxTransportResolver(bindings.DB,createOutboundMail(bindings),{security:createSourceSecurity(bindings),origin:bindings.AUTH_ORIGIN}),()=>approvedEmails(bindings,true)));
     }
     return start.fetch(request);
 }

@@ -1,5 +1,6 @@
 import type {ResourceDefinition} from '../../../base/modules/agent-door/index.ts';
 import {messageMailDatabase} from '../outreach/record-mail-storage';
+import {approvedWaits,shownState} from '../outreach/approved-wait';
 import {companyMailState} from '../outreach/company-mail';
 import {relayReceipt} from '../outreach/company-mail-sends';
 import {fullSeller} from './evidence';
@@ -14,7 +15,7 @@ export function outreachResource(bindings:PlatformBindings):ResourceDefinition {
         if(id==='company-mail'){const state=await companyMailState(bindings.DB,bindings.MAIL_REPLY_TO);return state?{json:state}:null;}
         const db=await messageMailDatabase(bindings.DB,id);
         // Receipt metadata never substitutes for an authorized saved-content read.
-        const message=await db.prepare('SELECT id,opportunity_id,contact_id,draft_id,revision,recipient_email,state,provider_message_id,created_at,approved_at,scheduled_at,first_attempt_at,updated_at FROM outbound_messages WHERE id=?').bind(id).first();
+        const message=await db.prepare('SELECT id,opportunity_id,contact_id,draft_id,revision,recipient_email,'+shownState('outbound_messages')+' AS state,provider_message_id,created_at,approved_at,scheduled_at,CASE WHEN '+approvedWaits('outbound_messages')+' THEN next_attempt_at END AS leaves_at,failure,first_attempt_at,updated_at FROM outbound_messages WHERE id=?').bind(id).first();
         const relay=message&&await relayReceipt(db,id);
         return message?{json:relay?{...message,mail_relay:relay}:message,untrusted:true}:null;
       }catch{return null;}

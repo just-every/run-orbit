@@ -8,23 +8,23 @@ import {lab,key} from './conversation-lab.mjs';
 
 const {worker,sends,draft,done,lead} = await lab(), {native,sendCall,agentPost} = worker;
 const said = (step,value) => console.log(`${step} | emails sent ${sends.length} | ${value}`);
-const permission = async () => (await done('start.read',{},'records:read')).first_email;
+const start = () => done('start.read',{},'records:read'), permission = async () => (await start()).first_email;
 const page = async path => (await (await native(path)).text()).replace(/<(script|style)[\s\S]*?<\/\1>/g,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
 
 /** The agent's own step: one saved draft for one researched person, submitted once. */
 async function submit(person) {
   const saved = await draft(person), args = {id:saved.id,revision:saved.revision,evidence_id:person.firstEmailEvidenceId,idempotency_key:key()};
-  const send = async () => {
-    const {result} = await (await sendCall('orbit.prospects.contact',args,'outreach:send')).json(), meta = result._meta;
+  const send = async (input=args) => {
+    const {result} = await (await sendCall('orbit.prospects.contact',input,'outreach:send')).json(), meta = result._meta;
     return {data:result.isError ? undefined : result.structuredContent,code:meta['com.runeditrun/error']?.code,request:meta['com.runeditrun/approval']?.id,
       receipt:meta['com.runeditrun/receipt'],text:result.content?.[0]?.text??''};
   };
-  return {...await send(),again:send};
+  return {id:saved.id,...await send(),again:() => send(),fresh:() => send({...args,idempotency_key:key()})};
 }
 /** The owner's step: read the page and answer with what it showed. */
 async function owner(id,action,yes) {
   const path = '/agents/api/approvals/'+id, {approval} = await (await native(path)).json();
-  const answer = {revision:approval.revision,summary_sha256:approval.summary_sha256,...(yes ? {yes} : {})};
+  const answer = {revision:approval.revision,summary_sha256:approval.summary_sha256,...(yes ? {yes} : {}),...(action==='reject' ? {reason:'I know them.'} : {})};
   assert.equal((await agentPost(path+'/'+action,answer)).status,403);
   return {approval,answer:() => native(path+'/'+action,answer)};
 }
@@ -41,6 +41,10 @@ try {
   assert.equal((await no.again()).code,'approval_rejected');
   assert.equal(sends.length,0);
   said('owner says No',(await no.again()).code);
+  // The start page counts it as refused and does not ask for it again.
+  const {drafts,next} = await start();
+  assert.deepEqual([drafts.saved,drafts.refused.map(row => [row.draft_id,row.by,row.reason])],[0,[[no.id,'Test Owner','I know them.']]]);
+  assert.ok(!next.some(step => step.tool==='orbit.prospects.contact'));
 
   const yes = await submit(await lead());
   assert.ok(yes.request);
@@ -58,6 +62,9 @@ try {
   assert.equal(second.data?.state,'accepted',second.code+' '+second.text);
   assert.equal(sends.length,2);
   said('second contact','sent without asking, receipt '+JSON.stringify(second.receipt));
+  assert.equal((await no.fresh()).code,'draft_declined');
+  assert.equal(sends.length,2);
+  said('the email the owner said No to, under the lasting yes','not sent');
 
   const {standing:[row]} = await (await native('/agents/api/standing')).json();
   assert.equal(second.receipt.standing_approval,row.id);

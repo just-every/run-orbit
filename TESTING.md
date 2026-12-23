@@ -321,6 +321,8 @@ WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/website-enquiry.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/enquiry-consent.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/form-withdrawn.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/first-email-yes.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/evening-yes.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/source-results.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/switch-on.mjs
 "$HOME/reap" corepack pnpm@10.12.4 run agent:surface
@@ -361,6 +363,10 @@ After a source change, stage the reviewed files including new tests and run
 - `form-withdrawn.mjs` withdraws, edits and replaces Orbit’s own forms after
   people asked through them. Each gets one answer. Nobody does whose answers were
   stopped with the page, who refused, was erased or saw only a marketing checkbox.
+- `first-email-yes.mjs` walks the owner’s yes to first emails: No, a lasting yes,
+  taking it back, one email only, and the policies that decide by themselves.
+  `evening-yes.mjs` moves the clock: the owner answers at night or over the
+  sending limit, and the email leaves once later or is stopped.
 - `source-results.mjs` records spend and job costs and compares sources by week.
   `switch-on.mjs` loads past sends and reads the plan before sending is on.
 - `workflow-custody.mjs` distinguishes bearer expiry from signed policy expiry.

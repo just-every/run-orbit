@@ -1,6 +1,7 @@
 import {contactEmailKey} from '../records/identity';
 import {activeSuppressionTokens,privacyMatcher} from '../records/suppression';
 import {customerSignalSql} from '../signals/test-events';
+import {shownState} from '../outreach/approved-wait';
 import {planQuery,type ActualSend,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
 import {parsed,SwitchOnRepository} from './repository';
 
@@ -16,10 +17,10 @@ const plannedSql = `SELECT 'proposal' AS kind,id,email_key AS email,name,step,se
   + stores.map(([drafts,messages])=>`
   UNION ALL SELECT 'draft',d.id,lower(trim(d.recipient_email)),c.name,NULL,NULL,d.subject,d.body,NULL,NULL,d.id,CASE WHEN d.is_stale=1 THEN COALESCE(d.stale_reason,'Customer context changed') END
     FROM ${drafts} d LEFT JOIN contacts c ON c.id=d.recipient_contact_id LEFT JOIN opportunities o ON o.id=d.opportunity_id
-    WHERE COALESCE(o.lifecycle,'open')='open' AND NOT EXISTS(SELECT 1 FROM ${messages} m WHERE m.draft_id=d.id AND m.revision=d.revision AND m.state NOT IN('draft','cancelled'))
+    WHERE COALESCE(o.lifecycle,'open')='open' AND NOT EXISTS(SELECT 1 FROM ${messages} m WHERE m.draft_id=d.id AND m.revision=d.revision AND ${shownState('m')} NOT IN('draft','cancelled'))
       AND NOT EXISTS(SELECT 1 FROM timeline_entries h WHERE h.kind='draft.sent-by-hand' AND json_extract(h.payload_json,'$.draftId')=d.id)
   UNION ALL SELECT 'scheduled',m.id,lower(trim(m.recipient_email)),c.name,NULL,COALESCE(m.next_attempt_at,m.scheduled_at),m.subject,m.body,NULL,NULL,m.draft_id,NULL
-    FROM ${messages} m LEFT JOIN contacts c ON c.id=m.contact_id WHERE m.state='scheduled'`).join('');
+    FROM ${messages} m LEFT JOIN contacts c ON c.id=m.contact_id WHERE ${shownState('m')}='scheduled'`).join('');
 
 const keyOf = (email:string) => { try { return contactEmailKey(email); } catch { return null; } };
 

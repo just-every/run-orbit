@@ -123,7 +123,7 @@ export async function pending(lab,input) {
   const path = '/agents/api/approvals/'+held.meta['com.runeditrun/approval'].id;
   const {approval} = await (await native(path)).json();
   assert.equal(approval.tool,name);
-  const {items,recipients} = approval.summary;
+  const {items,recipients,text,target} = approval.summary;
   assert.equal(recipients.length,1);
   assert.ok(items.includes('Contact: '+input.contact_id));
   assert.ok(items.includes('Opportunity: '+input.opportunity_id));
@@ -137,7 +137,7 @@ export async function pending(lab,input) {
   assert.equal((await agentPost(path+'/approve',mark)).status,403);
   assert.equal(sends.length,before);
   const markApproved = () => native(path+'/approve',mark);
-  return {items,recipients,markApproved,approve:async()=>{
+  return {items,recipients,text,subject:target.name,markApproved,approve:async()=>{
     assert.equal((await markApproved()).status,200);
     return send(input,input.reply_signal_id?answerScope:scope,held.requestState);
   }};

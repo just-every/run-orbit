@@ -2,6 +2,7 @@ import {draftDisplaySubject} from './render';
 import {staleDraftReason} from '../outreach/stop-reason';
 import {draftRecordLinks} from '../outreach/record-mail-links';
 import {draftSentByHand} from '../outreach/sent-by-hand';
+import {approvedEnded} from '../outreach/approved-wait';
 import {draftMailDatabase,recordMailDatabase} from '../outreach/record-mail-storage';
 import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -72,7 +73,7 @@ export class DraftsRepository {
     const statements = [
       binding
         .prepare(
-          "UPDATE drafts SET recipient_email = ?, subject = ?, body = ?, merge_review_json = NULL, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND is_stale = 0 AND NOT EXISTS (SELECT 1 FROM outbound_messages WHERE draft_id = drafts.id AND revision = drafts.revision)"
+          `UPDATE drafts SET recipient_email = ?, subject = ?, body = ?, merge_review_json = NULL, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND is_stale = 0 AND NOT EXISTS (SELECT 1 FROM outbound_messages WHERE draft_id = drafts.id AND revision = drafts.revision AND NOT ${approvedEnded('outbound_messages')})`
         )
         .bind(input.recipientEmail, input.subject, input.body, input.updatedAt, input.id, input.expectedRevision),
       binding
