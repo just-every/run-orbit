@@ -46,7 +46,7 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
     ...(connected?mail.ready===false?[{who:'person' as const,do:`Put customer mail right, as last checked at ${mail.checked_at}. ${mail.says}`,url:mail.settings_url}]:[]
       :[{who:'person' as const,do:'Connect the customer-mail sender. Everything up to a saved draft works without it; no email can be sent until it is connected.',url:mail.settings_url}]),
     ...(total?[]:[{who:'agent' as const,do:'Check that the default pipeline’s stages fit how this company sells, and change them if not.',tool:'orbit.pipelines.save',scope:'pipelines:write'}]),
-    ...(total?[]:[{who:'person' as const,do:'If the company is moving from HubSpot or Pipedrive, say so before a lead or form is added. An agent on the owner’s computer can prepare the export, the plan and the switch with this guide. The owner approves the team and the plan.',url:new URL('/docs/moving-in',bindings.AUTH_ORIGIN!).href}]),
+    ...(total?[]:[{who:'person' as const,do:'If the company is moving from HubSpot, Pipedrive, Zoho CRM or another sales tool, say so before a lead or form is added. An agent on the owner’s computer can prepare the export, the plan and the switch with this guide. The owner approves the team and the plan.',url:new URL('/docs/moving-in',bindings.AUTH_ORIGIN!).href}]),
     ...(counts.open?[]:[
       {who:'agent' as const,do:'Add a lead you found, with why it fits and why this person may be emailed.',tool:'orbit.prospects.add',scope:'prospects:write'},
       {who:'agent' as const,do:'Or publish an enquiry form and take in the people who ask.',tool:'orbit.forms.create',scope:'forms:write'},
