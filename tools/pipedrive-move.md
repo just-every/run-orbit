@@ -60,4 +60,10 @@ On an installation that is not local, use `--session-file` with the owner’s cu
 
 Agree on one hour. Before it, rehearse. At it, switch off Pipedrive’s automations and web forms, export, `plan`, and `apply`. From then on everybody works in Orbit, and only looks things up in Pipedrive. Ask each seller to compare their next two weeks in both before anybody closes an account.
 
-To go back, undo the parts under **Settings › Data**, the last one first. Records somebody has changed since are kept and listed.
+## Going back
+
+`undo` with the same receipt takes the whole move out again, the last part first. The owner can do the same part by part under **Settings › Data**. Records somebody has worked on since stay and are listed, with the people and companies on them. Try it in the rehearsal, before anybody works in Orbit.
+
+- What people did in Orbit after the move is not in Pipedrive. Export it before you undo: `undo` does not write anything back.
+- The stops of the move go with it. Nobody should mail from that Orbit until the move is in again.
+- Orbit keeps the imported files and its log of the import. To remove those as well, delete the rehearsal installation.
