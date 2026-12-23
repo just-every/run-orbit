@@ -2181,6 +2181,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | `orbit.prospects.continue` | Answer a verified current prospect request or submit a single unanswered follow-up | OUT-001, OUT-003, OUT-004, PROSPECT-005, PROSPECT-006, PROSPECT-008 | external | available |
 | `orbit.prospects.list` | Read lead supply or compare verified conversations by source | PROSPECT-001, PROSPECT-006 | standard (+ sensitive for comparison) | available |
 | `orbit.switch_on.read` | Read proposed, drafted and scheduled sends beside what was already sent to each person | PROSPECT-006, PROSPECT-008 | standard | available |
+| `orbit.switch_on.replay` | Compare a past period of the company's own sends with what Orbit would have sent, naming nobody | PROSPECT-006, PROSPECT-008 | standard | available |
 | `orbit.switch_on.propose` | Save the emails an agent would send for the owner to review, without sending | PROSPECT-008 | standard | available |
 | `orbit.switch_on.load_sends` | Load past sends from the company's own export, with every unread row reported | PROSPECT-006, PROSPECT-008 | standard | available |
 | `orbit.forms.submissions` | Read linked IDs, consent receipts and bounded enquiry conversation evidence | FORM-003, FORM-004, PROSPECT-006 | standard | available |

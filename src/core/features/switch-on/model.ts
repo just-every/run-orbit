@@ -30,6 +30,10 @@ export const proposalInput = z.strictObject({
   replace:z.boolean().optional(),
 });
 export const planQuery = z.strictObject({emails:z.array(z.email().max(320)).min(1).max(100).optional()});
+/** A past period, from its start up to but not including its end. */
+export const periodQuery = z.strictObject({from:instant,to:instant}).refine(({from,to})=>from<to,'The period must end after it starts.');
+/** Everyone in the plan, the people at these addresses, or everyone written to or planned for in a period. */
+export const planScope = planQuery.extend({period:periodQuery.optional()});
 
 /** Who is acting. An agent's name is kept as a label; a person is named only in the audit trail. */
 export interface Actor {operatorId:string;agent:string|null}
@@ -47,7 +51,12 @@ export interface ActualSend {
 }
 export interface PlannedPerson {
   key:string; email:string; name:string|null; company:string|null; contactId:string|null;
-  standing:Standing; blocked:string|null; planned:PlannedSend[]; actual:ActualSend[]; replies:string[];
+  standing:Standing; blocked:string|null;
+  /** When Orbit recorded the stop, which can be later than when they said it. Null when it holds no date. */
+  blockedSince:string|null;
+  /** When this person or their company first had a won deal. */
+  customerSince:string|null;
+  planned:PlannedSend[]; actual:ActualSend[]; replies:string[];
 }
 export interface LoadedLog {
   id:string; name:string; loadedBy:string|null; loadedAt:string; coveredFrom:string|null; coveredTo:string|null;

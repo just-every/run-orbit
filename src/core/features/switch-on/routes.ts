@@ -13,7 +13,10 @@ export function createSwitchOnRoutes(db:D1Database, senderReady:boolean) {
     if (!await isFullOperator(db,c.get('operator').operatorId)) return c.json({error:'This page needs a full operator.'},403);
     await next();
   });
-  app.get('/',async c=>{ const email = c.req.query('email'); return c.json(await readSwitchOnPlan(db,email ? {emails:[email]} : {},senderReady)); });
+  app.get('/',async c=>{
+    const {email,from,to} = c.req.query();
+    return c.json(await readSwitchOnPlan(db,email ? {emails:[email]} : from || to ? {period:{from,to}} : {},senderReady));
+  });
   app.post('/logs',async c=>c.json(await repository.loadLog(await c.req.json(),{operatorId:c.get('operator').operatorId,agent:null})));
   app.delete('/logs/:id',async c=>c.json(await repository.removeLog(c.req.param('id'),{operatorId:c.get('operator').operatorId,agent:null})));
   return app;

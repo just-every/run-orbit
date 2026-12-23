@@ -119,6 +119,16 @@ try {
   await assert.rejects(tool('orbit.switch_on.propose', {proposals: [{email: 'not an address', subject: 'x', body: 'y'}]}));
   await tool('orbit.switch_on.propose', {proposals: []}, 'prospects:read', 403);
 
+  // A past period with no log: what the scripts did is unknown, never zero.
+  const replay = (from, to) => tool('orbit.switch_on.replay', {from, to}, 'prospects:read');
+  const measured = (answer, words) => { const {old, new: now, better} = answer.measures.find((item) => item.label.startsWith(words)); return [old, now, better]; };
+  const month = [ago(30), ago(1)], blind = await replay(...month);
+  assert.deepEqual([blind.basis, blind.period, blind.cases], ['replay', {from: new Date(month[0]).toISOString(), to: new Date(month[1]).toISOString()}, 1]);
+  assert.deepEqual(measured(blind, 'People written to'), [null, '1', null]);
+  assert.deepEqual(measured(blind, 'People who had said no'), [null, '0', null]);
+  assert.match(blind.not_compared[0], /unknown, not clear/);
+  await assert.rejects(replay(ago(30), ago(-1)), /must already have ended/);
+
   // A messy export. Every row that is not kept whole is named by its row number.
   const cedar = ago(12), csv = ['Recipient Email,Date Sent,Subject,Outcome,Notes',
     `ana@alder.example.test,${ago(18)},Workshop scheduling,sent,`,
@@ -187,6 +197,15 @@ try {
   await expect(page.getByText(/already contacted outside Orbit/)).toBeVisible();
   await look('4-draft-approval');
 
+  // The same month beside the log. Three rows could not be fully read, so its counts are what is known.
+  const compared = await replay(...month);
+  assert.deepEqual([compared.cases, measured(compared, 'People written to')], [5, ['5 known', '1', null]]);
+  assert.ok(compared.measures.length <= 8 && compared.examples.length <= 12 && compared.not_compared.length <= 6);
+  assert.ok(!/@|Ana|Cleo|Dana|Finn|Workshop|handovers|march-script/i.test(JSON.stringify([compared.headline, compared.measures, compared.examples, compared.not_compared])), 'Nobody is named');
+  // Nobody was written to between these sends, and before the log begins nobody knows.
+  assert.deepEqual(measured(await replay(ago(16), ago(10)), 'People written to'), ['0 known', null, null]);
+  assert.deepEqual(measured(await replay(ago(60), ago(50)), 'People written to'), [null, null, null]);
+
   // Nothing outside this feature changed, and it all survives a restart.
   const after = await stored(rowCounts);
   const moved = Object.keys(after).filter((table) => after[table] !== before[table]);
@@ -217,6 +236,18 @@ try {
   await page.goto(origin + '/app/settings/mail/switch-on');
   await expect(page.getByText('Connected mailbox')).toBeVisible();
   await look('5-every-source');
+
+  // Two addresses are one person. A stop recorded after the email is not one the scripts ignored, and the reply belongs to the later mailbox email.
+  await tool('orbit.contacts.record_refusal', {email: 'finn@fir.example.test', source: 'Synthetic call'}, 'records:write');
+  const later = await replay(...month);
+  assert.deepEqual([later.cases, measured(later, 'People written to twice or more'), measured(later, 'Days from first')], [4, ['1 known', '0', null], ['12 (1 person)', null, null]]);
+  assert.deepEqual(measured(later, 'People who had said no'), ['0 known', '0', null]);
+  assert.deepEqual(measured(later, 'People known to have replied'), ['0 known', null, null]);
+  assert.equal(later.examples.find((item) => item.title.startsWith('Now marked not to contact')).better, null);
+  await page.goto(later.url);
+  await expect(page.getByRole('heading', {name: 'finn@fir.example.test'})).toBeVisible();
+  await expect(page.getByText('Nothing planned.').first()).toBeVisible();
+  await look('6-period');
 
   // Removing one file forgets only that file.
   await page.getByRole('button', {name: 'Remove march-script.csv'}).click();

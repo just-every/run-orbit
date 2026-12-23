@@ -1,0 +1,153 @@
+import {RecordError} from '../records/shared';
+import type {PlannedPerson,SwitchOnPlan} from './model';
+
+/** Which way did better. Null unless the records themselves show it. */
+export type Better = 'old'|'new'|'same'|null;
+export interface ReplayMeasure {label:string;old:string|null;new:string|null;better:Better}
+export interface ReplayExample {at:string;title:string;old:string|null;new:string|null;better:Better;note?:string;url?:string}
+export interface Replay {
+  basis:'replay'; period:{from:string;to:string}; ran_at:string; cases:number; headline:string;
+  measures:ReplayMeasure[]; examples:ReplayExample[]; not_compared:string[]; url:string;
+}
+interface Period {from:string;to:string}
+interface Email {at:string;dayOnly:boolean}
+
+const dayMs = 86_400_000, mostExamples = 12;
+const count = (n:number, one:string, many = `${one}s`) => `${n.toLocaleString('en-AU')} ${n===1 ? one : many}`;
+const people = (n:number) => count(n,'person','people'), emails = (n:number) => count(n,'email');
+const day = (at:string) => new Intl.DateTimeFormat('en-AU',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(at));
+const days = (from:string, to:string) => (Date.parse(to)-Date.parse(from))/dayMs;
+/** A send known only by its day may have gone at any time in it. */
+const withinDay = (first:Email, next:Email) => days(first.at,next.at)+(next.dayOnly ? 1 : 0)<=1;
+const twiceInADay = (sends:Email[]) => sends.some((send,index)=>index>0 && withinDay(sends[index-1]!,send));
+
+/** One person in the period: what went, and which of the planned emails Orbit would have let go. */
+function look(person:PlannedPerson, {from,to}:Period) {
+  const inside = (at:string|null):at is string => at!==null && at>=from && at<to;
+  const {actual,blocked,blockedSince,customerSince} = person;
+  const old = actual.flatMap(send=>send.source==='log' && inside(send.at) ? [{...send,at:send.at}] : []);
+  const planned = person.planned.flatMap(send=>inside(send.sendAt) ? [{at:send.sendAt,dayOnly:false}] : []).sort((a,b)=>a.at.localeCompare(b.at));
+  // Orbit could not have refused for a stop it recorded only after the email's time.
+  const allowed = planned.filter(send=>!blocked || (blockedSince!==null && blockedSince>send.at));
+  // Orbit takes over at the start of the period, so what the scripts sent before then, or at an unknown time, holds a planned email back.
+  const before = (send:Email) => actual.some(item=>item.source==='log' ? !item.at || item.at<from : item.source!=='orbit' && (!item.at || item.at<send.at));
+  const mine = allowed.filter(send=>!before(send)), newcomer = !actual.some(send=>send.source==='log' && (!send.at || send.at<from));
+  const afterwards = (sends:Email[], since:string|null) => since ? sends.filter(send=>send.at>=since) : [];
+  // A reply counts for the last email that went before it.
+  const replied = old.some(send=>/^replied$/i.test(send.status ?? '')) || person.replies.some(at=>{
+    const last = actual.filter(send=>send.at && send.at<=at).at(-1);
+    return old.some(send=>send.id===last?.id);
+  });
+  return {person,old,planned,mine,newcomer,replied,held:allowed.length>0 && !mine.length,refused:planned.length>0 && !allowed.length,
+    stoppedOld:afterwards(old,blocked && blockedSince),customerOld:afterwards(old,customerSince),customerNew:afterwards(mine,customerSince)};
+}
+type Look = ReturnType<typeof look>;
+
+/** The middle number of days between a first email and the next one at least a day later. */
+function followUpDays(runs:Email[][]) {
+  const gaps = runs.flatMap(([first,...rest])=>{ const next = first && rest.find(send=>!withinDay(first,send)); return first && next ? [days(first.at,next.at)] : []; }).sort((a,b)=>a-b);
+  if (!gaps.length) return null;
+  const middle = (gaps[(gaps.length-1)>>1]!+gaps[gaps.length>>1]!)/2;
+  return `${Math.round(middle*10)/10} (${people(gaps.length)})`;
+}
+
+/** Whether the loaded logs reach over the whole period, some of it or none of it. */
+function reach(logs:SwitchOnPlan['logs'], {from,to}:Period) {
+  const spans = logs.flatMap(log=>log.coveredFrom && log.coveredTo ? [{from:log.coveredFrom,to:log.coveredTo}] : []).sort((a,b)=>a.from.localeCompare(b.from));
+  let reached = from;
+  for (const span of spans) if (span.from<=reached && span.to>reached) reached = span.to;
+  return reached>=to ? 'all' : spans.some(span=>span.from<to && span.to>=from) ? 'part' : 'none';
+}
+
+/** The switch-on comparison over a past period, in the form every Run uses to say what it would have done.
+ * It reads the plan alone. Nobody is named in it, and nothing a person or a file wrote is repeated. */
+export function replay(plan:SwitchOnPlan, period:Period, links:{page:string;contact:(id:string)=>string}):Replay {
+  if (plan.counts.shown<plan.counts.sends) throw new RecordError(400,'Too many planned emails touch this period to compare them all. Name a shorter period.');
+  const cases = plan.people.map(person=>look(person,period)).filter(item=>item.old.length || item.planned.length);
+  const covered = reach(plan.logs,period), logged = covered!=='none', hasPlan = cases.some(item=>item.planned.length);
+  const unread = plan.logs.reduce((sum,log)=>sum+new Set(log.reading.reports.flatMap(report=>['refused','partial'].includes(report.kind) ? report.rows : [])).size,0);
+  // Only then is a count of what the scripts did a total. Otherwise it is what is known.
+  const whole = covered==='all' && !unread;
+  const total = (test:(item:Look)=>unknown) => cases.filter(test).length;
+  const known = (n:number) => logged ? `${n}${whole ? '' : ' known'}` : null, would = (n:number) => hasPlan ? String(n) : null;
+  /** Fewer is better. More on Orbit's side proves nothing while some of what the scripts sent may be missing. */
+  const fewer = (before:number, after:number):Better => !logged || !hasPlan ? null : after<before ? 'new' : !whole ? null : after>before ? 'old' : 'same';
+  const compared = (label:string, before:(item:Look)=>unknown, after:(item:Look)=>unknown):ReplayMeasure =>
+    ({label,old:known(total(before)),new:would(total(after)),better:fewer(total(before),total(after))});
+
+  const stopped = total(item=>item.stoppedOld.length), replies = total(item=>item.replied), held = total(item=>item.held);
+  // Someone who now wants no email may have replied to say so.
+  const missed = (item:Look) => hasPlan && item.replied && !item.planned.length && !item.person.blocked;
+  const wrote = total(item=>item.old.length), wouldWrite = total(item=>item.mine.length);
+  const measures:ReplayMeasure[] = [
+    {...compared('People written to',item=>item.old.length,item=>item.mine.length),better:null},
+    // A second email can be a follow-up, so the number alone favours neither.
+    {...compared('People written to twice or more',item=>item.old.length>1,item=>item.mine.length>1),better:null},
+    compared('People written to twice within a day',item=>twiceInADay(item.old),item=>twiceInADay(item.mine)),
+    // Orbit refuses these whatever is planned.
+    {label:'People who had said no (opted out, bounced or marked do not contact)',old:known(stopped),new:'0',better:stopped ? 'new' : whole ? 'same' : null},
+    compared('People who were customers already (they or their company had a won deal)',item=>item.customerOld.length,item=>item.customerNew.length),
+    {label:'Days from first email to follow-up (middle value)',old:followUpDays(cases.flatMap(item=>item.newcomer ? [item.old] : [])),new:followUpDays(cases.map(item=>item.mine)),better:null},
+    {label:'People known to have replied to what was really sent',old:logged ? `${replies} known` : null,new:null,better:null},
+    {label:'People who replied and whom Orbit had no plan to write to',old:logged && hasPlan ? `${total(missed)} known` : null,new:would(0),better:total(missed) ? 'old' : null},
+  ];
+
+  const undated = total(item=>item.person.blocked && item.old.length>item.stoppedOld.length), outside = total(item=>!item.person.contactId);
+  const span = `From ${day(period.from)} to ${day(period.to)}`, mark = (n:number, words:string) => n ? words : '';
+  const theirs = wrote ? `your scripts wrote to ${whole ? '' : 'at least '}${people(wrote)}${mark(stopped,`, ${stopped} of whom ${stopped===1 ? 'was' : 'were'} already marked not to contact`)}` : `${whole ? 'your log shows' : 'what could be read of your log shows'} nobody written to`;
+  const ours = `Orbit would have written to ${people(wouldWrite)}${mark(held,` and held ${held} back for you to decide`)}`;
+  const headline = logged && hasPlan ? `${span}, ${theirs}, while ${ours}${mark(total(missed),`; ${people(total(missed))} who replied ${total(missed)===1 ? 'was' : 'were'} not in Orbit's plan`)}.`
+    : logged ? `${span}, ${theirs}, but what Orbit would have sent is unknown because no emails are planned for those dates.`
+    : hasPlan ? `${span}, ${ours}, but no log of what your scripts sent covers those dates, so who had already been written to is unknown.`
+    : `${span}, Orbit has no log of what your scripts sent and no planned emails, so there is nothing to compare yet.`;
+
+  return {
+    basis:'replay',period:{from:period.from,to:period.to},ran_at:plan.asOf,cases:cases.length,headline,measures,
+    examples:choose(cases.map(item=>example(item,{logged,whole,hasPlan,missed:missed(item),fewer,contact:links.contact}))),
+    not_compared:[
+      !logged ? 'No log of what your scripts sent covers these dates, so who was already written to is unknown, not clear.'
+        : !whole && `Your scripts may have sent more than is counted, because ${[
+          covered==='part' && `your logs do not cover all of these dates (they run from ${day(plan.coverage!.from!)} to ${day(plan.coverage!.to!)})`,
+          unread>0 && `${count(unread,'row')} in your logs could not be fully read`].filter(Boolean).join(' and ')}.`,
+      hasPlan ? `Orbit's side is the plan your agent saved, perhaps after these dates, as if your scripts had stopped on ${day(period.from)}; sending hours, daily limits and permission checks are not replayed.`
+        : 'No planned email has a time in this period, so what Orbit would have sent is unknown.',
+      'An email that was never sent cannot show whether it would have brought a reply.',
+      `Orbit knows customers only from won deals and replies only from people it holds${mark(outside,`, and ${outside} of these ${people(cases.length)} ${outside===1 ? 'is' : 'are'} not in Orbit`)}.`,
+      undated>0 && `${people(undated)} your scripts wrote to ${undated===1 ? 'is' : 'are'} marked not to contact now, but Orbit recorded that later or without a date, so whether they had already said no is unknown.`,
+      'Emails sent by hand, from a connected mailbox or by Orbit itself are not counted as your scripts\' emails.',
+    ].filter(sentence=>typeof sentence==='string'),
+    url:links.page,
+  };
+}
+
+interface Facts {logged:boolean;whole:boolean;hasPlan:boolean;missed:boolean;fewer:(before:number,after:number)=>Better;contact:(id:string)=>string}
+interface Ranked {rank:number;example:ReplayExample}
+
+/** The one thing most worth saying about a person, worst first. */
+function example(item:Look, {logged,whole,hasPlan,missed,fewer,contact}:Facts):Ranked {
+  const {person,old,planned,mine,held,refused,stoppedOld,customerOld,customerNew} = item, first = (old[0] ?? planned[0])!;
+  const base = {at:first.at,old:!logged ? null : old.length ? emails(old.length) : whole ? 'No email' : 'No known email',
+    new:!hasPlan ? null : mine.length ? emails(mine.length) : refused ? 'No email: Orbit refuses it' : held ? 'Held back for you to decide' : 'No email planned',
+    better:null,...(person.contactId ? {url:contact(person.contactId)} : {})};
+  const say = (rank:number, title:string, more:Partial<ReplayExample> = {}) => ({rank,example:{...base,title,...more}});
+  const twice = twiceInADay(old), twiceNew = twiceInADay(mine);
+  if (stoppedOld.length) return say(0,'Written to after they opted out, bounced or were marked do not contact',{at:stoppedOld[0]!.at,old:emails(stoppedOld.length),new:'No email: Orbit refuses it',better:'new',
+    note:`Orbit had recorded the stop on ${day(person.blockedSince!)}.`});
+  if (customerOld.length || customerNew.length) return say(1,'Written to when already a customer',{at:(customerOld[0] ?? customerNew[0])!.at,better:fewer(customerOld.length ? 1 : 0,customerNew.length ? 1 : 0),
+    note:`Their first won deal closed on ${day(person.customerSince!)}.${customerNew.length ? ' Orbit does not hold an email back for this by itself.' : ''}`});
+  if (twice || twiceNew) return say(2,'Two emails to the same person within a day',{better:fewer(twice ? 1 : 0,twiceNew ? 1 : 0)});
+  if (missed) return say(3,'Replied to your email, and Orbit had no plan to write',{better:'old',note:'A reply is on record. It does not say whether the answer was yes, and without an email from Orbit there could not have been one.'});
+  if (person.blocked) return say(old.length || mine.length ? 4 : 6,old.length || mine.length ? 'Now marked not to contact, but not known at the time' : 'Planned, but marked not to contact',
+    {note:person.blockedSince ? `Orbit recorded the stop on ${day(person.blockedSince)}.` : 'Orbit holds no date for this.'});
+  if (held) return say(5,'Already written to before the email Orbit had planned',{note:'Orbit does not send an agent\'s first email to someone already written to unless you approve it.'});
+  const note = item.replied ? {note:'They replied to what was really sent. Whether they would have replied to Orbit is unknown.'} : {};
+  return old.length && mine.length ? say(7,'Written to either way',note) : old.length ? say(8,'Only your scripts wrote',note)
+    : say(9,logged ? 'Only Orbit would have written' : 'Orbit would have written; whether your scripts already had is unknown');
+}
+
+/** The worst come first, and one common kind cannot crowd out the others. */
+function choose(all:Ranked[]):ReplayExample[] {
+  const seen = new Map<number,number>(), order = (a:Ranked, b:Ranked) => a.rank-b.rank || a.example.at.localeCompare(b.example.at);
+  return all.sort(order).map(item=>{ const turn = seen.get(item.rank) ?? 0; seen.set(item.rank,turn+1); return {item,turn}; })
+    .sort((a,b)=>a.turn-b.turn || a.item.rank-b.item.rank).slice(0,mostExamples).map(({item})=>item).sort(order).map(item=>item.example);
+}

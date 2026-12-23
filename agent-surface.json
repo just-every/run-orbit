@@ -840,6 +840,18 @@
       ]
     },
     {
+      "name": "orbit.switch_on.replay",
+      "scope": "prospects:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROSPECT-006",
+        "PROSPECT-008"
+      ]
+    },
+    {
       "name": "orbit.workflows.activate",
       "scope": "workflows:activate",
       "readOnly": false,
@@ -3756,6 +3768,30 @@
         "emails": [
           "lead@lead-supply.example.invalid"
         ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "switch_on_replay",
+      "tool": "orbit.switch_on.replay",
+      "args": {
+        "from": "2025-11-01T00:00:00Z",
+        "to": "2025-12-01T00:00:00Z"
       },
       "expect": [
         {
