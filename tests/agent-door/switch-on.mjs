@@ -128,6 +128,9 @@ try {
   assert.deepEqual(measured(blind, 'People who had said no'), [null, '0', null]);
   assert.match(blind.not_compared[0], /unknown, not clear/);
   assert.match(blind.not_compared[1], /last saved on .+, so it may draw on what had already happened/);
+  // Two results come from how the comparison is made, and it says so.
+  assert.match(blind.not_compared[1], /anyone written to before then is held back/);
+  assert.match(blind.not_compared.join(' '), /Orbit's 0 for people who had said no is its rule, not a count/);
   await assert.rejects(replay(ago(30), ago(-1)), /must already have ended/);
 
   // A messy export. Every row that is not kept whole is named by its row number.
@@ -150,7 +153,9 @@ try {
   assert.equal((await request('GET', '/api/v1/switch-on')).logs.length, 0, 'A preview stores nothing');
 
   // The owner loads it on the page.
-  browser = await chromium.launch({headless: true, args: ['--use-mock-keychain', '--password-store=basic'], env: {...process.env, HOME: process.env.RER_OWNER_BROWSER_HOME ?? browserHome}});
+  // The worker's certificate is self-signed. Accepted by the page alone, it restarts every request that opens a connection,
+  // and a font that loses that race too often fails with ERR_TOO_MANY_RETRIES. The browser accepts it once instead.
+  browser = await chromium.launch({headless: true, args: ['--ignore-certificate-errors', '--use-mock-keychain','--password-store=basic'], env: {...process.env, HOME: process.env.RER_OWNER_BROWSER_HOME ?? browserHome}});
   const context = await browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1440, height: 900}, locale: 'en-AU', timezoneId: 'UTC'});
   const [name, ...rest] = Cookie.split('=');
   await context.addCookies([{name, value: rest.join('='), url: origin}]);

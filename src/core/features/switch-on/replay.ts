@@ -111,11 +111,11 @@ export function replay(plan:SwitchOnPlan, period:Period, links:{page:string;cont
         : !whole && `Your scripts may have sent more than is counted, because ${[
           covered==='part' && `your logs do not cover all of these dates (they run from ${day(plan.coverage!.from!)} to ${day(plan.coverage!.to!)})`,
           unread>0 && `${count(unread,'row')} in your logs could not be fully read`].filter(Boolean).join(' and ')}.`,
-      saved ? `Orbit's side is a plan last saved on ${day(saved)}, ${saved>period.from ? 'so it may draw on what had already happened' : 'before these dates'}. It assumes your scripts stopped on ${day(period.from)}, and does not replay sending hours, daily limits or permission checks.`
+      saved ? `Orbit's side is a plan last saved on ${day(saved)}, ${saved>period.from ? 'so it may draw on what had already happened' : 'before these dates'}. It assumes your scripts stopped and Orbit started on ${day(period.from)}, so anyone written to before then is held back for you. Had Orbit been in use earlier, it might have written to some of them. It does not replay sending hours, daily limits, permission checks or your own yes.`
         : 'No planned email has a time in this period, so what Orbit would have sent is unknown.',
       'An email that was never sent cannot show whether it would have brought a reply.',
       `Orbit knows customers only from won deals and replies only from people it holds${mark(outside,`, and ${outside} of these ${people(cases.length)} ${outside===1 ? 'is' : 'are'} not in Orbit`)}.`,
-      undated>0 && `${people(undated)} your scripts wrote to ${undated===1 ? 'is' : 'are'} marked not to contact now, but Orbit recorded that later or without a date, so whether they had already said no is unknown.`,
+      `Orbit's 0 for people who had said no is its rule, not a count: it refuses everyone it holds a stop for, and cannot know of a no that never reached it.${undated ? ` ${people(undated)} your scripts wrote to ${undated===1 ? 'is' : 'are'} marked not to contact now, but Orbit recorded that later or without a date, so whether they had already said no is unknown.` : ''}`,
       'Emails sent by hand, from a connected mailbox or by Orbit itself are not counted as your scripts\' emails.',
     ].filter(sentence=>typeof sentence==='string'),
     url:links.page,

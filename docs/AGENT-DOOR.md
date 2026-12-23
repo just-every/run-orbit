@@ -1439,9 +1439,12 @@ really sent, with `new`, what Orbit would have sent:
   or hold rows that could not be fully read.
 - `better` is `old`, `new` or `same` only where the records show it. A reply is known
   only for an email that was sent, so nothing says whether Orbit's would have had one.
-- Orbit's side assumes the scripts stopped when the period began. Someone they wrote to
-  before that is held back for the owner. Someone who opted out during the period
+- Orbit's side assumes the scripts stopped and Orbit started when the period began.
+  Someone they wrote to before that is held back for the owner, so a high number held
+  back can come from this assumption alone. Someone who opted out during the period
   counts as a stop only from the time Orbit recorded it.
+- Orbit's `0` for people who had said no is its rule and not a count. Orbit cannot know
+  of a no that never reached it.
 
 Give the owner the `headline`, the measures and examples where the old way did better
 as well as those where Orbit did, and `not_compared`. `examples` name nobody. `url`
