@@ -8,6 +8,7 @@ import {operatorFromRequest} from '../../src/core/features/identity';
 import {ownerClaimStatus} from '../../src/core/features/identity/owner-claim-status';
 import {defaultMapping} from '../../src/core/features/imports/contracts';
 import {ImportRepository} from '../../src/core/features/imports/repository';
+import {suppressionHashes, suppressionPredicate} from '../../src/core/features/records/suppression';
 import {turnImports} from '../../src/owner-claim/import-switch.mjs';
 import {autonomousPolicy, type heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import type {PlatformBindings} from '../../src/core/platform/assets';
@@ -31,7 +32,7 @@ export async function importSwitchProof({bindings, cookie, sign, door, adopt, ke
   const ask = async (path: string, method = 'GET', body?: unknown, setting?: string) => app(setting).request(`${origin}/api/v1/${path}`, {method, headers, ...(body === undefined ? {} : {body: JSON.stringify(body)})});
   const session = {request: ask}, folder = await mkdtemp(join(tmpdir(), 'orbit-key-'));
   const send = async (url: string, init: RequestInit) => (await door.handle(new Request(url, init)))!;
-  const scope = {scope: 'imports:read imports:write records:read prospects:write'};
+  const scope = {scope: 'imports:read imports:write records:read records:write prospects:write'};
   const agent = async () => agentConnection(origin, await keyFor(scope), join(folder, 'key.waiting'), send);
   const enabled = async () => {
     const iat = Math.floor(Date.now() / 1000), grant = await sign('rer-import-grant+jwt', {v: 1, iss: bindings.RER_OWNER_CLAIM_ISSUER, aud: origin,
@@ -134,7 +135,14 @@ export async function importSwitchProof({bindings, cookie, sign, door, adopt, ke
     assert.equal(await here(), 250);
     assert.deepEqual(await undoCsvMove(await agent(), again), {state: 'undone', takenBack: (await json(await ask(`imports/${again.id}`))).undo.dispositions.length, kept: []});
     const last = await plan('Last file');
-    await finish(session, last); await finish(session, last, 'undo');
+    await finish(session, last);
+    // Somebody this file holds back also says it themselves. That stays when the file is taken back.
+    const said = 'switch-0@import.example.test', refused = suppressionPredicate(await suppressionHashes(db, said));
+    assert.equal((await call('orbit.contacts.record_refusal', {email: said, source: 'Phone'})).structuredContent.refused, true);
+    await finish(session, last, 'undo');
+    assert.equal(await db.prepare(`SELECT ${refused} AS held`).first('held'), 1, 'a person who said “do not write” is still refused after the undo');
     assert.equal(await here(), 0);
+    const over = await call('orbit.imports.apply', {id: last.id, fingerprint: last.fingerprint});
+    assert.equal(over._meta['com.runeditrun/error']?.code, 'import_stopped', 'an import that was taken back does not say that it is in Orbit');
   } finally { await rm(folder, {recursive: true, force: true}); }
 }

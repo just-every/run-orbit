@@ -37,14 +37,16 @@ export function refusalTools(bindings:PlatformBindings) {
       const refused=await bindings.DB.prepare(`SELECT 1 WHERE ${suppressionPredicate(await suppressionHashes(bindings.DB,email))}`).first();
       const erased=await bindings.DB.prepare(`SELECT 1 WHERE ${erasedAddressPredicate(await suppressionHashes(bindings.DB,email))}`).first();
       const changed=!refused||Boolean(known&&known.contactability!=='do_not_contact');
+      const said={at,said_to:`Orbit, recorded by an agent: ${args.source}`,asked:true as const};
       // The company's mail relay hears every refusal, also from somebody Orbit already held back for another reason.
       await db.batch([
         // Somebody Orbit has no record of is written down nowhere else, so their proof says when and where, unless they were erased. It waits for a
         // relay not yet connected too.
-        ...!known?[...await suppressionStatements(db,[email],undefined,erased?undefined:{at,said_to:`Orbit, recorded by an agent: ${args.source}`,asked:true}),
+        ...!known?[...await suppressionStatements(db,[email],undefined,erased?undefined:said),
           ...createCompanyRelay(bindings)?[carriedStopStatement(db,[{email,at}])]:[]]:changed
           ?[...await contactStopStatements(db,known.id,[email],'asked',{at}),...timeline(db,ctx.person.id,'contact',known.id,'contactability.stopped',{source:args.source},at)]
-          :await contactSuppressionStatements(db,known.id,'asked',{at}),
+          // Their own proof, so that undoing an import that held them back too does not lift what they said.
+          :await contactSuppressionStatements(db,known.id,'asked',said),
         // The receipt names who recorded it and where it was said, never the address.
         ...known||changed?[audit(db,ctx.person.id,'contact.refusal_recorded',known?'contact':'mailbox',known?.id??'not-in-crm',{source:args.source},at)]:[],
       ]);

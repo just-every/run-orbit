@@ -110,6 +110,7 @@ export function importTools(bindings:PlatformBindings) {
         // The live source is asked again before such an import goes on, with the connection the owner made.
         if(await db.prepare('SELECT 1 FROM crm_import_hubspot_reviews WHERE review_id=?').bind(reviewId).first())throw new ToolRefusal('import_stopped','This import reads from the connected HubSpot account.',{next:'The owner goes on with it in Settings › Data.'});
         const result=await repo.apply(reviewId,args.fingerprint as string),{state,checkpoint,total}=result.job;
+        if(['undoing','rolling_back','undone','rolled_back'].includes(state))throw new ToolRefusal('import_stopped','This import was taken back, so nothing came in.',{next:'Check the files again with orbit.imports.plan to bring them in anew.'});
         return {result,did:state==='completed'?'The whole import is in Orbit.':`${checkpoint} of ${total} parts of the plan are in Orbit.`};
       });
     },
