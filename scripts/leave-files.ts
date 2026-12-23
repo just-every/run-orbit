@@ -58,12 +58,11 @@ export async function leaveFiles(archive:ArchiveTables){
  ].flatMap(([ids,reason])=>ids.split(';').map(id=>[id,reason] as const)));
  const stopOf = (address:unknown) => addresses.get(String(address??'').trim().toLowerCase());
  const mayEmail = (row:ArchiveRow) => row.contactability==='contactable' && !stopOf(row.email);
- const askedOn = (address:unknown) => {const {at,said_to,asked} = stopOf(address)??{}; return at||said_to||asked ? {asked_at:at??'',told:said_to??'',words:asked??''} : {};};
  const stopReason = (row:ArchiveRow) => mayEmail(row) ? '' : stopOf(row.email)?.asked ? askedForNone : stops.get(String(row.id))??mailStopReason(own(row,'contact').source.mailStop)??imported.get(String(row.email??'').trim().toLowerCase())??'Not recorded.';
  /** Everybody Orbit does not write to: contacts, the addresses they had before, and stopped addresses that are nobody's contact. */
  const stopRows = () => [...new Set([...tables('contacts').filter(row=>!mayEmail(row) && row.email).map(row=>String(row.email).trim().toLowerCase()),...addresses.keys()])].map(address=>{
   const person = contacts.get(holders.get(address) as string), stop = stopOf(address);
-  return {email:address,contact_id:person?.id,name:person?.name,since:stop?.since,why:person && !mayEmail(person) ? stopReason(person) : stop?.asked ? askedForNone : imported.get(address)??'Not recorded.',...askedOn(address)};
+  return {email:address,contact_id:person?.id,name:person?.name,since:stop?.since,why:person && !mayEmail(person) ? stopReason(person) : stop?.asked ? askedForNone : imported.get(address)??'Not recorded.',asked_at:stop?.at,told:stop?.said_to};
  });
  const answers = () => {const subjects = new Map(signals.map(({row})=>[row.id,row.subject])); return tables('marketing_form_submissions').map(row=>({id:row.id,created_at:row.created_at,form:subjects.get(row.signal_id)??row.form_id,contact_ids:row.contact_id,
   ...Object.fromEntries(Object.entries(read(row.values_json)).map(([name,value])=>[`Answer: ${name}`,text(value)]))}));};

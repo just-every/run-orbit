@@ -9,12 +9,14 @@ import {parseCsv} from '../../src/core/shared/csv';
 
 const at='2027-02-10T09:30:00.000Z',local10='2027-02-10T09:30:00+00:00';
 // Orbit keeps a stop under a token. This one is for somebody who wrote in and is no contact; the last is for an address the export does not hold.
-const context={context_id:'a'.repeat(32),matching_key:'b'.repeat(64)},token=`${context.context_id}:${createHmac('sha256',Buffer.from(context.matching_key,'hex')).update('orbit-mail-suppression-v1:new@example.com').digest('hex')}`;
+const context={context_id:'a'.repeat(32),matching_key:'b'.repeat(64)},token=(email:string)=>`${context.context_id}:${createHmac('sha256',Buffer.from(context.matching_key,'hex')).update(`orbit-mail-suppression-v1:${email}`).digest('hex')}`;
 const audit=(id:string,action:string,entity_type:string,entity_id:string,details:object,occurred_at=at)=>({id,action,entity_type,entity_id,actor_id:'o1',occurred_at,details_json:JSON.stringify(details)});
 const tables:Record<string,ArchiveRow[]>={
  workspace_settings:[{id:'workspace',name:'Alta Cocina',currency:'EUR',timezone:'Europe/Lisbon'}],
  privacy_matching_contexts:[context],
- audit_entries:[audit('a1','contact.suppressed','mailbox',token,{at,said_to:'Ana Reis',asked:'Please stop.'}),audit('a2','contact.suppressed','mailbox',`${context.context_id}:${'c'.repeat(64)}`,{}),
+ audit_entries:[audit('a1','contact.suppressed','mailbox',token('new@example.com'),{at,said_to:'Ana Reis',asked:true}),
+  // Written when the list was read out: it says when and where, and the reason stays the import's own.
+  audit('a6','contact.suppressed','mailbox',token('gill@example.com'),{at,said_to:'Orbit, an imported list'}),audit('a2','contact.suppressed','mailbox',`${context.context_id}:${'c'.repeat(64)}`,{}),
   audit('a3','marketing.consent-recorded','contact','k1',{}),audit('a4','marketing.consent-withdrawn','contact','k1',{},'2027-02-11T09:30:00.000Z'),audit('a5','marketing.consent-recorded','contact','k2',{})],
  marketing_form_submissions:[{id:'f1',form_id:'form',contact_id:'k1',signal_id:'g3',values_json:JSON.stringify({message:'How much for twelve?'}),created_at:at}],
  signal_sources:[{id:'src',name:'Payments'}],settings_nobody_reads:[{id:'x'},{id:'y'}],
@@ -78,7 +80,8 @@ export async function leaveFilesProof(){
    assert.deepEqual(files.payments.map(({kind,amount,currency,source,reference,bill})=>[kind,amount,currency,source,reference,bill]),[['payment','5000','JPY','Bank','R-1','INV-7'],['refund','12.50','EUR','Payments','re_1','of_1']]);
    assert.deepEqual(files['form-answers'].map(row=>[row.form,row.contact_ids,row['Answer: message']]),[['Quote request','k1','How much for twelve?']]);
    assert.equal(files.stops.length,5);
-   assert.deepEqual(files.stops.find(row=>row.email==='new@example.com'),{email:'new@example.com',contact_id:'',name:'',since:local10,why:'They asked for no more email.',asked_at:local10,told:'Ana Reis',words:'Please stop.'},'Somebody who is no contact and asked to be left alone is named');
+   assert.deepEqual(files.stops.find(row=>row.email==='new@example.com'),{email:'new@example.com',contact_id:'',name:'',since:local10,why:'They asked for no more email.',asked_at:local10,told:'Ana Reis'},'Somebody who is no contact and asked to be left alone is named');
+   assert.deepEqual(files.stops.filter(row=>['gill@example.com','orla@example.com'].includes(row.email)).map(({email,why,asked_at,told})=>[email,why,asked_at,told]),[['gill@example.com','The file said they asked for no email.',local10,'Orbit, an imported list'],['orla@example.com','The file did not say whether they agreed to email.','','']]);
    assert.deepEqual(counts.deals,{won:{deals:1,amount:'14820.09',withoutAmount:0},open:{deals:1,amount:'0.00',withoutAmount:1}});
    assert.deepEqual([counts.emails,counts.notToBeWrittenTo,counts.notInTheFiles],[{sent:1,received:3,neverSent:1},{addresses:5,peopleWithoutAddress:0,stopsWithoutKnownAddress:1},{settings_nobody_reads:2}],'What the files leave behind is counted');
   }

@@ -11,7 +11,7 @@ The folder must be new. It holds names, addresses and letters of customers, and 
 
 | File | One line for each |
 | --- | --- |
-| `stops.csv` | Address Orbit does not write to, also one that belongs to no contact. `why` says how Orbit knows, `since` when a stop was first recorded. Where Orbit kept them, `asked_at`, `told` and `words` say when the person asked, whom they told and what they wrote. |
+| `stops.csv` | Address Orbit does not write to, also one that belongs to no contact. `why` says how Orbit knows, `since` when a stop was first recorded. Where Orbit knows it, `asked_at` and `told` say when and where the person said it. |
 | `companies.csv`, `contacts.csv`, `deals.csv` | Record, with your own fields as `Field: …` columns and the seller’s email. `old_id`, `old_owner`, `old_stage` and `description` are as the CRM you came from had them. A deal without a price has an empty `amount`, never 0. `newsletter` is `agreed` or `refused`, as last recorded, and empty when nobody asked. |
 | `stages.csv` | Stage of each pipeline, in order |
 | `tasks.csv` | Task, open and finished. A task that was finished before the import has no `finished_at`. |

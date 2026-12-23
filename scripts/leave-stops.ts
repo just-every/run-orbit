@@ -2,8 +2,9 @@ import {mailboxTokens} from '../src/core/features/records/suppression';
 import {mailStopReasons} from '../src/core/shared/mail-stop';
 import type {ArchiveRow} from './archive-tables';
 
-/** What the record of a stop itself says: when they asked, whom they told and in which words. An older one says nothing but its own time. */
-export interface Heard {since:string; at?:string; said_to?:string; asked?:string}
+/** What the record of a stop itself says: when and where they said it. An older one says nothing but its own time. `asked` marks the person's
+ * own wish, where no other record says so; Orbit never keeps their words here. */
+export interface Heard {since:string; at?:string; said_to?:string; asked:boolean}
 type Tables = (table:string) => ArchiveRow[];
 const read = (value:unknown):Record<string,any> => value ? JSON.parse(String(value)) : {};
 const key = (address:unknown) => String(address??'').trim().toLowerCase();
@@ -14,8 +15,10 @@ export async function addressStops(tables:Tables){
  const audit = tables('audit_entries'), cleared = new Set(audit.filter(row=>row.action==='contact.suppression_cleared').flatMap(row=>(read(row.details_json).proofs??[]) as string[]));
  const heard = new Map<string,Heard>();
  for(const row of audit.filter(row=>row.action==='contact.suppressed' && !cleared.has(String(row.id))).toSorted((a,b)=>String(a.occurred_at).localeCompare(String(b.occurred_at)))){
-  const token = String(row.entity_id), first = heard.get(token), {at,said_to,asked} = read(row.details_json);
-  heard.set(token,{since:first?.since??String(row.occurred_at),at:first?.at??at,said_to:first?.said_to??said_to,asked:first?.asked??asked});
+  const token = String(row.entity_id), before = heard.get(token), {at,said_to,asked} = read(row.details_json);
+  // The time and the place belong together: the newest that is known counts.
+  const said = at && at>=(before?.at??'') ? {at,said_to} : {at:before?.at,said_to:before?.said_to};
+  heard.set(token,{...said,since:before?.since??String(row.occurred_at),asked:asked===true || !!before?.asked});
  }
  // An import names the addresses its file held back, and which of them had asked themselves.
  const imported = new Map<string,string>();
