@@ -43,7 +43,8 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const {source,rows,namespace}=readImport(input,connected),db=context.storage.database,at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
  source.artifacts.push(...originals);
  const ownerMappingTable=mapImportOwners(rows,input,await importOwners(db));
- for(const row of rows)if(['deal','task'].includes(row.kind)&&row.ownerMapping){row.source.payload={...row.source.payload as any,chosenOwner:row.ownerMapping.ownerId};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
+ // A file imported before other sources assigned deals says nothing of an owner. Without a chosen one it still reads as the same row.
+ for(const row of rows)if(['deal','task'].includes(row.kind)&&row.ownerMapping&&(input.vendor==='hubspot'||row.ownerMapping.ownerId)){row.source.payload={...row.source.payload as any,chosenOwner:row.ownerMapping.ownerId};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
  const settings=await db.prepare("SELECT free_mail_domains_json, timezone, currency FROM workspace_settings WHERE id='workspace'").first<{free_mail_domains_json:string;timezone:string;currency:string}>();
  const stages=new Set((await db.prepare('SELECT id FROM pipeline_stages').all()).results.map(r=>r.id));
  const shapes:Record<string,Record<string,any>>={};

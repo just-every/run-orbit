@@ -21,6 +21,23 @@ export const people=exported('contact',[['Person - ID','Person - Name','Email','
  ['1','Ada Files','ada@files.example.test','9','subscribed'],['2','Already Here','known@files.example.test','','subscribed']]);
 export const organizations=exported('company',[['Organization - ID','Organization - Name'],['9','Files Company']]);
 
+/** Two sellers' deals and follow-ups stay with their own seller. A former colleague's stay visibly unassigned until somebody chooses. */
+export async function sellers(f:Fixture){
+ const seller=await json(await f.request('settings/operators','POST',{email:'seller@files.example.test',displayName:'Receiving seller'}));
+ const deals=exported('deal',[['Deal - ID','Deal - Title','Stage','Owner'],['11','Seller deal','Qualified','Tess Seller'],['12','Owner deal','Qualified','Olga Owner'],['13','Former deal','Qualified','Former Colleague']]);
+ const headers=['id','title','due_at','status','priority','task_type','deal_ids','owner'];
+ const tasks=exported('task',[headers,['21','Call back','2027-01-05T09:00:00Z','NOT_STARTED','','CALL','11','Tess Seller']],Object.fromEntries(headers.map(header=>[header,header])));
+ const owned=await move(f,[deals,tasks],{owners:{'Tess Seller':seller.id,'Olga Owner':f.actor}});
+ assert.deepEqual(owned.review.owners.map((row:any)=>[row.value,row.ownerId,row.count]),[['Former Colleague',null,1],['Olga Owner',f.actor,1],['Tess Seller',seller.id,2]]);
+ await owned.apply();
+ const owner=async(source:string)=>(await f.records.detail('opportunity',id('deal',source))).record.owner_id;
+ assert.deepEqual(await Promise.all(['11','12','13'].map(owner)),[seller.id,f.actor,null]);
+ assert.equal(await f.db.prepare('SELECT owner_id FROM sales_tasks WHERE id=?').bind(id('task','21')).first('owner_id'),seller.id);
+ const again=await move(f,[deals,tasks],{owners:{'Tess Seller':seller.id,'Olga Owner':f.actor}});await again.apply();await again.undo();
+ assert.equal(await owner('11'),seller.id,'The same file again changes nothing');
+ await owned.undo();
+}
+
 /** History follows in later files. Each row keeps the records the first file brought or recognised, and names one that never came. */
 export async function laterFiles(f:Fixture){
  const known=await f.customer('known@files.example.test'),first=await move(f,[organizations,people]);
