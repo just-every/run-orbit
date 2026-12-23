@@ -1368,35 +1368,35 @@
       },
       "acknowledged": {
         "src/base/modules/agent-door/saved-authority.ts": {
-          "sha256": "6e07e66781661100fd540a05790a57627a1138ce87268a8f76f9cd30c847391f",
+          "sha256": "6b46036fc91ad8948a16aacf46b33c526c1d0a787f22cb139757510149e2321b",
           "mode": "100644"
         },
         "src/base/modules/agent-door/events.ts": {
-          "sha256": "8111ad9093de68305a4c0cdf8910aab047b203fca1b9268330883276a48507d9",
+          "sha256": "7fd32014efb43a85f4e43d9d1327c3fa2d4b0b9b6298719c5cb7c3b3c1147c6f",
           "mode": "100644"
         },
         "src/base/modules/agent-door/policy-head.ts": {
-          "sha256": "a3a5a19cd6afb8ab08b3c9ff1bb7aa2ac5439b6d90423d275b983d017f023df1",
+          "sha256": "a60c78984c0450e36a4eb9393016e7a9027aefc26accb9f23a6a5d96e7cfb2bf",
           "mode": "100644"
         },
         "src/base/modules/agent-door/policy-store.ts": {
-          "sha256": "5cdd86f2888e4391f574ae6683f5c2e568615c344ea9cb48f4c35240a6d21b46",
+          "sha256": "0874d91510e3e294ad88476869ae9e4d286953a577017fbff3ee5ce600aab233",
           "mode": "100644"
         },
         "src/base/modules/agent-door/operator-people.ts": {
-          "sha256": "dab6827a4729aa5e549391e2956e3705a6fb36f66a16b29992b111b82642a008",
+          "sha256": "6c38865dfdee15d8de8832d8c972d1e3e9cc9f13bec3f6aa6e4f2ae0bdc5088b",
           "mode": "100644"
         },
         "src/base/modules/agent-door/approvals.ts": {
-          "sha256": "a29b29cd6c868ed336b54fdd0f413fd7051097e636e589ebde87d5c067edebe1",
+          "sha256": "8a366e5207a8149eb456afe7ec896827b96753b1d283d8e594d202c95ac26e13",
           "mode": "100644"
         },
         "src/base/modules/agent-door/types.ts": {
-          "sha256": "eedbb0963a03397a9072b0bc7bf7b30890c1ef27dfaf5f1e68a848a82bb23ec9",
+          "sha256": "77ec0ae63ff82abca2eae4b51b1f0f69d73bf6b1f7a5927a5170da1f5d49ab90",
           "mode": "100644"
         },
         "src/base/modules/agent-door/pages.ts": {
-          "sha256": "cce80b2305cb85bfca0987814e796374d01effc8e181cebc4a363ed813f67a05",
+          "sha256": "b2d42e8631e4ef0c3f412eef1747add545841741deb49e650a552a1f8586e633",
           "mode": "100644"
         },
         "src/base/modules/agent-door/import-switch.ts": {
@@ -2811,9 +2811,6 @@
         "src/operator-auth/index.d.mts": "682e1388795d8ef7591d276b6a3984b83616bab084f2903c1d8303fc0c329631",
         "src/operator-auth/input.mjs": "0b668bdbdce75d31acc6a2918ed8131d6baeff948d91048bde9fd58fb52a91e8",
         "src/operator-auth/loopback.mjs": "13b32a076bce23a3124be1745202c18eda553f298fad3d9f5cb93ac61aee3115",
-        "src/operator-auth/mail-proof-reservation.mjs": "42ce1f4fa017a4b2311cd4c184db4669efafc4b6bd79c76b4967c60c69225799",
-        "src/operator-auth/mail-proof-route.mjs": "a5db19841d0442c37ab120148bcf6a202ab58fbc55d4b4929d9add5ae5f7031c",
-        "src/operator-auth/mail-proof.mjs": "abff3c795f15d4ccc8bc8c8ee22bc9feaff97236f00c5aa39feacedc15611dd5",
         "src/operator-auth/owner-key.mjs": "734bf9da22f5834d21050692329b10ddcf5d6f24442c692554d97d996445df29",
         "src/operator-auth/owner-signin-grant.mjs": "5ac4a4d8521c8d3227754c18bdbf41df30165d6d0293239932919f5ed1ae6eaf",
         "src/operator-auth/page.mjs": "c17c0a1e508780a96b392c8b2985a76cf7e7b6bf07e73466a52ab74f313b8497",
@@ -2883,9 +2880,6 @@
         "src/operator-auth/index.d.mts": "100644",
         "src/operator-auth/input.mjs": "100644",
         "src/operator-auth/loopback.mjs": "100644",
-        "src/operator-auth/mail-proof-reservation.mjs": "100644",
-        "src/operator-auth/mail-proof-route.mjs": "100644",
-        "src/operator-auth/mail-proof.mjs": "100644",
         "src/operator-auth/owner-key.mjs": "100644",
         "src/operator-auth/owner-signin-grant.mjs": "100644",
         "src/operator-auth/page.mjs": "100644",
@@ -3074,16 +3068,7 @@
         "modules/operator-auth/tests/signed-open.mjs",
         "modules/operator-auth/tests/vendor/axe-core/axe.min.js",
         "modules/operator-auth/tests/worker.mjs"
-      ],
-      "adapted": {
-        "src/operator-auth/mail-proof.mjs": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
-      },
-      "acknowledged": {
-        "src/operator-auth/mail-proof.mjs": {
-          "sha256": "3b957f866e6cfa3c923e5f5e7df64751254fddd0113a499ad225372ff77b370a",
-          "mode": "100644"
-        }
-      }
+      ]
     },
     {
       "path": "src/owner-claim",
