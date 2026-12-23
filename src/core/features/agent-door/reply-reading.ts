@@ -151,10 +151,13 @@ const refusal = new RegExp(` (${[
 // Words that tell English, German and Spanish from their neighbours. The lists above say nothing about any other language.
 const familiar = / (the|it|be|are|not|you|your|our|could|can|would|please|yes|this|that|with|and|what|when|where|how|great|sounds|ich|wir|sie|und|ist|bitte|danke|konnen|haben|wann|wie|uns|ihnen|ihr|fur|es|el|los|cuanto|cuesta|gracias|puede|pueden|podemos|hola|cuando|donde|quiero|queremos|muy|estoy|estamos|tienen|ustedes|buenos|buenas) /;
 
+// The opt-out line every company email ends with comes back in the quoted part of an ordinary answer.
+const optOutLine = /^unsubscribe:\s*<?https?:\/\/\S+$/i;
+
 /** The letter could be a refusal, in their words or in the text around them, or is in a language
  * these lists do not cover. Whoever read it has to say. */
 export function mayRefuse(subject:string, body:string, sent:readonly string[] = []) {
   const ours = ourLines(sent);
-  return !familiar.test(words(ownText(body,ours))) || refusal.test(words([topic(subject),...body.split('\n').map(line=>line.replace(/^[\s>]+/,''))]
-    .filter(line=>!ours.has(words(line).trim())).join('\n')));
+  return !familiar.test(words(ownText(body,ours))) || refusal.test(words([topic(subject),...body.split('\n').map(line=>line.replace(/^[\s>]+/,'').trimEnd())]
+    .filter(line=>!optOutLine.test(line) && !ours.has(words(line).trim())).join('\n')));
 }
