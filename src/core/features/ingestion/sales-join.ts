@@ -10,7 +10,7 @@ import {attentionStatements} from './attendance-correction';
 import {IngestionError,type SignalEvent} from './contracts';
 import type {SignalTarget} from './linking-repository';
 import {IngestionRepository} from './repository';
-import {callTypes,factOf,newFromTool,offerTypes,paymentTypes,withdrawn,type SalesFact} from './sales-facts';
+import {callTypes,factOf,newFromTool,offerTypes,paymentTypes,saidType,withdrawn,type SalesFact} from './sales-facts';
 import {factAttention,factEvidence} from './sales-ingest';
 import {factOrder,saleTargets} from './sales-targets';
 
@@ -19,7 +19,7 @@ interface Row {id:string;source_id:string;source_event_id:string;type:string;sub
 export interface OpenFact {id:string;source:string;event:SignalEvent;fact:SalesFact}
 
 const openFact=(row:Row):OpenFact|null=>{
- const event={...JSON.parse(row.payload_json),eventId:row.source_event_id,type:row.type,subject:row.subject,occurredAt:row.occurred_at} as SignalEvent,fact=factOf({...event,type:row.type.replace(/\.withdrawn$/,'')});
+ const event={...JSON.parse(row.payload_json),eventId:row.source_event_id,type:row.type,subject:row.subject,occurredAt:row.occurred_at} as SignalEvent,fact=factOf({...event,type:saidType(row.type)});
  return fact&&{id:row.id,source:row.source_id,event,fact};
 };
 /** Facts nobody has joined yet, oldest first, so a deal's Activity and state follow the order in which they happened. */

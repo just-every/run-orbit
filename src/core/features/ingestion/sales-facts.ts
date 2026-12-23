@@ -9,8 +9,10 @@ export const paymentTypes=['payment.received','payment.refunded'];
 /** What brings an open deal to NOW, with the reason a person reads there: somebody has to answer it. */
 export const attention:Readonly<Record<string,string>>={'meeting.cancelled':'Meeting cancelled','proposal.signed':'Offer signed','proposal.declined':'Offer declined'};
 export const newFromTool='New from another tool';
-/** An attendance mark that a newer one from the same tool replaced. It stays as evidence and counts for nothing. */
-export const withdrawn=(type:string)=>type.endsWith('.withdrawn');
+/** An attendance mark that a newer one from the same tool replaced. It stays as evidence and counts for nothing. An offer its sender withdrew,
+ * `proposal.withdrawn`, is a type of its own. */
+export const withdrawn=(type:string)=>/^meeting\..+\.withdrawn$/.test(type);
+export const saidType=(type:string)=>withdrawn(type)?type.replace(/\.withdrawn$/,''):type;
 
 const text=(max:number)=>z.string().trim().min(1).max(max);
 const at=z.iso.datetime({offset:true}).transform(value=>new Date(value).toISOString());
@@ -35,7 +37,7 @@ export type OfferFact=z.infer<typeof offer>;
 export type PaymentFact=z.infer<typeof payment>;
 export type SalesFact={kind:'call';value:CallFact}|{kind:'offer';value:OfferFact}|{kind:'payment';value:PaymentFact};
 export const kindOf=(type:string):SalesFact['kind']|null=>{
- const base=type.replace(/\.withdrawn$/,'');
+ const base=saidType(type);
  return callTypes.includes(base)?'call':offerTypes.includes(base)?'offer':paymentTypes.includes(base)?'payment':null;
 };
 

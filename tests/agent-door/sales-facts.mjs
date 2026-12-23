@@ -106,6 +106,12 @@ try {
   assert.equal(bram.calls[0].starts_at, at(40), 'A mark that leaves out the time keeps the time');
   assert.equal((await call('orbit.records.read', {kind: 'opportunity', id: deals.bram})).fields.queue_reason, 'Meeting no-show');
 
+  // An offer its sender takes back is no longer a signed one, whatever came before it.
+  await offers(offerEvent('o2', 'signed', 92, 'bram'));
+  assert.equal((await offers({eventId: 'o2:withdrawn', type: 'proposal.withdrawn', occurredAt: at(94), email: mail('bram'), data: {offer: {id: 'o2', reason: 'Prices changed'}}})).linked, true);
+  const taken = await dealOf('bram');
+  assert.deepEqual([taken.offers.map(item => [item.state, item.reason, item.amount_minor]), taken.todo.some(line => /^Signed/.test(line))], [[['withdrawn', 'Prices changed', 121000]], false]);
+
   // An offer is opened, signed and its deposit comes in. The amounts keep their tax and currency; a payment without an amount is not zero.
   await offers(offerEvent('o1', 'sent', 100, 'anna'));
   await offers(offerEvent('o1', 'opened', 110, 'anna'));

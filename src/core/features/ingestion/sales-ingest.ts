@@ -5,7 +5,7 @@ import {attendanceCorrection,attentionStatements} from './attendance-correction'
 import {confidence,type SignalEvent} from './contracts';
 import type {SignalTarget} from './linking-repository';
 import type {IngestionRepository} from './repository';
-import {attention,companyTime,describeFact,kindOf,readFact,type SalesFact} from './sales-facts';
+import {attention,companyTime,describeFact,kindOf,readFact,withdrawn,type SalesFact} from './sales-facts';
 import {factOrder,heard,lateMark,saleTargets} from './sales-targets';
 
 export const companyZone=async(db:D1Database)=>await db.prepare("SELECT timezone FROM workspace_settings WHERE id='workspace'").first<string>('timezone')??'UTC';
@@ -15,7 +15,7 @@ export const companyZone=async(db:D1Database)=>await db.prepare("SELECT timezone
 export async function withFact(db:D1Database,body:unknown):Promise<{body:unknown;problem?:{field:string;reason:string};unread?:string}>{
  if(!body||typeof body!=='object')return {body};
  const event=body as Record<string,unknown>,type=event.type==='meeting.canceled'?'meeting.cancelled':event.type;
- if(typeof type!=='string'||!kindOf(type)||type.endsWith('.withdrawn')||(event.data as {test?:unknown}|undefined)?.test===true)return {body};
+ if(typeof type!=='string'||!kindOf(type)||withdrawn(type)||(event.data as {test?:unknown}|undefined)?.test===true)return {body};
  const {fact,problem}=readFact(type,event.data);
  if(problem)return kindOf(type)==='call'&&event.subject!==undefined?{body,unread:`${problem.field}: ${problem.reason}`}:{body,problem};
  return {body:fact&&event.subject===undefined?{...event,subject:describeFact(type,fact,await companyZone(db))}:body};
