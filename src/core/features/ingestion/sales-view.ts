@@ -31,30 +31,43 @@ function callNow(rows:Row[],zone:string):Call {
 }
 function offerNow(rows:Row[]):Offer {
  const events=rows.filter(row=>row.type!=='proposal.opened'),last=events.at(-1)??rows.at(-1)!,opened=rows.filter(row=>row.type==='proposal.opened').at(-1);
- const value=Object.assign({},...rows.map(row=>known(factOf(eventOf(row))!.value as OfferFact))) as OfferFact;
+ const said=(row:Row)=>known(factOf(eventOf(row))!.value as OfferFact) as Partial<OfferFact>;
+ // Opening an offer changes nothing in it.
+ const ordered=[...rows.filter(row=>row.type==='proposal.opened'),...events].map(said),value=Object.assign({},...ordered) as OfferFact;
+ // A price belongs to the revision it was said of: one signature never takes the amount of another revision.
+ const revision=said(last).revision,price=revision===undefined?value:Object.assign({},...ordered.filter(one=>one.revision===undefined||one.revision===revision)) as OfferFact;
  // A reason belongs to the refusal that gave it.
  const reason=(factOf(eventOf(last))!.value as OfferFact).reason??null;
- return {id:value.id,title:value.title??null,state:states[last.type]??'sent',opened_at:opened?.occurred_at??null,revision:value.revision??null,amount_minor:value.amountMinor??null,tax_minor:value.taxMinor??null,deposit_minor:value.depositMinor??null,currency:value.currency??null,reason,url:value.url??null,...from(last)};
+ return {id:value.id,title:value.title??null,state:states[last.type]??'sent',opened_at:opened?.occurred_at??null,revision:revision??value.revision??null,amount_minor:price.amountMinor??null,tax_minor:price.taxMinor??null,deposit_minor:price.depositMinor??null,currency:price.currency??null,reason,url:value.url??null,...from(last)};
 }
 /** What an agent read in a bank statement or payment tool: orbit.payments.record and orbit.refunds.record. */
 function recordedMoney(row:Row,zone:string):Payment {
  const saved=JSON.parse(row.payload_json) as Record<'payment'|'refund',{source:string;reference:string;amount_minor:number;currency:string;bill?:string}|undefined>,said=(saved.payment??saved.refund)!;
  return {id:said.reference,direction:saved.refund?'returned':'in',kind:null,offer_id:null,amount_minor:said.amount_minor,tax_minor:null,currency:said.currency,bill:said.bill??null,day:companyDay(row.occurred_at,zone),...from({...row,source:said.source},true)};
 }
-/** Every payment once: the tool's own word replaces what an agent copied from it. */
+/** One spelling of the name an agent gives a source. */
+export const sourceKey=(name:string)=>name.trim().normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
+/** Every payment once, however many events its tool sent about it; the last one stands. A refund may carry the id of the payment it returns part of,
+ * so two at different moments are two. The tool's own word replaces what an agent copied from it: the same id on the same deal, or from the source
+ * the agent named, or open with the same amount. The same number on another customer's deal is another payment. */
 function moneyNow(rows:Row[],zone:string):Payment[] {
- const money=rows.filter(row=>moneyTypes.includes(row.type)).map(row=>(byAgent(row)?recordedMoney:paymentNow)(row,zone)),told=new Set(money.filter(one=>one.by==='tool').map(one=>`${one.direction}|${one.id}`));
- return money.filter(one=>one.by==='tool'||!told.has(`${one.direction}|${one.id}`));
+ const money=rows.filter(row=>moneyTypes.includes(row.type)),thing=(row:Row)=>JSON.stringify([row.source_id,row.type,...(({id,kind})=>[id,kind])(factOf(eventOf(row))!.value as PaymentFact),...row.type==='payment.refunded'?[row.occurred_at]:[]]);
+ const told=[...grouped(money.filter(row=>!byAgent(row)),thing).values()].map(group=>({deal:group.at(-1)!.deal_id,one:paymentNow(group,zone)}));
+ const sameId=grouped(told,({one})=>`${one.direction}|${one.id}`);
+ const copied=(row:Row,copy:Payment)=>(sameId.get(`${copy.direction}|${copy.id}`)??[]).some(({deal,one})=>deal===row.deal_id||sourceKey(one.source)===sourceKey(copy.source)
+  ||deal===null&&one.amount_minor===copy.amount_minor&&one.currency===copy.currency);
+ return [...told.map(({one})=>one),...money.filter(byAgent).flatMap(row=>{const copy=recordedMoney(row,zone);return copied(row,copy)?[]:[copy];})]
+  .sort((one,other)=>one.happened_at.localeCompare(other.happened_at)||one.signal_id.localeCompare(other.signal_id));
 }
 /** The payments on one deal, oldest first, for its record. */
 export async function dealPayments(db:D1Database,dealId:string):Promise<Payment[]> {
  const {results}=await db.prepare(`SELECT s.id,s.type,s.subject,s.occurred_at,s.received_at,s.payload_json,s.source_id,ss.name AS source,l.record_id AS deal_id,NULL AS reason
   FROM signal_links l JOIN signals s ON s.id=l.signal_id JOIN signal_sources ss ON ss.id=s.source_id
-  WHERE l.record_type='opportunity' AND l.record_id=?1 AND s.type IN(SELECT value FROM json_each(?2)) AND ${customerSignalSql()} ORDER BY s.occurred_at,s.id`).bind(dealId,JSON.stringify(moneyTypes)).all<Row>();
+  WHERE l.record_type='opportunity' AND l.record_id=?1 AND s.type IN(SELECT value FROM json_each(?2)) AND ${customerSignalSql()} ORDER BY s.occurred_at,s.rowid`).bind(dealId,JSON.stringify(moneyTypes)).all<Row>();
  return results.length?moneyNow(results.filter(row=>byAgent(row)||factOf(eventOf(row))),await companyZone(db)):[];
 }
-function paymentNow(row:Row,zone:string):Payment {
- const value=factOf(eventOf(row))!.value as PaymentFact;
+function paymentNow(rows:Row[],zone:string):Payment {
+ const row=rows.at(-1)!,value=Object.assign({},...rows.map(row=>known(factOf(eventOf(row))!.value as PaymentFact))) as PaymentFact;
  return {id:value.id,direction:row.type==='payment.refunded'?'returned':'in',kind:value.kind??null,offer_id:value.offerId??null,amount_minor:value.amountMinor??null,tax_minor:value.taxMinor??null,currency:value.currency??null,bill:null,day:companyDay(row.occurred_at,zone),...from(row)};
 }
 /** What an agent read in another tool and recorded itself: orbit.proposals.record. */
@@ -80,7 +93,10 @@ const eventOf=(row:Row)=>({...JSON.parse(row.payload_json),type:row.type}) as Si
 /** Money is shown when it is known; a call that is over with no word on it is a question, not a held call. Nothing here asks for a letter to somebody who wants none. */
 function todo(deal:SalesDeal,now:string):string[] {
  const open=deal.lifecycle==='open',ahead=deal.calls.some(call=>call.state==='booked'&&(call.starts_at===null||call.starts_at>now)),last=deal.calls.at(-1);
- const signed=deal.offers.filter(offer=>offer.state==='signed'),paid=(offer:Offer)=>deal.payments.some(payment=>payment.direction==='in'&&(payment.offer_id===null||payment.offer_id===offer.id));
+ const signed=deal.offers.filter(offer=>offer.state==='signed');
+ // Part of a deposit is not the deposit. A payment whose amount the tool did not say may be all of it.
+ const paid=(offer:Offer)=>{const towards=deal.payments.filter(payment=>payment.direction==='in'&&(payment.offer_id===null||payment.offer_id===offer.id));
+  return towards.some(payment=>payment.amount_minor===null)||towards.filter(payment=>payment.currency===offer.currency).reduce((sum,payment)=>sum+payment.amount_minor!,0)>=offer.deposit_minor!;};
  const stopped=deal.contacts.filter(contact=>contact.no_email),writable=open&&!stopped.length;
  return [
   ...open?stopped.map(contact=>`${contact.name??'A contact'} asked for no more email. Do not write to them.`):[],

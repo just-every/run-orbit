@@ -159,6 +159,8 @@ Any calendar, offer tool or payment tool can keep Orbit's deals up to date. When
 Types: `meeting.booked`, `meeting.rescheduled`, `meeting.cancelled`, `meeting.completed` (held), `meeting.no_show` (missed); `proposal.sent`, `proposal.opened`, `proposal.changed` (a new revision nobody has been sent yet), `proposal.signed`, `proposal.declined`, `proposal.withdrawn`, `proposal.expired`; `payment.received`, `payment.refunded`.
 
 - Amounts are whole numbers in the currency's smallest unit and need their `currency`. `amountMinor` is what the buyer pays, tax included; `taxMinor` is the tax within it. Leave out what you do not know. Orbit shows it as unknown and never as zero.
+- One payment has one `id`. Orbit counts it once, however many events name it, and the last amount stands. A second payment has its own `id`, also when it pays the same offer or bill.
+- Name the `revision` with every offer event once an offer has more than one. An amount counts for the revision it was sent with.
 - Send `proposal.opened` only when your tool knows it was the buyer, not a mail scanner or a colleague.
 - `url` is where a teammate opens it. Never send a buyer's private signing link.
 - Send the same body on every retry. Keep the order of your own events if you can; Orbit sorts out the rest.
