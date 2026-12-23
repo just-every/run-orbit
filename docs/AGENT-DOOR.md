@@ -1554,7 +1554,8 @@ before you call `orbit.prospects.contact`. It reads the policy as it is now:
   emails to people who have not written to the company, and one follow-up to
   each, go without asking. A rule for `*` alone asks first, also one with a
   daily cap or a review. Ask with one email, then carry on with other work until
-  it is answered.
+  it is answered. After a yes to that one only, ask with one again, not with the
+  whole list: the owner may answer the next one for all later ones.
 - `allowed`: the email goes at once. The owner’s yes stands, or company policy
   gives it: a rule for the class `external` that says `autonomous` is that yes,
   while a rule for `*` alone is not. With a daily cap or other limit the policy
