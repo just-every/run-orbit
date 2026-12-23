@@ -13,14 +13,14 @@ const unwritten=`o.lifecycle='open' AND o.owner_id=?1
     WHERE l.record_type='opportunity' AND l.record_id=o.id AND s.type IN('email.sent','email.replied'))
   AND NOT EXISTS(SELECT 1 FROM opportunity_contacts oc WHERE oc.opportunity_id=o.id AND ${broughtMail('o.id','oc.contact_id')})`;
 /** Requests to send one exact draft that a person declined: `draft_id`, `revision` and who, when and why. */
-const declined=`SELECT json_extract(a.saved,'$.summary.target.id') AS draft_id,CAST(substr(i.value,17) AS INTEGER) AS revision,json_extract(a.saved,'$.declined.at') AS at,
+export const declinedDrafts=`SELECT json_extract(a.saved,'$.summary.target.id') AS draft_id,CAST(substr(i.value,17) AS INTEGER) AS revision,json_extract(a.saved,'$.declined.at') AS at,
     json_extract(a.saved,'$.declined.name') AS "by",json_extract(a.saved,'$.declined.reason') AS reason
   FROM agent_door_approvals a JOIN json_each(a.saved,'$.summary.items') i ON i.value LIKE 'Draft revision: %'
   WHERE a.state='rejected' AND json_extract(a.saved,'$.tool') IN('orbit.prospects.contact','orbit.prospects.continue') AND json_extract(a.saved,'$.summary.target.id') IS NOT NULL`;
 /** A person's No to these exact words holds under a lasting yes to others. Changed words are a new email. */
-export const draftDeclined=async(db:D1Database,id:string,revision:number)=>Boolean(await db.prepare(`SELECT 1 FROM (${declined}) WHERE draft_id=? AND revision=?`).bind(id,revision).first());
+export const draftDeclined=async(db:D1Database,id:string,revision:number)=>Boolean(await db.prepare(`SELECT 1 FROM (${declinedDrafts}) WHERE draft_id=? AND revision=?`).bind(id,revision).first());
 
-const saved=`(${stores.map(([drafts])=>`EXISTS(SELECT 1 FROM ${drafts} d WHERE d.opportunity_id=o.id AND (d.id,d.revision) NOT IN(SELECT draft_id,revision FROM (${declined})))`).join(' OR ')})`;
+const saved=`(${stores.map(([drafts])=>`EXISTS(SELECT 1 FROM ${drafts} d WHERE d.opportunity_id=o.id AND (d.id,d.revision) NOT IN(SELECT draft_id,revision FROM (${declinedDrafts})))`).join(' OR ')})`;
 
 export interface RefusedDraft {draft_id:string;opportunity_id:string;title:string;subject:string|null;at:string;by:string|null;reason:string|null}
 export interface FirstDrafts {
@@ -43,7 +43,7 @@ export async function firstDrafts(db:D1Database,operatorId:string):Promise<First
         FROM open o JOIN timeline_entry_records l ON l.record_type='opportunity' AND l.record_id=o.id
         JOIN timeline_entries t ON t.id=l.timeline_entry_id AND t.kind='draft.discarded' LEFT JOIN operators p ON p.id=t.actor_id
         ${stores.map(([drafts])=>`UNION ALL SELECT d.id,o.id,o.title,d.subject,no.at,no."by",no.reason,d.id,'operator'
-        FROM open o JOIN ${drafts} d ON d.opportunity_id=o.id JOIN (${declined}) no ON no.draft_id=d.id AND no.revision=d.revision`).join('\n        ')}),
+        FROM open o JOIN ${drafts} d ON d.opportunity_id=o.id JOIN (${declinedDrafts}) no ON no.draft_id=d.id AND no.revision=d.revision`).join('\n        ')}),
       last AS (SELECT *,row_number() OVER(PARTITION BY opportunity_id ORDER BY at DESC,entry DESC) AS newest FROM said)
       SELECT draft_id,opportunity_id,title,subject,at,"by",reason,count(*) OVER() AS total
       FROM last WHERE newest=1 AND actor<>'agent' ORDER BY at DESC,opportunity_id LIMIT 20`).bind(operatorId),
