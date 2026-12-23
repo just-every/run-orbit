@@ -393,4 +393,18 @@ async function journey(worker, mail) {
   assert.equal((await call('orbit.records.update', undoMove, 'records:write')).status, 401);
   assert.deepEqual((await operator('/api/v1/records/opportunity/' + id)).movementHistory, [move]);
   console.log('PASS suppression, no lead supply, scope removal, revocation, durable Stop and no outbound work');
+
+  // Both pieces of a client's work are settled. Their next enquiry is new work, on one new deal.
+  for (const [dealId, state] of [[quietId, 'won'], [other.id, 'lost']])
+    await operator('/api/v1/records/opportunity/' + dealId + '/lifecycle', {state, reason: 'Settled'});
+  await submitAgain(quiet);
+  await submitAgain(quiet);
+  await worker.restart(async db => {
+    const {results} = await db.prepare(`SELECT o.id, o.lifecycle, o.company_id, o.queue_state FROM opportunities o
+      JOIN opportunity_contacts c ON c.opportunity_id=o.id WHERE c.contact_id=?`).bind(silent.contact_id).all();
+    assert.deepEqual(results.filter(row => [quietId, other.id].includes(row.id)).map(row => row.lifecycle).sort(), ['lost', 'won']);
+    const opened = results.filter(row => ![quietId, other.id].includes(row.id));
+    assert.deepEqual(opened.map(({id: _, ...row}) => row), [{lifecycle: 'open', company_id: deal.fields.company_id, queue_state: 'now'}]);
+  });
+  console.log('PASS a client with no open deal asks again and gets one new deal, never two');
 }
