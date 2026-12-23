@@ -5,6 +5,8 @@ import {join} from 'node:path';
 import {applyMove, id, planMove, type Progress} from '../../scripts/move-pipedrive';
 import {readPipedriveExport} from '../../scripts/pipedrive-export';
 import {createId} from '../../src/core/shared/ids';
+import type {D1UndoEffect} from '../../src/modules/import-kit/d1/index';
+import {prepareUndo} from '../../src/core/features/imports/undo';
 import {nativeId} from '../../src/core/features/imports/source';
 import {json} from './crm-import-flow';
 import type {Fixture} from './pipedrive-files';
@@ -78,5 +80,16 @@ export async function pipedriveMove(f:Fixture){
   const after = await rows();
   await applyMove(f.request,source,new Set(plan.staysBehind.map(id)),progress,async()=>{});
   assert.deepEqual(await rows(),after,'The same apply again repeats nothing');
+
+  // One request may ask the database 1,000 things. Undo must not ask once for each record, or a long import cannot be taken back.
+  const own = (kind:string,ids:string[]) => ids.map(id=>({provenance:{id:`${kind}:${id}`},expected:{targetKind:kind,targetId:id}})) as unknown as D1UndoEffect[];
+  const ids = async (query:string) => (await f.db.prepare(query).all<{id:string}>()).results.map(row=>row.id);
+  const [people,imported] = [await ids("SELECT id FROM contacts"),await ids("SELECT id FROM timeline_entries WHERE kind='import.note' OR kind LIKE 'manual.%'")];
+  assert.ok(people.length>2 && imported.length>1);
+  const asked = async (count:number) => {let queries = 0; await prepareUndo(new Proxy(f.db,{get:(db,name)=>{if(name==='prepare') queries++; const value = Reflect.get(db,name,db); return typeof value==='function' ? value.bind(db) : value;}}),'workspace',[...own('contact-owner',people.slice(0,count)),...own('note',imported.slice(0,count))]); return queries;};
+  assert.equal(await asked(1),await asked(Infinity));
+
+  for(const {id:part} of progress.toReversed()) for(let state = ''; state!=='undone';) state = (await json(await f.request(`imports/${part}/undo`,'POST',{confirmed:true}))).job.state;
+  assert.deepEqual((await rows()).slice(0,4),before.slice(0,4),'Going back leaves what was there before the move');
  }finally{await rm(folder,{recursive:true,force:true});}
 }

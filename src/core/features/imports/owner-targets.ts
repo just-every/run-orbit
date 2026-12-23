@@ -5,13 +5,21 @@ import {nativeId} from './source';
 const sql=(sql:string,...params:any[]):D1Sql=>({sql,params});
 export const ownerKinds=['contact-owner','company-owner'];
 const recordKind=(kind:string)=>kind==='contact-owner'?'contact':'company';
-export async function readOwnerTarget(db:D1Database,destination:string,kind:string,id:string):Promise<TargetRow|undefined>{
- const row=await db.prepare('SELECT * FROM record_ownership WHERE record_type=? AND record_id=?').bind(recordKind(kind),id).first();if(!row)return;
- const marker=await db.prepare('SELECT revision,original_json FROM crm_import_targets WHERE kind=? AND id=?').bind(kind,id).first();
- const record=await db.prepare(`SELECT updated_at FROM ${kind==='contact-owner'?'contacts':'companies'} WHERE id=?`).bind(id).first();
- const value={row,recordUpdatedAt:record?.updated_at??null,...marker?{history:JSON.parse(marker.original_json).history??null}:{history:null}};
- return {destination,targetKind:kind,targetId:id,value,revision:marker?.revision??sha256(canonicalJson(value))};
+/** Owners of one kind of record in a fixed number of reads, however many the import holds. */
+export async function readOwnerTargets(db:D1Database,destination:string,kind:string,ids:string[]):Promise<Map<string,TargetRow>>{
+ const wanted=JSON.stringify(ids),within='IN(SELECT value FROM json_each(?))';
+ const [rows,markers,records]=await Promise.all([
+  db.prepare(`SELECT * FROM record_ownership WHERE record_type=? AND record_id ${within}`).bind(recordKind(kind),wanted).all(),
+  db.prepare(`SELECT id,revision,original_json FROM crm_import_targets WHERE kind=? AND id ${within}`).bind(kind,wanted).all(),
+  db.prepare(`SELECT id,updated_at FROM ${kind==='contact-owner'?'contacts':'companies'} WHERE id ${within}`).bind(wanted).all(),
+ ]);
+ const markerOf=new Map(markers.results.map(marker=>[marker.id,marker])),recordOf=new Map(records.results.map(record=>[record.id,record]));
+ return new Map(rows.results.map(row=>{
+  const id=row.record_id,marker=markerOf.get(id),value={row,recordUpdatedAt:recordOf.get(id)?.updated_at??null,history:marker?JSON.parse(marker.original_json).history??null:null};
+  return [id,{destination,targetKind:kind,targetId:id,value,revision:marker?.revision??sha256(canonicalJson(value))}];
+ }));
 }
+export const readOwnerTarget=async(db:D1Database,destination:string,kind:string,id:string)=>(await readOwnerTargets(db,destination,kind,[id])).get(id);
 export function matchesOwnerTarget(target:TargetRow|null,kind:string,id:string){
  if(!target)return sql('NOT EXISTS(SELECT 1 FROM record_ownership WHERE record_type=? AND record_id=?)',recordKind(kind),id);
  const {row}=target.value as any;
