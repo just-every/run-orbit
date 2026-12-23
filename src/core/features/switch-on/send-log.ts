@@ -36,6 +36,9 @@ const notRecipient = /\b(from|sender|reply|cc|bcc|owner|operator|e?account|mailb
 const didNotSend = /^(failed|failure|fail|error|errored|skipped|skip|dry[\s_-]?run|not[\s_-]?(yet[\s_-]?)?(sent|contacted)|unsent|pending|queued|scheduled|draft|cancell?ed|suppressed|rejected)$/i;
 // A bare no only means unsent under a column that asks whether it was sent. Under "outcome" it may be the person's answer.
 const saysNo = /^(false|no|n|0)$/i, asksIfSent = /^(success|((email|is|was) )?sent|ok)$/;
+// "No reply", "Not yet replied", "Unanswered", "Waiting for reply" and an automatic answer are not an answer from the person.
+const noReply = /\b((no|not|non|never|without|awaiting|waiting for|auto(matic|mated)?|out of office)[\s_-]*((a|yet|been)[\s_-]+)*|un)(repl|answer)/i;
+const saysReplied = (status:string|null) => status!==null && /repl(y|ied)|answered/i.test(status) && !noReply.test(status);
 const saysSent = /^(sent|ok|success|delivered|bounced|opened|clicked|replied)$/i;
 // An apostrophe belongs in a name such as o'brien. Quotes and separators around an address do not.
 const address = /[^\s<>",;:()[\]@“”\u200b-\u200d\u2060]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu, wrapping = /^['‘’`/|]+/;
@@ -166,7 +169,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     if (row.cells.length>headers.length && row.cells.slice(headers.length).some(cell=>cell.trim())) report('partial','there are more cells than columns, so check the subject and time',row.number);
     const status = value(row,'status');
     if (saysStop(status)) for (const email of people) stopped.add(email);
-    else if (/repl(y|ied)|answered/i.test(status)) for (const email of people) replied.add(email);
+    else if (saysReplied(status)) for (const email of people) replied.add(email);
     if (didNotSend.test(status) || (saysNo.test(status) && asksIfSent.test(labels[taken.get('status')!]!))) { report('not_sent',`the file says "${status.toLowerCase()}"`,row.number); continue; }
     if (!status && taken.has('status') && asksIfSent.test(labels[taken.get('status')!]!)) report('partial','it does not say whether it was sent, so it counts as sent',row.number);
     let sentAt:string|null = null, dayOnly = false;
