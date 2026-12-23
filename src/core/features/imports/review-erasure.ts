@@ -11,12 +11,12 @@ export function containsMailbox(value:string,emails:string[]){return mailboxPatt
 
 /** Review uploads are private, but still participate in native erasure. Decode
  * the exact originals: a malformed/rejected row may have no mapped effect. */
-export async function withdrawImportReviews(db:D1Database,contactId:string,emails:string[]):Promise<D1Sql[]>{
+export async function withdrawImportReviews(db:D1Database,contactId:string,emails:string[],records:ReadonlySet<string>=new Set([contactId])):Promise<D1Sql[]>{
  const reviews=(await db.prepare('SELECT id,plan_json FROM crm_import_reviews ORDER BY id').all<{id:string;plan_json:string}>()).results,affected:string[]=[];
  for(const review of reviews){
   if(review.plan_json==='null')continue;
   const body=await reviewPlan(db,review.id,review.plan_json),plan=JSON.parse(body) as ImportPlan;
-  if(body.includes(contactId)||containsMailbox(body,emails)||plan.source.artifacts.some(artifact=>artifact.original?.status==='available'&&containsMailbox(Buffer.from(artifact.original.base64,'base64').toString('utf8'),emails)))affected.push(review.id);
+  if([...records].some(id=>body.includes(id))||containsMailbox(body,emails)||plan.source.artifacts.some(artifact=>artifact.original?.status==='available'&&containsMailbox(Buffer.from(artifact.original.base64,'base64').toString('utf8'),emails)))affected.push(review.id);
  }
  // A concurrently saved review must not appear between discovery and erasure.
  // The existing NOT NULL constraint aborts the whole native deletion on drift.

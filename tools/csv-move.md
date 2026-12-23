@@ -79,7 +79,7 @@ A mail sequence in the old tool can go on after the move. Before the first email
 
 ## Load a newer export
 
-People often keep typing in the old CRM for a while. Export again, keep the same `account`, and run `plan` and `apply` with a new receipt path. New rows come in, and rows that did not change stay as they are.
+People often keep typing in the old CRM for a while. Export again, keep the same `account`, and run `plan` and `apply` with a new receipt path. New rows come in, and rows that did not change stay as they are: the plan counts them as carried and notes that they are already in Orbit, and `apply` writes only what is new.
 
 - **A row that changed, or whose record somebody changed in Orbit, is never taken over.** The plan lists it under `differentInOrbit` with its name, the field, what Orbit holds and what the file says, and counts it as `different`, not as `carried`. The other rows still come. Go through the list with the owner, and where the file is right, change the record in Orbit.
 - **A new opt-out always counts.** It stops the person by the address in the file and by the record their row brought, even when the address was corrected on one side. `stoppedInOrbit` names who is marked **Do not contact** by this import. An opt-out that is gone from the file lifts nothing.
