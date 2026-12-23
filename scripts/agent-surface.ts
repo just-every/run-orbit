@@ -52,6 +52,10 @@ step('signal_cutoff','signals.read',{id:from('signals','/signals/0/id'),asOf:fro
 step('signal_correspondence','signals.read',{id:from('signals','/signals/0/id'),reply_opportunity_id:from('fixture','/items/0/ref/id')},
  [...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
 step('waiting','waiting.list',{limit:1});
+step('sales','sales.list',{limit:1});
+step('sales_join','sales.join',{signal_id:{$fixture:'sales',pointer:'/signalId'},opportunity_id:{$fixture:'sales',pointer:'/opportunityId'}});
+journey.at(-1).target={kind:'opportunity',id:{$fixture:'sales',pointer:'/opportunityId'}};
+delete journey.at(-1).inject;
 step('enquiries','enquiries.list',{limit:1});
 step('enquiry','enquiries.read',{id:from('enquiries','/enquiries/0/id')},[...std,{class:'sensitive',facts:{kind:'customer_correspondence',measure:1}}]);
 step('meeting','meetings.read',{id:from('signals','/signals/0/id')});

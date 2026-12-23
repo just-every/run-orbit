@@ -526,7 +526,8 @@ copy a call, an offer or a payment into a deal by hand.
 - `deals`: each deal with its `calls`, `offers` and `payments` as they stand
   now, each with its `source`, when it happened there and when Orbit got it.
   `todo` is what is left for the company. `by: "agent"` marks an offer that was
-  written down with `orbit.proposals.record`.
+  written down with `orbit.proposals.record`. A contact with `no_email: true`
+  asked for no more email, here or in a connected tool: do not write to them.
 - `came_in`: received and returned money per currency, over everything asked
   for. Amounts are in the currency’s smallest unit; `tax_minor` is inside them.
 - `open`: facts that belong to nobody known here, or to more than one deal, with
@@ -2468,6 +2469,8 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.reports.read` | `reports:read` | standard, sensitive |
 | `orbit.reports.update` | `reports:write` | standard |
 | `orbit.risks.read` | `risks:read` | standard |
+| `orbit.sales.join` | `records:write` | standard |
+| `orbit.sales.list` | `signals:read` | standard |
 | `orbit.signals.list` | `signals:read` | standard |
 | `orbit.signals.read` | `signals:read` | standard, sensitive |
 | `orbit.sources.deals` | `reports:read` | standard |
