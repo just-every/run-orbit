@@ -12,7 +12,7 @@ import {launchFixture} from '../support/launch-fixture';
 const exported={
  'Accounts.csv':'\uFEFFRecord Id,Account Owner,Account Name,Website\r\nz_1,Ana Reis,Kettle House,https://www.kettle.example.com\r\nz_2,Old Seller,KETTLE HOUSE,www.kettle.example.com\r\nz_3,Ana Reis,"Thames, Larder",',
  'Contacts.csv':'Record Id,Contact Owner,First Name,Last Name,Account Name.id,Email,Email Opt Out\nz_10,Ana Reis,Anke,Brandt,z_1,anke@kettle.example.com,false\nz_11,Old Seller,Jonas,Voss,z_2,jonas@kettle.example.com,true\nz_12,Ana Reis,Phone,Only,z_1,,false',
- 'Leads.csv':'Record Id,Lead Owner,Company,First Name,Last Name,Email,Email Opt Out\nz_50,Ana Reis,Kettle House,Anke,Brandt,anke@kettle.example.com,false\nz_51,Ana Reis,Falk,Ines,Falk,ines@falk.example.com,false',
+ 'Leads.csv':'Record Id,Lead Owner,Company,First Name,Last Name,Email,Email Opt Out,Description\nz_50,Ana Reis,Kettle House,Anke,Brandt,anke@kettle.example.com,false,\nz_51,Ana Reis,Falk,Ines,Falk,ines@falk.example.com,false,Asked for the catalogue',
  'Deals.csv':'Record Id,Deal Owner,Deal Name,Account Name.id,Contact Name.id,Amount,Currency,Exchange Rate,Stage,Closing Date\nz_20,Old Seller,Spring order,z_2,z_10,8421,GBP,0.8,Closed Won,2026-01-12\nz_21,Ana Reis,Next order,z_3,,100.50,USD,,Proposal,2026-03-01\nz_22,Ana Reis,No price yet,z_3,,,EUR,1,Proposal,2026-03-01',
  'Notes.csv':'Record Id,Note Owner,Note Content,Parent ID.id,Created Time\nz_30,Ana Reis,"Half now,\nhalf later",z_20,2026-01-20 16:40:00\nz_31,Ana Reis,Likes a call,z_2,2026-01-21 09:00:00\nz_32,Ana Reis,Met Jonas,z_11,2026-01-22 09:00:00\nz_33,Ana Reis,Met at the fair,z_51,2026-01-23 09:00:00',
  'Tasks.csv':'Record Id,Task Owner,Subject,Due Date,Contact Name.id,Related To.id,Status,Priority\nz_40,Old Seller,Send the papers,2099-02-03,z_10,z_20,Not Started,High',
@@ -60,6 +60,8 @@ test('RECORD-008 an agent moves another CRM in from its own CSV files',async()=>
   const notes=(await f.db.prepare("SELECT json_extract(e.payload_json,'$.text') text,l.record_type type,c.name FROM timeline_entries e JOIN timeline_entry_records l ON l.timeline_entry_id=e.id LEFT JOIN companies c ON c.id=l.record_id WHERE e.kind='import.note' ORDER BY e.occurred_at").all()).results.map(row=>Object.values(row));
   assert.deepEqual(notes,[['Half now,\nhalf later','opportunity',null],['Likes a call','company','Kettle House'],['Met Jonas','contact',null],['Met at the fair','contact',null]]);
   assert.equal(await f.db.prepare("SELECT c.name FROM contacts p JOIN companies c ON c.id=p.company_id WHERE p.email='ines@falk.example.com'").first('name'),'Falk','A lead becomes a person with the company it names');
+  const ines=JSON.parse(await f.db.prepare("SELECT custom_fields_json FROM contacts WHERE email='ines@falk.example.com'").first('custom_fields_json') as string);
+  assert.equal(JSON.parse(ines.import_source).description,'Asked for the catalogue','What the old system said about a person stays with them');
   assert.equal(await f.db.prepare("SELECT opportunity_id FROM sales_tasks WHERE title='Send the papers'").first('opportunity_id'),deal.id);
   assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email='jonas@kettle.example.com'").first('contactability'),'do_not_contact');
 
