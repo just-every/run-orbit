@@ -6,8 +6,12 @@ export interface Item {kind:ImportKind; origin:Omit<Finding,'reason'>; cells:Rec
 export interface Batch {files:ImportFile[]; items:Map<string,Item>}
 const order:ImportKind[] = ['suppression','company','contact','deal','call','meeting','note','task'];
 const linkFields = {company_ids:'company', contact_ids:'contact', deal_ids:'deal'} as const;
-/** Orbit reads the whole part again at every step, so three parts of 1,500 rows go in, and come out again, much sooner than one of 4,500. */
-const maxRows = 1500, maxBytes = 1_900_000, cell = (value:string) => '"' + value.replaceAll('"','""') + '"';
+const maxBytes = 1_900_000, cell = (value:string) => '"' + value.replaceAll('"','""') + '"', size = (item:Item) => Buffer.byteLength(JSON.stringify([item.cells,item.custom]));
+/**
+ * What a row takes in the plan Orbit saves: its text four times over (as written, as read, as saved and in the source file), the proof around it,
+ * and an owner's line of its own. Undo checks the saved plan in one database message, so an import between 1.6 and 4 MB goes in and cannot come out.
+ */
+const maxPlan = 1_400_000, planned = (item:Item) => 1600+4*size(item)+(item.kind==='contact' || item.kind==='company' ? 2000 : 0);
 export const itemKey = (item:Item) => `${item.kind}:${item.cells.id}`;
 export const location = (artifact:string,row:number) => `${artifact}#${row}`;
 
@@ -24,23 +28,23 @@ function pieces(items:Item[], most:number){
  const result:Item[][] = [];
  let bytes = Infinity;
  for(const item of items){
-  const size = Buffer.byteLength(JSON.stringify([item.cells,item.custom]))*1.1;
-  if(!result.length || result.at(-1)!.length>=most || bytes+size>maxBytes){result.push([]); bytes = 0;}
-  result.at(-1)!.push(item); bytes += size;
+  const next = size(item)*1.1;
+  if(!result.length || result.at(-1)!.length>=most || bytes+next>maxBytes){result.push([]); bytes = 0;}
+  result.at(-1)!.push(item); bytes += next;
  }
  return result;
 }
 const byKind = (items:Item[]) => new Map(order.map(kind=>[kind,items.filter(item=>item.kind===kind)]));
 
-/** The import, at most 1,000 rows of a kind and 1,500 in all at a time. Whatever a row names comes with it or before it. */
+/** The import, in parts that undo can take back. Whatever a row names comes with it or before it. */
 export function applyBatches(items:Item[]):Batch[]{
- const groups:Map<ImportKind,Item[]>[] = [new Map()];
- for(const [kind,rows] of byKind(items)) for(const piece of pieces(rows,1000)){
-  const part = groups.at(-1)!, rowsInPart = [...part.values()].reduce((sum,own)=>sum+own.length,0);
-  if(part.has(kind) || part.size && rowsInPart+piece.length>maxRows) groups.push(new Map());
-  groups.at(-1)!.set(kind,piece);
+ const parts:Item[][] = [];
+ let plan = Infinity;
+ for(const item of [...byKind(items).values()].flat()){
+  if(plan+planned(item)>maxPlan){parts.push([]); plan = 0;}
+  parts.at(-1)!.push(item); plan += planned(item);
  }
- return groups.filter(group=>group.size).map(batch);
+ return parts.map(part=>batch(byKind(part)));
 }
 
 /** The same rows as reviews that each stand alone, because nothing is in Orbit yet while the owner decides. A record that others name is repeated. */

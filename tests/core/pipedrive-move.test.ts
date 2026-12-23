@@ -11,6 +11,7 @@ test('A long export goes in parts, and nothing goes before what it names',()=>{
  for(const part of parts){
   const own=[...part.items.values()];
   assert.ok(part.files.every(file=>file.csv.split('\r\n').length<=1001));
+  assert.ok(own.length<=900,'Undo can take every part back');
   for(const row of own)sent.add(itemKey(row));
   for(const row of own)for(const [field,kind] of [['company_ids','company'],['contact_ids','contact']])if(row.cells[field])assert.ok(sent.has(`${kind}:${row.cells[field]}`),`${itemKey(row)} came before ${kind} ${row.cells[field]}`);
  }
