@@ -20,6 +20,7 @@ import {nextPermitted, permitted} from '../outreach/time';
 import {privacyMatcher, suppressionContextFence, suppressionPredicate} from '../records/suppression';
 import {WorkbenchError} from '../workbench/repository';
 import {ProspectEvidence} from '../prospecting/evidence';
+import {exactItems} from './approval-text';
 import {contactRefusal} from './contact-refusal';
 import {fullSeller} from './evidence';
 import {customerSender, senderMissing} from './mail-sender';
@@ -29,13 +30,6 @@ import {objectSchema, outputSchema, string} from './records';
 import {z} from 'zod';
 
 const email = z.email();
-
-/** The shared approval page renders items as plain HTML text. Escape
- * whitespace that the browser would collapse so the person can review it. */
-function exactText(label:string, text:string) {
-  if (!/[\r\n\t\f]| {2}/.test(text)) return `${label}: ${text}`;
-  return `${label} (JSON text): ${JSON.stringify(text).replace(/ {2,}/g, spaces=>'\\u0020'.repeat(spaces.length))}`;
-}
 
 interface Candidate {
   recipient: string;
@@ -275,7 +269,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         `Installation sender: ${sender}`,
         ...(bindings.MAIL_REPLY_TO?[`Reply-to: ${bindings.MAIL_REPLY_TO}`]:[]),
         `Opt-out: ${optOut.carries?'Included':'Off under the saved one-to-one settings'}`,
-        exactText('Subject',review.subject),exactText('Body',review.body),
+        ...exactItems('Subject',review.subject),...exactItems('Body',review.body),
         `Review fingerprint: ${fingerprint}`
       ]
     };

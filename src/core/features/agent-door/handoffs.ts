@@ -1,4 +1,4 @@
-import {defineTool, type ToolContext, type ResourceDefinition} from '../../../base/modules/agent-door/index.ts';
+import {defineTool, ToolRefusal, type ToolContext, type ResourceDefinition} from '../../../base/modules/agent-door/index.ts';
 import {nativeAuthority} from '../delegation/native-authority';
 import {snapshot} from '../delegation/evidence';
 import {writeHandoff} from '../delegation/effects';
@@ -28,7 +28,9 @@ export function handoffTools(bindings:PlatformBindings) {
       classify:async(args,ctx)=>{await readable(bindings,ctx,String(args.target),true);return standard();},
       summary:async(args,ctx)=>{const saved=await readable(bindings,ctx,String(args.target),true),content=contentSchema.parse(args.content);return {target:{id:String(args.target),name:saved.title},items:[content.title,content.description,`Assignee: ${content.assigneeId??'unassigned'}`,`Due: ${content.dueAt??'none'}`,`Status: ${content.status}`,...content.evidence??[]]};},
       run:async(args,ctx)=>{
-        await readable(bindings,ctx,String(args.target),true);
+        const {value}=await readable(bindings,ctx,String(args.target),true),deal=value.opportunity as {lifecycle?:string};
+        if(deal.lifecycle!=='open'&&contentSchema.parse(args.content).status==='open')throw new ToolRefusal('invalid_arguments',`This deal is closed as ${deal.lifecycle}. Nothing was saved.`,{field:'content.status',reason:'deal_closed',
+          next:'A handoff left open on a closed deal can be completed or cancelled. For new work, ask a person to reopen the deal.'});
         const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx),grant=await localGrant(bindings.DB,ctx,String(args.target),'crm.handoff.write');
         const input:Effect={operation:'orbit.handoff.upsert',operationKey:String(args.idempotency_key),target:String(args.target),expectedRevision:String(args.source_revision),expectedAudienceRevision:String(args.audience_revision),content:contentSchema.parse(args.content)};
         const result=await writeHandoff(db,input,{actor:ctx.person.id,...(grant?{grant}:{}),agent:ctx.agent.id,...(args.obligation_id?{obligationId:String(args.obligation_id)}:{})});

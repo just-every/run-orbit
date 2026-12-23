@@ -155,6 +155,10 @@ Delegated capture survives restart and access-token rotation. A changed signed
 policy revision needs a fresh publication decision. Pause, Stop, revoked access
 or consent, inactive sponsorship and disabled sources prevent delegated intake.
 Never treat a retained receipt as permission to reopen a page.
+While a published page is closed this way, visitors read that it is not
+published although its state still says `published`. `orbit.start.read` then
+names it first in `next`, and the owner’s NOW page says that nobody can write
+in. Inspect it and publish it again.
 
 Use `orbit.forms.submissions` with `forms:submissions` and `formId` to read
 linked IDs and consent receipts. Pass `nextBefore` as `before` until it is null.
@@ -1316,6 +1320,37 @@ Wait for the receipt before preparing another touch. An uncertain receipt
 requires reconciliation before another submission. If the enquiry or
 mail authority is unavailable, retain the evidence and continue research.
 
+### Record an email that came back
+
+A receipt that says `accepted` means the mail provider took the message, not
+that it arrived. Without delivery reports from the provider, a returned email
+only reaches the company’s own inbox, and the deal keeps waiting for a customer
+who heard nothing. When you read such a note, call
+`orbit.outreach.record_returned` (`records:write`) with the send’s `message_id`,
+the `email` the note names, its `status` code and its `reason`:
+
+```json
+{"name":"orbit.outreach.record_returned","arguments":{"message_id":"MESSAGE_ID","email":"buyer@example.test","status":"5.1.1","reason":"550 5.1.1 User unknown","idempotency_key":"buyer-returned-1"}}
+```
+
+The message then reads `bounced` and an open deal returns to NOW with the reason
+`Delivery problem`. A status starting with 5 is permanent: the person also
+becomes do-not-contact, which only a person can lift in Orbit. A status starting
+with 4 stops nobody. It sends nothing. Reach the person another way, such as by
+the phone number they gave.
+
+Once you have an address that works, take these steps in order:
+
+1. A person sets **Email permission** to **Contactable** on the contact’s page.
+2. Correct the email with `orbit.records.update`.
+3. Save a new draft with `orbit.drafts.create`. A draft saved before the
+   correction keeps the old address.
+4. A person sends it from its page, `/app/drafts/{id}`. `orbit.prospects.contact`
+   refuses it, because the deal already has its first email.
+
+The owner can instead upload the returned email in
+Settings › Capture, with the same result.
+
 ## Review a buyer request without sending
 
 From 0.4.57, check [direct reply evidence](managed-mail-relay.md#checking-a-buyer-answer)
@@ -2064,6 +2099,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.obligations.accept` | `handoffs:write` | standard |
 | `orbit.operations.read` | `operations:read` | standard |
 | `orbit.opp.lifecycle` | `records:write` | standard |
+| `orbit.outreach.record_returned` | `records:write` | standard |
 | `orbit.pipelines.list` | `records:read` | standard |
 | `orbit.pipelines.save` | `pipelines:write` | standard, destructive |
 | `orbit.proposals.list` | `records:read` | standard |

@@ -1,5 +1,6 @@
 import './now-page.css';
 import {useAppAccess} from '../../access/app-access';
+import {ClosedFormsLine} from './closed-forms-line';
 import {SetupLine,readOnboarding} from './setup-line';
 import {ReviewLine,readReviewSummary} from './review-line';
 import {DraftsLine,readWaitingDrafts} from './drafts-line';
@@ -81,6 +82,7 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
         <DraftsLine drafts={drafts.data} />
         {drafts.error ? <OperatorState kind="error">{drafts.error.message}</OperatorState> : null}
         <ReviewLine summary={review.data} />
+        <ClosedFormsLine forms={onboarding.data?.closedForms ?? []} />
         {onboarding.error ? <OperatorState kind="error">{onboarding.error.message}</OperatorState> : <SetupLine state={onboarding.data} />}
         {resource.error ? <OperatorState kind="error">{resource.error.message}</OperatorState> : null}
         {!loading && !resource.error && opportunities.length === 0 ? <div className="operator-state">{filtered ? <><h2>No customers match these filters</h2><button type="button" onClick={() => setFilters({})}>Clear filters</button></> : <><h2>No customers need attention yet</h2>{onboarding.data ? <>{onboarding.data.records ? <a href="/app/opportunities">View customer records</a> : <a href="/app/opportunities/new">Add your first customer</a>} · </> : null}<a href="/demo">See an example</a></>}</div> : null}

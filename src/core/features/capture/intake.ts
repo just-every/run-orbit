@@ -10,6 +10,7 @@ import {confidence,type SignalEvent} from '../ingestion/contracts';
 import type {SignalTarget} from '../ingestion/linking-repository';
 import {companyTargets} from './targets';
 import {matchingReplyMessages} from '../outreach/reply-matching';
+import {returnedMessage,returnedStatements} from '../outreach/returned-mail';
 import type {Fact,Participant} from './facts';
 import {proposalStatements,type ProposalDraft} from './proposals';
 import {capturePrivacy} from './privacy';
@@ -114,11 +115,11 @@ export async function intake(db:D1Database,source:CaptureSource,fact:Fact,option
    attached=[...(opportunity?[{type:'opportunity' as const,id:opportunity,basis:'Orbit message thread'}]:[]),...contacts.map(id=>({type:'contact' as const,id,basis:'Verified reply sender'}))];}
  }
  if(fact.kind==='message'&&fact.bounce?.originalMessageId&&fact.bounce.recipient){
-  const message=await db.prepare('SELECT id,opportunity_id,contact_id,state FROM outbound_messages WHERE message_id=? AND lower(trim(recipient_email))=?').bind(fact.bounce.originalMessageId,fact.bounce.recipient).first<{id:string;opportunity_id:string;contact_id:string|null;state:string}>();
-  if(message){
+  const message=await returnedMessage(db,fact.bounce.originalMessageId,fact.bounce.recipient),basis='Delivery report for an Orbit send';
+  if(message&&(message.opportunity_id||message.contact_id)){
    bounce=fact.bounce.permanent?'permanent':'transient';
-   attached=[{type:'opportunity',id:message.opportunity_id,basis:'Delivery report for an Orbit send'},...(message.contact_id?[{type:'contact' as const,id:message.contact_id,basis:'Delivery report for an Orbit send'}]:[])];
-   statements.push(db.prepare("UPDATE outbound_messages SET state='bounced',failure=?,updated_at=? WHERE id=? AND state IN('accepted','delivered')").bind(`${fact.bounce.status} ${fact.bounce.diagnostic}`.trim(),at,message.id));
+   attached=[...(message.opportunity_id?[{type:'opportunity' as const,id:message.opportunity_id,basis}]:[]),...(message.contact_id?[{type:'contact' as const,id:message.contact_id,basis}]:[])];
+   statements.push(...await returnedStatements(db,message,fact.bounce,at));
    Object.assign(event,{permanentBounce:fact.bounce.permanent});delete event.email;
   }
  }

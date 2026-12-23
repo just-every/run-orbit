@@ -23,7 +23,9 @@ export async function writeHandoff(db:D1Database,input:Effect,identity:{grant?:G
  const before=await snapshot(db,input.target,true);
  if(before.revision!==input.expectedRevision)deny(409,'REVISION_CONFLICT');
  if(before.audience.audienceRevision!==input.expectedAudienceRevision)deny(409,'AUDIENCE_CHANGED');
- if((before.value.opportunity as Record<string,unknown>).lifecycle!=='open')deny(409,'REVISION_CONFLICT');
+ // A closed deal takes no new work, and the work left open on it can still be finished.
+ const left=before.value.handoff as {status?:string}|null,finishing=left?.status==='open'&&input.content.status!=='open';
+ if((before.value.opportunity as Record<string,unknown>).lifecycle!=='open'&&!finishing)deny(409,'REVISION_CONFLICT');
  if(input.content.assigneeId&&!before.audience.principalIds.includes(input.content.assigneeId))deny(400,'INVALID_REQUEST');
  const now=new Date().toISOString(),id=random(),parts=input.target.split('/'),old=before.value.handoff as Record<string,unknown>|null;
  // An application's handoff is a proposal a person accepts, edits or dismisses. Evidence it cites must be on that record.

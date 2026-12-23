@@ -1,5 +1,7 @@
+import type {ClosedForm} from '../../forms/closed-forms';
+
 export interface MailSettings {provider?:'rer'|'sendgrid';present:number;total:number;missing:string[];problem:string|null}
-export interface OnboardingState {mailConfigured:boolean;mailSettings?:MailSettings|null;mailChecked:number;aiConfigured:boolean;customer:number;records:number;source:number;test:number;draft:number;sent:number;opportunityId:string|null;draftId:string|null}
+export interface OnboardingState {mailConfigured:boolean;mailSettings?:MailSettings|null;mailChecked:number;aiConfigured:boolean;customer:number;records:number;source:number;test:number;draft:number;sent:number;opportunityId:string|null;draftId:string|null;closedForms:ClosedForm[]}
 export async function readOnboarding():Promise<OnboardingState>{const response=await fetch('/api/v1/workbench/onboarding');if(!response.ok)throw Error('Setup progress could not load.');return response.json();}
 
 /** NOW's setup line: while first-hour steps remain, "Finish setting up:" and each remaining step as a link, in order. */

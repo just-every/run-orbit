@@ -1,5 +1,6 @@
 import {defineTool} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
+import {closedForms} from '../forms/closed-forms';
 import {companyProfile} from '../setup/company-profile';
 import {readSetup} from '../setup/repository';
 import {AgentAccess} from './native-access';
@@ -12,8 +13,9 @@ interface Step {who:'agent'|'person';do:string;tool?:string;scope?:string;url?:s
  * It reads saved state only. Company policy still decides every call it names. */
 async function readStart(bindings:PlatformBindings,operatorId:string) {
   const db=bindings.DB;
-  const [setup,stages,deals]=await Promise.all([
+  const [setup,closed,stages,deals]=await Promise.all([
     readSetup(db,operatorId),
+    closedForms(db),
     db.prepare(`SELECT s.name FROM pipeline_stages s JOIN pipeline_stage_rules r ON r.stage_id=s.id
       JOIN pipelines p ON p.id=r.pipeline_id WHERE p.is_default=1 ORDER BY s.position,s.id`).all<{name:string}>(),
     db.prepare(`SELECT
@@ -28,6 +30,7 @@ async function readStart(bindings:PlatformBindings,operatorId:string) {
   const counts=deals!,total=counts.open+counts.won+counts.lost,ready=Boolean(customerSender(bindings));
   const offers=(companyProfile?.offers??[]).map(offer=>offer.name);
   const next:Step[]=[
+    ...closed.map(form=>({who:'agent' as const,do:`The form “${form.title}” is closed: visitors to ${new URL(form.path,bindings.AUTH_ORIGIN!).href} cannot open it, so nobody can write in. Inspect publication ${form.operation_id} for the reason, then publish it again.`,tool:'orbit.forms.inspect',scope:'forms:read'})),
     ...(setup.complete?[]:[{who:'person' as const,do:'Confirm the workspace name, timezone and currency in Orbit.',url:new URL('/app',bindings.AUTH_ORIGIN!).href}]),
     ...(offers.length?[]:[{who:'person' as const,do:'Tell the agent what the company sells and to whom. No offer was saved at installation, so do not guess one in a message.'}]),
     ...(ready?[]:[{who:'person' as const,do:'Connect the customer-mail sender. Everything up to a saved draft works without it; no email can be sent until it is connected.',url:senderSettings(bindings)}]),
