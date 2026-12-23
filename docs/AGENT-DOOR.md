@@ -1833,8 +1833,10 @@ people has the same two under its own name.
 From then on Orbit sends that person no email, whether a person here, an agent or
 the schedule started it. What was written, approved or scheduled is stopped, and
 the refusal says when and where they said it. Their own sign-in email still goes.
-A stop only ever adds: the same one again changes nothing, and only a person
-lifts it in Orbit. A sales tool that is connected and tells Orbit its stops by
+A stop only ever adds: the same one again, or an earlier one, changes nothing,
+and only a person lifts it in Orbit. Somebody who stops, says yes to another tool
+and stops again is kept with the later time. That one counts as `taken`, and
+`orbit.stops.read` lists it after every `mark` given out so far. A sales tool that is connected and tells Orbit its stops by
 itself follows the same rule.
 
 `newer_yes` lists people whose stop is older than a yes: they agreed on a form or

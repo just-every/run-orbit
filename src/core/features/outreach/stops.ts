@@ -4,7 +4,7 @@ import {heard} from '../ingestion/sales-targets';
 import {websiteEnquiryBasis} from '../ingestion/source-authority';
 import {websiteMarketingSql,websiteReplySql} from '../ingestion/website-consent';
 import {carriedStopStatement} from '../records/company-stops';
-import {activeProof,erasedMailboxAction,keptStops,privacyMatcher,stopProofs,suppressionContextFence,suppressionProof,type StopProof} from '../records/suppression';
+import {activeProof,erasedMailboxAction,keptStops,placeWords,privacyMatcher,stopProofs,suppressionContextFence,suppressionProof,type StopProof} from '../records/suppression';
 import {clearedAt,knownStops,toldAmong} from './company-stop-list';
 import {readStops,STOPS_AT_ONCE,type Stop} from './company-stops';
 import {stopContactFollowUps} from './contact-follow-up-stop';
@@ -16,27 +16,29 @@ import {doNotContactReason,staleDraftReason,stopNotice} from './stop-reason';
 const best=<T extends {at:string}>(kept:Map<string,T>,tokens:readonly string[])=>tokens.flatMap(token=>kept.get(token)??[]).sort((a,b)=>a.at<b.at?-1:1).at(-1);
 
 /** What Orbit records of a stop in its own places (a link, a reply, an agent, an import, the relay) gets its proof here, before the list is read or
- * added to. The proof's place in the audit trail is the order in which Orbit learned of it. */
+ * added to. The proof's place in the audit trail is the order in which Orbit learned of it. Somebody who says stop again gets one more, so the later
+ * time comes after every mark given out. */
 async function rememberStops(db:D1Database){
  const {active,tokens,asked}=await knownStops(db),kept=await keptStops(db);
- const missing=[...asked].flatMap(([{email},{at,said,said_to}])=>{
-  const own=tokens.get(email)!,heard=said??at;
-  return heard&&!best(kept,own)?own.map(token=>({token,at:heard,said_to})):[];
+ const missing=[...asked].flatMap(([{email},{at,said,again,said_to}])=>{
+  const own=tokens.get(email)!,standing=best(kept,own),heard=standing?again:said??at;
+  return heard&&!(standing&&standing.at>=heard)?own.map(token=>({token,at:heard,said_to})):[];
  });
  if(missing.length)await db.batch(stopProofs(db,missing));
  return {active,tokens};
 }
 
 export interface HeardStops{stops:Stop[];mark:string;more:boolean;address_unknown:number}
-/** Stops in the order Orbit recorded them, after `since`. A mark names one proof, so a mark from before a restore starts again from the first. */
-export async function readHeard(db:D1Database,since='',given:ReadonlySet<string>=new Set()):Promise<HeardStops>{
+/** Stops in the order Orbit recorded them, after `since`. A mark names one proof, so a mark from before a restore starts again from the first.
+ * `given`: what the caller just gave, with its time. Only a later stop of the same person is news to them. */
+export async function readHeard(db:D1Database,since='',given:ReadonlyMap<string,string>=new Map()):Promise<HeardStops>{
  const {active,tokens}=await rememberStops(db),names=new Map([...tokens].flatMap(([email,own])=>own.map(token=>[token,email] as const)));
  const [row,id]=since.split('.'),from=/^\d{1,15}$/.test(row!)&&id&&await db.prepare("SELECT 1 FROM audit_entries WHERE rowid=? AND id=? AND action='contact.suppressed'").bind(Number(row),id).first()?Number(row):0;
  const rows=(await db.prepare(`SELECT proof.rowid AS place,proof.id,proof.entity_id AS token,json_extract(proof.details_json,'$.at') AS at,json_extract(proof.details_json,'$.said_to') AS said_to
   FROM audit_entries proof WHERE ${activeProof} AND json_extract(proof.details_json,'$.at') IS NOT NULL AND proof.rowid>? ORDER BY proof.rowid LIMIT ?`)
   .bind(from,STOPS_AT_ONCE+1).all<{place:number;id:string;token:string;at:string;said_to:string}>()).results;
  const page=rows.slice(0,STOPS_AT_ONCE),last=page.at(-1),stops=new Map<string,Stop>();
- for(const {token,at,said_to} of page){const email=names.get(token);if(email&&!given.has(email)&&!stops.has(email+at))stops.set(email+at,{email,at,said_to});}
+ for(const {token,at,said_to} of page){const email=names.get(token);if(email&&!(given.get(email)!>=at)&&!stops.has(email+at))stops.set(email+at,{email,at,said_to});}
  // An address can have one proof for each matching key, so the key with the most of them counts the people.
  const unknown=new Map<string,number>();for(const token of active.keys())if(!names.has(token)){const key=token.slice(0,32);unknown.set(key,(unknown.get(key)??0)+1);}
  return {stops:[...stops.values()],mark:last?`${last.place}.${last.id}`:from?since:'0',more:rows.length>page.length,address_unknown:Math.max(0,...unknown.values())};
@@ -85,33 +87,48 @@ export async function laterYes(db:D1Database,email:string,at:string){
  return yes&&yes>at?yes:null;
 }
 
+/** `ahead`: the time as it was given, where that had not come yet. */
+type Carried=Stop&{ahead?:string};
+/** Whether this stop with a time ahead is one Orbit already took. */
+async function aheadStops(db:D1Database,stops:readonly Carried[]){
+ const id=(token:string,ahead:string,said_to:string)=>JSON.stringify([token,ahead,said_to]),taken=new Set(stops.some(stop=>stop.ahead)?(await db.prepare(`SELECT proof.entity_id AS token,json_extract(proof.details_json,'$.ahead') AS ahead,json_extract(proof.details_json,'$.said_to') AS said_to
+  FROM audit_entries proof WHERE ${activeProof} AND json_extract(proof.details_json,'$.ahead') IS NOT NULL`).all<{token:string;ahead:string;said_to:string}>()).results.map(row=>id(row.token,row.ahead,row.said_to)):[]);
+ return ({ahead,said_to}:Carried,tokens:readonly string[])=>Boolean(ahead)&&tokens.some(token=>taken.has(id(token,ahead!,placeWords(said_to))));
+}
 /** Who brought the stops: a person's agent, or a connected tool by itself. */
 export interface StopBearer{type:'operator'|'source';id:string}
-/** Take stops said to another tool, or to a person. `write` commits as the agent that carried them, which keeps its name on each. Only ever adds. */
+/** Take stops said to another tool, or to a person. `write` commits as the agent that carried them, which keeps its name on each. Only ever adds: of
+ * two stops of one person the later time is kept, so a yes they gave another tool in between does not outlast it. */
 export async function takeStops(db:D1Database,write:D1Database,bearer:StopBearer,rows:readonly unknown[],since:string|undefined,relay:CompanyRelay|undefined){
- const now=Date.now(),{stops,unreadable}=readStops(rows,now);
+ const now=Date.now(),{stops:read,unreadable}=readStops(rows,now);
+ // A day that is not over, or a time ahead, counts as now. Its proof keeps the time as given, so the same row an hour later is no later stop.
+ const written=new Map(readStops(rows,Infinity).stops.map(stop=>[stop.email,stop.at])),stops=read.map((stop):Carried=>written.get(stop.email)!>stop.at?{...stop,ahead:written.get(stop.email)!}:stop);
  const {active}=await rememberStops(db);
- const people=await peopleAt(db,stops.map(stop=>stop.email)),yes=await yesTimes(db,people),kept=await keptStops(db);
- const statements:D1PreparedStatement[]=[],match=await privacyMatcher(write,statements),newer_yes:{email:string;yes_at:string}[]=[],taken:Stop[]=[],already:Stop[]=[];
+ const people=await peopleAt(db,stops.map(stop=>stop.email)),yes=await yesTimes(db,people),kept=await keptStops(db),repeated=await aheadStops(db,stops);
+ const statements:D1PreparedStatement[]=[],match=await privacyMatcher(write,statements),newer_yes:{email:string;yes_at:string}[]=[],taken:Carried[]=[],already:Stop[]=[];
  // Of somebody whose record was erased only the bare proof is kept, also when the stop comes later.
  const erasedTokens=new Set((await db.prepare('SELECT DISTINCT entity_id FROM audit_entries WHERE action=?').bind(erasedMailboxAction).all<{entity_id:string}>()).results.map(row=>row.entity_id));
  const erased=(email:string,tokens:readonly string[])=>!people.some(person=>person.email===email)&&tokens.some(token=>erasedTokens.has(token));
  for(const stop of stops){
-  const tokens=await match(stop.email),standing=best(kept,tokens),yes_at=standing?null:yes(stop.email,tokens);
-  if(standing)already.push({...stop,at:standing.at});else if(erased(stop.email,tokens)&&tokens.some(token=>active.has(token)))already.push(stop);else if(yes_at&&yes_at>stop.at)newer_yes.push({email:stop.email,yes_at});else taken.push(stop);
+  // Whoever is stopped here stays so: a yes counts only for somebody Orbit may write to, or has no stop of.
+  const tokens=await match(stop.email),standing=best(kept,tokens),open=people.some(person=>person.email===stop.email&&person.contactability==='contactable'),yes_at=standing&&!open?null:yes(stop.email,tokens);
+  if(standing&&(standing.at>=stop.at||repeated(stop,tokens)))already.push({...stop,at:standing.at});else if(erased(stop.email,tokens)&&tokens.some(token=>active.has(token)))already.push(stop);else if(yes_at&&yes_at>stop.at)newer_yes.push({email:stop.email,yes_at});else taken.push(stop);
  }
  // One person's stop holds for every address Orbit knows of them.
- const given=new Map(taken.map(stop=>[stop.email,stop])),stopped=new Map<string,Stop>(),held=[...taken];
+ const given=new Map(taken.map(stop=>[stop.email,stop])),stopped=new Map<string,Carried>(),held=[...taken];
  for(const {id,email} of people){const stop=given.get(email);if(stop&&!(stopped.get(id)?.at!>=stop.at))stopped.set(id,stop);}
  for(const {id,email} of people){const stop=stopped.get(id);if(stop&&!given.has(email))held.push({...stop,email});}
  const proofs:StopProof[]=[],bare:string[]=[];
- for(const {email,at,said_to} of held){const tokens=await match(email);if(erased(email,tokens))bare.push(...tokens);else proofs.push(...tokens.map(token=>({token,at,said_to,asked:true as const})));}
+ for(const {email,at,said_to,ahead} of held){const tokens=await match(email);if(erased(email,tokens))bare.push(...tokens);else proofs.push(...tokens.map(token=>({token,at,said_to,asked:true as const,...(ahead?{ahead}:{})})));}
  // An erased person is told to the relay here and now: their address is not written down again, not even until the relay has it.
  const tell:{email:string;at:string;again?:boolean}[]=[],atOnce:Stop[]=[];
  if(relay){
   const told=await toldAmong(db,match,already.map(stop=>stop.email)),known=new Set(already);
-  for(const stop of [...held,...already.filter(({email})=>!told.has(email))]){
-   if(erased(stop.email,await match(stop.email)))atOnce.push(stop);
+  for(const stop of [...held,...already]){
+   // Orbit keeps no time for an erased person, but knows the one it gave the relay: a later one is given too.
+   const gone=erased(stop.email,await match(stop.email));
+   if(known.has(stop)&&told.has(stop.email)&&!(gone&&(told.get(stop.email)??'')<stop.at))continue;
+   if(gone)atOnce.push(stop);
    else tell.push({email:stop.email,at:stop.at,...(known.has(stop)?{again:true}:{})});
   }
  }
@@ -119,7 +136,7 @@ export async function takeStops(db:D1Database,write:D1Database,bearer:StopBearer
  if(tell.length)statements.push(carriedStopStatement(write,tell));
  if(statements.length)await write.batch(statements);
  if(atOnce.length)await relay!.optOuts(atOnce.map(({email,at})=>({email,at})));
- return {taken:taken.length,already:already.length,newer_yes,unreadable,...(since===undefined?{}:await readHeard(db,since,new Set(stops.map(stop=>stop.email))))};
+ return {taken:taken.length,already:already.length,newer_yes,unreadable,...(since===undefined?{}:await readHeard(db,since,new Map(stops.map(stop=>[stop.email,stop.at]))))};
 }
 
 /** Whoever is a contact becomes Do not contact and everything prepared for them stops, with the words for its page: when, where, not sent. */

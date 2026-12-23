@@ -174,6 +174,12 @@ test('OUT-020 OUT-029 OUT-032 managed opt-out is approval-bound, suppresses only
    assert.equal((await managedApp.request(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'List-Unsubscribe=One-Click'})).status,200);
    assert.equal((await managedApp.request(url,{method:'POST'})).status,200);
    assert.equal(await databaseDigest(db),stoppedDigest,'Button and RFC 8058 repeats are idempotent');
+   // The same link days later is a person saying stop again. The later time is kept beside the first, or another tool they said yes to in between goes on.
+   const times=async()=>(await db.prepare("SELECT DISTINCT json_extract(details_json,'$.at') AS at FROM audit_entries WHERE action='contact.suppressed' AND json_extract(details_json,'$.at') IS NOT NULL ORDER BY rowid").all<{at:string}>()).results.map(row=>row.at);
+   const firstStop=await times();
+   context.mock.timers.setTime(afterDays(5).getTime());
+   assert.equal((await managedApp.request(url,{method:'POST'})).status,200);
+   assert.deepEqual(await times(),[...firstStop,afterDays(5).toISOString()]);
    assert.equal((await service.submit(claimed)).state,'cancelled');assert.equal(relaySends(),beforeStop,'A stale in-memory dispatch claim cannot send after the stop');
    context.mock.timers.setTime(afterDays(7).getTime());await service.dispatchDue();await service.dispatchDue();
    assert.equal(relaySends(),beforeStop+1,'Only the other customer’s scheduled mail is dispatched, once');

@@ -86,10 +86,31 @@ async function stopsByAgent(){
   assert.equal(sends.length,0);
 
   // The same stop again, also in another spelling and with other words, changes nothing.
-  const again=await take([{email:'WAITING@customer.example.test',at:'2026-05-01',said_to:'Somewhere else'}]);
+  const again=await take([{email:'WAITING@customer.example.test',at:march,said_to:'Somewhere else'}]);
   assert.deepEqual([again.taken,again.already],[0,1]);
   assert.equal((await read()).stops.find(stop=>stop.email===waiting.email)!.at,'2026-03-31T23:59:59.999Z');
   assert.equal('stops' in again,false,'Without since there is no reading');
+
+  // They said yes to another tool in April and stop again in May. The later day is kept, after every mark given out, or that tool would go on writing.
+  const mark=(await read()).mark,later1={email:waiting.email,at:'2026-05-01T23:59:59.999Z',said_to:'Somewhere else'};
+  assert.deepEqual((({taken,already})=>[taken,already])(await take([{...later1,at:'2026-05-01'}])),[1,0]);
+  assert.deepEqual((await read(mark)).stops,[later1]);
+  assert.equal((await orbit.record(waiting.contactId)).contactability,'do_not_contact');
+  const older=await take([{email:waiting.email,...elsewhere}],mark);
+  assert.deepEqual([older.taken,older.already,older.stops],[0,1,[later1]],'Whoever gives the first stop learns of the later one');
+  await Promise.all([take([{...later1,at:'2026-06-03'}]),take([{...later1,at:'2026-06-01'}])]);
+  assert.deepEqual((({taken,already})=>[taken,already])(await take([{...later1,at:'2026-06-02'}])),[0,1],'Of two at once the latest holds');
+  // A day that is not over counts as now, and as one stop however often it is given.
+  const day={email:waiting.email,at:today(),said_to:link},counts=[];
+  for(let i=0;i<2;i++)counts.push((await take([day])).taken);
+  assert.deepEqual(counts,[1,0]);
+  // Said again in Orbit's own places.
+  const own2=(await read()).mark;
+  await orbit.unsubscribe(left);await orbit.agent('contacts.record_refusal',{email:phoned.email,source:'Phone'},'records:write');
+  const said=(await read(own2)).stops;
+  assert.deepEqual(said.map(stop=>stop.email).sort(),[left.email,phoned.email].sort());
+  assert.ok(said.every(stop=>stop.at>own.stops.find(first=>first.email===stop.email)!.at));
+  assert.deepEqual((await read((await read()).mark)).stops,[]);
 
   // An address with an apostrophe is an address too.
   const pat=await customer('pat',"pat.o'brien@customer.example.test"),toPat=await draft(pat);
@@ -126,6 +147,8 @@ async function stopsByAgent(){
   const after=await read();
   assert.ok(!JSON.stringify(after).includes(waiting.email));
   assert.equal(after.address_unknown,2,'The erased person and the old address');
+  const erased=await take([{email:waiting.email,at:new Date().toISOString(),said_to:link}],after.mark);
+  assert.deepEqual([erased.taken,erased.already,erased.stops,erased.mark,erased.address_unknown],[0,1,[],after.mark,2],'A later stop of an erased person adds nothing about them');
 
   // A person's own sign-in email is no letter.
   assert.equal((await take([{email:'owner@orbit.example.test',at:march,said_to:link}])).taken,1);
@@ -175,9 +198,10 @@ async function stopsByRelay(){
   assert.equal(times().get('stranger@customer.example.test'),'2026-03-31T23:59:59.999Z');
   assert.equal(times().get(unsubscribed.email),(await read()).stops.find(stop=>stop.email===unsubscribed.email)!.at);
   await orbit.mark(marked.contactId);
-  assert.equal((await take([{email:'stranger@customer.example.test',at:'2026-06-01',said_to:'Elsewhere'}])).already,1);
+  assert.equal((await take([{email:'stranger@customer.example.test',at:'2026-06-01',said_to:'Elsewhere'}])).taken,1);
   await worker.tick();await worker.tick();
-  assert.equal(told.length,4,'Each is told once');
+  assert.equal(told.length,5,'Each is told once, and a later stop once more');
+  assert.equal(times().get('stranger@customer.example.test'),'2026-06-01T23:59:59.999Z');
   assert.equal(times().get(marked.email),(await read()).stops.find(stop=>stop.email===marked.email)!.at);
 
   // The relay knows of a stop that another tool heard. Orbit asks before the letter, and keeps the relay's day.
@@ -205,6 +229,14 @@ async function stopsByRelay(){
   assert.equal(times().get(gone.email),'2026-03-31T23:59:59.999Z');
   assert.ok(!JSON.stringify(await read()).includes(gone.email));
   await worker.restart(async db=>{for(const table of ['audit_entries','company_mail_stops','contacts'])assert.ok(!JSON.stringify((await db.prepare(`SELECT * FROM ${table}`).all()).results).includes(gone.email),table);});
+
+  // Somebody the relay had before they were erased: a later stop is told, the one it has is not.
+  await orbit.api('records/contact/'+marked.contactId,{confirmed:true},200,'DELETE');
+  const count=told.length,now=new Date().toISOString();
+  assert.equal((await take([{email:marked.email,at:march,said_to:link}])).already,1);
+  assert.equal(told.length,count);
+  assert.equal((await take([{email:marked.email,at:now,said_to:link}])).already,1);
+  assert.equal(times().get(marked.email),now);
 
   // A sign-in email is no letter and still goes.
   assert.equal((await take([{email:'owner@orbit.example.test',at:march,said_to:link}])).taken,1);

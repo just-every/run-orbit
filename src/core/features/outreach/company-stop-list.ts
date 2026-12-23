@@ -104,19 +104,20 @@ export async function queueList(db:D1Database,first:boolean){
 export const clearedAt=async(db:D1Database)=>new Map((await db.prepare("SELECT entity_id,max(occurred_at) AS at FROM audit_entries WHERE action='contact.suppression_cleared' GROUP BY entity_id").all<{entity_id:string;at:string}>()).results.map(row=>[row.entity_id,row.at]));
 interface Said{when:string;where:string}
 /** Who asked, when that was recorded, and when Orbit heard it, each null where nobody kept it, and where. A stop covers all the addresses of the person who gave it. One from before
- * somebody here cleared the person does not count. `told`: whose stop the relay was given, which is a record of it too. */
+ * somebody here cleared the person does not count. `told`: whose stop the relay was given, which is a record of it too. `again`: when Orbit last heard
+ * it by its own records alone, to compare with a stop it already lists. */
 async function askedAmong(db:D1Database,rows:Stopped[],open:Stopped[],tokens:Map<string,string[]>,told:Map<string,string|null>){
  const at=new Map<string,Said>(),heard=new Map<string,Said>(),latest=(map:Map<string,Said>,key:string|null,when:string|null|undefined,where:string|undefined)=>{if(key&&when&&when>(map.get(key)?.when??''))map.set(key,{when,where:where!});};
  for(const {results} of await db.batch<{contact_id:string|null;email:string|null;at:string|null;said:string|null;place:string}>(stopRecords.map(query=>db.prepare(`WITH stops(contact_id,email,at,said,place) AS (${query}) SELECT * FROM stops`))))for(const row of results)for(const key of [row.contact_id,row.email]){latest(at,key,row.at,row.place);latest(heard,key,row.said,row.place);}
  const kept=await keptStops(db);
  for(const {email} of open)for(const token of tokens.get(email)!){const stop=kept.get(token);if(stop?.asked)for(const map of [at,heard])latest(map,email,stop.at,stop.said_to);}
  for(const row of rows)if(row.contactId)for(const map of [at,heard]){const own=map.get(row.email);latest(map,row.contactId,own?.when,own?.where);}
- const cleared=await clearedAt(db),asked=new Map<Stopped,{at:string|null;said:string|null;said_to:string}>();
+ const cleared=await clearedAt(db),asked=new Map<Stopped,{at:string|null;said:string|null;again:string|null;said_to:string}>();
  for(const row of open){
   const since=tokens.get(row.email)!.reduce((latest,token)=>{const when=cleared.get(token)??'';return when>latest?when:latest;},'');
   const newest=(map:Map<string,Said>)=>[map.get(row.email),row.contactId?map.get(row.contactId):undefined].filter((said):said is Said=>Boolean(said&&said.when>since)).sort((a,b)=>a.when<b.when?-1:1).at(-1);
   const iso=(when:string|null|undefined)=>{const time=Date.parse(when??'');return Number.isNaN(time)?null:new Date(time).toISOString();},recorded=newest(at),said=newest(heard);
-  if(told.has(row.email)||recorded)asked.set(row,{at:iso(recorded?.when),said:iso([said?.when,told.get(row.email)].filter(when=>when).sort().at(-1)),said_to:(said??recorded)?.where??'Orbit, its Do not contact list'});
+  if(told.has(row.email)||recorded)asked.set(row,{at:iso(recorded?.when),said:iso([said?.when,told.get(row.email)].filter(when=>when).sort().at(-1)),again:iso(said?.when),said_to:(said??recorded)?.where??'Orbit, its Do not contact list'});
  }
  return asked;
 }

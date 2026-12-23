@@ -54,16 +54,17 @@ export function suppressionContextFence(db:D1Database,tokens:readonly string[]){
 export function suppressionProof(db:D1Database,token:string,condition='1=1',bindings:unknown[]=[]){
  return db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT ?,NULL,'contact.suppressed','mailbox',?,'{}',? WHERE ${condition} AND NOT EXISTS(SELECT 1 FROM audit_entries proof WHERE proof.entity_id=? AND ${activeProof})`).bind(createId(),token,new Date().toISOString(),...bindings,token);
 }
+/** Where they said it is somebody's own words. An address in them would be the one thing a proof never holds. */
+export const placeWords=(said_to:string)=>said_to.replace(/\S*@\S*/g,'…');
 /** A stop as its proof keeps it: when the person said it and where, never the address. It travels with the proof through every archive and
  * restore. A proof without these says only that Orbit holds the address back. `asked`: the person's own words, passed on by somebody, where no
- * other record of Orbit's says so. */
-export interface HeardStop{at:string;said_to:string;asked?:true}
+ * other record of Orbit's says so. `ahead`: the time they gave, where it had not come yet and so counts as the moment Orbit was told. */
+export interface HeardStop{at:string;said_to:string;asked?:true;ahead?:string}
 export type StopProof=HeardStop&{token:string};
-/** One statement for up to 250 proofs. A stop that stands with the same or a later time stays as it was first recorded. */
+/** One statement for up to 250 proofs. A stop that stands with the same or a later time stays as it was first recorded; a later one is added after it. */
 export function stopProofs(db:D1Database,proofs:readonly StopProof[]){
  const at=new Date().toISOString(),statements:D1PreparedStatement[]=[];
- // Where they said it is somebody's own words. An address in them would be the one thing a proof never holds.
- const rows=proofs.map(({token,said_to,...stop})=>({id:createId(),token,at:stop.at,details:JSON.stringify({...stop,said_to:said_to.replace(/\S*@\S*/g,'…')})}));
+ const rows=proofs.map(({token,said_to,...stop})=>({id:createId(),token,at:stop.at,details:JSON.stringify({...stop,said_to:placeWords(said_to)})}));
  for(let from=0;from<rows.length;from+=250)statements.push(db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at)
   SELECT json_extract(stop.value,'$.id'),NULL,'contact.suppressed','mailbox',json_extract(stop.value,'$.token'),json_extract(stop.value,'$.details'),? FROM json_each(?) stop
   WHERE NOT EXISTS(SELECT 1 FROM audit_entries proof WHERE proof.entity_id=json_extract(stop.value,'$.token') AND ${activeProof}

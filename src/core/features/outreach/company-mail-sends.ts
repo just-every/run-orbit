@@ -9,7 +9,7 @@ import {nativeMailDatabase} from './record-mail-storage';
 import {settlementStatements} from './settlement';
 import {relaySaid} from './company-stop-list';
 import {stopNotice} from './stop-reason';
-import {laterYes} from './stops';
+import {heardStop,laterYes} from './stops';
 import {archiveSubmissionClaim,currentSubmission} from './submission';
 
 /** One message through the company's relay, and what the relay later says became of it. Orbit's approval, claim and settlement
@@ -58,8 +58,10 @@ export async function relayStop(db:D1Database,contactId:string,email:string,said
  const native=nativeMailDatabase(db),at=new Date().toISOString(),entry='relay-opt-out:'+createId();
  const yes=saidAt&&await laterYes(native,email,saidAt);
  if(yes)return {statements:[],words:`They said stop on ${day(saidAt)} (${relaySaid}) and yes to Orbit on ${day(yes)}. That yes stands here, but the mail relay still refuses every letter to them. Nothing was sent.`};
+ // Without a time from the relay, the stop Orbit already has is the one it speaks of.
+ const heardAt=saidAt??(await heardStop(native,email))?.at??at;
  return {words:saidAt?`${relayOptedOut} ${stopNotice({at:saidAt,said_to:relaySaid})}`:relayOptedOut,statements:[
-  ...await contactStopStatements(native,contactId,[email],'known',{at:saidAt??at,said_to:relaySaid}),
+  ...await contactStopStatements(native,contactId,[email],'known',{at:heardAt,said_to:relaySaid}),
   native.prepare("INSERT OR IGNORE INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) VALUES(?,NULL,'contact.opted_out','contact',?,'{\"source\":\"mail relay\"}',?)").bind(entry,contactId,at),
   native.prepare("INSERT OR IGNORE INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json) VALUES(?,'contact.opted_out',?,?,'feature',NULL,'outreach','{\"source\":\"mail relay\"}')").bind(entry,at,at),
   native.prepare("INSERT OR IGNORE INTO timeline_entry_records(timeline_entry_id,record_type,record_id) VALUES(?,'contact',?)").bind(entry,contactId),

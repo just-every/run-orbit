@@ -24,7 +24,7 @@ export function refusalTools(bindings:PlatformBindings) {
     description:'Use this when a person asked, in any tool or conversation, not to be contacted. Orbit then refuses email to the address and refuses it as a lead. '
       +'No contact is created and the address itself is not kept. A person already in the CRM becomes do-not-contact, and their scheduled email is cancelled. '
       +'Where the company’s mail relay carries mail, that also ends every newsletter and list the company sends them, from any tool. '
-      +'Sending it again changes nothing in Orbit, but the relay takes it as a new request: send it once each time they ask. Only a person can lift a refusal, in Orbit.',
+      +'Sending it again is a new request, with its own time for the company’s other tools: send it once each time they ask. Only a person can lift a refusal, in Orbit.',
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['RECORD-012'],
     outputSchema:resultSchema({refused:{type:'boolean'},changed:{type:'boolean'},contact:{type:['object','null'],additionalProperties:true},next:{type:'string'}}),
     inputSchema:objectSchema({email:{type:'string',minLength:3,maxLength:320},source:{type:'string',minLength:1,maxLength:100,description:'Where they said it: the tool or channel, never their name or address.'}}),

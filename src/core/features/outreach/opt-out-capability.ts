@@ -34,7 +34,8 @@ export async function unsubscribe(db:D1Database,token:string,origin:string){
  const condition='EXISTS(SELECT 1 FROM outbound_opt_out_capabilities p JOIN contacts c ON c.id=p.contact_id WHERE p.token=? AND p.origin=? AND p.contact_id=? AND c.email IS ?)';
  const fence=db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'opt_out_capability',NULL WHERE NOT ${condition}`).bind(token,origin,contact,capability.email);
  try{await db.batch([fence,
-  ...await suppressionStatements(db,[capability.email],'asked',{at}),
+  // The entry below is written once for each message. Their stop itself is kept each time they press the link.
+  ...await suppressionStatements(db,[capability.email],'asked',{at,said_to:'Orbit, the stop link in a message'}),
   ...stopExactContactFollowUps(db,contact,at,'Recipient opted out'),
   db.prepare("UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id=? AND contactability<>'do_not_contact'").bind(at,contact),
   db.prepare("INSERT OR IGNORE INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT 'opt-out:'||message_id,NULL,'contact.opted_out','contact',contact_id,'{}',? FROM outbound_opt_out_capabilities WHERE token=? AND origin=?").bind(at,token,origin),
