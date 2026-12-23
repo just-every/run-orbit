@@ -14,7 +14,8 @@ const projected=(row:Deal,fields:string[])=>Object.fromEntries(['id',...fields].
 export class ApiDeals {
  constructor(readonly db:D1Database,readonly clock:Clock){}
  async list(credential:ApiCredential,input:{limit:number;cursor?:string;title?:string},fields:string[]){
-  apiScope(credential,'deal.read',undefined,fields);
+  // A filter answers about its field, so it needs that field too.
+  apiScope(credential,'deal.read',undefined,input.title===undefined?fields:[...fields,'title']);
   const result=await apiTransaction(this.db,credential,this.clock,[this.db.prepare(`SELECT ${readableDeal} FROM opportunities d WHERE d.id IN(SELECT value FROM json_each(?)) AND d.id>? AND (? IS NULL OR d.title=?) ORDER BY d.id LIMIT ?`).bind(credential.records_json,input.cursor??'',input.title??null,input.title??null,input.limit+1)]);
   const rows=result[1]!.results as Deal[],more=rows.length>input.limit,page=rows.slice(0,input.limit);
   return {deals:page.map(row=>projected(row,fields)),nextCursor:more?String(page.at(-1)!.id):null};
