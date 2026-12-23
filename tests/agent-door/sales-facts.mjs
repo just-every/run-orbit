@@ -189,7 +189,7 @@ try {
   assert.deepEqual((await calendar({stopped: [{email: 'cleo.private@example.test', at: at(200)}]}, {path: '/stops', status: 200})).recorded, 0);
   assert.deepEqual((await offers({emails: [mail('cleo'), 'cleo.private@example.test', 'stranger@example.test', mail('bram')]}, {path: '/stops', status: 200})).stopped.map(item => item.email), [mail('cleo'), 'cleo.private@example.test', 'stranger@example.test']);
   const quiet = await dealOf('cleo');
-  assert.deepEqual([quiet.contacts.map(item => item.no_email), quiet.todo], [[true], ['cleo asked for no more email. Do not write to them.']]);
+  assert.deepEqual([quiet.contacts.map(item => item.no_email), quiet.todo], [[true], ['“cleo” asked for no more email. Do not write to them.']]);
   const cleo = await call('orbit.records.history', {kind: 'contact', id: people.cleo});
   assert.equal(cleo.entries.filter(item => item.kind === 'contactability.stopped' && item.by === 'Calendar').length, 1);
   await request(`/api/v1/records/contact/${people.cleo}`, {method: 'GET', headers: owner});

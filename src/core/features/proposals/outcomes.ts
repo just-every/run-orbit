@@ -69,7 +69,7 @@ export class ProposalOutcomes {
     const prior=async()=>{
       const rows=(await db.prepare(`${select} AND substr(s.source_event_id,1,?)=?`).bind(proposalSourceId,proposal.length+1,proposal+':').all<Row&{source_event_id:string}>()).results;
       const elsewhere=rows.find(row=>row.opportunity_id&&row.opportunity_id!==dealId);
-      if(elsewhere)throw refuse(`This proposal is already recorded on another deal, ${elsewhere.deal_title} (${elsewhere.opportunity_id}). Nothing was saved.`,'opportunity_id',
+      if(elsewhere)throw refuse(`This proposal is already recorded on another deal (${elsewhere.opportunity_id}). Nothing was saved.`,'opportunity_id',
         'Resend with that deal’s id. If the first record was on the wrong deal, tell the person you work for.');
       const row=rows.find(row=>{const one=facts(row);return one.revision===input.revision&&one.status===input.status;});
       if(!row)return null;

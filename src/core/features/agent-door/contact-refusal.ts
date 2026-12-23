@@ -1,6 +1,7 @@
 import {ToolRefusal} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {websiteEnquiryBasis} from '../ingestion/source-authority';
+import {quoted} from '../../shared/quoted';
 import {discardedDraft} from '../drafts/discard';
 import {discardedNext,discardedWords} from './discarded-drafts';
 import {byHandSince,triedSince} from './mail-since';
@@ -64,7 +65,7 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
     'Read the conversation with orbit.signals.list and orbit.drafts.read, then write with orbit.prospects.continue (outreach:continue). Leave what it refuses to the deal’s owner.');
   if(state.brought&&state.contactability==='contactable'){
     const mail=JSON.parse(state.brought) as {at:string;direction:string;subject:string};
-    return refusal(`This person already has email from the company in the history brought from its old CRM (last ${mail.direction==='received'?'received':'sent'} ${mail.at}: “${mail.subject}”), so this is not a first email.`,
+    return refusal(`This person already has email from the company in the history brought from its old CRM (last ${mail.direction==='received'?'received':'sent'} ${mail.at}: ${quoted(mail.subject)}), so this is not a first email.`,
       'Read orbit.records.history for the deal and the person. Save the next step as a task for the deal’s owner with orbit.tasks.create, who writes it from their own mailbox. If the person writes or sends an enquiry again, you can answer that.');
   }
   if(state.lifecycle!=='open')return refusal(`This deal is recorded as ${state.lifecycle}.`,'Carry on with open deals. Only a person can reopen this one.');

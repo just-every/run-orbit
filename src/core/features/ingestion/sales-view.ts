@@ -4,6 +4,7 @@ import {stoppedAmong} from '../outreach/company-stop-list';
 import {callTypes,companyDay,companyTime,factOf,offerTypes,paymentTypes,type CallFact,type OfferFact,type PaymentFact} from './sales-facts';
 import {companyZone} from './sales-ingest';
 import type {SignalEvent} from './contracts';
+import {quoted} from '../../shared/quoted';
 
 const agentTypes=['sent','changed','signed','declined','expired','withdrawn'].map(status=>`${proposalSourceId}:${status}`);
 const agentMoney=[`${paymentSourceId}:recorded`,`${refundSourceId}:recorded`],moneyTypes=[...paymentTypes,...agentMoney];
@@ -99,11 +100,11 @@ function todo(deal:SalesDeal,now:string):string[] {
   return towards.some(payment=>payment.amount_minor===null)||towards.filter(payment=>payment.currency===offer.currency).reduce((sum,payment)=>sum+payment.amount_minor!,0)>=offer.deposit_minor!;};
  const stopped=deal.contacts.filter(contact=>contact.no_email),writable=open&&!stopped.length;
  return [
-  ...open?stopped.map(contact=>`${contact.name??'A contact'} asked for no more email. Do not write to them.`):[],
+  ...open?stopped.map(contact=>`${contact.name?quoted(contact.name):'A contact'} asked for no more email. Do not write to them.`):[],
   ...writable&&!ahead&&last?.state==='missed'?['They missed the call. Offer a new time.']:[],
   ...writable&&!ahead&&last?.state==='cancelled'?['The call was cancelled and no new one is booked.']:[],
   ...deal.calls.filter(call=>call.state==='booked'&&call.starts_at!==null&&(call.ends_at??call.starts_at)<now).map(call=>`Nobody said yet whether the call of ${call.starts_local} was held.`),
-  ...signed.filter(offer=>offer.deposit_minor&&!paid(offer)).map(offer=>`Signed, and its deposit is not known to have arrived: ${offer.title??offer.id}.`),
+  ...signed.filter(offer=>offer.deposit_minor&&!paid(offer)).map(offer=>`Signed, and its deposit is not known to have arrived: ${quoted(offer.title??offer.id)}.`),
   ...open&&signed.length?['Signed. Close the deal as won with orbit.opp.lifecycle when nothing else is open.']:[],
   ...open&&!signed.length&&deal.offers.at(-1)?.state==='declined'?[`They declined. ${writable?'Answer them, or close':'Close'} the deal as lost with their reason.`]:[],
  ];
