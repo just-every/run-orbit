@@ -92,6 +92,9 @@ export async function pipedriveMove(f:Fixture){
   const asked = async (count:number) => {let queries = 0; await prepareUndo(new Proxy(f.db,{get:(db,name)=>{if(name==='prepare') queries++; const value = Reflect.get(db,name,db); return typeof value==='function' ? value.bind(db) : value;}}),'workspace',[...own('contact-owner',people.slice(0,count)),...own('note',imported.slice(0,count))]); return queries;};
   assert.equal(await asked(1),await asked(Infinity));
 
+  // A month later the timer has put every open deal in NOW by itself. Only what somebody did keeps a deal, so going back still takes them all.
+  await runOrbitTimers(f.db,undefined,new Date(Date.now()+60*86_400_000));
+  assert.equal(await f.db.prepare("SELECT count(*) n FROM opportunities WHERE queue_state='now'").first('n'),4);
   for(const {id:part} of progress.toReversed()) for(let state = ''; state!=='undone';) state = (await json(await f.request(`imports/${part}/undo`,'POST',{confirmed:true}))).job.state;
   assert.deepEqual((await rows()).slice(0,4),before.slice(0,4),'Going back leaves what was there before the move');
  }finally{await rm(folder,{recursive:true,force:true});}
