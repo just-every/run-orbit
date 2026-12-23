@@ -5,7 +5,7 @@ This command takes the files Pipedrive exports, however many rows they have, and
 An agent can prepare everything. Two things belong to the owner: adding colleagues in **Settings › Team**, and saying yes to the plan before `apply`.
 
 1. Finish Orbit setup with the business name, the time zone Pipedrive shows its times in, and the currency most deals are in. Make a private restore point first if the installation already holds records. Rehearse on a scratch installation. A hosted Orbit needs Cloudflare’s paid Workers plan for a move of this kind: the free plan allows 100,000 written database rows a day, and 1,200 people with their history take more.
-2. Add everyone who sells or visits in **Settings › Team**, and the same pipelines and stages as in Pipedrive under **Settings › Pipelines**. Setup makes one called “Sales pipeline”; give it the name of the first one.
+2. Add everyone who sells or visits in **Settings › Team**, and the same pipelines and stages as in Pipedrive under **Settings › Pipelines**. Setup asks for the stages of one pipeline and calls it “Sales pipeline”: give it its own name there, and add the others.
 3. In Pipedrive open **Tools and apps › Export data** and export organizations, people, deals, activities, notes and leads, one at a time, as CSV. Add the **ID** column of each record, and of the person, organization, deal and lead it belongs to. For deals include Pipeline, Stage, Status, Value, Currency, Owner, Deal created, Won time and Lost time. For activities include Type, Subject, Due date, Due time, Duration, Done, Marked as done time and Assigned to user. For people include every email column and Marketing status. Leave the files as they are.
 4. Write a manifest beside the files. Run `plan` until nothing in it surprises anybody: it changes nothing in Orbit.
 5. Show the owner one page: `counts`, the money in `open`, `won` and `lost`, `plannedWork`, everything in `staysBehind`, and the `warnings`. Compare the numbers with Pipedrive’s own lists.
@@ -43,10 +43,10 @@ For an Orbit that is online, give its address as `--origin` and `--session-file 
 | `sharedWebsites`, `sharedAddresses` | Orbit knows a company by its website and a person by their email. `"mergeCopies": {"organizations": {"COPY_ID": "KEPT_ID"}, "people": {}}` puts everything of the copy on the kept record. Where both have a value the kept one wins, and `warnings` says what the copy had. Otherwise the second one comes without the website or address. |
 | A deal has no value | `"dealsWithoutValue": "zero"` brings it at 0, listed by name, with “No value” in a custom field. Without the line it stays behind. |
 | A deal is in another currency | `"rates": {"GBP": "1.1875"}` says what 1 of that currency is worth in Orbit’s. The deal comes at that value and keeps the original amount and the rate. Ask the owner which rates to use; Orbit never looks one up. Without a rate, `"otherCurrencies": "as-text"` brings it at 0 with the real amount in the custom field **Value in Pipedrive**, and Orbit totals leave it out. Without either line it stays behind. |
-| Leads | `"leads": {"pipeline": "Sales", "stage": "New"}` brings them as open deals, with the notes written on them. |
+| Leads | `"leads": {"pipeline": "Sales", "stage": "New"}` brings them as open deals, with the notes written on them. They come at 0; a lead’s amount stands in the custom field **Value in Pipedrive**. |
 | A column nobody needs | `"leaveOut": ["Column name"]`. Every other filled column becomes a custom field. |
 
-`stopColumns` are the company’s own promises, such as a “Do not call” box: any filled value stops the person, except `false`, `no`, `0` and `none`. People Pipedrive marks **Unsubscribed** or **Bounced** are stopped without it, on every address they have. Only **Subscribed** carries permission to write; nothing else does. When one copy of a person says **Subscribed** and the other **No consent**, the one you keep decides, so keep the one with **No consent** unless the owner knows better.
+`stopColumns` are the company’s own promises, such as a “Do not call” box: any filled value stops the person, except `false`, `no`, `0` and `none`. **Do not contact** stops everything Orbit sends and the calls made from it. It does not stop a colleague who takes the phone; the box stays readable on the person’s page, and planned calls to them come in as they are. People Pipedrive marks **Unsubscribed** or **Bounced** are stopped without it, on every address they have. Only **Subscribed** carries permission to write; nothing else does. When one copy of a person says **Subscribed** and the other **No consent**, the one you keep decides, so keep the one with **No consent** unless the owner knows better.
 
 `visits` names the activity types that are meetings with a customer. Calls and visits with a length become calls and meetings in the history. Everything else done becomes a note that starts with its type.
 
@@ -64,6 +64,8 @@ Agree on one hour. Before it, rehearse. At it, switch off Pipedrive’s automati
 
 - **NOW** is empty at first. Within about an hour Orbit’s own timer puts the open deals there whose expected close date has passed, and later those nobody has touched for a while.
 - **Tasks** shows your own. Choose **Everyone** under **Filter** for the others.
+- A won or lost deal keeps its planned work in **Tasks** until somebody ticks it off.
+- The forecast page needs US dollars. Reports add up deals in the workspace’s own currency.
 - “Unconfirmed” beside a person or company means that nobody has confirmed yet that they belong to this deal. It changes nothing about mail. Pressing it confirms.
 - Lists show dates the way the browser’s language does. In a browser set to US English, 02/01/2027 is 1 February.
 - A person Pipedrive marks **No consent**, or not at all, is **Do not contact**, and their page says the file did not say that they agreed.
