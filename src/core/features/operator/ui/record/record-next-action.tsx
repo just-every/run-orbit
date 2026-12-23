@@ -21,7 +21,7 @@ export function RecordNextAction({name,deal,workspace,onWrite,writing,email,newD
   {deal?<>
    <p className="r-next-deal"><Link to="/app/opportunities/$id" params={{id:deal.id}}>{deal.title}</Link>{[deal.stage_name,deal.value_cents?formatCurrency(deal.value_cents,workspace):null].filter(Boolean).map(part=>` · ${part}`).join('')}</p>
    {detail?.queueReason?<div className="r-why"><span className="r-why-label">Why NOW</span><span className="r-chip">{reasonWords(detail.queueReason)}</span></div>:null}
-   {citation?<p className="r-next-line">{citation.line??defaultNextLine}</p>:null}
+   {detail&&citation?<p className="r-next-line">{citation.line??defaultNextLine(detail)}</p>:null}
    {citation?.when?<p className="r-next-when">{citation.when}</p>:null}
   </>:<p className="r-next-line">No open deal needs {name} now.</p>}
   {blocked}
