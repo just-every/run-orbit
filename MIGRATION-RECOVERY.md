@@ -6,8 +6,8 @@ One update goes from your version straight to the newest. Do not install the ver
 
 1. **Read** the table below, then [RELEASE.md](https://github.com/just-every/run-orbit/blob/main/RELEASE.md) of the newest version. You need the notes of a version in between only where a row names it.
 2. **Ask the owner** once, before you touch anything, with the list under the table.
-3. **Copy** the installation while Orbit is stopped: for a local one the whole folder, with `.wrangler/state` and `.dev.vars`. Keep it private. This copy is your backup. A `rer export` archive is a way to move records, not a way back: it leaves out waiting requests, sessions, published pages, API keys, connected applications and source secrets, pauses workflows and cancels planned email. A hosted installation has no such copy; follow [Before a hosted update](#before-a-hosted-update).
-4. **Rehearse** in a second copy with [Take an update](https://github.com/just-every/run-orbit/blob/main/AGENTS.md#take-an-update). First set `MAIL_PROVIDER=development` in the `.dev.vars` of that copy, so that it cannot write to real customers. `rer setup`, or `rer deploy` on a hosted installation, applies every missing migration in order.
+3. **Copy** the installation while Orbit is stopped: for a local one the whole folder, with `.wrangler/state` and `.dev.vars`. Keep it private. This copy is your backup. A `rer export` archive is a way to move records, not a way back: it leaves out waiting requests, sessions, published pages, API keys, connected applications and source secrets, pauses workflows and cancels planned email. A hosted installation has no such copy; take a restore point and a lasting copy as in [Back up the deployed database](#back-up-the-deployed-database).
+4. **Rehearse** in a second copy with [Take an update](https://github.com/just-every/run-orbit/blob/main/AGENTS.md#take-an-update). First set `MAIL_PROVIDER=development` in the `.dev.vars` of that copy and take `SENDGRID_API_KEY` out, so that it cannot write to real customers. If a Gmail mailbox is allowed to send, also start the copy without a network connection. `rer setup`, or `rer deploy` on a hosted installation, applies every missing migration in order: 0102 came with 0.4.57, 0103, 0104 and 0108 with 0.4.60, 0107 and 0113 with 0.4.61. 0105, 0106 and 0109 to 0112 do not exist.
 5. **Switch** at the time the owner agreed: stop, merge, `rer install`, `rer setup`, start. The rehearsal shows how long that takes.
 6. **Check** with the owner's own numbers: open and won deals, who must not be contacted, planned email, scheduled tasks, published pages, a sign-in, an agent call. List the agent's tools again.
 
@@ -15,12 +15,16 @@ Nobody has to sign in again. Keys, grants, connected applications, published pag
 
 | If you come from a version before | This changes for a company that is already working |
 |---|---|
+| 0.4.64 | It brings new migrations and runs on rer 0.2.282. For the migration numbers, and for grants that allow more, see RELEASE.md. |
+| 0.4.63 | Agents' grants allow more, see below. Finish or undo an import that is still running. Look once at deal values typed with a dot for thousands, since 9.900,00 was read as 9.90, and at deals from files with dates such as 03/04/2024: the update does not change what is saved. Compare the unsubscribes and bounces in SendGrid with Orbit once, and mark those people **Do not contact**: news that an older version set aside is not read again. |
 | 0.4.62 | Agents' grants allow more, see below. Finish or undo an import that is still running. |
 | 0.4.61 | **Requests that wait for the owner's yes:** an email an agent asked for before the update is not sent by a yes after it. The yes closes the request with `approval_evidence_changed`. Let the owner answer before the update. For what is still open afterwards, the agent makes the same call again with a new `idempotency_key` and the owner answers that one. |
 | 0.4.61 | **First emails:** a company policy rule that names `external` and says `autonomous` counts as the owner's yes to first emails to strangers. Read the policy. Other rules let the first one wait for the owner. |
 | 0.4.61 | **Withdrawn pages:** a page taken down for abuse must be withdrawn again with `stopAnswers`, or its visitors can still be answered. |
 | 0.4.60 | The paired Business must repeat every earlier withdrawal in each policy it sends. Before you import a first stop list, read the notes of 0.4.60. |
 | 0.4.57 | **Answers to email sent before the update** no longer reach their deal by themselves, and no notice goes out. They wait in Today and under Review (`/app/review`), and agents see them with `orbit.waiting.list` as `unlinked`. A person links each one to its deal. Look there every day until those conversations have ended. |
+
+A request that waits for the owner may not survive an update: a yes given afterwards can close it, and then nothing runs. Let the owner decide waiting requests before the update, or let the agent ask again after it.
 
 Grants keep their name and allow more, without a new consent. Company policy, approval, Pause and Stop still decide each call.
 
@@ -30,15 +34,17 @@ Grants keep their name and allow more, without a new consent. Company policy, ap
 | | record a refusal, which stops all email to that person, and record a refund | 0.4.60 |
 | | create and finish tasks | 0.4.61 |
 | | record a meeting and returned mail | 0.4.62 |
+| | record a payment, and put a call, offer or payment on its deal | 0.4.63 |
 | `records:read` | read what the company still has to set up, notes, history and tasks | 0.4.59, 0.4.61 |
 | `signals:read` | read every enquiry in the customer's own words, and who still waits for an answer | 0.4.60, 0.4.61 |
+| | read the calls, offers and payments of each deal | 0.4.63 |
 | `reports:read` | read spending, job costs and won value for each source | 0.4.60 |
 | `outreach:send` | answer website enquiries, under the conditions in the notes | 0.4.60, 0.4.61 |
 | `outreach:answer` with `outreach:continue` | write new letters to people who have written back and to clients | 0.4.61 |
 | `drafts:read` with `signals:read` | read the whole correspondence of a deal at once | 0.4.62 |
 | `prospects:read`, `prospects:write` | compare and load what older scripts already sent | 0.4.60, 0.4.62 |
 
-New permissions are in no older grant until its issuer adds them: `outreach:continue` (0.4.53), `outreach:answer` (0.4.55), `pipelines:write` (0.4.59) and `costs:write` (0.4.60).
+New permissions are in no older grant until its issuer adds them: `outreach:continue` (0.4.53), `workflows:preview`, `workflows:activate` and `workflows:pause` (0.4.54), `outreach:answer` (0.4.55), `pipelines:write` (0.4.59), `costs:write` (0.4.60), `stops:read` and `stops:write` (0.4.63).
 
 **Only the owner can:** agree to the stop and its time; answer or reject what waits on `/agents`; say whether each agent may keep a grant that now allows more, or withdraw it at its issuer; read the policy rule for `external`; and decide on going back.
 
@@ -46,12 +52,14 @@ New permissions are in no older grant until its issuer adds them: `outreach:cont
 
 Tell the owner this before the update. The release notes let a company work again on 0.4.58 or newer, on the same data. For 0.4.57 and older they allow only a test on a separate copy. 0.4.56 and older can put an answer on the wrong deal. Versions before 0.4.60 do not use the send logs an agent loaded, so keep first emails off there. A return from 0.4.62 to 0.4.50 in one step, and forward again, did work on a local installation with invented data. So below 0.4.58 going back is the owner's risk, for a short time only; mending the newer version is better.
 
-1. Settle or reject waiting requests. Look for approved email that has not left yet: the older version keeps it as a draft and does not send it. If you go forward again weeks later, it leaves then. Withdraw what should not go.
+1. Settle or reject waiting requests. Look for approved email that has not left yet: the older version keeps it as a draft and does not send it. If you go forward again weeks later, it leaves then. Withdraw what should not go. If other tools send Orbit calls, offers, payments or stops, pause that there: versions before 0.4.63 refuse them, and a refused one is not sent again.
 2. Stop, and copy the installation again.
 3. Return the source to your commit from before the update, with its own source lock. Leave `.wrangler/state` or the hosted database as it is. Never reverse a migration.
 4. Run `rer install` and `rer setup`, and start. The hosted way is `rer deploy` from that source; it was not tried over this jump. Do not run `rer export` or restore an archive there: the older version refuses data with newer migrations.
 
-Everything entered since the update stays: deals an agent closed stay closed and refusals still stop email. Costs, lasting approvals and other newer records stay stored but unseen. Below 0.4.60, agents stop within minutes, because the older version answers a renewed company policy with 409 `policy_stale`. The owner saves the policy again in the Business, or turns Pause on and off, once. The older version loses its newer protections too: 0.4.60 and earlier send first emails without asking where policy lets everything run.
+Everything entered since the update stays: deals an agent closed stay closed and refusals still stop email. Costs, lasting approvals and other newer records stay stored but unseen. The older version loses its newer protections too: 0.4.60 and earlier send first emails without asking where policy lets everything run.
+
+Below 0.4.60, agents stop within minutes after going back, because the older version refuses the company policy that the newer one renewed (409 `policy_stale`). They go on once the owner sends the policy again: save it again in the Business, or turn Pause on and off there.
 
 Do not go back by putting the copy from step 3 of the update in place once work went on. It forgets everything since, including email already sent, and sends planned email again. Keep it for the case that the data itself is damaged.
 
