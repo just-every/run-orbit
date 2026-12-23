@@ -153,7 +153,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    const close=data.close_date;
    let expectedCloseAt:string|null=null;
    if(close){
-    try{expectedCloseAt=reviewedDeal?sourceInstant(close,timezone):sourceMoment(close,timezone);}catch{/* Told below, as for a value that says no moment. */}
+    try{expectedCloseAt=reviewedDeal?sourceInstant(close,timezone):sourceMoment(close,timezone);}catch(error){throw new Error(`Close date is invalid. ${(error as Error).message}`);}
     if(!expectedCloseAt)throw new Error('Close date is invalid.');
    }
    const status=data.status?.toLowerCase()||input.outcomes?.[data.stage];
@@ -203,6 +203,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   row.source.sourceId=`rejected:${sha256(row.source.sourceId)}`;row.source.payload={rejected:true,...row.reviewColumns?{reviewColumns:row.reviewColumns}:{}};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}}
  for(const row of rows){const result=results.get(row.source);if(row.kind==='deal'&&input.vendor==='csv'&&!row.data.amount&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:'This deal has no amount in the file. Orbit counts it as 0 until someone enters one.'}];}
  for(const row of rows){const result=results.get(row.source);if(row.kind==='company'&&row.data.domain?.trim()&&!websiteDomain(row.data.domain)&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:`“${row.data.domain}” is a page on a site many companies share, so Orbit takes no website domain from it.`}];}
+ for(const row of rows){const result=results.get(row.source),deal=row.kind==='deal'&&!existing.has(row)?result?.effects.find(effect=>effect.targetKind==='deal')?.value as any:undefined;if(deal&&deal.row.lifecycle!=='open'&&!deal.row.closed_at)result!.unmapped=[...result!.unmapped??[],{reason:`This ${deal.row.lifecycle} deal has no day it was ${deal.row.lifecycle} in the file. Orbit keeps it as ${deal.row.lifecycle}, and reports for a period leave it out.`}];}
  // An old system often fills in 1 where nobody entered a rate. The deal comes as the file says, and the review names it.
  for(const row of rows){const result=results.get(row.source),code=row.data.currency?.toUpperCase();if(row.kind==='deal'&&code&&row.data.amount&&Number(row.data.currency_rate)===1&&code!==settings?.currency&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:`The file’s own rate counts 1 ${code} as 1 ${settings?.currency}. Check that somebody meant it.`}];}
  for(const [row,missing] of partly){const result=results.get(row.source)!;if(!result.rejection)result.unmapped=[...result.unmapped??[],...missing.map(reason=>({reason:`Kept without one of its links. ${reason}`}))];}

@@ -24,13 +24,14 @@ const rows=async(f:Fixture,query:string)=>(await f.db.prepare(query).all<any>())
 export async function activities(f:Fixture){
  await f.db.prepare("UPDATE workspace_settings SET timezone='America/New_York' WHERE id='workspace'").run();
  const next=await imported(f,[file('company','id,name\n1,Firm'),file('contact','id,name,email\n3,Ana,ana@clock.example.test'),
-  file('note','id,text,at,company\n5,Called,2026-01-20 16:40:00,1\n6,With zone,2026-01-20T16:40:00Z,1',{id:'id',text:'text',occurred_at:'at',company_ids:'company'}),
+  file('note','id,text,at,company\n5,Called,2026-01-20 16:40:00,1\n6,With zone,2026-01-20T16:40:00Z,1\n9,Two ways,03/04/2026,1\n10,Written,5 Feb 2026 09:00,1',{id:'id',text:'text',occurred_at:'at',company_ids:'company'}),
   file('email','id,title,at,person\n2,Prices,,3',{id:'id',title:'title',occurred_at:'at',contact_ids:'person'}),
   file('task','id,title,due,status,priority,company\n7,Old one,2026-01-10,Completed,Low,1\n8,Next one,2099-07-01 09:00,Not Started,Highest,1',{id:'id',title:'title',due_at:'due',status:'status',priority:'priority',company_ids:'company'}),
   file('deal','id,title,stage,status,close\n9,Evening win,Done,won,2026-01-20 21:15',{id:'id',title:'title',stage:'stage',status:'status',close_date:'close'})],{stages:{Done:f.stage}});
- assert.deepEqual(next.review.rows.filter((row:any)=>row.status==='rejected').map((row:any)=>row.reason),['The occurrence time of this email is missing, unreadable or later than now. Map the column that says when it happened.']);
+ assert.deepEqual(next.review.rows.filter((row:any)=>row.status==='rejected').map((row:any)=>row.reason).sort(),['The date “03/04/2026” does not say which number is the day and which is the month. Write it as YYYY-MM-DD.',
+  'The occurrence time of this email is missing, unreadable or later than now. Map the column that says when it happened.']);
  await next.apply();
- assert.deepEqual((await rows(f,"SELECT occurred_at FROM timeline_entries WHERE kind='import.note' ORDER BY occurred_at")).map(row=>row.occurred_at),['2026-01-20T16:40:00.000Z','2026-01-20T21:40:00.000Z']);
+ assert.deepEqual((await rows(f,"SELECT occurred_at FROM timeline_entries WHERE kind='import.note' ORDER BY occurred_at")).map(row=>row.occurred_at),['2026-01-20T16:40:00.000Z','2026-01-20T21:40:00.000Z','2026-02-05T14:00:00.000Z']);
  assert.deepEqual(await rows(f,'SELECT title,due_at,status,priority FROM sales_tasks ORDER BY title'),[
   {title:'Next one',due_at:'2099-07-01T13:00:00.000Z',status:'open',priority:'high'},
   {title:'Old one',due_at:'2026-01-10T05:00:00.000Z',status:'completed',priority:'low'}]);
@@ -43,6 +44,7 @@ export async function activities(f:Fixture){
 export async function closedDeals(f:Fixture){
  const closed=()=>rows(f,'SELECT title,lifecycle,closed_at FROM opportunities ORDER BY title');
  const withStatus=await imported(f,[file('deal','id,title,stage,amount,close_date,status\n1,Old win,Done,900,2024-03-14,won\n2,Old loss,Done,100,2025-06-02,lost\n3,Won early,Done,70,2999-01-01,won\n4,Still open,Done,50,2024-01-01,open')],{stages:{Done:f.stage}});
+ assert.match(JSON.stringify(withStatus.review.rows.find((row:any)=>row.displayName==='Won early')),/has no day it was won in the file/);
  await withStatus.apply();
  assert.deepEqual(await closed(),[
   {title:'Old loss',lifecycle:'lost',closed_at:'2025-06-02T00:00:00.000Z'},{title:'Old win',lifecycle:'won',closed_at:'2024-03-14T00:00:00.000Z'},
