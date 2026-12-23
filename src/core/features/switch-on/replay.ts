@@ -93,7 +93,9 @@ export function replay(plan:SwitchOnPlan, period:Period, links:{page:string;cont
   ];
 
   const undated = total(item=>item.person.blocked && item.old.length>item.stoppedOld.length), outside = total(item=>!item.person.contactId);
-  const span = `From ${day(period.from)} to ${day(period.to)}`, mark = (n:number, words:string) => n ? words : '';
+  // The end is not included, so a period up to midnight ends on the day before.
+  const span = `From ${day(period.from)} to ${day(new Date(Date.parse(period.to)-1).toISOString())} (UTC)`, mark = (n:number, words:string) => n ? words : '';
+  const saved = cases.flatMap(item=>item.person.planned.flatMap(send=>send.sendAt && send.sendAt>=period.from && send.sendAt<period.to ? [send.savedAt] : [])).sort().at(-1);
   const theirs = wrote ? `your scripts wrote to ${whole ? '' : 'at least '}${people(wrote)}${mark(stopped,`, ${stopped} of whom ${stopped===1 ? 'was' : 'were'} already marked not to contact`)}` : `${whole ? 'your log shows' : 'what could be read of your log shows'} nobody written to`;
   const ours = `Orbit would have written to ${people(wouldWrite)}${mark(held,` and held ${held} back for you to decide`)}`;
   const headline = logged && hasPlan ? `${span}, ${theirs}, while ${ours}${mark(total(missed),`; ${people(total(missed))} who replied ${total(missed)===1 ? 'was' : 'were'} not in Orbit's plan`)}.`
@@ -109,7 +111,7 @@ export function replay(plan:SwitchOnPlan, period:Period, links:{page:string;cont
         : !whole && `Your scripts may have sent more than is counted, because ${[
           covered==='part' && `your logs do not cover all of these dates (they run from ${day(plan.coverage!.from!)} to ${day(plan.coverage!.to!)})`,
           unread>0 && `${count(unread,'row')} in your logs could not be fully read`].filter(Boolean).join(' and ')}.`,
-      hasPlan ? `Orbit's side is the plan your agent saved, perhaps after these dates, as if your scripts had stopped on ${day(period.from)}; sending hours, daily limits and permission checks are not replayed.`
+      saved ? `Orbit's side is a plan last saved on ${day(saved)}, ${saved>period.from ? 'so it may draw on what had already happened' : 'before these dates'}. It assumes your scripts stopped on ${day(period.from)}, and does not replay sending hours, daily limits or permission checks.`
         : 'No planned email has a time in this period, so what Orbit would have sent is unknown.',
       'An email that was never sent cannot show whether it would have brought a reply.',
       `Orbit knows customers only from won deals and replies only from people it holds${mark(outside,`, and ${outside} of these ${people(cases.length)} ${outside===1 ? 'is' : 'are'} not in Orbit`)}.`,
@@ -135,7 +137,8 @@ function example(item:Look, {logged,whole,hasPlan,missed,fewer,contact}:Facts):R
     note:`Orbit had recorded the stop on ${day(person.blockedSince!)}.`});
   if (customerOld.length || customerNew.length) return say(1,'Written to when already a customer',{at:(customerOld[0] ?? customerNew[0])!.at,better:fewer(customerOld.length ? 1 : 0,customerNew.length ? 1 : 0),
     note:`Their first won deal closed on ${day(person.customerSince!)}.${customerNew.length ? ' Orbit does not hold an email back for this by itself.' : ''}`});
-  if (twice || twiceNew) return say(2,'Two emails to the same person within a day',{better:fewer(twice ? 1 : 0,twiceNew ? 1 : 0)});
+  const spaced = (side:string|null, sends:Email[], close:boolean) => sends.length>1 ? `${side}, ${close ? 'two within a day' : 'more than a day apart'}` : side;
+  if (twice || twiceNew) return say(2,'Two emails to the same person within a day',{old:spaced(base.old,old,twice),new:spaced(base.new,mine,twiceNew),better:fewer(twice ? 1 : 0,twiceNew ? 1 : 0)});
   if (missed) return say(3,'Replied to your email, and Orbit had no plan to write',{better:'old',note:'A reply is on record. It does not say whether the answer was yes, and without an email from Orbit there could not have been one.'});
   if (person.blocked) return say(old.length || mine.length ? 4 : 6,old.length || mine.length ? 'Now marked not to contact, but not known at the time' : 'Planned, but marked not to contact',
     {note:person.blockedSince ? `Orbit recorded the stop on ${day(person.blockedSince)}.` : 'Orbit holds no date for this.'});

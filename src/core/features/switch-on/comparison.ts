@@ -7,19 +7,19 @@ import {parsed,SwitchOnRepository} from './repository';
 
 const mostPlanned = 1000;
 
-interface PlannedRow {kind:PlannedSend['kind'];id:string;email:string;name:string|null;step:string|null;send_at:string|null;subject:string;body:string;reason:string|null;by:string|null;draft_id:string|null;stale:string|null}
+interface PlannedRow {kind:PlannedSend['kind'];id:string;email:string;name:string|null;step:string|null;send_at:string|null;subject:string;body:string;reason:string|null;by:string|null;draft_id:string|null;stale:string|null;saved_at:string}
 interface ContactRow {id:string;name:string|null;email_key:string|null;contactability:string;company:string|null}
 interface SentRow {id:string;contact_id:string|null;email:string|null;at:string|null;day_only:number;subject:string|null;body:string|null;step:string|null;campaign:string|null;status:string|null;log:string|null;fingerprint:string|null}
 
 /** Saved proposals beside the drafts and scheduled messages Orbit already holds. A draft counts while it could still be sent. */
 const stores = [['drafts','outbound_messages'],['record_mail_drafts','record_mail_outbound_messages']] as const;
-const plannedSql = `SELECT 'proposal' AS kind,id,email_key AS email,name,step,send_at,subject,body,reason,proposed_by AS "by",NULL AS draft_id,NULL AS stale FROM send_proposals`
+const plannedSql = `SELECT 'proposal' AS kind,id,email_key AS email,name,step,send_at,subject,body,reason,proposed_by AS "by",NULL AS draft_id,NULL AS stale,proposed_at AS saved_at FROM send_proposals`
   + stores.map(([drafts,messages])=>`
-  UNION ALL SELECT 'draft',d.id,lower(trim(d.recipient_email)),c.name,NULL,NULL,d.subject,d.body,NULL,NULL,d.id,CASE WHEN d.is_stale=1 THEN COALESCE(d.stale_reason,'Customer context changed') END
+  UNION ALL SELECT 'draft',d.id,lower(trim(d.recipient_email)),c.name,NULL,NULL,d.subject,d.body,NULL,NULL,d.id,CASE WHEN d.is_stale=1 THEN COALESCE(d.stale_reason,'Customer context changed') END,d.updated_at
     FROM ${drafts} d LEFT JOIN contacts c ON c.id=d.recipient_contact_id LEFT JOIN opportunities o ON o.id=d.opportunity_id
     WHERE COALESCE(o.lifecycle,'open')='open' AND NOT EXISTS(SELECT 1 FROM ${messages} m WHERE m.draft_id=d.id AND m.revision=d.revision AND m.state NOT IN('draft','cancelled'))
       AND NOT EXISTS(SELECT 1 FROM timeline_entries h WHERE h.kind='draft.sent-by-hand' AND json_extract(h.payload_json,'$.draftId')=d.id)
-  UNION ALL SELECT 'scheduled',m.id,lower(trim(m.recipient_email)),c.name,NULL,COALESCE(m.next_attempt_at,m.scheduled_at),m.subject,m.body,NULL,NULL,m.draft_id,NULL
+  UNION ALL SELECT 'scheduled',m.id,lower(trim(m.recipient_email)),c.name,NULL,COALESCE(m.next_attempt_at,m.scheduled_at),m.subject,m.body,NULL,NULL,m.draft_id,NULL,m.created_at
     FROM ${messages} m LEFT JOIN contacts c ON c.id=m.contact_id WHERE m.state='scheduled'`).join('');
 
 const keyOf = (email:string) => { try { return contactEmailKey(email); } catch { return null; } };
@@ -72,7 +72,7 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
   const coverage = logs.length ? {from:starts[0] ?? null,to:ends.at(-1) ?? null} : null;
   for (const email of asked ?? []) person(email);
   for (const row of planned) person(keyOf(row.email) ?? row.email,null,row.name).planned.push({
-    kind:row.kind,id:row.id,step:row.step ?? '',sendAt:row.send_at,subject:row.subject,body:row.body,reason:row.reason,by:row.by,draftId:row.draft_id,needsReview:row.stale,
+    kind:row.kind,id:row.id,step:row.step ?? '',sendAt:row.send_at,subject:row.subject,body:row.body,reason:row.reason,by:row.by,draftId:row.draft_id,needsReview:row.stale,savedAt:row.saved_at,
     afterLog:Boolean(coverage && (!coverage.to || (row.send_at && row.send_at<asOf ? row.send_at : asOf)>coverage.to)),
   });
 

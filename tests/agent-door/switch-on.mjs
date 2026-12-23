@@ -127,6 +127,7 @@ try {
   assert.deepEqual(measured(blind, 'People written to'), [null, '1', null]);
   assert.deepEqual(measured(blind, 'People who had said no'), [null, '0', null]);
   assert.match(blind.not_compared[0], /unknown, not clear/);
+  assert.match(blind.not_compared[1], /last saved on .+, so it may draw on what had already happened/);
   await assert.rejects(replay(ago(30), ago(-1)), /must already have ended/);
 
   // A messy export. Every row that is not kept whole is named by its row number.

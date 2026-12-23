@@ -4675,7 +4675,7 @@
       "executable": false
     },
     "src/core/features/agent-door/switch-on.ts": {
-      "sha256": "9721268135af48d67a3480ec03f12cfd90e9c5523ba7e8e124e584267b4bd156",
+      "sha256": "e48df50131a3ca63606d9c35f240dd11501c3409c971cd6c43f42a1ad1e647aa",
       "executable": false
     },
     "src/core/features/agent-door/workflow-management.ts": {
@@ -8043,7 +8043,7 @@
       "executable": false
     },
     "src/core/features/switch-on/comparison.ts": {
-      "sha256": "d8688d4aba9fb0a9f160e2d57ede3898077f5c6ca8f778be8adf4585ccb11dbd",
+      "sha256": "034e2fcaf965de60bb4f1638608830c187f46485bc3778b87ddb4e350d2eae0a",
       "executable": false
     },
     "src/core/features/switch-on/logged-contact.ts": {
@@ -8051,7 +8051,7 @@
       "executable": false
     },
     "src/core/features/switch-on/model.ts": {
-      "sha256": "05b0b95ac8f28b62ec25ce2aaafaa40fb04ba25900b1a937fab3d39dd1c1e596",
+      "sha256": "463bbd31c364bcb0d3b81f8e0df3529040719c4615e06972ec993b2a7bc6d80e",
       "executable": false
     },
     "src/core/features/switch-on/privacy.ts": {
@@ -8059,7 +8059,7 @@
       "executable": false
     },
     "src/core/features/switch-on/replay.ts": {
-      "sha256": "46f9b7cf56820aa0ebe64dabcfe4f0d598add1abc99cfdfac5d48c3833f3a0ad",
+      "sha256": "38582f24ef34ca4d9b81e55b727cc0a0a9c31add136d4145bbe3f017ead01512",
       "executable": false
     },
     "src/core/features/switch-on/repository.ts": {
@@ -10187,7 +10187,7 @@
       "executable": false
     },
     "tests/agent-door/switch-on.mjs": {
-      "sha256": "d1d7915dc99b92ac2b6bdac3655e41cb78a4e41bc15d18f2bfbb9af93a5995ed",
+      "sha256": "5ffee4949efa53821831583804b1ec3b0d710092ec2914683bff78131297b92d",
       "executable": false
     },
     "tests/agent-door/verification-kit/package.json": {

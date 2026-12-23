@@ -44,7 +44,7 @@ export function switchOnTools(bindings:PlatformBindings) {
     run:async (args,ctx)=>{ await new AgentAccess(bindings,ctx).fullOperator(); return {result:await read(args.emails as string[]|undefined,ctx)}; },
   }),defineTool({
     name:'orbit.switch_on.replay',title:'See what would have happened if Orbit had done it',
-    description:'What would have happened last month if Orbit had done this? For a past period you name, from (included) to to (not included) in UTC, compare what the company\'s own scripts really sent (old) with what Orbit would have sent (new). '
+    description:'What would have happened last month if Orbit had done this? For a past period you name, from (included) to to (not included) in UTC, compare what the company\'s own scripts really sent (old) with what Orbit would have sent (new). For a calendar month use the company\'s own clock (its time zone is in orbit.start.read) and give those moments in UTC. '
       + 'old comes from the loaded send logs (orbit.switch_on.load_sends) and new from the emails saved with a time in that period (orbit.switch_on.propose). If either is missing that side is null, which means unknown, never zero or clear. '
       + 'Tell the owner the headline, where old did better as well as where new did, and what is in not_compared. better is null where the records do not show which way did better. "known" after a number means there may be more. '
       + 'Nobody is named; url is the page where the owner sees every case. This read changes nothing and reaches nobody.',
