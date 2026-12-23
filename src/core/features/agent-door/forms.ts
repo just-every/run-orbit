@@ -4,6 +4,7 @@ import {defineTool,ToolRefusal,type ClassAndFacts,type ToolContext} from '../../
 import type {PlatformBindings} from '../../platform/assets';
 import {FormService} from '../forms/service';
 import {captureAuthorizationSchema,compileSchema,formSchema,landingSchema} from '../forms/definition';
+import {publicationItems} from './form-review';
 import {check} from '../access/errors';
 import {AgentAccess} from './native-access';
 import {objectSchema,outputSchema,standard} from './records';
@@ -163,8 +164,9 @@ export function formTools(bindings:PlatformBindings){
     const form=await forms.entity(page.formId,'form');
     check(form.revision===input.formRevision,'Compile the current revision first.');
     return {target:{id:input.operationId,name:ctx.origin+page.path},items:[
-     'Public enquiry page',form.body_json,'Exact artifact '+page.hash,'New capture terms '+JSON.stringify(input.capture),
-     'Replaces '+input.state+' authority '+input.authorityId,
+     ...await publicationItems(bindings.DB,form.body_json,input.capture),
+     input.state==='published'?'Replaces the permission this page has now.':'Opens this version of the page.',
+     'Reviewed page '+page.hash,
     ]};
    },
    run:async(args,ctx)=>{

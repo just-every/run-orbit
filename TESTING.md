@@ -323,6 +323,7 @@ WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/form-withdrawn.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/first-email-yes.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/evening-yes.mjs
+WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/returned-mail.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/source-results.mjs
 WRANGLER_LOG=error "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/switch-on.mjs
 "$HOME/reap" corepack pnpm@10.12.4 run agent:surface
@@ -367,6 +368,10 @@ After a source change, stage the reviewed files including new tests and run
   taking it back, one email only, and the policies that decide by themselves.
   `evening-yes.mjs` moves the clock: the owner answers at night or over the
   sending limit, and the email leaves once later or is stopped.
+- `returned-mail.mjs` returns emails the agent sent, once told by the agent and
+  once as the returned email itself, and closes a published form by a policy
+  change. The deal must reach NOW, the wrong address must be stopped, and the
+  owner and agent must both hear about the form.
 - `source-results.mjs` records spend and job costs and compares sources by week.
   `switch-on.mjs` loads past sends and reads the plan before sending is on.
 - `workflow-custody.mjs` distinguishes bearer expiry from signed policy expiry.

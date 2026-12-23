@@ -410,6 +410,18 @@
       ]
     },
     {
+      "name": "orbit.outreach.record_returned",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RECORD-012",
+        "OUT-009"
+      ]
+    },
+    {
       "name": "orbit.pipelines.list",
       "scope": "records:read",
       "readOnly": true,
@@ -4378,6 +4390,38 @@
           "$fixture": "prospects",
           "pointer": "/email/contactId"
         }
+      }
+    },
+    {
+      "id": "email_returned",
+      "tool": "orbit.outreach.record_returned",
+      "args": {
+        "message_id": {
+          "$from": "prospect_email",
+          "pointer": "/id"
+        },
+        "email": {
+          "$from": "prospect_draft_read",
+          "pointer": "/draft/recipientEmail"
+        },
+        "status": "4.2.2",
+        "reason": "Synthetic mailbox full"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
       }
     },
     {

@@ -180,6 +180,8 @@ step('conversation_follow_up','prospects.continue',{id:from('conversation_draft'
  evidence_id:emailProspect('signalId'),reply_signal_id:null},[{class:'external',facts:{measure:1,counterparty:'known'}}]);
 journey.at(-1).target={kind:'contact',id:emailProspect('contactId')};
 delete journey.at(-1).inject;
+// A temporary return stops nobody, so later variants can still write to the fixture person.
+step('email_returned','outreach.record_returned',{message_id:from('prospect_email','/id'),email:from('prospect_draft_read','/draft/recipientEmail'),status:'4.2.2',reason:'Synthetic mailbox full'});
 step('prospect_callback','prospects.prepare_callback',{opportunity_id:phoneProspect('opportunityId'),handoff_id:phoneProspect('handoffId'),
  contact_id:phoneProspect('contactId'),evidence_id:phoneProspect('signalId'),destination:phoneProspect('destination'),opener:'You asked about reporting.'},
  [{class:'gated',facts:{measure:1,provider:'twilio',step:'live callback'}}]);

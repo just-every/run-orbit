@@ -1,5 +1,6 @@
 import {defineTool,type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
+import {closedForms} from '../forms/closed-forms';
 import {companyProfile} from '../setup/company-profile';
 import {readSetup} from '../setup/repository';
 import {firstDrafts} from './first-drafts';
@@ -16,9 +17,10 @@ interface Step {who:'agent'|'person';do:string;tool?:string;scope?:string;url?:s
  * It reads saved state only. Company policy still decides every call it names. */
 async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|'person'>) {
   const db=bindings.DB,operatorId=who.person.id;
-  const [firstEmail,setup,waiting,unsent,stages,first,mail,deals]=await Promise.all([
+  const [firstEmail,setup,closed,waiting,unsent,stages,first,mail,deals]=await Promise.all([
     firstEmailPermission(bindings,who),
     readSetup(db,operatorId),
+    closedForms(db),
     waitingNow(db),
     unsentLetters(db,operatorId),
     db.prepare(`SELECT s.name FROM pipeline_stages s JOIN pipeline_stage_rules r ON r.stage_id=s.id
@@ -36,6 +38,7 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
   const dealCount=(count:number)=>`${count} of your open deals`;
   const offers=(companyProfile?.offers??[]).map(offer=>offer.name);
   const next:Step[]=[
+    ...closed.map(form=>({who:'agent' as const,do:`The form “${form.title}” is closed: visitors to ${new URL(form.path,bindings.AUTH_ORIGIN!).href} cannot open it, so nobody can write in. Inspect publication ${form.operation_id} for the reason, then publish it again.`,tool:'orbit.forms.inspect',scope:'forms:read'})),
     ...(waiting.total?[{who:'agent' as const,do:`${waiting.total===1?'1 enquiry or reply is':`${waiting.total} enquiries and replies are`} waiting for an answer, the longest for ${waiting.longest_wait_hours} hours. Look here at the start of every turn: an answer goes at any time, also at the weekend.`,tool:'orbit.waiting.list',scope:'signals:read'}]:[]),
     ...(unsent.total?[{who:'agent' as const,do:`${unsent.total===1?'1 saved letter has':`${unsent.total} saved letters have`} not gone to people you already write with: drafts.unsent names them. Tell nobody that they went. Send each one, or discard it if it is no longer wanted.`,tool:'orbit.prospects.continue',scope:'outreach:continue'}]:[]),
     ...(setup.complete?[]:[{who:'person' as const,do:'Finish first-run setup: confirm the workspace name, time zone, currency and stages. Until the owner has, every link to a page in Orbit, a saved draft included, opens this setup first and the linked page straight after it.',url:new URL('/setup',bindings.AUTH_ORIGIN!).href}]),
