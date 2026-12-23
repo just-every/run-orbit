@@ -3267,7 +3267,7 @@
       "executable": false
     },
     "scripts/leave-files.ts": {
-      "sha256": "f80b126d7929d3c6d35844fe10cc5d82489cb93b4e0411019327eeb662ea935e",
+      "sha256": "40e1dcc6011428e28677f4a1a880bd4ee7f7432396c7e7e34ca1e64251fab295",
       "executable": false
     },
     "scripts/leave-money.ts": {
@@ -12127,7 +12127,7 @@
       "executable": false
     },
     "tests/support/leave-files-proof.ts": {
-      "sha256": "47309a48d2b3dd08a1d8c5c1bccee74bcdb7e8f0842225d003b94a502c84683c",
+      "sha256": "17a9d3da6dfb60a48d4e106c98f029843572fc576637ed803a04e10a4abef6f8",
       "executable": false
     },
     "tests/support/mail-transport-client.ts": {
@@ -12483,7 +12483,7 @@
       "executable": false
     },
     "tools/leave-orbit.md": {
-      "sha256": "889dc358919cb19eb2cd0a5ca80f321695f764bb6046aab15cb0cadb402aaf2a",
+      "sha256": "9e49024ed9b681acbe74ce5d331228a12499b7ac790d8d382e95af60a943ef29",
       "executable": false
     },
     "tools/pipedrive-move.md": {

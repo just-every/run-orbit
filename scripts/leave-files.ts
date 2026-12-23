@@ -1,4 +1,5 @@
 import {taskLocalInput} from '../src/core/features/tasks/time';
+import {isTestEvent} from '../src/core/features/signals/test-events';
 import {mailStopReason} from '../src/core/shared/mail-stop';
 import type {ArchiveRow, ArchiveTables} from './archive-tables';
 import {dealAmount, payment} from './leave-money';
@@ -48,7 +49,7 @@ export async function leaveFiles(archive:ArchiveTables){
  const entryLinks = linked('timeline_entry_records','timeline_entry_id'), signalLinks = linked('signal_links','signal_id');
  const members = Map.groupBy(tables('opportunity_contacts'),row=>row.opportunity_id);
  const entries = tables('timeline_entries').map(row=>({row,payload:read(row.payload_json)}));
- const signals = tables('signals').map(row=>({row,payload:read(row.payload_json)}));
+ const received = tables('signals').map(row=>({row,payload:read(row.payload_json)})), signals = received.filter(({payload})=>!isTestEvent(payload));
  const {stops:addresses,imported,people:holders,withoutAddress} = await addressStops(tables), agreed = newsletters(tables), tools = byId('signal_sources');
  const isMail = (type:unknown) => type==='email.replied'||type==='email.sent';
  // A stop Orbit heard itself comes before what an import said. Where neither is recorded, the file says so and guesses nothing.
@@ -105,6 +106,7 @@ export async function leaveFiles(archive:ArchiveTables){
  const elsewhere = new Set([...changes,'message.accepted','signal.recorded','task.created','task.completed','import.email',...['import','manual'].flatMap(by=>['note','call','meeting'].map(kind=>`${by}.${kind}`))]);
  const unused = new Map([...archive].filter(([table,rows])=>rows.length && !used.has(table)).map(([table,rows])=>[table,rows.length]));
  for(const {row} of entries) if(!elsewhere.has(String(row.kind))) unused.set(`timeline_entries: ${row.kind}`,(unused.get(`timeline_entries: ${row.kind}`)??0)+1);
+ if(received.length>signals.length) unused.set('signals: connection test',received.length-signals.length);
  return {files:written,counts:leaveCounts(written,currency,withoutAddress,unused),manifest:leaveManifest(written,workspace)};
 }
 

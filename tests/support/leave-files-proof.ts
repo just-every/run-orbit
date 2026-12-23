@@ -38,7 +38,8 @@ const tables:Record<string,ArchiveRow[]>={
  signals:[{id:'g1',source_id:null,type:'email.replied',subject:'Re: Your order',occurred_at:at,payload_json:JSON.stringify({email:'frida@kueche.example.com',data:{body:'No more emails, please.'}})},
   {id:'g2',source_id:null,type:'orbit-payments:recorded',subject:'Paid',occurred_at:at,payload_json:JSON.stringify({payment:{source:'Bank',reference:'R-1',amount_minor:5000,currency:'JPY',bill:'INV-7',paid_at:at}})},
   {id:'g3',source_id:null,type:'form.submitted',subject:'Quote request',occurred_at:at,payload_json:'{}'},
-  {id:'g4',source_id:'src',type:'payment.refunded',subject:'Refund',occurred_at:at,payload_json:JSON.stringify({data:{payment:{id:'re_1',offerId:'of_1',amountMinor:1250,currency:'EUR'}}})}],
+  {id:'g4',source_id:'src',type:'payment.refunded',subject:'Refund',occurred_at:at,payload_json:JSON.stringify({data:{payment:{id:'re_1',offerId:'of_1',amountMinor:1250,currency:'EUR'}}})},
+  ...['payment.received','email.replied'].map((type,index)=>({id:`test${index}`,source_id:'src',type,subject:'Connection test',occurred_at:at,payload_json:JSON.stringify({email:'test@example.com',data:{test:true,body:'Test',payment:{id:'test_1',amountMinor:99900,currency:'EUR'}}})}))],
  signal_links:[{signal_id:'g1',record_type:'contact',record_id:'k1'},{signal_id:'g1',record_type:'opportunity',record_id:'d1'}],
  timeline_entries:[{id:'e1',kind:'import.note',occurred_at:at,actor_id:'orbit:csv:Old CRM',payload_json:JSON.stringify({text:'Phone only',importSource:{owner:'Old Seller'}})},{id:'e2',kind:'import.email',occurred_at:at,actor_id:null,payload_json:JSON.stringify({subject:'Old mail',direction:'received',text:''})},
   {id:'e3',kind:'contactability.stopped',occurred_at:at,actor_id:'o1',payload_json:'{}'},
@@ -83,7 +84,7 @@ export async function leaveFilesProof(){
    assert.deepEqual(files.stops.find(row=>row.email==='new@example.com'),{email:'new@example.com',contact_id:'',name:'',since:local10,why:'They asked for no more email.',asked_at:local10,told:'Ana Reis'},'Somebody who is no contact and asked to be left alone is named');
    assert.deepEqual(files.stops.filter(row=>['gill@example.com','orla@example.com'].includes(row.email)).map(({email,why,asked_at,told})=>[email,why,asked_at,told]),[['gill@example.com','The file said they asked for no email.',local10,'Orbit, an imported list'],['orla@example.com','The file did not say whether they agreed to email.','','']]);
    assert.deepEqual(counts.deals,{won:{deals:1,amount:'14820.09',withoutAmount:0},open:{deals:1,amount:'0.00',withoutAmount:1}});
-   assert.deepEqual([counts.emails,counts.notToBeWrittenTo,counts.notInTheFiles],[{sent:1,received:3,neverSent:1},{addresses:5,peopleWithoutAddress:0,stopsWithoutKnownAddress:1},{settings_nobody_reads:2}],'What the files leave behind is counted');
+   assert.deepEqual([counts.emails,counts.notToBeWrittenTo,counts.notInTheFiles],[{sent:1,received:3,neverSent:1},{addresses:5,peopleWithoutAddress:0,stopsWithoutKnownAddress:1},{settings_nobody_reads:2,'signals: connection test':2}],'What the files leave behind is counted, and a connection test is neither money nor mail');
   }
   assert.equal(csvFile([{a:'=HYPERLINK("x")',b:'+351 210 000 000',c:'-12.50',d:'+cmd|x'}]),'\uFEFFa,b,c,d\r\n"\'=HYPERLINK(""x"")",+351 210 000 000,-12.50,\'+cmd|x\r\n','Text runs as no formula; numbers stay whole');
   await assert.rejects(open(local(lines=>lines.slice(0,-1))),/incomplete/);
