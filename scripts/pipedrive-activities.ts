@@ -29,7 +29,8 @@ export function activities(table:Table, choices:Choices, links:(row:Row)=>Links,
    if(!occurred || Date.parse(occurred)>now) {refuse(`${what} is marked done, but the export gives no moment in the past for it.`); continue;}
    // A call or visit in Orbit has a length. One Pipedrive kept no length for stays a note, so nobody reads it as zero minutes.
    const history = minutes && (call || visit) ? call ? 'call' : 'meeting' : 'note';
-   entries.push({kind:history, origin, cells:{id:`activity-${row.id}`,text:[history==='note' || visit && kind!=='Meeting' ? `${kind}: ${subject}` : subject,note].filter(Boolean).join('\n'),occurred_at:occurred,
+   const kept = [at(row,place) ? `Location: ${at(row,place)}` : '',history==='note' && minutes ? `Length ${at(row,length)}` : ''].filter(Boolean).join('. ');
+   entries.push({kind:history, origin, cells:{id:`activity-${row.id}`,text:[history==='note' || visit && kind!=='Meeting' ? `${kind}: ${subject}` : subject,kept,note].filter(Boolean).join('\n'),occurred_at:occurred,
     ...history==='note' ? {} : {duration:String(Number(minutes![1])*60+Number(minutes![2]))},owner:at(row,who),...own}});
    continue;
   }

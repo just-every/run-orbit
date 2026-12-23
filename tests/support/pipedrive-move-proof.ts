@@ -20,13 +20,15 @@ const exports = {
  organizations:['Organization - ID,Organization - Name,Organization - Owner,Organization - Website','1,Harbour Rooms,Tess Seller,https://www.harbour.example.test/','2,Harbour Rooms BV,Tess Seller,harbour.example.test'],
  people:['Person - ID,Person - Name,Organization - ID,Person - Owner,Person - Email - Work,Person - Email - Home,Person - Phone - Work,Person - Marketing status,Person - Do not call',
   '11,Ada Rooms,2,Tess Seller,ada@harbour.example.test,,010 555 0100,Subscribed,','12,A. Rooms,1,Tess Seller,ADA@harbour.example.test,,,No consent,',
-  '13,Bo Gone,1,Former Colleague,"bo@harbour.example.test, bo@home.example.test",,,Unsubscribed,','14,Cy Quiet,1,Tess Seller,,cy@home.example.test,,Subscribed,Yes'],
+  '13,Bo Gone,1,Former Colleague,"bo@harbour.example.test, bo@home.example.test",,,Unsubscribed,','14,Cy Quiet,1,Tess Seller,,cy@home.example.test,,Subscribed,Yes',
+  '16,Ed Silent,1,Tess Seller,,,010 555 0116,,Yes','18,Fay Twice,1,Tess Seller,fay@harbour.example.test,,,Subscribed,','19,Fay Twice,1,Tess Seller,fay@old.example.test,,,Unsubscribed,'],
  deals:['Deal - ID,Deal - Title,Deal - Owner,Deal - Value,Deal - Currency of Value,Organization - ID,Person - ID,Deal - Pipeline,Deal - Stage,Deal - Status,Deal - Deal created,Deal - Won time,Deal - Lost time,Deal - Room size',
   '21,Foyer,Tess Seller,12500.50,EUR,2,12,Projects,Quote sent,Open,2026-11-02 09:00:00,,,140','22,Yearly check,Former Colleague,900,EUR,1,11,Service,Quote sent,Won,2026-10-01 09:00:00,2026-11-05 16:00:00,,',
   '23,London studio,Tess Seller,8000,GBP,1,11,Projects,Quote sent,Open,2026-11-03 09:00:00,,,','24,Not priced yet,Tess Seller,,EUR,1,11,Projects,Quote sent,Open,2026-11-04 09:00:00,,,'],
- activities:['Activity - ID,Activity - Subject,Activity - Type,Activity - Due date,Activity - Due time,Activity - Duration,Activity - Done,Activity - Marked as done time,Activity - Assigned to user,Deal - ID,Person - ID,Organization - ID,Activity - Note',
-  '31,Measure the foyer,Site visit,2027-01-07,09:30,01:30,To do,,Tess Seller,21,12,2,<p>Bring the <b>meter</b></p>','32,Send the drawing,Task,2027-01-08,,,To do,,Tess Seller,21,,,',
-  '33,Lunch with nobody,Meeting,2027-01-11,12:00,01:00,To do,,Tess Seller,,,,','34,Asked about price,Call,2026-12-01,10:00,00:15,Done,2026-12-01 10:20:00,Tess Seller,21,12,,','35,Overdue call,Call,2026-12-10,11:00,,To do,,Former Colleague,,11,,'],
+ activities:['Activity - ID,Activity - Subject,Activity - Type,Activity - Due date,Activity - Due time,Activity - Duration,Activity - Done,Activity - Marked as done time,Activity - Assigned to user,Deal - ID,Person - ID,Organization - ID,Activity - Note,Activity - Location',
+  '31,Measure the foyer,Site visit,2027-01-07,09:30,01:30,To do,,Tess Seller,21,12,2,<p>Bring the <b>meter</b></p>,','32,Send the drawing,Task,2027-01-08,,,To do,,Tess Seller,21,,,,',
+  '33,Lunch with nobody,Meeting,2027-01-11,12:00,01:00,To do,,Tess Seller,,,,,','34,Asked about price,Call,2026-12-01,10:00,00:15,Done,2026-12-01 10:20:00,Tess Seller,21,12,,,','35,Overdue call,Call,2026-12-10,11:00,,To do,,Former Colleague,,11,,,',
+  '36,Made the samples,Task,2026-12-02,10:00,00:45,Done,2026-12-02 10:45:00,Tess Seller,21,,,,Back room'],
  notes:['Note - ID,Note - Content,Note - Add time,Note - User,Deal - ID,Person - ID,Organization - ID,Lead - ID','41,<div>Prefers <b>grey</b> panels</div>,2026-11-20 14:00:00,Tess Seller,21,,,','43,Asked for a quote by phone,2026-12-15 10:05:00,Tess Seller,,,,51'],
  leads:['Lead - ID,Lead - Title,Lead - Owner,Person - ID,Organization - ID,Lead - Lead created','51,Second floor,Tess Seller,11,1,2026-12-15 10:00:00'],
 };
@@ -58,11 +60,11 @@ export async function pipedriveMove(f:Fixture){
   const rated = await planMove(f.request,await read({...choices,rates:{GBP:'1.2'}}));
   assert.deepEqual([rated.open,rated.staysBehind.map(id).includes('deal 23')],[{deals:2,value:'22100.50'},false],'A stated rate brings the pounds in at their worth');
 
-  const source = await read({...choices,mergeCopies:{organizations:{'2':'1'},people:{'12':'11'}},dealsWithoutValue:'zero',otherCurrencies:'as-text',leads:{pipeline:projects.pipeline_name,stage:'Quote sent'}});
+  const source = await read({...choices,mergeCopies:{organizations:{'2':'1'},people:{'12':'11','19':'18'}},dealsWithoutValue:'zero',otherCurrencies:'as-text',leads:{pipeline:projects.pipeline_name,stage:'Quote sent'}});
   const rows = async () => Promise.all(['companies','contacts','opportunities','sales_tasks','timeline_entries','crm_import_reviews'].map(table=>f.db.prepare(`SELECT count(*) n FROM ${table}`).first<number>('n'))), before = await rows();
   const plan = await planMove(f.request,source);
   assert.deepEqual(await rows(),before,'The plan changes nothing, not even the list of imports');
-  assert.deepEqual(plan.staysBehind.map(id).sort(),['activity 33','organization 2','person 12']);
+  assert.deepEqual(plan.staysBehind.map(id).sort(),['activity 33','organization 2','person 12','person 19']);
   assert.match(plan.warnings.find(row=>row.kind==='organization' && row.id==='2')!.reason,/keeps its own values.*Harbour Rooms BV/);
   assert.match(plan.staysBehind.find(row=>row.id==='33')!.reason,/Lunch with nobody.*2027-01-11 12:00, Tess Seller/);
   assert.deepEqual([plan.open,plan.won,plan.plannedWork],[{deals:3,value:'12500.50'},{deals:1,value:'900.00'},{tasks:3,of:{'Tess Seller':2,'Former Colleague':1}}]);
@@ -82,6 +84,11 @@ export async function pipedriveMove(f:Fixture){
   assert.deepEqual([london.value_cents,london.custom['Value in Pipedrive'],open.custom['Value in Pipedrive']],[0,'8000 GBP','No value']);
   const person = (source:string) => f.db.prepare('SELECT contactability,phone FROM contacts WHERE id=?').bind(record('contact',source)).first<any>();
   assert.deepEqual((await Promise.all(['11','13','14'].map(person))).map(row=>row.contactability),['contactable','do_not_contact','do_not_contact']);
+  assert.equal((await person('18')).contactability,'do_not_contact','A no on one copy holds for the person');
+  const silent = await f.db.prepare('SELECT custom_fields_json FROM contacts WHERE id=?').bind(record('contact','16')).first<string>('custom_fields_json');
+  assert.equal(JSON.parse(JSON.parse(silent!).import_source).mailStop,'asked','A person without an address who said no is not shown as never asked');
+  const history = (source:string) => f.db.prepare('SELECT payload_json FROM timeline_entries WHERE id=?').bind(record('note',source)).first<string>('payload_json');
+  assert.match((await history('activity-36'))!,/Task: Made the samples\\nLocation: Back room\. Length 00:45/);
   assert.ok(await f.db.prepare("SELECT 1 FROM crm_import_stops WHERE value_json LIKE '%bo@home.example.test%'").first(),'Every address of a stopped person is stopped');
   assert.ok(await f.db.prepare("SELECT 1 FROM timeline_entry_records r JOIN timeline_entries t ON t.id=r.timeline_entry_id WHERE r.record_type='opportunity' AND r.record_id=? AND t.payload_json LIKE '%Asked for a quote by phone%'").bind(record('deal','lead-51')).first(),'What was written on a lead comes with it');
 

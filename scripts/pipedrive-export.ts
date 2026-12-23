@@ -50,7 +50,11 @@ export async function readPipedriveExport(manifestPath:string, clock:{now:number
  for(const column of choices.stopColumns) if(!people.headers.includes(column)) throw new Error(`stopColumns: ${people.file} has no column “${column}”.`);
  const permission = people.column('permission'), stops = new Map<string,string>();
  const said = (row:Row) => choices.stopColumns.some(column=>positive(row.values[column])) ? 'Do not contact' : /^unsubscribed$/i.test(text(row,permission)) ? 'Unsubscribed' : /^bounced$/i.test(text(row,permission)) ? 'Bounced' : '';
- for(const row of people.rows) if(said(row)) for(const address of addresses(people,row).valid) if(!stops.has(address) || said(row)!=='Bounced') stops.set(address,said(row));
+ /** A no belongs to the person, whichever copy carries it and whether or not they have an address. A bounce belongs to the address. */
+ const refused = new Map<string,string>();
+ for(const row of people.rows){const word = said(row), id = into.person[row.id] ?? row.id; if(word && word!=='Bounced' && refused.get(id)!=='Do not contact') refused.set(id,word);}
+ for(const row of people.rows) if(said(row)==='Bounced') for(const address of addresses(people,row).valid) stops.set(address,'Bounced');
+ for(const row of people.rows){const word = refused.get(into.person[row.id] ?? row.id); if(word) for(const address of addresses(people,row).valid) stops.set(address,word);}
  const mail = (row:Row) => addresses(people,row).valid[0] ?? '', personName = people.column('name'), mailTaken = new Set<string>();
  const sharedAddresses = copies(merged.person.rows,mail,{},row=>text(row,personName));
  for(const row of merged.person.rows){
@@ -60,7 +64,7 @@ export async function readPipedriveExport(manifestPath:string, clock:{now:number
   mailTaken.add(address);
   const phone = people.column('phone'), job = people.column('job_title'), other = find(people.headers,'phone mobile','phone home','phone other'), number = text(row,phone) || text(row,other), owner = people.column('owner'), rest = typed.filter(value=>email(value)!==own);
   items.push({kind:'contact', origin:from, cells:{id:row.id,name:text(row,personName),email:own,phone:number,job_title:text(row,job),company_ids:link('organization',people,row,'person'),owner:text(row,owner),
-   permission:text(row,permission),dnc:stops.get(own) && stops.get(own)!=='Bounced' ? stops.get(own)! : '',bounce:stops.get(own)==='Bounced' ? 'Bounced' : ''},
+   permission:text(row,permission),dnc:refused.get(row.id) ?? (stops.get(own)==='Bounced' ? '' : stops.get(own) ?? ''),bounce:stops.get(own)==='Bounced' ? 'Bounced' : ''},
    custom:{...custom(people,row,[personName,...columns,number===text(row,phone) ? phone : undefined,number && number!==text(row,phone) ? other : undefined,job,owner]),...rest.length ? {[addressColumn]:rest.join(', ')} : {}}});
  }
  for(const [address,reason] of stops) items.push({kind:'suppression', origin:{kind:'stop',file:people.file,row:0,id:address}, cells:{id:address,email:address,reason}});
