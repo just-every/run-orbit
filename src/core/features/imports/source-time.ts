@@ -1,5 +1,12 @@
 import {taskInstant} from '../tasks/time';
 
+/** When something in an export happened or is due, or null when the value says no moment. */
+export function sourceMoment(value:string|undefined,timezone:string){
+ if(!value)return null;
+ try{return sourceInstant(value,timezone);}
+ catch{const instant=/^\d{4}-\d{2}-\d{2}(?:$|[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$)/.test(value)?NaN:Date.parse(value);return Number.isFinite(instant)?new Date(instant).toISOString():null;}
+}
+
 /** A date in an export is the clock on the wall of the business: a date without a time is midnight in the workspace time zone, and a
  * time without an offset is that time there. A value with an offset keeps it. */
 export function sourceInstant(value:string,timezone:string){
