@@ -182,10 +182,14 @@ export async function orbitConnection(origin:string, sessionFile?:string, devKey
   if(login.status!==303 || !session) throw new Error(`Local Orbit owner sign-in returned HTTP ${login.status} or no session.`);
   cookie = session.split(';',1)[0];
  }
- return (path,method='GET',body) => fetch(`${url.origin}/api/v1/${path}`,{
-  method,headers:{Cookie:cookie,Origin:url.origin,'Content-Type':'application/json',...(devKey?{'x-rer-dev-key':devKey}:{})},
-  redirect:'error',signal:AbortSignal.timeout(2*60_000),...body===undefined?{}:{body:JSON.stringify(body)},
- });
+ return async (path,method='GET',body) => {
+  const response = await fetch(`${url.origin}/api/v1/${path}`,{
+   method,headers:{Cookie:cookie,Origin:url.origin,'Content-Type':'application/json',...(devKey?{'x-rer-dev-key':devKey}:{})},
+   redirect:'error',signal:AbortSignal.timeout(2*60_000),...body===undefined?{}:{body:JSON.stringify(body)},
+  });
+  if(sessionFile && response.status===401) throw new Error('Orbit does not accept the sign-in in the session file: the owner signed out, 14 days have passed, or it belongs to another Orbit. Nothing is lost. Ask the owner to sign in again and put the new value in the file, then run the same command again.');
+  return response;
+ };
 }
 
 type Receipt = Awaited<ReturnType<typeof moveReceipt>>;

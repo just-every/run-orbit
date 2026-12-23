@@ -61,11 +61,16 @@ test('provider proof command observes bounded intake, refuses invented growth, c
 });
 
 test('proof command refuses credential-bearing origins, unsafe cookie files, HTTP redirects, an unfinished page budget and a replay that adds evidence',async t=>{
- let calls = 0;
- const f = await fixture(t,(req,res)=>{calls++;res.statusCode=302;res.setHeader('Location','https://foreign.example/capture');res.end('PRIVATE_REDIRECT_BODY');});
+ let calls = 0, sent;
+ const f = await fixture(t,(req,res)=>{calls++;sent=req.headers.cookie;res.statusCode=302;res.setHeader('Location','https://foreign.example/capture');res.end('PRIVATE_REDIRECT_BODY');});
  let result = await command([...f.args,'--phase','initial']);assert.equal(result.code,1);assert.match(result.stderr,/redirect refused/);assert.equal(calls,1);assert.doesNotMatch(result.stderr,/PRIVATE_REDIRECT_BODY|test_session_|test_dev_key_/);
  await chmod(f.session,0o644);
  result = await command([...f.args,'--phase','initial']);assert.equal(result.code,1);assert.match(result.stderr,/mode-0600/);assert.equal(calls,1);
+ await chmod(f.session,0o600);await writeFile(f.session,`${fixtureCookie}; other=cookie`);
+ result = await command([...f.args,'--phase','initial']);assert.equal(result.code,1);assert.match(result.stderr,/must hold one line and nothing else/);assert.equal(calls,1);assert.doesNotMatch(result.stderr,/test_session_/);
+ // What a browser copies: the value without its name.
+ await writeFile(f.session,`${fixtureCookie.split('=')[1]}\n`);
+ result = await command([...f.args,'--phase','initial']);assert.equal(result.code,1);assert.match(result.stderr,/redirect refused/);assert.equal(sent,fixtureCookie);calls=1;
  const args = f.args.slice();args[1]='https://user:ARGUMENT_SECRET@example.com';
  result = await command([...args,'--phase','initial']);assert.equal(result.code,1);assert.doesNotMatch(result.stderr,/ARGUMENT_SECRET/);assert.equal(calls,1);
  await budgetAndReplay(t);

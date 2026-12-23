@@ -11,11 +11,12 @@ node scripts/capture-live-proof.mjs --origin ORIGIN --session-file PRIVATE_COOKI
 --dev-key-file FILE Optional loopback gate key: raw value or rer's RER_DEV_KEY=value file.
 --max-rounds N      Maximum sync requests per pass (default 20, range 1..100).
 
-The session file must contain only __Host-orbit_session=VALUE copied from a
-native owner/full-operator browser session. Both credential files must be
-owner-owned regular files, mode 0600, with no symlinks or hard links. Never
-put a cookie, OAuth credential or dev key in an argument. The dev key alone
-is not a session. Origin must be HTTPS or loopback HTTP, without path/query.
+The session file must contain only the value of __Host-orbit_session, with or
+without that name and = in front, copied from a native owner/full-operator
+browser session. Both credential files must be owner-owned regular files, mode
+0600, with no symlinks or hard links. Never put a cookie, OAuth credential or
+dev key in an argument. The dev key alone is not a session. Origin must be
+HTTPS or loopback HTTP, without path/query.
 
 Initial and incremental each drain bounded sync work and perform a second
 pass requiring stable captured/proposal counts. Initial needs captured evidence
@@ -66,8 +67,10 @@ export async function privateText(path, label, maxBytes = 4096) {
 }
 
 export async function credentials(options) {
- const cookie = (await privateText(options.sessionFile,'Session file')).trim();
- if (!/^__Host-orbit_session=[A-Za-z0-9_-]{20,2048}$/.test(cookie)) throw new Error('Session file must contain only the native Orbit session cookie.');
+ // A browser copies the value alone; the name in front of it may be there or not.
+ const session = /^(?:__Host-orbit_session=)?([A-Za-z0-9_-]{20,2048})$/.exec((await privateText(options.sessionFile,'Session file')).trim())?.[1];
+ if (!session) throw new Error('Session file must hold one line and nothing else: the value of the cookie __Host-orbit_session, copied from the browser that is signed in to this Orbit.');
+ const cookie = `__Host-orbit_session=${session}`;
  let devKey;
  if (options.devKeyFile) {
   const value = (await privateText(options.devKeyFile,'Dev-key file')).trim();
