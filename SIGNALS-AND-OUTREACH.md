@@ -150,7 +150,7 @@ Any calendar, offer tool or payment tool can keep Orbit's deals up to date. When
 | `email` | to find the person | The person's address as your tool has it |
 | `record` | no | `{"type":"opportunity","id":"…"}` when your tool was told which deal this belongs to |
 | `data.name` | no | The person's name |
-| `data.call` | for a call | `id` (the call's own id, the same through every move), `start` and `end` with an offset, `previousStart` on a move, `timeZone`, `title`, `url` |
+| `data.call` | for a call | `id` (the call's own id, the same through every move), `start` and `end` with an offset, `previousStart` on a move, `reason` for a cancellation, `timeZone`, `title`, `url` |
 | `data.offer` | for an offer | `id` (the same through every revision), `revision`, `title`, `amountMinor`, `taxMinor`, `depositMinor`, `currency`, `reason`, `url` |
 | `data.payment` | for a payment | `id`, `offerId` (the offer it pays), `kind` (`deposit` or `payment`), `amountMinor`, `taxMinor`, `currency`, `title`, `url` |
 | `subject` | no | One line for a person to read. Without it Orbit writes one, with times in the company's own time zone |

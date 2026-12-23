@@ -95,7 +95,8 @@ export function waitingTools(bindings:PlatformBindings){
   description:'Call this at the start of every turn. Lists enquiries (website tools and Orbit’s own forms) and replies that nobody has answered yet, oldest first, with how long each has waited, whether you can answer it now, and with what call or why not. A form that has since changed or been taken down does not close what people asked through it. An answer goes at any time, also at the weekend. '
    +'Pass the last as_of as since for only what arrived after it; total still counts everything waiting. Read the words first: orbit.enquiries.read for kind enquiry, orbit.forms.submissions for form, orbit.signals.read for reply. kind unlinked is a letter a person has to link first. '
    +'One email answers everything the person sent before it, so cover all their items in it. An item leaves the list when it is answered, the person books, stops or is refused, or its deal closes. '
-   +'open_facts counts calls, offers and payments from other tools that nobody could place on a deal yet: orbit.sales.list shows them.',
+   +'An offer sent from another tool does not take an item off, since the person may have asked for more than the offer covers: compare the two. '
+   +'open_facts counts calls, offers and payments from other tools that nobody could place on a deal yet. Settle those first in orbit.sales.list: somebody here may already have booked from another address.',
   scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-009','PROSPECT-003'],untrusted:true,
   inputSchema:objectSchema({since:{type:'string',minLength:20,maxLength:35,format:'date-time'},limit:{type:'integer',minimum:1,maximum:50}},[]),
   outputSchema:resultSchema({waiting:items,open_facts:{type:'integer'},total:{type:'integer'},longest_wait_hours:{type:['number','null']},more:{type:'boolean'},as_of:textOrNull}),
