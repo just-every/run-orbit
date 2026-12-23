@@ -110,6 +110,8 @@ export async function handoff(db:D1Database,config:MailchimpConfig,apiKey:string
   if(halted||requests>=requestBudget){counts.remaining++;continue;}
   try{
    if(item.action==='send'){
+    // A handoff takes a while. Whoever stopped or moved since the plan was read waits for the next one.
+    if((await consents(db,item.contactId)).get(item.contactId)?.state!=='given'||!await db.prepare("SELECT 1 FROM contacts WHERE id=? AND contactability='contactable' AND trim(email)=?").bind(item.contactId,item.email).first()){counts.remaining++;continue;}
     requests++;const member=await mailchimpCall<{id:string;unique_email_id?:string;status:string;last_changed?:string}>(apiKey,'PUT',`/lists/${list}/members/${item.memberId}`,item.body,config.fetcher);
     links.push(linkStatement(db,actor,item.contactId,{listId:list,memberId:member.id,uniqueEmailId:member.unique_email_id??null,status:member.status,hash:item.hash??null}));
     if(stoppedStatuses.includes(member.status)){counts.stoppedInMailchimp++;stops.push({item,status:member.status,changedAt:member.last_changed});}else counts.sent++;
