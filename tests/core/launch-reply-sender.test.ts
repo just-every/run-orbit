@@ -9,6 +9,10 @@ import {createId} from '../../src/core/shared/ids';
 import {signedReplies,bindReturnMailbox,routeReply,seedAcceptance} from '../support/signed-reply';
 import {contactFollowUpStopProof} from '../support/contact-follow-up-stop';
 import {proveReplyReading} from '../support/reply-reading-proof';
+import {todayApp,type TodayApp} from '../support/today-workspace';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {registerHooks} from 'node:module';
 
 test('OUT-004 OUT-007 DATA-002 signed reply headers cannot impersonate another contact; normalized legitimate threads apply once to their sender only',async()=>{
  proveReplyReading();
@@ -46,7 +50,38 @@ test('OUT-004 OUT-007 DATA-002 signed reply headers cannot impersonate another c
   assert.equal((await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(scheduledA.id).first())!.state,'cancelled');assert.equal((await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(scheduledB.id).first())!.state,'scheduled');
   assert.equal((await f.db.prepare('SELECT is_stale FROM drafts WHERE id=?').bind(draftA.id).first())!.is_stale,1);assert.equal((await f.db.prepare('SELECT is_stale FROM drafts WHERE id=?').bind(draftB.id).first())!.is_stale,0);
   assert.equal((await f.db.prepare('SELECT queue_state FROM opportunities WHERE id=?').bind(a.opportunityId).first())!.queue_state,'now');
-  const data=new TestDataRepository(f.db);await data.remove('contact',a.contactId,f.actor);assert.equal((await f.db.prepare('SELECT count(*) n FROM signals').first())!.n,0);assert.equal(JSON.stringify(await data.export()).includes('Actual reply text'),false);
+  // The people who approve the answer read what the customer wrote. An outside seller who may open the same records sees
+  // only that a reply came, and a guest's grants never open this page.
+  const longId=createId(),longReply=`Yes, <b>go ahead</b>.\r\n${'We start on Monday. '.repeat(20)}The last line counts too.`;
+  assert.equal((await post(a.email,longId,longReply)).status,200);
+  const owner=await todayApp(f.db,{operatorId:f.actor}),access='/api/v2/access/workspaces/workspace';
+  await f.db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(f.actor).run();
+  async function outsider(role:'seller'|'guest'){
+   const id=createId();await f.db.prepare('INSERT INTO access_collaborators VALUES(?,?)').bind(id,new Date().toISOString()).run();
+   const person=await todayApp(f.db,{operatorId:id});
+   const invited=await owner.json<{token:string}>(`${access}/invitations`,{body:{email:`${id.toLowerCase()}@seller.test`,role,expiresAt:new Date(Date.now()+86400000).toISOString()}},200);
+   await person.json('/api/v2/access/invitations/accept',{body:{token:invited.token}},200);
+   for(const [resourceType,resourceId] of [['opportunity',a.opportunityId],['contact',a.contactId],['contact',b.contactId]])await owner.json(`${access}/grants`,{body:{subjectKind:'operator',subjectId:id,resourceType,resourceId,actions:['graph.read'],fields:['*'],purpose:'Review the deal',expiresAt:null}},200);
+   return person;
+  }
+  const signalId=(await f.db.prepare('SELECT id FROM signals WHERE source_event_id=?').bind(`<${longId}@customer.test>`).first<string>('id'))!;
+  type Line={id:string;kind:string;occurredAt:string;recordedAt:string;actorType:string;actorName:string;sourceName:string;payload:Record<string,unknown>};
+  const reads=async(who:TodayApp)=>({deal:(await who.json<{opportunity:{timeline:Line[]}}>(`/api/v1/opportunities/${a.opportunityId}`,{},200)).opportunity.timeline.find(line=>line.id===signalId)!,
+   records:await Promise.all([`contact/${a.contactId}`,`opportunity/${a.opportunityId}`].map(async path=>JSON.parse((await who.json<{timeline:{id:string;payload_json:string}[]}>(`/api/v1/records/${path}`,{},200)).timeline.find(line=>line.id===signalId)!.payload_json) as Record<string,unknown>))});
+  const read=await reads(owner),shared=await reads(await outsider('seller')),guest=await outsider('guest');
+  for(const path of [`opportunities/${a.opportunityId}`,`records/contact/${a.contactId}`])assert.equal((await guest.call(`/api/v1/${path}`)).status,403);
+  for(const payload of [read.deal.payload,...read.records]){assert.equal(payload.body,longReply);assert.equal(payload.subject,'Customer reply');}
+  for(const payload of [shared.deal.payload,...shared.records]){assert.equal(payload.subject,'Customer reply','The outside seller does see that a reply came');assert.equal('body' in payload,false,'but not its words');}
+  // The page module brings its stylesheets along; Node has no use for them.
+  const hooks=registerHooks({resolve:(specifier,context,next)=>specifier.endsWith('.css')?{url:'data:text/javascript,',shortCircuit:true}:next(specifier,context)});
+  const {timelineEntry}=await import('../../src/core/features/operator/ui/record/timeline-entries');hooks.deregister();
+  const shown=timelineEntry({line:{...read.deal,signalType:'email.replied'},kind:'opportunity',recordId:a.opportunityId,contactNames:new Map(),reload(){}})!;
+  assert.match(String(shown.line),/^“Yes, <b>go ahead<\/b>\.\r\nWe start on Monday\..*…”\nFrom SendGrid authenticated replies$/s);
+  const details=renderToStaticMarkup(createElement('div',null,shown.details));
+  assert.ok(details.includes('The last line counts too.'));assert.ok(details.includes('&lt;b&gt;go ahead'),'The words are text, never HTML');
+  const data=new TestDataRepository(f.db);await data.remove('contact',a.contactId,f.actor);
+  assert.equal(JSON.stringify(await owner.json(`/api/v1/opportunities/${a.opportunityId}`,{},200)).includes('We start on Monday'),false,'Erasing the person takes their words off the deal');
+  assert.equal((await f.db.prepare('SELECT count(*) n FROM signals').first())!.n,0);assert.equal(JSON.stringify(await data.export()).includes('Actual reply text'),false);
   await contactFollowUpStopProof(f);
  }finally{await f.dispose();}
 });
