@@ -40,7 +40,7 @@ On an installation that is not local, use `--session-file` with the owner’s cu
 | --- | --- |
 | Say in “stages” … | One line for each `Pipeline: Stage`. Two pipelines may use the same stage name. |
 | Say in “owners” … | The Orbit user who takes over that person’s records, deals and planned work, or `null` for nobody. Ask the owner about people who have left. |
-| `sharedWebsites`, `sharedAddresses` | Orbit knows a company by its website and a person by their email. `"mergeCopies": {"organizations": {"COPY_ID": "KEPT_ID"}, "people": {}}` puts everything of the copy on the kept record. Otherwise the second one comes without the website or address. |
+| `sharedWebsites`, `sharedAddresses` | Orbit knows a company by its website and a person by their email. `"mergeCopies": {"organizations": {"COPY_ID": "KEPT_ID"}, "people": {}}` puts everything of the copy on the kept record. Where both have a value the kept one wins, and `warnings` says what the copy had. Otherwise the second one comes without the website or address. |
 | A deal has no value | `"dealsWithoutValue": "zero"` brings it at 0, listed by name, with “No value” in a custom field. Without the line it stays behind. |
 | A deal is in another currency | `"otherCurrencies": "as-text"` brings it at 0 with the real amount in the custom field **Value in Pipedrive**. Orbit totals leave it out. Without the line it stays behind. |
 | Leads | `"leads": {"pipeline": "Sales", "stage": "New"}` brings them as open deals. |

@@ -58,6 +58,7 @@ export async function pipedriveMove(f:Fixture){
   const plan = await planMove(f.request,source);
   assert.deepEqual(await rows(),before,'The plan changes nothing, not even the list of imports');
   assert.deepEqual(plan.staysBehind.map(id).sort(),['activity 33','organization 2','person 12']);
+  assert.match(plan.warnings.find(row=>row.kind==='organization' && row.id==='2')!.reason,/keeps its own values.*Harbour Rooms BV/);
   assert.match(plan.staysBehind.find(row=>row.id==='33')!.reason,/Lunch with nobody.*2027-01-11 12:00, Tess Seller/);
   assert.deepEqual([plan.open,plan.won,plan.plannedWork],[{deals:3,value:'12500.50'},{deals:1,value:'900.00'},{tasks:3,of:{'Tess Seller':2,'Former Colleague':1}}]);
 
