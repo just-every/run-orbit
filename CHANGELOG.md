@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.65 — 2026-12-23
+
+- A company’s own agent can connect with a key the owner makes under Settings › Team › Your own agent, without a Business. The owner chooses look only or look and work and up to 90 days, and stops it with one press. Such an agent sends no email: a letter it saved waits for a person.
+- An agent can bring a company in by itself and take it back out. Every move command, for Pipedrive, HubSpot, any CSV export and a sheet with a mail folder, works with that key, and so does its undo. The new tools are orbit.imports.setup, plan, apply, read and undo. The new permissions imports:read and imports:write are in no existing grant.
+- In an Orbit linked to a Business the owner can turn imports off and on under Agents, also in the middle of a move. Every import is then refused in plain words, mail and calendar files included. What is in stays in, and the undo still works.
+- A move from Pipedrive brings planned visits, the price of each deal and who the seller is, also for sellers who have left. A company can keep Pipedrive in use beside Orbit, and the guide says how to go back.
+- An approved call says what it did, on the request and to the agent. A request that waits ends only when a record it is about changes, and then the page names what changed.
+- In an Orbit linked to a Business, only a session that shows the person is there answers requests, lets paused agents go on and makes keys. **Open** in the Business gives one without mail. An Orbit linked to no Business sees no change.
+- Somebody who says stop again is kept with the later day, so that the company’s other tools and its mail relay learn of it. A person already on Do not contact can be recorded as having asked for no email.
+- Orbit refuses to restore an older backup together with a later one that shows that somebody was erased or stopped since. Restore the latest backup alone.
+- The lasting copy of a deployed Orbit needs no emailed link: `rer export --target remote` saves it as one file. It goes back into an empty local Orbit.
+- Undoing an import keeps a refusal the person gave themselves, an interrupted undo of a Pipedrive move goes on where it stopped, and erasing somebody also takes their old name out of every copy an import keeps.
+- Orbit runs on rer 0.2.282, with its parts for the agent door, sign-in, owner claim, export, import and Business settings taken whole.
+
+### Upgrade and recovery
+
+One migration, 0114, which adds one empty table and changes no existing row. No existing grant gains a use. Clients should list the tools again. Let the owner answer waiting requests, finish or undo an import that is still running, and back up the installation as MIGRATION-RECOVERY.md says. In an Orbit linked to a Business, a person signed in through the claim, `rer signin` or the owner key signs in once more before answering requests.
+
+No known fault loses a record or moves money. The import switch does not cover connected mailboxes, forms, events from other tools or the restore of Orbit’s own archive. Undoing a move takes back a stop that only the undone file brought, so keep the old tool’s list of unsubscribed people.
+
+To go back, return to signed 0.4.64 on the same store: an agent’s own key and the import switch wait there and are as before after going forward again. RELEASE.md has the full upgrade, undo and recovery instructions, the limits and the known faults.
+
 ## 0.4.63 — 2026-12-23
 
 - A small firm can leave HubSpot, or a spreadsheet and a shared mail folder, for Orbit, and take everything out again as plain files. One set of rules decides the same person, the same deal, the seller, the dates and the undo for every source. One command reads every CSV export, a hand-kept sheet included. A HubSpot move takes two pipelines that share a stage name and more than 1,000 logged emails in one review, and lists who filled in an old form in the last 30 days and got no answer. Every plan shows deals and money for won, lost and open. A long import is applied and undone in steps that fit. A date that reads two ways, such as 03/04/2024, is refused. The moves were tested with invented companies, not a real account.
