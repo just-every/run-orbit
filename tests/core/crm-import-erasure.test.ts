@@ -35,7 +35,8 @@ test('RECORD-008 DATA-002 T-098 erasure removes imported personal data from nati
  }finally{await f.dispose();}
 });
 
-test('RECORD-008 DATA-002 T-098 erasure reaches applied rejected-only uploads with no native target or suppression effect, and leaves unrelated reviews and their undo available',async()=>{
+test('RECORD-008 DATA-002 T-098 erasure reaches applied rejected-only uploads with no native target or suppression effect and moves larger than one D1 value, and leaves unrelated reviews and their undo available',async()=>{
+ const large=await launchFixture();try{await erasedAfterLargeMove(large);}finally{await large.dispose();}
  const f=await launchFixture();try{
   const mailbox='rejected-person@example.test',contact=await json(await f.request('records/contact','POST',{name:'Existing contact',email:mailbox}));
   const source={vendor:'hubspot',account:'Rejected contacts',files:[{kind:'contact',name:'contacts.csv',csv:`Record ID,Email,Marketing status\r\nrejected-1,${mailbox},subscribed,extra-cell`,mapping:{id:'Record ID',email:'Email',permission:'Marketing status'},separator:';'}],stages:{}};
@@ -51,10 +52,6 @@ test('RECORD-008 DATA-002 T-098 erasure reaches applied rejected-only uploads wi
   for(const dry of reviews){const status=await json(await f.request(`imports/${dry.id}`));assert.equal(status.sourceWithdrawn,true);assert.equal(status.rows,undefined,'Withdrawn reviews cannot expose rejected-row labels');await finish(f,dry,'undo');}
   await unrelatedReviewsStay(f);
  }finally{await f.dispose();}
-});
-
-test('RECORD-008 DATA-002 a person is erased after a move that holds more than one D1 value',async()=>{
- const f=await launchFixture();try{await erasedAfterLargeMove(f);}finally{await f.dispose();}
 });
 
 /** Unrelated company import reviews and their safe undo remain available after native contact erasure. */

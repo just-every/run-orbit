@@ -20,10 +20,13 @@ export async function eraseImportOwnerIdentity(db:D1Database,id:string,email:str
   original:bytes=>containsMailbox(Buffer.from(bytes).toString('utf8'),[email])
  });
  const statements=[...await withdrawImportReviews(db,id,[email]),...await redactImportedNativeCopies(db,'',[email])];
- // The source owner's label belongs to the mapped identity, even when it is not an email.
- for(const table of ['contacts','companies']){
-  const source="CASE WHEN json_valid(json_extract(custom_fields_json,'$.import_source')) THEN json_extract(custom_fields_json,'$.import_source') ELSE '{}' END";
-  statements.push(sql(`UPDATE ${table} SET custom_fields_json=json_set(custom_fields_json,'$.import_source',json_set(${source},'$.owner','Erased operator')) WHERE json_extract(${source},'$.ownerId')=?`,id));
+ // The source owner's label belongs to the mapped identity, even when it is not an email. Records, their history, the import's own copies and the workflow journal keep it.
+ // Orbit keeps these documents as text inside each other; ||'' stops SQLite from nesting them as objects, which a later import could not read.
+ for(const [table,column,path] of [['contacts','custom_fields_json'],['companies','custom_fields_json'],['opportunities','custom_fields_json'],['timeline_entries','payload_json'],
+  ['crm_import_targets','original_json','$.row.custom_fields_json'],['crm_import_targets','original_json','$.row.payload_json'],['workflow_event_snapshots','values_json','$.custom_fields_json']]){
+  const history=(path??column).endsWith('payload_json'),key=history?'$.importSource':'$.import_source',held=path?`json_extract(${column},'${path}')`:column;
+  const source=`CASE WHEN json_valid(json_extract(${held},'${key}')) THEN json_extract(${held},'${key}') ELSE '{}' END`,named=`json_set(${source},'$.owner','Erased operator')`,next=`json_set(${held},'${key}',${history?`json(${named})`:`${named}||''`})`;
+  statements.push(sql(`UPDATE ${table} SET ${column}=${path?`json_set(${column},'${path}',${next}||'')`:next} WHERE json_extract(${source},'$.ownerId')=?`,id));
  }
  return statements.map(statement=>db.prepare(statement.sql).bind(...statement.params??[]));
 }
