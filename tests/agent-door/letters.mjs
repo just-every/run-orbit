@@ -69,8 +69,8 @@ function check(l) {
 
 const say = o => o?.state ?? (o?.refused ? 'refused: ' + o.refused : '-');
 try {
-  const others = more ? await Promise.all(['fresh', 'stranger', 'withdrawn', 'moved', 'followed', 'unwelcome'].map(lead)) : [], extra = {};
-  const [fresh, stranger, withdrawn, moved, followed, unwelcome] = others, [untouched, wrote] = more ? await Promise.all(['untouched', 'wrote'].map(lead)) : [];
+  const others = more ? await Promise.all(['fresh', 'stranger', 'withdrawn', 'moved', 'followed', 'unwelcome', 'later'].map(lead)) : [], extra = {};
+  const [fresh, stranger, withdrawn, moved, followed, unwelcome, later] = others, [untouched, wrote] = more ? await Promise.all(['untouched', 'wrote'].map(lead)) : [];
   await begin(others);
   await at(2, 10);
   if (more) {
@@ -79,6 +79,13 @@ try {
     await owner.withdrawMarketing(withdrawn);
     extra.withdrawnAnswer = await answer(withdrawn, 'Workshop information', 'The 12th and the 19th.');
     extra.withdrawnNew = await write(withdrawn, 'A new workshop', 'We have something new.');
+    // A letter saved and never sent is named until it goes, so nobody reports it as sent.
+    await customer(later, {text: 'Yes, write to me again after April 15.'});
+    const saved = await desk.draft(later, 'Workshop information', 'We will.'), unsent = async () => (await desk.start()).drafts.unsent.filter(letter => letter.draft_id === saved.id).length;
+    extra.saved = await unsent();
+    extra.listed = [await desk.waits(later)];
+    await desk.later(later, instant(5, 9));
+    extra.listed.push(await desk.waits(later));
     await customer(moved, {text: 'Which dates do you have in May?'});
     extra.movedAnswer = await answer(moved, 'Workshop information', 'The 12th and the 19th.');
   }
@@ -86,6 +93,7 @@ try {
 
   // Next Monday: something new to tell everybody who did not ask for quiet. The stranger gets the one follow-up.
   await at(7, 10);
+  if (more) extra.listed.push(await desk.waits(later));
   await together(by('answer', 'away'), async l => {
     found[l.key].new = await write(people[l.key], 'A date for the spring workshop', 'We have a date in spring. Would you like a place?', reading[l.reads]);
   });
@@ -123,10 +131,12 @@ try {
     const f = found[l.key];
     console.log(`\n${l.key} | ${l.reads} | ${l.text ?? '(nothing for two months)'}\n  arrived ${f.arrived ?? '-'}\n  answer  ${say(f.answer)}\n  new     ${say(f.new)}`);
   }
-  for (const [name, o] of Object.entries(extra)) console.log(`${name}: ${typeof o === 'string' ? o : say(o)}`);
+  for (const [name, o] of Object.entries(extra)) console.log(`${name}: ${typeof o !== 'object' || Array.isArray(o) ? o : say(o)}`);
 
   for (const l of letters) check(l);
   if (more) {
+    assert.equal(extra.saved, 1);
+    assert.deepEqual(extra.listed, [true, false, true]);
     assert.equal(extra.second.state, 'accepted');
     assert.ok(extra.third.refused);
     assert.equal(extra.arrived, 'unlinked');

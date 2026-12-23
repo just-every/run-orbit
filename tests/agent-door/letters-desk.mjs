@@ -49,7 +49,9 @@ export async function correspondent() {
     return {...row, email, thread: []};
   }
   async function draft(p, subject, body) {
-    const saved = await change('drafts.create', {kind: 'opportunity', id: p.opportunityId, contact_id: p.contactId, subject, body}, 'drafts:write');
+    const saved = await change('drafts.create', {kind: 'opportunity', id: p.opportunityId, contact_id: p.contactId, subject, body,
+      // Once it is won, the agent names the deal outright.
+      ...(p.won ? {opportunity_id: p.opportunityId} : {})}, 'drafts:write');
     return saved.refused ? saved : (await act('drafts.read', {id: saved.id}, 'drafts:read')).draft;
   }
   const delivered = p => p.thread.push(...sent(p).slice(p.thread.filter(m => m.ours).length).map(wire => ({ours: true, id: wire.headers['Message-ID'], references: wire.headers.References ?? ''})));
@@ -116,7 +118,17 @@ export async function correspondent() {
   };
 
   return {
-    lead, first, contact, customer, sent, instant,
+    lead, first, contact, customer, sent, instant, draft,
+    start: () => act('start.read', {}, 'records:read'),
+    waits: async p => (await act('waiting.list', {limit: 50}, 'signals:read')).waiting.some(item => item.contact_id === p.contactId),
+    /** Their latest letter needs no email now: come back to it on that date. */
+    async later(p, dueAt) {
+      const target = `opportunities/${p.opportunityId}/handoffs/${key()}`, {replies: [[letter]]} = await read(p);
+      const {revision, audienceRevision} = await act('handoffs.read', {target}, 'handoffs:read');
+      const saved = await change('handoffs.upsert', {target, source_revision: revision, audience_revision: audienceRevision,
+        content: {title: 'Write again', description: 'They asked for it.', assigneeId: null, dueAt, status: 'open', evidence: [letter]}}, 'handoffs:write');
+      assert.ok(!saved.refused, saved.refused);
+    },
     compare: async p => (await act('switch_on.read', {emails: [p.email]}, 'prospects:read')).people[0],
     at: async (offset, hour) => { await clock.set(instant(offset, hour), worker.request); await worker.adopt(policy); },
     together: async (list, run) => { const queue = [...list]; await Promise.all(Array.from({length: 4}, async () => { while (queue.length) await run(queue.shift()); })); },
