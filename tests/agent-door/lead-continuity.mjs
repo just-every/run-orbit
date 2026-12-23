@@ -115,6 +115,17 @@ try {
   await send({eventId: 'r2', type: 'email.replied', subject: 'Any news?', occurredAt: ago(1)});
   assert.deepEqual(await queue(), ['now', 'Customer reply', null]);
 
+  // Two payments on one bill add up, and the same bank line counts once. Nothing recorded is not shown as zero.
+  assert.equal('paid' in await deal(bo.opportunityId), false);
+  const payment = {opportunity_id: bo.opportunityId, source: 'Bank statement', reference: 'line-1', amount_minor: 240000, currency: 'USD', paid_at: ago(20), bill: '2027-002'};
+  assert.equal((await call('payments.record', payment, 'records:write')).recorded, true);
+  assert.equal((await call('payments.record', payment, 'records:write')).recorded, false);
+  assert.equal((await attempt('payments.record', {...payment, amount_minor: 290400}, 'records:write')).code, 'invalid_arguments');
+  await call('payments.record', {...payment, reference: 'line-2', amount_minor: 50400, paid_at: ago(12)}, 'records:write');
+  const paid = await deal(bo.opportunityId);
+  assert.deepEqual([paid.paid, paid.payments.map(row => [row.reference, row.amount_minor, row.bill]), 'refunded' in paid],
+    [[{currency: 'USD', amount_minor: 290400}], [['line-1', 240000, '2027-002'], ['line-2', 50400, '2027-002']], false]);
+
   // A refund is an amount on the deal, saved once.
   const refund = {opportunity_id: bo.opportunityId, source: 'Till', reference: 'rf-1', amount_minor: 2500, currency: 'USD', refunded_at: ago(10)};
   assert.equal((await call('refunds.record', refund, 'records:write')).recorded, true);

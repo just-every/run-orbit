@@ -434,6 +434,18 @@
       ]
     },
     {
+      "name": "orbit.payments.record",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-001",
+        "OPP-001"
+      ]
+    },
+    {
       "name": "orbit.pipelines.list",
       "scope": "records:read",
       "readOnly": true,
@@ -2402,6 +2414,45 @@
           "$from": "fixture_contact",
           "pointer": "/items/0/fields/email"
         }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        }
+      }
+    },
+    {
+      "id": "payment_record",
+      "tool": "orbit.payments.record",
+      "args": {
+        "opportunity_id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        },
+        "source": "Synthetic bank statement",
+        "reference": "synthetic-payment-001",
+        "amount_minor": 907500,
+        "currency": "USD",
+        "paid_at": "2025-12-01T00:00:00Z",
+        "bill": "synthetic-bill-001"
       },
       "expect": [
         {
