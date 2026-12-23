@@ -18,8 +18,7 @@ export function defaultCustomFields(vendor:ImportInput['vendor'],kind:ImportKind
  return vendor==='csv'&&customFieldKinds.has(kind)?headers.filter(header=>header.trim()&&!Object.values(mapping).includes(header)):[];
 }
 
-export function ImportMappingFields({vendor,files,setFiles,stages,setStages,nativeStages}:{vendor:ImportInput['vendor'];files:ImportInput['files'];setFiles:(files:ImportInput['files'])=>void;stages:Record<string,string>;setStages:(stages:Record<string,string>)=>void;nativeStages:any[]}){
- const deals=files.find(f=>f.kind==='deal'),dealRows=deals?parseCsv(deals.csv.replace(/^﻿/,'')):[],stageColumn=deals?.mapping.stage?dealRows[0]?.indexOf(deals.mapping.stage):-1,sourceStages=stageColumn!==undefined&&stageColumn>=0?[...new Set(dealRows.slice(1).map(row=>row[stageColumn]))]:[];
+export function ImportMappingFields({vendor,files,setFiles}:{vendor:ImportInput['vendor'];files:ImportInput['files'];setFiles:(files:ImportInput['files'])=>void}){
  const update=(file:ImportFile,next:Partial<ImportFile>)=>setFiles(files.map(f=>f===file?{...f,...next}:f));
  function map(file:ImportFile,field:string,header:string){
   const mapping=Object.fromEntries(Object.entries({...file.mapping,[field]:header}).filter(([,v])=>v));
@@ -37,5 +36,5 @@ export function ImportMappingFields({vendor,files,setFiles,stages,setStages,nati
     {customFieldKinds.has(file.kind)?<div className="crm-field-grid">{others.map(header=><label key={header}>{header}<select aria-label={`Column ${header}`} value={custom.includes(header)?'custom':''} onChange={e=>update(file,{customFields:e.target.value?[...custom,header]:custom.filter(h=>h!==header)})}><option value="custom">Add as custom field “{header}”</option><option value="">Leave out</option></select></label>)}</div>:<p>{others.join(', ')}</p>}
    </fieldset>:null}
   </details>;
- })}{sourceStages.length?<fieldset><legend>Destination stages</legend><p>Choose the Orbit stage for each stage in your deals file.</p>{sourceStages.map(stage=><label key={stage}>{stage||'(empty stage)'}<select aria-label={stage||'(empty stage)'} required value={stages[stage]??''} onChange={e=>setStages({...stages,[stage]:e.target.value})}><option value="">Choose an Orbit stage</option>{nativeStages.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>)}</fieldset>:null}</>;
+ })}</>;
 }
