@@ -247,7 +247,8 @@ try {
   await tool('orbit.contacts.record_refusal', {email: 'finn@fir.example.test', source: 'Synthetic call'}, 'records:write');
   const later = await replay(...month);
   assert.deepEqual([later.cases, measured(later, 'People written to twice or more'), measured(later, 'Days from first')], [4, ['1 known', '0', null], ['12 (1 person)', null, null]]);
-  assert.deepEqual(measured(later, 'People who had said no'), ['0 known', '0', null]);
+  // Finn may have said no before that email. The records hold no earlier date, so it is not counted as none.
+  assert.deepEqual(measured(later, 'People who had said no'), ['0 known, 1 more not sure', '0', null]);
   assert.deepEqual(measured(later, 'People known to have replied'), ['0 known', null, null]);
   assert.equal(later.examples.find((item) => item.title.startsWith('Now marked not to contact')).better, null);
   await page.goto(later.url);
