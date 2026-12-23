@@ -44,7 +44,7 @@ New permissions are in no older grant until its issuer adds them: `outreach:cont
 
 ### Going back
 
-You can go from 0.4.62 back to the version you had in one step, on the same data, and forward again. Tell the owner this before the update.
+Tell the owner this before the update. The release notes let a company work again on 0.4.58 or newer, on the same data. For 0.4.57 and older they allow only a test on a separate copy. 0.4.56 and older can put an answer on the wrong deal. Versions before 0.4.60 do not use the send logs an agent loaded, so keep first emails off there. A return from 0.4.62 to 0.4.50 in one step, and forward again, did work on a local installation with invented data. So below 0.4.58 going back is the owner's risk, for a short time only; mending the newer version is better.
 
 1. Settle or reject waiting requests. Look for approved email that has not left yet: the older version keeps it as a draft and does not send it. If you go forward again weeks later, it leaves then. Withdraw what should not go.
 2. Stop, and copy the installation again.
@@ -73,7 +73,7 @@ Deploy the candidate with `rer deploy --environment NAME`, which applies migrati
 
 `0042_record_ownership.sql` is the one reviewed exception, declared in `migrations/rewrites.json`. Its first release (17 October 2026) added owner columns to `contacts` and `companies`, which cannot apply where an owner has already filled `contacts` to D1's 100-column limit. It now changes no schema, and record ownership is withdrawn until it returns in separate ownership tables. An installation that applied the first release keeps that migration recorded as applied, with its added columns and tables left in place and unused, and `rer deploy` accepts it. The replacement migration will copy any owners from those columns into the new tables before it removes the columns.
 
-If validation fails, keep processing stopped and preserve the failed installation for diagnosis. Restore into a **separate clean environment**, using the saved edition that produced the archive or a verified compatible edition. Do not run an older Worker against a newer schema. Version 2 archives retain supported native-lineage compatibility; version 3 restore requires its supported generation and matching schema.
+If validation fails, keep processing stopped and preserve the failed installation for diagnosis. Restore into a **separate clean environment**, using the saved edition that produced the archive or a verified compatible edition. Do not run an older Worker against a newer schema to diagnose or repair it; when one may run on newer data at all is said under [Going back](#going-back). Version 2 archives retain supported native-lineage compatibility; version 3 restore requires its supported generation and matching schema.
 
 1. From the saved committed checkout, deploy a new environment, for example `rer deploy --environment recovery`. Keep its deployment receipt separate. Supply authentication mail only; leave customer delivery, provider relays, capture intake and AI inactive. The temporary recovery owner signs in through an actual native email link; do not add customer records.
 2. Copy the source archive into that checkout's private `exports/` directory. Save the recovery owner's fresh cookie in its own 0600 `.rer/recovery-cookie` file. Restore through Settings › Data › Export and restore, or:
