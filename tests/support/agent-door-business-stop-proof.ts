@@ -33,7 +33,7 @@ export async function agentDoorBusinessStopProof() {
     };
     const post = (path: string, body: object, headers: Record<string, string> = {}) => new Request(origin + path, {method: 'POST',
       headers: {Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1', ...headers}, body: JSON.stringify(body)});
-    const now = Math.floor(Date.now() / 1000);
+    let now = Math.floor(Date.now() / 1000);
     const ownerOptions = {ownerClaimed: async () => Boolean(await fixture.db.prepare('SELECT 1 FROM owner_bootstrap').first())};
     const claimed = await identityResponse(post('/auth/owner-claim', {token: await sign('rer-owner-claim+jwt', {v: 1, iss: issuer, aud: origin,
       installationId: installation, email: bindings.OWNER_EMAIL, jti: crypto.randomUUID(), iat: now, exp: now + 300}), displayName: 'Morgan Lee', returnTo: '/setup'}), bindings, ownerOptions);
@@ -116,7 +116,9 @@ export async function agentDoorBusinessStopProof() {
     await fixture.db.prepare("UPDATE sessions SET expires_at='2999-01-01T00:00:00.000Z'").run();
     await importSwitchProof({bindings, cookie, sign, door, adopt, keyFor: claims => keyFor(business, claims), held: monthly});
     await adopt(monthly);
-    const key = {jti: crypto.randomUUID(), exp: now + 300};
+    // The month below begins here, not before the imports.
+    now = Math.floor(Date.now() / 1000);
+    const key ={jti: crypto.randomUUID(), exp: now + 300};
     const soon = await hold('Six Minutes Co'), nextDay = await hold('Next Day Co'), month = await hold('Month Co'), late = await hold('Late Co Asked');
     const no = await hold('Declined Co'), retired = await hold('Retired Key Co', key), forbidden = await hold('Forbidden Co');
     assert.ok(month.expires - now * 1000 >= 30 * 86_400_000 - 60_000, 'the policy wait, not the key, sets the deadline');

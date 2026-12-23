@@ -1,10 +1,11 @@
 import {createHmac} from 'node:crypto';
+import {cookiesOf,signInByMail} from './mailed-link.mjs';
 
 /** Disposable verifier setup uses only the seed's supported public lifecycle. */
-export default async function initialize({request,origin,email,displayName,claim,returnTo,reviewers}) {
+export default async function initialize({request,origin,email,displayName,claim,returnTo,reviewers,mail}) {
  const bootstrap=await request(new URL(claim.path,origin).href,{method:'POST',redirect:'manual',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({token:claim.token,displayName,returnTo})});
  if(bootstrap.status!==303)return bootstrap;
- const cookie=bootstrap.headers.getSetCookie().map(value=>value.split(';',1)[0]).join('; ');
+ const cookie=cookiesOf(bootstrap);
  async function native(path,body,method='POST') {
   const response=await request(new URL(path,origin).href,{method:body===undefined?'GET':method,redirect:'manual',headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
   if(!response.ok)throw new Error(`Native fixture lifecycle refused ${path}: HTTP ${response.status}`);
@@ -27,5 +28,6 @@ export default async function initialize({request,origin,email,displayName,claim
  const sent=await request(new URL('/api/v1/signals/door-website',origin).href,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json','X-Orbit-Timestamp':time,'X-Orbit-Signature':signature},body:enquiry});
  if(sent.status!==201)throw new Error(`Website enquiry fixture refused: HTTP ${sent.status}`);
  await reviewers.initialize('sales-review',{cookie});
- return bootstrap;
+ // The claim may read and set up. The yes to an agent needs the owner themselves, so they sign in by mail as well.
+ return signInByMail({request,origin,email,returnTo,mail});
 }

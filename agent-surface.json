@@ -5254,15 +5254,27 @@
       },
       "expect": [
         {
-          "class": "standard",
-          "facts": {
-            "measure": 1
-          }
-        },
-        {
           "class": "destructive",
           "facts": {
             "measure": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "import_undo_rest",
+      "tool": "orbit.imports.undo",
+      "args": {
+        "id": {
+          "$from": "import_plan",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ]

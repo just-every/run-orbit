@@ -82,7 +82,8 @@ export async function ownAgentKeyProof({bindings, sign, claimCookie}: {bindings:
   assert.notEqual((await late.page(cookie, '/agents/api/keys', make)).status, 201);
 
   const signOut = await openedFromBusiness(bindings, sign);
-  const ended = (await identityResponse(new Request(bindings.AUTH_ORIGIN + '/auth/signout', {method: 'POST', headers: {Origin: bindings.AUTH_ORIGIN!, Cookie: signOut, 'CF-Connecting-IP': '192.0.2.1'}}), bindings, {ownerClaimed: async () => true}))!;
+  const ended = (await identityResponse(new Request(bindings.AUTH_ORIGIN + '/auth/signout', {method: 'POST', body: new URLSearchParams(),
+    headers: {Origin: bindings.AUTH_ORIGIN!, Cookie: signOut, 'CF-Connecting-IP': '192.0.2.1', 'Content-Type': 'application/x-www-form-urlencoded'}}), bindings, {ownerClaimed: async () => true}))!;
   assert.ok(ended.headers.getSetCookie().some(value => /^__Host-business-open-proof=;/.test(value)), 'sign-out drops the signed statement');
   assert.equal((await page(signOut, '/agents/api/keys')).status, 401);
   return openedFromBusiness(bindings, sign);
