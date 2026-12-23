@@ -108,6 +108,8 @@ Read the deal with `orbit.records.read`, then call `orbit.opp.lifecycle` with
 `records:write`, the deal `id`, `state` (`won` or `lost`), a `reason`, that
 read’s `ref.revision` as `expected_revision` and a new key. Take the reason for
 a yes or a no from the reply. Use `lost` for a deal that turns out to be junk, a competitor or a poor fit.
+When the customer decided on an earlier day, add `closed_on` (`2026-01-31`, on
+the company calendar), so the weekly reports count it there.
 A deal that changed since you read it is refused. Company policy can hold the
 call for a person’s approval or block it. Pause and Stop end it.
 
