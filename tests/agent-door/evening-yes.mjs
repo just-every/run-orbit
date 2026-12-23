@@ -73,6 +73,7 @@ const receipt = async id => {
   return JSON.parse(result.contents[0].text);
 };
 const standing = async () => (await (await native('/agents/api/standing')).json()).standing.filter(row => !row.revoked_at);
+const unsent = async () => (await done('start.read',{},'records:read')).drafts.unsent.map(letter => letter.draft_id);
 const takeBack = async () => { for (const row of await standing()) assert.equal((await native('/agents/api/standing/'+row.id+'/take-back',{})).status,200); };
 const to = () => sends.at(-1).personalizations[0].to[0].email;
 /** The email the owner approved is kept, says when it goes and does not go before. */
@@ -189,7 +190,10 @@ try {
   // A second touch that needs its own yes, and a person who writes back during the night.
   const each = {...open,rules:[{id:'each',class:'external',do:'approval',approver:['role:owner'],wait:'PT12H'},...open.rules]};
   await at(1,21,each);
-  const touch = await second(alone.person,met.id);
+  const touch = await second(alone.person,met.id), unanswered = await second(night.person,id);
+  // A letter that waits for the owner's yes is not one that never went: the agent would ask twice.
+  assert.ok(touch.request && unanswered.request);
+  assert.deepEqual(await unsent(),[]);
   await owner(touch); await waits(touch,instant(2,8));
   await mail.reply({email:alone.person.email,reference:sends.find(sent => sent.personalizations[0].to[0].email===alone.person.email).headers['Message-ID']});
   await at(2,9); await tick();
@@ -224,6 +228,8 @@ try {
   assert.deepEqual([message,next],['It ran out unanswered and nothing was sent.','Ask again with a new idempotency_key when the owner is there.']);
   assert.ok((await ignored.fresh()).request);
   assert.equal(sends.length,6);
+  // The second touch nobody answered ran out too, so now it is one that never went.
+  assert.ok((await unsent()).includes(unanswered.saved.id));
 
   // Stop, the evening after. The approved email ends with it.
   await at(7,20);

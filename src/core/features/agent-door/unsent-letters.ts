@@ -1,6 +1,6 @@
 import {approvedWaits} from '../outreach/approved-wait';
 import {conversationMail} from './conversation-history';
-import {declinedDrafts} from './first-drafts';
+import {awaitedDrafts,declinedDrafts} from './first-drafts';
 
 export interface UnsentLetter {draft_id:string;opportunity_id:string|null;contact_id:string;name:string|null;subject:string;saved_at:string}
 
@@ -10,11 +10,12 @@ const stores = [
 ] as const;
 
 /** Letters this person saved to somebody already written to that neither went nor leave by themselves: the send was
- * refused, failed or was never tried. A later email to the same person takes the place of an earlier draft. */
+ * refused, failed or was never tried. One that waits for a person's yes is on its way, until the request runs out or is
+ * withdrawn. A later email to the same person takes the place of an earlier draft. */
 export async function unsentLetters(db:D1Database,operatorId:string):Promise<{total:number;letters:UnsentLetter[]}> {
   const saved = stores.map(([drafts,mail,deal,context]) => `SELECT d.id AS draft_id,${deal} AS opportunity_id,c.id AS contact_id,c.name,d.subject,d.created_at AS saved_at
     FROM ${drafts} d JOIN contacts c ON c.id=d.recipient_contact_id AND c.contactability='contactable' ${context}
-    WHERE d.author_id=?1 AND (d.id,d.revision) NOT IN(SELECT draft_id,revision FROM (${declinedDrafts}))
+    WHERE d.author_id=?1 AND (d.id,d.revision) NOT IN(SELECT draft_id,revision FROM (${declinedDrafts}) UNION ALL SELECT draft_id,revision FROM (${awaitedDrafts()}))
       AND NOT EXISTS(SELECT 1 FROM ${mail} m WHERE m.draft_id=d.id AND (m.state NOT IN('draft','failed','cancelled') OR ${approvedWaits('m')}))`).join(' UNION ALL ');
   const {results} = await db.prepare(`WITH ${conversationMail}, saved AS (${saved})
     SELECT saved.*,count(*) OVER() AS total FROM saved

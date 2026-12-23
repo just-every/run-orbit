@@ -80,8 +80,9 @@ decides every call. It also says how these stand:
   `drafts.refused` names those where a person discarded it or said no to sending
   it, when and why.
 - `drafts.unsent` names the letters you saved to people you already write with
-  that never went, because the send was refused, failed or was not tried. Read it
-  at the end of a turn, before you tell anyone what you sent.
+  that never went, because the send was refused, failed or was not tried. A letter
+  that waits for a person’s yes is not among them until that request runs out or
+  is withdrawn. Read it at the end of a turn, before you tell anyone what you sent.
 - Until `setup_confirmed` is true, a link to any page in Orbit opens first-run
   setup. The person reaches the linked page straight after they finish it.
 

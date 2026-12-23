@@ -12,11 +12,14 @@ const unwritten=`o.lifecycle='open' AND o.owner_id=?1
   AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals s ON s.id=l.signal_id
     WHERE l.record_type='opportunity' AND l.record_id=o.id AND s.type IN('email.sent','email.replied'))
   AND NOT EXISTS(SELECT 1 FROM opportunity_contacts oc WHERE oc.opportunity_id=o.id AND ${broughtMail('o.id','oc.contact_id')})`;
-/** Requests to send one exact draft that a person declined: `draft_id`, `revision` and who, when and why. */
-export const declinedDrafts=`SELECT json_extract(a.saved,'$.summary.target.id') AS draft_id,CAST(substr(i.value,17) AS INTEGER) AS revision,json_extract(a.saved,'$.declined.at') AS at,
+/** Requests to send one exact draft: `draft_id`, `revision` and, when a person declined, who, when and why. */
+const askedDrafts=(where:string)=>`SELECT json_extract(a.saved,'$.summary.target.id') AS draft_id,CAST(substr(i.value,17) AS INTEGER) AS revision,json_extract(a.saved,'$.declined.at') AS at,
     json_extract(a.saved,'$.declined.name') AS "by",json_extract(a.saved,'$.declined.reason') AS reason
   FROM agent_door_approvals a JOIN json_each(a.saved,'$.summary.items') i ON i.value LIKE 'Draft revision: %'
-  WHERE a.state='rejected' AND json_extract(a.saved,'$.tool') IN('orbit.prospects.contact','orbit.prospects.continue') AND json_extract(a.saved,'$.summary.target.id') IS NOT NULL`;
+  WHERE ${where} AND json_extract(a.saved,'$.tool') IN('orbit.prospects.contact','orbit.prospects.continue') AND json_extract(a.saved,'$.summary.target.id') IS NOT NULL`;
+export const declinedDrafts=askedDrafts("a.state='rejected'");
+/** Asked and not answered yet. One that ran out keeps its state, and one that was withdrawn does not. */
+export const awaitedDrafts=(now=new Date().toISOString())=>askedDrafts(`a.state IN('pending','executing') AND json_extract(a.saved,'$.expires_at')>'${now}'`);
 /** A person's No to these exact words holds under a lasting yes to others. Changed words are a new email. */
 export const draftDeclined=async(db:D1Database,id:string,revision:number)=>Boolean(await db.prepare(`SELECT 1 FROM (${declinedDrafts}) WHERE draft_id=? AND revision=?`).bind(id,revision).first());
 
