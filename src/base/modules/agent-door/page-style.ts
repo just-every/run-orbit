@@ -11,7 +11,7 @@ button,.button{min-height:44px;padding:10px 18px;background:var(--rer-accent);co
 fieldset{border:0;padding:0;margin:0;min-width:0}.field{margin:20px 0 0}.field .meta{margin:0 0 8px}.choice{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:400;margin:0;cursor:pointer}.choice input{width:24px;min-width:24px;min-height:44px;margin:0;padding:0}.field-error{color:var(--rer-danger);font-weight:600;margin:6px 0 0}[aria-invalid=true]{border-color:var(--rer-danger)}
 .fields{display:grid;gap:8px;margin:8px 0 0}.fields>div{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:2px 16px}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.fields .fields{margin:0}.fields ul,.items{margin:4px 0 0;padding-left:20px}
 .words{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 16px;padding:16px;border:1px solid var(--rer-border);border-radius:8px;background:var(--rer-page)}.decide{display:grid;gap:20px;margin-top:20px}.decide form{margin:0}.decide .meta{margin:0 0 8px}.decide textarea{font:inherit}.also{list-style:none;padding:0;margin:0}.also>li{padding:12px 0;border-top:1px solid var(--rer-border)}
-[data-approval-summary]{overflow-wrap:anywhere;margin:4px 0 16px}[data-approval-summary] p{margin:4px 0 0}[data-approval-summary] dd{white-space:pre-wrap}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:12px 6px;text-align:left;border-bottom:1px solid var(--rer-border);overflow-wrap:anywhere}th:last-child,td:last-child{width:4.5rem;text-align:right}.notice{padding:12px 16px;border:1px solid var(--rer-border);border-radius:8px}.status{margin:0 0 16px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.status:empty{margin:0}details{margin-top:16px}summary{cursor:pointer;min-height:44px;padding-block:10px}noscript{display:block;padding:16px}
+[data-approval-summary]{overflow-wrap:anywhere;margin:4px 0 16px}[data-approval-summary] p{margin:4px 0 0}[data-approval-summary] dd{white-space:pre-wrap}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:12px 6px;text-align:left;border-bottom:1px solid var(--rer-border);overflow-wrap:anywhere}th:last-child,td:last-child{width:4.5rem;text-align:right}.notice{padding:12px 16px;border:1px solid var(--rer-border);border-radius:8px}div.notice{margin:8px 0 16px}div.notice>:first-child{margin-top:0}div.notice>:last-child{margin-bottom:0}.status{margin:0 0 16px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.status:empty{margin:0}details{margin-top:16px}summary{cursor:pointer;min-height:44px;padding-block:10px}noscript{display:block;padding:16px}
 @media(max-width:600px){section{padding:16px}header,main{width:calc(100% - 24px)}h1{font-size:1.75rem}th,td{font-size:max(13px,.875rem);padding:10px 4px}.fields>div{grid-template-columns:minmax(0,1fr)}.actions{gap:8px}.actions form{flex:1 1 130px}.actions button{width:100%}}
 `
 
@@ -36,6 +36,7 @@ if (zone) {
 }
 const messages = {
   forbidden: 'You do not have permission to do this. Your role may have changed.',
+  person_proof_required: 'Nothing was changed. To answer, open this app from your Business. That shows it is you. If you do not own it, sign out and sign in again.',
   revision_conflict: 'The policy changed. Reload and review the request again.',
   approval_evidence_changed: 'The facts or policy changed. Ask the agent to prepare a new request.',
   approval_summary_mismatch: 'The request changed. Reload and review it again.',
@@ -81,7 +82,7 @@ const NOTE = 'agent-approvals-note';
 const went = approval => ['executed', 'executing', 'pending'].includes(approval && approval.state);
 async function approveAlso(first) {
   const chosen = Array.from(document.querySelectorAll('[data-also]:checked'));
-  if (!chosen.length) return;
+  if (!chosen.length) return '';
   const failed = [];
   let done = 0;
   for (const box of went(first) ? chosen : []) {
@@ -91,10 +92,11 @@ async function approveAlso(first) {
       if (response.ok && went(answer.approval)) done++; else failed.push(box.dataset.name);
     } catch { failed.push(box.dataset.name); }
   }
-  const note = !went(first) ? 'This request did not run, so the others you ticked were not approved. They are still waiting.'
+  return !went(first) ? 'This request did not run, so the others you ticked were not approved. They are still waiting.'
     : 'Also approved: ' + done + ' of ' + chosen.length + '.' + (failed.length ? ' Open these to see why they did not run: ' + failed.join('; ') + '.' : '');
-  try { sessionStorage.setItem(NOTE, note); } catch {}
 }
+// The record keeps no address once a request is closed, so only the person who said yes reads here whom it was for.
+const ranFor = approval => approval && approval.to ? (approval.did || 'The action ran.') + ' To: ' + approval.to.join(', ') + '.' + (approval.did ? '' : ' Whether it arrived is not known here.') : '';
 try { const note = sessionStorage.getItem(NOTE); if (note) { sessionStorage.removeItem(NOTE); status.textContent = note; } } catch {}
 document.addEventListener('submit', async event => {
   const form = event.target;
@@ -129,13 +131,32 @@ document.addEventListener('submit', async event => {
     const response = await fetch(form.action, {method: form.dataset.method || 'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:payload});
     let result;
     try { result = await response.json(); } catch { throw new Error('The server returned an unreadable response. Reload before trying again.'); }
-    if (!response.ok) {
+    // A yes that carried nothing out: the reloaded page says why, and when another can.
+    const returned = response.status === 409 && 'again_from' in result;
+    // The sign-in ended while this page was open. It stays, with what was typed, while the person signs in beside it.
+    if (response.status === 401 && result.code === 'unauthenticated') {
+      const signIn = document.createElement('a');
+      signIn.href = '/signin?returnTo=' + encodeURIComponent(location.pathname + location.search);
+      signIn.target = '_blank';
+      signIn.textContent = 'Sign in again';
+      const lead = document.createElement('p'), rest = document.createElement('p');
+      lead.textContent = 'Your sign-in has ended, so nothing was saved.';
+      rest.textContent = 'The link opens this page in a new tab. What you typed is still here: once you are signed in, come back to this tab and save again.';
+      status.replaceChildren(lead, signIn, rest);
+      status.focus();
+      buttons.forEach(button => button.disabled = false);
+      return;
+    }
+    if (!response.ok && !returned) {
       let message = messages[result.code] || ('Could not save (' + (result.code || response.status) + ').');
       if (result.path) message += ' Check ' + result.path + '.';
       if (result.problems) message += ' ' + result.problems.map(item => item.kind + (item.class ? ': ' + item.class : '') + (item.rule ? ' (rule ' + item.rule + ')' : '')).join('; ') + '.';
       throw new Error(message);
     }
-    if (form.hasAttribute('data-approve-also')) await approveAlso(result.approval);
+    if (form.hasAttribute('data-approve-also')) {
+      const note = [ranFor(result.approval), await approveAlso(returned ? null : result.approval)].filter(Boolean).join(' ');
+      if (note) try { sessionStorage.setItem(NOTE, note); } catch {}
+    }
     location.reload();
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'Could not save. Reload to check the current state.';

@@ -1,13 +1,15 @@
 import type { ApprovalMark, SavedApproval } from './approvals.ts'
-import { usageToday, type SqlGuard } from './audit.ts'
+import { nextDay, usage, usageToday, type SqlGuard } from './audit.ts'
 import { businessRunning } from './business-state.ts'
-import { STANDING_RULE } from './company-policy.ts'
-import { digest } from './execution.ts'
+import { companyDecision, restrictDecision, STANDING_RULE } from './company-policy.ts'
+import { ToolRefusal } from './errors.ts'
+import { context, digest } from './execution.ts'
 import { businessRole, matchesRef } from './people.ts'
+import { retire } from './retired-refs.ts'
 import { decide, type Decision, type PolicyCall } from './policy/decide.ts'
 import type { ApproverRef, Disposition, PolicyDocument } from './policy/document.ts'
 import type { ClassId } from './policy/catalogue.ts'
-import type { ClassAndFacts, CompanyPolicyDecision, Person, PolicyState, Principal, Runtime, StandingGuard, ToolContext, ToolDefinition } from './types.ts'
+import type { ClassAndFacts, CompanyPolicyDecision, NativeTarget, Person, PolicyState, Principal, Runtime, StandingGuard, ToolContext, ToolDefinition } from './types.ts'
 
 /**
  * The door's own hold on a new way of writing to customers. A tool declares its kinds in `standing`. Where the owner
@@ -132,25 +134,67 @@ export async function grantStatements(rt: Runtime, state: PolicyState, execution
 export const dropGrant = (rt: Runtime, approval: string) =>
   rt.options.db.prepare('DELETE FROM agent_door_standing_approvals WHERE granted_by_approval=?').bind(approval)
 
-/** A yes the door could not even start is not used up: the request waits as before, unless a Stop or an erasure ended it. */
-export async function giveBack(rt: Runtime, id: string, approvals: ApprovalMark[]): Promise<boolean> {
-  const changed = await rt.options.db.prepare(`UPDATE agent_door_approvals SET state='pending',approvals=?,version=version+1
-    WHERE id=? AND state='executing' AND result IS NULL AND json_extract(saved,'$.withdrawn') IS NULL AND json_extract(saved,'$.tombstone') IS NULL`)
-    .bind(JSON.stringify(approvals), id).run()
-  return changed.meta.changes > 0
+/** A yes that carried nothing out is not used up: the request waits as before, unless a Stop, an erasure or its own committed write ended
+ * it. `returned` is kept with it for the owner and the agent, where the reason ends by itself. */
+export async function giveBack(rt: Runtime, id: string, approvals: ApprovalMark[], returned?: Returned, granted = false): Promise<boolean> {
+  const { db } = rt.options, [marks, why] = await Promise.all([retire(db, approvals), returned && retire(db, returned)])
+  // A yes is given with the start of one send. That send did not go out, so its lasting yes goes too, in the same write.
+  const [changed] = await db.batch([db.prepare(`UPDATE agent_door_approvals SET state='pending',approvals=${marks.sql},version=version+1${why ? `,saved=json_set(saved,'$.returned',json(${why.sql}))` : ''}
+    WHERE id=? AND state='executing' AND result IS NULL AND json_extract(saved,'$.withdrawn') IS NULL
+      AND json_extract(saved,'$.nativeCommitted') IS NULL AND json_extract(saved,'$.tombstone') IS NULL`)
+    .bind(marks.value, ...(why ? [why.value] : []), id), ...(granted ? [dropGrant(rt, id)] : [])])
+  return changed!.meta.changes > 0
 }
+/** Why the last yes carried nothing out, and the time from which another can, where that is known. */
+export interface Returned { code: string; message: string; fields?: Record<string, unknown>; again_from: string | null; at: string; name: string }
 export const NOT_USED_UP = [EFFECT_CHANGED, 'decision_busy', 'policy_unavailable', 'company_policy_unavailable']
+
+/** What policy says now about a waiting request, today's use and the company's own rules included. The send, the approval page and the
+ * Business's read all ask here, so that none offers a yes another refuses. `stands`: the door's own question decides, and a lasting
+ * yes would count. `spent`: only a limit used up today blocks it. `asked` and `unspent` hold the policy to the use counted when the
+ * request was made, where less is counted now, and to none. */
+export async function weigh(rt: Runtime, saved: SavedApproval, state: PolicyState, principal: Principal, classes: ClassAndFacts[], target: NativeTarget | null, ctx: ToolContext) {
+  const call = { ...callOf(rt, principal.agent), classes }, sums = await usage(rt, state.document!, principal)
+  const under = (used: Record<string, number>) => decide({ document: state.document, revision: state.revision, call, usageToday: usageToday(used) })
+  const policy = under(sums), tool = rt.tools.find(tool => tool.name === saved.tool)
+  const company = policy.result === 'blocked' || policy.result === 'unset' ? undefined : await companyDecision(rt, saved.tool, saved.args!, classes, target, policy, ctx)
+  const decision = restrictDecision(policy, company)
+  const then = saved.revision === state.revision ? Object.fromEntries(Object.entries(sums).map(([rule, used]) => [rule, Math.max(used, saved.evidence.usage[rule] ?? 0)])) : sums
+  return { sums, policy, company, decision, asked: restrictDecision(under(then), company), unspent: restrictDecision(under({}), company), spent: policy.result === 'blocked' && under({}).result !== 'blocked',
+    stands: !!saved.standing && standingApplies(tool, saved.standing.surface, state.document, decision, call, company) }
+}
+
+/** Whether the yes of these people is the one policy asks for. The use a limit counts moves on with other work and says nothing about
+ * the request: whoever was asked when more was used may still answer, and where only a limit used up today asks somebody else
+ * (`tomorrow`), the request keeps waiting for them. */
+export async function yesCounts(rt: Runtime, { decision, asked, unspent }: Pick<Awaited<ReturnType<typeof weigh>>, 'decision' | 'asked' | 'unspent'>, people: Person[], sponsor: string): Promise<'now' | 'tomorrow' | 'no'> {
+  const from = async ({ result, approvers = [] }: Decision) => {
+    if (result === 'blocked' || result === 'unset') return false
+    for (const ref of approvers) if (!(await Promise.all(people.map(person => matchesRef(rt, person, sponsor, ref)))).some(Boolean)) return false
+    return true
+  }
+  if (await from(decision) || asked.result === 'approval' && await from(asked)) return 'now'
+  return await from(unspent) ? 'tomorrow' : 'no'
+}
 
 /** What a yes to a waiting first send would do under the policy in force. The page says it and posts it, and the send
  * decides it again. `none`: the policy no longer lets a yes carry it out, for the reason in `over`. */
-export async function yesEffect(rt: Runtime, saved: SavedApproval, state: PolicyState, person: Person): Promise<{ yes: Yes | 'none'; over?: string }> {
+export async function yesEffect(rt: Runtime, saved: SavedApproval, state: PolicyState, person: Person): Promise<{ yes: Yes | 'none'; over?: string; again_from?: string }> {
   const { principal } = saved, tool = rt.tools.find(tool => tool.name === saved.tool)
-  const decision = decide({ document: state.document, revision: state.revision, call: { ...callOf(rt, principal.agent), classes: saved.classes }, usageToday: usageToday({}) })
+  if (!state.document) return { yes: 'none', over: 'policy_unset' }
+  let now: Awaited<ReturnType<typeof weigh>>
+  try { now = await weigh(rt, saved, state, principal, saved.classes, saved.summary.nativeTarget ?? null, context(rt, principal, saved.door, [])) }
+  catch (cause) {
+    if (cause instanceof ToolRefusal) return { yes: 'none', over: 'company_policy_unavailable' }
+    throw cause
+  }
+  const { decision } = now
+  if (now.spent) return { yes: 'none', over: 'limit_used_up', again_from: nextDay(rt) }
   if (decision.result === 'blocked') return { yes: 'none', over: 'policy_blocked' }
   if (decision.result === 'unset') return { yes: 'none', over: 'policy_unset' }
-  for (const ref of decision.approvers ?? []) if (!await matchesRef(rt, person, principal.person.id, ref)) return { yes: 'none', over: 'approval_evidence_changed' }
-  const stands = standingApplies(tool, saved.standing!.surface, state.document, decision, callOf(rt, principal.agent), saved.evidence.company_policy)
-  return { yes: stands && !tool!.standing!.once && await ownerId(rt, person) ? 'standing' : 'once' }
+  const counts = await yesCounts(rt, now, [person], principal.person.id)
+  if (counts !== 'now') return { yes: 'none', ...(counts === 'tomorrow' ? { over: 'limit_used_up', again_from: nextDay(rt) } : { over: 'approval_evidence_changed' }) }
+  return { yes: now.stands && !tool!.standing!.once && await ownerId(rt, person) ? 'standing' : 'once' }
 }
 
 /** Whether a row would answer the next call of its kind now. It covers any agent, so a rule for one agent counts too. */
@@ -167,7 +211,7 @@ export const kindTool = (rt: Runtime, surface: string) => rt.tools.find(tool => 
 export const kindWords = (rt: Runtime, surface: string) => kindTool(rt, surface)?.standing?.words[surface] ?? null
 
 /** What an agent reads in tools/list, before it calls: whether each kind still waits for the owner's first yes. */
-export async function standingNotice(rt: Runtime, state: PolicyState, tool: ToolDefinition, principal: Principal) {
+export async function standingNotice(rt: Runtime, state: PolicyState, tool: ToolDefinition, principal: Pick<Principal, 'agent'>) {
   const decision = expected(rt, state, tool.classes, principal.agent)
   const kinds = await Promise.all(Object.entries(tool.standing!.words).map(async ([surface, words]) => ({ surface, words,
     yes: decision.result === 'approval' ? 'each_time' as const
@@ -176,6 +220,13 @@ export async function standingNotice(rt: Runtime, state: PolicyState, tool: Tool
       : tool.standing!.once ? 'each_time' as const
       : await activeStanding(rt, state, surface) ? 'standing' as const : 'needed' as const })))
   return { kinds, text: kinds.map(({ words, yes }) => `${words} ${notices[yes]}`).join(' ') }
+}
+/** Where the policy lets customer sends go and the door still asks, for the policy lines a person reads: over every tool, or those `offered`. */
+export async function stillAsks(rt: Runtime, state: PolicyState, offered = rt.tools): Promise<{ first: boolean; each: boolean }> {
+  const tools = offered.filter(tool => tool.standing && goes(expected(rt, state, tool.classes).result))
+  const kinds = await Promise.all(tools.map(async tool => (await standingNotice(rt, state, tool, { agent: { id: '', name: '' } })).kinds))
+  const has = (yes: string) => kinds.flat().some(kind => kind.yes === yes)
+  return { first: has('needed'), each: has('each_time') }
 }
 const notices = {
   needed: '(The owner has not said yes to this yet: the first one waits for them.)',

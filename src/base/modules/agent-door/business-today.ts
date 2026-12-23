@@ -1,4 +1,4 @@
-import { amountText, actionName, moneyDisplay, withoutIds, words, wordsAndLabels } from './page-words.ts'
+import { actionName, addressees, amountText, moneyDisplay, withoutIds, words, wordsAndLabels } from './page-words.ts'
 import type { SavedApproval } from './approvals.ts'
 import type { ClassAndFacts, PolicyState, Runtime } from './types.ts'
 import { matchesRef } from './people.ts'
@@ -21,7 +21,7 @@ const RULE = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,199}$/
 /** Built once, as the request opens. Null: no Business asked, or somebody other than its owner has to answer. */
 export async function businessRequest(rt: Runtime, id: string, saved: SavedApproval, state: PolicyState): Promise<BusinessRequest | null> {
   const authority = saved.businessAuthority, { principal } = saved
-  if (saved.door !== 'mcp' || principal.source !== 'business' || !authority || !state.document || !state.revision || !state.seq || saved.revision !== state.revision) return null
+  if (saved.door !== 'mcp' || principal.source !== 'business' || !authority || !state.document || !state.revision || state.seq === null || saved.revision !== state.revision) return null
   const owner = await ownerId(rt, principal.person)
   if (owner !== authority.subject || saved.approvers.length !== 1 || !await matchesRef(rt, principal.person, principal.person.id, saved.approvers[0]!)) return null
   const rule = saved.result.decision?.classes.find(item => item.do === 'approval')?.rule ?? saved.evidence.company_policy?.rule
@@ -48,7 +48,7 @@ export const kindLine = (words: string) => {
 /** The request in the tool's own words, as its approval page shows it: the act, whom it is for and exactly what goes out. */
 export function describeRequest(rt: Runtime, saved: SavedApproval) {
   const { summary } = saved, shown = 'arguments' in summary || 'uri' in summary ? {} : summary
-  const { texts, labels } = wordsAndLabels(shown), { target, recipients, amount, payee, role } = shown
+  const { texts, labels } = wordsAndLabels(shown), { target, amount, payee, role } = shown
   const facts = [...labels.map(withoutIds), ...(amount ? [`Amount: ${amountText(amount.value, amount.currency, moneyDisplay(rt, saved.tool)?.summary)}`] : []),
     ...(payee ? [`Payee: ${payee}`] : []), ...(role ? [`Role: ${role}`] : []), ...('uri' in summary ? [`Record: ${summary.uri}`] : []),
     ...('arguments' in summary ? Object.entries(summary.arguments).map(([key, value]) => `${words(key)}: ${typeof value === 'string' ? value : JSON.stringify(value)}`) : [])]
@@ -64,7 +64,7 @@ export function describeRequest(rt: Runtime, saved: SavedApproval) {
     return kept
   }
   const text = fit([texts.join('\n\n')], 30_000, 32_000)[0], lines = fit(facts, 1000, 12_000)
-  const to = fit(recipients ?? (target?.email ? [target.email] : []), 320, 8_000), subject = fit([withoutIds(target?.name ?? '')], 300, 1_800)[0]
+  const to = fit(addressees(summary), 320, 8_000), subject = fit([withoutIds(target?.name ?? '')], 300, 1_800)[0]
   const allows = saved.standing && kindWords(rt, saved.standing.surface)
   return { title: cut(actionName(rt, saved.tool), 120, 720), ...(subject ? { subject } : {}), ...(to.length ? { to } : {}), ...(text ? { text } : {}),
     ...(lines.length ? { lines } : {}), ...(more ? { more: true } : {}), ...(allows ? { allows: kindLine(allows) } : {}) }

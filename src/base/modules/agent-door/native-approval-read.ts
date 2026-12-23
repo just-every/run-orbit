@@ -1,16 +1,14 @@
 import { approvalState, type ApprovalMark, type SavedApproval } from './approvals.ts'
-import { usage, usageToday } from './audit.ts'
 import { answerPull, describes } from './business-pull.ts'
 import { businessRunning } from './business-state.ts'
 import { describeRequest } from './business-today.ts'
-import { companyDecision, restrictDecision } from './company-policy.ts'
+import { againFrom, ToolRefusal } from './errors.ts'
 import { classify, context, livePrincipal, sameFacts, selfEscalation, summary } from './execution.ts'
-import { matchesRef } from './people.ts'
-import { decide } from './policy/decide.ts'
 import { document_sha256 } from './policy/document.ts'
 import { policyState } from './policy-store.ts'
+import { sinceAsked } from './request-reads.ts'
 import { savedTool } from './resource-tool.ts'
-import { callKind, heldDigest, kindOf, ownerId, standingApplies } from './standing.ts'
+import { callKind, heldDigest, kindOf, ownerId, weigh, yesCounts } from './standing.ts'
 import { nativeTarget } from './target.ts'
 import type { Person, PolicyState, Runtime } from './types.ts'
 
@@ -25,26 +23,28 @@ async function waiting(rt: Runtime, saved: SavedApproval, state: PolicyState, ow
   if (!tool) return 'ended'
   if (!principal || tool.scope && !principal.scopes.includes(tool.scope) || saved.principal.scopes.some(scope => !principal.scopes.includes(scope))) return null
   const args = saved.args!, first = saved.standing, ctx = context(rt, principal, saved.door, [])
-  const authority = typeof tool.authority === 'function' ? await tool.authority(args, ctx) : null
-  if (tool.widens === false && authority?.widens || selfEscalation(authority, principal) || saved.evidence.fixedRead && state.revision !== saved.revision ||
-    tool.revision && saved.expected_revision !== undefined && await tool.revision(args, ctx) !== saved.expected_revision) return 'ended'
-  const target = await nativeTarget(tool, args, ctx), classes = await classify(tool, args, ctx)
-  const surface = first && await callKind(tool, args, ctx, classes), member = await ownerId(rt, owner)
-  const kind = first && surface === first.surface && member ? await kindOf(tool, args, classes, surface, member) : undefined
-  const shown = { ...await summary(tool, args, ctx, target), ...(saved.evidence.company_policy ? { company_policy: saved.evidence.company_policy } : {}) }
-  if (first && !kind || !sameFacts(saved.classes, classes) || await heldDigest(shown, kind) !== saved.summary_sha256) return 'ended'
-  const call = { seed: rt.options.seed, specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes }
-  const under = (used: Parameters<typeof decide>[0]['usageToday']) => decide({ document: state.document, revision: state.revision, call, usageToday: used })
-  const policy = under(usageToday(await usage(rt, state.document!, principal)))
-  // A cap that is used up today lets a yes through again tomorrow.
-  if (policy.result === 'blocked') return under(() => 0).result === 'blocked' ? 'ended' : null
-  if (policy.result === 'unset') return 'ended'
-  const company = await companyDecision(rt, saved.tool, args, classes, target, policy, ctx), fresh = restrictDecision(policy, company)
-  if (fresh.result === 'blocked') return 'ended'
-  for (const ref of fresh.approvers ?? []) if (!await matchesRef(rt, owner, principal.person.id, ref)) return 'ended'
-  // The test the send makes of a lasting yes (approval-execution.ts), so that none is offered which it would refuse: a limit used up
-  // today, or a company rule that holds the act now, leaves a yes for this one only.
-  return first && standingApplies(tool, first.surface, state.document, fresh, call, company) && !tool.standing!.once ? 'standing' : 'once'
+  let classes = saved.classes, target = saved.summary.nativeTarget ?? null, later = false
+  try {
+    const authority = typeof tool.authority === 'function' ? await tool.authority(args, ctx) : null
+    if (tool.widens === false && authority?.widens || selfEscalation(authority, principal) || saved.evidence.fixedRead && state.revision !== saved.revision ||
+      (await sinceAsked(tool, saved, args, ctx)).lapsed) return 'ended'
+    target = await nativeTarget(tool, args, ctx); classes = await classify(tool, args, ctx)
+    const surface = first && await callKind(tool, args, ctx, classes), member = await ownerId(rt, owner)
+    const kind = first && surface === first.surface && member ? await kindOf(tool, args, classes, surface, member) : undefined
+    const shown = { ...await summary(tool, args, ctx, target), ...(saved.evidence.company_policy ? { company_policy: saved.evidence.company_policy } : {}) }
+    if (first && !kind || !sameFacts(saved.classes, classes) || await heldDigest(shown, kind) !== saved.summary_sha256) return 'ended'
+  } catch (cause) {
+    // The tool refuses now for a reason that ends by itself. A yes would be given back, so the request waits as it was asked.
+    if (!(cause instanceof ToolRefusal) || againFrom(cause.details) === undefined) throw cause
+    classes = saved.classes; target = saved.summary.nativeTarget ?? null; later = true
+  }
+  const now = await weigh(rt, saved, state, principal, classes, target, ctx), { decision: fresh, spent, stands } = now
+  // The same for a limit that is used up today: it lets a yes through again tomorrow.
+  if (spent) return 'once'
+  if (fresh.result === 'blocked' || fresh.result === 'unset') return 'ended'
+  const counts = await yesCounts(rt, now, [owner], principal.person.id)
+  if (counts !== 'now') return counts === 'tomorrow' ? 'once' : 'ended'
+  return !later && stands && !tool.standing!.once ? 'standing' : 'once'
 }
 
 /** The Business reads one waiting request, or how it ended, to show it on the owner's Today. The owner still answers it here. */

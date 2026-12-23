@@ -1,7 +1,7 @@
 import { pendingRetirement } from './retired-refs.ts'
 import { retirementNotice } from './page-words.ts'
 import type { AuditRow } from './audit.ts'
-import { approvalDoor, approvalQueue, approvalState, DECLINE_REASON_LENGTH, type approvalView } from './approvals.ts'
+import { approvalDoor, approvalQueue, DECLINE_REASON_LENGTH, type approvalView } from './approvals.ts'
 import { businessRole, matchingRefs } from './people.ts'
 import { policyState, publicState, unanswered, declaredClasses, setupUrl } from './policy-store.ts'
 import { CATALOGUE, type ClassId } from './policy/catalogue.ts'
@@ -9,36 +9,31 @@ import { SCHEMA } from './policy/document.ts'
 import { queueCursor, type Queue } from './queue.ts'
 import { reviewQueue, type reviewView } from './reviews.ts'
 import type { ApprovalDisplaySummary, ClassAndFacts, Person, PolicyState, Runtime, WaitingWork } from './types.ts'
-import { pageScript, pageStyle } from './page-style.ts'
+import { action, escape, openFromBusiness, shell, time, zone } from './page-frame.ts'
+import { visibleJson } from './visible-text.ts'
 import { installerGrants } from './installer-grants.ts'
-import { actionName, activityOutcome, amountText, answers, approvalScope, approvalStatus, approverNames, classHelp, className, decisionName, factsSentence, isIdentifier, measureText, moneyDisplay, policyAnswer, standingOver, standingScope, withoutIds, words, wordsAndLabels, type MoneyDisplay } from './page-words.ts'
-import { recentActivity, type Reading, type Work } from './activity.ts'
+import { isOwnKeyAgent, OWN_KEYS_PAGE } from './own-keys.ts'
+import { ownKeysPage } from './own-keys-page.ts'
+import { actionName, activityOutcome, amountText, answers, approvalScope, approvalStatus, approverNames, classHelp, className, decisionName, factsSentence, isIdentifier, knownReason, measureText, moneyDisplay, policyAnswer, standingOver, standingScope, withAsks, withoutIds, words, wordsAndLabels, type MoneyDisplay } from './page-words.ts'
+import { recentActivity, workStatus, type Reading, type Work } from './activity.ts'
 import { alongside, overtaken } from './waiting.ts'
-import { kindTool, offersStanding, type yesEffect } from './standing.ts'
+import { kindTool, offersStanding, stillAsks, type yesEffect } from './standing.ts'
 import { standingDoor, type standingView } from './standing-wire.ts'
+import { asksForOpen } from './person-proof.ts'
+import { importSection } from './import-switch.ts'
 
-type Approval = ReturnType<typeof approvalView> & Partial<Awaited<ReturnType<typeof yesEffect>>>
+type Approval = ReturnType<typeof approvalView> & Partial<Awaited<ReturnType<typeof yesEffect>>> & { ran_at?: string }
 type Standing = Awaited<ReturnType<typeof standingView>>
 type Review = ReturnType<typeof reviewView>
 interface Count { class: string; decision: string; count: number }
-const escape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
-const pretty = (value: unknown) => escape(JSON.stringify(value, null, 2))
+const pretty = (value: unknown) => escape(visibleJson(JSON.stringify(value, null, 2) ?? ''))
 const segment = (value: string) => escape(encodeURIComponent(value))
 const attribution = (item: Approval | Review) => {
   const by = item.prepared_by
   return typeof by.agent === 'string' ? `${by.agent} for ${by.for}` : `${by.agent.name} for ${typeof by.for === 'string' ? by.for : by.for.name}`
 }
-// The server writes UTC; the page script rewrites every <time> and the zone line in the viewer's own zone.
-const utc = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-const time = (value: string | number) => {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : `<time datetime="${date.toISOString()}">${escape(utc.format(date))}</time>`
-}
-const zone = '<p class="meta" data-time-zone>Times are UTC.</p>'
-const action = (url: string, label: string, attributes = '', fields = '') => `<form action="${escape(url)}" method="post" data-json-action>${fields}<button type="submit" ${attributes}>${escape(label)}</button></form>`
 const empty = (text: string) => `<p class="muted">${escape(text)}</p>`
 const uriOf = (summary: ApprovalDisplaySummary | undefined) => summary && 'uri' in summary ? summary.uri : undefined
-const list = (items: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(items)
 
 /** Arguments as a field table: words for keys, ids small, never JSON. */
 function fieldValue(value: unknown): string {
@@ -62,8 +57,10 @@ function actionSummary(summary: ApprovalDisplaySummary | undefined, display?: Mo
   const { target } = summary, { texts, labels } = wordsAndLabels(summary)
   const lines = texts.map(text => `<div class="words" data-approval-words>${escape(text)}</div>`)
   if (target?.name || target?.email) lines.push(`<p class="target">${escape(target.name ?? target.email)}${target.name && target.email ? ` <span class="meta">${escape(target.email)}</span>` : ''}</p>`)
-  const recipients = summary.recipients?.filter(recipient => recipient !== target?.email) ?? []
-  if (recipients.length) lines.push(`<p>To ${escape(list(recipients))}</p>`)
+  // A name can hold a comma, so several recipients stand one to a line, all of them.
+  const recipients = summary.recipients ?? []
+  if (recipients.length > 1) lines.push(`<p>To:</p><ul class="items" data-recipients>${recipients.map(recipient => `<li>${escape(recipient)}</li>`).join('')}</ul>`)
+  else if (recipients.length && recipients[0] !== target?.email) lines.push(`<p>To ${escape(recipients[0])}</p>`)
   if (summary.amount) lines.push(`<p>Amount: ${escape(amountText(summary.amount.value, summary.amount.currency, display?.summary))}</p>`)
   if (summary.payee) lines.push(`<p>Payee: ${escape(summary.payee)}</p>`)
   if (summary.role) lines.push(`<p>Role: ${escape(summary.role)}</p>`)
@@ -83,24 +80,29 @@ function references(summary: ApprovalDisplaySummary | undefined): string {
   return ids.length ? `<div class="id"><dt>Record IDs</dt><dd>${ids.map(escape).join('<br>')}</dd></div>` : ''
 }
 
-function shell(rt: Runtime, title: string, content: string, status = 200, current = false): Response {
-  const nonce = crypto.randomUUID().replaceAll('-', '')
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · ${escape(rt.options.name)}</title><style nonce="${nonce}">${pageStyle}</style><link rel="stylesheet" href="/rer-theme.css"></head><body><a class="skip" href="#main">Skip to content</a><header><a href="/app">${escape(rt.options.name)}</a><nav aria-label="Main"><a href="/agents"${current ? ' aria-current="page"' : ''}>Agents</a></nav></header><main id="main"><div id="action-status" class="status" role="status" aria-live="polite" tabindex="-1"></div>${content}<noscript>Turn on JavaScript to approve, decline or save.</noscript></main><script nonce="${nonce}">${pageScript}</script></body></html>`, {
-    status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex',
-      'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'self' 'nonce-${nonce}'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'` },
-  })
-}
-
 const choice = (cls: ClassId, current: string) => `<div class="field" data-policy-question="${cls}"><label for="choice-${cls}">${escape(className(cls))}</label><p id="help-${cls}" class="meta">${escape(classHelp(cls))}</p><select id="choice-${cls}" data-policy-class="${cls}" aria-describedby="help-${cls}" aria-errormessage="error-${cls}"><option value="">Choose…</option>${(['autonomous', 'review', 'approval', 'blocked'] as const).map(value => `<option value="${value}"${value === current ? ' selected' : ''}>${answers[value]}</option>`).join('')}</select><p id="error-${cls}" class="field-error" hidden>Choose an answer.</p></div>`
 const paidAI = '<fieldset class="field" data-paid-ai aria-describedby="error-paid-ai"><legend>Can agents use paid AI?</legend><label class="choice"><input type="radio" name="paidAI" value="no" checked> No</label><label class="choice"><input type="radio" name="paidAI" value="yes"> Yes</label><p id="error-paid-ai" class="field-error" hidden></p></fieldset>'
 
-function setup(rt: Runtime, state: PolicyState, owner: boolean): string {
+/** What the policy lets agents do in each class, with the cases it answers otherwise and where the door still asks. */
+async function policyLines(rt: Runtime, state: PolicyState): Promise<Map<ClassId, string>> {
+  const { document } = state, missing = unanswered(rt, state)
+  if (!document) return new Map()
+  const ids = [...new Set(document.rules.flatMap(rule => rule.agent ?? []))]
+  const agents = new Map(ids.length ? (await rt.options.db.prepare('SELECT id,name FROM agent_door_agents WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all<{ id: string; name: string }>()).results.map(agent => [agent.id, agent.name]) : [])
+  const asks = await stillAsks(rt, state)
+  return new Map(declaredClasses(rt).filter(cls => !missing.includes(cls)).map(cls => {
+    const answer = policyAnswer(document, cls, rt.options.seed, agents)
+    return [cls, cls === 'external' ? withAsks(answer, asks) : answer]
+  }))
+}
+
+function setup(rt: Runtime, state: PolicyState, owner: boolean, lines: ReadonlyMap<ClassId, string>): string {
   const missing = unanswered(rt, state), current = publicState(rt, state), classes = declaredClasses(rt)
   const quick = owner && !rt.options.trust && state.revision === 0
   let content = '<h2 id="policy-title">Agent policy</h2>'
   if (quick) content += '<p>Your agent uses these defaults. Change any action your company wants to review.</p>'
   else {
-    content += `<dl class="fields">${classes.map(cls => `<div${missing.includes(cls) ? ` data-policy-question="${cls}"` : ''}><dt>${escape(className(cls))}</dt><dd>${escape(missing.includes(cls) || !state.document ? 'Not answered' : policyAnswer(state.document, cls))}</dd></div>`).join('')}</dl>`
+    content += `<dl class="fields">${classes.map(cls => `<div${missing.includes(cls) ? ` data-policy-question="${cls}"` : ''}><dt>${escape(className(cls))}</dt><dd>${escape(lines.get(cls) ?? 'Not answered')}</dd></div>`).join('')}</dl>`
     if (missing.length) content += '<p>Agents wait on anything not answered.</p>'
   }
   if (current.policy.spend_caps === 'not_enforced') content += '<p class="notice" data-spend-caps="not-enforced">Paid AI spend caps are not enforced by this app. A saved cap does not limit provider charges.</p>'
@@ -137,12 +139,12 @@ function waitingSection(items: WaitingWork[]): string {
   return `<section aria-labelledby="waiting-title"><h2 id="waiting-title">Waiting for you</h2><ul class="stack">${items.map(item => `<li><a class="row-title" href="${escape(item.path)}">${escape(item.title)}</a><p class="meta">${escape(item.detail)}</p></li>`).join('')}</ul></section>`
 }
 
-function reviewFeed(rt: Runtime, items: Review[]): string {
+function reviewFeed(rt: Runtime, items: Review[], proven: boolean): string {
   const visible = items.filter(item => item.state === 'open' || item.state === 'flagged')
   return visible.map(item => {
     const display = moneyDisplay(rt, item.tool)
     const facts = (item.classes ?? []).map((entry: ClassAndFacts) => factsSentence(entry, display)).join('; ')
-    return `<li data-review-id="${escape(item.id)}" data-review-state="${escape(item.state)}"><p class="row-title">${escape(actionName(rt, item.tool, uriOf(item.summary)))}${item.state === 'flagged' ? ' <span class="tag">Flagged</span>' : ''}</p><p class="meta">${escape(attribution(item))} · ${escape(facts)}</p>${actionSummary(item.summary, display)}<div class="actions">${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/reviewed`, 'Mark reviewed', 'data-review-action="reviewed"')}${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/flag`, 'Flag', 'class="secondary" data-review-action="flag"')}${item.undo.available ? action(`/agents/api/reviews/${encodeURIComponent(item.id)}/undo`, 'Undo', 'class="secondary" data-review-action="undo"') : ''}</div></li>`
+    return `<li data-review-id="${escape(item.id)}" data-review-state="${escape(item.state)}"><p class="row-title">${escape(actionName(rt, item.tool, uriOf(item.summary)))}${item.state === 'flagged' ? ' <span class="tag">Flagged</span>' : ''}</p><p class="meta">${escape(attribution(item))} · ${escape(facts)}</p>${actionSummary(item.summary, display)}${proven ? `<div class="actions">${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/reviewed`, 'Mark reviewed', 'data-review-action="reviewed"')}${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/flag`, 'Flag', 'class="secondary" data-review-action="flag"')}${item.undo.available ? action(`/agents/api/reviews/${encodeURIComponent(item.id)}/undo`, 'Undo', 'class="secondary" data-review-action="undo"') : ''}</div>` : ''}</li>`
   }).join('')
 }
 
@@ -197,11 +199,7 @@ function activity(rt: Runtime, { work, reading }: { work: Work[]; reading: Readi
   return `<section aria-labelledby="activity-title"><h2 id="activity-title">Recent activity</h2>${work.length ? `<ul class="stack">${work.map(record => {
     const row: AuditRow = JSON.parse(record.row)
     const name = escape(actionName(rt, row.tool, row.resource) + (record.item && !row.tombstone ? `: ${record.item}` : ''))
-    // Preserve the admission audit as history while showing current status on its link.
-    const status = record.state && (row.outcome === 'pending' || row.outcome === 'running')
-      ? approvalStatus(approvalState(record.state, record.expires, rt.now()), record.code, false, false)
-      : row.standing_approval && row.outcome === 'done' ? 'Ran on the owner’s lasting yes' : activityOutcome(row.decision, row.outcome, row.code)
-    return `<li><p class="row-title">${row.approval ? `<a href="/agents/approvals/${segment(row.approval.id)}">${name}</a>` : name}</p><p class="meta">${escape(caller(row))} · ${escape(status)} · ${time(row.at)}</p></li>`
+    return `<li><p class="row-title">${row.approval ? `<a href="/agents/approvals/${segment(row.approval.id)}">${name}</a>` : name}</p><p class="meta">${escape(caller(row))} · ${escape(workStatus(rt, record, row))} · ${time(row.at)}</p></li>`
   }).join('')}</ul>` : empty(reading.length ? 'Agents have only read so far.' : 'No agent activity yet.')}${readingList(rt, reading)}</section>`
 }
 
@@ -233,17 +231,21 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
     canAudit ? recentActivity(rt) : null,
   ])
   const paused = state.paused || state.localPaused, complete = publicState(rt, state).policy.complete
-  const policy = canAudit ? setup(rt, state, role === 'owner') : ''
+  const policy = canAudit ? setup(rt, state, role === 'owner', await policyLines(rt, state)) : ''
   let content = `<div class="heading"><div><h1>Agents</h1><p data-agents-state>${paused ? 'Agents are paused.' : 'Agents are on.'}</p>${state.paused ? '<p>Paused in Business.</p>' : ''}</div>${role === 'owner' ? `<div class="actions">${action('/agents/api/pause', state.localPaused ? 'Resume agents' : 'Pause agents', 'data-agents-pause', `<input type="hidden" name="paused" value="${!state.localPaused}">`)}</div>` : ''}</div>`
   if (canAudit && await pendingRetirement(rt.options.db, state.document)) content += `<p data-policy-retirement>${escape(retirementNotice)} <a href="${escape(rt.options.trust ? setupUrl(rt, state) : '#policy-title')}">${rt.options.trust ? 'Manage policy in Business' : 'Edit policy'}</a></p>`
   if (!complete) content += policy
+  const proven = !reviewPage.items.length || !await asksForOpen(rt, request)
+  if (!proven) content += openFromBusiness(rt)
   content += queueSection('approvals', approvalFeed(rt, approvalPage.items), cursors, approvalPage.next)
     + waitingSection(waiting)
-    + queueSection('reviews', reviewFeed(rt, reviewPage.items), cursors, reviewPage.next) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
+    + queueSection('reviews', reviewFeed(rt, reviewPage.items, proven), cursors, reviewPage.next) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
   if (offersStanding(rt)) content += standingList((await (await standingDoor(rt, new Request(request.url), person)).json() as { standing: Standing[] }).standing)
+  if (role === 'owner') content += await importSection(rt)
   if (recent) content += activity(rt, recent)
   if (counts) content += countTable(counts.results, weekStart)
-  if (role === 'owner' && rt.options.installer) content += grantList(await installerGrants(rt))
+  if (role === 'owner' && rt.options.installer) content += grantList((await installerGrants(rt)).filter(grant => !isOwnKeyAgent(grant.agent.id)))
+  if (role === 'owner' && rt.options.ownKeys) content += `<section aria-labelledby="own-agent-title"><h2 id="own-agent-title">Your own agent</h2><p>Let an agent you run, such as Claude Code or Codex, use this app. See what it did last and stop it.</p><a href="${OWN_KEYS_PAGE}" data-own-keys-link>Let your own agent in</a></section>`
   if (complete) content += policy
   return shell(rt, 'Agents', content + zone, 200, true)
 }
@@ -284,6 +286,12 @@ async function standsNow(rt: Runtime, request: Request, person: Person, approval
   return `<p data-approval-standing>${escape(standingWords(standing))}</p><p>${standing.in_force ? escape(standingScope.afterStanding) : resting} <a href="/agents/standing/${segment(standing.id)}" data-standing-link>Take it back</a></p>`
 }
 
+/** Why the last yes carried nothing out, and from when another can. */
+function returnedYes(rt: Runtime, { name, at, message, again_from }: NonNullable<Approval['returned']>): string {
+  const next = !again_from ? 'This ends by itself, but the app does not say when.' : rt.now() < Date.parse(again_from) ? `A yes can work from ${time(again_from)}.` : 'A yes can work again now.'
+  return `<div class="notice" data-approval-returned><p><strong>${escape(name)} said yes ${time(at)}, and nothing ran.</strong></p><p>${escape(message)}</p><p>The request still waits, with the same words. ${next}</p></div>`
+}
+
 async function approvalPage(rt: Runtime, request: Request, person: Person, id: string): Promise<Response> {
   const response = await approvalDoor(rt, request, person, id)
   if (!response.ok) return shell(rt, 'Approval', '<h1>Request not found</h1><p>It does not exist, or it is not yours to see.</p><a href="/agents">Open Agents</a>', response.status)
@@ -300,7 +308,9 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
     const measure = facts && !hasAmount(facts) ? measureText(facts) : ''
     return `${answer} for ${className(rule.class).toLowerCase()}${measure ? ` (${measure})` : ''}${rule.rule && rule.rule !== rule.class ? `, rule ${rule.rule}` : ''}`
   })
-  let content = `<h1>${escape(name)}</h1><p class="lead">${escape(attribution(approval))}</p><section aria-label="Request"><p class="state" data-approval-state="${escape(approval.state)}"${approval.code ? ` data-approval-code="${escape(approval.code)}"` : ''}><strong>${escape(approvalStatus(approval.state, approval.code, waiting, eligible.length > 0))}</strong>${approval.state === 'pending' ? ` · expires ${time(approval.expires_at)}` : ''}</p>`
+  let content = `<h1>${escape(name)}</h1><p class="lead">${escape(attribution(approval))}</p><section aria-label="Request"><p class="state" data-approval-state="${escape(approval.state)}"${approval.code ? ` data-approval-code="${escape(approval.code)}"` : ''}><strong>${escape(approvalStatus(approval.state, approval.code, waiting, eligible.length > 0, approval))}</strong>${approval.state === 'pending' ? ` · expires ${time(approval.expires_at)}` : approval.ran_at ? ` · ${time(approval.ran_at)}` : ''}</p>`
+  if (approval.returned) content += returnedYes(rt, approval.returned)
+  if (approval.state === 'refused') content += `${approval.message && !knownReason(approval.code!) ? `<p data-approval-reason>${escape(approval.message)}</p>` : ''}${approval.started === false || approval.code && !['execution_failed', 'output_invalid'].includes(approval.code) ? '<p class="meta">This request is closed. If you still want it, ask the agent to make a new one.</p>' : ''}`
   if (marks.length) content += `<p class="meta">Approved by ${marks.map(mark => `${escape(mark.name ?? 'a person')}, ${time(mark.at)}`).join('; ')}</p>`
   const { declined, links } = approval
   if (declined) content += `<p class="meta">Declined by ${escape(declined.name)}, ${time(declined.at)}</p>${declined.reason ? `<p>Reason, which the agent can read:</p><div class="words" data-decline-reason>${escape(declined.reason)}</div>` : ''}`
@@ -309,7 +319,8 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
   const queue = deciding || approval.state === 'executed' ? (await approvalQueue(rt, person)).items : []
   if (deciding) content += newer(overtaken(queue).get(approval.id))
   content += approvalSummary(rt, approval)
-  if (deciding) {
+  if (deciding && await asksForOpen(rt, request)) content += openFromBusiness(rt)
+  else if (deciding) {
     // Offer only what this person can decide.
     const others: Approval[] = []
     for (const item of alongside(queue, approval)) if (await undecidedBy(rt, person, item)) others.push(item)
@@ -317,7 +328,7 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
     const lasting = approval.yes === 'standing'
     const plain = (scope: string) => `<p id="approval-scope" class="meta">${escape(scope)}</p><button type="submit" data-approval-action="approve" aria-describedby="approval-scope">Approve</button>`
     const answer = !approval.standing ? plain(others.length ? approvalScope.beforeTicked : approvalScope.before)
-      : approval.yes === 'none' ? `<p class="notice">${escape(standingOver[approval.over!])}</p>`
+      : approval.yes === 'none' ? `<p class="notice">${escape(standingOver[approval.over!])}${approval.again_from ? ` A yes can work from ${time(approval.again_from)}.` : ''}</p>`
       : lasting ? `<p data-approval-standing>${escape(approval.standing.words)}</p><p id="yes-standing" class="meta">${escape(standingScope.standing)}</p><p><button type="submit" name="yes" value="standing" data-approval-action="approve" aria-describedby="yes-standing">Yes, to this and later ones</button></p><p id="yes-once" class="meta">${escape(standingScope.once)}</p><p><button type="submit" name="yes" value="once" class="secondary" data-approval-action="approve-once" aria-describedby="yes-once">Yes to this one only</button></p>${others.length ? `<p class="meta">${escape(standingScope.ticked)}</p>` : ''}`
       : plain((kindTool(rt, approval.standing.surface)?.standing?.once ? standingScope.each : standingScope.policy) + (others.length ? ` ${standingScope.ticked}` : ''))
     content += `<div class="decide"><form id="approve-form" action="${url}/approve" method="post" data-json-action data-approve-also>${evidence}${answer}</form><form action="${url}/reject" method="post" data-json-action>${evidence}<label for="decline-reason">If you decline, why? (optional)</label><p id="decline-help" class="meta">The agent reads this with your answer.</p><textarea id="decline-reason" name="reason" rows="2" maxlength="${DECLINE_REASON_LENGTH}" aria-describedby="decline-help"></textarea><p><button type="submit" class="secondary" data-approval-action="reject">Decline</button></p></form>${approval.yes === 'none' ? '' : alsoWaiting(rt, others, 'approve-form', lasting)}</div>`
@@ -333,10 +344,12 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
 export async function agentPage(rt: Runtime, request: Request, person: Person | null): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return shell(rt, 'Agents', '<h1>Method not allowed</h1>', 405)
   const path = new URL(request.url).pathname
-  if (!person || !person.active) return shell(rt, 'Agents', `<h1>Agents</h1><p>Sign in to see agent work.</p><a class="button" href="/signin?returnTo=${segment(path)}">Sign in</a>`)
+  // The same words for every approval link: signed out, nobody learns whether a request exists or how it ended.
+  if (!person || !person.active) return shell(rt, 'Agents', `<h1>Agents</h1><p>${path.startsWith('/agents/approvals/') ? 'This link opens a request that an agent sent for approval. Sign in to read it and decide.' : 'Sign in to see agent work.'}</p><a class="button" href="/signin?returnTo=${segment(path)}">Sign in</a>`)
   const read = request.method === 'HEAD' ? new Request(request.url, { method: 'GET', headers: request.headers }) : request
   let response: Response
   if (path === '/agents' || path === '/agents/') response = await dashboard(rt, read, person)
+  else if (path === OWN_KEYS_PAGE && rt.options.ownKeys) response = await ownKeysPage(rt, read, person)
   else {
     const match = /^\/agents\/(approvals|standing)\/([^/]+)\/?$/.exec(path)
     if (!match) return shell(rt, 'Agents', '<h1>Not found</h1><a href="/agents">Open Agents</a>', 404)

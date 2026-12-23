@@ -31,11 +31,15 @@ export interface Evidence {
   /** The owner's lasting yes this call ran on. */
   standing?: string
 }
+/** A name or address the caller chose, as far as a row keeps it. Every page of agent work reads rows whole. */
+export const briefly = (text: string, max = 200) => text.length > max ? `${text.slice(0, max).replace(/[\uD800-\uDBFF]$/, '')}… (${text.length} characters)` : text
+/** The undeclared argument names a row keeps: the first twenty, shortened, then how many more there were. */
+export const keptNames = (names: string[]) => [...names.slice(0, 20).map(name => briefly(name, 64)), ...(names.length > 20 ? [`… and ${names.length - 20} more`] : [])]
 export function newAudit(rt: Runtime, principal: Principal, tool: string, door: AuditRow['door'], trace: unknown): AuditRow {
   const id = crypto.randomUUID()
   return { id, role: principal.person.role, operation_id: principal.operationId ?? id, scopes: [...principal.scopes], client_id: principal.clientId ?? null, at: new Date(rt.now()).toISOString(), door, agent: { ...principal.agent, specialist: principal.agent.specialist ?? null }, sponsor: { id: principal.person.id, name: principal.person.name }, label: preparedBy(principal).label,
     ...(principal.continuationItemId === undefined ? {} : { continuation_item_id: principal.continuationItemId }),
-    consent: principal.consent ?? null, tool, resource: null, decision_id: null, classes: [], revision: null, rules: [], decision: 'none', outcome: 'refused', code: null, approval: null, review: null, idempotency_key: null,
+    consent: principal.consent ?? null, tool: briefly(tool), resource: null, decision_id: null, classes: [], revision: null, rules: [], decision: 'none', outcome: 'refused', code: null, approval: null, review: null, idempotency_key: null,
     trace: typeof trace === 'string' ? trace.slice(0, 512) : null, ignored_arguments: [], replay_of: null }
 }
 export function recordDecision(row: AuditRow, decision: DecisionMeta) {
@@ -152,6 +156,8 @@ export async function usage(rt: Runtime, document: PolicyDocument, principal: Pr
   for (const {id, cls, amount} of totals.results) if (classes.has(cls)) sums[`${id}:${cls}`] = amount
   return sums
 }
+/** When today's limits start again. */
+export const nextDay = (rt: Runtime) => new Date((Math.floor(rt.now() / 86400000) + 1) * 86400000).toISOString()
 export const usageToday = (sums: Record<string, number>) => (rule: Rule, cls: ClassId) => sums[`${rule.id}:${cls}`] ?? 0
 export async function auditPage(rt: Runtime, url: URL) {
   const rows = (await rt.options.db.prepare('SELECT sequence,row,evidence FROM agent_door_audit WHERE sequence>? ORDER BY sequence LIMIT 200').bind(Number(url.searchParams.get('after')) || 0).all<{ sequence: number; row: string; evidence: string | null }>()).results

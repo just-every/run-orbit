@@ -15,6 +15,8 @@ export interface PeopleAdapter {
   sponsor(claims: { sub: string }): Promise<Person | null>
   person(id: string): Promise<Person | null>
   session(request: Request): Promise<Person | null>
+  /** Whether this session shows that its person is there; when it does not, it reads and never decides. See ADOPTING.md. */
+  provesPerson?(request: Request): Promise<boolean>
   businessRole?(person: Person): 'owner' | 'editor' | null
   businessMember?(person: Person): Promise<{ id: string; role: 'owner' | 'editor' | null } | null>
   /** Reads the durable Business stop state; see README.md, Wire and authority, for the stop contract.
@@ -82,9 +84,14 @@ export interface ToolDefinition {
   /** Resolve current native evidence. Only unrelated arguments return null. Repeat
    * the evidence from the actual projection in run, alongside the result. */
   fixedRead?(args: Record<string, unknown>, ctx: ToolContext): Promise<FixedRead | null>
-  run(args: Record<string, unknown>, ctx: ToolContext): Promise<{ result: unknown; resources?: Array<{ uri: string; name: string }>; undo?: unknown; fixedRead?: FixedRead }>
+  /** `did` is one sentence on what an approved call did, as far as the tool itself knows. The person who said yes and the agent read it. */
+  run(args: Record<string, unknown>, ctx: ToolContext): Promise<{ result: unknown; did?: string; resources?: Array<{ uri: string; name: string }>; undo?: unknown; fixedRead?: FixedRead }>
   revisionType?: 'integer' | 'number' | 'string'
   revision?(args: Record<string, unknown>, ctx: ToolContext): Promise<string | number | null>
+  /** The records this call rests on, each under a plain name a person understands, such as "invoice 1042", and without personal
+   * details. The value is the record or its own revision, and null where there is none. A waiting request then stays good while
+   * other work goes on, and ends when one of these changes. Name everything `run` relies on, also what `summary` does not show. */
+  reads?(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>>
   summary?(args: Record<string, unknown>, ctx: ToolContext): ApprovalSummary | Promise<ApprovalSummary>
   target?(args: Record<string, unknown>, ctx: ToolContext): NativeTarget | null | Promise<NativeTarget | null>
   /** Resolve persisted native queue identity, bound to its originating admission. */
@@ -94,7 +101,12 @@ export interface ToolDefinition {
   effect?: { kind: 'record'; justification: string }
   proof?: 'native'; proofKind?: string
   widens?: false; narrowing?: { effect: 'revoke' | 'narrow'; target: string | string[] }
+  /** Its answers, refusals included, can hold words from outside the company: a customer's note, a sender's name, a file. */
   untrusted?: boolean
+  /** This call brings in records from files or another service. In a paired app it is refused while the owner has imports
+   * off, agents are paused or the Business link ended. A function answers for a call that only sometimes does. Leave it off
+   * a call that undoes an import or reads its progress. */
+  imports?: true | ((args: Record<string, unknown>) => boolean)
   /** The new ways this tool writes to a company's customers. Without it the tool behaves as it always did. */
   standing?: StandingKinds
 }
@@ -148,6 +160,8 @@ export interface AgentDoorOptions {
   notTools?: Array<{ clauses: string[]; reason: 'device' | 'screen' | 'connector' | 'import-door' | 'installation' }>
   people: PeopleAdapter
   installer?: InstallerGrantOptions
+  /** `setting` is RER_IMPORT_DOOR as deployed: `off` closes imports whatever the owner chose. */
+  imports?: { setting?: string }
   localCredentials?(request: Request): Promise<{ sponsor: { id: string }; agent: Agent; scopes: string[]; clientId?: string } | null>
   nativeProof?: {
     handoff(input: { kind: string; tool: string; principal: Principal }): string | Promise<string>
@@ -174,9 +188,13 @@ export interface CallResult {
   /** A refusal's words: what happened and what the agent can do next (`ToolRefusal` message, else the answers table). */
   message?: string; next?: string
   fields?: Record<string, unknown>; resources?: Array<{ uri: string; name: string }>; review?: { id: string }
-  approval?: { id: string; url: string; expires_at: string }
+  approval?: { id: string; url: string; expires_at: string
+    /** A yes was given and carried nothing out, for a reason that ends by itself. The request waits for the person again. */
+    returned?: Omit<import('./standing.ts').Returned, 'name'> }
   /** While it waits for the owner of the Business that asked: the Business tool that puts it on their Today, and its arguments. */
   business_request?: { tool: string; arguments: import('./business-today.ts').BusinessRequest }
+  /** The tool's own sentence on what an approved call did. */
+  did?: string
   receipt?: Record<string, unknown>; requestState?: string; untrusted?: boolean; execution_id?: string
 }
 export interface AgentDoor {

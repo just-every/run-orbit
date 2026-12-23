@@ -16,11 +16,14 @@ async function sha256(text: string) {
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('')
 }
 const binding = (h: PolicyHead) => [h.iss, h.aud, h.sub, h.business]
-const authority = ({ iat, exp, receipt_sha256, ...claims }: Stored) => canonical(claims)
+// A tool can move to its own domain. adoptPolicy() has matched the incoming
+// audience to this tool's address, so order and identity decide here.
+const installation = (h: PolicyHead) => canonical([h.iss, h.sub, h.business])
+const authority = ({ iat, exp, aud, receipt_sha256, ...claims }: Stored) => canonical(claims)
 // The issuer sends the policy again before each envelope expires. Only its sequence and times are new then.
 const renews = (previous: Stored, next: PolicyHead) => authority({ ...previous, seq: next.seq }) === authority(next)
 function follows(previous: Stored, next: PolicyHead) {
-  if (next.seq < previous.seq || canonical(binding(previous)) !== canonical(binding(next))) return false
+  if (next.seq < previous.seq || installation(previous) !== installation(next)) return false
   if (next.seq === previous.seq) return next.iat > previous.iat && authority(previous) === authority(next)
   // A higher switch or withdrawal sequence can carry the same immutable revision.
   if (next.revision !== null && next.revision === previous.revision &&

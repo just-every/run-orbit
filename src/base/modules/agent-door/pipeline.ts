@@ -1,7 +1,7 @@
 import { captureFence, erasedReplay, erasedResult, expireReplayCalls } from './erasure.ts'
 import { offers } from './capabilities.mjs'
 import type { CallNotice, CallResult, DecisionMeta, Principal, Runtime, ToolContext } from './types.ts'
-import { audit, countsTowardDailyLimit, newAudit, recordDecision, outcomeRow, recoverAudit, usage, usageToday, type Evidence, type AuditRow } from './audit.ts'
+import { audit, briefly, countsTowardDailyLimit, keptNames, newAudit, recordDecision, outcomeRow, recoverAudit, usage, usageToday, type Evidence, type AuditRow } from './audit.ts'
 import { policyRefusal, policyState, setupUrl } from './policy-store.ts'
 import { classify, context, digest, runTool, saveCall, selfEscalation, summary, revoked, livePrincipal } from './execution.ts'
 import { decide } from './policy/decide.ts'
@@ -10,10 +10,11 @@ import { canonical } from './policy/document.ts'
 import { durationSeconds } from './policy/document.ts'
 import { validateSchema } from './json-schema.ts'
 import { ignoredArguments, invalidArguments, undeclaredArguments } from './arguments.ts'
-import { ToolRefusal } from './errors.ts'
+import { againFrom, ToolRefusal } from './errors.ts'
 import { businessHold, checkApproval } from './saved-authority.ts'
 import { openApproval, approvalReplay, type SavedApproval } from './approvals.ts'
-import { argumentBytes, HELD_ARGUMENT_BYTES } from './held-payload.ts'
+import { argumentBytes, HELD_ARGUMENT_BYTES, waitingLimit } from './held-payload.ts'
+import { requestReads } from './request-reads.ts'
 import { openReview } from './reviews.ts'
 import { appendEvents } from './events.ts'
 import { acquireDecision, releaseDecision, startExecution, startPending } from './counting.ts'
@@ -24,7 +25,7 @@ import { nativeProof } from './native-proof.ts'
 import { hasToolScope, narrowPrincipal } from './principal.ts'
 import { continuationItem, operationKey, resumeOperation, UnfinishedOperation } from './operation.ts'
 import { auditUnfinishedContinuation } from './continuation-audit.ts'
-import { fixedRead, paidRead, verifiedPage } from './fixed-read.ts'
+import { fixedRead, namedAnswer, paidRead, verifiedPage } from './fixed-read.ts'
 import { activeStanding, asGuard, callKind, heldDigest, kindOf, standingApplies, standingGuard, standingOwner, STANDING_WITHDRAWN, type StandingKind, type StandingRow } from './standing.ts'
 
 export interface PipelineAnswer { result: CallResult; status?: number; scope?: string }
@@ -32,10 +33,12 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
   await expireReplayCalls(rt)
   const row = newAudit(rt, principal, name, door, trace)
   if (operationId !== undefined) row.operation_id = operationId
-  if (name === 'resources/read') row.resource = String((input as { uri: string }).uri)
+  if (name === 'resources/read') row.resource = briefly(String((input as { uri: string }).uri), 2048)
   let claimKey: string | null = null
   let confirmRead: (() => Promise<void>) | undefined
-  let notice: CallNotice | undefined
+  // The tool this call reached, for what the catch below says about its words.
+  let reached: ToolDefinition | undefined
+  let notice: CallNotice | undefined, waits: CallResult | undefined
   let evidence: Evidence | undefined, owned = false, effected = false, locked = false, privateRefusal = false
   let result: CallResult = { outcome: 'refused', decision: null }, status: number | undefined, scope: string | undefined
   // A return inside the try already holds this object when the final checks run.
@@ -48,12 +51,14 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     const optional = name === `${rt.options.seed}.events.list` ? 'events' : name === 'resources/read' ? 'resources' : null
     if (optional && !offers(rt.options.capabilities, optional)) return refuse('capability_not_declared', { capability: optional })
     const tool = resourceTool ?? rt.tools.find(tool => tool.name === name && (door !== 'mcp' || tool.exposure !== 'invoke'))
-    if (!tool) { status = 400; return refuse('tool_not_found', { name }) }
+    if (!tool) { status = 400; return refuse('tool_not_found', { name: briefly(name) }) }
+    reached = tool
     if (tool.authority === 'none') row.authority = 'none'
     const raw = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : null
     const properties = tool.inputSchema.properties ?? {}
     const declared = Object.fromEntries(Object.entries(raw ?? {}).filter(([key]) => Object.hasOwn(properties, key)))
-    row.ignored_arguments = Object.keys(raw ?? {}).filter(key => !Object.hasOwn(properties, key)).sort()
+    const ignored = Object.keys(raw ?? {}).filter(key => !Object.hasOwn(properties, key)).sort()
+    row.ignored_arguments = keptNames(ignored)
     const key = !tool.readOnly && typeof raw?.idempotency_key === 'string' && raw.idempotency_key.length > 0 && raw.idempotency_key.length <= 200 && !raw.idempotency_key.includes('\0') ? raw.idempotency_key : null
     if (key !== null) {
       const erased = await erasedReplay(rt, principal.agent.id, key, operationId)
@@ -101,7 +106,8 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       const ctx = context(rt, principal, door, [], approvers)
       const disposition = { agents_paused: 'paused', policy_unset: 'unset', policy_unavailable: 'unavailable' }[refusal.code] ?? 'none'
       let classes: Awaited<ReturnType<typeof classify>> = []
-      if (validInput) try {
+      // Under Pause no tool code runs. The record names the tool, its agent and person, and no computed facts.
+      if (validInput && refusal.code !== 'agents_paused') try {
         const target = await nativeTarget(tool, args, ctx)
         if (name !== 'resources/read') row.resource = target
         classes = await classify(tool, args, ctx)
@@ -114,7 +120,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     // Argument detail starts here, after access, Pause, Stop and an unavailable policy have had their answer.
     // An embedded caller's undefined value was never sent.
-    const undeclared = row.ignored_arguments.filter(key => raw![key] !== undefined)
+    const undeclared = ignored.filter(key => raw![key] !== undefined)
     if (undeclared.length) notice = ignoredArguments(tool, undeclared)
     const refuseUndeclared = (code: string, names: string[]) => { notice = undefined; return refuse(code, undeclaredArguments(tool, names)) }
     if (tool.continuationItem && !validInput) return refuse('invalid_arguments', invalidArguments(tool, input, declared))
@@ -124,8 +130,8 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     claimKey = key === null ? null : operationId === undefined ? key : operationKey(operationId, name, key, item)
     let ctx = context(rt, principal, door, [], approvers)
     if (!tool.readOnly && !key) return refuse('idempotency_key_required', validInput ? undefined : invalidArguments(tool, input, declared))
-    if (tool.widens === false && row.ignored_arguments.length) return refuseUndeclared('invalid_arguments', row.ignored_arguments)
-    if (tool.authority === 'none' && row.ignored_arguments.length) return refuseUndeclared('undeclared_arguments', row.ignored_arguments)
+    if (tool.widens === false && ignored.length) return refuseUndeclared('invalid_arguments', ignored)
+    if (tool.authority === 'none' && ignored.length) return refuseUndeclared('undeclared_arguments', ignored)
     let previous: { outcome: string | null; decision_id: string } | undefined
     const requestDigest = await digest({ name, arguments: declared, ...(principal.clientId === undefined ? {} : { client_id: principal.clientId }) })
     let approvedRead: SavedApproval | undefined
@@ -148,6 +154,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (!validInput) return refuse('invalid_arguments', invalidArguments(tool, input, declared))
     const cached = previous?.outcome ? await approvalReplay(rt, JSON.parse(previous.outcome)) : undefined
     if (cached?.code === 'subject_erased') { row.replay_of = previous!.decision_id; return refuse('subject_erased') }
+    if (cached?.outcome === 'pending') waits = cached
     // A successful read replay performs a new native read. The polling
     // credential cannot supply authority missing from the original hold.
     const reread = approvedRead && cached?.outcome === 'done'
@@ -306,7 +313,12 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
           paid ? { ...reread!, readExecutionId: paid.fixedRead } : reread)
         if (fresh.result.outcome !== 'done') { result = fresh.result; return { result } }
         confirmRead = paid ? () => paid.confirm(policy, fresh.confirmRead!) : fresh.confirmRead
-        result = paid ? verifiedPage(fresh.result, cached) : { ...cached, ...fresh.result }
+        if (paid) result = verifiedPage(fresh.result, cached)
+        else {
+          const named = namedAnswer(tool, fresh.result, cached)
+          result = named.result
+          if (named.notice) notice = notice ? { ...notice, message: `${notice.message} ${named.notice.message}` } : named.notice
+        }
       } else result = { ...cached, decision: { ...meta, id: row.id } }
       row.replay_of = previous.decision_id; row.outcome = 'replayed'
       return { result }
@@ -320,12 +332,22 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (rt.admission?.businessAuthority && rt.admission.seq !== state.seq) return refuse('approval_evidence_changed')
       const carried = argumentBytes(args)
       if (carried > HELD_ARGUMENT_BYTES) return refuse('held_call_too_large', { max_bytes: HELD_ARGUMENT_BYTES, sent_bytes: carried })
+      const full = await waitingLimit(rt, principal, !!rt.admission?.businessAuthority, requestDigest, carried)
+      // A read has no key of its own: at the limit it still finds the request that waits for these arguments.
+      if (full?.same && key === null) { row.outcome = 'replayed'; result = { ...full.waits!, decision: { ...meta, id: row.id } }; return { result } }
+      if (full) return refuse('too_many_waiting', full.fields)
       if (tool.fixedRead) evidence.fixedRead = await fixedRead(tool, args, ctx, target)
+      const reads = await requestReads(tool, args, ctx)
+      if (reads && tool.revision && expected !== undefined) {
+        // The records were read under the revision the agent expected, or it is not what the agent saw.
+        const current = await tool.revision(args, ctx)
+        if (expected !== current) return refuse('revision_conflict', { current_revision: current })
+      }
       await startPending(rt, row, principal, state, evidence, claim)
       owned = key !== null
       result = await openApproval(rt, { decision_id: row.id, revision: state.revision, tool: name, args, digest: requestDigest, key, claimKey,
         classes, principal, businessAuthority: rt.admission?.businessAuthority, summary: savedSummary, summary_sha256, approvers: decision.approvers!, expires_at: new Date(rt.now() + durationSeconds(decision.wait)! * 1000).toISOString(), door, evidence,
-        ...(kind ? { standing: kind } : {}), result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) }, state)
+        ...(kind ? { standing: kind } : {}), ...(reads ? { reads } : {}), result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) }, state)
       if (result.outcome !== 'pending') return { result }
       effected = true
       await saveCall(rt, principal, claimKey, result)
@@ -345,7 +367,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (standing && result.outcome === 'done') result.receipt = { id: crypto.randomUUID(), decision_id: row.id, standing_approval: standing.id,
         approved_by: [standing.native_owner], prepared_by: preparedBy(principal), yes: 'standing' }
       // A tool that put the guard in its own write refuses there. Say why, so that the agent asks again.
-      else if (standing && result.code !== 'output_invalid' && !await activeStanding(rt, state, standing.surface)) result = { ...result, code: STANDING_WITHDRAWN, message: undefined, fields: undefined }
+      else if (standing && result.code !== 'output_invalid' && !await activeStanding(rt, state, standing.surface)) result = { ...result, code: STANDING_WITHDRAWN, message: undefined, fields: undefined, untrusted: undefined }
       if (result.outcome === 'done' && decision.result === 'review') result.review = await openReview(rt, name, principal, row.id, evidence, run.undo, door, savedSummary)
       if (result.code && result.code !== 'output_invalid') effected = false
       if (effected) await saveCall(rt, principal, claimKey, result)
@@ -354,7 +376,12 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     return { result }
   } catch (cause) {
-    if (cause instanceof ToolRefusal) return refuse(cause.code, cause.details, cause.message)
+    if (cause instanceof ToolRefusal) {
+      // A repeat of a waiting request that the tool refuses for now: the request is still there.
+      const refusal = refuse(cause.code, waits && againFrom(cause.details) !== undefined ? { ...cause.details, status: 'pending', approval: waits.approval, ...(waits.business_request ? { business_request: waits.business_request } : {}) } : cause.details, cause.message)
+      if (cause.untrusted ?? reached?.untrusted) refusal.result.untrusted = true
+      return refusal
+    }
     row.outcome = 'failed'; status = 500
     const failed = refuse('execution_failed')
     if (owned && effected) await saveCall(rt, principal, claimKey, result)
