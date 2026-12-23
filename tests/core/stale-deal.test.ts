@@ -23,5 +23,10 @@ test('OPP-007 a deal somebody called again is no longer stale, and a quiet one s
   assert.equal(await moved(),1,'The timeline says why it left NOW');
   await runOrbitTimers(f.db);
   assert.equal(await moved(),1);
+  const colleague=await (await f.request('settings/operators','POST',{email:'colleague@stale.example.test',displayName:'Colleague'})).json() as {id:string};
+  await f.records.save('opportunity',{title:'Quiet',stage_id:f.stage,value_cents:0,owner_id:colleague.id},f.actor,quiet);
+  assert.equal(await f.db.prepare("SELECT count(*) n FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id WHERE r.record_id=? AND t.kind='owner.changed'").bind(quiet).first('n'),1);
+  await runOrbitTimers(f.db);
+  assert.deepEqual((await queue())[1],stale,'Handing a quiet deal to a colleague is not contact with the customer');
  }finally{await f.dispose();}
 });
