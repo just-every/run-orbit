@@ -36,7 +36,7 @@ Official references: [record exports](https://knowledge.hubspot.com/import-and-e
 
 ## Pipedrive
 
-Export People, Organizations, Deals and Notes separately under Tools and apps → Export data → CSV. Include system IDs and linked-record IDs. The documented English ID labels include Person - ID, Organization - ID and Deal - ID. Other selected headers vary; map them explicitly. Export notes separately with their note ID, content, occurrence time and linked records. Include people without deals.
+Export People, Organizations, Deals and Notes separately under Tools and apps → Export data → CSV. Include system IDs and linked-record IDs. The documented English ID labels include Person - ID, Organization - ID and Deal - ID. Orbit suggests the English column names, with or without the record type before them, and takes the work address and phone when a person has several; check every other column yourself. A website column may hold the address of a home page; a deeper page is refused, because it does not say whose domain it is. Map the deal's status, currency, created date and closed date, or a won deal comes in open. Export notes separately with their note ID, content, occurrence time and linked records. Include people without deals.
 
 Map the primary email's Marketing status to permission and custom do-not-contact fields to do-not-contact. Unsubscribed or bounced addresses remain stopped. A People export does not establish that independently retained email suppression statuses with no surviving person are complete; supply a separate suppression CSV from your available suppression source too.
 
