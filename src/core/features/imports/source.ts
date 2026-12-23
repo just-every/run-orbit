@@ -1,16 +1,16 @@
 import { parseCsv } from '../../shared/csv';
 import { canonicalJson,sha256,type SourceBundle,type SourceRecord } from '../../../modules/import-kit/d1/index';
-import { customFieldKinds,fields,missingIdentityMapping,type ImportInput } from './contracts';
+import { customFieldKinds,fields,maxFileRows,missingIdentityMapping,type ImportInput } from './contracts';
 export interface Row {ownerMapping?:{value:string;ownerId:string|null;ownerName:string|null;explicit:boolean};kind:string;id:string;data:Record<string,string>;custom:Record<string,string>;source:SourceRecord;separator:string;unmapped:string[];reviewColumns?:Record<string,number>;error?:string;derivedContacts?:Row[]}
 export interface ConnectedSource {artifacts:SourceBundle['artifacts'];diagnostics:SourceBundle['diagnostics'];errors:Record<string,string>;values?:Record<string,Record<string,string>>}
 export function readImport(input:ImportInput,connected?:ConnectedSource){
  const namespace=`orbit:${input.vendor}:${input.account}`,source:SourceBundle={records:[],artifacts:[],diagnostics:[]},rows:Row[]=[];
- if(new Set(input.files.map(f=>f.kind)).size!==input.files.length)throw new Error('Choose at most one file of each type.');
+ if(new Set(input.files.map(f=>`${f.kind}/${f.name}`)).size!==input.files.length)throw new Error('Give each file of one type its own name.');
  for(const file of input.files){
   const customFields=file.customFields??[];
   if(Object.keys(file.mapping).some(key=>!fields[file.kind].includes(key)))throw new Error('Unknown mapping field.');
   const parsed=parseCsv(file.csv.replace(/^\uFEFF/,'')),headers=parsed.shift();if(!headers?.length||new Set(headers).size!==headers.length)throw new Error('Each CSV needs unique column headers.');
-  if(parsed.length>1000)throw new Error('Each file supports up to 1,000 rows per reviewed import.');
+  if(parsed.length>maxFileRows)throw new Error('Each file supports up to 1,000 rows per reviewed import.');
   if(Object.values(file.mapping).some(header=>!headers.includes(header)))throw new Error('A mapped column is absent from its file.');
   if(customFields.length&&!customFieldKinds.has(file.kind))throw new Error(`A ${file.kind} file has no custom fields.`);
   if(customFields.some(header=>!headers.includes(header)||Object.values(file.mapping).includes(header))||new Set(customFields).size!==customFields.length)throw new Error('Each custom field must be a different column that is not already mapped.');

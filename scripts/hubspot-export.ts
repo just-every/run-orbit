@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {basename, dirname, resolve} from 'node:path';
 import {z} from 'zod';
 import {parseCsv} from '../src/core/shared/csv';
-import {defaultMapping, importInput, type ImportFile} from '../src/core/features/imports/contracts';
+import {defaultMapping, importInput, maxFileRows, type ImportFile} from '../src/core/features/imports/contracts';
 import {bookedMeeting, cancelledMeeting, mailDirection, readableText, unsentMail} from './hubspot-activities';
 import {mailLine, openWork} from './hubspot-switch';
 import {currencyColumn, customColumns, mergedCompany, primaryCompanyColumn, settleTable, sharedDomains, statusColumn, tableChoices, type Table} from './hubspot-tables';
@@ -42,6 +42,7 @@ export interface Subscription extends SourceRow {contactId:string; email:string}
 const marker = 'Orbit: reviewed HubSpot permission';
 const stopMarker = 'Orbit: reviewed HubSpot opt-out';
 const whyColumn = 'HubSpot email stop';
+const fileBytes = 2_000_000;
 const csv = (rows:string[][]) => rows.map(row => row.map(value => '"' + value.replaceAll('"','""') + '"').join(',')).join('\r\n');
 
 function readCsv(original:string, file:string, required:string[]) {
@@ -301,10 +302,32 @@ export async function readHubSpotExport(manifestPath:string, now=Date.now()) {
    if(!members.some(member=>member.id===id && member.active)) throw new Error(`Approved member ${id} is absent from the active HubSpot users export.`);
   }
  }
- const input = importInput.parse({vendor:'hubspot',account:config.account,files,requireDealValues:true});
+ const input = importInput.parse({vendor:'hubspot',account:config.account,files:files.flatMap(file=>splitFile(file,rows)),requireDealValues:true});
  const digest = createHash('sha256').update(JSON.stringify([...hashes.values()])).digest('hex');
  return {input, config, rows, rejected, warnings, subscriptions, members, digest,
   sharedDomains:sharedDomains(companies),atTheSwitch:openWork(contacts,mails,leaveAlone,now)};
+}
+
+/** Orbit reads a limited number of rows from one file. A longer list goes as several files of the same review,
+ * and each source row keeps the place where Orbit reports on it. */
+function splitFile(file:ImportFile, origins:SourceRow[]):ImportFile[] {
+ const [headers, ...values] = parseCsv(file.csv.replace(/^\uFEFF/,''));
+ if(values.length<=maxFileRows && Buffer.byteLength(file.csv)<=fileBytes) return [file];
+ const parts:string[][][] = [], places:{part:number; row:number}[] = [], width = (row:string[]) => Buffer.byteLength(csv([row]))+2;
+ let size = Infinity;
+ for(const value of values){
+  if(size+width(value)>fileBytes || parts.at(-1)!.length>maxFileRows){parts.push([headers]); size = width(headers);}
+  parts.at(-1)!.push(value);
+  size += width(value);
+  places.push({part:parts.length-1,row:parts.at(-1)!.length});
+ }
+ const name = (part:number) => part ? file.name.replace(/(\.[^.]*)?$/,`-${part+1}$1`) : file.name;
+ for(const origin of origins){
+  if((origin.reviewKind ?? origin.kind)!==file.kind || (origin.reviewFile ?? origin.file)!==file.name) continue;
+  const place = places[(origin.reviewRow ?? origin.row)-2];
+  if(place) Object.assign(origin,{reviewFile:name(place.part),reviewRow:place.row});
+ }
+ return parts.map((part,index) => ({...file,name:name(index),csv:csv(part)}));
 }
 
 function stopFlag(value:string|undefined) {
