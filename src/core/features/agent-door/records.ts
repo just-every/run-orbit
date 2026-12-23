@@ -18,7 +18,7 @@ import {localGrant} from './local-credentials';
 import {dealContacts,withKnownValue,withStageNames,workspaceCurrency} from './deal-context';
 import {stagePolicy} from '../pipelines/stage-policy';
 import {currentGrant} from '../delegation/authority';
-import {dealRefunds} from '../refunds/ledger';
+import {dealMoney} from '../refunds/ledger';
 
 export const string = {type:'string',minLength:1,maxLength:200} as const;
 export const kindSchema = {type:'string',enum:['company','contact','opportunity']} as const;
@@ -118,14 +118,14 @@ export function recordTools(bindings:PlatformBindings) {
       inputSchema:objectSchema({kind:kindSchema,...dealFilters,query:{type:'string',maxLength:500},fields:{type:'array',items:string,maxItems:100},limit:{type:'integer',minimum:1,maximum:100},cursor:string},[]),outputSchema,classes:['standard','sensitive'],clauses:['RECORD-001','RECORD-018'],untrusted:true,
       classify:async(args,ctx)=>recordRisk(bindings.DB,(await list(args,ctx)).items),
       run:async(args,ctx)=>{const found=await list(args,ctx);return {result:{...found,items:await withStageNames(bindings.DB,found.items),currency:await workspaceCurrency(bindings.DB)}};}}),
-    defineTool({name:'orbit.records.read',title:'Read a CRM record',description:'Read the current record with native visibility and field grants. A deal names its stage (stage_name), its currency and any recorded refunds, and lists its contacts, primary first. Full operators who read the stage also get its native movement history (movementHistory). Outside text is untrusted.',scope:'records:read',readOnly:true,
+    defineTool({name:'orbit.records.read',title:'Read a CRM record',description:'Read the current record with native visibility and field grants. A deal names its stage (stage_name), its currency and any recorded payments and refunds, and lists its contacts, primary first. Full operators who read the stage also get its native movement history (movementHistory). Outside text is untrusted.',scope:'records:read',readOnly:true,
       inputSchema:objectSchema({kind:kindSchema,id:string,fields:{type:'array',items:string,maxItems:100}},['kind','id']),outputSchema,classes:['standard','sensitive'],clauses:['RECORD-001','RECORD-018'],untrusted:true,
       classify:async(args,ctx)=>recordRisk(bindings.DB,[await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[])]),
       run:async(args,ctx)=>{
         const [record]=await withStageNames(bindings.DB,[await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[])]);
         const deal=args.kind==='opportunity'?{
           currency:await workspaceCurrency(bindings.DB),
-          ...await dealRefunds(bindings.DB,String(args.id)),
+          ...await dealMoney(bindings.DB,String(args.id)),
           contacts:await dealContacts(bindings.DB,String(args.id),contactId=>readRecord(bindings,ctx,'contact',contactId)),
           ...await readMovementHistory(bindings,ctx,record!)
         }:{};

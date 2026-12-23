@@ -117,6 +117,14 @@ payment or a signed contract. Closing a deal again the same way answers
 refused. Only a person reopens a deal, on the deal’s page. Email that closing
 cancelled stays cancelled.
 
+When the customer pays, record it with `orbit.payments.record`
+(`records:write`): the deal, where you read it, the payment’s own `reference`
+there, `amount_minor`, `currency`, `paid_at` and the `bill` it pays. Save what
+arrived, tax included, also when it differs from the bill. `orbit.records.read`
+then returns `payments` and their sum as `paid`. Neither there means no payment
+is recorded, not that nothing was paid. Orbit makes no bills: keep those in the
+billing tool and compare.
+
 When a payment tool gives money back, record it with `orbit.refunds.record`
 (`records:write`): the deal, the tool’s name, the refund’s own `reference`,
 `amount_minor`, `currency` and `refunded_at`. `orbit.records.read` then returns
@@ -2248,6 +2256,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.obligations.accept` | `handoffs:write` | standard |
 | `orbit.operations.read` | `operations:read` | standard |
 | `orbit.opp.lifecycle` | `records:write` | standard |
+| `orbit.payments.record` | `records:write` | standard |
 | `orbit.pipelines.list` | `records:read` | standard |
 | `orbit.pipelines.save` | `pipelines:write` | standard, destructive |
 | `orbit.proposals.list` | `records:read` | standard |
