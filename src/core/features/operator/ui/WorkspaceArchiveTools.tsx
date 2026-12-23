@@ -53,7 +53,7 @@ export function WorkspaceArchiveTools(){
    <ArchiveProgress status={exportState}/>
    <div className="workspace-archive__actions"><button disabled={!!busy} onClick={()=>void run('export',()=>prepareArchive(exportId,updateExport,()=>stop.current))}>{exportId?'Resume export':'Prepare export'}</button>
    {busy==='export'&&<button onClick={()=>{stop.current=true;setPaused(true);}}>Pause after current part</button>}
-   {exportId&&exportState?.state!=='aborted'&&<button disabled={!!busy} onClick={async()=>{if(await ask({title:'Discard export',description:'Discard this export snapshot?',confirmLabel:'Discard export'})!==null)void run('cancel',()=>abortArchive('exports',exportId,updateExport),'export');}}>Discard export</button>}</div>
+   {exportId&&exportState?.state!=='aborted'&&<button disabled={!!busy} onClick={async()=>{if(await ask({title:'Discard export',description:'This removes the copy Orbit keeps for downloading. Your records do not change, and a file you have already downloaded stays on your computer.',confirmLabel:'Discard export'})!==null)void run('cancel',()=>abortArchive('exports',exportId,updateExport),'export');}}>Discard export</button>}</div>
    {failure(['export'])}
    {exportState?.state==='preparing'&&<p role="status">The snapshot is being prepared in bounded parts. Workspace edits can continue; pause and resume this transfer without changing its snapshot.</p>}
    {exportState?.state==='ready'&&<a className="workspace-archive__download" href={archiveUrl('exports',exportState.id,'/download')} download>Download completed archive</a>}
