@@ -1,3 +1,4 @@
+import {sourceMoment} from '../src/core/features/imports/source-time';
 import {mailDirection, type ActivityItem} from './hubspot-activities';
 import type {Table} from './hubspot-tables';
 
@@ -28,14 +29,27 @@ export function openWork(contacts:Table, mails:Mail[], leaveAlone:Map<string,str
  const shares = (a:Mail,b:Mail) => a.contacts.some(id=>b.contacts.includes(id)) || a.deals.some(id=>b.deals.includes(id));
  const unanswered = history.filter((mail,index)=>mail.from==='customer' && Date.parse(mail.at)>now-30*day && !history.slice(index+1).some(later=>shares(mail,later)))
   .map(({id,at,subject,contacts,deals})=>({email:id,at,subject,contacts,deals,leaveAlone:contacts.map(contact=>leaveAlone.get(contact)).find(Boolean) ?? null}));
- return {midSequence,unanswered};
+ // HubSpot logs no email for a form, so the contact's newest form is all there is to say that somebody asked.
+ const form = column('recent conversion'), submitted = column('recent conversion date');
+ const newest = new Map(history.flatMap(mail=>mail.contacts.map(contact=>[contact,mail.at] as const)));
+ const enquiries = submitted<0 ? [] : contacts.rows.filter(row=>row[submitted]?.trim()).map(row=>{
+  const contact = row[record].trim();
+  return {contact,form:form<0 ? '' : row[form]?.trim() ?? '',submitted:row[submitted].trim(),newestMail:newest.get(contact) ?? null,leaveAlone:leaveAlone.get(contact) ?? null};
+ });
+ return {midSequence,unanswered,enquiries,since:new Date(now-30*day).toISOString()};
 }
 type OpenWork = ReturnType<typeof openWork>;
 
-/** The same work with the records to open in Orbit; null when a record did not come. */
-export const inOrbit = ({midSequence,unanswered}:OpenWork, find:(kind:'contact'|'deal',id:string)=>string|null) => ({
+/** The same work with the records to open in Orbit; null when a record did not come. The export gives the time of a form on the
+ * workspace's clock. Any later email with the person answers it, or stands under `unanswered` itself. */
+export const inOrbit = ({midSequence,unanswered,enquiries,since}:OpenWork, timezone:string, find:(kind:'contact'|'deal',id:string)=>string|null) => ({
  midSequence:midSequence.map(row=>({...row,orbitContact:find('contact',row.contact)})),
  unanswered:unanswered.map(row=>({...row,orbitContacts:row.contacts.map(id=>find('contact',id)),orbitDeals:row.deals.map(id=>find('deal',id))})),
+ unansweredForms:enquiries.flatMap(({submitted,newestMail,...row})=>{
+  const at = sourceMoment(submitted,timezone);
+  if(!at) throw new Error(`Orbit cannot read the Recent Conversion Date “${submitted}” of contact ${row.contact}.`);
+  return at<since || newestMail && Date.parse(newestMail)>Date.parse(at) ? [] : [{...row,at,orbitContact:find('contact',row.contact)}];
+ }),
 });
 
 /** One line for each reason, with a few of its rows. The receipt file keeps every row. */

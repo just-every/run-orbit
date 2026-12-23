@@ -18,6 +18,8 @@ Every other column in a generic spreadsheet comes in as a custom field with the 
 
 Contacts need no ID column when every row has an email address: Orbit recognises each contact by email (ignoring capitals and spaces) when you import again. Rows with a missing or invalid email are not imported. Keep the import name and the emails the same when you re-import; file names and row order do not matter. If addresses may change, choose your own ID column from the first import. A chosen ID column with an empty cell is not imported. Companies, deals and notes always need an ID column, as do HubSpot and Pipedrive records. Generic CSV gets the same review, Do not contact safeguards and undo as vendor exports.
 
+If the company sold from a sheet kept by hand, or from a shared mail folder, an agent on the owner’s computer can write both as files and bring them in together, letters and open tasks included: see [Move a sheet and a mail folder](../../tools/sheet-move.md).
+
 Orbit emails only people who agreed to it. Unless your file has a permission column saying `subscribed`, new contacts are marked **Do not contact**, and the review says how many. If you have their permission, choose **I confirm they agreed to hear from us** before the dry run.
 
 ## Zoho CRM and other CRMs

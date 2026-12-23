@@ -18,7 +18,7 @@ import {namedCompanies} from './named-companies';
 import {earlierRecords} from './earlier-records';
 import {dealValue} from './deal-currency';
 import {isDomain,websiteDomain} from './website';
-import {taskDone,taskPriority} from './activity';
+import {taskCancelled,taskDone,taskPriority,taskType} from './activity';
 import type {MailStop} from '../../shared/mail-stop';
 
 /** A custom field keeps a whole number or decimal as a number, and everything else as text. */
@@ -186,10 +186,11 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(row.kind==='task'){
    const associations=['deal','contact','company'].flatMap(kind=>linked(row,kind,`${kind}_ids`).map(recordId=>({kind:kind==='deal'?'opportunity':kind,recordId}))),primary=associations[0];
    if(!primary)throw new Error('A task requires at least one explicit record association.');
+   if(taskCancelled(data.status))throw new Error('This task was cancelled, so it does not come as work to do.');
    const notes=written(data.text)??'',dueAt=sourceMoment(data.due_at,timezone);
    if(notes.length>20000)throw new Error('Task notes exceed 20,000 characters. Export a shorter note explicitly.');
    if(!data.title||data.title.length>300||!dueAt)throw new Error('Task needs a title and a valid due time.');
-   const task=newTask({title:data.title,recordType:primary.kind as any,recordId:primary.recordId,ownerId:ownerMapping?.ownerId??null,dueAt,priority:taskPriority(data.priority),type:data.task_type==='CALL'?'call':data.task_type==='EMAIL'?'email':data.task_type==='MEETING'?'meeting':'other',notes,recurrence:'none',timezone,reminderMinutes:null},context.authorization.principalId,at);
+   const task=newTask({title:data.title,recordType:primary.kind as any,recordId:primary.recordId,ownerId:ownerMapping?.ownerId??null,dueAt,priority:taskPriority(data.priority),type:taskType(data.task_type),notes,recurrence:'none',timezone,reminderMinutes:null},context.authorization.principalId,at);
    Object.assign(native,task,{id,series_id:nativeId(namespace,'task-series',row.id),status:taskDone(data.status)?'completed':'open'});
    const seriesId=native.series_id,entryId=nativeId(namespace,'task-entry',row.id),series={row:{id:seriesId,cancelled_at:null,cancelled_by:null,created_at:at},links:[]};
    const entry={row:{id:entryId,kind:'task.created',occurred_at:at,recorded_at:at,actor_type:'import',actor_id:namespace,source:input.vendor,payload_json:JSON.stringify({taskId:id,title:data.title,ownerId:task.owner_id,dueAt:task.due_at,status:native.status,importSource:provenance})},links:associations.map(record=>({timeline_entry_id:entryId,record_type:record.kind,record_id:record.recordId})).sort((a,b)=>`${a.record_type}:${a.record_id}`.localeCompare(`${b.record_type}:${b.record_id}`)),taskId:id};

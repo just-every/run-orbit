@@ -7,12 +7,14 @@ import {credentials, loopback, privateText} from './capture-proof/input.mjs';
 import {nativeId} from '../src/core/features/imports/source';
 import {readHubSpotExport, type Finding, type SourceRow} from './hubspot-export';
 import {byReason, inOrbit} from './hubspot-switch';
+import {dealMoney, inCharge, type DealTotals} from './move-totals';
 
 type Export = Awaited<ReturnType<typeof readHubSpotExport>>;
 export type RequestOrbit = (path:string, method?:'GET'|'POST', body?:unknown) => Promise<Response>;
 export const reviewKey = z.object({id:z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/),fingerprint:z.string().regex(/^[a-f0-9]{64}$/)});
 interface Settings {
  owner:{editable:boolean}|null;
+ workspace:{currency:string;timezone:string};
  operators:{id:string;email:string;display_name:string;status:string;collaborator:number}[];
  stages:{id:string;name:string;pipeline_name:string}[];
 }
@@ -21,7 +23,8 @@ interface ReviewRow {
 }
 export interface Review extends z.infer<typeof reviewKey> {
  rows:ReviewRow[];
- owners:{value:string;ownerId:string|null;count:number}[];
+ owners:{value:string;ownerId:string|null;ownerName:string|null;count:number}[];
+ dealTotals:DealTotals;
  diagnostics:{code:string;location?:{artifact:string;row:number}}[];
 }
 interface Job {state:string;checkpoint:number}
@@ -90,7 +93,7 @@ export async function prepareMove(request:RequestOrbit, source:Export, admit:boo
   return [from,to===null ? null : operatorIds.get(to)??null];
  }));
  const review = await json<Review>(request,'imports/dry-run','POST',{...source.input, stages, owners});
- return {review, warnings, rejected, added};
+ return {review, warnings, rejected, added, workspace:settings.workspace};
 }
 
 export async function moveReceipt(request:RequestOrbit, source:Export, prepared:Awaited<ReturnType<typeof prepareMove>>, apply=false,
@@ -110,7 +113,7 @@ export async function moveReceipt(request:RequestOrbit, source:Export, prepared:
   } else if(outcome.status==='rejected') omitted.push({...location(row),reason:outcome.reason});
   else if(outcome.reason) deviations.push({...location(row),reason:outcome.reason});
  }
- if(apply)await ownerSettings(request);
+ const {currency,timezone} = apply ? (await ownerSettings(request)).workspace : prepared.workspace;
  const job = apply ? await applyReview(request,review,progress) : null;
  if(apply && source.members.length){
   const {owners}=await json<{owners:{email:string}[]}>(request,'imports/owners');
@@ -135,12 +138,12 @@ export async function moveReceipt(request:RequestOrbit, source:Export, prepared:
  }
  const notCarried = new Set(omitted.map(row=>`${row.kind}:${row.id}`));
  const linked = new Map(source.rows.flatMap(row=>{const recordId=outcomes.get(reviewLocation(row))?.recordId; return recordId ? [[`${row.kind}:${row.id}`,recordId] as const] : [];}));
- const atTheSwitch = inOrbit(source.atTheSwitch,(kind,id)=>notCarried.has(`${kind}:${id}`) ? null : linked.get(`${kind}:${id}`) ?? nativeId(`orbit:hubspot:${source.input.account}`,kind,id));
+ const atTheSwitch = inOrbit(source.atTheSwitch,timezone,(kind,id)=>notCarried.has(`${kind}:${id}`) ? null : linked.get(`${kind}:${id}`) ?? nativeId(`orbit:hubspot:${source.input.account}`,kind,id));
  const rows = [...source.rows,...source.members,...source.subscriptions];
  return {review:reviewKey.parse(review),job,addedMembers:added,counts:totals(rows,omitted,apply),
   ...(apply ? {} : {eligible:totals(rows,omitted,true)}),
   reportedNotCarried:omitted,warnings:deviations,sharedDomains:source.sharedDomains,atTheSwitch,
-  unassignedOwners:review.owners.filter(owner=>!owner.ownerId).map(({count})=>({count})),
+  deals:dealMoney({...review,currency}),inCharge:inCharge(review),
   ...(source.config.subscriptions ? {subscriptionType:source.config.subscriptions.type} : {})};
 }
 

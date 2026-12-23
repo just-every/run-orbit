@@ -4,6 +4,7 @@ import {basename, dirname, resolve} from 'node:path';
 import {z} from 'zod';
 import {defaultMapping, fields, importInput, kinds, type ImportFile, type ImportKind} from '../src/core/features/imports/contracts';
 import {parseCsv} from '../src/core/shared/csv';
+import {splitFile, writtenCsv} from './import-files';
 
 const linkable = ['company','contact','deal'] as const;
 type Linkable = typeof linkable[number];
@@ -16,7 +17,10 @@ const manifestSchema = z.object({
   kind:z.enum(kinds), path:z.string().min(1),
   /** Orbit field to column. `null` leaves out a column Orbit would have recognised. */
   mapping:z.record(z.string(),z.string().nullable()).default({}),
-  customFields:z.array(z.string()).default([]),
+  /** Columns to keep as fields of the record, under their own name or, as `{"column":"name"}`, under another. */
+  customFields:z.union([z.array(z.string()).transform(names=>Object.fromEntries(names.map(name=>[name,name]))),z.record(z.string(),z.string().min(1))]).default({}),
+  /** The column that names a deal's pipeline, where two pipelines share a stage name. `stages` then says “Pipeline / Stage”. */
+  pipeline:z.string().min(1).optional(),
   /** One column that names a record of any type, as many CRMs write it on notes and tasks. */
   parent:z.string().min(1).optional(),
   separator:z.enum([';',',','|']).default(';'),
@@ -37,8 +41,6 @@ interface Settled {
  rows:{values:string[];row:number}[];
 }
 
-const cell = (value:string) => /[",\r\n]/.test(value) ? `"${value.replaceAll('"','""')}"` : value;
-const written = (rows:string[][]) => rows.map(row=>row.map(cell).join(',')).join('\r\n');
 const linkField = (kind:Linkable) => `${kind}_ids`;
 
 function table(name:string, csv:string){
@@ -58,7 +60,7 @@ function joined(files:Settled[]):SourceFile{
  if(new Set(files.map(file=>file.separator)).size>1) throw new Error(`${files.map(file=>file.name).join(' and ')} need the same separator.`);
  if(files.length===1){
   const {kind,name,mapping,separator,headers,rows} = first;
-  return {kind,name,mapping,separator,...custom.length?{customFields:custom}:{},csv:written([headers,...rows.map(({values})=>values)]),rows:rows.map(({row})=>({file:name,row}))};
+  return {kind,name,mapping,separator,...custom.length?{customFields:custom}:{},csv:writtenCsv([headers,...rows.map(({values})=>values)]),rows:rows.map(({row})=>({file:name,row}))};
  }
  const mapping = Object.fromEntries([...new Set(files.flatMap(file=>Object.keys(file.mapping)))].map(field=>[field,`Orbit: ${field}`]));
  const columns = files.map(file=>new Map(file.headers.map((header,index)=>[file.customFields.includes(header) ? header : `${file.name}: ${header}`,index])));
@@ -69,7 +71,7 @@ function joined(files:Settled[]):SourceFile{
   ...others.map(header=>values[columns[index].get(header)??-1]??''),
  ]})));
  return {kind:first.kind,name:files.map(file=>file.name).join(' + '),mapping,separator:first.separator,...custom.length?{customFields:custom}:{},
-  csv:written([[...Object.values(mapping),...others],...table.map(({values})=>values)]),rows:table.map(({place})=>place)};
+  csv:writtenCsv([[...Object.values(mapping),...others],...table.map(({values})=>values)]),rows:table.map(({place})=>place)};
 }
 
 /** Read the manifest and its files, and settle what one file alone cannot say: copies of a record, and which type a parent is. */
@@ -91,7 +93,18 @@ export async function readCsvExport(path:string){
    for(const row of rows) row.push(Number(row[at])>0 ? String(Number((1/Number(row[at])).toFixed(12))) : row[at]);
    headers.push(header);
   }
-  return {...file,name,headers,rows:rows.map((values,row)=>({values,row:row+2})),mapping};
+  const stage = mapping.stage, pipeline = file.pipeline;
+  if(pipeline){
+   if(file.kind!=='deal' || !stage) throw new Error(`${name}: “pipeline” belongs to a deal file with a stage column.`);
+   const [from,to] = [pipeline,stage].map(header=>column(name,headers,header));
+   for(const row of rows) if(row[to]?.trim()) row[to] = `${row[from].trim()} / ${row[to].trim()}`;
+  }
+  const customFields = Object.entries(file.customFields).map(([header,own])=>{
+   const at = column(name,headers,header);
+   if(own!==header && headers.includes(own)) throw new Error(`${name} already has a column “${own}”. Choose another name for “${header}”.`);
+   return headers[at] = own;
+  });
+  return {...file,name,headers,rows:rows.map((values,row)=>({values,row:row+2})),mapping,customFields};
  });
  const known = new Map<string,Set<Linkable>>();
  for(const file of read){
@@ -136,6 +149,7 @@ export async function readCsvExport(path:string){
   }
   return {kind,name,headers,mapping,customFields,separator,rows:sent};
  });
- const files = [...new Set(settled.map(file=>file.kind))].map(kind=>joined(settled.filter(file=>file.kind===kind)));
+ const files = [...new Set(settled.map(file=>file.kind))].flatMap(kind=>splitFile(joined(settled.filter(file=>file.kind===kind))).map(({file,from},_part,parts)=>
+  ({...file,rows:parts.length===1 ? file.rows : file.rows.slice(from,from+parseCsv(file.csv).length-1)})));
  return {manifest,digest,files,copies};
 }

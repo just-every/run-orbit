@@ -3,11 +3,12 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {applyReview, orbitConnection, ownerSettings, reviewKey, type RequestOrbit, type Review} from './move-hubspot';
+import {dealMoney, inCharge} from './move-totals';
 import {byReason} from './hubspot-switch';
 import {readCsvExport} from './csv-manifest';
 
 type Export = Awaited<ReturnType<typeof readCsvExport>>;
-type CsvReview = Review & {heldPeople:number;ratesUsed:{rate:string;deals:number}[]};
+type CsvReview = Review & {heldPeople:number;ratesUsed:{rate:string;deals:number}[];currency:string};
 
 /** Send the files to Orbit's own import review. Nothing is written to the customer records here. */
 export async function planCsvMove(request:RequestOrbit, {manifest,files}:Export){
@@ -30,7 +31,7 @@ export async function planCsvMove(request:RequestOrbit, {manifest,files}:Export)
  });
  const body = await response.json();
  if(!response.ok) throw new Error(`Orbit could not plan this import: ${(body as {error?:string}).error ?? `HTTP ${response.status}`}`);
- return body as CsvReview;
+ return {...body as CsvReview,currency:settings.workspace.currency};
 }
 
 /** Every row of the export is either carried or listed with its reason. */
@@ -54,7 +55,7 @@ export function csvReport({manifest,files,copies}:Export, review:CsvReview){
   }
  }
  return {counts,companiesNamedOnlyByPeople:own.get(false)?.filter(row=>row.status==='ready').length??0,
-  email:{permission:manifest.contactability,heldAsDoNotContact:review.heldPeople},rates:review.ratesUsed,notCarried,notes,unassignedOwners:(review.owners??[]).filter(owner=>!owner.ownerId).map(({value,count})=>({owner:value,records:count}))};
+  email:{permission:manifest.contactability,heldAsDoNotContact:review.heldPeople},deals:dealMoney(review),rates:review.ratesUsed,inCharge:inCharge(review),notCarried,notes};
 }
 
 interface Undone {job:{state:string}|null; undo?:{dispositions:{targetKind:string;targetId:string;disposition:string;reason:string}[]}}
