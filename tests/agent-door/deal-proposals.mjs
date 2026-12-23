@@ -100,7 +100,11 @@ try {
   assert.equal(deal.fields.lifecycle, 'open');
   const close = (state, extra = {}) => write('orbit.opp.lifecycle', {id: deals.signed, state, reason: 'Proposal signed', ...extra});
   assert.equal((await close('won', {expected_revision: deal.ref.revision - 1})).refused.code, 'revision_conflict');
-  assert.equal((await close('won', {expected_revision: deal.ref.revision})).changed, true);
+  const day = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+  assert.equal((await close('won', {expected_revision: deal.ref.revision, closed_on: day(3)})).refused.field, 'closed_on');
+  const closed = await close('won', {expected_revision: deal.ref.revision, closed_on: day(-3)});
+  assert.equal(closed.changed, true);
+  assert.equal(closed.closed_at.slice(0, 10), day(-3));
   assert.equal((await close('won')).changed, false);
   assert.equal((await close('lost')).refused.code, 'invalid_arguments');
   const page = (await (await request('/api/v1/opportunities/' + deals.signed, {method: 'GET', headers: owner})).json()).opportunity;

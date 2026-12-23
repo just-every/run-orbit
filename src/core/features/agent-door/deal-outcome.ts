@@ -3,6 +3,7 @@ import type {PlatformBindings} from '../../platform/assets';
 import {revisionGuard} from '../access/mutations';
 import {RecordsRepository} from '../records/repository';
 import {reread} from './answers';
+import {closingTime} from './closing-day';
 import {AgentAccess,agentDatabase} from './native-access';
 import {objectSchema,outputSchema,readRecord,recordUri,standard,string} from './records';
 
@@ -17,27 +18,27 @@ export function dealOutcomeTools(bindings:PlatformBindings) {
     if(lifecycle!=='open'&&lifecycle!==args.state)throw new ToolRefusal('invalid_arguments',`This deal is already recorded as ${lifecycle}. Nothing changed.`,{
       field:'state',reason:`already_${lifecycle}`,
       next:`If that is wrong, ask a person to reopen the deal at ${new URL(`/app/opportunities/${args.id}`,bindings.AUTH_ORIGIN!).href}, then close it again with a new idempotency_key.`});
-    return {access,actor,record};
+    return {access,actor,record,closedAt:await closingTime(bindings.DB,args.closed_on)};
   }
   return [defineTool({
     name:'orbit.opp.lifecycle',title:'Close a deal as won or lost',
-    description:'Close an open deal as won or lost with the reason. Take the reason for a yes or a no from what the customer wrote; use lost for a lead that is junk, a competitor or not a fit. The reason appears in the won and lost reasons report, so keep the wording consistent. Send the deal’s ref.revision from orbit.records.read as expected_revision, so a deal that changed since you read it is refused. Set value_cents with orbit.records.update before closing as won, then read the deal again. Closing takes the deal out of NOW, makes its unsent drafts out of date and cancels its scheduled email. It sends nothing and is a sales result, never a payment or a signed contract. Closing it again the same way returns changed: false with the reason first saved. Record money given back with orbit.refunds.record, not in the reason. Only a person can reopen a closed deal or change won to lost.',
+    description:'Close an open deal as won or lost with the reason. Take the reason for a yes or a no from what the customer wrote; use lost for a lead that is junk, a competitor or not a fit. The reason appears in the won and lost reasons report, so keep the wording consistent. Give closed_on, a day on the company calendar, when the customer decided before today, so the weekly reports count it in the right week. Send the deal’s ref.revision from orbit.records.read as expected_revision, so a deal that changed since you read it is refused. Set value_cents with orbit.records.update before closing as won, then read the deal again. Closing takes the deal out of NOW, makes its unsent drafts out of date and cancels its scheduled email. It sends nothing and is a sales result, never a payment or a signed contract. Closing it again the same way returns changed: false with the reason first saved. Record money given back with orbit.refunds.record, not in the reason. Only a person can reopen a closed deal or change won to lost.',
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['OPP-001','SURFACE-002'],outputSchema,
-    inputSchema:objectSchema({id:string,state:{type:'string',enum:['won','lost']},reason:{type:'string',minLength:1,maxLength:2000}}),
+    inputSchema:objectSchema({id:string,state:{type:'string',enum:['won','lost']},reason:{type:'string',minLength:1,maxLength:2000},closed_on:{type:'string',format:'date'}},['id','state','reason']),
     target:async(args,ctx)=>({kind:'opportunity',id:(await deal(args,ctx)).ref.id}),
     revision:async(args,ctx)=>(await deal(args,ctx)).ref.revision,
     classify:async(args,ctx,completed)=>{
       if(completed){await new AgentAccess(bindings,ctx).fullOperator();return [...completed];}
       await closing(args,ctx);return standard();
     },
-    summary:async(args,ctx)=>({target:{id:String(args.id),name:String((await deal(args,ctx)).fields.title??args.id)},items:[`Record as ${args.state}`,`Reason: ${args.reason}`]}),
+    summary:async(args,ctx)=>({target:{id:String(args.id),name:String((await deal(args,ctx)).fields.title??args.id)},items:[`Record as ${args.state}${args.closed_on?` on ${args.closed_on}`:''}`,`Reason: ${args.reason}`]}),
     run:async(args,ctx)=>{
-      const {access,actor,record}=await closing(args,ctx),id=String(args.id),revision=record.ref.revision,changed=record.fields.lifecycle==='open';
+      const {access,actor,record,closedAt}=await closing(args,ctx),id=String(args.id),revision=record.ref.revision,changed=record.fields.lifecycle==='open';
       if(changed) {
         // The native action commits only while the deal is still at the revision read here.
         access.addDependencyFences(actor,revisionGuard('graph_records',id,actor.workspaceId,revision,'opportunity'),'deal-outcome');
         try {
-          await new RecordsRepository(agentDatabase(bindings.DB,access,actor,ctx)).lifecycle(id,args.state as 'won'|'lost',String(args.reason).trim(),ctx.person.id);
+          await new RecordsRepository(agentDatabase(bindings.DB,access,actor,ctx)).lifecycle(id,args.state as 'won'|'lost',String(args.reason).trim(),ctx.person.id,closedAt);
         } catch(error) {
           const current=(await deal(args,ctx)).ref.revision;
           if(current!==revision)throw new ToolRefusal('revision_conflict','The deal changed during this call. Nothing was recorded.',{current_revision:current,next:reread});
