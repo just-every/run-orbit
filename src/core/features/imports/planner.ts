@@ -48,7 +48,7 @@ const listReason=(value:string|undefined)=>{
 };
 
 export async function prepareImport(input:ImportInput,context:D1ImportContext,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource){
- const db=context.storage.database,{source,rows,namespace,erased}=input.vendor==='csv'?await readWithoutErased(db,input):{...readImport(input,connected),erased:new Map<Row,Row>()},at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
+ const db=context.storage.database,{source,rows,namespace,erased}=input.vendor==='csv'?await readWithoutErased(db,input):{...readImport(input,connected),erased:new Map<Row,{said:Row;record?:string}>()},at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
  source.artifacts.push(...originals);
  const ownerMappingTable=mapImportOwners(rows,input,await importOwners(db));
  // A file imported before other sources assigned deals says nothing of an owner. Without a chosen one it still reads as the same row.
@@ -64,9 +64,9 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  for(const [kind,table] of Object.entries(tables)){const columns=(await db.prepare(`PRAGMA table_info(${table})`).all()).results;shapes[kind]=Object.fromEntries(columns.map(c=>[c.name,c.dflt_value==null?null:c.dflt_value.startsWith("'")?c.dflt_value.slice(1,-1).replaceAll("''", "'"):Number(c.dflt_value)]));}
  const nativeKind=(kind:string)=>['call','meeting','email'].includes(kind)?'note':kind;
  const identityKey=(row:Row)=>row.error?null:row.kind==='contact'?contactEmailKey(row.data.email):row.kind==='company'?companyDomainKey(websiteDomain(row.data.domain),freeMailDomains(settings?.free_mail_domains_json)):null;
- const pointed=await pointedRecords(db,namespace,rows);
+ const pointed=await pointedRecords(db,namespace,[...rows,...[...erased.values()].map(({said})=>said)]);
  const stopEmails=new Set<string>(),asked=new Set<string>(),unsure=new Set<string>(),consentHolds=new Set<string>(),matchEmail=await privacyMatcher(db as unknown as D1Database),activeStops=await activeSuppressionTokens(db as unknown as D1Database),creationStops=await activeSuppressionTokens(db as unknown as D1Database,true);
- const contactKeys=JSON.stringify([...rows,...erased.values()].filter(row=>row.kind==='contact').flatMap(row=>{const address=email(row.data.email??'');return address?[contactEmailKey(address)]:[];}));
+ const contactKeys=JSON.stringify([...rows,...[...erased.values()].map(({said})=>said)].filter(row=>row.kind==='contact').flatMap(row=>{const address=email(row.data.email??'');return address?[contactEmailKey(address)]:[];}));
  const known=new Set((await db.prepare("SELECT email_key AS key FROM contacts WHERE email_key IN(SELECT value FROM json_each(?)) UNION SELECT identity_key AS key FROM record_aliases WHERE record_type='contact' AND identity_key IN(SELECT value FROM json_each(?))").bind(contactKeys,contactKeys).all()).results.map(r=>r.key));
  const emailTokens=new Map<string,string[]>();
  for(const row of rows){if(erased.has(row))continue;if(row.kind==='suppression'){const address=email(row.data.email??'');if(address){stopEmails.add(address);const why=listReason(row.data.reason);if(why==='asked')asked.add(address);else if(why==='unsure')unsure.add(address);}else row.error??='Suppression email is invalid.';}if(row.kind==='contact'){
@@ -75,16 +75,18 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(address&&(positive(row.data.dnc)&&listReason(row.data.dnc)!=='held'||leftList(row.data.permission))){stopEmails.add(address);asked.add(address);}
   else if(address&&(!!row.data.bounce||positive(row.data.quarantined)||positive(row.data.dnc)))stopEmails.add(address);else if(address&&!permission(row)&&!pointed.has(row))consentHolds.add(address);
  }}
- // A stop for somebody erased in Orbit is kept as an anonymous proof, without the address, unless a contact in Orbit has that address now.
- const erasedStops=new Set<string>();
- for(const {kind,data} of erased.values()){
-  const address=email(data.email??'');if(!address||kind!=='suppression'&&!(kind==='contact'&&(positive(data.dnc)||leftList(data.permission)||!!data.bounce||positive(data.quarantined))))continue;
-  if(known.has(contactEmailKey(address))){stopEmails.add(address);if(leftList(data.permission)||positive(data.dnc)&&listReason(data.dnc)!=='held')asked.add(address);}
-  else for(const token of await matchEmail(address))if(!activeStops.has(token))erasedStops.add(token);
- }
  // A person's own stop also holds for the record their row stands for: either side may have another address by now. A bounce is about the address alone.
  const stopRecords=new Map<string,PointedRecord>();
  const stopRecord=(record:PointedRecord,theirs:boolean)=>{stopRecords.set(record.id,record);for(const mailbox of record.mailboxes){stopEmails.add(mailbox);(theirs?asked:unsure).add(mailbox);}};
+ // A stop for somebody erased in Orbit is kept as an anonymous proof, without the address, unless a contact in Orbit or in this file has that address now.
+ const erasedStops=new Set<string>();
+ for(const {said} of erased.values()){
+  const {kind,data}=said,address=email(data.email??''),theirs=leftList(data.permission)||positive(data.dnc)&&listReason(data.dnc)!=='held',person=kind==='contact'?pointed.get(said):undefined;
+  if(person&&theirs)stopRecord(person,true);
+  if(!address||kind!=='suppression'&&!(kind==='contact'&&(theirs||positive(data.dnc)||!!data.bounce||positive(data.quarantined))))continue;
+  if(known.has(contactEmailKey(address))||emailTokens.has(address)){stopEmails.add(address);if(theirs)asked.add(address);}
+  else for(const token of await matchEmail(address))if(!activeStops.has(token))erasedStops.add(token);
+ }
  // A list may name only the address an earlier import brought them under. Whoever has that address now is stopped by it as well.
  const broughtAs=await broughtUnder(db,[...asked,...unsure]);
  for(const record of broughtAs)stopRecord(record,asked.has(record.address));
@@ -127,6 +129,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   }
   references.set(key,id);
  }
+ for(const {said,record} of erased.values())if(record)references.set(`${said.kind}:${said.id}`,record);
  // A linked native contact keeps its company and fields. Do not create an unused company for it.
  for(let index=rows.length-1;index>=0;index--){const row=rows[index];if(row.derivedContacts?.every(contact=>existing.has(contact)||contact.error||duplicates.has(`${contact.kind}:${contact.id}`)))rows.splice(index,1);}
  const ownerSnapshots=await importOwnerSnapshots(db,rows.filter(row=>['contact','company'].includes(row.kind)).map(row=>({kind:row.kind,id:references.get(`${row.kind}:${row.id}`)!})));
@@ -166,7 +169,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(address&&listed.has(address)||row.data.bounce||positive(row.data.quarantined)||positive(row.data.dnc))return 'held';
   return permission(row)?null:'unknown';
  }
- const erasedKeys=new Set([...erased.values()].map(row=>`${row.kind}:${row.id}`));
+ const erasedKeys=new Set([...erased.values()].filter(({record})=>!record).map(({said})=>`${said.kind}:${said.id}`));
  function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key)??earlier.get(key);const file=kind==='deal'?'deals':kind==='company'?'companies':'contacts';if(erasedKeys.has(key))throw new Error(`This row belongs to ${kind} ${quoted(value)}, which was erased in Orbit.`);if(match&&(duplicates.has(key)||rejectedRows.has(key)))throw new Error(`This row belongs to ${kind} ${quoted(value)}, which is in the ${file} file but was not carried. Settle that row first.`);if(!match)throw new Error(`This row names a ${kind} ID that is not in the ${file} file, nor in an earlier import with this name. Add that file, or check the ID.`);return match;});}
  // An email is kept with whoever did come: losing it would make its reader look like someone never written to.
  const partly=new Map<Row,string[]>();
@@ -174,12 +177,15 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const rejectedRows=new Set(rows.filter(row=>row.error).map(row=>`${row.kind}:${row.id}`));
  for(const row of rows.sort((a,b)=>['suppression','company','contact','deal','note','call','meeting','email','task'].indexOf(a.kind)-['suppression','company','contact','deal','note','call','meeting','email','task'].indexOf(b.kind))){try{
   if(erased.has(row)){
+   const {record}=erased.get(row)!;
+   if(record){setAside(row,{effects:[],unmapped:[{reason:'Already in Orbit. This row named somebody erased in Orbit, so Orbit keeps the record as it is and nothing of the row.'}]},{broughtBefore:true,record});continue;}
    if(row.kind!=='suppression')throw new Error('This record, or the person it is about, was erased in Orbit. An import does not bring it back, and Orbit keeps nothing of this row.');
    setAside(row,{effects:[],unmapped:[{reason:'This person was erased in Orbit. The stop holds, and Orbit keeps it without the address.'}]},{broughtBefore:true});continue;
   }
   if(row.error)throw new Error(row.error);if(duplicates.has(`${row.kind}:${row.id}`))throw new Error('Duplicate source ID in this file.');
   const was=before.get(row),differs=was?.state==='differs'?was:null;
   if(row.kind==='suppression'&&was&&(was.state!=='same'||input.vendor==='csv')){setAside(row,{effects:[],unmapped:[{reason:'Already on Orbit’s Do not contact list from an earlier import.'}]},{broughtBefore:true});continue;}
+  if(was?.state==='erased')throw new Error('This record was erased in Orbit. An import does not bring it back.');
   if(was?.state==='gone')throw new Error('An earlier import brought this record, and it was deleted in Orbit since. An import does not bring it back.');
   // Orbit has the row as it is, so there is nothing to write. New rows still find its record.
   if(row.kind!=='suppression'&&was?.state==='same'){setAside(row,{effects:[],unmapped:[{reason:'Already in Orbit from an earlier import, with the same details.'}]},brought(row,row.kind==='contact'&&was.value.row.contactability==='do_not_contact'));continue;}
@@ -275,7 +281,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   const held=before.get(row)?.state==='differs';if(!held)rejectedRows.add(`${row.kind}:${row.id}`);if(connected)source.diagnostics.push({severity:'warning',code:'UNSUPPORTED_RECORD',message:row.error,kind:row.kind,sourceId:row.id,location:row.source.location});
   // The exact original remains in kit custody. Rejected rows need only their location and reason in the resumable plan, avoiding unindexed personal-data copies.
   setAside(row,{effects:[],rejection:row.error},{rejected:true,...held?brought(row,false):{}});}}
- for(const row of rows){const result=results.get(row.source);if(row.kind==='deal'&&input.vendor==='csv'&&!row.data.amount&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:'This deal has no amount in the file. Orbit counts it as 0 until someone enters one.'}];}
+ for(const row of rows){const result=results.get(row.source);if(row.kind==='deal'&&input.vendor==='csv'&&!row.data.amount&&result&&!result.rejection&&!existing.has(row)&&!erased.has(row))result.unmapped=[...result.unmapped??[],{reason:'This deal has no amount in the file. Orbit counts it as 0 until someone enters one.'}];}
  for(const row of rows){const result=results.get(row.source);if(row.kind==='company'&&row.data.domain?.trim()&&!websiteDomain(row.data.domain)&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:`${quoted(row.data.domain)} is a page on a site many companies share, so Orbit takes no website domain from it.`}];}
  for(const row of rows){const result=results.get(row.source),deal=row.kind==='deal'&&!existing.has(row)?result?.effects.find(effect=>effect.targetKind==='deal')?.value as any:undefined;if(deal&&deal.row.lifecycle!=='open'&&!deal.row.closed_at)result!.unmapped=[...result!.unmapped??[],{reason:`This ${deal.row.lifecycle} deal has no day it was ${deal.row.lifecycle} in the file. Orbit keeps it as ${deal.row.lifecycle}, and reports for a period leave it out.`}];}
  // An old system often fills in 1 where nobody entered a rate. The deal comes as the file says, and the review names it.
