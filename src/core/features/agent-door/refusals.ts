@@ -24,7 +24,7 @@ export function refusalTools(bindings:PlatformBindings) {
       +'Where the company’s mail relay carries mail, that also ends every newsletter and list the company sends them, from any tool. '
       +'Sending it again changes nothing in Orbit, but the relay takes it as a new request: send it once each time they ask. Only a person can lift a refusal, in Orbit.',
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['RECORD-012'],
-    outputSchema:resultSchema({refused:{type:'boolean'},changed:{type:'boolean'},contact:{type:['object','null'],additionalProperties:true}}),
+    outputSchema:resultSchema({refused:{type:'boolean'},changed:{type:'boolean'},contact:{type:['object','null'],additionalProperties:true},next:{type:'string'}}),
     inputSchema:objectSchema({email:{type:'string',minLength:3,maxLength:320},source:{type:'string',minLength:1,maxLength:100,description:'Where they said it: the tool or channel, never their name or address.'}}),
     classify:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return standard();},
     summary:args=>({target:{name:`An address at ${address(args).split('@')[1]}`},items:['Refuse all email to this address',`Said in: ${args.source}`]}),
@@ -42,7 +42,9 @@ export function refusalTools(bindings:PlatformBindings) {
         // The receipt names who recorded it and where it was said, never the address.
         ...known||changed?[audit(db,ctx.person.id,'contact.refusal_recorded',known?'contact':'mailbox',known?.id??'not-in-crm',{source:args.source})]:[],
       ]);
-      return {result:{refused:true,changed,contact:known?{id:known.id,contactability:'do_not_contact'}:null}};
+      return {result:{refused:true,changed,contact:known?{id:known.id,contactability:'do_not_contact'}:null,
+        next:'The refusal is recorded, and Orbit writes to this address no more. It covers Orbit’s own mail, and the company’s mail relay where Orbit sends through one. '
+          +'Record the stop in every other tool that can email this person too, with the scope they gave it, such as news but not bills.'}};
     },
   })];
 }

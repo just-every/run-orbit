@@ -781,7 +781,9 @@ when there is none) and, when something is left to do, `next`:
   When someone asks to be left alone, call `orbit.contacts.record_refusal`
   (`records:write`) with the `email` and the `source` where they said it. It
   creates no contact and does not keep the address. A person already in the CRM
-  becomes do-not-contact. Only a person can lift it. Where the company's mail
+  becomes do-not-contact. Only a person can lift it. It covers Orbit's own mail:
+  record the stop in every other tool that can email the person too, with the
+  scope they gave it, such as news but not bills. Where the company's mail
   relay carries mail, the relay is told too, which also ends every newsletter
   and list the company sends them; the address waits in Orbit until then.
 - `refused` or `failed`: the reason says what to fix. Leads before it are kept.

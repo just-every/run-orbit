@@ -126,7 +126,10 @@ try {
   const people = async () => (await call('records.list', {kind: 'contact', limit: 50}, 'records:read')).items;
   const before = (await people()).length;
   const refuse = email => call('contacts.record_refusal', {email, source: 'Phone call'}, 'records:write');
-  assert.deepEqual(await refuse('Zoe@Elsewhere.example.test'), {refused: true, changed: true, contact: null});
+  // The answer says that this stop is Orbit's own, so the agent carries it to the company's other tools.
+  const {next, ...stopped} = await refuse('Zoe@Elsewhere.example.test');
+  assert.deepEqual(stopped, {refused: true, changed: true, contact: null});
+  assert.match(next, /every other tool that can email this person/);
   assert.equal((await refuse('zoe@elsewhere.example.test')).changed, false);
   assert.equal((await people()).length, before);
   assert.equal((await add('Dialler', {company: {name: 'Elsewhere'}, person: {email: 'zoe@elsewhere.example.test'}, fit})).outcome, 'suppressed');
