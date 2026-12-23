@@ -1,0 +1,68 @@
+import type {ArchiveRow, ArchiveTables} from './archive-tables';
+
+export type FileRow = Record<string,string|number|null|undefined>;
+const read = (value:string|number|null|undefined):Record<string,any> => value ? JSON.parse(String(value)) : {};
+const text = (value:unknown) => value===null||value===undefined ? '' : typeof value==='object' ? JSON.stringify(value) : String(value);
+const kinds = {company:'company',contact:'contact',opportunity:'deal'} as const;
+
+/** Everything a company goes on with elsewhere, one list per file. Every value is Orbit's own; what is not known stays empty. */
+export function leaveFiles(tables:ArchiveTables):Record<string,FileRow[]>{
+ const byId = (table:string) => new Map(tables(table).map(row=>[row.id,row]));
+ const people = byId('operators'), companies = byId('companies'), contacts = byId('contacts'), stages = byId('pipeline_stages'), pipelines = byId('pipelines');
+ const pipelineOf = new Map(tables('pipeline_stage_rules').map(row=>[row.stage_id,row.pipeline_id]));
+ const currency = tables('workspace_settings')[0]?.currency;
+ const seller = (id:unknown) => people.get(id as string)?.email??'';
+ const owners = new Map(tables('record_ownership').map(row=>[`${row.record_type}:${row.record_id}`,row.owner_id]));
+ const labels = new Map(tables('record_custom_fields').map(row=>[`${row.kind}:${row.field_key}`,row.label]));
+ const own = (row:ArchiveRow,kind:keyof typeof kinds) => {
+  const {import_source,...custom} = read(row.custom_fields_json), source = import_source ? read(import_source) : {};
+  return {old_id:source.sourceId??'',custom:Object.fromEntries(Object.entries(custom).map(([name,value])=>[`Field: ${labels.get(`${kind}:${name}`)??name}`,text(value)]))};
+ };
+ const hidden = new Set(tables('entry_privacy').map(row=>`${row.source}:${row.entry_id}`));
+ const isPrivate = (source:'entry'|'task',row:ArchiveRow) => hidden.has(`${source}:${row.id}`) ? 'yes' : 'no';
+ // One line per record, with the IDs of everything it belongs to.
+ const linked = (table:string,key:string) => {
+  const links = new Map<unknown,Record<'company'|'contact'|'deal',string[]>>();
+  for(const row of tables(table)){
+   const kind = kinds[row.record_type as keyof typeof kinds]; if(!kind) continue;
+   const entry = links.get(row[key])??{company:[],contact:[],deal:[]};
+   entry[kind].push(String(row.record_id)); links.set(row[key],entry);
+  }
+  return (id:unknown) => {const {company=[],contact=[],deal=[]} = links.get(id)??{}; return {company_ids:company.join(';'),contact_ids:contact.join(';'),deal_ids:deal.join(';')};};
+ };
+ const entryLinks = linked('timeline_entry_records','timeline_entry_id'), signalLinks = linked('signal_links','signal_id');
+ const members = Map.groupBy(tables('opportunity_contacts'),row=>row.opportunity_id);
+ const entries = tables('timeline_entries').map(row=>({row,payload:read(row.payload_json)}));
+ const signals = tables('signals').map(row=>({row,payload:read(row.payload_json)}));
+ const isMail = (type:unknown) => type==='email.replied'||type==='email.sent';
+ return {
+  companies:tables('companies').map(row=>{const {old_id,custom} = own(row,'company'); return {id:row.id,old_id,name:row.name,website:row.primary_domain,owner:seller(owners.get(`company:${row.id}`)),created_at:row.created_at,...custom};}),
+  contacts:tables('contacts').map(row=>{const {old_id,custom} = own(row,'contact'); return {id:row.id,old_id,name:row.name,email:row.email,phone:row.phone,job_title:row.job_title,company_id:row.company_id,company_name:companies.get(row.company_id as string)?.name,
+   may_email:row.contactability==='contactable' ? 'yes' : 'no',email_status:row.contactability,owner:seller(owners.get(`contact:${row.id}`)),created_at:row.created_at,...custom};}),
+  deals:tables('opportunities').map(row=>{const {old_id,custom} = own(row,'opportunity'), group = (members.get(row.id)??[]).toSorted((a,b)=>Number(b.is_primary)-Number(a.is_primary)); return {id:row.id,old_id,title:row.title,status:row.lifecycle,
+   pipeline:pipelines.get(pipelineOf.get(row.stage_id) as string)?.name,stage:stages.get(row.stage_id as string)?.name,amount:(Number(row.value_cents)/100).toFixed(2),currency,expected_close:row.expected_close_at,closed_at:row.closed_at,close_reason:row.close_reason,
+   company_id:row.company_id,company_name:companies.get(row.company_id as string)?.name,contact_ids:group.map(member=>member.contact_id).join(';'),owner:seller(row.owner_id),created_at:row.created_at,...custom};}),
+  tasks:tables('sales_tasks').map(row=>({id:row.id,title:row.title,status:row.status,due_at:row.due_at,priority:row.priority,type:row.task_type,notes:row.notes,private:isPrivate('task',row),repeats:row.recurrence,company_ids:row.company_id,contact_ids:row.contact_id,deal_ids:row.opportunity_id,owner:seller(row.owner_id),created_at:row.created_at})),
+  notes:entries.filter(({row})=>['import.note','manual.note','manual.call','manual.meeting'].includes(String(row.kind))).map(({row,payload})=>({id:row.id,kind:String(row.kind).split('.')[1],occurred_at:row.occurred_at,text:payload.text,minutes:payload.durationMinutes,private:isPrivate('entry',row),
+   written_by:people.get(row.actor_id as string)?.email??payload.importSource?.owner,...entryLinks(row.id)})),
+  emails:[
+   ...['outbound_messages','record_mail_outbound_messages'].flatMap(tables).map(row=>({id:row.id,direction:'sent',occurred_at:row.first_attempt_at??'',subject:row.subject,text:row.body,address:row.recipient_email,state:row.state,company_ids:contacts.get(row.contact_id as string)?.company_id,contact_ids:row.contact_id,deal_ids:row.opportunity_id})),
+   ...signals.filter(({row})=>isMail(row.type)).map(({row,payload})=>({id:row.id,direction:row.type==='email.replied' ? 'received' : 'sent',occurred_at:row.occurred_at,subject:row.subject,text:payload.data?.body,address:payload.email,state:'recorded',...signalLinks(row.id)})),
+   ...tables('unlinked_replies').filter(row=>!row.opportunity_id).map(row=>({id:row.id,direction:'received',occurred_at:row.occurred_at,subject:row.subject,text:row.body,address:row.sender,state:'not matched'})),
+   ...entries.filter(({row})=>row.kind==='import.email').map(({row,payload})=>({id:row.id,direction:payload.direction,occurred_at:row.occurred_at,subject:payload.subject,text:payload.text,address:'',state:'imported',...entryLinks(row.id)})),
+  ],
+  // Meetings, form answers, refunds and whatever else arrived from outside, as it was received.
+  events:signals.filter(({row})=>!isMail(row.type)).map(({row})=>({id:row.id,type:row.type,occurred_at:row.occurred_at,subject:row.subject,details:row.payload_json,...signalLinks(row.id)})),
+  history:entries.filter(({row})=>['lifecycle.changed','stage.changed','owner.changed','contactability.stopped','record.updated'].includes(String(row.kind))).map(({row,payload})=>({id:row.id,kind:row.kind,occurred_at:row.occurred_at,details:payload.text??text({...payload,preparedBy:undefined,approvers:undefined}),by:people.get(row.actor_id as string)?.email,...entryLinks(row.id)})),
+  sellers:tables('operators').map(row=>({id:row.id,name:row.display_name,email:row.email,status:row.status})),
+ };
+}
+
+// Text from strangers must not run as a formula when a spreadsheet opens it. Phone numbers and amounts stay as they are.
+const inert = (value:string) => /^[=@\t\r]|^[+-](?![\d\s().-]*$)/.test(value) ? `'${value}` : value;
+const cell = (value:string) => /[",\r\n]/.test(value) ? `"${inert(value).replaceAll('"','""')}"` : inert(value);
+/** UTF-8 with a mark, so that a spreadsheet opens names such as Küche correctly. */
+export function csvFile(rows:FileRow[]){
+ const headers = [...new Set(rows.flatMap(row=>Object.keys(row)))];
+ return '\uFEFF'+[headers,...rows.map(row=>headers.map(header=>text(row[header])))].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+}
