@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {importCopies} from '../support/crm-import-privacy';
 import {launchFixture} from '../support/launch-fixture';
-import {addNew,change,export1,secondLoading} from '../support/second-loading-proof';
+import {addNew,change,export1,grow,secondLoading} from '../support/second-loading-proof';
 
 test('RECORD-008 a second loading with one new opt-out completes and leaves earlier stops as they are',async()=>{
  const f=await launchFixture(),kit=await secondLoading(f);try{
@@ -89,6 +90,37 @@ test('RECORD-008 a second loading brings new rows and lists every row that diffe
   assert.equal(two.report.otherImport,undefined);
  }finally{await kit.done();await f.dispose();}
 });
+test('RECORD-008 a second loading costs what its new rows cost, and either loading can be taken back',async t=>{
+ const f=await launchFixture(),kit=await secondLoading(f);try{
+  const steps=async(loading:Awaited<ReturnType<typeof kit.load>>)=>{let count=0;const started=Date.now();assert.equal((await loading.apply(()=>{count++;}))!.state,'completed');t.diagnostic(`${loading.review.rows.length} rows in ${count} steps, ${Date.now()-started} ms`);return count;};
+  const one=await kit.load(grow(export1(),120)),first=await steps(one);
+  const files=grow(export1(),120);addNew(files);change(files,'Contacts.csv','gp7','Email Opt Out','true');change(files,'Deals.csv','gd8','Amount','250');
+  const two=await kit.load(files);
+  assert.deepEqual(two.report.counts,{company:{input:123,carried:123,notCarried:0},contact:{input:125,carried:125,notCarried:0},deal:{input:124,carried:123,notCarried:0,different:1},note:{input:2,carried:2,notCarried:0},task:{input:3,carried:3,notCarried:0}});
+  const before=await kit.deals(),second=await steps(two);
+  assert.ok(second<=3&&second<first,`The second loading took ${second} steps, the first ${first}`);
+  assert.equal(two.review.rows.filter(row=>row.status==='ready').length,5,'Only the new rows were there to import');
+  assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email='person7@firm7.example.com'").first('contactability'),'do_not_contact');
+
+  // The same files once more: nothing to do, and it says so.
+  const three=await kit.load(files);
+  assert.deepEqual(three.report.counts,two.report.counts);assert.equal(three.report.stoppedInOrbit,undefined);
+  assert.equal(three.review.rows.filter(row=>row.status==='ready').length,0);
+  assert.ok(await steps(three)<=3);assert.equal((await kit.deals()).length,before.length+1);
+  assert.deepEqual((await three.undo()).kept,[]);
+
+  // The first loading goes, except for what the second one's new rows hang on.
+  const planned=await kit.load(files);
+  assert.equal((await one.undo()).state,'undone');
+  assert.deepEqual(await kit.rows('SELECT title FROM opportunities ORDER BY title'),['New deal','Spring order']);
+  // The second one stopped person 7, so she stays, and her firm with her.
+  assert.deepEqual(await kit.rows("SELECT name FROM companies ORDER BY name"),['Firm 7','Kettle House','New Firm']);
+  assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email='person7@firm7.example.com'").first('contactability'),'do_not_contact');
+  await assert.rejects(planned.apply(),/HTTP 409/,'A plan that counts on records which are gone since is not applied');
+  assert.equal((await two.undo()).state,'undone');
+  assert.deepEqual(await kit.rows("SELECT title FROM opportunities ORDER BY title"),['Spring order']);
+ }finally{await kit.done();await f.dispose();}
+});
 test('RECORD-008 a record erased in Orbit does not hold up the next loading',async()=>{
  const f=await launchFixture(),kit=await secondLoading(f);try{
   assert.equal((await (await kit.load(export1())).apply())!.state,'completed');
@@ -98,5 +130,22 @@ test('RECORD-008 a record erased in Orbit does not hold up the next loading',asy
   assert.match(two.report.notCarried.find(row=>row.id==='Contacts.csv row 3')!.reason,/erased in Orbit/);
   assert.equal((await two.apply())!.state,'completed');
   assert.deepEqual((await kit.people()).map(row=>row.split('|')[0]),['Anke Brandt','Cleo Dunn','Dora Ek','Nora New']);
+ }finally{await kit.done();await f.dispose();}
+});
+test('RECORD-008 erasing a person also clears a later file that had them again',async()=>{
+ const f=await launchFixture(),kit=await secondLoading(f);try{
+  // Without an address, only the record tells that the later file is about them.
+  const files=export1();
+  files['Contacts.csv'].push('p5,Ana,Silent,Partner,c2,,6,false');files['Notes.csv'].push('n5,Ana,Whispered twice,p5,2026-01-21 10:00:00');
+  assert.equal((await (await kit.load(files)).apply())!.state,'completed');
+  addNew(files);
+  assert.equal((await (await kit.load(files)).apply())!.state,'completed');
+  // One loading of the notes alone, as a larger export comes in several files.
+  const notes=await kit.load({'Notes.csv':files['Notes.csv']},manifest=>{manifest.files=[{kind:'note',path:'Notes.csv',mapping:{text:'Note Content',occurred_at:'Created Time',deal_ids:'Parent ID.id'}}];manifest.stages={};});
+  const copies=await importCopies(f.db);assert.ok(copies.includes('Silent')&&copies.includes('Whispered twice'));
+  assert.ok((await f.request(`records/contact/${await kit.idOf('contacts','name','Silent Partner')}`,'DELETE',{confirmed:true})).ok);
+  const left=await importCopies(f.db);
+  assert.ok(!left.includes('Silent')&&!left.includes('Whispered twice'),'No plan, review or original keeps a copy');
+  assert.equal(notes.review.rows.length,3);
  }finally{await kit.done();await f.dispose();}
 });

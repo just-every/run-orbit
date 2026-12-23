@@ -1,4 +1,4 @@
-import {canonicalJson,sha256,type D1Database,type D1UndoEffect,type ProvenanceRow,type TargetEffect} from '../../../modules/import-kit/d1/index';
+import {canonicalJson,sha256,type D1Database,type D1UndoEffect,type ImportPlan,type ProvenanceRow,type TargetEffect} from '../../../modules/import-kit/d1/index';
 import {ids,nativeId,type Row} from './source';
 import {tables,type NativeValue} from './targets';
 import {readUndoTargets} from './undo-targets';
@@ -67,6 +67,17 @@ export async function loadedBefore(db:D1Database,namespace:string,rows:Row[],ref
   found.set(row,same?{state:'same',value:saved.get(key(brought[0]))}:{state:'differs',now:now?.value as any,owner:(current.get(key(owner))?.value as any)?.row.owner_id??null});
  }
  return found;
+}
+
+/** Rows from an earlier import are not written again. Before anything is, ask once that the records the new rows count on are still in Orbit. */
+export async function stillInOrbit(db:D1Database,plan:ImportPlan){
+ const named=plan.entries.flatMap(({source})=>{const {broughtBefore,record,stop}=source.payload as {broughtBefore?:boolean;record?:string;stop?:string};
+  return source.kind==='safety'&&stop?[{table:'crm_import_stops',id:stop}]:broughtBefore&&record?[{table:tables[nativeKind(source.kind)],id:record}]:[];});
+ for(const table of new Set(named.map(row=>row.table))){
+  const wanted=new Set(named.filter(row=>row.table===table).map(row=>row.id));
+  if((await db.prepare(`SELECT count(*) n FROM ${table} WHERE id ${within}`).bind(JSON.stringify([...wanted])).first<{n:number}>())!.n!==wanted.size)return false;
+ }
+ return true;
 }
 
 /** One detail of a record: what Orbit holds and what the file says. An ID is given a name when the plan is written. */

@@ -33,6 +33,16 @@ export function addNew(files:Files){
  files['Tasks.csv'].push('t9,Ana,New task,2099-05-05,p1,d1,Not Started,High');
 }
 
+/** A firm with a few hundred rows more than the small one. */
+export function grow(files:Files,people:number){
+ for(let n=1;n<=people;n++){
+  files['Accounts.csv'].push(`gc${n},Ana,Firm ${n},https://firm${n}.example.com`);
+  files['Contacts.csv'].push(`gp${n},Ana,Person,Number ${n},gc${n},person${n}@firm${n}.example.com,5${n},false`);
+  files['Deals.csv'].push(`gd${n},Ana,Order ${n},gc${n},gp${n},100,Proposal,2099-03-01`);
+ }
+ return files;
+}
+
 export async function secondLoading(f:Fixture){
  const folder=await mkdtemp(join(tmpdir(),'orbit-again-'));
  await f.db.prepare('UPDATE operators SET setup_owner=1 WHERE id=?').bind(f.actor).run();
@@ -52,7 +62,7 @@ export async function secondLoading(f:Fixture){
   await writeFile(join(folder,'manifest.json'),JSON.stringify(value));
   await Promise.all(Object.entries(files).map(([name,lines])=>writeFile(join(folder,name),lines.join('\n'))));
   const source=await readCsvExport(join(folder,'manifest.json')),review=await planCsvMove(f.request,source),key={id:review.id,fingerprint:review.fingerprint};
-  return {review,report:csvReport(source,review),apply:()=>applyReview(f.request,key),undo:()=>undoCsvMove(f.request,key)};
+  return {review,report:csvReport(source,review),apply:(step?:()=>void)=>applyReview(f.request,key,step),undo:()=>undoCsvMove(f.request,key)};
  };
  const rows=async(sql:string)=>(await f.db.prepare(sql).all<any>()).results.map(row=>Object.values(row).join('|'));
  const idOf=async(table:string,column:string,value:string)=>await f.db.prepare(`SELECT id FROM ${table} WHERE ${column}=?`).bind(value).first('id') as string;

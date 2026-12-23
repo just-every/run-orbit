@@ -8,6 +8,7 @@ import type { AuthenticatedOperator } from '../identity';
 import { createId } from '../../shared/ids';
 import { RecordError } from '../records/shared';
 import { prepareImport } from './planner';
+import {stillInOrbit} from './loaded-before';
 import { targets,sql } from './targets';
 import { prepareUndo } from './undo';
 import {reviewStatements,reviewPlan} from './reviews';
@@ -16,7 +17,8 @@ import {importReviewRows} from './review-labels';
 import {planTotals} from './plan-totals';
 import type { ImportInput } from './contracts';
 export const importAuthority=(actor:AuthenticatedOperator)=>sql("EXISTS(SELECT 1 FROM sessions s JOIN operators o ON o.id=s.operator_id JOIN access_memberships m ON m.operator_id=o.id WHERE s.id=? AND s.operator_id=? AND s.revoked_at IS NULL AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND o.status='active' AND m.workspace_id='workspace' AND m.status='active' AND m.role='legacy_operator' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=o.id)) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))",actor.sessionId,actor.operatorId);
-const freshRows=100;
+/** 400 rows that write nothing take a step about as long as 100 new records. */
+const freshRows=100,longestStep=400;
 export class ImportRepository {
  constructor(readonly db:D1Database,readonly actor:AuthenticatedOperator){}
  context(namespace:string,review?:{id:string;fingerprint:string;currency?:string},undo=false):D1ImportContext{return{destination:'workspace',namespace,mappingVersion:'orbit-csv-v1',batchSize:undo?freshRows:10,maxBatches:1,reversalPolicy:'preserve-conflicts',storage:{database:this.db,targets:{...targets,write:target=>ownerKinds.includes(target.targetKind)?writeOwnerTarget(target,undo?this.actor.operatorId:undefined):targets.write(target),remove:(destination,kind,id)=>ownerKinds.includes(kind)?removeOwnerTarget(kind,id,undo?this.actor.operatorId:undefined):targets.remove(destination,kind,id),preparePreservedUndo:prepareUndo}},authorization:{principalId:this.actor.operatorId,predicate:(_action,destination)=>{if(destination!=='workspace')return sql('0');const p=importAuthority(this.actor);
@@ -54,17 +56,18 @@ export class ImportRepository {
   throw new RecordError(409,'The workspace currency differs from the reviewed deals. Review the source amounts again.');
  const context=this.context(review.namespace,{id,fingerprint,currency});
  if(plan.entries.some(e=>e.source.kind==='suppression'&&e.rejection))throw new RecordError(409,'Resolve all rejected suppression rows before applying any records.');
+ if(!review.job_id&&!await stillInOrbit(this.db,plan))throw new RecordError(409,'Records from an earlier import that these rows count on are gone from Orbit since this dry run. Run it again.');
  if(!review.job_id){const p=importAuthority(this.actor);await this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=1 WHERE id=? AND actor_id=? AND ${p.sql}`).bind(id,this.actor.operatorId,...p.params!).run();const job=await createD1ImportJob(plan,{...context,reviewedFingerprint:fingerprint,operationKey:id});await this.db.prepare(`UPDATE crm_import_reviews SET job_id=? WHERE id=? AND actor_id=? AND ${p.sql}`).bind(job.id,id,this.actor.operatorId,...p.params!).run();review=await this.review(id);}
  let job=await readD1ImportJob(review.job_id!,context);
  if(job.checkpoint===0)job=await applyD1ImportBatches(job.id,{...context,batchSize:1});
  // The first entry is the whole suppression set, committed atomically. Contact and send fences stay shut on failure.
  if(job.checkpoint>0){const p=importAuthority(this.actor);await this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=0 WHERE id=? AND job_id=? AND EXISTS(SELECT 1 FROM ik_jobs WHERE id=? AND checkpoint>0) AND ${p.sql}`).bind(id,job.id,job.id,...p.params!).run();}
  if(job.state==='applying'||job.state==='queued'||job.state==='failed'){
-  // Every step reads the whole plan again, so new records go 100 at a time. One an earlier import brought carries that import's own proof
-  // with it, and 100 of those are more than one D1 message holds.
-  const next=JSON.stringify(plan.entries.slice(job.checkpoint,job.checkpoint+freshRows).map(entry=>entry.identity));
-  const repeated=await this.db.prepare('SELECT 1 found FROM ik_sources WHERE identity IN(SELECT value FROM json_each(?)) LIMIT 1').bind(next).first('found');
-  job=await applyD1ImportBatches(job.id,{...context,batchSize:repeated?context.batchSize:freshRows});
+  // Every step reads the whole plan again, so new records go 100 at a time, together with the rows between them that write nothing.
+  // A record that is applied once more carries the earlier import's own proof with it, and 100 of those are more than one D1 message holds.
+  const next=plan.entries.slice(job.checkpoint,job.checkpoint+longestStep),writing=next.filter(entry=>entry.effects.length);
+  const repeated=await this.db.prepare('SELECT 1 found FROM ik_sources WHERE identity IN(SELECT value FROM json_each(?)) LIMIT 1').bind(JSON.stringify(writing.slice(0,freshRows).map(entry=>entry.identity))).first('found');
+  job=await applyD1ImportBatches(job.id,{...context,batchSize:repeated?context.batchSize:writing.length>freshRows?next.indexOf(writing[freshRows]):longestStep});
  }
  if(job.state==='completed')await this.db.batch([importOwnerNotice(this.db,job.id,this.actor.operatorId,importAuthority(this.actor))]);
  return {id,job};
@@ -75,4 +78,4 @@ export class ImportRepository {
  return{id,job,undo:await this.undoReport(row.job_id,context)};
  }
 }
-export function summary(plan:ImportPlan){const reviewRow=importReviewRows(plan);return{fingerprint:plan.fingerprint,owners:importOwnerSummary(plan),counts:{...plan.counts,input:plan.counts.input-1-plan.entries.filter(e=>e.source.kind.endsWith('-owner')||e.source.kind==='owner-mapping'||['task-series','task-entry'].includes(e.source.kind)).length},rows:plan.entries.filter(e=>e.source.kind!=='safety'&&e.source.kind!=='owner-mapping'&&!['task-series','task-entry'].includes(e.source.kind)&&!e.source.kind.endsWith('-owner')).map(e=>{const kind=e.source.kind.replace(/-reference$/,''),reference=e.effects.find(effect=>effect.targetKind==='reference'),record=(reference?.value as any)?.row,company=e.effects.find(effect=>effect.targetKind==='company'),review=reviewRow({...e.source,kind}),displayName=review.displayName??(kind==='company'&&e.source.sourceId.startsWith('company-name:')?(company?.value as any)?.row?.name:undefined);const owner=plan.entries.find(item=>item.source.kind===`${kind}-owner`&&(item.source.payload as any).sourceRowId===e.source.sourceId)?.effects[0],ownerChange=(owner?.value as any)?.history;return{...ownerChange?{ownerChange}:{},kind,sourceId:e.source.sourceId,...displayName?{displayName}:{},...review.details?{details:review.details}:{},location:e.source.location,status:e.rejection?'rejected':reference&&record?.record_kind!=='suppression'?'linked':e.effects.length?'ready':'linked',reason:e.rejection??e.unmapped.map(m=>m.reason).join(' '),...record&&['contact','company','deal'].includes(record.record_kind)?{recordKind:record.record_kind==='deal'?'opportunity':record.record_kind,recordId:record.record_id}:{}};}),diagnostics:plan.diagnostics,...planTotals(plan),suppressed:(plan.entries[0].source.payload as any).emails.length};}
+export function summary(plan:ImportPlan){const reviewRow=importReviewRows(plan);return{fingerprint:plan.fingerprint,owners:importOwnerSummary(plan),counts:{...plan.counts,input:plan.counts.input-1-plan.entries.filter(e=>e.source.kind.endsWith('-owner')||e.source.kind==='owner-mapping'||['task-series','task-entry'].includes(e.source.kind)).length},rows:plan.entries.filter(e=>e.source.kind!=='safety'&&e.source.kind!=='owner-mapping'&&!['task-series','task-entry'].includes(e.source.kind)&&!e.source.kind.endsWith('-owner')).map(e=>{const kind=e.source.kind.replace(/-reference$/,''),reference=e.effects.find(effect=>effect.targetKind==='reference'),record=(reference?.value as any)?.row,company=e.effects.find(effect=>effect.targetKind==='company'),before=e.source.payload as {broughtBefore?:boolean;record?:string},review=reviewRow({...e.source,kind}),displayName=review.displayName??(kind==='company'&&e.source.sourceId.startsWith('company-name:')?(company?.value as any)?.row?.name:undefined);const owner=plan.entries.find(item=>item.source.kind===`${kind}-owner`&&(item.source.payload as any).sourceRowId===e.source.sourceId)?.effects[0],ownerChange=(owner?.value as any)?.history;return{...ownerChange?{ownerChange}:{},kind,sourceId:e.source.sourceId,...displayName?{displayName}:{},...review.details?{details:review.details}:{},location:e.source.location,status:e.rejection?'rejected':reference&&record?.record_kind!=='suppression'?'linked':e.effects.length?'ready':'linked',reason:e.rejection??e.unmapped.map(m=>m.reason).join(' '),...record&&['contact','company','deal'].includes(record.record_kind)?{recordKind:record.record_kind==='deal'?'opportunity':record.record_kind,recordId:record.record_id}:before.broughtBefore&&before.record&&['contact','company','deal'].includes(kind)?{recordKind:kind==='deal'?'opportunity':kind,recordId:before.record}:{}};}),diagnostics:plan.diagnostics,...planTotals(plan),suppressed:(plan.entries[0].source.payload as any).emails.length};}
