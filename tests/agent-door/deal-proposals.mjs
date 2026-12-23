@@ -1,5 +1,5 @@
 // After the Orbit build, run pnpm exec tsx tests/agent-door/deal-proposals.mjs.
-// One week in the built Worker: enquiries become deals, and what another proposal tool says shows once on the right deal.
+// One week in the built Worker: enquiries become deals, and what a proposal tool and a booking tool say shows once on the right deal.
 import assert from 'node:assert/strict';
 import {unstable_DevEnv} from 'wrangler';
 import {isolatedDatabase} from '../support/isolated-database.ts';
@@ -109,8 +109,31 @@ try {
   const shown = page.timeline.find(item => item.kind === 'signal.recorded' && item.payloadJson.includes('Proposal signed: Quote for signed · revision 1 · $4,800.00'));
   assert.equal(shown.actorType, 'agent');
 
+  // A call booked in another tool, moved, and marked by mistake as missed: each change is on the deal once, and the last mark counts.
+  const at = minutes => new Date(start + minutes * 60000).toISOString(), stopped = await write('orbit.drafts.create', {kind: 'opportunity', id: deals.changed, contact_id: added.results[3].contactId, subject: 'A call?', body: 'Shall we talk?'});
+  const meet = (event, status, minutes, startsAt, extra = {}) => write('orbit.meetings.record', {opportunity_id: deals.changed, source: 'Booking tool', event_id: event, booking_id: 'b-1',
+    status, occurred_at: at(minutes), starts_at: at(startsAt), title: 'First call', invitee_email: buyer('changed'), ...extra});
+  const quiet = await call('orbit.records.read', {kind: 'opportunity', id: deals.changed});
+  const booked = await Promise.all([meet('e1', 'booked', 1, 20), meet('e1', 'booked', 1, 20), meet('e1', 'booked', 1, 20, {source: ' booking  TOOL'})]);
+  assert.equal(booked.filter(item => item.recorded).length, 1);
+  assert.equal((await meet('e1', 'booked', 1, 20)).recorded, false);
+  assert.equal((await call('orbit.drafts.read', {id: stopped.id})).draft.isStale, true);
+  await meet('e2', 'rescheduled', 2, 30);
+  const booking = await call('orbit.records.read', {kind: 'opportunity', id: deals.changed});
+  for (const field of ['stage_id', 'value_cents', 'lifecycle']) assert.equal(booking.fields[field], quiet.fields[field], field);
+  await meet('e3', 'no_show', 31, 30);
+  await meet('e4', 'completed', 32, 30);
+  const meetings = (await call('orbit.signals.list', {opportunity_id: deals.changed})).signals.filter(item => item.type.startsWith('meeting.')).map(item => item.type);
+  assert.deepEqual(meetings.sort(), ['meeting.booked', 'meeting.completed', 'meeting.no_show.withdrawn', 'meeting.rescheduled']);
+  for (const [field, attempt] of [
+    ['starts_at', meet('e1', 'booked', 1, 45)],
+    ['opportunity_id', meet('e5', 'cancelled', 33, 30, {opportunity_id: deals.expired, invitee_email: buyer('expired')})],
+    ['invitee_email', meet('e6', 'booked', 3, 60, {booking_id: 'b-2', invitee_email: buyer('expired')})],
+    ['occurred_at', meet('e7', 'cancelled', 600, 30)],
+  ]) assert.equal((await attempt).refused?.field, field);
+
   // No signed tool can take the native source; Pause stops both writes; erasing the buyer removes their proposals.
-  await request('/api/v1/sources/orbit-proposals', {method: 'PUT', headers: owner, status: 403, body: {name: 'Proposals', enabled: true}});
+  for (const [id, name] of [['orbit-proposals', 'Proposals'], ['orbit-meetings', 'Meetings']]) await request('/api/v1/sources/' + id, {method: 'PUT', headers: owner, status: 403, body: {name, enabled: true}});
   await policy({paused: true});
   assert.equal((await record('expired', 'withdrawn')).refused.code, 'agents_paused');
   assert.equal((await write('orbit.opp.lifecycle', {id: deals.expired, state: 'lost', reason: 'Expired'})).refused.code, 'agents_paused');

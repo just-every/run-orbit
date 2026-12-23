@@ -1303,6 +1303,42 @@ NOW when its time comes. Save a new draft if the email is still right.
 **Undo.** A saved record cannot be edited or removed by an agent. Record the
 later outcome, or tell a person about a wrong one.
 
+## Keep a booked call on its deal
+
+Orbit books no calls. When people book in another tool you can also use, read
+its changes and record each one on the deal, in the order they happened. You
+need `records:read` and `records:write` as a full operator's agent.
+
+```json
+{"name":"orbit.meetings.record","arguments":{"opportunity_id":"D","source":"Booking tool","event_id":"E","booking_id":"B","status":"booked","occurred_at":"2027-01-14T17:00:02Z","starts_at":"2027-01-18T19:00:00Z","title":"Free first call","invitee_email":"ines@example.test","idempotency_key":"E"}}
+```
+
+- `event_id` is that tool's id for this one change, and `booking_id` its id for
+  the booking through every move. Use the same `source` name every time.
+- `status` is `booked`, `rescheduled` with the new `starts_at`, `cancelled`,
+  `completed` when the person came, or `no_show`.
+- `invitee_email` must be a contact on the deal. Find it with
+  `orbit.records.list`; never guess a deal from a similar name.
+
+For Dial, `dial.bookings.changes` gives each value: `eventId`, `booking.id`,
+`occurredAt`, `startAt`, `booking.eventTitle` and `booking.invitee.email`. Its
+type `booking.created.v1` is `booked`, `booking.rescheduled.v1` is
+`rescheduled`, `booking.canceled.v1` is `cancelled`, and
+`booking.attendance.v1` is `completed` for `attended` and `no_show` for
+`no_show`. An attendance mark somebody cleared has no status here.
+
+A booking cancels the follow-ups scheduled for that person, as a booking from
+a connected source does. `no_show` brings the deal to NOW. A later `completed`
+or `no_show` for the same start takes the earlier one back. The record is
+inferred evidence reported by you: it changes no stage, value or won and lost
+state, and it does not prove that the meeting took place. The same source and
+`event_id` is saved once, whatever the idempotency key; a booking already on
+another deal, a person who is not on the deal and a future `occurred_at` are
+refused with nothing saved.
+
+**Undo.** A saved record cannot be edited or removed by an agent. Record the
+later change, or tell a person about a wrong one.
+
 ## Judge a lead source while it is still running
 
 Use this each week to see what a source costs and what has come back, before
@@ -2459,6 +2495,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.handoffs.read` | `handoffs:read` | standard |
 | `orbit.handoffs.upsert` | `handoffs:write` | standard |
 | `orbit.meetings.read` | `meetings:read` | standard |
+| `orbit.meetings.record` | `records:write` | standard |
 | `orbit.obligations.accept` | `handoffs:write` | standard |
 | `orbit.operations.read` | `operations:read` | standard |
 | `orbit.opp.lifecycle` | `records:write` | standard |

@@ -65,6 +65,9 @@ journey.find(item=>item.id==='rotate_address').target={kind:'capture_source',id:
 step('proposal_record','proposals.record',{opportunity_id:from('fixture','/items/0/ref/id'),source:'Synthetic proposal tool',proposal_id:'synthetic-proposal-001',revision:1,status:'sent',
  occurred_at:'2025-12-01T00:00:00Z',title:'Brightwork Team plan',buyer_email:from('fixture_contact','/items/0/fields/email'),amount_minor:750000,currency:'USD'});
 journey.at(-1).target={kind:'opportunity',id:from('fixture','/items/0/ref/id')};
+step('meeting_record','meetings.record',{opportunity_id:from('fixture','/items/0/ref/id'),source:'Synthetic booking tool',event_id:'synthetic-event-001',booking_id:'synthetic-booking-001',status:'booked',
+ occurred_at:'2025-12-01T00:00:00Z',starts_at:'2025-12-03T17:00:00Z',title:'First call',invitee_email:from('fixture_contact','/items/0/fields/email')});
+journey.at(-1).target={kind:'opportunity',id:from('fixture','/items/0/ref/id')};
 step('refund_record','refunds.record',{opportunity_id:from('fixture','/items/0/ref/id'),source:'Synthetic payment tool',reference:'synthetic-refund-001',amount_minor:2500,currency:'USD',refunded_at:'2025-12-01T00:00:00Z'});
 journey.at(-1).target={kind:'opportunity',id:from('fixture','/items/0/ref/id')};
 step('record_refusal','contacts.record_refusal',{email:'left-alone@brightwork.example.test',source:'Synthetic phone call'});

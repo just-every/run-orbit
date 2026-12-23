@@ -2191,6 +2191,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | `orbit.forms.withdraw` | Withdraw the page, and stop answers to what came through it when it was wrong or abused | FORM-001 | live | available |
 | `orbit.drafts.read` | Read a current saved draft, opportunity mail metadata or one rendered message, with an optional mail cutoff | OUT-001, ACTION-005, PROSPECT-006 | standard (+ sensitive for rendered text) | available |
 | `orbit.proposals.record` | Save once on its deal what another proposal tool says about a proposal | SIGNAL-001, SIGNAL-002 | standard | available |
+| `orbit.meetings.record` | Save once on its deal what a booking tool says about a meeting | SIGNAL-001, SIGNAL-002 | standard | available |
 | `orbit.proposals.list` | Read each recorded proposal with its latest saved outcome | SIGNAL-001 | standard | available |
 | `orbit.signals.read` | Read a signal, its links or a linked reply with an optional observation cutoff | SIGNAL-001 | standard (+ sensitive for reply text) | available |
 | `orbit.waiting.list` | See enquiries and replies still waiting for an answer, oldest first | SIGNAL-009, PROSPECT-003 | standard | available |
