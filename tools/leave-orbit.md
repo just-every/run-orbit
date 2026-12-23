@@ -11,15 +11,15 @@ The folder must be new. It holds names, addresses and letters of customers, and 
 
 | File | One line for each |
 | --- | --- |
-| `companies.csv`, `contacts.csv`, `deals.csv` | Record, with your own fields as `Field: …` columns and the seller’s email. `old_id` is the ID the record had in the CRM you came from. |
-| `tasks.csv` | Task, open and finished |
+| `companies.csv`, `contacts.csv`, `deals.csv` | Record, with your own fields as `Field: …` columns and the seller’s email. `old_id`, `old_owner`, `old_stage` and `description` are as the CRM you came from had them. |
+| `tasks.csv` | Task, open and finished. A task that was finished before the import has no `finished_at`. |
 | `notes.csv` | Note, call or meeting somebody wrote down |
-| `emails.csv` | Email sent from Orbit or received by it, with its text. `state` says what is known: `accepted` means the mail service took it, `delivered` or `bounced` what it reported later, and anything else that Orbit has no proof it left. `not matched` is an answer Orbit could not place on a deal. Emails that came with an import have the text they came with, which may be none. |
+| `emails.csv` | Email sent from Orbit or received by it, with its text. `state` says what is known: `accepted` means the mail service took it, `delivered` or `bounced` what it reported later, and anything else that Orbit has no proof it left. `not matched` is an answer Orbit could not place on a deal. Emails that came with an import have the text they came with, which may be none, and no `address`: `contact_ids` says whose they are. |
 | `events.csv` | Booking, form answer, refund and anything else that arrived from outside |
 | `history.csv` | Change of stage, outcome, seller, permission or field |
 | `sellers.csv` | Person with a sign-in |
 
-Text that a spreadsheet would run as a formula has a `'` in front. `company_ids`, `contact_ids` and `deal_ids` hold Orbit’s IDs, separated by `;`. Times are UTC. Amounts are in the workspace currency; a deal imported in another currency has its original amount in its own field.
+Text that a spreadsheet would run as a formula has a `'` in front. `company_ids`, `contact_ids` and `deal_ids` hold Orbit’s IDs, separated by `;`. Times are those of your company’s time zone, with the difference from UTC behind them: `2027-03-31T00:00:00+01:00` is 31 March. Amounts are in the workspace currency; a deal imported in another currency has its original amount in its own field.
 
 ## Go back in six steps
 
