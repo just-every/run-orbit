@@ -21,9 +21,9 @@ export function CreatedLine({created,updated}:{created?:string;updated?:string})
 /** The record's foot: a deal closes as won or lost (asking once, with why) or reopens; any record deletes, asking once
  * in the same place. Never a dialog. */
 export function RecordFoot({kind,id,name,record,deleteSentence,onChanged}:{kind:RecordKind;id:string;name:string;record:Record<string,any>;deleteSentence:string;onChanged:()=>void}){
- const navigate=useNavigate(),opener=useRef<HTMLButtonElement|null>(null),[asking,setAsking]=useState<Asking>(null),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const navigate=useNavigate(),opener=useRef<HTMLButtonElement|null>(null),[asking,setAsking]=useState<Asking>(null),[reason,setReason]=useState(''),[day,setDay]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function run(work:()=>Promise<void>){setBusy(true);setError('');try{await work();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
- const close=(state:'won'|'lost'|'open')=>run(async()=>{await recordsRequest(`records/opportunity/${id}/lifecycle`,'POST',{state,reason:state==='open'?'':reason});setAsking(null);setReason('');onChanged();});
+ const close=(state:'won'|'lost'|'open')=>run(async()=>{await recordsRequest(`records/opportunity/${id}/lifecycle`,'POST',{state,reason:state==='open'?'':reason,...(state!=='open'&&day?{closed_on:day}:{})});setAsking(null);setReason('');setDay('');onChanged();});
  const remove=()=>run(async()=>{await recordsRequest(`records/${kind}/${id}`,'DELETE',{confirmed:true});await navigate({to:listPath[kind],replace:true,ignoreBlocker:true});});
  // Keeping things as they were returns focus to the button that asked.
  const keep=()=>{setAsking(null);setError('');requestAnimationFrame(()=>opener.current?.focus());};
@@ -38,6 +38,7 @@ export function RecordFoot({kind,id,name,record,deleteSentence,onChanged}:{kind:
   </div>
   {asking&&asking.kind!=='delete'?<InlineConfirm focusAction={false} sentence={`Close ${name}: they said ${answer[asking.kind]}? Its scheduled follow-ups stop.`} action={`Close: said ${answer[asking.kind]}`} keep="Cancel" busy={busy} error={error} onConfirm={()=>void close(asking.kind)} onKeep={keep}>
    <label>Why it closed<textarea autoFocus rows={2} maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)}/></label>
+   <label>Day they said {answer[asking.kind]} (today if left empty)<input type="date" value={day} onChange={event=>setDay(event.target.value)}/></label>
   </InlineConfirm>:null}
   {asking?.kind==='delete'?<InlineConfirm sentence={deleteSentence} action="Delete" keep="Keep it" busy={busy} error={error} onConfirm={()=>void remove()} onKeep={keep}/>:null}
   {!asking&&error?<p className="r-fail" role="alert">{error}</p>:null}

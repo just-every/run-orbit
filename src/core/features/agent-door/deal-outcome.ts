@@ -3,7 +3,7 @@ import type {PlatformBindings} from '../../platform/assets';
 import {revisionGuard} from '../access/mutations';
 import {RecordsRepository} from '../records/repository';
 import {reread} from './answers';
-import {closingTime} from './closing-day';
+import {ClosingDayError,closingTime} from '../records/closing-day';
 import {AgentAccess,agentDatabase} from './native-access';
 import {objectSchema,outputSchema,readRecord,recordUri,standard,string} from './records';
 
@@ -18,7 +18,10 @@ export function dealOutcomeTools(bindings:PlatformBindings) {
     if(lifecycle!=='open'&&lifecycle!==args.state)throw new ToolRefusal('invalid_arguments',`This deal is already recorded as ${lifecycle}. Nothing changed.`,{
       field:'state',reason:`already_${lifecycle}`,
       next:`If that is wrong, ask a person to reopen the deal at ${new URL(`/app/opportunities/${args.id}`,bindings.AUTH_ORIGIN!).href}, then close it again with a new idempotency_key.`});
-    return {access,actor,record,closedAt:await closingTime(bindings.DB,args.closed_on)};
+    const closedAt=await closingTime(bindings.DB,args.closed_on).catch((error:unknown)=>{
+      throw error instanceof ClosingDayError?new ToolRefusal('invalid_arguments',error.message,{field:'closed_on',reason:error.reason}):error;
+    });
+    return {access,actor,record,closedAt};
   }
   return [defineTool({
     name:'orbit.opp.lifecycle',title:'Close a deal as won or lost',

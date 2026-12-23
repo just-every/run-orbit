@@ -144,8 +144,9 @@ A deal that changed since you read it is refused. Company policy can hold the
 call for a person’s approval or block it. Pause and Stop end it.
 
 Closing takes the deal out of NOW, makes its unsent drafts out of date and
-cancels its scheduled email. It sends nothing. It is a sales result, never a
-payment or a signed contract. Closing a deal again the same way answers
+cancels its scheduled email. Closing sends nothing. To send such a draft, save it
+again, or ask a person to confirm it on its own page and send it. Closing is a
+sales result, never a payment or a signed contract. Closing a deal again the same way answers
 `changed: false` with the reason first saved. A deal closed the other way is
 refused. Only a person reopens a deal, on the deal’s page. Email that closing
 cancelled stays cancelled.
