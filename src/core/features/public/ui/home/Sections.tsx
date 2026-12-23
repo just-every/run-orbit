@@ -17,9 +17,7 @@ export function Free() {
       <div className="ob-section-copy">
         <h2 id="ob-free-title">One pipeline for the whole team.</h2>
         <p>Everyone works the same deals in one pipeline, in your own Cloudflare account. Orbit is open source under the MIT licence, so the code and your data are yours to change and keep.</p>
-        <ul className="ob-proof" aria-label="What Orbit never charges for">
-          <li>No seats.</li><li>No plans.</li><li>No fees.</li>
-        </ul>
+        <p className="ob-proof">Run it yourself: no seats, no plans, no fees.</p>
         <div className="ob-actions"><a className="ob-pill" href={site ? '/run' : siteLinks.source}>{site ? 'Run Orbit' : 'Get the code'}</a></div>
         <p className="ob-footnote">Free on your own computer. <a href={site ? '/docs/hosting' : siteLinks.hosting}>Put it online with your own Cloudflare account.</a></p>
       </div>
