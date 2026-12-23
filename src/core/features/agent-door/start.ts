@@ -7,6 +7,7 @@ import {firstEmailPermission} from './first-emails';
 import {mailState} from './mail-state';
 import {AgentAccess} from './native-access';
 import {objectSchema,outputSchema,standard} from './records';
+import {unsentLetters} from './unsent-letters';
 import {waitingNow} from './waiting';
 
 interface Step {who:'agent'|'person';do:string;tool?:string;scope?:string;url?:string}
@@ -15,10 +16,11 @@ interface Step {who:'agent'|'person';do:string;tool?:string;scope?:string;url?:s
  * It reads saved state only. Company policy still decides every call it names. */
 async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|'person'>) {
   const db=bindings.DB,operatorId=who.person.id;
-  const [firstEmail,setup,waiting,stages,first,mail,deals]=await Promise.all([
+  const [firstEmail,setup,waiting,unsent,stages,first,mail,deals]=await Promise.all([
     firstEmailPermission(bindings,who),
     readSetup(db,operatorId),
     waitingNow(db),
+    unsentLetters(db,operatorId),
     db.prepare(`SELECT s.name FROM pipeline_stages s JOIN pipeline_stage_rules r ON r.stage_id=s.id
       JOIN pipelines p ON p.id=r.pipeline_id WHERE p.is_default=1 ORDER BY s.position,s.id`).all<{name:string}>(),
     firstDrafts(db,operatorId),
@@ -35,6 +37,7 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
   const offers=(companyProfile?.offers??[]).map(offer=>offer.name);
   const next:Step[]=[
     ...(waiting.total?[{who:'agent' as const,do:`${waiting.total===1?'1 enquiry or reply is':`${waiting.total} enquiries and replies are`} waiting for an answer, the longest for ${waiting.longest_wait_hours} hours. Look here at the start of every turn: an answer goes at any time, also at the weekend.`,tool:'orbit.waiting.list',scope:'signals:read'}]:[]),
+    ...(unsent.total?[{who:'agent' as const,do:`${unsent.total===1?'1 saved letter has':`${unsent.total} saved letters have`} not gone to people you already write with: drafts.unsent names them. Tell nobody that they went. Send each one, or discard it if it is no longer wanted.`,tool:'orbit.prospects.continue',scope:'outreach:continue'}]:[]),
     ...(setup.complete?[]:[{who:'person' as const,do:'Finish first-run setup: confirm the workspace name, time zone, currency and stages. Until the owner has, every link to a page in Orbit, a saved draft included, opens this setup first and the linked page straight after it.',url:new URL('/setup',bindings.AUTH_ORIGIN!).href}]),
     ...(offers.length?[]:[{who:'person' as const,do:'Tell the agent what the company sells and to whom. No offer was saved at installation, so do not guess one in a message.'}]),
     ...(connected?mail.ready===false?[{who:'person' as const,do:`Put customer mail right, as last checked at ${mail.checked_at}. ${mail.says}`,url:mail.settings_url}]:[]
@@ -65,7 +68,7 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
     mail,
     first_email:firstEmail,
     deals:{...counts,yours_without_email:first.unwritten},
-    drafts:{saved,refused:refused.drafts},
+    drafts:{saved,refused:refused.drafts,unsent:unsent.letters},
     next,
   };
 }
@@ -73,7 +76,7 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
 export function startTools(bindings:PlatformBindings) {
   return [defineTool({
     name:'orbit.start.read',title:'See what this installation needs next',
-    description:'Start here on a new installation, or whenever you do not know the next step. Returns the company and what it sells, the pipeline stages, what is known about customer mail (a sender connected or missing; mail to outsiders on, off or not_known until the first try), whether your next first email to someone waits for a person’s yes (first_email), how many enquiries and replies wait for an answer, deal counts, first emails saved and first emails a person refused with their reason, and the open steps in order. Each step names the tool and scope for an agent, or the page where a person does it.',
+    description:'Start here on a new installation, or whenever you do not know the next step. Returns the company and what it sells, the pipeline stages, what is known about customer mail (a sender connected or missing; mail to outsiders on, off or not_known until the first try), whether your next first email to someone waits for a person’s yes (first_email), how many enquiries and replies wait for an answer, deal counts, first emails saved and first emails a person refused with their reason, letters you saved that never went (read this before you report what you sent), and the open steps in order. Each step names the tool and scope for an agent, or the page where a person does it.',
     scope:'records:read',readOnly:true,inputSchema:objectSchema({}),outputSchema,classes:['standard'],clauses:['SURFACE-001','SURFACE-002'],untrusted:true,
     classify:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return standard();},
     run:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return {result:await readStart(bindings,ctx)};},
