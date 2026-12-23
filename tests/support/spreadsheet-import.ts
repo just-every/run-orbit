@@ -142,7 +142,7 @@ export async function mailStops(f:Fixture){
   ['Agreed','contactable',undefined],['Asked','do_not_contact','asked'],['Asked without address','do_not_contact','asked'],['Bounced','do_not_contact','held'],['Listed','do_not_contact','held'],['Unknown','do_not_contact','unknown']]);
  const says=(name:string)=>renderToStaticMarkup(createElement(DoNotContactReason,{record:people.find(person=>person.name===name)!}));
  assert.match(says('Asked'),/The file said they asked for no email\./);
- assert.match(says('Unknown'),/The file did not say whether they agreed to email\./);
+ assert.match(says('Unknown'),/The file did not say that they agreed to email\./);
  await next.undo();
 }
 
