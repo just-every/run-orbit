@@ -87,7 +87,8 @@ export async function readPipedriveExport(manifestPath:string, clock:{now:number
  }
 
  const links = (table:Table, label:string) => (row:Row):Links => ({company_ids:link('organization',table,row,label),contact_ids:link('person',table,row,label),deal_ids:link('deal',table,row,label)});
- if(done){const result = activities(done,choices,links(done,'activity'),clock); items.push(...result.entries); rejected.push(...result.rejected); warnings.push(...result.warnings);}
+ const names = new Map(merged.person.rows.map(row=>[row.id,text(row,personName)]));
+ if(done){const result = activities(done,choices,links(done,'activity'),id=>names.get(id)!,clock); items.push(...result.entries); rejected.push(...result.rejected); warnings.push(...result.warnings);}
  if(written){const result = notes(written,links(written,'note'),clock); items.push(...result.entries); rejected.push(...result.rejected);}
  const unnamed = [...new Set(items.filter(item=>['company','contact','deal','task'].includes(item.kind)).map(item=>item.cells.owner).filter(Boolean))].filter(name=>!Object.hasOwn(choices.owners,name));
  const undecided = [missing.length ? `Say in “stages” which Orbit pipeline and stage each of these is: ${missing.join('; ')}.` : '',
