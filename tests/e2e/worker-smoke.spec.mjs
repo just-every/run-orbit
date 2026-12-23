@@ -77,9 +77,9 @@ contract("DOCS-001", "installed docs navigation reaches every page and Integrati
     expect(response.status()).toBe(200);
     await expect(page).toHaveURL(/\/docs\/agents$/);
     await expect(page.getByRole('heading',{level:1})).toBeVisible();
-    const tables=page.locator('.docs-prose table');
-    expect(await tables.nth(0).locator('tbody tr td:first-child').allTextContents()).toEqual(surface.tools.map(tool=>tool.name));
-    expect(await tables.nth(1).locator('tbody tr td:first-child').allTextContents()).toEqual(surface.resources);
+    const listed=heading=>page.locator('.docs-prose table').filter({has:page.locator('th',{hasText:heading})}).locator('tbody tr td:first-child').allTextContents();
+    expect(await listed(/^Tool$/)).toEqual(surface.tools.map(tool=>tool.name));
+    expect(await listed(/^Resource template$/)).toEqual(surface.resources);
     await expect(sidebar.locator('[aria-current="page"]')).toHaveAttribute('href','/docs/agents');
     await expectNoHorizontalOverflow(page);
   }
