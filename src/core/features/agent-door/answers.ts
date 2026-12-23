@@ -4,6 +4,8 @@ import {answerFor,ToolRefusal,type AnswerEntry,type doorAnswers} from '../../../
 export const orbitAnswers = {
   native_unavailable: {message:'Orbit cannot do this here yet: the connection or setting it needs is not in place. Nothing ran.',
     next:'Report this to the person you work for; a person sets it up in Orbit. Carry on with other tools.'},
+  person_decides: {message:'This person is marked Do not contact, and only a person can lift that. Nothing was written.',
+    next:'Give the person you work for the name and why they may be written to; they change it on the contact in Orbit. Carry on with other work.'},
   audience_changed: {message:'Who can see this handoff changed after you read it. Nothing was written.',
     next:'Read the handoff again with orbit.handoffs.read, then resend with its current audience revision and a new idempotency_key.'},
   outside_sending_hours: f=>({message:`It is outside the recipient's sending hours, so the email was not sent. The hours hold every email the company starts; an answer to a person's own enquiry or latest letter goes at any time.`,
