@@ -188,6 +188,9 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     await adopt(autonomousPolicy());
 
     assert.equal((await door.invoke('orbit.records.update',{...updateArgs,idempotency_key:'stale-company-update'},principal)).code,'revision_conflict');
+    const seller=await door.invoke('orbit.records.update',{...updateArgs,fields:{owner_id:owner.operatorId},idempotency_key:'company-seller'},principal);
+    assert.equal(seller.code,'invalid_arguments',JSON.stringify(seller));
+    assert.match(JSON.stringify(seller),/Only a deal takes owner_id here/);
     assert.equal(await fixture.db.prepare('SELECT name FROM companies WHERE id=?').bind(companyId).first('name'),'Brightwork Studio North');
     const timeline=await fixture.db.prepare("SELECT actor_type,payload_json FROM timeline_entries WHERE source='records' AND json_extract(payload_json,'$.preparedBy.agent.id')='ari' ORDER BY recorded_at DESC LIMIT 1").first<{actor_type:string;payload_json:string}>();
     assert.equal(timeline?.actor_type,'agent');
