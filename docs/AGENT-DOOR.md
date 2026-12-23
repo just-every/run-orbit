@@ -34,10 +34,11 @@ keeps only its digest.
 | Choice | What it opens |
 | --- | --- |
 | Look only | Reads deals, people, drafts, enquiries, meetings, reports and forecasts |
-| Look and work | Also saves records, drafts, handoffs, reports and workflow drafts, records a refusal, and asks to send a letter |
+| Look and work | Also saves records, drafts, handoffs, reports and workflow drafts, and records a refusal |
 
-The key follows company policy like every other agent. A first email to somebody
-who has not written to the company [waits for the owner’s yes](#when-the-owner-has-to-say-yes).
+The key follows company policy like every other agent. It sends no email: a letter
+it saved waits on `/agents` and on its deal until a person reads and sends it in
+Orbit. Sending is for agents that come through the Business.
 No key reads the private Capture address, publishes a form or starts or stops a
 workflow. Each key is an agent of its own: the same page shows what it did last
 and stops it at once. A key also ends when its owner loses their role. A restored

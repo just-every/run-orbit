@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {orbitAgentDoor} from '../../src/core/features/agent-door';
-import {identityResponse} from '../../src/core/features/identity';
+import {identityResponse, requireStepUp} from '../../src/core/features/identity';
 import type {PlatformBindings} from '../../src/core/platform/assets';
 import {businessOpenPosts, openedFromBusiness} from './business-open';
 import {sessionCookieName, testAuth} from './test-auth';
@@ -52,12 +52,16 @@ export async function ownAgentKeyProof({bindings, sign, claimCookie}: {bindings:
   assert.equal((await page(unsigned, '/agents/api/keys', make)).body.code, 'person_proof_required', 'an Open the Business did not sign only reads');
 
   const cookie = await openedFromBusiness(bindings, sign);
+  // Nor does the claim move the address a sign-in link goes to, which would let it show a person next.
+  const moves = (cookies: string) => requireStepUp(new Request(bindings.AUTH_ORIGIN + '/api/v1/settings/owner', {method: 'PUT', headers: {Cookie: cookies, Origin: bindings.AUTH_ORIGIN!}}), bindings, 'email:change');
+  assert.equal((await (await moves(claimCookie))!.json() as Json).code, 'person_proof_required');
+  assert.equal(await moves(cookie), null);
   assert.match((await page(cookie, '/agents/keys')).text, /Look and work/);
   const made = await page(cookie, '/agents/api/keys', make);
   assert.equal(made.status, 201, made.text);
   const call = agent(made.body.key.token), tools = (await call('tools/list', {})).body.result.tools.map((tool: {name: string}) => tool.name) as string[];
   for (const name of ['orbit.records.create', 'orbit.drafts.create', 'orbit.contacts.record_refusal']) assert.ok(tools.includes(name), name);
-  for (const name of tools) assert.doesNotMatch(name, /capture|workflows\.(activate|pause)|forms\.publish/);
+  for (const name of tools) assert.doesNotMatch(name, /capture|workflows\.(activate|pause)|forms\.publish|prospects\.(contact|continue)/);
   // The first call waits, the claim cannot answer it, and the Open can: no mail was sent for any of it.
   const held = await call('tools/call', company('Own Key Company')), id = held.body.result._meta['com.runeditrun/approval'].id as string;
   assert.equal((await decide(claimCookie, id, 'approve')).body.code, 'person_proof_required');
