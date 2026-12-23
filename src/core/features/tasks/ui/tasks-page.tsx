@@ -24,7 +24,7 @@ export function TasksPage() {
  const [data, setData] = useState<TaskList | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState('');
  const [view, setView] = useState<View>('today'), [owner, setOwner] = useState(''), [date, setDate] = useState(''), [offset, setOffset] = useState(0), [refresh, setRefresh] = useState(0);
  const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [creating, setCreating] = useState(false);
- const [linked, setLinked] = useState<SalesTask | null>(null), [missing, setMissing] = useState(false);
+ const [linked, setLinked] = useState<SalesTask | null>(null), [missing, setMissing] = useState(false), [late, setLate] = useState('');
  const dialog = useOperatorDialog(), panel = useFilterPanel();
  useEffect(() => {
   const controller = new AbortController(), query = new URLSearchParams({view: view === 'calendar' ? 'all' : view, offset: String(offset)});
@@ -34,6 +34,13 @@ export function TasksPage() {
   void listSalesTasks(query, controller.signal).then(next => {setData(next); setDate(old => old || next.today); setLoading(false);}).catch(reason => {if (!controller.signal.aborted) {setError((reason as Error).message); setLoading(false);}});
   return () => controller.abort();
  }, [view, owner, date, offset, refresh]);
+ // Today is the first view. Work that is already late must not hide behind “Nothing due today.”
+ useEffect(() => {
+  const controller = new AbortController(), query = new URLSearchParams({view: 'overdue', offset: '0'});
+  if (owner) query.set('owner', owner);
+  void listSalesTasks(query, controller.signal).then(({tasks, more}) => setLate(tasks.length ? `${tasks.length}${more ? '+' : ''}` : '')).catch(() => {if (!controller.signal.aborted) setLate('');});
+  return () => controller.abort();
+ }, [owner, refresh]);
  // With no task at all, the New task form opens rather than an empty list (U5).
  useEffect(() => {
   if (!data || data.tasks.length || offset || view !== 'today' || owner || openId) return;
@@ -70,7 +77,7 @@ export function TasksPage() {
  return <OperatorShell title="Tasks" action={<button type="button" className="operator-button" disabled={!data} onClick={() => setCreating(true)}>New task</button>}>
   <section className="tasks-page" aria-label="Tasks" data-testid="sales-tasks">
    <div className="tasks-page__bar">
-    <div className="records-tabs tasks-page__views" role="group" aria-label="Task view">{views.map(([value, name]) => <button type="button" key={value} aria-pressed={view === value} onClick={() => {setView(value); setOffset(0);}}>{name}</button>)}</div>
+    <div className="records-tabs tasks-page__views" role="group" aria-label="Task view">{views.map(([value, name]) => <button type="button" key={value} aria-pressed={view === value} onClick={() => {setView(value); setOffset(0);}}>{name}{value === 'overdue' && late ? ` (${late})` : ''}</button>)}</div>
     <FilterButton panel={panel} applied={owner ? 1 : 0}/>
    </div>
    <FilterPanel panel={panel} fields={[ownerField]} values={{owner}} onChange={changeOwner}/>
@@ -82,7 +89,7 @@ export function TasksPage() {
    <div className={`tasks-page__body${view === 'calendar' ? ' tasks-page__body--calendar' : ''}`}>
     {view === 'calendar' && data && <TaskCalendar date={date || data.today} onDate={value => {setDate(value); setOffset(0);}}/>}
     <div className="operator-surface tasks-page__list" aria-busy={loading}>
-     {data && !error && (data.tasks.length ? <ul className="tasks-page__rows">{data.tasks.map(row)}</ul> : !loading && <div className="tasks-page__empty"><p>{empty[view]}</p>{!creating && <button type="button" onClick={() => setCreating(true)}>New task</button>}</div>)}
+     {data && !error && (data.tasks.length ? <ul className="tasks-page__rows">{data.tasks.map(row)}</ul> : !loading && <div className="tasks-page__empty"><p>{empty[view]}</p>{view === 'today' && late && <button type="button" onClick={() => {setView('overdue'); setOffset(0);}}>Show {late} overdue</button>}{!creating && <button type="button" onClick={() => setCreating(true)}>New task</button>}</div>)}
      {!data && loading && <p role="status">Loading tasks…</p>}
     </div>
    </div>
