@@ -1,7 +1,7 @@
 import {freeMailDomains} from '../records/public-mail-domains';
 import {hubSpotCents,hubSpotInstant} from './hubspot/deal-values';
 import {newTask} from '../tasks/mutations';
-import {taskInstant} from '../tasks/time';
+import {refuseUnclearDate,sheetInstant} from './source-dates';
 import {manualEntryPayload} from '../records/manual';
 import { planD1Import,canonicalJson,sha256,type D1ImportContext,type MappingResult,type SourceRecord,type TargetEffect } from '../../../modules/import-kit/d1/index';
 import { contactEmailKey,companyDomainKey } from '../records/identity';
@@ -106,7 +106,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   const id=references.get(`${row.kind}:${row.id}`)!,original=nativeOriginals.get(`${nativeKind(row.kind)}:${id}`);
   if(original&&row.kind==='task'){const seriesId=nativeId(namespace,'task-series',row.id),entryId=nativeId(namespace,'task-entry',row.id),series=nativeOriginals.get(`task-series:${seriesId}`),entry=nativeOriginals.get(`note:${entryId}`);if(!series||!entry)throw new Error('The imported task source is withdrawn. Start a fresh reviewed export.');results.set(row.source,{effects:[{targetKind:'task-series',targetId:seriesId,value:JSON.parse(series)},{targetKind:'task',targetId:id,value:JSON.parse(original)},{targetKind:'note',targetId:entryId,value:JSON.parse(entry)}]});continue;}
   if(original){results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:JSON.parse(original)},...ownerEffects]});continue;}
-  const data=row.data,native:Record<string,any>={...shapes[nativeKind(row.kind)],id,created_at:at,updated_at:at},links:Record<string,any>[]=[];
+  const data=row.data,native:Record<string,any>={...shapes[nativeKind(row.kind)],id,created_at:at,updated_at:at},links:Record<string,any>[]=[],notes:{reason:string}[]=[];
   const provenance={vendor:input.vendor,account:input.account,sourceId:row.id,owner:data.owner??null,...ownerMapping?{ownerId:ownerMapping.ownerId}:{},stage:data.stage??null,description:data.description??null,file:row.source.location.artifact.replace(/^[a-z]+\//,''),row:row.source.location.row};
   if(['company','contact','deal'].includes(row.kind))native.custom_fields_json=JSON.stringify({...customValues(row.custom,input.vendor),import_source:JSON.stringify(provenance)});
   if(row.kind==='company'){
@@ -128,31 +128,28 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    const cents=reviewedDeal?hubSpotCents(data.amount):Math.round(amount*100);
    if(!Number.isFinite(cents)||cents<0||amount<0||cents>100000000000)throw new Error('Amount must be a non-negative decimal in the workspace currency.');
    if(!data.title)throw new Error('Deal title is required.');
-   // A date without a time is midnight on the workspace clock, as in the deal editor.
-   const close=data.close_date;
+   const close=data.close_date,timezone=settings?.timezone??'UTC';
    let expectedCloseAt:string|null=null;
-   if(close){
-    try{
-     expectedCloseAt=reviewedDeal?hubSpotInstant(close,settings?.timezone??'UTC'):/^\d{4}-\d{2}-\d{2}$/.test(close)
-      ?taskInstant(`${close}T00:00`,settings?.timezone??'UTC')
-      :new Date(close).toISOString();
-    }catch{throw new Error('Close date is invalid.');}
-   }
+   if(close&&!reviewedDeal)expectedCloseAt=sheetInstant(close,timezone,'Close date');
+   else if(close)try{expectedCloseAt=hubSpotInstant(close,timezone);}catch{throw new Error('Close date is invalid.');}
    const status=data.status?.toLowerCase();
    if(requireValues&&!status)throw new Error('Export this deal with its current Deal Status.');
    if(requireValues&&!data.currency)throw new Error('Export this deal with its source currency.');
    if(status&&!['open','won','lost'].includes(status))throw new Error('Unsupported source deal status. Export the deal status as Open, Won or Lost.');
    if(data.currency&&data.currency.toUpperCase()!==settings?.currency)throw new Error('Deal currency differs from the Orbit workspace currency. Orbit cannot carry this amount without changing its meaning.');
    if(reviewedDeal){
-    const created=Object.entries(row.custom).find(([header])=>header.toLowerCase()==='create date')?.[1];
-    if(created)native.created_at=hubSpotInstant(created,settings?.timezone??'UTC');
-    if(status==='won'||status==='lost')native.closed_at=expectedCloseAt;
+    const created=Object.entries(row.custom).find(([header])=>header.toLowerCase()==='create date')?.[1]||data.created_at;
+    if(created)native.created_at=hubSpotInstant(created,timezone);
+   }else if(data.created_at)native.created_at=sheetInstant(data.created_at,timezone,'Created date');
+   if(status==='won'||status==='lost'){
+    native.closed_at=expectedCloseAt;
+    if(!expectedCloseAt)notes.push({reason:`This ${status} deal has no close date in the file. Orbit keeps it as ${status}, and reports for a period leave it out.`});
    }
    Object.assign(native,{title:data.title,lifecycle:status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:cents,expected_close_at:expectedCloseAt,score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
    for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
   }
   if(['note','call','meeting','email'].includes(row.kind)){
-   const mail=row.kind==='email';if(!data.text?.trim()&&!(mail&&data.title))throw new Error(mail?'An email needs a subject or text.':'Note text is required.');if(!data.occurred_at||!Number.isFinite(Date.parse(data.occurred_at))||Date.parse(data.occurred_at)>Date.now())throw new Error('Map a valid note occurrence time no later than now.');
+   const mail=row.kind==='email';if(!data.text?.trim()&&!(mail&&data.title))throw new Error(mail?'An email needs a subject or text.':'Note text is required.');refuseUnclearDate(data.occurred_at??'','The date');if(!data.occurred_at||!Number.isFinite(Date.parse(data.occurred_at))||Date.parse(data.occurred_at)>Date.now())throw new Error('Map a valid note occurrence time no later than now.');
    const missing:string[]=[];for(const kind of ['contact','company','deal'])for(const recordId of mail?linkedMail(row,kind,`${kind}_ids`,missing):linked(row,kind,`${kind}_ids`))links.push({timeline_entry_id:id,record_type:kind==='deal'?'opportunity':kind,record_id:recordId});
    if(!links.length)throw new Error(missing[0]??'A note requires at least one explicit record association.');
    if(missing.length)partly.set(row,missing);
@@ -172,7 +169,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   }
   links.sort((a,b)=>row.kind==='deal'?a.contact_id.localeCompare(b.contact_id):`${a.record_type}:${a.record_id}`.localeCompare(`${b.record_type}:${b.record_id}`));
   if(Object.values(native).some(v=>typeof v==='number'&&!Number.isFinite(v)))throw new Error('Native record has an unsupported default.');
-  results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:{row:native,links,...row.kind==='contact'?{suppressionTokens:emailTokens.get(native.email)??[]}:{} } as any},...ownerEffects],...row.derivedContacts?{unmapped:[{reason:'New company, from the Company name column of the contacts file. Orbit does not reuse a company it already has just because the name matches.'}]}:{}});
+  results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:{row:native,links,...row.kind==='contact'?{suppressionTokens:emailTokens.get(native.email)??[]}:{} } as any},...ownerEffects],...notes.length?{unmapped:notes}:{},...row.derivedContacts?{unmapped:[{reason:'New company, from the Company name column of the contacts file. Orbit does not reuse a company it already has just because the name matches.'}]}:{}});
  }catch(error){row.error=(error as Error).message;rejectedRows.add(`${row.kind}:${row.id}`);if(connected)source.diagnostics.push({severity:'warning',code:'UNSUPPORTED_RECORD',message:row.error,kind:row.kind,sourceId:row.id,location:row.source.location});results.set(row.source,{effects:[],rejection:row.error});
   // The exact original remains in kit custody. Rejected rows need only their location and reason in the resumable plan, avoiding unindexed personal-data copies.
   row.source.sourceId=`rejected:${sha256(row.source.sourceId)}`;row.source.payload={rejected:true,...row.reviewColumns?{reviewColumns:row.reviewColumns}:{}};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}}

@@ -4,7 +4,9 @@ In your Orbit app, open **Settings › Data** and choose **Start an import**. Ch
 
 Orbit accepts one file for each record type, 1,000 rows and 2 MB per file, with 100,000 characters per cell. Use UTF-8 CSV, quoted multiline text and unique headers. Export columns vary by vendor settings, language and custom fields: presets only fill the headers they recognise, so check every other column yourself. When one cell lists several IDs, choose the character that separates them. Orbit never matches imported names to records already in your workspace. A contact or deal has one company; choose a primary company before import if the source has several. Deals can link several contacts. Notes can link contacts, companies and deals. Include the linked records in the same import.
 
-For deal close dates, use `YYYY-MM-DD` to keep the calendar date in your workspace time zone.
+For dates, use `YYYY-MM-DD` to keep the calendar date in your workspace time zone. A date such as `03/04/2024` is 3 April in one country and 4 March in another, so its row is refused with that reason instead of guessed.
+
+To bring past work with its outcome, give the deals file a `status` column with `Open`, `Won` or `Lost`, and put the day it was won or lost in `close_date`. A `created` column holds the day the deal began. A won or lost deal without a close date keeps its outcome, but no report for a month or a year can count it; the review names each one. A deal without an amount comes in with no amount.
 
 ## Your own spreadsheet
 

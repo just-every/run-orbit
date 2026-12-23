@@ -18,6 +18,7 @@ import {createId} from '../../src/core/shared/ids';
 import {signRelayBody} from '../../src/base/sendgrid-event-relay/crypto';
 import {json,finish,genericCsvFlow,resumeImportFlow,sourceConflictFlow,malformedSuppressionFlow} from '../support/crm-import-flow';
 import {parseCsv} from '../../src/core/shared/csv';
+import {sheetDealsFlow} from '../support/crm-import-sheet-deals';
 test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spreadsheets dry-run, reconcile, re-import and undo through current operator routes',async t=>{
  await hubSpotMoveRegressions();
  await hubSpotSingleCurrency();
@@ -59,6 +60,9 @@ test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spr
   t.diagnostic(`${vendor}: ${dry.counts.input} rows, one listed rejection; source conflict refused, persisted restart at ${resumed.checkpoint} of ${resumed.total} resumed the same job; records, associations, notes, replay and kit undo reconciled.`);
  }await genericCsvFlow(f);await importOwnerFlow(f);await hubspotExportFlow(f);await hubspotApiFlow(f);}finally{await f.dispose();}
  const pipedrive=await launchFixture();try{await pipedriveApiProof(pipedrive);}finally{await pipedrive.dispose();}
+});
+test('RECORD-008 a generic sheet keeps each past deal won or lost on its own date and refuses a date that reads two ways',async()=>{
+ const f=await launchFixture();try{await sheetDealsFlow(f);}finally{await f.dispose();}
 });
 test('RECORD-008 stops block exact approved sends; undo preserves edits and independent stops, authority and malformed mapping fail closed',async()=>{
  const f=await launchFixture();try{

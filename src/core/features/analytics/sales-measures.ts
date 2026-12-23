@@ -95,10 +95,11 @@ export function aggregate(definition:SalesDefinition,period:SalesPeriod,asOf:str
    const missing=open.length-aged.length;
    section(measure,{totals:cells(aged),tables:table('stage','Stage',grouped(aged,row=>fact(row,'stage_id'),stageName,cells,stageOrder)),missing:missing?[`${missing} open ${missing===1?'deal has':'deals have'} no readable entry time for the current stage and ${missing===1?'is':'are'} not measured.`]:[]});
   }else if(measure==='sales_cycle'){
-   const closed=deals.filter(row=>closedIn(row)&&typeof row.facts.created_at==='string');
    const cycle=(row:SalesRow)=>(Date.parse(String(row.facts.closed_at))-Date.parse(String(row.facts.created_at)))/DAY;
+   // A deal brought in after it closed, without the day it began, has no length to measure.
+   const ended=deals.filter(row=>closedIn(row)&&typeof row.facts.created_at==='string'),closed=ended.filter(row=>cycle(row)>=0),undated=ended.length-closed.length;
    const cells=(members:SalesRow[])=>[days('won','Won: mean days',members.filter(row=>row.facts.lifecycle==='won'),cycle),days('lost','Lost: mean days',members.filter(row=>row.facts.lifecycle==='lost'),cycle),days('all','All closed: mean days',members,cycle)];
-   section(measure,{totals:cells(closed),tables:byGrouping(closed,cells),months:byMonth(closed,members=>[days('all','Mean days',members,cycle)]),withheld:definition.groupBy==='owner'&&!full?withheld:null});
+   section(measure,{totals:cells(closed),tables:byGrouping(closed,cells),months:byMonth(closed,members=>[days('all','Mean days',members,cycle)]),missing:undated?[`${undated} closed ${undated===1?'deal was':'deals were'} brought in without the day ${undated===1?'it':'they'} began and ${undated===1?'is':'are'} not measured.`]:[],withheld:definition.groupBy==='owner'&&!full?withheld:null});
   }else if(measure==='activities'){
    const activity=rows.filter(row=>(row.kind==='activity'||row.kind==='message')&&pipelineOk(row)&&repOk(row.facts.author_id));
    const cells=(members:SalesRow[])=>[...(['note','call','meeting'] as const).map(kind=>count(kind,{note:'Notes',call:'Calls',meeting:'Meetings'}[kind],members.filter(row=>row.kind==='activity'&&row.facts.activity===kind))),count('sent','Reviewed sent messages',members.filter(row=>row.kind==='message')),count('total','All activities',members)];
