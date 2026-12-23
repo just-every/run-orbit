@@ -22,7 +22,7 @@ export async function newerExport(f:Fixture, {folder,exports,source,clock}:{fold
  const said = {...exports,
   people:[...exports.people.map(row=>row.replace('0100,Subscribed','0100,Unsubscribed')),'15,Dee New,1,Tess Seller,dee@new.example.test,,,Subscribed,'],
   deals:[...exports.deals.map(row=>row.replace('Open,2026-11-02 09:00:00,,','Won,2026-11-02 09:00:00,2026-12-28 10:00:00,')),'25,Attic,Tess Seller,4000,EUR,1,15,Projects,Quote sent,Open,2026-12-29 09:00:00,,,'],
-  notes:[...exports.notes,'42,Wants to start in March,2026-12-14 14:00:00,Tess Seller,21,,']};
+  notes:[...exports.notes,'42,Wants to start in March,2026-12-14 14:00:00,Tess Seller,21,,,']};
  await Promise.all(Object.entries(said).map(([name,rows])=>writeFile(join(later,`${name}.csv`),rows.join('\r\n'))));
  const read = async (after?:object) => {await writeFile(manifest,JSON.stringify({...source.choices,after})); return readNewerExport(manifest,{now:Date.parse('2026-12-30T11:00:00Z'),timezone:clock.timezone});};
  assert.match((await planMove(f.request,await read())).warnings[0].reason,/already holds a move of this account.*“after”/);

@@ -86,7 +86,10 @@ export async function readPipedriveExport(manifestPath:string, clock:{now:number
    status:'open',currency:choices.currency,created_at:text(row,find(leads.headers,'lead created')),closed_at:''}, custom:{...custom(leads,row,[find(leads.headers,'title'),find(leads.headers,'owner'),find(leads.headers,'lead created')]),[valueColumn]:text(row,find(leads.headers,'value')) || 'No value'}});
  }
 
- const links = (table:Table, label:string) => (row:Row):Links => ({company_ids:link('organization',table,row,label),contact_ids:link('person',table,row,label),deal_ids:link('deal',table,row,label)});
+ // A lead comes as an open deal, and what was written on it comes with it.
+ const leadDeals = new Set(items.filter(item=>item.origin.kind==='lead').map(item=>item.cells.id));
+ const leadDeal = (table:Table, row:Row) => {const id = `lead-${text(row,table.headers.find(header=>plain(header)==='lead id'))}`; return leadDeals.has(id) ? id : '';};
+ const links = (table:Table, label:string) => (row:Row):Links => ({company_ids:link('organization',table,row,label),contact_ids:link('person',table,row,label),deal_ids:link('deal',table,row,label) || leadDeal(table,row)});
  const names = new Map(merged.person.rows.map(row=>[row.id,text(row,personName)]));
  if(done){const result = activities(done,choices,links(done,'activity'),id=>names.get(id)!,clock); items.push(...result.entries); rejected.push(...result.rejected); warnings.push(...result.warnings);}
  if(written){const result = notes(written,links(written,'note'),clock); items.push(...result.entries); rejected.push(...result.rejected);}
