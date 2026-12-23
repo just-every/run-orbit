@@ -164,7 +164,7 @@ export async function decideUndecided(database:D1Database,actor:string,emails:re
  const people=(await db.prepare(`SELECT p.email,c.id FROM ${openPeople} p LEFT JOIN contacts c ON c.email=p.email WHERE p.email IN(SELECT value FROM json_each(?))`)
   .bind(lines(emails.map(email=>email.trim().toLowerCase()))).all<{email:string;id:string|null}>()).results,chosen=people.map(row=>row.email);
  await db.batch([
-  ...(asked?companyStopStatements(db,chosen,'known'):[db.prepare('UPDATE company_mail_undecided SET kept_at=? WHERE email_key IN(SELECT value FROM json_each(?))').bind(at,lines(chosen))]),
+  ...(asked?companyStopStatements(db,chosen,'known',at):[db.prepare('UPDATE company_mail_undecided SET kept_at=? WHERE email_key IN(SELECT value FROM json_each(?))').bind(at,lines(chosen))]),
   db.prepare("INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT json_extract(value,'$[0]'),?,?,'contact',json_extract(value,'$[1]'),'{\"source\":\"mail relay list\"}',? FROM json_each(?)")
    .bind(actor,asked?'contact.opted_out':'contact.stop_not_asked',at,JSON.stringify(people.flatMap(row=>row.id?[[createId(),row.id]]:[]))),
  ]);

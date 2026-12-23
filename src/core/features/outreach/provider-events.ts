@@ -38,13 +38,13 @@ export async function recordProviderEvent(db:D1Database,event:ProviderEvent,hash
    statements.push(db.prepare(`UPDATE opportunities SET queue_state='now',queue_reason='Delivery problem',next_due_at=NULL
     WHERE id=? AND lifecycle='open' AND ${current}`).bind(message.opportunity_id,occurred,message.id));
   }
-  if(stops)statements.push(...await contactStopStatements(native,message.contact_id,[message.recipient_email],event.event==='bounce'?undefined:'asked'));
+  if(stops)statements.push(...await contactStopStatements(native,message.contact_id,[message.recipient_email],event.event==='bounce'?undefined:'asked',{at}));
   const reportedEngagement=['open','click'].includes(event.event),timelineId=createId();
   statements.push(db.prepare("INSERT INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json) VALUES(?,?,?,?,'source','sendgrid-events','sendgrid',?)").bind(timelineId,`provider.${event.event}`,occurred,at,JSON.stringify({messageId:message.id,providerEventId:event.sg_event_id,reason:event.reason??null,...(reportedEngagement?{confidence:'inferred',classification:'unverified provider report',tracking:'not tracked',humanResponse:false}:{} )})),...(message.opportunity_id?[db.prepare("INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) VALUES(?,'opportunity',?)").bind(timelineId,message.opportunity_id)]:[]),...mailHistoryLinks(db,timelineId,message.opportunity_id,[message.contact_id]));
   return await receipt.commit(statements,'applied');
  }catch(error){
   if(!stops||!(/runtime_controls.value|Outbound approval is missing/.test(String(error))))throw error;
   return receipt.commit([retired,receipt.insert(at,'unlinked'),
-   ...await contactStopStatements(native,message.contact_id,[message.recipient_email],event.event==='bounce'?undefined:'asked')],'unlinked');
+   ...await contactStopStatements(native,message.contact_id,[message.recipient_email],event.event==='bounce'?undefined:'asked',{at})],'unlinked');
  }
 }

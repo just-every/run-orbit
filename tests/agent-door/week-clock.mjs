@@ -4,8 +4,8 @@ import {mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
 function install() {
-  const Real = globalThis.Date, clock = {offset: 0};
-  const now = () => Real.now() + clock.offset;
+  const Real = globalThis.Date, clock = {offset: 0, step: 0};
+  const now = () => Real.now() + (clock.offset += clock.step);
   globalThis.Date = new Proxy(Real, {
     apply: () => new Real(now()).toString(),
     construct: (date, args, target) => Reflect.construct(date, args.length ? args : [now()], target),
@@ -14,7 +14,8 @@ function install() {
   return {clock, now, real: () => Real.now(), restore: () => { globalThis.Date = Real; }};
 }
 
-export async function weekClock(start) {
+/** `step`: how many milliseconds the Worker's clock moves with each reading, so that two readings never agree. */
+export async function weekClock(start, step = 0) {
   const build = join(process.cwd(), 'dist', 'server'), stem = 'week-' + process.pid;
   const files = ['json', 'clock.mjs', 'entry.mjs'].map(end => join(build, stem + '.' + end));
   const [config, clockFile, entry] = files;
@@ -23,7 +24,7 @@ export async function weekClock(start) {
   const main = JSON.stringify('./' + built.main);
   await mkdir(build, {recursive: true});
   // A Worker that starts or restarts takes the time last set here.
-  const save = () => writeFile(clockFile, `export const {clock} = (${install})();\nclock.offset = ${host.clock.offset};\n`);
+  const save = () => writeFile(clockFile, `export const {clock} = (${install})();\nObject.assign(clock, ${JSON.stringify({...host.clock, step})});\n`);
   host.clock.offset = Date.parse(start) - host.real();
   await save();
   await writeFile(entry, `import {clock} from './${stem}.clock.mjs';\nimport worker from ${main};\nexport * from ${main};\n`

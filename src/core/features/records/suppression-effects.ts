@@ -4,7 +4,7 @@ import {doNotContactReason} from '../outreach/stop-reason';
 import {stopContactFollowUps} from '../outreach/contact-follow-up-stop';
 
 /** Resolve current recipients at commit time, including aliases and merged identities. `stop` only when the person told the company to stop: see company-stops.ts. */
-export async function contactStopStatements(db:D1Database,id:string,emails:Array<string|null|undefined>=[],stop?:CompanyStop,heard?:HeardStop){
+export async function contactStopStatements(db:D1Database,id:string,emails:Array<string|null|undefined>=[],stop?:CompanyStop,heard?:HeardStop|{at:string}){
  const contact=await db.prepare('SELECT email FROM contacts WHERE id=?').bind(id).first<{email:string|null}>();
  const aliases=(await db.prepare("SELECT identity_key FROM record_aliases WHERE record_type='contact' AND survivor_id=?").bind(id).all<{identity_key:string}>()).results;
  const identities=[...new Set([...emails,contact?.email,...aliases.map(alias=>alias.identity_key)].map(email=>email?.trim().toLowerCase()).filter((email):email is string=>!!email))];

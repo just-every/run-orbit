@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {generateKeyPairSync} from 'node:crypto';
 import {formsWorker} from '../support/forms-worker';
+import {weekClock} from '../agent-door/week-clock.mjs';
 
 type Sent={to:string;text:string;messageKey:string;replyTo?:string;listUnsubscribe?:string};
 type Answer={id:string;state:string;error?:string};
@@ -30,7 +31,8 @@ export async function verifyCompanyRelay(){
   return Response.json({accepted:true,queued:true,messageId:mail.get(body.messageKey)!.id},{status:202});
  }};
  const parseKey=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).publicKey.export({type:'spki',format:'der'}).toString('base64');
- const worker=await formsWorker({parseKey,sends:[],relay});
+ // No two readings of this clock agree, so one act that reads it twice shows.
+ const clock=await weekClock(new Date().toISOString(),1),worker=await formsWorker({parseKey,sends:[],relay,config:clock.config}).catch(async error=>{await clock.dispose();throw error;});
  try{
   const api=async<T>(path:string,body?:unknown,status=200,method?:string)=>{const response=await worker.native('/api/v1/'+path,body,method),value=await response.json();assert.equal(response.status,status,path+' '+JSON.stringify(value));return value as T;};
   const [stage]=(await api<{stages:{id:string}[]}>('workbench')).stages;
@@ -136,5 +138,5 @@ export async function verifyCompanyRelay(){
   for(let i=0;i<100&&!left.has(marked.email);i++)await new Promise(resolve=>setTimeout(resolve,50));
   assert.ok(left.has(marked.email),'A person says that they did ask');
   assert.equal((await api<Listed>('workbench/company-mail/undecided')).people.length,0);
- }finally{await worker.dispose();}
+ }finally{await worker.dispose();await clock.dispose();}
 }

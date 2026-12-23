@@ -14,7 +14,7 @@ export async function reservedStopStatements(db:D1Database, target:OutcomeTarget
   const stopped = outcome === 'stop';
   const reason = stopped ? doNotContactReason : 'Operator reported a customer reply';
   return [
-    ...(stopped ? await contactStopStatements(db,contact_id,[],'asked') : stopExactContactFollowUps(db,contact_id,at,reason)),
+    ...(stopped ? await contactStopStatements(db,contact_id,[],'asked',{at}) : stopExactContactFollowUps(db,contact_id,at,reason)),
     ...(stopped ? [
       db.prepare(`UPDATE follow_up_obligations SET closed_at=?,closed_reason=?,closed_by=?
         WHERE contact_id=? AND closed_at IS NULL`).bind(at,reason,actor,contact_id),

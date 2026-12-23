@@ -116,7 +116,7 @@ export async function acceptProposal(db:D1Database,id:string,actor:string,edit?:
  }else{
   if(!await db.prepare('SELECT id FROM contacts WHERE id=?').bind(proposal.record_id).first())throw new CaptureError(409,'This contact no longer exists.');
   // A delivery report says the address is dead, not that the person asked.
-  statements.push(...await contactStopStatements(db,proposal.record_id,[],signal.type==='email.bounced'?undefined:'asked'),
+  statements.push(...await contactStopStatements(db,proposal.record_id,[],signal.type==='email.bounced'?undefined:'asked',{at}),
    ...entry(db,'capture.do_not_contact',actor,signal.source_id,{contactId:proposal.record_id,...evidence},recordsOf(proposal.record_id,details.companyId??null),at),audit(db,actor,'contactability.set','contact',proposal.record_id,{source:'capture',proposalId:id}));
  }
  statements.push(db.prepare("UPDATE capture_proposals SET status='accepted',decided_by=?,decided_at=?,decided_value=? WHERE id=? AND status='pending'").bind(actor,at,decided,id),audit(db,actor,'capture.accepted','capture_proposal',id,{kind:proposal.kind}));

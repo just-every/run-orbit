@@ -43,10 +43,10 @@ export function refusalTools(bindings:PlatformBindings) {
         // relay not yet connected too.
         ...!known?[...await suppressionStatements(db,[email],undefined,erased?undefined:{at,said_to:`Orbit, recorded by an agent: ${args.source}`,asked:true}),
           ...createCompanyRelay(bindings)?[carriedStopStatement(db,[{email,at}])]:[]]:changed
-          ?[...await contactStopStatements(db,known.id,[email],'asked'),...timeline(db,ctx.person.id,'contact',known.id,'contactability.stopped',{source:args.source})]
-          :await contactSuppressionStatements(db,known.id,'asked'),
+          ?[...await contactStopStatements(db,known.id,[email],'asked',{at}),...timeline(db,ctx.person.id,'contact',known.id,'contactability.stopped',{source:args.source},at)]
+          :await contactSuppressionStatements(db,known.id,'asked',{at}),
         // The receipt names who recorded it and where it was said, never the address.
-        ...known||changed?[audit(db,ctx.person.id,'contact.refusal_recorded',known?'contact':'mailbox',known?.id??'not-in-crm',{source:args.source})]:[],
+        ...known||changed?[audit(db,ctx.person.id,'contact.refusal_recorded',known?'contact':'mailbox',known?.id??'not-in-crm',{source:args.source},at)]:[],
       ]);
       return {result:{refused:true,changed,contact:known?{id:known.id,contactability:'do_not_contact'}:null,
         next:'The refusal is recorded, and Orbit writes to this address no more. It covers Orbit’s own mail, and the company’s mail relay where Orbit sends through one. '

@@ -45,7 +45,7 @@ export async function mailboxStopStatements(db:D1Database,event:SignalEvent,at:s
     WHERE EXISTS(SELECT 1 FROM (${explicitContacts}) WHERE id NOT IN(${recipients}))`).bind(contactId,contactId,...bindings));
   // A merge introducing an unhashed identity fails atomically and is retryable;
   // deletion/recreation at the same mailbox resolves the replacement at commit.
-  statements.push(...tokens.map(token=>suppressionProof(db,token)),...companyStopStatements(db,mailboxes,event.type==='email.unsubscribed'?'asked':undefined),
+  statements.push(...tokens.map(token=>suppressionProof(db,token)),...companyStopStatements(db,mailboxes,event.type==='email.unsubscribed'?'asked':undefined,at),
     ...stopContactFollowUps(db,recipients,bindings,at,doNotContactReason),
     db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id IN(${recipients})`).bind(at,...bindings));
   return statements;
