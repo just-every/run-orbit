@@ -7,7 +7,7 @@ import type {RequestOrbit} from './move-hubspot';
 interface Refusal {code?:string; message?:string; next?:string; approval?:{url:string}}
 interface Lists {rows?:unknown[]; diagnostics?:unknown[]; undo?:{dispositions:unknown[]}|null; next_offset?:number|null}
 interface Answer {
- result?:{isError?:boolean; resultType?:string; content?:{text:string}[]; structuredContent?:unknown; _meta?:Record<string,unknown>};
+ result?:{isError?:boolean; resultType?:string; requestState?:string; content?:{text:string}[]; structuredContent?:unknown; _meta?:Record<string,unknown>};
  error?:{message?:string; data?:Refusal};
 }
 const protocol = '2026-07-28';
@@ -23,7 +23,7 @@ export async function keyConnection(origin:string, keyFile:string):Promise<Reque
 }
 
 /** The requests of the move commands as calls of Orbit's import tools. `waitingFile` keeps the names of calls that wait
- * for a yes, so that the same command goes on with them. It holds no key and no customer data. */
+ * for a yes, reads included, so that the same command goes on with them. It holds no key and no customer data. */
 export function agentConnection(origin:string, key:string, waitingFile:string, send:(url:string,init:RequestInit)=>Promise<Response>=fetch):RequestOrbit{
  const waiting = ():Record<string,string> => existsSync(waitingFile) ? JSON.parse(readFileSync(waitingFile,'utf8')) : {};
  const keep = (name:string, value?:string) => {
@@ -40,9 +40,10 @@ export function agentConnection(origin:string, key:string, waitingFile:string, s
  const nameOf = (tool:string, args:object) => createHash('sha256').update(JSON.stringify([origin,tool,args])).digest('hex');
 
  async function call<T>(tool:string, args:object, write:boolean):Promise<T>{
-  const name = nameOf(tool,args), held = write ? waiting()[name] : undefined;
+  // A step that changes something waits under its own name. A read waits under the name Orbit gives it.
+  const name = nameOf(tool,args), held = waiting()[name];
   const step = held ?? randomUUID(), body = JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:tool,
-   arguments:write ? {...args,idempotency_key:step} : args,_meta:{'io.modelcontextprotocol/protocolVersion':protocol}}});
+   ...(write ? {arguments:{...args,idempotency_key:step}} : {arguments:args,requestState:held}),_meta:{'io.modelcontextprotocol/protocolVersion':protocol}}});
   for(let tries=1;;tries++){
    let lost = '';
    const response = await send(`${origin}/mcp`,{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(2*60_000),headers:{
@@ -58,7 +59,7 @@ export function agentConnection(origin:string, key:string, waitingFile:string, s
     continue;
    }
    if(answer.result?.resultType==='input_required'){
-    keep(name,step);
+    keep(name,write ? step : answer.result.requestState);
     const {url} = answer.result._meta!['com.runeditrun/approval'] as {url:string};
     throw new Error(`This step waits for the owner’s yes. The owner answers at ${url}. Then run the same command again: it goes on from here.`);
    }
@@ -69,7 +70,7 @@ export function agentConnection(origin:string, key:string, waitingFile:string, s
    }
    const value = answer.result!.structuredContent as T, job = (value as {job?:{state:string}|null}).job;
    if(!held) return value;
-   if(!job || finished.has(job.state)){done(name); return value;}
+   if(!write || !job || finished.has(job.state)){done(name); return value;}
    // The yes brought one part through. The parts after it are new calls.
    keep(name);
    return call<T>(tool,args,write);

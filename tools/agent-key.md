@@ -21,7 +21,7 @@ The agent makes an empty file that only its own user account can read (mode 0600
 
 The agent passes the file with `--key-file`. Signing out does not end the key. Where your company’s rules ask for your yes, the command stops and names the page where you give it; the agent then runs the same command again and it goes on. The same holds after a pause.
 
-If those rules ask for a yes on standard work, `apply` asks once for every part of about 100 rows. For a large move, let standard work run without asking in your company’s rules for agents while the move is on, and set it back afterwards.
+If those rules ask for a yes on standard work, `apply` asks once for every part of about 100 rows, and each look at the settings or at a page of the plan asks once per command. For a large move, let standard work run without asking in your company’s rules for agents while the move is on, and set it back afterwards.
 
 When your Orbit is linked to a Business, you can turn imports off at any moment under **Records coming in** on the Agents page, also in the middle of a move. This covers every import, mail and calendar files included. Connected mailboxes, forms and restoring Orbit’s own archive go on. What is in stays in, and `undo` still works.
 

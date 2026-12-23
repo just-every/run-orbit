@@ -48,14 +48,19 @@ export async function importSwitchProof({bindings, cookie, sign, door, adopt, ke
     const source = {vendor: 'csv', account: 'Switch file', files: [{kind: 'contact', name: 'people.csv', csv, mapping: defaultMapping('csv', 'contact', columns)}], stages: {}, contactability: 'mapped_permission'};
 
     // Where the company's rules ask, the command says where the owner answers, and the same command goes on after the yes.
-    const approve = async (waits: Error) => {
+    const approve = async (waits: Error, about = /Switch file/) => {
       const url = /The owner answers at (\S+)\. /.exec(waits.message)![1]!.replace('/agents/', '/agents/api/');
       const {approval} = await json((await door.handle(new Request(url, {headers})))!);
-      assert.match(JSON.stringify(approval.summary), /Switch file/);
+      assert.match(JSON.stringify(approval.summary), about);
       const done = await json((await door.handle(new Request(url + '/approve', {method: 'POST', headers, body: JSON.stringify({revision: approval.revision, summary_sha256: approval.summary_sha256})})))!);
       assert.equal(done.approval.state, 'executed', JSON.stringify(done));
     };
     const waits = (call: Promise<unknown>) => call.then(() => assert.fail('the rules ask first'), (error: Error) => error);
+    // Rules that ask for everything ask for a look too. One yes to it lasts until the command has ended well.
+    await adopt({...held, rules: held.rules.filter((rule: {do: string}) => rule.do === 'approval')} as Policy);
+    const look = async (path: string) => json(await (await agent())(path));
+    await approve(await waits(look('settings')), /./);
+    assert.deepEqual((await look('settings')).operators.map((seller: {id: string}) => seller.id), (await look('imports/owners')).owners.map((seller: {id: string}) => seller.id));
     await adopt(held);
     const plan = async (account = source.account) => json(await (await agent())('imports/dry-run', 'POST', {...source, account}));
     await approve(await waits(plan()));
