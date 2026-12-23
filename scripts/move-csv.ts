@@ -7,6 +7,7 @@ import {byReason} from './hubspot-switch';
 import {readCsvExport} from './csv-manifest';
 
 type Export = Awaited<ReturnType<typeof readCsvExport>>;
+type CsvReview = Review & {heldPeople:number;ratesUsed:{rate:string;deals:number}[]};
 
 /** Send the files to Orbit's own import review. Nothing is written to the customer records here. */
 export async function planCsvMove(request:RequestOrbit, {manifest,files}:Export){
@@ -29,11 +30,11 @@ export async function planCsvMove(request:RequestOrbit, {manifest,files}:Export)
  });
  const body = await response.json();
  if(!response.ok) throw new Error(`Orbit could not plan this import: ${(body as {error?:string}).error ?? `HTTP ${response.status}`}`);
- return body as Review & {suppressed:number};
+ return body as CsvReview;
 }
 
 /** Every row of the export is either carried or listed with its reason. */
-export function csvReport({manifest,files,copies}:Export, review:Review & {suppressed:number}){
+export function csvReport({manifest,files,copies}:Export, review:CsvReview){
  const counts:Record<string,{input:number;carried:number;notCarried:number}> = {};
  const count = (kind:string) => counts[kind]??={input:0,carried:0,notCarried:0};
  const notCarried:{kind:string;id:string;reason:string}[] = [...copies], notes:typeof notCarried = [];
@@ -53,7 +54,7 @@ export function csvReport({manifest,files,copies}:Export, review:Review & {suppr
   }
  }
  return {counts,companiesNamedOnlyByPeople:own.get(false)?.filter(row=>row.status==='ready').length??0,
-  email:{permission:manifest.contactability,heldAsDoNotContact:review.suppressed},rates:manifest.rates??{},notCarried,notes,unassignedOwners:(review.owners??[]).filter(owner=>!owner.ownerId).map(({value,count})=>({owner:value,records:count}))};
+  email:{permission:manifest.contactability,heldAsDoNotContact:review.heldPeople},rates:review.ratesUsed,notCarried,notes,unassignedOwners:(review.owners??[]).filter(owner=>!owner.ownerId).map(({value,count})=>({owner:value,records:count}))};
 }
 
 interface Undone {job:{state:string}|null; undo?:{dispositions:{targetKind:string;targetId:string;disposition:string;reason:string}[]}}
