@@ -91,7 +91,8 @@ decides every call. It also says how these stand:
 
 1. **Stages.** Read `orbit.pipelines.list`. To change them, call
    `orbit.pipelines.save` with `pipelines:write`, the pipeline’s `id`, its
-   `revision`, its `name` and every stage to keep with its `id`. Without `id` it
+   `revision`, its `name`, an `idempotency_key` and every stage to keep with its
+   `id`, `name` and `probability` (0 to 100). Without `id` it
    creates a pipeline. A stage you leave out is deleted. That is a destructive
    action for company policy, and it is refused while the stage holds any deal.
 2. **A prospect.** [Bring in a lead](#bring-in-your-own-leads) with why it fits
