@@ -149,7 +149,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
       :new Date(close).toISOString();
     }catch{throw new Error('Close date is invalid.');}
    }
-   const status=data.status?.toLowerCase();
+   const status=data.status?.toLowerCase()||input.outcomes?.[data.stage];
    if(requireValues&&!status)throw new Error('Export this deal with its current Deal Status.');
    if(requireValues&&!data.currency)throw new Error('Export this deal with its source currency.');
    if(status&&!['open','won','lost'].includes(status))throw new Error('Unsupported source deal status. Export the deal status as Open, Won or Lost.');
