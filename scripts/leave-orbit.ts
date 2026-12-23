@@ -84,9 +84,16 @@ export function leavingFiles(tables: Map<string, Row[]>) {
   company_id: row.id, name: row.name, domain: row.primary_domain, owner: owners.get(`company:${row.id}`), created: row.created_at,
   ...fields(row).head, ...fields(row).rest,
  })));
+ // The newest entry decides, as in Orbit. A refused newsletter does not always stop personal mail, so it needs its own column.
+ const newsletter = new Map<unknown, {state: string; at: string}>();
+ for (const entry of tables.get('audit_entries') ?? []) {
+  const state = entry.action === 'marketing.consent-recorded' ? 'agreed' : entry.action === 'marketing.consent-withdrawn' ? 'refused' : null;
+  const at = String(entry.occurred_at);
+  if (state && at >= (newsletter.get(entry.entity_id)?.at ?? '')) newsletter.set(entry.entity_id, {state, at});
+ }
  add('people.csv', ['person_id', 'name', 'email'], all('contacts').map(row => ({
   person_id: row.id, name: row.name, email: row.email, phone: row.phone, job_title: row.job_title,
-  may_be_mailed: row.contactability === 'contactable' ? 'yes' : 'no', mail_status: row.contactability,
+  may_be_mailed: row.contactability === 'contactable' ? 'yes' : 'no', mail_status: row.contactability, newsletter: newsletter.get(row.id)?.state,
   company_id: row.company_id, company: companies.get(row.company_id), owner: owners.get(`contact:${row.id}`), created: row.created_at,
   ...fields(row).head, ...fields(row).rest,
  })));
@@ -160,7 +167,7 @@ export function leavingFiles(tables: Map<string, Row[]>) {
  for (const [name, lines] of Object.entries(talk)) add(name, ['when'], lines);
 
  add('tasks.csv', ['task_id', 'title', 'status', 'due'], all('sales_tasks').map(row => ({
-  task_id: row.id, title: row.title, status: row.status, due: row.due_at, priority: row.priority, type: row.task_type, owner: team.get(row.owner_id),
+  task_id: row.id, title: row.title, status: row.status, due: row.due_at, created: row.created_at, priority: row.priority, type: row.task_type, owner: team.get(row.owner_id),
   notes: row.notes, recurrence: row.recurrence, company_id: row.company_id, person_id: row.contact_id, deal_id: row.opportunity_id, old_id: oldTasks.get(row.id),
  })));
  add('payments.csv', ['paid_on', 'amount', 'currency'], payments);

@@ -20,7 +20,8 @@ const rows: [string, Record<string, string | number | null>][] = [
  ['timeline_entry_records', {timeline_entry_id: 't1', record_type: 'opportunity', record_id: 'd1'}],
  ['signals', {id: 'g1', occurred_at: at, payload_json: JSON.stringify({payment: {source: 'Bank statement', reference: 'TRF-1', amount_minor: 411400, currency: 'EUR', bill: '2027-001', paid_at: at}})}],
  ['signal_links', {signal_id: 'g1', record_type: 'opportunity', record_id: 'd1'}],
- ['audit_entries', {id: 'a1'}],
+ ['audit_entries', {id: 'a1', action: 'marketing.consent-recorded', entity_id: 'p1', occurred_at: '2027-01-01T09:00:00.000Z'}],
+ ['audit_entries', {id: 'a2', action: 'marketing.consent-withdrawn', entity_id: 'p1', occurred_at: '2027-01-08T09:00:00.000Z'}],
 ];
 const archive = (partCount: number) => [
  {format: 'runeditrun-portability', kind: 'manifest', partCount},
@@ -39,10 +40,10 @@ test('a company leaves with its records in plain files, and never with half of t
   const result = await leaveOrbit(join(dir, 'orbit.rer'), join(dir, 'out'));
   const read = (name: string) => readFile(join(dir, 'out', name), 'utf8');
   assert.deepEqual([result.written['deals.csv'], result.written['notes.csv'], result.written['payments.csv']], [2, 1, 1]);
-  assert.deepEqual(result.notWritten, [{table: 'audit_entries', rows: 1}]);
+  assert.deepEqual(result.notWritten, [{table: 'audit_entries', rows: 2}]);
 
   const people = await read('people.csv');
-  assert.match(people, /p1,"Daan ""Dé"" Bakker",daan@bakker\.example\.com,\+31 38 000 0000,,no,do_not_contact,c1,"Bakker, Zonen & Co"/);
+  assert.match(people, /p1,"Daan ""Dé"" Bakker",daan@bakker\.example\.com,\+31 38 000 0000,,no,do_not_contact,refused,c1,"Bakker, Zonen & Co"/);
   assert.match(people, /,'=1\+1\r\n$/, 'a value typed as a formula does not run in a spreadsheet');
   const deals = await read('deals.csv');
   assert.match(deals, /d1,Web shop,won,Websites,Closed won,6800\.00,EUR,Marit/);
