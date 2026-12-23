@@ -16,12 +16,12 @@ export function Free() {
     <section className="ob-section ob-split" id="free" aria-labelledby="ob-free-title">
       <div className="ob-section-copy">
         <h2 id="ob-free-title">One pipeline for the whole team.</h2>
-        <p>Everyone works the same deals in one pipeline, on a server you run. Orbit is open source under the MIT licence, so the code and your data are yours to change and keep.</p>
+        <p>Everyone works the same deals in one pipeline, in your own Cloudflare account. Orbit is open source under the MIT licence, so the code and your data are yours to change and keep.</p>
         <ul className="ob-proof" aria-label="What Orbit never charges for">
           <li>No seats.</li><li>No plans.</li><li>No fees.</li>
         </ul>
         <div className="ob-actions"><a className="ob-pill" href={site ? '/run' : siteLinks.source}>{site ? 'Run Orbit' : 'Get the code'}</a></div>
-        <p className="ob-footnote">You can also have all the source for free.</p>
+        <p className="ob-footnote">Free on your own computer. <a href={site ? '/docs/hosting' : siteLinks.hosting}>Put it online with your own Cloudflare account.</a></p>
       </div>
       <LicenceDrawing />
     </section>
@@ -73,7 +73,7 @@ export function Product() {
 const tryItSteps = [
   ["Install it.", "Codex or Claude can help."],
   ["Bring your contacts.", "Import a CSV from the tool you use now."],
-  ["Invite your team.", "Everyone sees every customer."]
+  ["Invite your team.", "Put Orbit online with your own Cloudflare and SendGrid accounts, and everyone sees every customer."]
 ];
 
 /** How a team that is happy with its current CRM tries Orbit beside it. */

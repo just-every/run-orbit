@@ -2548,14 +2548,14 @@ Expose case, evidence and handoff resources with the existing role checks. Publi
 | 2 | Connect Gmail or Outlook. When a customer replies, Orbit puts that deal in your NOW queue, scores it from real signals, and shows you why. If it can’t tell which deal, it asks you. | OPP-003, OPP-004, OPP-007 |
 | 3 | When company policy requires approval, Orbit shows the exact customer email for review before sending. | OUT-001 |
 | 4 | 100% free, open source alternative to HubSpot, Pipedrive and Salesforce. | OPS-001, BOUNDARY-001 |
-| 5 | Free for the whole team. No seats. No plans. No fees. MIT licensed to use, change and run. | OPS-001, TEAM-001 |
+| 5 | Free on your own computer. Put it online with your own Cloudflare account. No seats. No plans. No fees. MIT licensed to use, change and run. | OPS-001, TEAM-001 |
 | 6 | Every score shows its working. Customer replies, meetings and forms add up; older activity counts for less. | OPP-003, OPP-004 |
 | 7 | Contacts, companies and deals, with your own fields. | RECORD-001 |
 | 8 | Each enquiry lands on the right contact. | FORM-003 |
 | 9 | A reply cancels what you scheduled for that person. | OUT-007 |
 | 10 | A complete archive of your workspace, any time. | DATA-001, DATA-003 |
 | 11 | Keep your current CRM running while you try it. Import a CSV from the tool you use now. | RECORD-008 |
-| 12 | Invite your team. Everyone sees every customer. | TEAM-001, TEAM-002 |
+| 12 | Invite your team. Put Orbit online with your own Cloudflare and SendGrid accounts, and everyone sees every customer. | TEAM-001, TEAM-002 |
 
 ## Status
 
