@@ -55,4 +55,4 @@ Any other column of companies, contacts and deals becomes a custom field with it
 
 ## What does not come
 
-Colours, comments, formulas, other tabs, attachments and the sheet’s edit history stay in the old files. Bills and payments stay in the company’s books. Someone with imported mail is not a new contact, so Orbit does not send them a first email; [who may be written to](../docs/AGENT-DOOR.md#who-may-be-written-to) has the rest. Keep the old sheet readable for a month, and agree with the owner on the day after which nobody types into it.
+Colours, comments, formulas, other tabs, attachments and the sheet’s edit history stay in the old files. Bills and payments stay in the company’s books. Someone with imported mail is not a new contact, so Orbit does not send them a first email; [who may be written to](../docs/AGENT-DOOR.md#who-may-be-written-to) has the rest. Keep the old sheet readable for a month, and agree with the owner on the day after which nobody types into it. If the company goes back later, [take the records out](take-out.md) as files.

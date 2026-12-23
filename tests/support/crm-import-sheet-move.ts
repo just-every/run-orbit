@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import {mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {applyReview} from '../../scripts/move-hubspot';
+import {csvText, takeOut} from '../../scripts/take-out';
 import {planSheet, readSheetFolder, sheetReceipt, undoSheet} from '../../scripts/move-sheet';
 import {json} from './crm-import-flow';
 
@@ -39,6 +40,15 @@ export async function sheetMoveFlow(f:any){
   const task = await f.db.prepare("SELECT due_at,timezone,owner_id FROM sales_tasks WHERE title='Ring Ana'").first();
   assert.equal(task.timezone,'Europe/London');assert.equal(task.due_at,'2026-07-06T08:00:00.000Z','Nine in the morning at the company');assert.equal(task.owner_id,f.actor);
   await assert.rejects(planSheet(f.request,{...source,config:{...source.config,owners:{Dele:'nobody@example.test'}}}),/Settings › Team/);
+  // Leaving: files another tool can read, whose totals are the store's, and which this same command could read again.
+  const out = await takeOut(f.request), rows = (name:string)=>out.files.find(file=>file.name===name)!.rows, total = await f.db.prepare("SELECT count(*) deals,sum(value_cents)/100.0 amount FROM opportunities WHERE lifecycle='won'").first();
+  assert.equal(out.counts.deals.won.deals,total.deals);assert.equal(out.counts.deals.won.amount,total.amount);assert.equal(rows('contacts.csv').length,await f.db.prepare('SELECT count(*) n FROM contacts').first('n'));
+  const books = rows('deals.csv').find(row=>row.title==='Books')!;assert.deepEqual([books.company,books.person,books.status,books.amount,books.close_date,books['Row in the sheet']],['Heron Dental','Ana Heron','won','1200.00','2024-04-03',3]);
+  assert.equal(rows('deals.csv').find(row=>row.title==='Year end')!.amount,'','An unknown amount stays empty, never 0');
+  assert.ok(rows('stops.csv').some(row=>row.email==='leave@sheet.example.test'));const letters = rows('emails.csv').filter(row=>row.text==='Here it is.');assert.equal(letters.length,1,'A letter on a person and a deal is one row');assert.equal(letters[0].direction,'sent');
+  assert.match(csvText({name:'x',columns:['a','b'],rows:[{a:'=1+1',b:'+44 20 7946 0000'}]}),/'=1\+1,\+44 20/);
+  const back = join(dir,'back');await mkdir(back);for(const file of out.files) await writeFile(join(back,file.name),csvText(file));await writeFile(join(back,'move.json'),JSON.stringify(out.move));
+  const again = await readSheetFolder(back), readable = sheetReceipt(again,await planSheet(f.request,again));assert.deepEqual(readable.deals,out.counts.deals);assert.equal(readable.counts['emails.csv'].comes,rows('emails.csv').length);
   const undone = await undoSheet(f.request,review.id);assert.equal(undone.undone,true);
   assert.equal(await f.db.prepare('SELECT count(*) n FROM opportunities').first('n'),before,'The way back removes what the move added');
  }finally{await rm(dir,{recursive:true,force:true});}

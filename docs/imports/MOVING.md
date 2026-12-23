@@ -63,3 +63,7 @@ Import source bytes, reviews, job authority and live undo metadata are private t
 For SendGrid unsubscribe reflection, configure Orbit's trusted product-scoped event relay (RER product `orbit`) or the native verified webhook. Provider-side suppression alone cannot update Orbit. The signed relay must forward unsubscribe/bounce events with the Orbit delivery correlation; forged posts are rejected. No shared provider webhook setting is changed by this importer.
 
 The HubSpot export labels were checked against the official record export, contact, company, deal, [activity properties](https://knowledge.hubspot.com/properties/hubspots-default-activity-properties) and notes documentation on 11 November 2026. The Pipedrive recipe was checked on 12 October 2026. Validation uses synthetic vendor-shaped CSVs, including the separately prepared notes/suppression recipes. No real vendor account or real customer export was supplied; real-export roundtrip remains unverified.
+
+## Going back
+
+One command writes companies, people, deals, letters, notes, tasks and the list of people not to write to as CSV files that a spreadsheet or another CRM can read: [take the records out](../../tools/take-out.md). It changes nothing in Orbit. **Settings › Data** makes the private archive, which only another Orbit can read.
