@@ -31,9 +31,13 @@ export async function savedViewsProof(){const f=await isolatedDatabase();try{let
   let count=3;if(kind==='contact'){await t.json(`/api/v1/records/contact/${a.id}`,{method:'DELETE',body:{confirmed:true}},200);opened=await t.json<any>(`${base}/${saved.id}`,{},200);assert.ok(!opened.records.some((r:any)=>r.id===a.id),'erasure cannot be resurrected by a saved result');count=2;}
   retained.push({saved,input,count});
  }
- const invitation=await t.json<any>('/api/v2/access/workspaces/workspace/invitations',{body:{email:['synthetic-orbit-viewer','example.test'].join('@'),role:'guest',expiresAt:new Date(Date.now()+86400000).toISOString()}},200),guest=await emailLinkSignIn(f.db,['synthetic-orbit-viewer','example.test'].join('@'));
+ const access='/api/v2/access/workspaces/workspace',invite=(role:string)=>t.json<any>(access+'/invitations',{body:{email:['synthetic-orbit-viewer','example.test'].join('@'),role,expiresAt:new Date(Date.now()+86400000).toISOString()}},200);
+ const replaced=await invite('seller'),invitation=await invite('guest'),guest=await emailLinkSignIn(f.db,['synthetic-orbit-viewer','example.test'].join('@'));
  const request=(path:string,method='GET',body?:unknown)=>t.app.request('https://orbit.test'+path,{method,headers:{cookie:guest.cookie,origin:'https://orbit.test','content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
  assert.equal((await request('/api/v2/access/invitations/accept','POST',{token:invitation.token})).status,200);
+ assert.equal((await request('/api/v2/access/invitations/accept','POST',{token:replaced.token})).status,403,'the profile invited last counts');
+ const open=await invite('seller');await t.json(`${access}/members/${guest.operator.operatorId}`,{method:'PUT',body:{role:'guest',status:'active'}},200);
+ assert.equal((await request('/api/v2/access/invitations/accept','POST',{token:open.token})).status,403,'the profile chosen last counts');
  const before=(await f.db.prepare('SELECT * FROM record_saved_views ORDER BY id').all()).results;
  for(const row of retained){assert.equal((await request(`${base}/${row.saved.id}`)).status,403,'collaborator cannot open workspace view without full authority');assert.equal((await request(base,'POST',row.input)).status,403,'collaborator cannot save workspace data');}
  assert.equal((await request(base+'?kind=contact')).status,403);assert.deepEqual((await f.db.prepare('SELECT * FROM record_saved_views ORDER BY id').all()).results,before);
