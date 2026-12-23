@@ -42,6 +42,11 @@ test('CAPTURE-003 CAPTURE-005 OUT-001 OUT-007 ACTION-005 RECORD-012 SIGNAL-009 a
       assert.equal(((await (await f.upload([{ name: 'forged.eml', text: forged(headers) }])).json()) as { summary: { skipped: number } }).summary.skipped, 1, `${headers.From} is not Ana`);
     assert.equal(await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(f.scheduled).first('state'), 'scheduled');
     assert.equal(await count(f.db, 'SELECT count(*) n FROM capture_proposals WHERE record_id=?', f.ana), 0);
+    // A report about a local account, or a letter to a crowd, is skipped and never holds up the mail after it.
+    const report = eml({ From: 'postmaster@mail.example', To: 'seller@orbit.test', Subject: 'Undelivered', Date: rfc(14), 'Message-ID': '<local-account@mail.example>', 'MIME-Version': '1.0', 'Content-Type': 'multipart/report; report-type=delivery-status; boundary="b"' }, '--b\nContent-Type: message/delivery-status\n\nFinal-Recipient: rfc822; someone\nAction: failed\nStatus: 5.1.1\n\n--b--');
+    const crowd = eml({ From: 'news@mail.example', To: Array.from({ length: 2001 }, (_, i) => `reader${i}@mail.example`).join(', '), Subject: 'News', Date: rfc(14), 'Message-ID': '<crowd@mail.example>' }, 'Hello');
+    const passed = await f.upload([{ name: 'report.eml', text: report }, { name: 'crowd.eml', text: crowd }]);
+    assert.equal(passed.status, 201); assert.equal(((await passed.json()) as { summary: { skipped: number } }).summary.skipped, 2);
     assert.equal((await f.upload([{ name: 'reply.eml', text: reply }])).status, 201);
     assert.deepEqual(await f.db.prepare('SELECT state,failure FROM outbound_messages WHERE id=?').bind(f.scheduled).first(), { state: 'cancelled', failure: 'Customer reply' }, 'the scheduled send is cancelled at once');
     for (const draft of [f.scheduledDraft, f.unsentDraft]) assert.equal(await f.db.prepare('SELECT is_stale FROM drafts WHERE id=?').bind(draft).first('is_stale'), 1, 'unsent drafts are stale (ACTION-005)');

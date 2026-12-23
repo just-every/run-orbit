@@ -25,6 +25,9 @@ function canonical(raw:string){
  return text.slice(0,end);
 }
 const limit=(text:string,size:number)=>text.length>size?text.slice(0,size):text;
+// One item the store cannot hold would stop its whole mailbox at that item, so what a sender writes is bounded here:
+// a header line is at most 998 characters (RFC 5322), and no mail service delivers to more people than this at once.
+const headerLine=998,crowd={skip:'Names more than 2,000 people'},crowded=(participants:Participant[])=>participants.length>2000;
 
 /** All sender-written lines, before quoted/forwarded history or a signature. */
 export function freshLines(text:string){
@@ -49,9 +52,10 @@ function forwardedSender(text:string){
 function deliveryReport(status:string|undefined,returned:[string,string][]|undefined):Bounce|null{
  if(!status)return null;
  const field=(name:string)=>new RegExp(`^${name}:\\s*(.+)$`,'im').exec(status)?.[1]?.trim()??'';
- const code=field('Status'),action=field('Action').toLowerCase(),recipient=field('Final-Recipient').replace(/^rfc822;\s*/i,'').trim().toLowerCase();
- return {permanent:action==='failed'&&code.startsWith('5'),status:code,recipient:recipient||null,
-  originalMessageId:returned?.find(([name])=>name==='message-id')?.[1]?.trim()??null,diagnostic:limit(field('Diagnostic-Code'),500)};
+ // A report may name a local account or an address of another mail system: only an email address is a recipient here.
+ const code=field('Status'),action=field('Action').toLowerCase(),recipient=mailboxes(field('Final-Recipient').replace(/^rfc822;\s*/i,''))[0]?.email??null;
+ return {permanent:action==='failed'&&code.startsWith('5'),status:limit(code,100),recipient,
+  originalMessageId:limit(returned?.find(([name])=>name==='message-id')?.[1]?.trim()??'',headerLine)||null,diagnostic:limit(field('Diagnostic-Code'),500)};
 }
 const unsubscribeRequest=/\b(unsubscribe|remove me from (your|this|the) (mailing )?list|stop (emailing|contacting|e-mailing) me|do not (email|e-mail|contact) me( again)?|opt[ -]?out)\b/i;
 function unsubscribeQuote(lines:string[]){
@@ -66,7 +70,7 @@ function unsubscribeQuote(lines:string[]){
 
 export async function readMessage(raw:string,now=Date.now()):Promise<Read>{
  const message=parseMessage(raw),messageId=message.header('message-id')?.trim()??'';
- if(!/^<[^<>\s]+>$/.test(messageId))return {skip:'No Message-ID, so it has no replay identity'};
+ if(messageId.length>headerLine||!/^<[^<>\s]+>$/.test(messageId))return {skip:'No Message-ID, so it has no replay identity'};
  const date=Date.parse(message.header('date')??'');
  if(!Number.isFinite(date))return {skip:'No valid Date header'};
  if(date>now+300000)return {skip:'Dated in the future'};
@@ -78,11 +82,12 @@ export async function readMessage(raw:string,now=Date.now()):Promise<Read>{
  if(!sender&&!bounce)return {skip:'No single From address, so nobody can be named as its sender'};
  const forwarded=/^\s*(fwd?|fw)\s*:/i.test(subject)?forwardedSender(text):null;
  const participants:Participant[]=[...(sender?[{...sender,role:'from' as const}]:[]),...mailboxes(message.rawHeaderAll('to').join(',')).map(m=>({...m,role:'to' as const})),...mailboxes(message.rawHeaderAll('cc').join(',')).map(m=>({...m,role:'cc' as const})),...(forwarded?[{...forwarded,role:'forwarded' as const}]:[])];
+ if(crowded(participants))return crowd;
  const unsubscribe=unsubscribeQuote([message.header('subject')??'',...fresh]);
- const phoneLine=fresh.find(line=>/^(tel|phone|mobile|cell|direct)\s*[:.]\s*\+?\d[\d ().-]{6,}\d$/i.test(line.trim()));
+ const phoneLine=fresh.find(line=>line.length<100&&/^(tel|phone|mobile|cell|direct)\s*[:.]\s*\+?\d[\d ().-]{6,}\d$/i.test(line.trim()));
  const headers=limit(message.headers.map(([name,value])=>`${name}: ${value}`).join('\n'),32768);
  return {fact:{kind:'message',eventId:await hashed('message',messageId),hash:await payloadHash(canonical(raw)),occurredAt:new Date(date).toISOString(),subject,participants,headers,body:limit(text,100000),
-  quote:fresh.slice(0,3).map(line=>limit(line.trim(),300)),messageId,sender,references:[...message.headerAll('in-reply-to'),...message.headerAll('references')].join(' '),autoReply,bounce,forwarded,
+  quote:fresh.slice(0,3).map(line=>limit(line.trim(),300)),messageId,sender,references:limit([...message.headerAll('in-reply-to'),...message.headerAll('references')].join(' '),100000),autoReply,bounce,forwarded,
   unsubscribe,phone:phoneLine?{value:phoneLine.replace(/^[^:.]+[:.]\s*/,'').replace(/\s+/g,' ').trim(),line:phoneLine}:null,senderLine:limit(`From: ${message.header('from')??''}`,500)}};
 }
 
@@ -96,6 +101,7 @@ export async function readCalendar(raw:string,now=Date.now()):Promise<Read[]>{
   if(!occurredAt)return {skip:'Calendar event has no time for what happened'};
   if(Date.parse(occurredAt)>now+300000)return {skip:'Dated in the future'};
   const participants:Participant[]=[...(event.organizer?[{...event.organizer,role:'organizer' as const}]:[]),...event.attendees.map(a=>({...a,role:'attendee' as const}))];
+  if(crowded(participants))return crowd;
   const when=[event.start&&`Starts ${event.start}`,event.end&&`Ends ${event.end}`].filter((line):line is string=>Boolean(line));
   const phaseId=(value:string)=>hashed('event',[event.uid,event.recurrenceId??'',event.sequence,value,...(event.revision?[event.revision]:[])].join('\n'));
   return {fact:{kind:'event',eventId:await phaseId(phase),hash:await payloadHash(canonical(event.method+'\n'+event.raw)),

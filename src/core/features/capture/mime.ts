@@ -139,10 +139,11 @@ export function mailboxes(value:string|undefined):Mailbox[]{
  if(!value)return [];
  const result:Mailbox[]=[];
  for(const item of listItems(value)){
+  if(item.length>2000)continue;
   const withoutComments=withoutMailboxComments(item)?.trim(),angled=withoutComments&&/^(.*)<([^<>]+)>$/.exec(withoutComments);
   if(!withoutComments||angled&&/[<>]/.test(angled[1]!.replace(quotedText,'')))continue;
   const email=(angled?angled[2]!:withoutComments).trim().toLowerCase(),name=angled?decodeHeader(unquote(angled[1]!)):'';
-  if(/^[^\s@<>()",;]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email))result.push({name,email});
+  if(email.length<=320&&/^[^\s@<>()",;]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email))result.push({name,email});
  }
  return result;
 }
