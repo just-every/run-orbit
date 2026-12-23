@@ -160,8 +160,9 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    if(reviewedDeal){
     const created=Object.entries(row.custom).find(([header])=>header.toLowerCase()==='create date')?.[1];
     if(created)native.created_at=sourceInstant(created,settings?.timezone??'UTC');
-    if(status==='won'||status==='lost')native.closed_at=expectedCloseAt;
    }
+   // A close date still to come is a plan, not the day a deal was won or lost.
+   if((status==='won'||status==='lost')&&(reviewedDeal||input.vendor==='csv'&&expectedCloseAt&&expectedCloseAt<=at))native.closed_at=expectedCloseAt;
    // A source with its own columns for them says when a deal began and when it was won or lost.
    const dated=(value:string,what:string)=>{try{return sourceInstant(value,settings?.timezone??'UTC');}catch(error){throw new Error(`${what} is invalid. ${(error as Error).message}`);}};
    if(data.created_at)native.created_at=dated(data.created_at,'Created date');
