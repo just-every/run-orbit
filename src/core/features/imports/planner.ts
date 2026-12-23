@@ -18,6 +18,7 @@ import {mapImportOwners,importOwners} from './owners';
 import {namedCompanies} from './named-companies';
 import {earlierRecords} from './earlier-records';
 import {dealValue} from './deal-currency';
+import {websiteDomain} from './website';
 
 /** A custom field keeps a whole number or decimal as a number, and everything else as text. */
 function customValues(values:Record<string,string>,vendor:ImportInput['vendor']){
@@ -27,9 +28,6 @@ function customValues(values:Record<string,string>,vendor:ImportInput['vendor'])
   return [name,numeric&&(vendor!=='hubspot'||String(number)===value)?number:value];
  }));
 }
-
-/** The domain of a website column, which often holds the whole address of a home page. A deeper page says nothing of whose domain it is. */
-const websiteDomain=(value:string|undefined)=>value?.trim().toLowerCase().replace(/^https?:\/\/([^/?#]+)\/?$/,'$1').replace(/^www\./,'')??'';
 
 /** A permission value that is the person's own stop, not merely a missing permission. */
 const leftList=(value:string|undefined)=>/^\s*(un[- ]?subscribed?|opt(ed)?[- ]?out|do[- ]not[- ](contact|e-?mail|mail))\b/i.test(value??'');
@@ -123,7 +121,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   const provenance={vendor:input.vendor,account:input.account,sourceId:row.id,owner:data.owner??null,...ownerMapping?{ownerId:ownerMapping.ownerId}:{},stage:data.stage??null,description:data.description??null,file:row.source.location.artifact.replace(/^[a-z]+\//,''),row:row.source.location.row};
   if(['company','contact','deal'].includes(row.kind))native.custom_fields_json=JSON.stringify({...customValues(row.custom,input.vendor),import_source:JSON.stringify(provenance)});
   if(row.kind==='company'){
-   if(!data.name)throw new Error('Company name is required.');const domain=websiteDomain(data.domain)||null;
+   if(!data.name)throw new Error('Company name is required.');const domain=websiteDomain(data.domain);
    if(domain&&!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain))throw new Error('Company domain must be a domain without a URL path.');
    Object.assign(native,{name:data.name,primary_domain:domain,primary_domain_key:companyDomainKey(domain,freeMailDomains(settings?.free_mail_domains_json))});
   }
