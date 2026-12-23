@@ -145,6 +145,8 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    const stage=input.stages[data.stage];if(!stage||!stages.has(stage))throw new Error('Map this row’s source stage to a current Orbit stage.');
    const requireValues=input.vendor==='hubspot'&&input.requireDealValues;
    const reviewedDeal=input.vendor==='hubspot'&&(requireValues||!!data.currency||!!data.status);
+   // 1.500 is one and a half in some countries and one thousand five hundred in others.
+   if(!reviewedDeal&&/^[1-9]\d{0,2}\.\d{3}$/.test(data.amount??''))throw new Error('Amount can be read two ways. Write it with two decimals and no thousands separator, such as 1500.00.');
    const amount=data.amount?Number(data.amount):0;
    const cents=reviewedDeal?hubSpotCents(data.amount):Math.round(amount*100);
    if(!Number.isFinite(cents)||cents<0||amount<0||cents>100000000000)throw new Error('Amount must be a non-negative decimal in the workspace currency.');
@@ -171,7 +173,10 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    // A source with its own columns for them says when a deal began and when it was won or lost.
    const dated=(value:string,what:string)=>{try{return sourceInstant(value,settings?.timezone??'UTC');}catch(error){throw new Error(`${what} is invalid. ${(error as Error).message}`);}};
    if(data.created_at)native.created_at=dated(data.created_at,'Created date');
-   if(data.closed_at&&(status==='won'||status==='lost'))native.closed_at=dated(data.closed_at,'Won or lost date');
+   if(data.closed_at&&(status==='won'||status==='lost')){
+    native.closed_at=dated(data.closed_at,'Won or lost date');
+    if(native.closed_at>at)throw new Error('Won or lost date is still to come. A deal cannot close after today.');
+   }
    Object.assign(native,{title:data.title,lifecycle:status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:value,expected_close_at:expectedCloseAt,score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
    for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
   }

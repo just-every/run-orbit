@@ -35,6 +35,8 @@ export async function genericCsvFlow(f:any){
  const emptyIdReview=await json(await f.request('imports/dry-run','POST',mappedId));assert.equal(emptyIdReview.counts.rejected,1);assert.match(emptyIdReview.rows[0].reason,/Source ID is empty/);
  assert.ok(emptyIdReview.rows[0].displayName.includes('Missing ID'));assert.ok(emptyIdReview.rows[0].displayName.includes('valid@example.test'));
  const vendor=structuredClone(source);vendor.vendor='hubspot';assert.equal((await f.request('imports/dry-run','POST',vendor)).status,409);
+ const deals=structuredClone(source);deals.stages={Lead:f.stage};deals.files=[{kind:'deal',name:'my-deals.csv',csv:'id,title,stage,amount,status,won\r\n1,Plain,Lead,1500.00,won,2026-01-05\r\n2,Two ways,Lead,1.500,open,\r\n3,Not yet,Lead,10,won,2099-01-01',mapping:{id:'id',title:'title',stage:'stage',amount:'amount',status:'status',closed_at:'won'},separator:';'}];
+ const dealReview=await json(await f.request('imports/dry-run','POST',deals));assert.deepEqual(dealReview.rows.map((row:any)=>row.status),['ready','rejected','rejected']);assert.match(dealReview.rows[1].reason,/read two ways/);assert.match(dealReview.rows[2].reason,/still to come/);
 }
 
 /** Stop after real committed batches, replace the persisted D1 proxy and application, then use the same native review. */
