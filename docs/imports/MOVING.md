@@ -6,6 +6,8 @@ Orbit accepts one file for each record type, 1,000 rows and 2 MB per file, with 
 
 For deal close dates, use `YYYY-MM-DD` to keep the calendar date in your workspace time zone.
 
+Orbit counts every deal in one currency, the one in your workspace settings. Set it before you import. If your deals file has other currencies, map its currency column and say on the import what one unit of each is worth, for example `1 GBP = 1.1875 EUR`. Orbit carries the converted value and keeps **Original value** and **Rate used** on the deal. A deal in a currency without a rate is not imported, and the dry run says so. Orbit never looks up a rate. Totals in Orbit are totals at the rates you gave, so keep invoicing from the original value.
+
 ## Your own spreadsheet
 
 Choose **Generic CSV** for a sheet from your own records. A contacts file with `email,name,company` headers maps automatically; check or change those choices before the dry run. Without a Company ID, the company name links to a unique matching company in the uploaded companies file, ignoring capitals and surrounding spaces. If several companies share that name, the contact waits for you to map a Company ID. If no uploaded company matches, Orbit creates one company for each different name. A mapped Company ID takes precedence. None of these name matches merge with a company already in Orbit.
