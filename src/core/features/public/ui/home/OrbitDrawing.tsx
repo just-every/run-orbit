@@ -4,12 +4,12 @@ import { OrbitRings } from "./OrbitRings";
 import { QueueStack } from "./QueueStack";
 import { SignalIcon, type SignalKind } from "./SignalIcons";
 
-const LABEL = "Drawing of Orbit's NOW queue. Three customer signals, a reply, a booked meeting and a submitted form, orbit the NOW planet and move Northwind renewal to number 01: score 86, band High. Why now: Customer reply. Acme pilot and Globex expansion follow at 02 and 03.";
+const LABEL = "Drawing of Orbit's NOW queue. Three customer signals, a reply 2 minutes ago, a meeting booked 6 days ago and a form submitted 18 days ago, orbit the NOW planet and move Northwind renewal to number 01: score 86, band High. Why now: Customer reply. Acme pilot and Globex expansion follow at 02 and 03.";
 
 const signals: { kind: SignalKind; title: string; detail: string; age: string }[] = [
   { kind: "reply", title: "Customer reply", detail: "“Looks good — can we talk next week?”", age: "2 min ago" },
-  { kind: "meeting", title: "Meeting booked", detail: "Demo next Tuesday", age: "1 hour ago" },
-  { kind: "form", title: "Form submitted", detail: "Requested a trial", age: "3 hours ago" }
+  { kind: "meeting", title: "Meeting booked", detail: "Demo next Tuesday", age: "6 days ago" },
+  { kind: "form", title: "Form submitted", detail: "Requested a trial", age: "18 days ago" }
 ];
 
 /**
