@@ -63,12 +63,13 @@ export async function agentDoorCollaboratorProof({bindings,door,cookie,setPolicy
   const before=await state();
   const ownerRead=await native('/api/v1/records/company/'+companyId,cookie);
   assert.equal(ownerRead.body.record.custom_fields_json,JSON.stringify({private_note:hidden}),'hidden data really exists');
-  const refused=(answer:Awaited<ReturnType<typeof mcp>>)=>{
+  /** Only the read tools can repeat words from outside the company, so only their refusals carry that notice. */
+  const refused=(answer:Awaited<ReturnType<typeof mcp>>,notice:string[]=[])=>{
     assert.equal(answer.status,200);assert.equal(answer.body.error,undefined);
     assert.equal(answer.body.result.isError,true);
     assert.equal(answer.body.result._meta['com.runeditrun/error'].code,'resource_unavailable');
     const said=JSON.parse(answer.body.result.content[0].text);assert.equal(answer.body.result.content.length,1);
-    assert.deepEqual(Object.keys(said),['code','message','next','notice'],'a refused read says what to do and names nothing hidden');assert.equal(said.notice,OUTSIDE_WORDS);assert.equal(said.code,'resource_unavailable');
+    assert.deepEqual(Object.keys(said),['code','message','next',...notice.map(()=>'notice')],'a refused call says what to do and names nothing hidden');assert.equal(said.notice,notice[0]);assert.equal(said.code,'resource_unavailable');
     assert.equal(answer.body.result.structuredContent,undefined);
     assert.equal(answer.body.result.requestState,undefined);
     assert.equal(answer.body.result._meta['com.runeditrun/approval'],undefined);
@@ -87,7 +88,7 @@ export async function agentDoorCollaboratorProof({bindings,door,cookie,setPolicy
     assert.equal(browser.body.fields.custom_fields_json,undefined);
     assert.equal(agent.body.result._meta['com.runeditrun/decision'].disposition,mode==='held'?'review':'autonomous');
     // A company grant and the read scope cannot expose workspace supply.
-    refused(await mcp('orbit.prospects.list',{limit:1}));
+    refused(await mcp('orbit.prospects.list',{limit:1}),[OUTSIDE_WORDS]);
     const fields={name:'Synthetic unauthorized company edit'};
     const nativeWrite=await native(path,collaboratorCookie,'PUT',fields);
     assert.equal(nativeWrite.status,403);assert.equal(nativeWrite.body.error,'This operation is not permitted.');
@@ -105,7 +106,7 @@ export async function agentDoorCollaboratorProof({bindings,door,cookie,setPolicy
     await setPolicy(mode);
     const browser=await native(path,collaboratorCookie);
     assert.equal(browser.status,403);assert.equal(browser.body.fields,undefined);assert.equal(browser.body.ref,undefined);
-    refused(await mcp('orbit.records.read',{kind:'company',id:companyId}));
+    refused(await mcp('orbit.records.read',{kind:'company',id:companyId}),[OUTSIDE_WORDS]);
     refused(await mcp('orbit.records.update',{kind:'company',id:companyId,fields:{name:'Synthetic revoked edit'},idempotency_key:'synthetic-orbit-revoked-'+mode}));
     assert.ok(!JSON.stringify(browser.body).includes(name));assert.ok(!JSON.stringify(browser.body).includes(hidden));
     assert.deepEqual(await state(),before,mode+': revoking only the record grant exposes no record or native write effect');

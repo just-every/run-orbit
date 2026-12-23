@@ -1,9 +1,11 @@
 import {retainedReturnRoute,type ReturnWire} from './return-mailbox';
 import assert from 'node:assert/strict';
+import {request as httpRequest} from 'node:http';
 import {unstable_DevEnv} from 'wrangler';
 import {availablePort} from './available-port';
 import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {isolatedDatabase} from './isolated-database';
+import {openedFromBusiness} from './business-open';
 
 /** Real emitted Worker and edition D1. Keep the signing pair in this process only. */
 export async function formsWorker(mail?:{parseKey:string; eventKey?:string; sends:unknown[]; timezone?:string; config?:string; /** Null leaves first-run setup to the owner. */setup?:object|null; owner?:string; respond?:()=>Promise<Response>;
@@ -79,7 +81,9 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
  async function call(name:string,args:object,scope:string,requestState?:string,claims?:object){
   const response=await sendCall(name,args,scope,requestState,claims);
   const {result,error}=await response.json() as any;
-  return {status:response.status,contents:result?.contents,data:result?.structuredContent,requestState:result?.requestState,meta:result?._meta,code:result?._meta?.['com.runeditrun/error']?.code??error?.data?.code};
+  // The door's word about whose text this can be stands beside the tool's own answer.
+  const {_notice:notice,...data}=result?.structuredContent??{};
+  return {status:response.status,contents:result?.contents,data:result?.structuredContent&&data,notice,requestState:result?.requestState,meta:result?._meta,code:result?._meta?.['com.runeditrun/error']?.code??error?.data?.code};
  }
  // A withdrawal is permanent. A later policy that leaves it out is refused, so the
  // agent comes back under a consent the person gives again. 'forms-consent' in a
@@ -116,6 +120,26 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    assert.equal((await request('/api/rer/business-settings',{settings})).status,200);
   }
   await settings(1);
+  // The claim only reads in a linked Orbit. The owner decides after opening it from the Business.
+  const open=async()=>{
+   const local=runtime.runtimes.find(controller=>controller.mf)?.mf;
+   assert.ok(local);
+   cookie=await openedFromBusiness({DB:await local.getD1Database('DB') as unknown as D1Database,AUTH_ORIGIN:origin,RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId},
+    (typ,claims)=>signJws(privateKey,'test',typ,claims),{ownerId:ctx.person.sub,cookie,
+    // Node's fetch overwrites Sec-Fetch-Mode, which tells a browser's form post from any other.
+    send:async post=>{
+     const body=await post.text(),{status,headers,text}=await new Promise<{status:number;headers:Headers;text:string}>((resolve,reject)=>{
+      const sent=httpRequest({host:'127.0.0.1',port,path:new URL(post.url).pathname,method:'POST',headers:Object.fromEntries(post.headers)},answer=>{
+       const headers=new Headers(),chunks:Buffer[]=[];
+       for(let i=0;i<answer.rawHeaders.length;i+=2)headers.append(answer.rawHeaders[i]!,answer.rawHeaders[i+1]!);
+       answer.on('data',chunk=>chunks.push(chunk)).on('error',reject).on('end',()=>resolve({status:answer.statusCode!,headers,text:Buffer.concat(chunks).toString()}));
+      });
+      sent.on('error',reject).end(body);
+     });
+     return new Response(text||null,{status,headers});
+    }});
+  };
+  await open();
   async function restart(inspect:(db:D1Database)=>Promise<void>,replyTo?:string){
    await runtime.teardown();
    await fixture.reopen();
@@ -151,6 +175,6 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    const result=await emitted.scheduled({cron:'* * * * *',scheduledTime:new Date()});
    assert.equal(result.outcome,'ok');
   };
-  return {request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,refresh,dispose,restart,settings,tick,today,retireKey,stop:()=>settings(2,true)};
+  return {open,request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,refresh,dispose,restart,settings,tick,today,retireKey,stop:()=>settings(2,true)};
  }catch(error){await dispose();throw error;}
 }

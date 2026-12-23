@@ -4,6 +4,8 @@ import {identityResponse,operatorFromRequest,requireStepUp} from '../../src/core
 import {orbitBusinessSettings} from '../../src/core/features/agent-door';
 import {createApp} from '../../src/core/app/app';
 import {signJws,policyEnvelope,autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {createOrbitIdentity} from '../../src/core/features/identity/auth';
+import {emailLinkSignIn} from './email-link';
 import {identityVars} from './worker-identity.mjs';
 import {createStalledRiskFixture} from './agent-door-stalled-risk-proof';
 
@@ -34,7 +36,9 @@ export async function stalledRiskBrowser(context:TestContext,db:D1Database,origi
  try {expected=await createStalledRiskFixture(context,native,current);} finally {context.mock.timers.reset();}
  const signer={privateKey:keys.privateKey,kid:'test',issuer,installationId:installation};
  let revision=0;
- return {vars,cookie,expected,
+ // The claim only reads. The owner signs in with a mailed link before answering on Agents.
+ const owner=await emailLinkSignIn(db,vars.OWNER_EMAIL,{origin,createIdentity:(mailed,options)=>createOrbitIdentity({...mailed,...vars},options)});
+ return {vars,cookie:owner.cookie,expected,
   async policy(mode:'autonomous'|'held') {const seq=++revision;return (await policyEnvelope({origin,business,seq,revision:seq,signer},mode==='held'?heldPolicy():autonomousPolicy())).policy;},
   async bearer(scope='risks:read') {const iat=Math.floor(Date.now()/1000);return sign('at+jwt',{iss:issuer,aud:origin+'/mcp',sub:'synthetic-orbit-owner',email:vars.OWNER_EMAIL,
    act:{sub:'synthetic-orbit-browser-specialist',name:'Synthetic risk specialist',specialist:'sales rep'},client_id:'synthetic-orbit-risk-browser',business,scope,
