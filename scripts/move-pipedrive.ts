@@ -7,6 +7,7 @@ import {applyReview, orbitConnection, type RequestOrbit} from './move-hubspot';
 import {applyBatches, location, reviewBatches, type Batch, type Item} from './pipedrive-batches';
 import {readPipedriveExport, type PipedriveExport} from './pipedrive-export';
 import type {Finding} from './pipedrive-tables';
+import {undoMove} from './pipedrive-undo';
 
 interface Settings {
  owner:{editable:boolean}|null; workspace:{timezone:string; currency:string};
@@ -109,8 +110,8 @@ function report(source:PipedriveExport, outcomes:Outcome[]){
 
 async function main(){
  const {values,positionals:args} = parseArgs({allowPositionals:true,options:{origin:{type:'string'},'session-file':{type:'string'},'dev-key-file':{type:'string'},manifest:{type:'string'},'receipt-file':{type:'string'}}});
- if(args.length!==1 || !['plan','apply'].includes(args[0]) || !values.origin || !values.manifest || !values['receipt-file'])
-  throw new Error('Usage: pnpm exec tsx scripts/move-pipedrive.ts plan|apply --origin URL --session-file FILE|--dev-key-file FILE --manifest FILE --receipt-file FILE');
+ if(args.length!==1 || !['plan','apply','undo'].includes(args[0]) || !values.origin || !values.manifest || !values['receipt-file'])
+  throw new Error('Usage: pnpm exec tsx scripts/move-pipedrive.ts plan|apply|undo --origin URL --session-file FILE|--dev-key-file FILE --manifest FILE --receipt-file FILE');
  const output = values['receipt-file'], origin = new URL(values.origin).origin, request = await orbitConnection(values.origin,values['session-file'],values['dev-key-file']);
  const {timezone} = (await workspace(request)).workspace;
  const short = (receipt:ReturnType<typeof report>) => ({...receipt,staysBehind:byReason(receipt.staysBehind),warnings:byReason(receipt.warnings)});
@@ -122,6 +123,13 @@ async function main(){
   return;
  }
  const saved = JSON.parse(await readFile(output,'utf8')) as {origin:string; timezone:string; readAt:number; digest:string; plan:ReturnType<typeof report>; progress?:Progress[]};
+ if(args[0]==='undo'){
+  if(saved.origin!==origin) throw new Error(`This receipt is of the move to ${saved.origin}.`);
+  const undone = await undoMove(request,saved.progress??[],words=>console.error(words));
+  await writeFile(output,JSON.stringify({...saved,progress:undefined,applied:undefined,undone:{stays:undone}},null,2)+'\n',{mode:0o600});
+  console.log(JSON.stringify({stays:undone.length,records:undone},null,1));
+  return;
+ }
  // A visit booked for tomorrow is work today and history next week. Read the export as it was planned.
  const source = await readPipedriveExport(values.manifest,{now:saved.readAt,timezone});
  if(saved.origin!==origin || saved.timezone!==timezone || saved.digest!==source.digest) throw new Error('The export, the manifest, the time zone or the Orbit address changed after the plan. Plan again with a new receipt file.');

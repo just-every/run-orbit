@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {applyMove, id, planMove, type Progress} from '../../scripts/move-pipedrive';
 import {readPipedriveExport} from '../../scripts/pipedrive-export';
+import {undoMove} from '../../scripts/pipedrive-undo';
 import {createId} from '../../src/core/shared/ids';
 import type {D1UndoEffect} from '../../src/modules/import-kit/d1/index';
 import {prepareUndo} from '../../src/core/features/imports/undo';
@@ -95,7 +96,7 @@ export async function pipedriveMove(f:Fixture){
   // A month later the timer has put every open deal in NOW by itself. Only what somebody did keeps a deal, so going back still takes them all.
   await runOrbitTimers(f.db,undefined,new Date(Date.now()+60*86_400_000));
   assert.equal(await f.db.prepare("SELECT count(*) n FROM opportunities WHERE queue_state='now'").first('n'),4);
-  for(const {id:part} of progress.toReversed()) for(let state = ''; state!=='undone';) state = (await json(await f.request(`imports/${part}/undo`,'POST',{confirmed:true}))).job.state;
+  assert.deepEqual(await undoMove(f.request,progress),[]);
   assert.deepEqual((await rows()).slice(0,4),before.slice(0,4),'Going back leaves what was there before the move');
  }finally{await rm(folder,{recursive:true,force:true});}
 }
