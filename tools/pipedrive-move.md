@@ -84,6 +84,8 @@ Run `plan` and `apply` with a receipt file of its own. Only what is new comes: p
 
 `undo` with the same receipt takes the whole move out again, the last part first. The owner can do the same part by part under **Settings › Data**. Records somebody has worked on since stay and are listed, with the people and companies on them. Try it in the rehearsal, before anybody works in Orbit.
 
-- What people did in Orbit after the move is not in Pipedrive. Export it before you undo: `undo` does not write anything back.
 - The stops of the move go with it. Nobody should mail from that Orbit until the move is in again.
 - Orbit keeps the imported files and its log of the import. To remove those as well, delete the rehearsal installation.
+- Bring a whole move into the real Orbit once. After a move of several hundred deals has gone in, out and in again in the same installation, Orbit stops with an error when somebody asks to be deleted for good. If a move has to be repeated from the start, use a fresh installation.
+
+**Back to Pipedrive after people have worked in Orbit.** Leave the move in. Pipedrive still holds everything from before, and `undo` writes nothing back to it. Follow [Take everything out of Orbit into plain files](leave-orbit.md): it gives the six steps, with the people who said no first.
