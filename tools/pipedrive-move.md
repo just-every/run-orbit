@@ -58,7 +58,7 @@ For an Orbit that is online, give its address as `--origin` and `--session-file 
 
 ## The moment of the switch
 
-Agree on one hour. Before it, rehearse. At it, switch off Pipedrive’s automations and web forms, export, `plan`, and `apply`. From then on everybody works in Orbit, and only looks things up in Pipedrive. Ask each seller to compare their next two weeks in both before anybody closes an account.
+Agree on one hour. Before it, rehearse. At it, switch off Pipedrive’s automations and web forms, export, `plan`, and `apply`. From then on everybody works in Orbit, and only looks things up in Pipedrive. If the company keeps Pipedrive in use beside Orbit, switch off only what writes to the people Orbit writes to. Pipedrive writes to the others, nobody is written to by both, and [every stop is carried](../docs/AGENT-DOOR.md#carry-stops-between-the-companys-tools) from each to the other. Ask each seller to compare their next two weeks in both in the first days.
 
 ## What the owner sees afterwards
 

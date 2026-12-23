@@ -55,7 +55,8 @@ Business lets every session of its owner decide, as before.
 
 ## Move in from another CRM
 
-If the company still sells through HubSpot, move it before anything else. The
+If the company sells through HubSpot, bring its records in before anything else.
+It can keep HubSpot in use beside Orbit; the guide says what each then does. The
 [agent move-in command](../tools/hubspot-move.md) reads the exported files,
 plans the import, reports every row that will not come and why, and lists the
 work open at the switch. It uses the owner’s session: the owner approves team
