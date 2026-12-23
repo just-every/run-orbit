@@ -78,7 +78,7 @@ If people went on working in Pipedrive after the move, export everything again i
 "after": {"manifest": "../first/manifest.json", "receipt": "/private/path/pipedrive-plan.json"}
 ```
 
-Run `plan` and `apply` with a receipt file of its own. Only what is new comes: people, deals, notes and work Orbit does not have, and the address of everybody who said no since. A record that is in Orbit stays as the people who work there have it. `changedSince` names each one that Pipedrive changed, with what it was and what it is, such as `status: open → won`. Somebody goes through that list in Orbit by hand. To go back, `undo` the newer move first. **That lifts the stops it brought**: before anybody mails again, set each person in `changedSince` who said no to **Do not contact** by hand. They and their company also stay in Orbit when the first move is undone, because their record changed since.
+Run `plan` and `apply` with a receipt file of its own. Only what is new comes: people, deals, notes and work Orbit does not have, and the address of everybody who said no since. A record that is in Orbit stays as the people who work there have it. `changedSince` names each one that Pipedrive changed, with what it was and what it is, such as `status: open → won`. Somebody goes through that list in Orbit by hand; a deal closed there gets that day as its closing day. To go back, `undo` the newer move first. **That lifts the stops it brought**: before anybody mails again, set each person in `changedSince` who said no to **Do not contact** by hand. They and their company also stay in Orbit when the first move is undone, because their record changed since.
 
 ## Going back
 
