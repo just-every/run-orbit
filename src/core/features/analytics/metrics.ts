@@ -51,7 +51,8 @@ export class AnalyticsMetrics {
   const result=await this.calculate(ctx,id,version,from,through);
   const reviewHash=await this.reviewHash(result.ctx,result.snapshot);
   await this.checkSources(result.ctx,result.sourceProofs);
-  return {...result.snapshot,reviewHash};
+  // Named by what it shows: a look approved by a person is given again only while it is still the same one.
+  return {...result.snapshot,id:`preview-${reviewHash}`,reviewHash};
  }
  async compute(ctx:ActorContext,id:string,version:number,from:string,through:string,_requestedWatermark?:string,expectedReviewHash?:string){
   const result=await this.calculate(ctx,id,version,from,through);

@@ -228,6 +228,7 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     const definition=await call('orbit.reports.update',{definition:{name:'Opportunity count',description:'Current native opportunity count',aggregation:'count',unit:'opportunities',sourceTypes:['opportunity'],sourceOperation:'graph.read',sourceFields:[],currency:null,missingPolicy:'incomplete',lateArrival:'recompute',attributionModel:'none',attributionWindowDays:30},idempotency_key:'native-report-definition'});
     const period={id:definition.id,version:1,from:'2026-01-01T00:00:00Z',through:'2027-01-01T00:00:00Z'};
     const preview=await call('orbit.reports.preview',period);
+    assert.equal((await call('orbit.reports.preview',period)).id,preview.id,'a preview keeps its name while what it shows is the same, so an approved one can be collected');
     const report=await call('orbit.reports.compute',{...period,review_hash:preview.reviewHash,idempotency_key:'native-report-snapshot'});
     await call('orbit.reports.read',{id:report.id});
     const privateOpportunity=await call('orbit.records.create',{kind:'opportunity',record:{title:'Protected amount',stage_id:stage,value_cents:750000,custom_fields:{private_amount:1200}},idempotency_key:'private-opportunity'});
