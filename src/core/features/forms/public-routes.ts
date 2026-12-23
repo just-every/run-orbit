@@ -36,6 +36,7 @@ export function createPublicFormRoutes(db:D1Database,options:FormAbuseOptions={}
   const reject=async(reason:string,message:string,status:400|403|413|415)=>{await forms.refuse(c.req.param('slug'),reason,options,c.req.raw);return c.json({error:message},status);};
   if(c.req.header('Content-Type')?.split(';')[0]!=='application/json'||c.req.header('Content-Encoding')&&!['identity'].includes(c.req.header('Content-Encoding')!))return reject('encoding','Use an unencoded JSON submission.',415);
   let input:unknown;try{input=await body(c.req.raw);}catch(error){if(error instanceof RequestBodyTooLarge)return reject('body_size','The form submission exceeds 16 KiB.',413);if(error instanceof SyntaxError||error instanceof TypeError)return reject('body','Provide valid JSON.',400);throw error;}
-  try{return c.json(await forms.submitPublic(c.req.param('slug'),input,options,c.req.raw));}catch(error){if(error instanceof ZodError)await forms.refuse(c.req.param('slug'),'schema',options,c.req.raw);throw error;}
+  // Whether the company already knows this person is for the company alone.
+  try{const {submissionId,replayed}=await forms.submitPublic(c.req.param('slug'),input,options,c.req.raw);return c.json({submissionId,replayed});}catch(error){if(error instanceof ZodError)await forms.refuse(c.req.param('slug'),'schema',options,c.req.raw);throw error;}
  });return app;
 }
