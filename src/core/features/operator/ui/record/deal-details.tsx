@@ -2,13 +2,13 @@ import {useCallback,useMemo,useState} from 'react';
 import {AutosaveField,choiceProps,labelId,textProps} from '../autosave/field';
 import {InlineConfirm} from '../autosave/inline-confirm';
 import {SaveRefused,useAutosave,type AutosaveForm,type Parse,type Values} from '../autosave/use-autosave';
-import {dateInputPlaceholder,formatDateInput,parseDateInput,formatCurrency,formatDay,workspaceInstant,workspaceLocalInput} from '../formatters';
+import {dateInputPlaceholder,formatDateInput,parseDateInput,formatCurrency,parseAmount,formatDay,workspaceInstant,workspaceLocalInput} from '../formatters';
 import {CompanyField} from './company-field';
 import {readRecord,saveRequest} from './record-api';
 import {CustomValues,type FieldDefinition} from './custom-values';
 import {DetailsGroup} from './details-panel';
 
-const money=(workspace:any):Parse=>text=>{const amount=Number(text.replace(/[^0-9.]/g,''));return !text.trim()?{value:0}:Number.isFinite(amount)&&amount>=0&&amount<=1_000_000_000?{value:Math.round(amount*100)}:{error:'Enter an amount such as 18000.'};};
+const money:Parse=text=>{const cents=text.trim()?parseAmount(text):0;return cents!==null&&cents<=100_000_000_000?{value:cents}:{error:'Enter an amount such as 18000 or 18000.50.'};};
 /** A deal's expected close is a date on the workspace clock. */
 const day=(value:unknown)=>typeof value==='string'&&value?formatDateInput(workspaceLocalInput(value).slice(0,10)):'';
 const dayParse:Parse=text=>{try{return {value:text.trim()?workspaceInstant(`${parseDateInput(text)}T00:00`):null};}catch(error){return {error:(error as Error).message};}};
@@ -18,7 +18,7 @@ export function DealValues({id,record,settings,scheduled,definitions,context,onC
  const workspace=settings.workspace,owners=(settings.operators??[]).filter((operator:any)=>operator.status==='active'&&!operator.collaborator);
  return <DetailsGroup label="Deal">
   <StageField id={id} record={record} settings={settings} scheduled={scheduled} onChanged={onChanged}/>
-  <AutosaveField form={record} field="value_cents" label="Value" quiet describe={value=>Number(value??0)?formatCurrency(Number(value),workspace):'nothing'}><input inputMode="decimal" placeholder="Add a value" {...textProps(record,'value_cents',{show:value=>Number(value??0)?formatCurrency(Number(value),workspace):'',editText:value=>Number(value??0)?String(Number(value)/100):'',parse:money(workspace)})}/></AutosaveField>
+  <AutosaveField form={record} field="value_cents" label="Value" quiet describe={value=>Number(value??0)?formatCurrency(Number(value),workspace):'nothing'}><input inputMode="decimal" placeholder="Add a value" {...textProps(record,'value_cents',{show:value=>Number(value??0)?formatCurrency(Number(value),workspace):'',editText:value=>Number(value??0)?String(Number(value)/100):'',parse:money})}/></AutosaveField>
   <AutosaveField form={record} field="owner_id" label="Owner" quiet describe={value=>owners.find((operator:any)=>operator.id===value)?.display_name??'Unassigned'}><select {...choiceProps(record,'owner_id',value=>value||null)}><option value="">Unassigned</option>{owners.map((operator:any)=><option key={operator.id} value={operator.id}>{operator.display_name}</option>)}</select></AutosaveField>
   <AutosaveField form={record} field="expected_close_at" label="Expected close" quiet describe={value=>typeof value==='string'&&value?formatDay(value):'nothing'}><input type="text" placeholder={dateInputPlaceholder()} {...textProps(record,'expected_close_at',{show:day,parse:dayParse})}/></AutosaveField>
   <CompanyField form={context} field="company" name={String(context.copy?.companyName??'')}/>
