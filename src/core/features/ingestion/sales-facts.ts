@@ -22,7 +22,7 @@ const priced=(value:{currency?:string|undefined;amountMinor?:number|undefined;ta
  value.currency!==undefined||[value.amountMinor,value.taxMinor,value.depositMinor].every(amount=>amount===undefined);
 const withCurrency={path:['currency'],error:'An amount needs its currency.'};
 
-const call=z.object({id:text(200),title:text(300).optional(),start:at.optional(),end:at.optional(),previousStart:at.optional(),timeZone:zone.optional(),url:link.optional()});
+const call=z.object({id:text(200),title:text(300).optional(),start:at.optional(),end:at.optional(),previousStart:at.optional(),timeZone:zone.optional(),reason:text(1000).optional(),url:link.optional()});
 const offer=z.object({id:text(200),title:text(300).optional(),revision:z.number().int().min(1).max(1_000_000).optional(),
  amountMinor:minor.optional(),taxMinor:minor.optional(),depositMinor:minor.optional(),currency:currency.optional(),reason:text(1000).optional(),url:link.optional()})
  .refine(priced,withCurrency);
@@ -74,6 +74,7 @@ export function describeFact(type:string,fact:SalesFact,timeZone:string):string 
  if(fact.kind==='call'){
   const {start,previousStart}=fact.value;
   if(start)parts.push(`${previousStart?`${companyTime(previousStart,timeZone)} → `:''}${companyTime(start,timeZone)} (${timeZone})`);
+  parts.push(fact.value.reason);
  }else{
   const {amountMinor,taxMinor,currency:code}=fact.value,amount=money(amountMinor,code);
   parts.push(amount&&(taxMinor===undefined?amount:`${amount} including ${money(taxMinor,code)} tax`));

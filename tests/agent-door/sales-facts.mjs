@@ -153,8 +153,9 @@ try {
   assert.deepEqual([open.length, open[0].signal_id, open[0].deals.length, open[0].email], [1, two.id, 2, mail('dina')]);
   // A person settles this one on Review.
   await request(`/api/v1/sources/unlinked/${two.id}/link`, {headers: owner, body: {type: 'opportunity', id: secondId}});
-  assert.equal((await calendar(callEvent('c4', 'cancelled', 175, 'dina'))).linked, true, 'The same call follows its deal');
-  assert.equal((await sales({opportunity_id: secondId})).deals[0].calls[0].state, 'cancelled');
+  assert.equal((await calendar(callEvent('c4', 'cancelled', 175, 'dina', {reason: 'Not going ahead'}))).linked, true, 'The same call follows its deal');
+  const cancelled = (await sales({opportunity_id: secondId})).deals[0].calls[0];
+  assert.deepEqual([cancelled.state, cancelled.reason], ['cancelled', 'Not going ahead']);
 
   // Somebody new: one join starts the deal. The contact may not be written to, and that is not a stop.
   const fresh = await calendar({...callEvent('c5', 'booked', 180, 'eva', {start: day(1)}), email: 'eva@example.test'});

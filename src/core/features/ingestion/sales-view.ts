@@ -12,7 +12,7 @@ interface Row {id:string;type:string;subject:string;occurred_at:string;received_
 interface From {source:string;by:'tool'|'agent';happened_at:string;received_at:string;signal_id:string}
 const from=(row:Row,agent=false):From=>({source:row.source,by:agent?'agent':'tool',happened_at:row.occurred_at,received_at:row.received_at,signal_id:row.id});
 
-export interface Call extends From {id:string;title:string|null;state:string;starts_at:string|null;starts_local:string|null;ends_at:string|null;url:string|null}
+export interface Call extends From {id:string;title:string|null;state:string;starts_at:string|null;starts_local:string|null;ends_at:string|null;reason:string|null;url:string|null}
 export interface Offer extends From {id:string;title:string|null;state:string;opened_at:string|null;revision:number|null;amount_minor:number|null;tax_minor:number|null;deposit_minor:number|null;currency:string|null;reason:string|null;url:string|null}
 export interface Payment extends From {id:string;direction:'in'|'returned';kind:string|null;offer_id:string|null;amount_minor:number|null;tax_minor:number|null;currency:string|null;day:string}
 export interface SalesDeal {id:string;title:string;lifecycle:string;contacts:{id:string;name:string|null;no_email:boolean}[];calls:Call[];offers:Offer[];payments:Payment[];todo:string[];last_at:string}
@@ -24,7 +24,9 @@ const states:Record<string,string>={'meeting.booked':'booked','meeting.reschedul
 /** One thing's events, oldest first, become what is true now. A value a later event leaves out keeps the last one said. */
 function callNow(rows:Row[],zone:string):Call {
  const last=rows.at(-1)!,values=rows.map(row=>(factOf(eventOf(row))!.value as CallFact)),value=Object.assign({},...values.map(known)) as CallFact;
- return {id:value.id,title:value.title??null,state:states[last.type]!,starts_at:value.start??null,starts_local:value.start?`${companyTime(value.start,zone)} (${zone})`:null,ends_at:value.end??null,url:value.url??null,...from(last)};
+ // A reason belongs to the change that gave it.
+ const reason=(factOf(eventOf(last))!.value as CallFact).reason??null;
+ return {id:value.id,title:value.title??null,state:states[last.type]!,starts_at:value.start??null,starts_local:value.start?`${companyTime(value.start,zone)} (${zone})`:null,ends_at:value.end??null,reason,url:value.url??null,...from(last)};
 }
 function offerNow(rows:Row[]):Offer {
  const events=rows.filter(row=>row.type!=='proposal.opened'),last=events.at(-1)??rows.at(-1)!,opened=rows.filter(row=>row.type==='proposal.opened').at(-1);

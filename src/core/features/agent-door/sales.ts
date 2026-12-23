@@ -16,10 +16,10 @@ export function salesTools(bindings:PlatformBindings) {
   return [
     defineTool({
       name:'orbit.sales.list',title:'See each deal’s calls, offers and money',
-      description:'What connected calendars, offer tools and payment tools say, already on the right deal: every call (booked, moved, held, missed, cancelled), offer (sent, opened, signed, declined, withdrawn, expired) and payment as it stands now, with its source, when it happened there and when Orbit got it. Nobody has to copy any of it. '
+      description:'What connected calendars, offer tools and payment tools say, already on the right deal: every call (booked, moved, held, missed, cancelled), offer (sent, opened, signed, declined, withdrawn, expired) and payment as it stands now, with its source, when it happened there and when Orbit got it. Nobody has to copy any of it. A deal nothing was said about is not here. '
         +'todo says what is left for the company on that deal. came_in adds up the payments per currency; a null amount or time means the tool did not say it, never zero. Amounts are in the currency’s smallest unit and include the tax in tax_minor. '
         +'open lists facts that could belong to more than one deal, or to nobody known here, with the reason: settle each with one orbit.sales.join. still_waiting counts enquiries and replies to answer; orbit.waiting.list names them. '
-        +'Pass the last as_of as since for only the deals that changed after it, or opportunity_id for one deal. tools says when each connected tool was last heard: a tool that has been silent may have something newer.',
+        +'Pass the last as_of as since for only the deals that changed after it, or opportunity_id for one deal. A connected tool sends each change by itself, so its own lists add nothing to this. tools says when each was last heard: look in the tool itself only when it was used after that and nothing came, because then its connection needs the owner.',
       scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-004','SIGNAL-005'],untrusted:true,
       inputSchema:objectSchema({opportunity_id:string,since:{type:'string',minLength:20,maxLength:35,format:'date-time'},limit:{type:'integer',minimum:1,maximum:100}},[]),
       outputSchema:resultSchema({deals:items,came_in:items,open:items,still_waiting:{type:'object',additionalProperties:true},tools:items,time_zone:{type:'string'},today:{type:'string'},more:{type:'boolean'},as_of:textOrNull}),
