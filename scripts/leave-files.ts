@@ -1,3 +1,4 @@
+import {mailStopReason} from '../src/core/shared/mail-stop';
 import type {ArchiveRow, ArchiveTables} from './archive-tables';
 
 export type FileRow = Record<string,string|number|null|undefined>;
@@ -16,7 +17,7 @@ export function leaveFiles(tables:ArchiveTables):Record<string,FileRow[]>{
  const labels = new Map(tables('record_custom_fields').map(row=>[`${row.kind}:${row.field_key}`,row.label]));
  const own = (row:ArchiveRow,kind:keyof typeof kinds) => {
   const {import_source,...custom} = read(row.custom_fields_json), source = import_source ? read(import_source) : {};
-  return {old_id:source.sourceId??'',custom:Object.fromEntries(Object.entries(custom).map(([name,value])=>[`Field: ${labels.get(`${kind}:${name}`)??name}`,text(value)]))};
+  return {old_id:source.sourceId??'',source,custom:Object.fromEntries(Object.entries(custom).map(([name,value])=>[`Field: ${labels.get(`${kind}:${name}`)??name}`,text(value)]))};
  };
  const hidden = new Set(tables('entry_privacy').map(row=>`${row.source}:${row.entry_id}`));
  const isPrivate = (source:'entry'|'task',row:ArchiveRow) => hidden.has(`${source}:${row.id}`) ? 'yes' : 'no';
@@ -35,10 +36,16 @@ export function leaveFiles(tables:ArchiveTables):Record<string,FileRow[]>{
  const entries = tables('timeline_entries').map(row=>({row,payload:read(row.payload_json)}));
  const signals = tables('signals').map(row=>({row,payload:read(row.payload_json)}));
  const isMail = (type:unknown) => type==='email.replied'||type==='email.sent';
+ // A stop Orbit heard itself comes before what an import said. Where neither is recorded, the file says so and guesses nothing.
+ const stops = new Map([
+  ...entries.filter(({row})=>row.kind==='contactability.stopped').map(({row})=>[entryLinks(row.id).contact_ids,`Stopped in Orbit on ${row.occurred_at}.`]),
+  ...signals.filter(({row})=>row.type==='email.unsubscribed').map(({row})=>[signalLinks(row.id).contact_ids,`Unsubscribed on ${row.occurred_at}.`]),
+ ].flatMap(([ids,reason])=>ids.split(';').map(id=>[id,reason] as const)));
+ const stopReason = (row:ArchiveRow,source:Record<string,unknown>) => row.contactability==='contactable' ? '' : stops.get(String(row.id))??mailStopReason(source.mailStop)??'Not recorded.';
  return {
   companies:tables('companies').map(row=>{const {old_id,custom} = own(row,'company'); return {id:row.id,old_id,name:row.name,website:row.primary_domain,owner:seller(owners.get(`company:${row.id}`)),created_at:row.created_at,...custom};}),
-  contacts:tables('contacts').map(row=>{const {old_id,custom} = own(row,'contact'); return {id:row.id,old_id,name:row.name,email:row.email,phone:row.phone,job_title:row.job_title,company_id:row.company_id,company_name:companies.get(row.company_id as string)?.name,
-   may_email:row.contactability==='contactable' ? 'yes' : 'no',email_status:row.contactability,owner:seller(owners.get(`contact:${row.id}`)),created_at:row.created_at,...custom};}),
+  contacts:tables('contacts').map(row=>{const {old_id,source,custom} = own(row,'contact'); return {id:row.id,old_id,name:row.name,email:row.email,phone:row.phone,job_title:row.job_title,company_id:row.company_id,company_name:companies.get(row.company_id as string)?.name,
+   may_email:row.contactability==='contactable' ? 'yes' : 'no',why_not:stopReason(row,source),owner:seller(owners.get(`contact:${row.id}`)),created_at:row.created_at,...custom};}),
   deals:tables('opportunities').map(row=>{const {old_id,custom} = own(row,'opportunity'), group = (members.get(row.id)??[]).toSorted((a,b)=>Number(b.is_primary)-Number(a.is_primary)); return {id:row.id,old_id,title:row.title,status:row.lifecycle,
    pipeline:pipelines.get(pipelineOf.get(row.stage_id) as string)?.name,stage:stages.get(row.stage_id as string)?.name,amount:(Number(row.value_cents)/100).toFixed(2),currency,expected_close:row.expected_close_at,closed_at:row.closed_at,close_reason:row.close_reason,
    company_id:row.company_id,company_name:companies.get(row.company_id as string)?.name,contact_ids:group.map(member=>member.contact_id).join(';'),owner:seller(row.owner_id),created_at:row.created_at,...custom};}),
