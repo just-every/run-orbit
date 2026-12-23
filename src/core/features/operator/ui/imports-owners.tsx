@@ -1,16 +1,16 @@
 import {parseCsv} from '../../../shared/csv';
-import type {ImportInput} from '../../imports/contracts';
+import {ownedKinds,type ImportInput} from '../../imports/contracts';
 import type {ImportOwner} from '../../imports/owners';
 
 /** Source values are counted before review; the server saves the final resolution. */
 export function ImportOwnerMapping({files,owners,mapping,onChange}:{files:ImportInput['files'];owners:ImportOwner[];mapping:Record<string,string|null>;onChange:(mapping:Record<string,string|null>)=>void}){
  const counts=new Map<string,number>();
- for(const file of files.filter(file=>['contact','company'].includes(file.kind)&&file.mapping.owner)){
+ for(const file of files.filter(file=>ownedKinds.has(file.kind)&&file.mapping.owner)){
   const [headers,...rows]=parseCsv(file.csv.replace(/^\uFEFF/,'')),column=headers?.indexOf(file.mapping.owner)??-1;
   for(const row of rows){const value=row[column]?.trim();if(value)counts.set(value,(counts.get(value)??0)+1);}
  }
  if(!counts.size)return null;
- return <fieldset aria-label="Import owner mapping"><legend>Contact and company owners</legend><p>Exact user emails match automatically. Choose an active Orbit user for other values, or leave them unassigned. Mapping never grants access. These reviewed owner values also apply to existing records.</p><div className="crm-field-grid">{[...counts].map(([value,count])=>{
+ return <fieldset aria-label="Import owner mapping"><legend>Contact, company and deal owners</legend><p>Exact user emails match automatically. Choose an active Orbit user for other values, or leave them unassigned. Mapping never grants access. These reviewed owner values also apply to contacts and companies already in Orbit.</p><div className="crm-field-grid">{[...counts].map(([value,count])=>{
   const automatic=owners.find(owner=>owner.email===value),selected=Object.hasOwn(mapping,value)?mapping[value]:automatic?.id;
   return <label key={value}>{value} · {count} {count===1?'row':'rows'}{!selected?<span>{Object.hasOwn(mapping,value)?'Will be unassigned':'Unmatched · will stay unassigned'}</span>:null}<select aria-label={`Owner for ${value}`} value={selected??''} onChange={event=>onChange({...mapping,[value]:event.target.value||null})}><option value="">Unassigned</option>{owners.map(owner=><option key={owner.id} value={owner.id}>{owner.display_name} ({owner.email})</option>)}</select></label>;
  })}</div></fieldset>;

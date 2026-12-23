@@ -1,5 +1,5 @@
 import type {D1Database,ImportPlan} from '../../../modules/import-kit/d1/index';
-import type {ImportInput} from './contracts';
+import {ownedKinds,type ImportInput} from './contracts';
 import type {Row} from './source';
 
 export interface ImportOwner {id:string;email:string;display_name:string}
@@ -14,7 +14,7 @@ export function resolveImportOwner(value:string,input:ImportInput,owners:ImportO
 /** Resolution is part of the saved source fingerprint, including explicit unassignment. */
 export function mapImportOwners(rows:Row[],input:ImportInput,owners:ImportOwner[]){
  for(const id of Object.values(input.owners??{}))if(id!==null&&!owners.some(owner=>owner.id===id))throw new Error('Choose an active full operator for every owner mapping.');
- for(const row of rows)if((['contact','company'].includes(row.kind)||(input.vendor==='hubspot'&&['deal','task'].includes(row.kind)))&&row.data.owner){
+ for(const row of rows)if(ownedKinds.has(row.kind)&&row.data.owner){
   const owner=resolveImportOwner(row.data.owner,input,owners);
   row.ownerMapping={value:row.data.owner,ownerId:owner?.id??null,ownerName:owner?.display_name??null,explicit:Object.hasOwn(input.owners??{},row.data.owner)};
  }
