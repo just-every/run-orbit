@@ -152,6 +152,12 @@ on a hosted backup. A database-only dump leaves object storage behind.
 Use Node 22.20.0 and pnpm 10.12.4. Read `README.md`, `OPERATIONS.md`,
 `DIVERGENCE.md` and any recorded owner intent before changing behavior.
 
+To update a company that already works with Orbit, start with
+[From the version you have to the newest](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest):
+one jump, what changes for that company, what only the owner can do, and the
+way back. A change that asks something of a working company adds its row there,
+with the version it came in.
+
 For local company setup, supply `OWNER_EMAIL` and `APP_NAME` in the private
 answers file. The optional `company` object takes `about`, `offers` (objects
 with a `name`), `timeZone`, `currency`, `locale`, `email`, `phone` and

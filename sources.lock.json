@@ -663,7 +663,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "3da1814a19e32e6427809d49300bf5f48ade9a068343b76502b83d5d37a058c6",
+      "sha256": "26956566c93bb30e917693fe949c9646f821c2ce473edbb812449b38d0b1d98a",
       "executable": false
     },
     "AUTHORING.md": {
@@ -823,7 +823,7 @@
       "executable": false
     },
     "docs/overview.md": {
-      "sha256": "5870f79d19f9a0dba21526778c0c122a3e32125b6be95a58c5386924c0e82332",
+      "sha256": "ceae0df1fd786c81f489c62675de4b0c4fd658e83aeb4ce7aab9ea4241144221",
       "executable": false
     },
     "docs/site.json": {
@@ -867,7 +867,7 @@
       "executable": false
     },
     "MIGRATION-RECOVERY.md": {
-      "sha256": "16ae0f719a0333d8c435691be665a6d1a70ff333a44e35b32b2ccc06b6053da4",
+      "sha256": "8c3ec391ca2b24c5e3202cf27862d3dd36a3fb55a5448bc665ec72db633a579e",
       "executable": false
     },
     "migrations/core/0001_orbit_sample_spine.sql": {
@@ -2927,7 +2927,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "8bb7c77828223be1ab82f008e6f0ecd600d615a28dbbebccfa3115950868325e",
+      "sha256": "0921a45f9dad67e0aadae2fcad7ceb17093a1ea2e871e51a721a00f0166e59a1",
       "executable": false
     },
     "RECORD-POLICIES.md": {
