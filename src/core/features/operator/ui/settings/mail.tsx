@@ -1,5 +1,6 @@
 import {DeliveryOutcomes} from '../delivery-outcomes';
 import {OptOutSettings} from '../opt-out-settings';
+import {OwnerEnquiryMailSettings} from '../owner-enquiry-mail-settings';
 import {SenderStatus} from '../sender-status';
 import {SendingCapacity} from '../sending-capacity';
 import {SettingsArea} from './area';
@@ -12,6 +13,7 @@ export function MailArea(){
  return <SettingsArea title="Mail">
   <LinkCard title="Before you switch on" text="See what would be sent, to whom and when, beside what your own scripts already sent." href="/app/settings/mail/switch-on"/>
   <SenderStatus local={settings.data?.local}/>
+  <OwnerEnquiryMailSettings/>
   <SendingCapacity/>
   <OptOutSettings/>
   <DeliveryOutcomes/>

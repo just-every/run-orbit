@@ -3,7 +3,7 @@ import type {createApp} from '../../src/core/app/app';
 import {createId} from '../../src/core/shared/ids';
 
 export async function submitProspectInquiry(
-  app: ReturnType<typeof createApp>, db: D1Database, origin: string, cookie: string, ownerId: string, advance: (ms: number) => void, callbackNumber?: string,
+  app: ReturnType<typeof createApp>, db: D1Database, origin: string, cookie: string, ownerId: string, advance: (ms: number) => void | Promise<void>, callbackNumber?: string,
 ) {
   const base = '/api/v2/workspaces/workspace/forms';
   const post = async <T>(path: string, data: unknown, session?: string) => {
@@ -43,7 +43,7 @@ export async function submitProspectInquiry(
   const idempotencyKey = crypto.randomUUID();
   const challenge = await post<{token: string}>(capture + '/challenge', {idempotencyKey});
   const recipient = ['inquiry-' + createId().toLowerCase(), 'buyer-' + createId().toLowerCase() + '.example.invalid'].join('@');
-  advance(2100);
+  await advance(2100);
   const submitted = await post<{submissionId:string}>(capture, {
     revision: form.revision, operationId: publication.operationId, idempotencyKey,
     values: {name: 'Jamie Seller Test', email: recipient, message: 'Please reply about the reporting options for our sales team.',

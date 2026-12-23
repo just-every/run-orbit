@@ -1,3 +1,4 @@
+import {ownerEnquiryMailProof} from '../support/owner-enquiry-mail-proof';
 import assert from 'node:assert/strict';
 import {after,test} from 'node:test';
 import {isolatedDatabase} from '../support/isolated-database';
@@ -211,6 +212,7 @@ test('AI-001 DATA-002 changed or deleted preview context never leaves deployment
 test('NOTIFY-001 NOTIFY-002 queue transitions notify once and recipient read state survives a fresh sign-in',async()=>{
  const f=await fixture();await db.prepare('DELETE FROM notifications WHERE opportunity_id=?').bind(f.opportunity.id).run();await db.prepare("UPDATE opportunities SET queue_state='next' WHERE id=?").bind(f.opportunity.id).run();await db.prepare("UPDATE opportunities SET queue_state='now',updated_at=? WHERE id=?").bind(new Date().toISOString(),f.opportunity.id).run();await db.prepare("UPDATE opportunities SET queue_state='now' WHERE id=?").bind(f.opportunity.id).run();const rows=(await db.prepare("SELECT id FROM notifications WHERE opportunity_id=? AND kind='opportunity.now'").bind(f.opportunity.id).all<{id:string}>()).results;assert.equal(rows.length,1);assert.equal((await f.call(`notifications/${rows[0]!.id}/read`,{})).status,200);assert.ok((await db.prepare('SELECT read_at FROM notifications WHERE id=?').bind(rows[0]!.id).first<{read_at:string}>())!.read_at);const other=await fixture();assert.equal((await other.call(`notifications/${rows[0]!.id}/read`,{})).status,404);
  await notificationSession(db,f.actor,f.cookie,rows[0]!.id,other.cookie);
+ await ownerEnquiryMailProof(db,other.cookie,other.actor);
 });
 test('NOTIFY-001 assigned owners override latest actors; unassigned NOW, replies and failures follow the latest actor once',async context=>{
  const f=await fixture(),other=await fixture(),workbench=new WorkbenchRepository(db);
