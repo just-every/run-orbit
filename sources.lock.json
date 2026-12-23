@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "6e488240ddf6dea6a2ece60fbe541015622b41669dda7a280aa566d3b9e3a6bb",
+      "sha256": "fd37afc1fd5066086ffd368856cd47062fea40a0dd1c63b2ec385cb4e78c4f09",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -4571,7 +4571,7 @@
       "executable": false
     },
     "src/core/features/agent-door/correspondence.ts": {
-      "sha256": "c23fe10b41a7fc1c0116a1071d96b99c8e47303cf1eb07784b5765c2948a083e",
+      "sha256": "22d02cd9d11e8e97f5ab2d1d8f91c8b21a7360634baef4b267d0e562f9cc178d",
       "executable": false
     },
     "src/core/features/agent-door/deal-context.ts": {
@@ -4584,6 +4584,10 @@
     },
     "src/core/features/agent-door/discarded-drafts.ts": {
       "sha256": "7f92eebb47e74b037b8322f98d546f8c47e8b99b5ca6870cf20006e61f63efca",
+      "executable": false
+    },
+    "src/core/features/agent-door/draft-refusal.ts": {
+      "sha256": "c4250cb9e330956e89a13b0d3186f92e10d010206d8d399a87bab182101194f8",
       "executable": false
     },
     "src/core/features/agent-door/drafts.ts": {
@@ -4619,7 +4623,7 @@
       "executable": false
     },
     "src/core/features/agent-door/first-drafts.ts": {
-      "sha256": "b794c2c574d10a5715cb38b50b27e8b049d28f5f2faceafc7eed07fb5b59756e",
+      "sha256": "c069fc1d55136a8eb5c129044b072ff8d7d42be3e18bf46c3afac00464fd8ac0",
       "executable": false
     },
     "src/core/features/agent-door/first-emails.ts": {
@@ -4711,11 +4715,11 @@
       "executable": false
     },
     "src/core/features/agent-door/prospect-contact.ts": {
-      "sha256": "77d30fc90a4d8bda85cc0d707bdd4bf82ce5e9089102f5241fe80b2545fb5d50",
+      "sha256": "d0e7a94a0590fe01f4fa81e0520bd9bcfa1fb1d7c6dc70f93b9df3acafbbd833",
       "executable": false
     },
     "src/core/features/agent-door/prospect-conversation.ts": {
-      "sha256": "6da7f8cc470f395801e18376aa52ec883094f43bc853ce3fa76b5e909916c316",
+      "sha256": "7743eb538465d20ec59a200fe40117432659cfb51f511b67d5290840153ae12c",
       "executable": false
     },
     "src/core/features/agent-door/prospect-evidence.ts": {
@@ -4751,7 +4755,7 @@
       "executable": false
     },
     "src/core/features/agent-door/reply-reading.ts": {
-      "sha256": "bb6d1e29e3fe9b5d0fdd0323f06d762a9298cb503a728c2861e9c2436e7ca1d4",
+      "sha256": "dbc5e1cbe4b3dab2e6ea6a140ebb8eeb23fdda12cc6b5d7b5cee282d0ee5449f",
       "executable": false
     },
     "src/core/features/agent-door/reports.ts": {
@@ -4771,7 +4775,7 @@
       "executable": false
     },
     "src/core/features/agent-door/start.ts": {
-      "sha256": "3863e925d838556e3edd4f0eeffdefd51c5936cc09800f267614459a55d78bee",
+      "sha256": "8e663eb4a0a71de485aea4f622818d70bc16842439588b0fdd0bb63cb5e9cb71",
       "executable": false
     },
     "src/core/features/agent-door/switch-on.ts": {
@@ -4782,8 +4786,12 @@
       "sha256": "164c2c7b4d1b15e00a558b9a985e8a250997f29a20d8c4f55e7fc6712117294c",
       "executable": false
     },
+    "src/core/features/agent-door/unsent-letters.ts": {
+      "sha256": "34be9fd9437adc46c4ad75b14c9abc2b3746b63512c92abb56dac4cb4ec4723a",
+      "executable": false
+    },
     "src/core/features/agent-door/waiting.ts": {
-      "sha256": "d78938264dab41af82448db76e53817380bd8365bdfb1640686813ca18fa7c08",
+      "sha256": "db18edfe6193a6208979bd65da82e62cf36681664184f2c48c4d71c431533fd2",
       "executable": false
     },
     "src/core/features/agent-door/workflow-management.ts": {
@@ -7139,7 +7147,7 @@
       "executable": false
     },
     "src/core/features/outreach/record-mail-repository.ts": {
-      "sha256": "b9c909f7e625cbd288e67606a67927993f4fe07acc8361c1a6c639da2c8b30df",
+      "sha256": "5050ebbdaf63c472397894db2c993aa577c264ae00e3a058a714301964cb05c5",
       "executable": false
     },
     "src/core/features/outreach/record-mail-storage.ts": {
@@ -10287,7 +10295,7 @@
       "executable": false
     },
     "tests/agent-door/letters-desk.mjs": {
-      "sha256": "a18efcb72171763ca2c123ea9aafc64f28ff257b7ca6c14e281bc1aba03b7e2f",
+      "sha256": "b1ee328ff96594f84c77ce574317a2d525a20cfb29e4096dd851c0cd182195f7",
       "executable": false
     },
     "tests/agent-door/letters-script.mjs": {
@@ -10295,7 +10303,7 @@
       "executable": false
     },
     "tests/agent-door/letters.mjs": {
-      "sha256": "e63c2f3749d9de7c64cf47da45845a1a82c0184b10c1dd2b32487aed613005ec",
+      "sha256": "e7fa4f644a71f2cde0b7ceb6c8c6d78b2fa15e5b8e4bdf9ce7973fdf20995f53",
       "executable": false
     },
     "tests/agent-door/mail-cutoff.mjs": {
@@ -12043,7 +12051,7 @@
       "executable": false
     },
     "tests/support/reply-reading-proof.ts": {
-      "sha256": "734945ba80e240b943b551cf47e5d50064daab8e90f9d52246f27f3fb83f90a1",
+      "sha256": "68eece83d7b46d7efd155547e3182edf1d53f711b2d03bfb973fe33d876a47f9",
       "executable": false
     },
     "tests/support/return-mailbox.ts": {
