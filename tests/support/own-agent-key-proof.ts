@@ -38,7 +38,7 @@ function doorFor(bindings: PlatformBindings) {
 export async function ownAgentKeyProof({bindings, sign, claimCookie}: {bindings: PlatformBindings; sign: Sign; claimCookie: string}) {
   const {DB: db} = bindings, {page, agent, decide} = doorFor(bindings), make = {name: 'My helper', access: 'work', days: 30};
   const company = (name: string) => ({name: 'orbit.records.create', arguments: {kind: 'company', record: {name}, idempotency_key: 'own-' + name}});
-  assert.deepEqual([(await page(claimCookie, '/agents/api/keys', make)).status, (await page(claimCookie, '/agents/api/keys', make)).body.error], [403, 'person_proof_required']);
+  assert.deepEqual([(await page(claimCookie, '/agents/api/keys', make)).status, (await page(claimCookie, '/agents/api/keys', make)).body.code], [403, 'person_proof_required']);
 
   // Only the Business's own signature about this Open, posted by the browser that got its first answer, opens as the owner.
   await assert.rejects(openedFromBusiness(bindings, sign, {ownerId: 'somebody-else'}));
@@ -49,7 +49,7 @@ export async function ownAgentKeyProof({bindings, sign, claimCookie}: {bindings:
   assert.equal((await copied.complete(first)).status, 303);
   assert.equal((await copied.complete(first)).status, 400, 'an Open works once');
   const unsigned = await openedFromBusiness(bindings, null);
-  assert.equal((await page(unsigned, '/agents/api/keys', make)).body.error, 'person_proof_required', 'an Open the Business did not sign only reads');
+  assert.equal((await page(unsigned, '/agents/api/keys', make)).body.code, 'person_proof_required', 'an Open the Business did not sign only reads');
 
   const cookie = await openedFromBusiness(bindings, sign);
   assert.match((await page(cookie, '/agents/keys')).text, /Look and work/);
@@ -60,7 +60,7 @@ export async function ownAgentKeyProof({bindings, sign, claimCookie}: {bindings:
   for (const name of tools) assert.doesNotMatch(name, /capture|workflows\.(activate|pause)|forms\.publish/);
   // The first call waits, the claim cannot answer it, and the Open can: no mail was sent for any of it.
   const held = await call('tools/call', company('Own Key Company')), id = held.body.result._meta['com.runeditrun/approval'].id as string;
-  assert.equal((await decide(claimCookie, id, 'approve')).body.error, 'person_proof_required');
+  assert.equal((await decide(claimCookie, id, 'approve')).body.code, 'person_proof_required');
   assert.equal(await db.prepare("SELECT count(*) n FROM companies WHERE name='Own Key Company'").first('n'), 0);
   assert.equal((await decide(cookie, id, 'approve')).status, 200);
   assert.equal(await db.prepare("SELECT count(*) n FROM companies WHERE name='Own Key Company'").first('n'), 1);
@@ -92,6 +92,6 @@ export async function unlinkedOwnKeyProof(db: D1Database, ownerId: string) {
   const unproved = await plain(false), make = {name: 'My helper', access: 'look', days: 7};
   assert.equal((await doorFor(bindings).page(unproved, '/agents/api/keys', make)).status, 201);
   const mailed = doorFor({...bindings, MAIL_FROM: 'auth@example.test', SENDGRID_API_KEY: ['synthetic', 'key'].join('-')} as PlatformBindings);
-  assert.equal((await mailed.page(unproved, '/agents/api/keys', make)).body.error, 'step_up_required');
+  assert.equal((await mailed.page(unproved, '/agents/api/keys', make)).body.code, 'step_up_required');
   assert.equal((await mailed.page(await plain(true), '/agents/api/keys', make)).status, 201);
 }

@@ -1,3 +1,4 @@
+import {OUTSIDE_WORDS} from '../../src/base/modules/agent-door/arguments.ts';
 import assert from 'node:assert/strict';
 import {createApp} from '../../src/core/app/app';
 import {identityResponse,operatorFromRequest,requireStepUp} from '../../src/core/features/identity';
@@ -67,7 +68,7 @@ export async function agentDoorCollaboratorProof({bindings,door,cookie,setPolicy
     assert.equal(answer.body.result.isError,true);
     assert.equal(answer.body.result._meta['com.runeditrun/error'].code,'resource_unavailable');
     const said=JSON.parse(answer.body.result.content[0].text);assert.equal(answer.body.result.content.length,1);
-    assert.deepEqual(Object.keys(said),['code','message','next'],'a refused read says what to do and names nothing hidden');assert.equal(said.code,'resource_unavailable');
+    assert.deepEqual(Object.keys(said),['code','message','next','notice'],'a refused read says what to do and names nothing hidden');assert.equal(said.notice,OUTSIDE_WORDS);assert.equal(said.code,'resource_unavailable');
     assert.equal(answer.body.result.structuredContent,undefined);
     assert.equal(answer.body.result.requestState,undefined);
     assert.equal(answer.body.result._meta['com.runeditrun/approval'],undefined);
