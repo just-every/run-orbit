@@ -14,9 +14,7 @@ export function orbitNotTools(): NotTool[] {
     {clauses: ['MOBILE-001'], reason: 'device', description: 'Only native device, offline and push behavior is device-only. Server-side sales jobs remain eligible for tools.'},
     {clauses: ['OPS-001'], reason: 'installation', description: 'Installation and provider setup facts are not actions. Person-only provider consent remains a gated handoff; provider jobs remain eligible for tools.'},
     {clauses: ['BOUNDARY-001'], reason: 'installation', description: 'Product boundaries and the cross-product qualification journey describe the installation; sales and integration actions remain eligible for tools.'},
-    {clauses: ['RECORD-008'], reason: 'import-door', description: 'CSV import uses the reviewed import door with saved preview, explicit mappings and Apply.'},
-    {clauses: ['MIGRATE-001'], reason: 'import-door', description: 'HubSpot migration uses the guided migration and import door with authorization and saved review.'},
-    {clauses: ['MIGRATE-002'], reason: 'import-door', description: 'Pipedrive migration uses the guided migration and import door with authorization and saved review.'},
+    {clauses: ['MIGRATE-001', 'MIGRATE-002'], reason: 'import-door', description: 'The owner connects a HubSpot or Pipedrive account and reads it in Settings. Files exported from either come in with the import tools.'},
     {clauses: ['MIGRATE-003'], reason: 'import-door', description: 'Salesforce migration uses the guided migration and import door with authorization and saved review.'},
   ];
 }

@@ -79,13 +79,13 @@ const short = (report:Report) => ({...report,notCarried:byReason(report.notCarri
 
 async function main(){
  const {values,positionals:[action,...rest]} = parseArgs({allowPositionals:true,options:{
-  origin:{type:'string'},'session-file':{type:'string'},'dev-key-file':{type:'string'},manifest:{type:'string'},'receipt-file':{type:'string'},
+  origin:{type:'string'},'key-file':{type:'string'},'session-file':{type:'string'},'dev-key-file':{type:'string'},manifest:{type:'string'},'receipt-file':{type:'string'},
  }});
  const {origin,manifest,'receipt-file':output} = values;
  if(rest.length || !['plan','apply','undo'].includes(action) || !origin || !output || !manifest && action!=='undo'){
-  throw new Error('Usage: pnpm exec tsx scripts/move-csv.ts plan|apply|undo --origin URL --session-file FILE|--dev-key-file FILE --receipt-file FILE, and --manifest FILE for plan and apply');
+  throw new Error('Usage: pnpm exec tsx scripts/move-csv.ts plan|apply|undo --origin URL --key-file FILE|--session-file FILE|--dev-key-file FILE --receipt-file FILE, and --manifest FILE for plan and apply');
  }
- const request = await orbitConnection(origin,values['session-file'],values['dev-key-file']), home = new URL(origin).origin;
+ const request = await orbitConnection(origin,values['session-file'],values['dev-key-file'],values['key-file']), home = new URL(origin).origin;
  const receipt = async() => {
   const saved = JSON.parse(await readFile(output,'utf8'));
   if(saved.origin!==home) throw new Error('This receipt belongs to another Orbit.');

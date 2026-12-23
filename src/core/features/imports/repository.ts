@@ -4,7 +4,7 @@ import type {D1Sql} from '../../../modules/import-kit/d1/index';
 import {ownerKinds,writeOwnerTarget,removeOwnerTarget} from './owner-targets';
 import {importOwnerNotice,withdrawImportOwnerNotice} from './owner-notices';
 import { createD1ImportJob,applyD1ImportBatches,readD1ImportJob,undoD1Import,rollbackD1Import,readD1ImportUndoReport,type D1ImportContext,type ImportPlan } from '../../../modules/import-kit/d1/index';
-import type { AuthenticatedOperator } from '../identity';
+import {importAuthority,type ImportActor} from './authority';
 import { createId } from '../../shared/ids';
 import { RecordError } from '../records/shared';
 import { prepareImport } from './planner';
@@ -15,7 +15,7 @@ import {importOwnerSummary} from './owners';
 import {importReviewRows} from './review-labels';
 import {planTotals} from './plan-totals';
 import type { ImportInput } from './contracts';
-export const importAuthority=(actor:AuthenticatedOperator)=>sql("EXISTS(SELECT 1 FROM sessions s JOIN operators o ON o.id=s.operator_id JOIN access_memberships m ON m.operator_id=o.id WHERE s.id=? AND s.operator_id=? AND s.revoked_at IS NULL AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND o.status='active' AND m.workspace_id='workspace' AND m.status='active' AND m.role='legacy_operator' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=o.id)) AND NOT EXISTS(SELECT 1 FROM runtime_controls WHERE name IN('restore','archive_import'))",actor.sessionId,actor.operatorId);
+export {importAuthority} from './authority';
 const stepRows=100,fewestRows=10;
 /** Every step reads the whole plan again, so rows go 100 at a time. Rows too large to travel together, such as long letters, go in smaller
  * steps; a refused step has saved nothing. */
@@ -24,7 +24,7 @@ async function inSteps<T>(step:(batchSize:number)=>Promise<T>,first=stepRows){
   catch(error){if(rows===fewestRows||!/_(TRANSPORT|VALUE|STATEMENT)_LIMIT$/.test((error as Error).message))throw error;}
 }
 export class ImportRepository {
- constructor(readonly db:D1Database,readonly actor:AuthenticatedOperator){}
+ constructor(readonly db:D1Database,readonly actor:ImportActor){}
  context(namespace:string,review?:{id:string;fingerprint:string;currency?:string},undo=false):D1ImportContext{return{destination:'workspace',namespace,mappingVersion:'orbit-csv-v1',batchSize:10,maxBatches:1,reversalPolicy:'preserve-conflicts',storage:{database:this.db,targets:{...targets,write:target=>ownerKinds.includes(target.targetKind)?writeOwnerTarget(target,undo?this.actor.operatorId:undefined):targets.write(target),remove:(destination,kind,id)=>ownerKinds.includes(kind)?removeOwnerTarget(kind,id,undo?this.actor.operatorId:undefined):targets.remove(destination,kind,id),preparePreservedUndo:prepareUndo}},authorization:{principalId:this.actor.operatorId,predicate:(_action,destination)=>{if(destination!=='workspace')return sql('0');const p=importAuthority(this.actor);
   if(!review)return p;
   const connection=connectedReviewAuthority(review.id);

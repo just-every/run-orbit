@@ -53,16 +53,18 @@ export async function agentDoorBusinessStopProof() {
     assert.equal((await door.handle(post('/api/rer/agent-policy', {policy: adopted.policy})))!.status, 200);
     cookie = await ownAgentKeyProof({bindings, sign, claimCookie: cookie});
 
-    const mcp = async (name: string, args: Record<string, unknown>, business: string, claims: object = {}) => {
+    const keyFor = async (business: string, claims: object = {}) => {
       const issued = Math.floor(Date.now() / 1000);
-      const bearer = await sign('at+jwt', {iss: issuer, aud: origin + '/mcp', sub: 'business-owner', email: bindings.OWNER_EMAIL, act: {sub: 'stop-agent', name: 'Stop agent'},
+      return sign('at+jwt', {iss: issuer, aud: origin + '/mcp', sub: 'business-owner', email: bindings.OWNER_EMAIL, act: {sub: 'stop-agent', name: 'Stop agent'},
         client_id: 'stop-client', business, scope: 'records:read records:write', consent: 'stop-consent', jti: crypto.randomUUID(), iat: issued, exp: issued + 300, ...claims});
+    };
+    const mcp = async (name: string, args: Record<string, unknown>, business: string, claims: object = {}) => {
+      const bearer = await keyFor(business, claims);
       const response = await door.handle(new Request(origin + '/mcp', {method: 'POST', headers: {Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2026-07-28', 'MCP-Method': 'tools/call', 'MCP-Name': name},
       body: JSON.stringify({jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: {name, arguments: args, _meta: {'io.modelcontextprotocol/protocolVersion': '2026-07-28'}}})}));
       return {status: response!.status, body: await response!.json() as any};
     };
-    await importSwitchProof({bindings, cookie, sign, door, mcp: (name, args, claims) => mcp(name, args, business, claims)});
     const hold = async (name: string, claims: object = {}) => {
       const args = {kind: 'company', record: {name}, idempotency_key: 'stop-' + crypto.randomUUID()};
       const held = await mcp('orbit.records.create', args, business, claims);
@@ -112,6 +114,8 @@ export async function agentDoorBusinessStopProof() {
     };
     await adopt(monthly);
     await fixture.db.prepare("UPDATE sessions SET expires_at='2999-01-01T00:00:00.000Z'").run();
+    await importSwitchProof({bindings, cookie, sign, door, adopt, keyFor: claims => keyFor(business, claims), held: monthly});
+    await adopt(monthly);
     const key = {jti: crypto.randomUUID(), exp: now + 300};
     const soon = await hold('Six Minutes Co'), nextDay = await hold('Next Day Co'), month = await hold('Month Co'), late = await hold('Late Co Asked');
     const no = await hold('Declined Co'), retired = await hold('Retired Key Co', key), forbidden = await hold('Forbidden Co');

@@ -364,6 +364,68 @@
       ]
     },
     {
+      "name": "orbit.imports.apply",
+      "scope": "imports:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RECORD-008",
+        "MIGRATE-001",
+        "MIGRATE-002"
+      ]
+    },
+    {
+      "name": "orbit.imports.plan",
+      "scope": "imports:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RECORD-008",
+        "MIGRATE-001",
+        "MIGRATE-002"
+      ]
+    },
+    {
+      "name": "orbit.imports.read",
+      "scope": "imports:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RECORD-008"
+      ]
+    },
+    {
+      "name": "orbit.imports.setup",
+      "scope": "imports:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RECORD-008"
+      ]
+    },
+    {
+      "name": "orbit.imports.undo",
+      "scope": "imports:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "destructive"
+      ],
+      "clauses": [
+        "RECORD-008",
+        "MIGRATE-001",
+        "MIGRATE-002"
+      ]
+    },
+    {
       "name": "orbit.meetings.read",
       "scope": "meetings:read",
       "readOnly": true,
@@ -1158,24 +1220,11 @@
     },
     {
       "clauses": [
-        "RECORD-008"
-      ],
-      "reason": "import-door",
-      "description": "CSV import uses the reviewed import door with saved preview, explicit mappings and Apply."
-    },
-    {
-      "clauses": [
-        "MIGRATE-001"
-      ],
-      "reason": "import-door",
-      "description": "HubSpot migration uses the guided migration and import door with authorization and saved review."
-    },
-    {
-      "clauses": [
+        "MIGRATE-001",
         "MIGRATE-002"
       ],
       "reason": "import-door",
-      "description": "Pipedrive migration uses the guided migration and import door with authorization and saved review."
+      "description": "The owner connects a HubSpot or Pipedrive account and reads it in Settings. Files exported from either come in with the import tools."
     },
     {
       "clauses": [
@@ -5089,6 +5138,134 @@
           "pointer": "/operationId"
         }
       }
+    },
+    {
+      "id": "import_setup",
+      "tool": "orbit.imports.setup",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "import_plan",
+      "tool": "orbit.imports.plan",
+      "args": {
+        "vendor": "csv",
+        "account": "Synthetic conformance import",
+        "files": [
+          {
+            "kind": "contact",
+            "name": "people.csv",
+            "csv": "email,name\nmoved@brightwork.example.test,Synthetic moved contact",
+            "mapping": {
+              "email": "email",
+              "name": "name"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "import_apply",
+      "tool": "orbit.imports.apply",
+      "args": {
+        "id": {
+          "$from": "import_plan",
+          "pointer": "/id"
+        },
+        "fingerprint": {
+          "$from": "import_plan",
+          "pointer": "/fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "import_read",
+      "tool": "orbit.imports.read",
+      "args": {
+        "id": {
+          "$from": "import_plan",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "import_undo",
+      "tool": "orbit.imports.undo",
+      "args": {
+        "id": {
+          "$from": "import_plan",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "destructive",
+          "facts": {
+            "measure": 2
+          }
+        }
+      ]
     },
     {
       "id": "witness",

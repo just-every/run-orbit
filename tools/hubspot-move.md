@@ -1,6 +1,6 @@
 # Move a HubSpot export into Orbit
 
-Use the company’s Orbit installation owner session and a stable HubSpot account label. This command uses Orbit’s saved CRM review and the separate Settings › Team action. Confirm team access and record import separately. The agent reads local files and calls Orbit only.
+Use the agent’s own key and a stable HubSpot account label. This command uses Orbit’s saved CRM review and the separate Settings › Team action. Confirm team access and record import separately. The agent reads local files and calls Orbit only.
 
 An agent can do everything here except three things that belong to a person: pausing and switching off work inside HubSpot, approving who gets Orbit access (`plan --confirm-team`), and approving the reviewed plan (`apply`). Bring the owner one page for the last two: the counts, what did not come, and the choices you made in the manifest.
 
@@ -19,9 +19,9 @@ pnpm exec tsx scripts/move-hubspot.ts apply \
   --manifest /path/to/manifest.json --receipt-file /private/path/hubspot-review.json
 ```
 
-For an Orbit that is online, give its address as `--origin` and `--session-file /private/path/orbit-session` in place of `--dev-key-file`. [Let an agent bring your records in](owner-sign-in.md) says how the owner puts their sign-in into that file, step by step, and how it ends. The development key is accepted only on loopback. Keep the receipt private. Each command prints the review ID, counts and reasons, with source IDs and locations for exclusions. The apply receipt reports final contact permission after Orbit’s own mail stops take effect.
+For an Orbit that is online, give its address as `--origin` and `--key-file /private/path/orbit-key` in place of `--dev-key-file`. A key adds nobody to Orbit: the owner adds the sellers in **Settings › Team** and you plan without `--confirm-team`. [Let an agent bring your records in](agent-key.md) says how the owner makes that key, what it allows, and how it ends. Where the company’s rules ask for a yes, the command stops and says where the owner gives it; then run the same command again. The development key is accepted only on loopback. Keep the receipt private. Each command prints the review ID, counts and reasons, with source IDs and locations for exclusions. The apply receipt reports final contact permission after Orbit’s own mail stops take effect.
 
-A few hundred contacts with their history take a few minutes to apply; several thousand logged emails take about a quarter of an hour. If it stops partway, run the same `apply` again: it continues from the saved checkpoint and repeats nothing.
+A few hundred contacts with their history take a few minutes to apply; several thousand logged emails take about a quarter of an hour. If it stops partway, run the same `apply` again: it continues from the saved checkpoint and repeats nothing. `undo` with the same manifest and receipt takes the import back; what somebody changed since stays and is listed.
 
 ## Choices the export cannot make
 

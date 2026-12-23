@@ -8,6 +8,8 @@ import {nativeId} from '../src/core/features/imports/source';
 import {readHubSpotExport, type Finding, type SourceRow} from './hubspot-export';
 import {byReason, inOrbit} from './hubspot-switch';
 import {dealMoney, inCharge, type DealTotals} from './move-totals';
+import {keyConnection} from './orbit-connection';
+import {undoMove} from './pipedrive-undo';
 
 type Export = Awaited<ReturnType<typeof readHubSpotExport>>;
 export type RequestOrbit = (path:string, method?:'GET'|'POST', body?:unknown) => Promise<Response>;
@@ -165,17 +167,21 @@ export async function applyReview(request:RequestOrbit, saved:unknown, progress?
  return job;
 }
 
-export async function orbitConnection(origin:string, sessionFile?:string, devKeyFile?:string):Promise<RequestOrbit>{
+export async function orbitConnection(origin:string, sessionFile?:string, devKeyFile?:string, keyFile?:string):Promise<RequestOrbit>{
  const url = new URL(origin);
  const {hostname,protocol} = url;
  if(url.username || url.password || url.pathname!=='/' || url.search || url.hash ||
   !(protocol==='https:' || protocol==='http:' && loopback(hostname)) || devKeyFile && !loopback(hostname)){
   throw new Error('Use an HTTPS or loopback Orbit origin. The dev key is loopback only.');
  }
+ if(keyFile){
+  if(sessionFile || devKeyFile) throw new Error('Use the agent’s own key or a session, not both.');
+  return keyConnection(url.origin,keyFile);
+ }
  let cookie:string, devKey:string|undefined;
  if(sessionFile) ({cookie,devKey} = await credentials({sessionFile,devKeyFile}));
  else {
-  if(!devKeyFile) throw new Error('Supply an owner session file or the local checkout’s dev-key file.');
+  if(!devKeyFile) throw new Error('Supply the agent’s own key file, an owner session file or the local checkout’s dev-key file.');
   const value = await privateText(devKeyFile,'Dev-key file');
   devKey = /^RER_DEV_KEY=([A-Za-z0-9_-]{43,256})$/m.exec(value)?.[1];
   if(!devKey) throw new Error('Dev-key file is malformed.');
@@ -202,11 +208,11 @@ const shortReceipt = (receipt:Receipt) => ({...receipt,reportedNotCarried:byReas
 
 async function main(){
  const {values,positionals:args} = parseArgs({
-  allowPositionals:true,options:{origin:{type:'string'},'session-file':{type:'string'},'dev-key-file':{type:'string'},manifest:{type:'string'},
+  allowPositionals:true,options:{origin:{type:'string'},'key-file':{type:'string'},'session-file':{type:'string'},'dev-key-file':{type:'string'},manifest:{type:'string'},
    'receipt-file':{type:'string'},'confirm-team':{type:'boolean'}},
  });
- if(args.length!==1 || !['plan','apply'].includes(args[0]) || !values.origin || !values.manifest || !values['receipt-file']){
-  throw new Error('Usage: pnpm exec tsx scripts/move-hubspot.ts plan|apply --origin URL --session-file FILE|--dev-key-file FILE --manifest FILE --receipt-file FILE [--confirm-team for plan]');
+ if(args.length!==1 || !['plan','apply','undo'].includes(args[0]) || !values.origin || !values.manifest || !values['receipt-file']){
+  throw new Error('Usage: pnpm exec tsx scripts/move-hubspot.ts plan|apply|undo --origin URL --key-file FILE|--session-file FILE|--dev-key-file FILE --manifest FILE --receipt-file FILE [--confirm-team for plan]');
  }
  const output = values['receipt-file'];
  const previousText = await readFile(output,'utf8').catch((error:NodeJS.ErrnoException)=>{
@@ -214,6 +220,14 @@ async function main(){
   return null;
  });
  const previous = previousText===null ? null : JSON.parse(previousText);
+ if(args[0]==='undo'){
+  if(!previous || previous.origin!==new URL(values.origin).origin) throw new Error('Undo needs the receipt of a plan on this Orbit.');
+  const request = await orbitConnection(values.origin,values['session-file'],values['dev-key-file'],values['key-file']);
+  const stays = await undoMove(request,[{batch:0,...reviewKey.parse(previous.review),completed:true}]);
+  await writeFile(output,JSON.stringify({...previous,applied:undefined,undone:{stays}},null,2)+'\n',{mode:0o600});
+  console.log(JSON.stringify({stays:stays.length,records:stays},null,1));
+  return;
+ }
  // A visit booked for tomorrow is work today and history next week. Read the export as it was planned.
  const readAt:number = previous?.readAt ?? Date.now();
  console.error('Reading HubSpot export files');
@@ -221,7 +235,7 @@ async function main(){
  const origin=new URL(values.origin).origin;
  if(previous && previous.origin!==origin) throw new Error('This receipt belongs to another origin or predates destination binding. Plan again with a new receipt path.');
  if(previous && previous.digest!==source.digest) throw new Error('The manifest or selected export changed after review. Choose a new receipt path to plan again.');
- const request = await orbitConnection(values.origin,values['session-file'],values['dev-key-file']);
+ const request = await orbitConnection(values.origin,values['session-file'],values['dev-key-file'],values['key-file']);
  if(args[0]==='plan'){
   if(previous){
    if(previous.confirmedTeam!==!!values['confirm-team']) throw new Error('Choose a new receipt path when confirming team access.');

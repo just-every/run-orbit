@@ -1,6 +1,6 @@
 # Move any CRM into Orbit from its CSV files
 
-For an agent moving a company from Zoho CRM or any other CRM that exports CSV. HubSpot has [its own command](hubspot-move.md). For a sheet kept by hand or a shared mail folder, start with [its guide](sheet-move.md): it uses this command too, and so do the files that [take everything out of Orbit](leave-orbit.md) writes. This command sends the exported files as they are to the import review in Settings › Data, together with a manifest that says what each column means. It works with the installation owner’s session. Nothing is written before `apply`, and it sends no messages.
+For an agent moving a company from Zoho CRM or any other CRM that exports CSV. HubSpot has [its own command](hubspot-move.md). For a sheet kept by hand or a shared mail folder, start with [its guide](sheet-move.md): it uses this command too, and so do the files that [take everything out of Orbit](leave-orbit.md) writes. This command sends the exported files as they are to the import review in Settings › Data, together with a manifest that says what each column means. It works with a key of the agent’s own. Nothing is written before `apply`, and it sends no messages.
 
 1. Finish Orbit’s setup: business name, time zone, currency and pipeline stages. Set the time zone the old CRM wrote its times in. Ask the owner to add each seller in **Settings › Team**. Back up Orbit.
    Orbit counts in one currency, and its forecast page needs US dollars. Each deal of the old CRM goes to a stage you have in Orbit; a won or lost deal keeps its stage and is closed by its `outcome`, so no closing stage is needed.
@@ -21,7 +21,7 @@ pnpm exec tsx scripts/move-csv.ts undo \
   --receipt-file /private/path/review-1.json
 ```
 
-For an Orbit that is online, give its address as `--origin` and `--session-file /private/path/orbit-session` in place of `--dev-key-file`. [Let an agent bring your records in](owner-sign-in.md) says how the owner puts their sign-in into that file, step by step, and how it ends. Keep the receipt private.
+For an Orbit that is online, give its address as `--origin` and `--key-file /private/path/orbit-key` in place of `--dev-key-file`. [Let an agent bring your records in](agent-key.md) says how the owner makes that key, what it allows, and how it ends. Where the company’s rules ask for a yes, the command stops and says where the owner gives it; then run the same command again. Keep the receipt private.
 
 ## The manifest
 

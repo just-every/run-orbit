@@ -60,14 +60,19 @@ If the company sells through HubSpot, bring its records in before anything else.
 It can keep HubSpot in use beside Orbit; the guide says what each then does. The
 [agent move-in command](../tools/hubspot-move.md) reads the exported files,
 plans the import, reports every row that will not come and why, and lists the
-work open at the switch. It uses the owner’s session: the owner approves team
-access and the reviewed plan, and the agent prepares everything before that.
+work open at the switch. It uses [a key of the agent’s own](../tools/agent-key.md).
+The owner adds the team and approves the reviewed plan, and the agent does the rest.
 For Pipedrive, the [Pipedrive command](../tools/pipedrive-move.md) does the same
 with its exported CSV files, planned visits included. For Zoho CRM and any other
 CRM that exports CSV, the [CSV move command](../tools/csv-move.md) works the same
 way, and also for a company that sells from
-[a spreadsheet or a shared mail folder](../tools/sheet-move.md). There is no
-import tool on this door. To leave again, one command turns an export into
+[a spreadsheet or a shared mail folder](../tools/sheet-move.md). The commands
+call `orbit.imports.setup`, `orbit.imports.plan`, `orbit.imports.apply` and
+`orbit.imports.undo`, which an agent can also call itself. In an Orbit linked to
+a Business the owner can turn imports off on the Agents page, mail and calendar
+files included. Undo, connected mailboxes, forms and restoring Orbit’s own
+archive still work.
+To leave again, one command turns an export into
 [plain files](../tools/leave-orbit.md).
 
 After the move, three things tell the agent what a person in the company knows:
@@ -2670,6 +2675,11 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.graph.propose` | `graph:write` | standard |
 | `orbit.handoffs.read` | `handoffs:read` | standard |
 | `orbit.handoffs.upsert` | `handoffs:write` | standard |
+| `orbit.imports.apply` | `imports:write` | standard |
+| `orbit.imports.plan` | `imports:write` | standard |
+| `orbit.imports.read` | `imports:read` | standard |
+| `orbit.imports.setup` | `imports:read` | standard |
+| `orbit.imports.undo` | `imports:write` | standard, destructive |
 | `orbit.meetings.read` | `meetings:read` | standard |
 | `orbit.meetings.record` | `records:write` | standard |
 | `orbit.obligations.accept` | `handoffs:write` | standard |
@@ -2766,9 +2776,7 @@ by this registry. These declarations grant no authority or provider effect.
 | `MOBILE-001` | device | Only native device, offline and push behavior is device-only. Server-side sales jobs remain eligible for tools. |
 | `OPS-001` | installation | Installation and provider setup facts are not actions. Person-only provider consent remains a gated handoff; provider jobs remain eligible for tools. |
 | `BOUNDARY-001` | installation | Product boundaries and the cross-product qualification journey describe the installation; sales and integration actions remain eligible for tools. |
-| `RECORD-008` | import-door | CSV import uses the reviewed import door with saved preview, explicit mappings and Apply. |
-| `MIGRATE-001` | import-door | HubSpot migration uses the guided migration and import door with authorization and saved review. |
-| `MIGRATE-002` | import-door | Pipedrive migration uses the guided migration and import door with authorization and saved review. |
+| `MIGRATE-001`, `MIGRATE-002` | import-door | The owner connects a HubSpot or Pipedrive account and reads it in Settings. Files exported from either come in with the import tools. |
 | `MIGRATE-003` | import-door | Salesforce migration uses the guided migration and import door with authorization and saved review. |
 
 ## Records and retained outcomes

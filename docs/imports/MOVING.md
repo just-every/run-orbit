@@ -24,7 +24,7 @@ Orbit emails only people who agreed to it. Unless your file has a permission col
 
 ## Zoho CRM and other CRMs
 
-Export each module as CSV and choose **Generic CSV**, or let an agent run the [CSV move command](../../tools/csv-move.md) with the installation owner’s session. The command also brings calls, meetings, email and tasks, takes deals in other currencies at the rates you state, settles a company entered twice, and finds what each note belongs to when the export names only its parent. Both use the same review and undo.
+Export each module as CSV and choose **Generic CSV**, or let an agent run the [CSV move command](../../tools/csv-move.md) with [a key you make](../../tools/agent-key.md). The command also brings calls, meetings, email and tasks, takes deals in other currencies at the rates you state, settles a company entered twice, and finds what each note belongs to when the export names only its parent. Both use the same review and undo.
 
 ## HubSpot
 

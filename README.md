@@ -107,7 +107,7 @@ To offer callbacks, add a `phone` field and a visible `preferred_channel` pickli
 
 ### Move in from another sales tool
 
-[Moving customer records](docs/imports/MOVING.md) covers every way in. An agent can bring a whole export for you: [Pipedrive](tools/pipedrive-move.md), [Zoho CRM and other CSV files](tools/csv-move.md) or [HubSpot](tools/hubspot-move.md). For an Orbit that is online, [let it in with your sign-in](tools/owner-sign-in.md) and end that afterwards.
+[Moving customer records](docs/imports/MOVING.md) covers every way in. An agent can bring a whole export for you: [Pipedrive](tools/pipedrive-move.md), [Zoho CRM and other CSV files](tools/csv-move.md) or [HubSpot](tools/hubspot-move.md). For an Orbit that is online, [let it in with a key](tools/agent-key.md) and stop that afterwards.
 
 ### Capture mail and calendars
 

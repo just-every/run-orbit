@@ -117,10 +117,10 @@ function report(source:NewerExport, outcomes:Outcome[]){
 }
 
 async function main(){
- const {values,positionals:args} = parseArgs({allowPositionals:true,options:{origin:{type:'string'},'session-file':{type:'string'},'dev-key-file':{type:'string'},manifest:{type:'string'},'receipt-file':{type:'string'}}});
+ const {values,positionals:args} = parseArgs({allowPositionals:true,options:{origin:{type:'string'},'key-file':{type:'string'},'session-file':{type:'string'},'dev-key-file':{type:'string'},manifest:{type:'string'},'receipt-file':{type:'string'}}});
  if(args.length!==1 || !['plan','apply','undo'].includes(args[0]) || !values.origin || !values.manifest || !values['receipt-file'])
-  throw new Error('Usage: pnpm exec tsx scripts/move-pipedrive.ts plan|apply|undo --origin URL --session-file FILE|--dev-key-file FILE --manifest FILE --receipt-file FILE');
- const output = values['receipt-file'], origin = new URL(values.origin).origin, request = await orbitConnection(values.origin,values['session-file'],values['dev-key-file']);
+  throw new Error('Usage: pnpm exec tsx scripts/move-pipedrive.ts plan|apply|undo --origin URL --key-file FILE|--session-file FILE|--dev-key-file FILE --manifest FILE --receipt-file FILE');
+ const output = values['receipt-file'], origin = new URL(values.origin).origin, request = await orbitConnection(values.origin,values['session-file'],values['dev-key-file'],values['key-file']);
  const {timezone} = (await workspace(request)).workspace;
  const short = (receipt:ReturnType<typeof report>) => ({...receipt,staysBehind:byReason(receipt.staysBehind),warnings:byReason(receipt.warnings)});
  if(args[0]==='plan'){
