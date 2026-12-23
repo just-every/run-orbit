@@ -87,7 +87,8 @@ export async function wordsAndHours(f:Fixture){
  await history.apply();
  const entries=(await f.db.prepare("SELECT occurred_at,payload_json FROM timeline_entries WHERE kind='import.note' ORDER BY occurred_at").all<any>()).results.map(row=>[row.occurred_at,JSON.parse(row.payload_json).text]);
  assert.deepEqual(entries,[['2026-01-10T08:00:00.000Z','A call at ten'],['2026-06-10T07:30:00.000Z','Agreed: 40% on order, 60% after.\nAda & Bo']]);
- assert.deepEqual(await f.db.prepare('SELECT due_at,notes FROM sales_tasks WHERE id=?').bind(id('task','55')).first(),{due_at:'2027-01-07T08:30:00.000Z',notes:'Bring the meter'});
+ assert.deepEqual(await f.db.prepare('SELECT due_at,timezone,notes FROM sales_tasks WHERE id=?').bind(id('task','55')).first(),{due_at:'2027-01-07T08:30:00.000Z',timezone:'Europe/Amsterdam',notes:'Bring the meter'},
+  'The person who does it reads 09:30 on their list');
  await history.undo();await first.undo();
 }
 
