@@ -71,6 +71,21 @@ File paths are relative to the manifest. This one fits the headers of a Zoho CRM
 | `same` | Companies or people entered twice: the copy, then the one to keep. This also joins a lead to the contact that person became. Everything that hangs on the copy goes to the kept one. The copy’s own fields are not merged. |
 | `contactability` | `confirmed_contactable` only when the owner confirms that these people agreed to be emailed. Without it, everyone without a permission column is held as **Do not contact**. An opt-out always wins. |
 
+## If the old tool still sends
+
+A mail sequence in the old tool can go on after the move. Before the first email from Orbit, load what it sent and say until which day it sends: [While the old tool still sends](../docs/imports/MOVING.md#while-the-old-tool-still-sends).
+
+## Load a newer export
+
+People often keep typing in the old CRM for a while. Export again, keep the same `account`, and run `plan` and `apply` with a new receipt path. New rows come in, and rows that did not change stay as they are.
+
+- **A row that changed, or whose record somebody changed in Orbit, is never taken over.** The plan lists it under `differentInOrbit` with its name, the field, what Orbit holds and what the file says, and counts it as `different`, not as `carried`. The other rows still come. Go through the list with the owner, and where the file is right, change the record in Orbit.
+- **A new opt-out always counts.** It stops the person by the address in the file and by the record their row brought, even when the address was corrected on one side. `stoppedInOrbit` names who is marked **Do not contact** by this import. An opt-out that is gone from the file lifts nothing.
+- **A row that is gone from the export** is counted under `goneFromTheFiles`, and its record stays in Orbit.
+- **Another `account` name brings everything a second time.** The plan warns under `otherImport` when the record IDs were already imported under another name.
+
+`undo` with the second receipt takes back only what the second import added.
+
 ## What stays behind
 
 Attachments, email templates, workflows, reports, products, quotes and invoices do not come. Orbit does not send invoices or record payments, so keep the tool that does. A deal without an amount comes, counts as 0 in every total, and is listed in the plan so that someone can price it. A person whose email address is not a valid one stays behind until it is corrected or emptied in the file. A note’s title has no place of its own; the plan lists it as left behind. A row that depends on a rejected row stays behind with it, and the plan says which one to settle first. Keep the old CRM readable until the owner has compared the numbers.

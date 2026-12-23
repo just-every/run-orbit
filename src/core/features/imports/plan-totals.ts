@@ -9,5 +9,7 @@ export function planTotals(plan:ImportPlan){
   const rate=JSON.parse(String(deal.custom_fields_json))['Rate used'];
   if(rate)rates.set(rate,(rates.get(rate)??0)+1);
  }
- return {heldPeople:rows('contact').filter(person=>person.contactability==='do_not_contact').length,ratesUsed:[...rates].map(([rate,deals])=>({rate,deals}))};
+ // Somebody an earlier import brought has no record in this plan, only the mark that they stay stopped.
+ const stayStopped=plan.entries.filter(entry=>entry.source.kind==='contact'&&(entry.source.payload as {held?:boolean}).held===true).length;
+ return {heldPeople:stayStopped+rows('contact').filter(person=>person.contactability==='do_not_contact').length,ratesUsed:[...rates].map(([rate,deals])=>({rate,deals}))};
 }

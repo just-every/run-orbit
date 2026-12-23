@@ -26,7 +26,7 @@ export async function withdrawRelatedImportCopies(db:D1Database,actor:string,id:
  // contact erasure withdraws all projections in its atomic native transaction.
  for(const copy of copies)if(!JSON.parse(copy.original_json).taskId&&(linked.includes(copy.id)||containsMailbox(copy.original_json,emails)))await eraseD1ImportTarget('note',copy.id,[...targets.remove('workspace','note',copy.id)],context);
  const stops=(await db.prepare('SELECT id,value_json FROM crm_import_stops').all<{id:string;value_json:string}>()).results;
- for(const stop of stops)if(emails.some(email=>JSON.parse(stop.value_json).emails.includes(email.toLowerCase())))await eraseD1ImportTarget('suppression',stop.id,[sql('DELETE FROM crm_import_stops WHERE id=?',stop.id)],context);
+ for(const stop of stops)if(JSON.parse(stop.value_json).records?.includes(id)||emails.some(email=>JSON.parse(stop.value_json).emails.includes(email.toLowerCase())))await eraseD1ImportTarget('suppression',stop.id,[sql('DELETE FROM crm_import_stops WHERE id=?',stop.id)],context);
 }
 /** Other imported rows, rejected rows and original files can also hold the person's mailbox. */
 const relatedCopies=(emails:string[],taskIds:Set<string>)=>({source:(record:{namespace:string;kind:string;sourceId:string;payload:unknown})=>(['task','task-series','task-entry'].includes(record.kind)&&taskIds.has(nativeId(record.namespace,'task',record.sourceId)))||containsMailbox(JSON.stringify(record.payload),emails),original:(bytes:Uint8Array)=>containsMailbox(Buffer.from(bytes).toString('utf8'),emails)});
