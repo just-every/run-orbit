@@ -45,6 +45,7 @@ import {returnedMailTools} from './returned-mail';
 import {orbitAnswers} from './answers';
 import {installationTrust} from './installation-trust';
 import {waitingDrafts} from '../today/waiting-drafts';
+import {ownKeys} from './own-keys';
 
 export {approvedEmails};
 
@@ -62,6 +63,8 @@ const instructions=(origin:string,relay:boolean)=>`the company's sales pipeline:
 export function orbitAgentDoor(bindings: PlatformBindings, tools: ToolDefinition[] = orbitTools(bindings), resources: ResourceDefinition[] = orbitResources(bindings)) {
   const door = followingErasedEvents(bindings.DB,selectedGraphEvents(bindings,createAgentDoor({seed:'orbit',name:publicProductConfig.name,specialist:'sales rep',instructions:instructions(bindings.AUTH_ORIGIN!,!!relayStops(bindings)),db:bindings.DB,
     origin:bindings.AUTH_ORIGIN!,trust:installationTrust(bindings),people:orbitPeople(bindings),tools,resources,
+    // A door over a few tools, as a proof builds one, has nothing for a key to open.
+    ...(arguments.length===1?{ownKeys}:{}),
     // Redaction of an erased subject's records happens in the erasure batch itself (a guarded, atomic batch is the
     // fence), so the door only needs the shared secret that lets a retried erased call answer `subject_erased`.
     erasure:bindings.SESSION_SECRET?{secret:bindings.SESSION_SECRET,fenced:async()=>false}:undefined,

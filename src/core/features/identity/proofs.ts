@@ -8,7 +8,7 @@ interface ProofRow { kind: 'magic' | 'step_up'; operator_id: string; authority_v
  * proof, rechecking current authority and issuing the session (or recording
  * the step-up proof) are one D1 batch; a refused guard aborts all of it.
  */
-export function createNativeProofs(store: SessionStore, hostedOwnerEmail?: string): NativeProofPersistence<OrbitRole> {
+export function createNativeProofs(store: SessionStore, hostedOwnerEmail?: string, mailed: (person: string) => Promise<boolean> = async () => false): NativeProofPersistence<OrbitRole> {
   const { db } = store;
   const live = (hash: string, now: number, kind: ProofRow['kind']) => db.prepare(`SELECT r.* FROM identity_proofs r JOIN operators o ON o.id=r.operator_id
     WHERE r.hash=? AND r.kind=? AND r.used_at IS NULL AND r.revoked_at IS NULL AND r.expires_at>? AND o.status='active'
@@ -32,7 +32,7 @@ export function createNativeProofs(store: SessionStore, hostedOwnerEmail?: strin
     },
     async consumeLink({ digest, person, now, returnTo }) {
       // An email confirmation is itself a fresh app-local proof for step-up.
-      return store.issue({ person: person as OrbitPerson, kind: 'native', now, returnTo, freshProof: true, statements: [
+      return store.issue({ person: person as OrbitPerson, kind: 'native', now, returnTo, freshProof: true, showed: await mailed(person.id), statements: [
         db.prepare("UPDATE identity_proofs SET used_at=? WHERE hash=? AND kind='magic' AND operator_id=? AND authority_version=? AND email=? AND used_at IS NULL AND revoked_at IS NULL AND expires_at>?")
           .bind(now, digest, person.id, person.version, person.email, now),
         guard(db, { sql: 'changes()=1', args: [] }),

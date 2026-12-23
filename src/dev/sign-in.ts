@@ -1,4 +1,3 @@
-// @ts-expect-error Base's HTML page helper is plain ESM.
 import {pageResponse} from '@runeditrun/rer/internal/modules/operator-auth/page.mjs';
 // @ts-expect-error Base's one-click chooser is plain ESM.
 import {oneClickPage} from '@runeditrun/rer/internal/modules/operator-auth/signin/one-click.mjs';

@@ -28,6 +28,8 @@ import {agentDoorGraphProof} from './agent-door-graph-proof';
 import type {CaptureSecurityProofContext} from './agent-door-capture-security-proof';
 import {agentDoorStalledRiskProof} from './agent-door-stalled-risk-proof';
 import {agentDoorForecastProof} from './agent-door-forecast-proof';
+import {openedFromBusiness} from './business-open';
+import {TEST_SESSION_SECRET} from './worker-identity.mjs';
 import {agentDoorSourceResultsProof} from './agent-door-source-results-proof';
 import {RecordsRepository} from '../../src/core/features/records/repository';
 import type {CollaboratorProofContext} from './agent-door-collaborator-proof';
@@ -58,7 +60,7 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
     const publicKey=await crypto.subtle.exportKey('jwk',keys.publicKey);
     const bindings={DB:fixture.db,ASSETS:{fetch:async()=>new Response('asset')} as Fetcher,
-      AUTH_ORIGIN:origin,ORBIT_ENCRYPTION_KEY:'5c'.repeat(32),CAPTURE_MAIL_ADDRESS:['synthetic-orbit','capture.example.test'].join('@'),OWNER_EMAIL:'morgan@example.test',SESSION_SECRET:'s'.repeat(64),SETUP_TOKEN:'t'.repeat(64),
+      AUTH_ORIGIN:origin,ORBIT_ENCRYPTION_KEY:'5c'.repeat(32),CAPTURE_MAIL_ADDRESS:['synthetic-orbit','capture.example.test'].join('@'),OWNER_EMAIL:'morgan@example.test',SESSION_SECRET:TEST_SESSION_SECRET,SETUP_TOKEN:'t'.repeat(64),
       RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installation,RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify({test:publicKey}),
       RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installation,keys:{test:publicKey}})};
     const encode=(value:unknown)=>Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -82,6 +84,8 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     const applied=await settings.handle(post('/api/rer/business-settings',{settings:await sign('rer-business-settings+jwt',document)}));
     assert.equal(applied!.status,200,await applied!.text());
     assert.equal((await people.sponsor({sub:'business-owner'}))?.id,owner.operatorId);
+    // The claim shows only that somebody holds the deployment. The owner answers requests after opening Orbit from the Business.
+    cookie=await openedFromBusiness(bindings,sign);
     assert.equal(await people.sponsor({sub:owner.email}),null,'token email never supplies Business authority');
     const settingsRepository=new SettingsRepository(fixture.db),teammate=await settingsRepository.invite('jamie@example.test','Jamie Rivera',owner.operatorId);
     assert.equal(await people.sponsor({sub:'business-jamie'}),null,'native membership alone is not a Business binding');
@@ -345,6 +349,8 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     await agentCapacityProof(context,bindings,{privateKey:keys.privateKey,kid:'test',issuer,installationId:installation},sign);
     await fixture.db.prepare('UPDATE operators SET email=? WHERE id=?').bind('renamed@example.test',owner.operatorId).run();
     assert.equal((await people.sponsor({sub:'business-owner'}))?.id,owner.operatorId);
+    // The claim shows only that somebody holds the deployment. The owner answers requests after opening Orbit from the Business.
+    cookie=await openedFromBusiness(bindings,sign);
     await fixture.db.prepare("UPDATE operators SET status='removed' WHERE id=?").bind(owner.operatorId).run();
     assert.equal(await people.sponsor({sub:'business-owner'}),null);
   } finally {await fixture.dispose();}

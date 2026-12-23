@@ -5,6 +5,7 @@ import {createApp} from './app';
 import {identityResponse, operatorFromRequest} from '../../src/core/features/identity';
 import {orbitAgentDoor, orbitBusinessSettings} from '../../src/core/features/agent-door';
 import {heldPolicy, policyEnvelope} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {openedFromBusiness} from './business-open';
 import {SettingsRepository} from '../../src/core/features/settings/repository';
 
 // Erasing a person who was invited through Business settings leaves nothing of them in the Business
@@ -64,7 +65,7 @@ export async function businessRosterErasureProof() {
     };
 
     // Agent work first. Alex's agent creates Al and Zed, Sam's agent creates Sal; every create is held for the owner.
-    const door = orbitAgentDoor(bindings), ownerCookie = claimed!.headers.get('set-cookie')!.split(';')[0]!;
+    const door = orbitAgentDoor(bindings), ownerCookie = await openedFromBusiness(bindings, sign);
     const held = {...heldPolicy(), rules: [{id: 'all', class: '*', do: 'approval', approver: ['person:business-owner'], wait: 'PT1H'}, {id: 'standard', class: 'standard', do: 'autonomous', agent: 'business-feed'}]};
     const adopted = await door.handle(post('/api/rer/agent-policy', {policy: (await policyEnvelope({origin, business: 'roster-company', seq: 0, revision: 0,
       signer: {privateKey: keys.privateKey, kid: 'test', issuer, installationId: installation}}, held)).policy}));

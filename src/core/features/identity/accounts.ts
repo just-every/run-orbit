@@ -45,7 +45,7 @@ export function createNativeAccounts(store: SessionStore, input: { clock: () => 
       if (!Number.isSafeInteger(principal.providerGeneration) || principal.providerGeneration < 0) return null;
       const pin = principal.providerPin, now = input.clock();
       // One transaction: current person, setting, generation and pin; a binding never moves to another operator. Orbit has no passwords to revoke.
-      return store.issue({ person, kind: 'oidc', now, returnTo, principal, statements: [
+      return store.issue({ person, kind: 'oidc', now, returnTo, principal, showed: true, statements: [
         guard(db, {sql:"NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=?) AND NOT EXISTS(SELECT 1 FROM identity_domain_policies WHERE domain=? AND provider_id<>?)",args:[person.id,person.email.split('@')[1]??'',principal.provider??'']}),
         guard(db, { sql: 'EXISTS(SELECT 1 FROM identity_settings WHERE id=1 AND idp_sign_in=1 AND generation=?)', args: [principal.providerGeneration] }),
         ...(pin ? [guard(db, { sql: "EXISTS(SELECT 1 FROM oa_identity_providers WHERE provider_id=? AND status='linked' AND issuer=? AND client_id=? AND linked_at=?)", args: [pin.id, pin.issuer, pin.clientId, pin.linkedAt] })] : []),

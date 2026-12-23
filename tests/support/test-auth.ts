@@ -1,5 +1,7 @@
 import { devAdmitted } from '@runeditrun/rer/modules/operator-auth/dev-admission';
-import { personColumns, personOf, sessionStore, sha256, version, LIFETIME, SESSION_COOKIE, type PersonRow } from '../../src/core/features/identity/store';
+import { hashToken } from '@runeditrun/rer/internal/modules/operator-auth/crypto.mjs';
+import { TEST_SESSION_SECRET } from './worker-identity.mjs';
+import { personColumns, personOf, personToken, sessionStore, sha256, version, LIFETIME, SESSION_COOKIE, type PersonRow } from '../../src/core/features/identity/store';
 import type { AuthenticatedOperator } from '../../src/core/features/identity';
 import type { Clock } from '../../src/core/platform/clock';
 import { createId } from '../../src/core/shared/ids';
@@ -22,7 +24,8 @@ export function testAuth(db: D1Database, clock: Clock = { now: () => new Date() 
     /** An email-link-like session: by default a fresh app-local proof, as an email-link sign-in is. */
     async createSession(operatorId: string, lifetimeMs: number = LIFETIME.native, { proof = true }: { proof?: boolean } = {}) {
       const now = clock.now().getTime(), id = createId(now), expiresAt = new Date(now + lifetimeMs).toISOString();
-      const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+      const token = proof ? await personToken((purpose, value) => hashToken(TEST_SESSION_SECRET, purpose, value), operatorId)
+        : Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
       await db.batch([
         db.prepare('INSERT INTO sessions(id,operator_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)').bind(id, operatorId, await sha256(token), expiresAt, new Date(now).toISOString()),
         db.prepare(`INSERT INTO identity_sessions(session_id,kind,authority_version,proof_at,proof_version) SELECT ?,'native',${version('o')},?,CASE WHEN ? IS NULL THEN NULL ELSE ${version('o')} END FROM operators o WHERE o.id=?`)

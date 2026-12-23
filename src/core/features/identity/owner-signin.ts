@@ -1,4 +1,5 @@
-import {AuthError,securityHeaders} from '@runeditrun/rer/modules/operator-auth';
+import {AuthError,grantProvesOwner,securityHeaders} from '@runeditrun/rer/modules/operator-auth';
+import {completeBusinessOpen} from './business-open';
 import {requireOrigin,requirePost} from '@runeditrun/rer/internal/modules/operator-auth/http.mjs';
 import {readInput} from '@runeditrun/rer/internal/modules/operator-auth/input.mjs';
 import {confirmationResponse} from '@runeditrun/rer/internal/modules/operator-auth/identity/email-link/confirmation.mjs';
@@ -32,12 +33,13 @@ export async function ownerSigninResponse(request:Request,identity:OrbitIdentity
  requirePost(request,config);
  if(url.search||url.hash)throw new AuthError('invalid_input',400);
  const input=await readInput(request);
+ if(Object.hasOwn(input,'businessOpen'))return completeBusinessOpen(request,input,identity);
  if(Object.keys(input).some(key=>key!=='token')||!validToken(input.token))throw new AuthError('invalid_input',400);
  const found=await grant(input.token);
  if(!found)throw new AuthError('invalid_or_expired',400);
  const person=await store.person("o.id=? AND o.setup_owner=1 AND o.status='active'",found.operator_id);
  if(!person)throw new AuthError('invalid_or_expired',400);
- const result=await store.issue({person,kind:'native',now,returnTo:'/app/settings',freshProof:true,statements:[
+ const result=await store.issue({person,kind:'native',now,returnTo:'/app/settings',freshProof:grantProvesOwner(found.id),statements:[
   guard(db,ownerFence({operator:person})),
   db.prepare('UPDATE oa_owner_signins SET consumed_at=? WHERE id=? AND consumed_at IS NULL AND operator_id=? AND operator_version=? AND expires_at>? AND expires_at<=?')
    .bind(now,found.id,person.id,person.version,now,now+OWNER_SIGNIN_SECONDS*1000),

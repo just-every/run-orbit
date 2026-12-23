@@ -1,6 +1,5 @@
 import { safeReturnTo, securityHeaders } from '@runeditrun/rer/modules/operator-auth';
 import { requirePost } from '@runeditrun/rer/internal/modules/operator-auth/http.mjs';
-// @ts-expect-error Base's HTML page helper is plain ESM.
 import { pageResponse } from '@runeditrun/rer/internal/modules/operator-auth/page.mjs';
 import type { OrbitIdentity } from './auth';
 

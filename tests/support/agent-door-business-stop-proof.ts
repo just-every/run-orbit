@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {isolatedDatabase} from './isolated-database';
 import {identityResponse, operatorFromRequest} from '../../src/core/features/identity';
 import {orbitAgentDoor, orbitBusinessSettings} from '../../src/core/features/agent-door';
+import {ownAgentKeyProof} from './own-agent-key-proof';
 import {heldPolicy, policyEnvelope, renewalEnvelope} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 
 /**
@@ -36,7 +37,7 @@ export async function agentDoorBusinessStopProof() {
     const claimed = await identityResponse(post('/auth/owner-claim', {token: await sign('rer-owner-claim+jwt', {v: 1, iss: issuer, aud: origin,
       installationId: installation, email: bindings.OWNER_EMAIL, jti: crypto.randomUUID(), iat: now, exp: now + 300}), displayName: 'Morgan Lee', returnTo: '/setup'}), bindings, ownerOptions);
     assert.equal(claimed!.status, 303);
-    const cookie = claimed!.headers.get('set-cookie')!.split(';')[0]!;
+    let cookie = claimed!.headers.get('set-cookie')!.split(';')[0]!;
     assert.ok(await operatorFromRequest(new Request(origin + '/app', {headers: {Cookie: cookie}}), bindings));
     const settings = orbitBusinessSettings(bindings), door = orbitAgentDoor(bindings);
     const business = 'stop-company';
@@ -49,6 +50,7 @@ export async function agentDoorBusinessStopProof() {
     policy.rules = [{id: 'all', class: '*', do: 'approval', approver: ['sponsor'], wait: 'PT1H'}] as typeof policy.rules;
     const adopted = await policyEnvelope({origin, business, seq: 0, revision: 0, signer: {privateKey: keys.privateKey, kid: 'test', issuer, installationId: installation}}, policy);
     assert.equal((await door.handle(post('/api/rer/agent-policy', {policy: adopted.policy})))!.status, 200);
+    cookie = await ownAgentKeyProof({bindings, sign, claimCookie: cookie});
 
     const mcp = async (name: string, args: Record<string, unknown>, business: string, claims: object = {}) => {
       const issued = Math.floor(Date.now() / 1000);

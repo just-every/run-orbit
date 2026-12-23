@@ -1,6 +1,7 @@
 import type { CompletedSession, Session } from '@runeditrun/rer/modules/operator-auth';
 import type { NativePerson } from '@runeditrun/rer/modules/operator-auth/accounts/native';
 import { safeReturnTo } from '@runeditrun/rer/modules/operator-auth';
+import { constantEqual } from '@runeditrun/rer/internal/modules/operator-auth/crypto.mjs';
 import { createId } from '../../shared/ids';
 
 /**
@@ -69,6 +70,16 @@ export async function sha256(value: string) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 const opaqueToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+/** This Worker's keyed digest, as Base's sign-in makes it. */
+export type Keyed = (purpose: string, value: string) => Promise<string>;
+// A token that itself says that its person was there: 160 random bits, then 96 only this Worker's key can give them. It
+// looks like any other, so nothing in the store says it and nothing written there can.
+const HEAD = 40;
+const mark = async (hash: Keyed, person: string, head: string) => (await hash('mark:person:' + person, head)).slice(0, 64 - HEAD);
+export async function personToken(hash: Keyed, person: string) {
+  const head = opaqueToken().slice(0, HEAD);
+  return head + await mark(hash, person, head);
+}
 
 export function readSessionToken(request: Request): string | undefined {
   for (const fragment of (request.headers.get('cookie') ?? '').split(';')) {
@@ -84,7 +95,7 @@ export interface ProviderPrincipal { issuer: string; subject: string; sid?: stri
 export type SessionKind = keyof typeof LIFETIME;
 
 /** Sessions keep Orbit's cookie and token digest, so sessions issued before the upgrade stay readable. */
-export function sessionStore(db: D1Database, input: { devAdmitted: (request: Request) => Promise<boolean> }) {
+export function sessionStore(db: D1Database, input: { devAdmitted: (request: Request) => Promise<boolean>; hash?: Keyed }) {
   async function person(where: string, ...args: (string | number)[]) {
     return personOf(await db.prepare(`SELECT ${personColumns('o')} FROM operators o WHERE ${where} LIMIT 1`).bind(...args).first<PersonRow>());
   }
@@ -108,9 +119,14 @@ export function sessionStore(db: D1Database, input: { devAdmitted: (request: Req
         ...(row.issuer ? { issuer: row.issuer, subject: row.subject ?? undefined, sid: row.sid ?? undefined } : {}),
       };
     },
-    /** Issues a session in one batch with its fences; null when a fence refused. */
-    async issue({ person: p, kind, now, returnTo, statements = [], afterSession, principal, freshProof = false }: { person: OrbitPerson; kind: SessionKind; now: number; returnTo?: string; statements?: D1PreparedStatement[]; afterSession?: (id: string) => Promise<D1PreparedStatement[]>; principal?: ProviderPrincipal; freshProof?: boolean }): Promise<CompletedSession<OrbitRole> | null> {
-      const id = createId(now), token = opaqueToken(), expiresAt = now + LIFETIME[kind];
+    /** Whether this request's session began with a mailed link or an identity provider, as its own token says. */
+    async showedPerson(request: Request, person: string): Promise<boolean> {
+      const token = readSessionToken(request);
+      return !!token && !!input.hash && constantEqual(token.slice(HEAD), await mark(input.hash, person, token.slice(0, HEAD)));
+    },
+    /** Issues a session in one batch with its fences; null when a fence refused. `showed` says that the person was there. */
+    async issue({ person: p, kind, now, returnTo, statements = [], afterSession, principal, freshProof = false, showed = false }: { person: OrbitPerson; kind: SessionKind; now: number; returnTo?: string; statements?: D1PreparedStatement[]; afterSession?: (id: string) => Promise<D1PreparedStatement[]>; principal?: ProviderPrincipal; freshProof?: boolean; showed?: boolean }): Promise<CompletedSession<OrbitRole> | null> {
+      const id = createId(now), token = showed && input.hash ? await personToken(input.hash, p.id) : opaqueToken(), expiresAt = now + LIFETIME[kind];
       try {
         await db.batch([
           guard(db, personFence(p)), ...statements,

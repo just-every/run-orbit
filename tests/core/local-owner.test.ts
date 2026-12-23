@@ -13,6 +13,7 @@ import {createApp} from '../support/app';
 import {mailedIdentity} from '../support/email-link';
 import {signedMailProof} from '../support/signed-mail-proof';
 import {testAuth} from '../support/test-auth';
+import {unlinkedOwnKeyProof} from '../support/own-agent-key-proof';
 
 test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin, the owner key and setup-owner removal preserve sign-in authority',async()=>{
  const fixture=await isolatedDatabase(),db=fixture.db,owner=createId(),stage=createId(),now=new Date().toISOString();
@@ -20,6 +21,7 @@ test('TEAM-002 PUBLIC-004 owner mailbox changes, mail-off rer signin, the owner 
   await db.prepare("INSERT INTO owner_bootstrap VALUES('initial-owner',?,'owner@orbit.test','Owner','Owner settings','UTC','USD',?,?)").bind(owner,JSON.stringify([{id:stage,name:'New'}]),now).run();
   const auth=testAuth(db),local=await auth.createSession(owner),other=await auth.createSession(owner),outsider=createId();
   await auth.ensureOperator({id:outsider,email:'teammate@example.test',displayName:'Teammate'});
+  await unlinkedOwnKeyProof(db,owner);
   const teammate=await auth.createSession(outsider),app=createApp({database:db,assets:{fetch:async()=>new Response(null,{status:404})}});
   await db.prepare("UPDATE identity_sessions SET kind='dev',proof_at=NULL,proof_version=NULL WHERE session_id=?").bind(local.id).run();
   const request=(token:string,path='settings',method='GET',body?:unknown,origin='https://orbit.test')=>app.request('https://orbit.test/api/v1/'+path,{method,headers:{Cookie:`__Host-orbit_session=${token}`,Origin:origin,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});

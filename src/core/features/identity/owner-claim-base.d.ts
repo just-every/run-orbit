@@ -12,6 +12,29 @@ declare module '@runeditrun/rer/internal/modules/operator-auth/http.mjs' {
   export function requireOrigin(request: Request, config: AuthConfig): void;
   export function requirePost(request: Request, config: AuthConfig): void;
 }
+declare module '@runeditrun/rer/internal/modules/operator-auth/crypto.mjs' {
+  export function hashToken(secret: string, purpose: string, token: string): Promise<string>;
+  export function markedFor(hash: (purpose: string, value: string) => Promise<string>, purpose: string, token: unknown): Promise<boolean>;
+  export function constantEqual(a: string, b: string): boolean;
+}
+declare module '@runeditrun/rer/internal/modules/operator-auth/page.mjs' {
+  export function pageResponse(input: { branding: unknown; heading: string; content: string; status?: number; method?: string; title?: string; referrer?: string }): Promise<Response>;
+}
+declare module '@runeditrun/rer/internal/modules/operator-auth/accounts/open-cookie.mjs' {
+  type Keyed = (purpose: string, value: string) => Promise<string>;
+  export const MAX_STATEMENT: number;
+  export const clearedOpenCookie: string;
+  export function openCookie(input: { config: { sessionMaxSeconds: number }; hash: Keyed }, session: { hash: string }, openId: string, signed: string): Promise<string>;
+  export function openFrom(input: { hash: Keyed }, request: Request, session: { hash: string }): Promise<{ openId: string; signed: string } | null>;
+}
+declare module '@runeditrun/rer/internal/modules/operator-auth/accounts/business-open.mjs' {
+  export function businessOpen(input: {
+    config: { origin: string; local: boolean; secure: boolean }; clock: () => number;
+    store: { first(sql: string, args?: unknown[]): Promise<unknown> };
+    sessions: { hash(purpose: string, value: string): Promise<string> };
+    businessOpenProof?: { available(): Promise<boolean>; verify(token: unknown, input: { openId: string; at: number }): Promise<{ iss: string; aud: string } | null> };
+  }): { begin(request: Request): Promise<Response> };
+}
 declare module '@runeditrun/rer/internal/modules/operator-auth/input.mjs' {
   export function readInput(request: Request): Promise<Record<string, unknown>>;
 }

@@ -4,6 +4,7 @@ import {processSlack} from '../features/slack/delivery';
 import {dispatchSalesTaskReminders} from '../features/tasks';
 import {mailOwnerEnquiries} from '../features/notifications/owner-enquiry-mail';
 import { withDemo } from '@runeditrun/rer/modules/demo';
+import { expireSignInRows } from '@runeditrun/rer/modules/operator-auth';
 import { withFirstRun } from '@runeditrun/rer/modules/first-run';
 import { seedDemo, demoOwner } from '../../demo';
 import { staticAssetResponse } from '../../base/static-assets';
@@ -47,7 +48,7 @@ import { optOutResponse } from '../features/outreach/opt-out-public';
 import {approvedEmails, orbitAgentDoor, orbitBusinessSettings} from '../features/agent-door';
 import {settleOpenFacts} from '../features/ingestion/sales-join';
 const worker = {
-  async scheduled(_event:ScheduledController,bindings:PlatformBindings,context:ExecutionContext) {bindings=runtimeBindings(bindings);context.waitUntil(runHostedTimers(bindings.DB,mailboxTransportResolver(bindings.DB,createOutboundMail(bindings),{security:createSourceSecurity(bindings),origin:bindings.AUTH_ORIGIN}),()=>approvedEmails(bindings,true)));context.waitUntil(sweepArchiveTrash(bindings.DB));context.waitUntil(dispatchSalesTaskReminders(bindings.DB));context.waitUntil(mailOwnerEnquiries(bindings.DB,bindings));context.waitUntil(processWorkflows(bindings.DB));const security=createSourceSecurity(bindings);context.waitUntil(processMailchimpDeletions(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(processSlack(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(pollProviders(bindings.DB,security));if(security)context.waitUntil(pollCalendarLinks(bindings.DB,security));context.waitUntil(settleOpenFacts(bindings.DB));},
+  async scheduled(_event:ScheduledController,bindings:PlatformBindings,context:ExecutionContext) {bindings=runtimeBindings(bindings);context.waitUntil(runHostedTimers(bindings.DB,mailboxTransportResolver(bindings.DB,createOutboundMail(bindings),{security:createSourceSecurity(bindings),origin:bindings.AUTH_ORIGIN}),()=>approvedEmails(bindings,true)));context.waitUntil(sweepArchiveTrash(bindings.DB));context.waitUntil(expireSignInRows(bindings.DB));context.waitUntil(dispatchSalesTaskReminders(bindings.DB));context.waitUntil(mailOwnerEnquiries(bindings.DB,bindings));context.waitUntil(processWorkflows(bindings.DB));const security=createSourceSecurity(bindings);context.waitUntil(processMailchimpDeletions(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(processSlack(bindings.DB,{security,origin:bindings.AUTH_ORIGIN}));context.waitUntil(pollProviders(bindings.DB,security));if(security)context.waitUntil(pollCalendarLinks(bindings.DB,security));context.waitUntil(settleOpenFacts(bindings.DB));},
   // Cloudflare Email Routing delivers mail for the Orbit address here.
   async email(message:ForwardableEmailMessage,bindings:PlatformBindings){bindings=runtimeBindings(bindings);try{await receiveRoutedEmail(message,bindings.DB,{security:createSourceSecurity(bindings),address:bindings.CAPTURE_MAIL_ADDRESS});}finally{await flushStops(bindings.DB,createCompanyRelay(bindings));}},
   async fetch(request: Request, bindings: PlatformBindings, executionContext: ExecutionContext) {const answer=await handle(request,runtimeBindings(bindings),executionContext);

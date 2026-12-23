@@ -1,7 +1,9 @@
 import type {PeopleAdapter, Person} from '../../../base/modules/agent-door/index.ts';
 import {runningPair} from '../../../base/modules/agent-door/pairing.ts';
 import type {TeamAdapter, ManagedMember} from '../../../base/modules/business-settings/types.ts';
-import {createOrbitIdentity} from '../identity/auth';
+import {createOrbitIdentity, type OrbitIdentity} from '../identity/auth';
+import {provenNow, provesPerson} from '../identity/person-proof';
+import {installationTrust} from './installation-trust';
 import {personColumns, personOf, type PersonRow} from '../identity/store';
 import type {PlatformBindings} from '../../platform/assets';
 import {AuthError} from '@runeditrun/rer/modules/operator-auth';
@@ -34,8 +36,21 @@ export function orbitPeople(bindings: PlatformBindings): PeopleAdapter {
     const rows = (await db.prepare("SELECT business_id,business_role FROM bs_team WHERE operator_id=? AND state='active' AND business_id IS NOT NULL").bind(subject.id).all<{business_id:string;business_role:string}>()).results;
     return rows.length === 1 ? {id: rows[0]!.business_id, role: rows[0]!.business_role === 'admin' ? 'editor' as const : null} : null;
   }
+  /** What the door asks of a session; without sign-in settings nobody has one. */
+  const asks = (proof: (identity: OrbitIdentity, request: Request) => Promise<boolean>) => async (request: Request) => {
+    const identity = createOrbitIdentity(bindings);
+    return !!identity && proof(identity, request);
+  };
   return {
     person, businessMember,
+    // Every change to an operator moves updated_at; the role covers a change kept beside that row.
+    async accessVersion(id) {
+      const row = await db.prepare(`SELECT ${personColumns('o')} FROM operators o WHERE o.id=?`).bind(id).first<PersonRow>();
+      return row && `${row.orbit_role}:${row.authority_version}`;
+    },
+    // An unlinked installation has no Business to open it from, so every session of its people decides there as before.
+    ...(installationTrust(bindings) ? { provesPerson: asks(provesPerson) } : {}),
+    provenNow: asks((identity, request) => provenNow(identity, bindings, request)),
     /** Fail closed: only a paired Business whose durable settings row is positively running reads false. */
     async businessStopped() {
       return await db.prepare(`SELECT ${businessRunning} AS running`).first('running') !== 1;

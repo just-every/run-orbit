@@ -23,6 +23,36 @@ Use the native screens and their admission requirements for other customer
 sending, scheduling and calling, marketing handoff, provider sync,
 access administration and broader erasure.
 
+## Let your own agent in
+
+An owner can let in an agent they run themselves, such as Claude Code or Codex,
+without a Business. Open **Settings › Team › Your own agent**, which is
+`/agents/keys`, give the key a name, choose what it may do and for how long
+(90 days at most), and copy the lines it shows. The key is shown once; Orbit
+keeps only its digest.
+
+| Choice | What it opens |
+| --- | --- |
+| Look only | Reads deals, people, drafts, enquiries, meetings, reports and forecasts |
+| Look and work | Also saves records, drafts, handoffs, reports and workflow drafts, records a refusal, and asks to send a letter |
+
+The key follows company policy like every other agent. A first email to somebody
+who has not written to the company [waits for the owner’s yes](#when-the-owner-has-to-say-yes).
+No key reads the private Capture address, publishes a form or starts or stops a
+workflow. Each key is an agent of its own: the same page shows what it did last
+and stops it at once. A key also ends when its owner loses their role. A restored
+copy of Orbit has no keys, so make new ones there.
+
+Where Orbit can send sign-in mail, making a key asks for a confirmation from the
+last ten minutes. An owner no mail reaches is not asked.
+
+In an Orbit linked to a Business, only a session that shows the person is there
+answers requests, lets paused agents go on and makes keys: one from a mailed link
+or your company’s sign-in, or one from **Open** in the Business. A session from
+the installation’s claim, `rer signin` or the owner key reads, and the page says
+how to continue. Opening from the Business needs no mail. An Orbit linked to no
+Business lets every session of its owner decide, as before.
+
 ## Move in from another CRM
 
 If the company still sells through HubSpot, move it before anything else. The
