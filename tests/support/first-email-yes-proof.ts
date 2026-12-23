@@ -104,7 +104,8 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
   await adopt(autonomousPolicy());
   await Promise.all([leaves(), leaves()]);
   assert.equal(sends.length, start + 4);
-  assert.equal(await db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(kept.id).first('state'), 'accepted');
+  assert.equal(await db.prepare(`SELECT state FROM (SELECT id,state FROM outbound_messages UNION ALL SELECT id,state FROM record_mail_outbound_messages) WHERE id=?`)
+    .bind(kept.id).first('state'), 'accepted');
   await takeBack();
   assert.equal(await db.prepare('SELECT count(*) n FROM agent_door_standing_approvals WHERE revoked_at IS NULL').first('n'), 0);
   console.log(JSON.stringify({proof: 'PROSPECT-003.first-email-yes', declined: 0, sent: sends.length - start}));

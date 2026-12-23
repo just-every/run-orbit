@@ -1371,8 +1371,8 @@ a full operator.
    when the file's times are not on the workspace clock, and `coveredTo` when the
    export was complete later than its last send. Then call again without `preview`.
    Loading the same file twice changes nothing. A send in two files shows once.
-   A call carries at most 1 MB, so split a larger export or ask the owner to load
-   it on the page, which takes 2 MB.
+   A file holds at most 2 MB, here and on the owner's page, so split a larger
+   export. A call that waits for a yes holds 1.8 MB.
 3. Call `orbit.switch_on.propose` (`prospects:write`) with up to 50 emails per
    call: `email`, `step`, `sendAt`, `subject`, `body` and `reason`. Name the steps
    as you like. A past `sendAt` replays what you would have done in recent weeks.

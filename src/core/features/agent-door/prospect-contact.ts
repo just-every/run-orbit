@@ -413,7 +413,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const receiptOf = async (message:string) => {
       const receipt = await new ApprovalRepository(db).message(message), uri = `orbit://outreach/${receipt.id}`, relay = prepared.company && await relayReceipt(db,message);
       const waits = receipt.state==='draft' && readWait(receipt)!==null, state = waits ? 'scheduled' : receipt.state;
-      const at = (instant:string|number) => `${localTime(new Date(instant),candidate.timezone).label} (${candidate.timezone})`;
+      const leaves = waits ? `${localTime(new Date(receipt.next_attempt_at!),candidate.timezone).label} (${candidate.timezone})` : '';
       ctx.emit(`message.${state}`,uri,{draftId:id,opportunityId:candidate.opportunity_id,contactId:candidate.contact_id});
       return {receipt,output:{result:{id:receipt.id,draft_id:id,contact_id:candidate.contact_id,revision,state,
         ...(waits?{leaves_at:receipt.next_attempt_at,note:'Approved and not sent yet. Orbit sends it once at leaves_at. Do not send it again and do not ask again.'}:{}),
@@ -421,9 +421,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
           reply_signal_id:prepared.thread.replySignalId}:{}),
         provider_message_id:receipt.provider_message_id,failure:receipt.failure,
         ...(relay&&!waits?{mail_relay:relay,retry_at:receipt.state==='draft'&&!needsPerson(relay.reason)?receipt.next_attempt_at:null}:{})},
-        resources:[{uri,name:'Native delivery receipt'},{uri:new URL(`/app/drafts/${id}`,bindings.AUTH_ORIGIN).href,name:waits ? `Approved. It leaves by itself on ${at(receipt.next_attempt_at!)}`
-          : ['accepted','delivered','reconciling'].includes(receipt.state) ? `Sent to ${review.recipientEmail} on ${at(ctx.now())}`
-          : `Not confirmed as sent: ${receipt.failure??receipt.state}`}]}};
+        // The person's own page of the request shows this link, and so says when the email they approved goes.
+        resources:[{uri,name:'Native delivery receipt'},...(waits?[{uri:new URL(`/app/drafts/${id}`,bindings.AUTH_ORIGIN).href,name:`Approved. It leaves by itself on ${leaves}`}]:[])]}};
     };
     const checked = <T>(work:Promise<T>) => work.catch(async error=>{await assertStanding(root,ctx);throw error;});
     const approval_ = {now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin};

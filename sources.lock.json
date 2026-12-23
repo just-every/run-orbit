@@ -671,7 +671,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "bbffe16e2c6516597be476f87938128630944b152f55e54506411f07062fdbf4",
+      "sha256": "b50d1e2ad9a4816955eb4e07fe87d065b59b40935ab23607772a18aa532e8d1d",
       "executable": false
     },
     "BASELINE.md": {
@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "989992dcb3b995669a500fc587949ded26a6a3cc174830ab7cab4badbe0be98d",
+      "sha256": "6e488240ddf6dea6a2ece60fbe541015622b41669dda7a280aa566d3b9e3a6bb",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -4711,7 +4711,7 @@
       "executable": false
     },
     "src/core/features/agent-door/prospect-contact.ts": {
-      "sha256": "5e7165bed0c4048324d1576441544d0ccc732ac3f6ac9e1231d685571c4fe94b",
+      "sha256": "77d30fc90a4d8bda85cc0d707bdd4bf82ce5e9089102f5241fe80b2545fb5d50",
       "executable": false
     },
     "src/core/features/agent-door/prospect-conversation.ts": {
@@ -10287,7 +10287,7 @@
       "executable": false
     },
     "tests/agent-door/letters-desk.mjs": {
-      "sha256": "657d708dccc0dde7b3672df20f61458f5bc95da41f8ded07a589ba03fe5e2a6b",
+      "sha256": "a18efcb72171763ca2c123ea9aafc64f28ff257b7ca6c14e281bc1aba03b7e2f",
       "executable": false
     },
     "tests/agent-door/letters-script.mjs": {
@@ -11639,7 +11639,7 @@
       "executable": false
     },
     "tests/support/business-roster-erasure-proof.ts": {
-      "sha256": "7843f02c5495b7798ab36a9772b052a51f10577ba6f27601b7a9d86fad9b4616",
+      "sha256": "5179ac166c5cad091cae79934978c05a9443561e1ee5bdf459da829198627ed5",
       "executable": false
     },
     "tests/support/buying-context.ts": {
@@ -11791,7 +11791,7 @@
       "executable": false
     },
     "tests/support/enquiry-answers-proof.ts": {
-      "sha256": "59881c80d7439fb70bb545ca97998d0280fc227a7096460fa49815691aaa84f3",
+      "sha256": "9e61d6d869ce6397e643faf15bb21bc58aee05a258d662d08d96e1bd83b2e6a5",
       "executable": false
     },
     "tests/support/erased-creation-consent.ts": {
@@ -11803,7 +11803,7 @@
       "executable": false
     },
     "tests/support/first-email-yes-proof.ts": {
-      "sha256": "f5bb82c18949668d4890d40e57739e17b16eeee907ad43281ed2c80403fc08f1",
+      "sha256": "6bd1afcabfe4f07b707d52c9f4ed8c8c881403c4ee753999e9ebeb87ad4f0646",
       "executable": false
     },
     "tests/support/forms-worker.ts": {

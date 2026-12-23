@@ -160,7 +160,7 @@ export async function businessRosterErasureProof() {
     }
     const embedded = await door.invoke('orbit.events.list', {after: cursors.at, limit: 200}, {person: {id: owner.operatorId}, agent: {id: 'business-feed', name: 'Feed'}, scopes: ['events:read', 'records:read'], consent: 'embedded-feed'});
     assert.deepEqual(nativeContacts((embedded.result as {events: Array<{uri: string}>}).events.map(event => event.uri)), [salUri, zedUri, miaUri], 'the embedded door resolves the same cursor');
-    const oversized = await feedCall(cursors.at, 1048577);
+    const oversized = await feedCall(cursors.at, 8 * 1048576 + 1);
     assert.equal(oversized!.status, 413, 'a body over the door\'s limit is still refused, not read to the end');
     assert.deepEqual((await tablesHolding(...alValues)), [], 'following the feed from the erased contact\'s cursor writes no trace of the contact');
 

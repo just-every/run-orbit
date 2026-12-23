@@ -1983,7 +1983,7 @@
       },
       "acknowledged": {
         "src/core/features/agent-door/erasure.ts": {
-          "sha256": "892ca2dff8394b2facdb37b3e6c83fc343af67ba0205525a1203cacc2d8a850a",
+          "sha256": "43db7b98657fe775b69f2708b00f9a7286a2668f599d7f315b9e15fac1ebbc52",
           "mode": "100644"
         }
       }

@@ -5,7 +5,11 @@ import {createHash} from 'node:crypto';
 import {nextMailDate} from '../support/return-mailbox.ts';
 import {mailTransportKeys} from '../support/mail-transport-client.ts';
 import {formsWorker} from '../support/forms-worker.ts';
+import {autonomousPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {weekClock} from './week-clock.mjs';
+
+// The company's own rule names customer sends, so the first emails here need no yes.
+const open = autonomousPolicy(), policy = {...open, rules: [...open.rules, {id: 'sends', class: 'external', do: 'autonomous'}]};
 
 const day = 86_400_000, key = () => crypto.randomUUID();
 const monday = new Date(Math.ceil(Date.now() / day) * day + 3 * day);
@@ -16,7 +20,7 @@ const answering = 'outreach:continue outreach:answer signals:read drafts:read';
 export async function correspondent() {
   const clock = await weekClock(instant(-1, 9)), provider = mailTransportKeys(), sends = [];
   const worker = await formsWorker({sends, parseKey: provider.bindings.SENDGRID_PARSE_PUBLIC_KEY, timezone: 'UTC', config: clock.config});
-  await worker.adopt();
+  await worker.adopt(policy);
 
   /** One call through the door. A refusal comes back in the words the agent sees. */
   async function call(tool, args, scope) {
@@ -114,7 +118,7 @@ export async function correspondent() {
   return {
     lead, first, contact, customer, sent, instant,
     compare: async p => (await act('switch_on.read', {emails: [p.email]}, 'prospects:read')).people[0],
-    at: async (offset, hour) => { await clock.set(instant(offset, hour), worker.request); await worker.adopt(); },
+    at: async (offset, hour) => { await clock.set(instant(offset, hour), worker.request); await worker.adopt(policy); },
     together: async (list, run) => { const queue = [...list]; await Promise.all(Array.from({length: 4}, async () => { while (queue.length) await run(queue.shift()); })); },
     answer: (p, subject, body, how) => submit(p, subject, body, how, true),
     write: (p, subject, body, how) => submit(p, subject, body, how, false),

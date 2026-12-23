@@ -62,6 +62,9 @@ export async function enquiryAnswersProof({app, tick, bindings, cookie, adopt, c
   const {results: [lead]} = done(await call('orbit.prospects.add', {idempotency_key: 'weekend-lead', source: {name: 'Weekend list', asOf: new Date().toISOString()}, leads: [{
     company: {name: 'Weekend Joinery', domain: 'weekend-joinery.example.test'}, person: {name: 'Kim Vale', email: 'kim@weekend-joinery.example.test'},
     fit: {value: 'fit', reason: 'Synthetic'}, eligibility: {value: 'supports', basis: 'Synthetic directory'}}]}));
+  // Company policy names customer sends here, so only the hours hold this one.
+  const open = autonomousPolicy();
+  await adopt({...open, rules: [...open.rules, {id: 'sends', class: 'external', do: 'autonomous'}]});
   const started = await write({opportunity_id: lead.opportunityId, contact_id: lead.contactId}, 'A first email.');
   assert.equal(code(await send(started, lead.firstEmailEvidenceId)), 'outside_sending_hours', 'the company starts on weekdays');
   assert.equal(sends.length, start + 2);
