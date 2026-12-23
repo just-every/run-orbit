@@ -119,12 +119,15 @@ export async function correspondence(db:D1Database,args:Record<string,unknown>,n
     `Read orbit://outreach/${unsettled.id} (drafts:read). Write again once it is settled, or leave a bounced address to the deal’s owner.`,{message_id:unsettled.id});
 
   const latest = rows[0], last = messages[0];
+  if (latest && args.reply_signal_id!==null && latest.id!==args.reply_signal_id) throw refusal(`This person has written since: ${latest.id} is their latest letter.`,
+    'Read that letter with orbit.signals.read. If your answer still fits, pass its id as reply_signal_id.',{field:'reply_signal_id',signal_ids:[latest.id]});
   // Letters whose order is unclear need a person until one of ours has answered them.
-  if (args.reply_signal_id!==null && latest?.id!==args.reply_signal_id || rows.some((row,index)=>
+  if (args.reply_signal_id!==null && !latest || rows.some((row,index)=>
     index>0 && rows[index-1]!.received_at>(last?.recorded_at??'') && (row.received_at===rows[index-1]!.received_at || row.occurred_at>rows[index-1]!.occurred_at)))
     unavailable('Select the latest verified letter from this person. Conflicting or incomplete history needs native review.');
   if (!last || last.id!==args.message_id || messages.some(message=>!safeMessageId(message.message_id)))
-    throw refusal('message_id is not the latest accepted email to this person.','Read their mail with orbit.drafts.read on each of their deals and once with contact_id alone, then pass the newest accepted message.',{field:'message_id'});
+    throw refusal('message_id is not the latest accepted email to this person.',last ? `The latest is ${last.id}. Read it with orbit.drafts.read: once a deal is won or lost its new emails are listed with contact_id alone, not under the deal. Then pass its id as message_id.`
+      : 'Orbit holds no accepted email to this person. A first email goes through orbit.prospects.contact.',{field:'message_id',...(last ? {message_id:last.id} : {})});
 
   const letters = await Promise.all(rows.map(async row=>{
     let event;
