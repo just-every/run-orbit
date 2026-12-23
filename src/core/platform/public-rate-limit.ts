@@ -19,16 +19,14 @@ export async function publicRateLimit(db:D1Database,request:Request,now=Date.now
  // The Worker dispatches raw /api/ paths to Hono, which decodes routing text.
  // Use that same decoder; decodeURIComponent would also invent route slashes.
  const routedPath=pathname.startsWith('/api/')?getPath(request):pathname;
- // These bounded-body routes verify the actual signature before choosing their rate bucket.
- if(request.method==='POST'&&/^\/api\/v1\/mail\/events\/(sendgrid|reply|relay)$/.test(routedPath))return;
- const ingress=routedPath.startsWith('/api/v1/calls/twilio/')||routedPath.startsWith('/api/v1/signals/')||routedPath.startsWith('/api/v1/mail/events/');
  const delegation=pathname.startsWith('/api/delegation/v1/');
  const publicForm=routedPath.startsWith('/api/public/forms/');
  // Submissions use their own durable buckets; stateless challenge issuance keeps
  // the general public request limit without consuming a submission allowance.
  if(request.method==='POST'&&/^\/api\/public\/forms\/[a-z0-9][a-z0-9-]{0,79}$/.test(routedPath))return;
- if(pathname.startsWith('/api/')&&!ingress&&!delegation&&!publicForm)return;
+ // Signed doors (signals, mail events, calls) verify the sender before they choose its rate bucket: mail-event-rate-limit.ts.
+ if(pathname.startsWith('/api/')&&!delegation&&!publicForm)return;
  if(pathname==='/app'||pathname.startsWith('/app/')||pathname.startsWith('/_serverFn/'))return;
- return consumeRateLimit(db,ingress?`ingress:${Math.floor(now/60000)}`:`public:${await publicIdentity(request,now)}`,ingress?600:300,now);
+ return consumeRateLimit(db,`public:${await publicIdentity(request,now)}`,300,now);
 }
 import {getPath} from 'hono/utils/url';

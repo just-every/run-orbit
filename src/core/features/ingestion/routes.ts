@@ -4,6 +4,7 @@ import {sourceOutcomes} from './enquiry-outcome';
 import {isTestEvent} from '../signals/test-events';
 import { Hono } from 'hono';
 import {boundedRequestBody,RequestBodyTooLarge} from '../../platform/bounded-request-body';
+import {rejectedRateLimit,signedSignalRateLimit} from '../../platform/mail-event-rate-limit';
 import {bookingEvent} from './booking-webhooks';
 import {verifyAutomationSecret} from './automation-auth';
 import type { CompanyRelay } from '../../platform/company-relay';
@@ -18,22 +19,26 @@ import { IngestionRepository } from './repository';
 export function createSignalIngress(db:D1Database,security?:SourceSecurity,relay?:CompanyRelay){
   const app=new Hono(),repository=new IngestionRepository(db);
   app.post('/:source/:vendor?',async c=>{
+    // Who cannot prove the source spends an allowance of their own, never the one honest tools share.
+    const reject=async(status:400|401|403|413,error:string)=>(await rejectedRateLimit(db,c.req.raw))??c.json({error},status);
     const vendor=c.req.param('vendor');if(vendor&&vendor!=='calcom'&&vendor!=='calendly'&&vendor!=='automation'&&vendor!=='outcomes'&&vendor!=='stops')return c.notFound();
-    if(!/^[a-zA-Z0-9_-]{1,80}$/.test(c.req.param('source')))return c.json({error:'Invalid source ID.'},400);
+    if(!/^[a-zA-Z0-9_-]{1,80}$/.test(c.req.param('source')))return reject(400,'Invalid source ID.');
     const source=await repository.source(c.req.param('source'));
-    if(isNativeSource(c.req.param('source'),source?.type)||!source||source.removed_at||!source.enabled||!source.secret_ciphertext||(vendor==='outcomes'&&source.type!==websiteEnquirySource))return c.json({error:'Source is not configured.'},403);
+    if(isNativeSource(c.req.param('source'),source?.type)||!source||source.removed_at||!source.enabled||!source.secret_ciphertext||(vendor==='outcomes'&&source.type!==websiteEnquirySource))return reject(403,'Source is not configured.');
     if(!security)return c.json({error:'ORBIT_ENCRYPTION_KEY is required for configured sources.'},503);
-    if(vendor==='automation'&&!await verifyAutomationSecret(await security.open(source.secret_ciphertext),c.req.header('Authorization')??''))return c.json({error:'Source credential is missing or invalid.'},401);
+    if(vendor==='automation'&&!await verifyAutomationSecret(await security.open(source.secret_ciphertext),c.req.header('Authorization')??''))return reject(401,'Source credential is missing or invalid.');
     let raw:string;
     try{raw=new TextDecoder('utf-8',{fatal:true}).decode(await boundedRequestBody(c.req.raw,262144));}
-    catch(error){return c.json({error:error instanceof RequestBodyTooLarge?'Signal payload exceeds 262144 bytes.':'Signal payload must be valid UTF-8.'},error instanceof RequestBodyTooLarge?413:400);}
+    catch(error){return error instanceof RequestBodyTooLarge?reject(413,'Signal payload exceeds 262144 bytes.'):reject(400,'Signal payload must be valid UTF-8.');}
     let event:SignalEvent|undefined,enquiry:WebsiteEnquiry|undefined,unread:string|undefined;
     if(vendor==='calcom'||vendor==='calendly'){
       try{event=await bookingEvent(vendor,await security.open(source.secret_ciphertext),raw,c.req.header(vendor==='calcom'?'X-Cal-Signature-256':'Calendly-Webhook-Signature')??'');}
-      catch(error){return c.json({error:error instanceof IngestionError?error.message:'Booking verification failed.'},error instanceof IngestionError?error.status:400);}
+      catch(error){return error instanceof IngestionError&&error.status===401?reject(401,error.message):(await signedSignalRateLimit(db))??c.json({error:error instanceof IngestionError?error.message:'Booking verification failed.'},error instanceof IngestionError?error.status:400);}
+      const limited=await signedSignalRateLimit(db);if(limited)return limited;
       if(await repository.hasEvent(source.id,event.eventId))return c.json({error:'This booking event was already received.'},409);
     }else{
-      if(vendor!=='automation'&&!await security.verify(await security.open(source.secret_ciphertext),raw,c.req.header('X-Orbit-Timestamp')??'',c.req.header('X-Orbit-Signature')??''))return c.json({error:'Source signature is missing, invalid or expired.'},401);
+      if(vendor!=='automation'&&!await security.verify(await security.open(source.secret_ciphertext),raw,c.req.header('X-Orbit-Timestamp')??'',c.req.header('X-Orbit-Signature')??''))return reject(401,'Source signature is missing, invalid or expired.');
+      const limited=await signedSignalRateLimit(db);if(limited)return limited;
       let body:unknown;try{body=JSON.parse(raw);}catch{body=undefined;}
       // The sending tool asks what became of its own enquiries, by its own ids.
       if(vendor==='outcomes'){

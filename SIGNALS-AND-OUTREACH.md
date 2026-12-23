@@ -126,7 +126,7 @@ Orbit answers 200 with one outcome per id, in the order you asked:
 | `won`, `lost` | Every deal linked to the enquiry closed with this result |
 | `unknown` | This source has no enquiry with this id: it never arrived, was sent before the source was marked, or was erased. `at` is `null`. Orbit never says whether another source sent it |
 
-The response holds no personal data. 400 names the wrong field, 401 and 403 mean what they do above. Ask every few minutes at most; all signed requests share 600 a minute.
+The response holds no personal data. 400 names the wrong field, 401 and 403 mean what they do above. Ask every few minutes at most; all signed requests share 600 a minute, and requests without a valid signature take nothing from that.
 
 ### What an enquiry permits
 
