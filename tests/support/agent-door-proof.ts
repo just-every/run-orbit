@@ -275,7 +275,7 @@ export async function agentDoorProof(context:TestContext,rejectedReportProof: (c
     assert.ok(feed.decisions.length>0,'Business MCP audits enter the relay');
     assert.equal(new Set(feed.decisions.map(row=>row.id)).size,feed.decisions.length);
     assert.equal((await door.handle(post('/api/rer/agent-decisions',{pull:'foreign.invalid.signature'})))!.status,401,'BASE-AGENT-009.relay.foreign');
-    await collaboratorProof({bindings,door,cookie,setPolicy:mode=>adopt(mode==='held'?heldPolicy():autonomousPolicy()),
+    await collaboratorProof({bindings,door,cookie,ownerCall:call,setPolicy:mode=>adopt(mode==='held'?heldPolicy():autonomousPolicy()),
       async bearerFor(email,operatorId) {
         const subject='synthetic-orbit-collaborator';
         const issued=Math.floor(Date.now()/1000);

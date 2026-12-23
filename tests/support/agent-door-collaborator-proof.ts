@@ -10,10 +10,11 @@ export interface CollaboratorProofContext {
   cookie:string;
   setPolicy:(mode:'autonomous'|'held')=>Promise<void>;
   bearerFor:(email:string,operatorId:string)=>Promise<string>;
+  ownerCall:(name:string,args:Record<string,unknown>)=>Promise<Record<string,any>>;
 }
 
 /** Compare an accepted collaborator's record authority at both authenticated doors. */
-export async function agentDoorCollaboratorProof({bindings,door,cookie,setPolicy,bearerFor}:CollaboratorProofContext) {
+export async function agentDoorCollaboratorProof({bindings,door,cookie,setPolicy,bearerFor,ownerCall}:CollaboratorProofContext) {
   const db=bindings.DB,origin=bindings.AUTH_ORIGIN!,base='/api/v2/access/workspaces/workspace';
   const app=createApp({database:db,assets:bindings.ASSETS,
     authenticate:request=>operatorFromRequest(request,bindings),
@@ -109,5 +110,17 @@ export async function agentDoorCollaboratorProof({bindings,door,cookie,setPolicy
     assert.ok(!JSON.stringify(browser.body).includes(name));assert.ok(!JSON.stringify(browser.body).includes(hidden));
     assert.deepEqual(await state(),before,mode+': revoking only the record grant exposes no record or native write effect');
   }
+  // What was paid on a deal is read with the deal's value.
+  await setPolicy('autonomous');
+  const stage=await db.prepare('SELECT id FROM pipeline_stages ORDER BY position LIMIT 1').first<string>('id');
+  const deal=await ownerCall('orbit.records.create',{kind:'opportunity',record:{title:'Synthetic paid deal',stage_id:stage,value_cents:5000},idempotency_key:'synthetic-orbit-paid-deal'});
+  await ownerCall('orbit.payments.record',{opportunity_id:deal.id,source:'Bank',reference:'synthetic-1',amount_minor:1200,currency:'USD',paid_at:new Date(Date.now()-60_000).toISOString(),idempotency_key:'synthetic-orbit-payment'});
+  const share=(fields:string[])=>native(base+'/grants',cookie,'POST',{subjectKind:'operator',subjectId:collaborator.operatorId,resourceType:'opportunity',resourceId:deal.id,actions:['graph.read'],fields,purpose:'Synthetic deal review',expiresAt:null});
+  const readDeal=async()=>(await mcp('orbit.records.read',{kind:'opportunity',id:deal.id})).body.result.structuredContent;
+  assert.equal((await share(['title'])).status,200);
+  const titled=await readDeal();
+  assert.deepEqual(titled.fields,{title:'Synthetic paid deal'});assert.equal(titled.payments,undefined);assert.equal(titled.paid,undefined);
+  assert.equal((await share(['value_cents'])).status,200);
+  assert.deepEqual((await readDeal()).paid,[{currency:'USD',amount_minor:1200}]);
   console.log(JSON.stringify({proof:'BASE-AGENT-005.1.collaborator-record-parity',policies:['autonomous','held'],toolScopes:['records:read','records:write','prospects:read'],supplyRefused:true,fields:['name','primary_domain'],nativeRead:200,nativeWrite:403,revokedNativeRead:403,revokedMcpCode:'resource_unavailable',sameBearer:true,sameNativeSession:true,unchangedNativeState:true}));
 }

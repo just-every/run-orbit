@@ -127,7 +127,8 @@ export function recordTools(bindings:PlatformBindings) {
         const [record]=await withStageNames(bindings.DB,[await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[])]);
         const deal=args.kind==='opportunity'?{
           currency:await workspaceCurrency(bindings.DB),
-          ...await dealMoney(bindings.DB,String(args.id)),
+          // A collaborator reads what was paid only where the deal's value is shared with them.
+          ...ctx.person.role!=='member'||'value_cents' in record!.fields?await dealMoney(bindings.DB,String(args.id)):{},
           contacts:await dealContacts(bindings.DB,String(args.id),contactId=>readRecord(bindings,ctx,'contact',contactId)),
           ...await readMovementHistory(bindings,ctx,record!)
         }:record!.fields.contactability==='contactable'?{contactability_says:'No stop is recorded for this person. Nobody recorded a permission here either: contactable is what every new contact starts as.'}:{};
