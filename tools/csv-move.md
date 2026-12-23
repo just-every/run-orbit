@@ -7,7 +7,7 @@ For an agent moving a company from Zoho CRM, a spreadsheet or any other CRM that
 2. Export companies, contacts, leads, deals, notes and tasks with their record IDs. Leave the files as they are. History that comes only from an API, such as emails, needs a CSV of its own with one row per email and the columns `id,title,text,occurred_at,direction,contact_ids`: `title` is the subject, `direction` is `sent` or `received`. IDs must be written as in the other files; Zoho’s API leaves out the `zcrm_` that its CSV files have.
 3. Write the manifest. Run `plan`: it prints the counts and each reason once, and the receipt file lists every row. Change the manifest and plan again with a new receipt path until only what the owner accepts stays behind.
 4. Show the owner the counts, what does not come, the rates and who may be emailed. After their yes, run `apply` with the same manifest and receipt. If it stops, run `apply` again: it goes on from its saved checkpoint and repeats nothing.
-5. Compare the open deals, the closed deals and the people marked **Do not contact** with the old CRM. The import can be undone in **Settings › Data**, but Orbit keeps what somebody or its own timer changed since, and what hangs on it. To start again from nothing on a rehearsal copy, use `rer reset`.
+5. Compare the open deals, the closed deals and the people marked **Do not contact** with the old CRM. The import can be undone in **Settings › Data**, but Orbit keeps what somebody changed since, and what hangs on it. Deals that only Orbit’s own timer moved to **Now** go too. To start again from nothing on a rehearsal copy, use `rer reset`.
 
 ```sh
 pnpm exec tsx scripts/move-csv.ts plan \
