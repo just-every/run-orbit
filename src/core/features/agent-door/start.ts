@@ -38,7 +38,7 @@ async function readStart(bindings:PlatformBindings,operatorId:string) {
     ...(offers.length?[]:[{who:'person' as const,do:'Tell the agent what the company sells and to whom. No offer was saved at installation, so do not guess one in a message.'}]),
     ...(ready?[]:[{who:'person' as const,do:'Connect the customer-mail sender. Everything up to a saved draft works without it; no email can be sent until it is connected.',url:senderSettings(bindings)}]),
     ...(total?[]:[{who:'agent' as const,do:'Check that the default pipeline’s stages fit how this company sells, and change them if not.',tool:'orbit.pipelines.save',scope:'pipelines:write'}]),
-    ...(total?[]:[{who:'person' as const,do:'If the company is moving from HubSpot, say so before a lead or form is added. An agent on the owner’s computer can prepare the export, the plan and the switch with this guide. The owner approves the team and the plan.',url:new URL('/docs/moving-in',bindings.AUTH_ORIGIN!).href}]),
+    ...(total?[]:[{who:'person' as const,do:'If the company is moving from HubSpot, another CRM or its own spreadsheet and mail folder, say so before a lead or form is added. An agent on the owner’s computer can prepare the files, the plan and the switch with this guide. The owner approves the team and the plan.',url:new URL('/docs/moving-in',bindings.AUTH_ORIGIN!).href}]),
     ...(counts.open?[]:[
       {who:'agent' as const,do:'Add a lead you found, with why it fits and why this person may be emailed.',tool:'orbit.prospects.add',scope:'prospects:write'},
       {who:'agent' as const,do:'Or publish an enquiry form and take in the people who ask.',tool:'orbit.forms.create',scope:'forms:write'},

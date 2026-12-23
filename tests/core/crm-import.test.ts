@@ -19,6 +19,7 @@ import {signRelayBody} from '../../src/base/sendgrid-event-relay/crypto';
 import {json,finish,genericCsvFlow,resumeImportFlow,sourceConflictFlow,malformedSuppressionFlow} from '../support/crm-import-flow';
 import {parseCsv} from '../../src/core/shared/csv';
 import {sheetDealsFlow} from '../support/crm-import-sheet-deals';
+import {sheetMoveFlow} from '../support/crm-import-sheet-move';
 test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spreadsheets dry-run, reconcile, re-import and undo through current operator routes',async t=>{
  await hubSpotMoveRegressions();
  await hubSpotSingleCurrency();
@@ -63,6 +64,9 @@ test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spr
 });
 test('RECORD-008 a generic sheet keeps each past deal won or lost on its own date and refuses a date that reads two ways',async()=>{
  const f=await launchFixture();try{await sheetDealsFlow(f);}finally{await f.dispose();}
+});
+test('RECORD-008 an agent moves a sheet and a mail folder with one command, totals first, and can take it back',async()=>{
+ const f=await launchFixture();try{await sheetMoveFlow(f);}finally{await f.dispose();}
 });
 test('RECORD-008 stops block exact approved sends; undo preserves edits and independent stops, authority and malformed mapping fail closed',async()=>{
  const f=await launchFixture();try{

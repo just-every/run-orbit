@@ -10,6 +10,8 @@ To bring past work with its outcome, give the deals file a `status` column with 
 
 ## Your own spreadsheet
 
+An agent on the owner’s computer can turn a sheet with won, lost and open work and an exported mail folder into Orbit records with the [sheet move-in command](../../tools/sheet-move.md). It shows the totals before anything is saved and can take the move back. The steps below are for doing it yourself.
+
 Choose **Generic CSV** for a sheet from your own records. A contacts file with `email,name,company` headers maps automatically; check or change those choices before the dry run. Without a Company ID, the company name links to a unique matching company in the uploaded companies file, ignoring capitals and surrounding spaces. If several companies share that name, the contact waits for you to map a Company ID. If no uploaded company matches, Orbit creates one company for each different name. A mapped Company ID takes precedence. None of these name matches merge with a company already in Orbit.
 
 Every other column in a generic spreadsheet comes in as a custom field with the column’s name, for example `Seats`; whole numbers and decimals become numbers. Under **Other columns in this file**, choose **Leave out** for any column you do not want. Columns you leave out stay only in Orbit’s private copy of your file. For HubSpot and Pipedrive exports, other columns start as Leave out.
