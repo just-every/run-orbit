@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.62 — 2026-12-23
+
+- A small firm that gets its customers through a web form can work a whole month in Orbit. An agent answers a customer from one read of the whole correspondence, also after the deal is won: orbit.drafts.read with thread true returns every letter both ways and the exact fields an answer takes. A refused letter says what is wrong with it. orbit.start.read names saved letters that never went. A handoff that cites a letter takes it off the waiting list.
+- Mail that came back undelivered reaches the owner whichever way it was sent. An agent can record a return it was shown with the new orbit.outreach.record_returned. The deal returns to NOW, and a permanent return marks the person Do not contact.
+- The new orbit.meetings.record keeps on its deal what a booking tool says about a meeting. orbit.opp.lifecycle takes closed_on, the earlier day on which the customer decided.
+- NOW and the agent’s next steps say when a published form is closed to visitors. A request to publish a form shows its words, questions and rules instead of raw data. A company made from a form has the name the visitor typed.
+- The new orbit.switch_on.replay compares a past period of the company’s own sends with what Orbit would have sent, names nobody and says what it could not compare.
+- One command moves a company in from a Pipedrive export, planned visits included, and another from Zoho CRM or any other tool that exports CSV. Each plans first, lists what stays behind with its reason, and can be taken back with one command. Every import now follows the same rules: deals and tasks keep their seller, closed deals their closing day, other currencies come in at a rate you state, times are read on the workspace clock, a website address gives the company’s domain, and a later file finds what an earlier one brought. Undo takes back deals that only the timer moved and withdraws the notice to the seller. Orbit can also be taken out again as CSV files. The moves were tested with invented companies, not a real account.
+- A deal that was stale leaves NOW once something happened on it. A deal that only changed hands stays.
+
+### Upgrade and recovery
+
+No migration, no new setting and no new permission. Before updating, review grants with their issuer: records:write, prospects:read, and drafts:read held with signals:read gain uses without a new consent. Clients should list the tools again. Finish or undo an import that is still running, and back up the installation.
+
+No known fault loses a record or moves money. An import whose saved plan is between about 1.6 and 4 MB goes in but cannot be undone, so try the undo in a rehearsal or split the files. A deal without a price counts as 0, and one in another currency at the rate you gave.
+
+To undo, return to signed 0.4.61 with its own source lock on the same store. Undo imports you no longer want first, because 0.4.61 keeps deals its timer has moved. Letters set aside with a handoff are back on the waiting list there. RELEASE.md has the full upgrade, undo and recovery instructions, the limits and the known faults.
+
 ## 0.4.61 — 2026-12-22
 
 - Somebody who writes to the company can be answered at any hour, also the second time and at the weekend. A second enquiry from the same person permits its own answer: only email with them since that enquiry arrived closes it. An agent’s answer to a person’s own enquiry or latest letter goes at any time. First emails, follow-ups, new letters and sequences keep to weekday sending hours. The new orbit.waiting.list shows enquiries and replies nobody has answered, oldest first. Orbit does not yet email the owner about a new enquiry.

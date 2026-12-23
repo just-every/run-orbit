@@ -375,6 +375,18 @@
       ]
     },
     {
+      "name": "orbit.meetings.record",
+      "scope": "records:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SIGNAL-001",
+        "SIGNAL-002"
+      ]
+    },
+    {
       "name": "orbit.obligations.accept",
       "scope": "handoffs:write",
       "readOnly": false,
@@ -853,6 +865,18 @@
     },
     {
       "name": "orbit.switch_on.read",
+      "scope": "prospects:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROSPECT-006",
+        "PROSPECT-008"
+      ]
+    },
+    {
+      "name": "orbit.switch_on.replay",
       "scope": "prospects:read",
       "readOnly": true,
       "classes": [
@@ -2234,6 +2258,50 @@
         },
         "amount_minor": 750000,
         "currency": "USD"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      },
+      "target": {
+        "kind": "opportunity",
+        "id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        }
+      }
+    },
+    {
+      "id": "meeting_record",
+      "tool": "orbit.meetings.record",
+      "args": {
+        "opportunity_id": {
+          "$from": "fixture",
+          "pointer": "/items/0/ref/id"
+        },
+        "source": "Synthetic booking tool",
+        "event_id": "synthetic-event-001",
+        "booking_id": "synthetic-booking-001",
+        "status": "booked",
+        "occurred_at": "2025-12-01T00:00:00Z",
+        "starts_at": "2025-12-03T17:00:00Z",
+        "title": "First call",
+        "invitee_email": {
+          "$from": "fixture_contact",
+          "pointer": "/items/0/fields/email"
+        }
       },
       "expect": [
         {
@@ -4000,6 +4068,30 @@
         "emails": [
           "lead@lead-supply.example.invalid"
         ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "confirmed": true,
+        "confirmExternal": true,
+        "classes": [
+          "standard"
+        ],
+        "policy": "autonomous"
+      }
+    },
+    {
+      "id": "switch_on_replay",
+      "tool": "orbit.switch_on.replay",
+      "args": {
+        "from": "2025-11-01T00:00:00Z",
+        "to": "2025-12-01T00:00:00Z"
       },
       "expect": [
         {

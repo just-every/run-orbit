@@ -1,110 +1,93 @@
-# Orbit 0.4.61
+# Orbit 0.4.62
 
-Date: 2026-12-22
+Date: 2026-12-23
 
-Previous version: 0.4.60
+Previous version: 0.4.61
 
-Somebody who writes to your company can be answered at any hour, you have 30 days to say yes to a request from your agent, and approved outreach can go out from your company’s own domain. An agent’s answer to a person’s own enquiry or latest letter goes at any time, also the second time and at the weekend; first emails, follow-ups, new letters and sequences keep to weekday sending hours. A request that waits for your yes waits 30 days, or as long as your company’s own policy says, instead of ending with the agent’s key after about five minutes. The first email an agent starts to a stranger now waits for your yes, even where one rule lets everything run. You say yes to that email or to later ones too, at any hour, and can take it back. An email you approve outside sending hours leaves by itself once when they open. Company mail needs a Business whose relay supports it. An agent can also carry on an ordinary correspondence with people who have written back and with clients, and can move a company from a HubSpot export into Orbit and work its next week there. Plain requests to stop in English, German or Spanish are obeyed in code. An existing outreach:answer grant now also covers new letters to people who have written back, so review it before updating. Two migrations that only add tables, and no new permission. The HubSpot move was tested with one invented company, not a real account, and no live relay has carried Orbit mail. Known money faults: none is known.
+A small firm that gets its customers through a web form can now work a whole month in Orbit, and a company that leaves Pipedrive, Zoho CRM or another sales tool can bring its people, deals and planned work over. An agent answers a customer from one read of the whole correspondence, hears which saved letters never went, records mail that came back undelivered and what happened to a meeting, and says on which day a customer decided. You are told when a published form is closed to visitors, and a request to publish a form reads as the page itself. You can compare what your own scripts sent last month with what Orbit would have sent. Imports keep sellers, closing days, other currencies at a rate you state and hours on your own clock, and an undo takes back what only Orbit’s timer moved. No migration, no new setting and no new permission. Existing grants for records:write, prospects:read, drafts:read and signals:read gain uses, so review them before updating. The moves were tested with invented companies, not a real account. No known fault loses a record or moves money.
 
-## Who may be written to
+## What an agent can now do
 
-Nobody who refused, unsubscribed or bounced gets anything. Someone who only asked a question gets the answer and no marketing. Someone who withdrew an agreement to marketing gets answers only, and someone the old CRM already wrote to gets no first email. A second enquiry from the same person permits its own answer: only email with them since that enquiry arrived closes it. The new orbit.waiting.list shows enquiries and replies nobody has answered, oldest first. An agent can read a record’s notes and history, and list, create and finish tasks.
+- **Read a whole correspondence once and answer it.** `orbit.drafts.read` with `thread: true` returns a saved draft with every letter to and from its reader, across deals and also after a deal is won, and the exact fields `orbit.prospects.continue` takes. A new letter or an edit makes that answer out of date, and the refusal names the newest letter. One letter the agent may not see withholds the whole thread.
+- **Know what did not go.** `orbit.start.read` lists saved letters to people you already write with that were refused, failed or were never sent. A letter that waits for your yes is not among them until the request runs out.
+- **Record returned mail.** `orbit.outreach.record_returned` marks an email that came back undelivered. The deal returns to NOW as a delivery problem. A permanent return also marks the person Do not contact. An uploaded returned email now does the same for every email Orbit sent, also an answer to a website enquiry.
+- **Record a meeting from a booking tool.** `orbit.meetings.record` saves once on its deal that a meeting was booked, moved, cancelled, held or missed. A booking cancels that person’s scheduled follow-ups. It books and sends nothing.
+- **Set a letter aside.** A handoff on the open deal that cites an enquiry or reply takes it off the waiting list, until its date or for good. An open handoff on a closed deal can be finished.
+- **Close a deal on the day the customer decided**, with `closed_on`, so the weekly report counts it in the right week.
+- **Look back.** `orbit.switch_on.replay` compares a past period of the company’s own sends with what Orbit would have sent. It names nobody and says what it could not compare.
+- **Move a company in** from Pipedrive with [one command](tools/pipedrive-move.md), or from Zoho CRM and any other tool that exports CSV with [another](tools/csv-move.md). Each plans first, changes nothing until the owner agrees, lists every row that stays behind with its reason, and can be taken back with one command.
+- **Take everything out again** as CSV files with [Take everything out of Orbit](tools/leave-orbit.md).
 
-## Company mail
+A refused letter now says what is wrong with it: an outdated draft, a newer letter, another person or another deal. After a refusal is recorded, the answer reminds the agent that other tools must be told too.
 
-Company mail needs a Business whose relay supports it. A company’s own mail relay can carry Orbit’s outreach to customers and prospects from the company’s domain. Orbit uses it when `MAIL_PROVIDER=rer` and the path of `MAIL_RELAY_URL` is exactly `/api/managed-mail/send`, once that relay answers `outside/status` for `MAIL_API_KEY`. Until it does, and with any other address, the managed route is unchanged. See [the mail guide](docs/managed-mail-relay.md#mail-to-people-outside-the-company).
+## What you see
 
-**A company without it sees no change.** Approved mail goes by the route it used before, with the same sender, footer and opt-out setting. Settings → Mail says nothing about company mail, and nothing new has to be turned on.
-
-**A company with it:**
-
-- After the update approved mail to customers and prospects is kept as a draft until the company’s owner turns on “Mail to customers and prospects” in Settings > Domain.
-- The relay adds the sender name, the footer and the one-click unsubscribe link. Orbit adds nothing.
-- Set `MAIL_REPLY_TO` to the address whose replies reach Orbit. Without it replies go to the company’s support email or owner, and Orbit does not see them, not even a request to stop.
-- Orbit gives the relay everyone who told the company to stop. A stop there ends every newsletter and list the company sends that person, so `orbit.contacts.record_refusal` now also ends their newsletters. Settings → Mail lists the people for whom Orbit cannot tell whether they asked.
-- A lost answer is settled by asking the relay. Mail that may have arrived is never sent again; it stays `delivery-unknown` for a person.
-- The relay’s limits are 3 a day to one person, 200 an hour and 1,000 a day for the company.
+- NOW says when a published form is closed to visitors, and the agent hears it first in its next steps. Until it is published again nobody can write in.
+- A request to publish a form shows the page’s words, its questions, where each answer is saved, who gets the enquiries and when it closes.
+- A company made from a form has the name the visitor typed.
+- A deal that was stale leaves NOW once something happened on it, with the reason on its timeline. A deal that only changed hands stays.
+- Imports ask which stages hold won or lost deals and what one unit of another currency is worth. Each converted deal keeps its original amount and the rate.
+- When an import is undone, the notice that told a seller about their new records goes with it.
 
 ## Upgrade and recovery
 
-Before updating, review these grants with their issuer. They gain uses without a new consent.
+No migration, no new binding and no new setting. Coming from a version before 0.4.61, read the notes of 0.4.61 in CHANGELOG.md first and apply its migrations.
 
-- outreach:send and outreach:answer now also send answers at night and at the weekend.
-- signals:read adds orbit.waiting.list, which names the people waiting.
-- outreach:answer, held with outreach:continue and both correspondence read scopes, no longer covers answers only. It also covers new letters to people who have written back and to clients on a won deal. After three letters without an answer the agent may write once every 30 days.
-- records:read adds orbit.records.history, which shows notes, calls, meetings and earlier email, and orbit.tasks.list.
-- records:write adds orbit.tasks.create and orbit.tasks.update.
+1. Finish or undo an import that is still running, and back up the installation.
+2. No grant gains a permission it did not have, and there is no new one to give. Review these grants with their issuer, because they gain uses without a new consent:
+   - records:write adds `orbit.meetings.record` and `orbit.outreach.record_returned`, and lets a deal be closed on an earlier day.
+   - prospects:read adds `orbit.switch_on.replay`.
+   - drafts:read together with signals:read adds the whole correspondence in one read. Company policy counts each letter in it as sensitive, as when they are read one by one.
+3. Clients should list the tools again after updating. Tools, arguments and answers have changed.
 
-Company policy treats earlier email as sensitive. Withdraw a grant, or have company policy ask for approval, if an agent should not have these uses. Clients should list the tools again after updating. Tools and answers have changed.
+An unchanged file with sellers on its deals, imported again under the same name, shows those deals as changed for a new review, because they now get their seller.
 
-Back up the installation before updating and apply migrations 0107 and 0113, in that order. The numbers 0109 to 0112 do not exist in this release. There is no new binding. After deploying, `/.well-known/oauth-protected-resource/mcp` shows `bearer_max_lifetime_seconds` 86400.
+If an update fails, follow [Recovery](#recovery) below.
 
-## Requests that wait for a person
+## What the owner still does by hand
 
-A held call waits 30 days, or the wait your company’s policy sets, and outlives the bearer that asked. A company policy or rule that sets a shorter wait still wins, so check it if requests still expire quickly. The policy is decided again at the yes: an act it now forbids does not run, and a yes already given is enough where it now asks for less. Keep the idempotency_key. The same call with the same key under any later bearer returns the same request and, after it ran, its one receipt. Do not call again with a new key while a request waits, and do not hold a conversation open for the answer.
-
-The door accepts day-long Business bearers. A bearer of more than 15 minutes is refused once a newer policy is adopted, a Pause included. Ask Business for a new one on 401.
-
-Requests already waiting during the update keep the short deadline they were given. Answered in time, they run. One that has expired stays expired: ask again with a new idempotency_key, and it then has 30 days.
-
-A yes for an email also needs current evidence and consent at that moment. Otherwise the request closes without sending, and the agent asks again with a new idempotency_key. Revoking an agent inside Orbit may leave its waiting requests listed. A yes is then refused and nothing runs. Orbit does not yet email the owner about a new enquiry or a waiting request.
-
-## The owner’s yes before a first email
-
-The first email the company starts to somebody who has not written to it waits for the owner’s yes. A rule for `*` alone is not that yes, also when it has a limit or a review. The owner says yes to this email only, or to this and later ones, and takes a lasting yes back on the Agents page. Answers to an enquiry and letters to people who have written back do not wait for it.
-
-**Read your policy before updating.** A rule that names the class `external` and says `autonomous` counts as the owner’s yes from this release on, also one that already stands in the policy. Stricter rules decide as before.
-
-A lasting yes ends when the email it was given for is refused at that moment. If a later version words the kind of send differently, a waiting request closes and the agent asks again. A No holds for that exact draft, also under a lasting yes.
-
-An agent can ask at any hour, and the owner can say yes at any hour. Outside the recipient’s sending hours, or while the sending limit is used up, the approved email is kept, its page says when it goes, and it leaves by itself once. Discarding the draft, a reply, a refusal, a closed deal, a yes taken back, Pause, Stop or a changed policy ends it unsent, and the deal says why.
-
-A paired Business that reads requests shows the exact email on the owner’s Today. This is so for every held call that only the owner can answer, not only for emails. A Business older than this contract refuses the request, and the call then waits on Orbit’s own Agents page. A request already waiting at the update never reaches Today; answer it on the Agents page.
-
-## Website forms withdrawn for abuse
-
-People who asked through a page before it was withdrawn still get their one answer. `orbit.forms.withdraw` takes `stopAnswers: true` for a page that was wrong or abused. Pages withdrawn for abuse before this release carry no such stop: withdraw each again with `stopAnswers: true`.
+- Connect the customer-mail sender, and show the agent mail that came back when no provider reports deliveries to Orbit.
+- Lift Do not contact once there is an address that works, and send the corrected letter from its page. An agent can do neither.
+- Before a move: set the time zone and the currency, add the sellers in Settings › Team, give the rates, agree to the plan and to who may be emailed. Rehearse the move and its undo on a scratch installation.
+- Publish a form again after a change closed it.
+- Orbit does not email the owner about a new enquiry or a waiting request.
 
 ## Limits and known faults
 
-The stop patterns can miss a wording. When a letter could be a refusal, or is in another language, the agent is asked how it read the letter. It then records the refusal or answers with its reading, which the approver sees and which stays on the contact and the deal. An unsubscribe, a recorded refusal, a bounce, a complaint and a plain stop cannot be overridden by an agent. Only a person lifts them. A letter that starts its own thread waits under Review until a person links it, and the agent writes nothing to that person before then.
+No known fault loses a record or moves money. These can mislead you about money, hold work up or reach a person wrongly:
 
-Before relying on the HubSpot move, rehearse it on a scratch installation. It was tested with one invented company and never with a real account. Whether paused people still show as “Currently in sequence” must be checked on a real account before you follow the order of the switch. Orbit does not continue a sequence by itself: people halfway through one arrive in a list, and their next steps become tasks. Attachments do not come across. A future meeting arrives as a task, without a calendar entry. The owner approves who gets access and approves the reviewed plan. Each file holds at most 1,000 rows or 2 MB.
-
-Known faults that can reach a person wrongly, and what the owner should do:
-
+- **An import that is too large to take back.** The saved plan of one import between about 1.6 and 4 MB, a few hundred people with their history, goes in but its undo stops. Nothing is lost. Try the undo in the rehearsal, or split the files. The Pipedrive command already sends parts that can be taken back.
+- **An earlier file brought again after a second import** can stop with NATIVE_EDIT_CONFLICT. Nothing is written twice or lost. Go on with the next file, or undo the later import first.
+- **Values.** A deal without a price counts as 0. A deal in another currency counts at the rate you gave, never at the day’s rate, and from Pipedrive “as text” it counts as 0. Read totals with that in mind and invoice from the original amount. The forecast page works in US dollars only.
+- **Sellers** are matched by the name or address you give in the plan. The notice a seller gets covers people and companies, not deals and tasks.
+- **A person with an invalid email address** stays behind, listed, until it is corrected in the file. Each kind holds at most 1,000 rows and 2 MB in one import; the Pipedrive command splits larger exports itself.
+- **A large move needs Cloudflare’s paid Workers plan**, because the free one limits how much is written in a day.
+- Attachments, synced email, products, quotes and automations do not come. A visit without a time stands at 09:00 and says so.
+- Mail returned before this release and already uploaded stays under Review. Mail nobody shows Orbit is not known to it.
+- The replay counts what the loaded send logs and saved emails hold. Orbit’s 0 for people who had said no is its rule, not a count, and it says so.
 - A stop in unusual words can be missed, and the agent can misread it. Have company policy ask for approval of letters and read the agent’s reading before you approve.
 - Someone who asked a question, never agreed to marketing and wrote back can be sent an advertisement, because Orbit cannot tell one from an ordinary letter. Refuse such a letter when you approve.
-- Someone the old CRM wrote to can get a second first email if the email files were not in the export. Export them before the move, or keep first emails off.
-- One person with two addresses counts as two people, so a stop or an earlier email on one does not hold the other. Merge the two contacts first.
-- An address that changed before a send log was loaded is matched only if Orbit already holds the old one. Add old addresses before you load the log.
+- Someone the old tool wrote to can get a second first email if its email history was not imported. A Pipedrive export does not hold it, and a Zoho one only if you add a file of emails, so keep first emails to those people off.
+- One person with two addresses counts as two people. Merge the two contacts first.
 - After a No the draft stays saved with a working send button for people. Discard it if nobody should send it.
 
-While mail to customers is switched off, a first email is refused before the owner is asked.
+Known money faults: none is known. Orbit moves no money: `orbit.refunds.record` and `orbit.costs.record` only write down what another tool did. The same bill recorded twice counts twice, so check otherEntriesSameDay and correct it with `orbit.costs.correct`.
 
-Known money faults: none is known. Orbit moves no money: orbit.refunds.record and orbit.costs.record only write down what another tool did. A saved refund cannot be changed. The same bill recorded twice counts twice, so check otherEntriesSameDay and correct it with orbit.costs.correct.
-
-Development tools: vite 8.2.6, semver 6.3.2 and seroval 1.6.11 take in security fixes. The vite fault concerned the development server only.
+The moves were tried with invented companies and the documented export shapes, never with a real account. No live relay has carried Orbit mail.
 
 ## Undo
 
-Return to signed 0.4.60 with its own source lock on the same store, leaving the 0107 and 0113 tables in place. Do not reverse the migrations.
-
-**0.4.60 does not know the owner’s yes.** Under a rule that lets everything run it sends first emails to strangers without asking. Have company policy ask for approval of external sends, or keep agents paused, before going back.
+Return to signed 0.4.61 with its own source lock on the same store. There is no migration to reverse. Tried there and back once on one store with one record of each new kind.
 
 Before going back:
 
-1. Pause agents, settle or reject waiting requests, and finish or undo any import that is still running, because 0.4.60 cannot read email rows.
-2. Settings → Mail must show no email that is not confirmed as sent and nobody waiting to be passed on to the relay.
-3. Ask the owner to turn the company mail switch off. Read each kept email and do not retry it on 0.4.60: a retry there hands the words to the relay as ordinary mail, with no reply address, and with an unsubscribe link only if Orbit’s own opt-out setting is on.
+1. Pause agents, and settle or reject waiting requests. A yes there to a tool 0.4.61 does not have runs nothing.
+2. Undo any import you no longer want while still on 0.4.62. 0.4.61 can undo it too, but it keeps deals that only its timer moved to NOW, with their people and company, and leaves the seller’s notice.
+3. Note which letters were set aside with a handoff.
 
-What 0.4.60 then shows, tried there and back once on one store with a synthetic relay: a waiting request is listed as still waiting, with its 30-day date; an email the relay sent reads as accepted, in the contact’s history and to the agent, and repeating the call sends nothing; there is no company mail section; and nothing goes to the relay until somebody sends or retries. An approved email still waiting for its hours does not leave there. A lasting yes stays saved, cannot be taken back there, and counts again after going forward.
+What 0.4.61 then shows: returned emails read bounced, their deals stay in NOW as a delivery problem and Do not contact still holds. Meetings stay on the deal and its signals. Earlier closing days stay. Imported records keep their seller, value, closing day and stop. Letters set aside are back on the waiting list. It does not say that a form is closed, though the page stays closed, nor which saved letters never went. The new tools answer `tool_not_found`, and `thread` is ignored with a notice. The two move commands belong to 0.4.62 and are refused by 0.4.61.
 
-A copy or restore of the whole database brings back the yeses it held, so take back those that no longer hold. A Records archive does not carry them.
-
-**Tell owners not to answer old requests after going back.** On 0.4.60 a request made on 0.4.61 stays listed, but a yes given after the asking bearer expired closes it as `approval_authority_lost`. Nothing runs, and it stays closed after going forward again: the agent must ask again. Requests nobody answered meanwhile can be answered again after going forward. 0.4.60 refuses a day-long bearer because it accepts 15 minutes at most, so Business reads the metadata again and issues short ones.
-
-0.4.60 does not tell the relay who asked to stop. After going forward again, an unsubscribe recorded meanwhile reaches the relay within a day, with the next daily comparison, and a person who was only marked Do not contact is listed in Settings → Mail for somebody to say whether they asked. Make no archive with it on this store: it does not know that the 0107 and 0113 tables stay behind. Record a refusal on every person who asked to stop in a letter: 0.4.60 misses plain stops in German and Spanish. Replies that name a whole thread arrive unlinked again, and records already imported, tasks and sent letters stay.
+After going forward again all of it is as before, a meeting sent again is still saved once, and an import made on 0.4.62 can still be undone.
 
 ## Recovery
 
