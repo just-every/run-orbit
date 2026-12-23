@@ -23,9 +23,11 @@ export class RecordMailRepository {
   const deals=context.deals.filter(d=>d.contactId===contact.id);
   const forced=kind==='opportunity'&&context.record.lifecycle==='open'?originId:undefined;
   if(!forced&&input.opportunityId===undefined&&deals.length>1)throw new WorkbenchError(409,'This contact has several open deals. Choose one or explicitly leave this email unlinked.');
-  const linked=forced??(input.opportunityId===undefined?(deals[0]?.id??null):input.opportunityId);
-  if(linked&&!deals.some(d=>d.id===linked))throw new WorkbenchError(409,'Choose a current open deal belonging to this recipient.');
-  const id=createId(),at=new Date().toISOString(),mailDb=recordMailDatabase(this.db),history=kind==='opportunity'&&context.record.lifecycle!=='open'?originId:null;
+  // A closed deal keeps its mail as history, also when the caller names that deal outright.
+  const origin=kind==='opportunity'?originId:null,closed=!forced&&input.opportunityId&&(!origin||origin===input.opportunityId)&&await this.closedDeal(input.opportunityId,contact.id)?input.opportunityId:null;
+  const linked=forced??(closed?null:input.opportunityId===undefined?(deals[0]?.id??null):input.opportunityId);
+  if(linked&&!deals.some(d=>d.id===linked))throw new WorkbenchError(409,'Choose a deal belonging to this recipient.');
+  const id=createId(),at=new Date().toISOString(),mailDb=recordMailDatabase(this.db),history=closed??(forced?null:origin);
   await mailDb.batch([
    ...(input.obligationId?bindDraftStatements(mailDb,input.obligationId,id,linked,contact.id):[]),
    mailDb.prepare("INSERT INTO runtime_controls(name,value) SELECT 'record_mail_permission',NULL WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE id=? AND contactability='contactable' AND lower(trim(email))=?) OR NOT EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=?))").bind(contact.id,contact.email.trim().toLowerCase(),actor,actor),
@@ -36,6 +38,9 @@ export class RecordMailRepository {
    ...recordMailTimeline(mailDb,id,actor,'draft.created',{draftId:id,manual:!generation,...generation,dealLink:linked??'Unlinked'},at)
   ]);
   return {id};
+ }
+ private async closedDeal(id:string,contactId:string){
+  return Boolean(await this.db.prepare("SELECT 1 FROM opportunities o JOIN opportunity_contacts oc ON oc.opportunity_id=o.id WHERE o.id=? AND o.lifecycle<>'open' AND oc.contact_id=?").bind(id,contactId).first());
  }
  async history(contactId:string){
   const messages=(await this.db.prepare(`SELECT id,draft_id AS draftId,revision,${shownState('record_mail_outbound_messages')} AS state,recipient_email AS recipientEmail,subject,body,failure,mailbox_address AS sendingMailbox,provider_thread_id AS providerThreadId,${shownTime('record_mail_outbound_messages')} AS scheduledAt,next_attempt_at AS retryAfter,created_at AS createdAt FROM record_mail_outbound_messages WHERE contact_id=? ORDER BY created_at DESC`).bind(contactId).all()).results;
