@@ -150,8 +150,9 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    if(reviewedDeal){
     const created=Object.entries(row.custom).find(([header])=>header.toLowerCase()==='create date')?.[1];
     if(created)native.created_at=hubSpotInstant(created,settings?.timezone??'UTC');
-    if(status==='won'||status==='lost')native.closed_at=expectedCloseAt;
    }
+   // A close date still to come is a plan, not the day a deal was won or lost.
+   if((status==='won'||status==='lost')&&(reviewedDeal||input.vendor==='csv'&&expectedCloseAt&&expectedCloseAt<=at))native.closed_at=expectedCloseAt;
    Object.assign(native,{title:data.title,lifecycle:status||'open',stage_id:stage,owner_id:ownerMapping?.ownerId??null,company_id:companies[0]??null,value_cents:value,expected_close_at:expectedCloseAt,score:0,band:'low',queue_state:'none',queue_reason:'Imported history; no action approved'});
    for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
   }
