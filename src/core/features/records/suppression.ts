@@ -31,7 +31,8 @@ export async function privacyMatcher(db:D1Database,staged?:D1PreparedStatement[]
  };
 }
 export async function suppressionHashes(db:D1Database,email:string|null|undefined){if(!email?.trim())return [];return (await privacyMatcher(db))(email);}
-export async function activeSuppressionTokens(db:D1Database,includeErased=false){return new Set((await db.prepare(`SELECT DISTINCT entity_id FROM audit_entries proof WHERE (${activeProof})${includeErased?` OR proof.action='${erasedMailboxAction}'`:''}`).all<{entity_id:string}>()).results.map(row=>row.entity_id));}
+/** Each stopped address's token, with when Orbit first recorded a stop that still holds. */
+export async function activeSuppressionTokens(db:D1Database,includeErased=false){return new Map((await db.prepare(`SELECT entity_id,min(occurred_at) AS since FROM audit_entries proof WHERE (${activeProof})${includeErased?` OR proof.action='${erasedMailboxAction}'`:''} GROUP BY entity_id`).all<{entity_id:string;since:string}>()).results.map(row=>[row.entity_id,row.since]));}
 /** Only locally derived hexadecimal tokens may be embedded in this SQL fragment. */
 export const erasedMailboxAction='capture.erased_mailbox';
 const activeProof="proof.action='contact.suppressed' AND NOT EXISTS(SELECT 1 FROM audit_entries cleared,json_each(cleared.details_json,'$.proofs') item WHERE cleared.action='contact.suppression_cleared' AND cleared.entity_id=proof.entity_id AND item.value=proof.id)";

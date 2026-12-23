@@ -36,9 +36,10 @@ export function PlannedPersonCard({person,logged,logEnds}:{person:PlannedPerson;
     <header>
       <h3>{person.contactId ? <a href={`/app/contacts/${person.contactId}`}>{person.name ?? person.email}</a> : person.name ?? person.email}</h3>
       <p>{[person.name ? person.email : null,person.company].filter(Boolean).join(' · ')}</p>
-      {person.blocked && <p className="switch-on-blocked">{person.blocked}. Orbit would not send to this person.</p>}
+      {person.customerSince && <p>Customer since {day(person.customerSince)}</p>}
+      {person.blocked && <p className="switch-on-blocked">{person.blocked}{person.blockedSince && `, recorded ${day(person.blockedSince)}`}. Orbit would not send to this person.</p>}
     </header>
-    <section><h4>Would be sent</h4><ol>{person.planned.map(send=><Planned key={send.kind+send.id} person={person} send={send} logEnds={logEnds}/>)}</ol></section>
+    <section><h4>Would be sent</h4>{person.planned.length ? <ol>{person.planned.map(send=><Planned key={send.kind+send.id} person={person} send={send} logEnds={logEnds}/>)}</ol> : <p>Nothing planned.</p>}</section>
     <section><h4>Already sent</h4>
       {person.actual.length ? <ol>{person.actual.map(send=><Actual key={send.source+send.id} send={send}/>)}</ol>
         : <p>{logged ? 'Nothing in the files you loaded.' : 'Unknown until you load a send log.'}</p>}

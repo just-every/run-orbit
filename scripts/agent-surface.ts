@@ -155,6 +155,7 @@ step('switch_on_load','switch_on.load_sends',{name:'Synthetic script export',csv
 step('switch_on_propose','switch_on.propose',{proposals:[{email:'lead@lead-supply.example.invalid',step:'First email',sendAt:'2025-12-02T09:00:00Z',subject:'Synthetic proposal',body:'Synthetic proposed email.'}],needs:['Confirm the synthetic sender.']});
 for(const id of ['switch_on_load','switch_on_propose'])delete journey.find(item=>item.id===id).inject;
 step('switch_on_read','switch_on.read',{emails:['lead@lead-supply.example.invalid']});
+step('switch_on_replay','switch_on.replay',{from:'2025-11-01T00:00:00Z',to:'2025-12-01T00:00:00Z'});
 step('prospect_claim','prospects.record_claim',{companyId,expectedRevision:from('prospect_selection','/revision'),
  dimension:'email_eligibility',value:'supports',source:{kind:'signal',id:emailProspect('signalId'),link:'contact',basis:'observed'},expiresAt:prospect('/expiresAt')});
 journey.find(item=>item.id==='prospect_claim').target={kind:'company',id:companyId};

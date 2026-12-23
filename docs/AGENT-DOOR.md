@@ -1369,7 +1369,7 @@ or lost only after you or a person [closes it](#close-a-deal).
 The owner reads one page before they turn sending on: **Settings › Mail › Before
 you switch on** (`/app/settings/mail/switch-on`). It shows what you would send, to
 whom, at which step and when, beside what was already sent to those people, and
-what you need from the owner. These three tools fill it. They work with sending
+what you need from the owner. These tools fill and read it. They work with sending
 off, send nothing and create no contact, draft or enrolment. Your sponsor must be
 a full operator.
 
@@ -1424,6 +1424,28 @@ Orbit thread.
 Orbit knows only the logs that are loaded, so still check `standing`, and `afterLog`,
 before you write. `senderReady` says only that a sender is connected. `mail` in
 `orbit.start.read` also says whether mail to people outside the company is on.
+
+### Show what would have happened
+
+When the owner asks what would have happened last month if Orbit had done this, call
+`orbit.switch_on.replay` (`prospects:read`) with `from` and `to` in UTC. `to` is not
+included and must not be in the future. It compares `old`, what the company's scripts
+really sent, with `new`, what Orbit would have sent:
+
+- `old` needs a loaded send log that covers the period. `new` needs emails saved with
+  `orbit.switch_on.propose` and a `sendAt` in it. A side that is missing is `null`:
+  unknown, never zero and never clear.
+- A number followed by `known` is a minimum, because the logs miss some of the period
+  or hold rows that could not be fully read.
+- `better` is `old`, `new` or `same` only where the records show it. A reply is known
+  only for an email that was sent, so nothing says whether Orbit's would have had one.
+- Orbit's side assumes the scripts stopped when the period began. Someone they wrote to
+  before that is held back for the owner. Someone who opted out during the period
+  counts as a stop only from the time Orbit recorded it.
+
+Give the owner the `headline`, the measures and examples where the old way did better
+as well as those where Orbit did, and `not_compared`. `examples` name nobody. `url`
+opens the page above with everyone in the period. The call changes nothing.
 
 ## Who may be written to
 
@@ -2475,6 +2497,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 | `orbit.switch_on.load_sends` | `prospects:write` | standard |
 | `orbit.switch_on.propose` | `prospects:write` | standard |
 | `orbit.switch_on.read` | `prospects:read` | standard |
+| `orbit.switch_on.replay` | `prospects:read` | standard |
 | `orbit.tasks.create` | `records:write` | standard |
 | `orbit.tasks.list` | `records:read` | standard |
 | `orbit.tasks.update` | `records:write` | standard |

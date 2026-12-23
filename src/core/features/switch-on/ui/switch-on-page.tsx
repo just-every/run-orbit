@@ -14,12 +14,15 @@ const groups:[PlannedPerson['standing'],string][] = [['contacted','Already conta
 
 /** What would go out if outbound were on, beside what already went out. This page has no way to send. */
 export function SwitchOnPage() {
-  const resource = useOperatorResource('switch-on',useCallback(()=>recordsRequest<SwitchOnPlan>('switch-on'),[])), plan = resource.data;
+  // A link from an agent's comparison names a period and shows everyone in it.
+  const search = typeof window==='undefined' ? '' : window.location.search, query = new URLSearchParams(search), from = query.get('from'), to = query.get('to');
+  const resource = useOperatorResource(`switch-on${search}`,useCallback(()=>recordsRequest<SwitchOnPlan>(`switch-on${search}`),[search])), plan = resource.data;
   return <OperatorShell eyebrow={<a href="/app/settings/mail">Mail</a>} title="Before you switch on">
     <div className="switch-on">
       {resource.loading && <OperatorState>Loading the plan…</OperatorState>}
       {resource.error && <OperatorState kind="error">{resource.error.message}</OperatorState>}
       {plan && <>
+        {from && to && <p>Everyone your scripts wrote to, or the plan would have, from {day(from)} to {day(to)}. <a href="/app/settings/mail/switch-on">Show the whole plan</a></p>}
         <Summary plan={plan}/>
         <Needs plan={plan}/>
         <section id="send-logs" className="operator-surface settings-card" aria-labelledby="send-logs-title">
@@ -44,7 +47,7 @@ export function SwitchOnPage() {
 function Summary({plan}:{plan:SwitchOnPlan}) {
   const {counts,coverage,logs,notes} = plan;
   return <section className="operator-surface settings-card" aria-labelledby="switch-on-summary">
-    <h2 id="switch-on-summary">{count(counts.sends,'email')} planned{counts.shown<counts.sends ? '' : ` for ${count(counts.people,'person','people')}`}</h2>
+    <h2 id="switch-on-summary">{count(counts.sends,'email')} planned{counts.shown<counts.sends ? '' : ` for ${count(plan.people.filter(person=>person.planned.length).length,'person','people')}`}</h2>
     {counts.shown<counts.sends && <p className="settings-card__line">This page and its counts cover {count(counts.shown,'email')} to {count(counts.people,'person','people')}, those in your files first. The other {count(counts.sends-counts.shown,'email')} {counts.sends-counts.shown===1 ? 'is' : 'are'} not checked here.</p>}
     <dl className="switch-on-counts">
       <div className={counts.contacted ? 'is-hit' : undefined}><dt>Already contacted</dt><dd>{logs.length ? counts.contacted : counts.contacted ? `${counts.contacted} known` : 'Unknown'}</dd></div>

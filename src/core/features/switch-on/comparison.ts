@@ -2,7 +2,8 @@ import {contactEmailKey} from '../records/identity';
 import {activeSuppressionTokens,privacyMatcher} from '../records/suppression';
 import {customerSignalSql} from '../signals/test-events';
 import {shownState} from '../outreach/approved-wait';
-import {planQuery,type ActualSend,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
+import {RecordError} from '../records/shared';
+import {planScope,type ActualSend,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
 import {parsed,SwitchOnRepository} from './repository';
 
 const mostPlanned = 1000;
@@ -26,9 +27,13 @@ const keyOf = (email:string) => { try { return contactEmailKey(email); } catch {
 
 /** What would be sent, person by person, beside what already was. Read only. */
 export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:boolean, now = new Date()):Promise<SwitchOnPlan> {
-  const {emails} = parsed(planQuery,raw), logs = await new SwitchOnRepository(db).logs(), asOf = now.toISOString();
+  const {emails,period} = parsed(planScope,raw), logs = await new SwitchOnRepository(db).logs(), asOf = now.toISOString();
+  if (period && period.to>asOf) throw new RecordError(400,`The period must already have ended. It is now ${asOf}.`);
   const all = async <T>(sql:string, ...values:unknown[]) => (await db.prepare(sql).bind(...values).all<T>()).results;
-  const asked = emails?.map(email=>contactEmailKey(email)!) ?? null, only = asked ? JSON.stringify(asked) : null;
+  // In a period, everyone the logs or the plan reach. A loaded send stays with the contact who has since changed address.
+  const inPeriod = period && (await all<{email:string}>(`SELECT COALESCE(c.email_key,s.email_key) AS email FROM outside_sends s LEFT JOIN contacts c ON c.id=s.contact_id WHERE s.sent_at>=?1 AND s.sent_at<?2
+    UNION SELECT email FROM (${plannedSql}) WHERE send_at>=?1 AND send_at<?2 AND email IS NOT NULL`,period.from,period.to)).map(row=>row.email);
+  const asked = emails?.map(email=>contactEmailKey(email)!) ?? inPeriod ?? null, only = asked ? JSON.stringify(asked) : null;
   const filter = 'WHERE (?1 IS NULL OR email IN(SELECT value FROM json_each(?1)))';
   const [planned,total,notes] = await Promise.all([
     all<PlannedRow>(`SELECT * FROM (${plannedSql}) ${filter} ORDER BY email NOT IN(SELECT email_key FROM outside_sends),send_at IS NULL,send_at,email LIMIT ${mostPlanned}`,only),
@@ -43,6 +48,10 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
       UNION SELECT survivor_id FROM record_aliases WHERE record_type='contact' AND identity_key IN(SELECT value FROM json_each(?1)))`,wanted);
   const ids = JSON.stringify(contacts.map(contact=>contact.id));
   const aliases = await all<{contact:string;email:string}>("SELECT survivor_id AS contact,identity_key AS email FROM record_aliases WHERE record_type='contact' AND survivor_id IN(SELECT value FROM json_each(?))",ids);
+  const customers = new Map((await all<{contact:string;since:string}>(`SELECT contact,min(closed_at) AS since FROM (
+      SELECT oc.contact_id AS contact,o.closed_at FROM opportunity_contacts oc JOIN opportunities o ON o.id=oc.opportunity_id AND o.lifecycle='won' WHERE oc.contact_id IN(SELECT value FROM json_each(?1))
+      UNION ALL SELECT c.id,o.closed_at FROM contacts c JOIN opportunities o ON o.company_id=c.company_id AND o.lifecycle='won' WHERE c.id IN(SELECT value FROM json_each(?1))
+    ) WHERE closed_at IS NOT NULL GROUP BY contact`,ids)).map(row=>[row.contact,row.since]));
   const contactOf = new Map<string,ContactRow>(), byId = new Map(contacts.map(contact=>[contact.id,contact]));
   for (const contact of contacts) if (contact.email_key) contactOf.set(contact.email_key,contact);
   for (const alias of aliases) if (!contactOf.has(alias.email)) contactOf.set(alias.email,byId.get(alias.contact)!);
@@ -53,7 +62,8 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
     let entry = people.get(key);
     if (!entry) {
       entry = {key,email:contact?.email_key ?? email,name:contact?.name ?? name ?? null,company:contact?.company ?? null,contactId:contact?.id ?? null,
-        standing:'unknown',blocked:contact?.contactability==='do_not_contact' ? 'Marked do not contact' : null,planned:[],actual:[],replies:[]};
+        standing:'unknown',blocked:contact?.contactability==='do_not_contact' ? 'Marked do not contact' : null,
+        blockedSince:null,customerSince:customers.get(contact?.id ?? '') ?? null,planned:[],actual:[],replies:[]};
       people.set(key,entry);
     }
     entry.name ??= name ?? null;
@@ -107,7 +117,8 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
   for (const entry of result) {
     entry.actual.sort((a,b)=>(a.at ?? '').localeCompare(b.at ?? ''));
     entry.standing = entry.actual.some(send=>send.source!=='orbit') ? 'contacted' : logs.length ? 'not_in_log' : 'unknown';
-    if (!entry.blocked && match && (await match(entry.email)).some(token=>stopped.has(token))) entry.blocked = 'Opted out, bounced or erased';
+    const since = match ? (await match(entry.email)).flatMap(token=>stopped.get(token) ?? []).sort()[0] : undefined;
+    if (since) { entry.blocked ??= 'Opted out, bounced or erased'; entry.blockedSince = new Date(since).toISOString(); }
     const ownSends = entry.actual.some(send=>send.source==='orbit');
     for (const send of entry.planned) send.step ||= ownSends || entry.standing==='contacted' ? 'Follow-up' : 'First email';
   }

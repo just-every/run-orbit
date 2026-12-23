@@ -5,8 +5,9 @@ import {customerSender} from './mail-sender';
 import {nativeAuthority} from '../delegation/native-authority';
 import {prospectEvidenceScopes} from '../prospecting/evidence';
 import {readSwitchOnPlan} from '../switch-on/comparison';
-import {planQuery,proposalInput,sendLogInput,type Actor} from '../switch-on/model';
-import {SwitchOnRepository} from '../switch-on/repository';
+import {periodQuery,planQuery,proposalInput,sendLogInput,type Actor} from '../switch-on/model';
+import {replay} from '../switch-on/replay';
+import {parsed,SwitchOnRepository} from '../switch-on/repository';
 import {AgentAccess,agentDatabase} from './native-access';
 import {items,resultSchema,standard,textOrNull} from './records';
 
@@ -14,6 +15,7 @@ const input = (schema:z.ZodType) => ({...z.toJSONSchema(schema,{io:'input'}),typ
 const path = '/app/settings/mail/switch-on';
 const text = {type:'string'} as const, whole = {type:'integer'} as const, part = {type:'object',additionalProperties:true} as const, texts = {type:'array',items:text} as const;
 const partOrNull = {type:['object','null'],additionalProperties:true} as const;
+const sides = {old:textOrNull,new:textOrNull,better:{type:['string','null'],enum:['old','new','same',null]}} as const;
 // A file loaded before answers with its first reading, a preview with a sample, a new file with its id.
 const loaded = {id:text,alreadyLoaded:{type:'boolean'},preview:{type:'boolean'},sample:items,sends:whole,people:whole,untimed:whole,inEarlierLogs:whole,coveredFrom:textOrNull,coveredTo:textOrNull} as const;
 
@@ -40,6 +42,22 @@ export function switchOnTools(bindings:PlatformBindings) {
     scope:prospectEvidenceScopes.read,readOnly:true,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
     inputSchema:input(planQuery),outputSchema:resultSchema({asOf:text,senderReady:{type:'boolean'},logs:items,people:items,counts:part,coverage:partOrNull,notes:partOrNull,page:text}),classify:standard,
     run:async (args,ctx)=>{ await new AgentAccess(bindings,ctx).fullOperator(); return {result:await read(args.emails as string[]|undefined,ctx)}; },
+  }),defineTool({
+    name:'orbit.switch_on.replay',title:'See what would have happened if Orbit had done it',
+    description:'What would have happened last month if Orbit had done this? For a past period you name, from (included) to to (not included) in UTC, compare what the company\'s own scripts really sent (old) with what Orbit would have sent (new). '
+      + 'old comes from the loaded send logs (orbit.switch_on.load_sends) and new from the emails saved with a time in that period (orbit.switch_on.propose). If either is missing that side is null, which means unknown, never zero or clear. '
+      + 'Tell the owner the headline, where old did better as well as where new did, and what is in not_compared. better is null where the records do not show which way did better. "known" after a number means there may be more. '
+      + 'Nobody is named; url is the page where the owner sees every case. This read changes nothing and reaches nobody.',
+    scope:prospectEvidenceScopes.read,readOnly:true,classes:['standard'],clauses:['PROSPECT-006','PROSPECT-008'],
+    inputSchema:input(periodQuery),outputSchema:resultSchema({basis:{type:'string',const:'replay'},period:resultSchema({from:text,to:text}),ran_at:text,cases:whole,headline:text,
+      measures:{type:'array',maxItems:8,items:resultSchema({label:text,...sides})},
+      examples:{type:'array',maxItems:12,items:resultSchema({at:text,title:text,...sides,note:text,url:text},['note','url'])},
+      not_compared:{...texts,maxItems:6},url:text}),classify:standard,
+    run:async (args,ctx)=>{
+      await new AgentAccess(bindings,ctx).fullOperator();
+      const period = parsed(periodQuery,args), plan = await readSwitchOnPlan(bindings.DB,{period},Boolean(customerSender(bindings)),new Date(ctx.now()));
+      return {result:replay(plan,period,{page:`${page()}?${new URLSearchParams(period)}`,contact:id=>new URL(`/app/contacts/${id}`,bindings.AUTH_ORIGIN).href})};
+    },
   }),defineTool({
     name:'orbit.switch_on.propose',title:'Show the owner what you would send',
     description:'Save up to 50 emails you would send if outbound were on, so the owner can review them on one page: email, step (your own name for it, such as First email or Follow-up 2), sendAt (past or future), subject, body and reason. '
