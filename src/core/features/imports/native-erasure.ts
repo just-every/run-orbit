@@ -1,5 +1,6 @@
 import type {D1Sql} from '../../../modules/import-kit/d1/index';
 import {mailboxPattern,containsMailbox} from './review-erasure';
+import {stretches,unchangedRows} from './stretches';
 import {sql} from './targets';
 
 /** Decode JSON string representations owned by the native importer.
@@ -36,14 +37,14 @@ export async function redactImportedNativeCopies(db:D1Database,contactId:string,
  ];
  for(const {kind,table,fields} of definitions){
   const columns=['id',...fields],excluded=kind==='contact'?contactId:null;
-  const query=`SELECT ${columns.join(',')} FROM ${table} WHERE (? IS NULL OR id<>?) AND (id IN(SELECT id FROM crm_import_targets WHERE kind=?) OR json_type(custom_fields_json,'$.import_source') IS NOT NULL) ORDER BY id`;
-  const rows=(await db.prepare(query).bind(excluded,excluded,kind).all<Record<string,any>>()).results;
+  const query=`SELECT ${columns.join(',')} FROM ${table} WHERE (? IS NULL OR id<>?) AND (id IN(SELECT id FROM crm_import_targets WHERE kind=?) OR json_type(custom_fields_json,'$.import_source') IS NOT NULL)`;
+  const rows=(await db.prepare(`${query} ORDER BY id`).bind(excluded,excluded,kind).all<Record<string,any>>()).results;
   const changes=rows.map(row=>redact(row,emails)).filter((row,index)=>JSON.stringify(row)!==JSON.stringify(rows[index]));
-  statements.push(sql(`INSERT INTO runtime_controls(name,value) SELECT 'crm_native_erasure_fence',NULL WHERE (SELECT json_group_array(json_array(${columns.join(',')})) FROM (${query}))<>?`,excluded,excluded,kind,JSON.stringify(rows.map(row=>columns.map(column=>row[column])))));
-  if(changes.length)statements.push(sql(`UPDATE ${table} SET ${fields.map(field=>`${field}=json_extract(change.value,'$.${field}')`).join(',')} FROM json_each(?) change WHERE ${table}.id=json_extract(change.value,'$.id')`,JSON.stringify(changes)));
+  statements.push(...unchangedRows('crm_native_erasure_fence',{keys:['id'],texts:fields},query,[excluded,excluded,kind],rows,[contactId,...emails]));
+  for(const part of stretches(changes))statements.push(sql(`UPDATE ${table} SET ${fields.map(field=>`${field}=json_extract(change.value,'$.${field}')`).join(',')} FROM json_each(?) change WHERE ${table}.id=json_extract(change.value,'$.id')`,JSON.stringify(part)));
  }
- const query="SELECT kind,id,original_json FROM crm_import_targets WHERE NOT(kind='contact' AND id=?) ORDER BY kind,id";
- const markers=(await db.prepare(query).bind(contactId).all<{kind:string;id:string;original_json:string}>()).results;
+ const query="SELECT kind,id,original_json FROM crm_import_targets WHERE NOT(kind='contact' AND id=?)";
+ const markers=(await db.prepare(`${query} ORDER BY kind,id`).bind(contactId).all<{kind:string;id:string;original_json:string}>()).results;
  // Attribute the whole imported task snapshot through its original task or
  // timeline associations, even after native edits or conflict-preserving undo.
  const deals=new Set((await db.prepare('SELECT opportunity_id FROM opportunity_contacts WHERE contact_id=?').bind(contactId).all<{opportunity_id:string}>()).results.map(row=>row.opportunity_id));
@@ -55,8 +56,8 @@ export async function redactImportedNativeCopies(db:D1Database,contactId:string,
  const removed=markers.filter(marker=>{const value=JSON.parse(marker.original_json);return marker.kind==='task'&&taskIds.has(marker.id)||marker.kind==='task-series'&&seriesIds.has(marker.id)||marker.kind==='note'&&taskIds.has(value.taskId);});
  const removedKeys=new Set(removed.map(marker=>`${marker.kind}:${marker.id}`));
  const changes=markers.flatMap(marker=>{if(removedKeys.has(`${marker.kind}:${marker.id}`))return [];const before=JSON.parse(marker.original_json),after=redact(before,emails);return JSON.stringify(before)===JSON.stringify(after)?[]:[{...marker,original_json:JSON.stringify(after)}];});
- statements.push(sql(`INSERT INTO runtime_controls(name,value) SELECT 'crm_target_erasure_fence',NULL WHERE (SELECT json_group_array(json_array(kind,id,original_json)) FROM (${query}))<>?`,contactId,JSON.stringify(markers.map(marker=>[marker.kind,marker.id,marker.original_json]))));
- if(changes.length)statements.push(sql("UPDATE crm_import_targets SET original_json=json_extract(change.value,'$.original_json') FROM json_each(?) change WHERE crm_import_targets.kind=json_extract(change.value,'$.kind') AND crm_import_targets.id=json_extract(change.value,'$.id')",JSON.stringify(changes)));
+ statements.push(...unchangedRows('crm_target_erasure_fence',{keys:['kind','id'],texts:['original_json']},query,[contactId],markers,[contactId,...emails]));
+ for(const part of stretches(changes))statements.push(sql("UPDATE crm_import_targets SET original_json=json_extract(change.value,'$.original_json') FROM json_each(?) change WHERE crm_import_targets.kind=json_extract(change.value,'$.kind') AND crm_import_targets.id=json_extract(change.value,'$.id')",JSON.stringify(part)));
  if(removed.length)statements.push(sql("DELETE FROM crm_import_targets WHERE EXISTS(SELECT 1 FROM json_each(?) erased WHERE crm_import_targets.kind=json_extract(erased.value,'$.kind') AND crm_import_targets.id=json_extract(erased.value,'$.id'))",JSON.stringify(removed.map(({kind,id})=>({kind,id})))));
  return statements;
 }
