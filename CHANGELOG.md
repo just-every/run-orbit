@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.63 — 2026-12-23
+
+- A small firm can leave HubSpot, or a spreadsheet and a shared mail folder, for Orbit, and take everything out again as plain files. One set of rules decides the same person, the same deal, the seller, the dates and the undo for every source. One command reads every CSV export, a hand-kept sheet included. A HubSpot move takes two pipelines that share a stage name and more than 1,000 logged emails in one review, and lists who filled in an old form in the last 30 days and got no answer. Every plan shows deals and money for won, lost and open. A long import is applied and undone in steps that fit. A date that reads two ways, such as 03/04/2024, is refused. The moves were tested with invented companies, not a real account.
+- The files that leave Orbit name every stopped address with when and where the person said it, who agreed to or refused a newsletter, payments, stages and form answers. They hold the totals to compare and can be brought into an Orbit again.
+- Any calendar, offer tool or payment tool can say what happened to a call, an offer or a payment. It lands on its deal by itself, or stays open with its reason until one join. Agents read it with the new orbit.sales.list and settle it with orbit.sales.join. The new orbit.payments.record writes down a payment once, also when the payment tool reports it too. A company that connects nothing sees no change. Dial and Platter get the sending side in their next versions.
+- A stop said to one tool of the company can hold in all of them. A connected tool can tell Orbit of a stop and ask before each letter, and an agent can carry stops both ways with the new orbit.stops.read and orbit.stops.take. The new permissions stops:read and stops:write are in no existing grant. Without a mail relay a letter can still leave between two of the agent’s rounds. A stop never holds back a sign-in code.
+- The owner can switch on one email for each new enquiry in Settings › Mail. It goes to the owner only, holds none of the customer’s words and is off until then.
+- SendGrid’s news reaches the email it belongs to. Before, a delivery, a bounce or an unsubscribe SendGrid reported was set aside as a conflict and stopped nobody.
+- The waiting list keeps a person while an answer is saved and not sent, also after the deal is won or lost, and shows people whose last letter came with the history from an old CRM. A person can send a saved letter after its deal closed. An existing client who asks for something new through your own form gets a new deal. NOW names your overdue tasks and drops a deal once its passed close date is cleared or moved ahead. A person who closes a deal can say on which day it was decided. A deal value typed as 9.900,00 is no longer read as 9.90.
+
+### Upgrade and recovery
+
+No migration. Before updating, review grants with their issuer: records:write and signals:read gain uses without a new consent. Clients should list the tools again. Finish or undo an import that is still running, and back up the installation as MIGRATION-RECOVERY.md now says. Compare the unsubscribes and bounces in SendGrid with Orbit once, because news set aside earlier is not read again. Look once at deal values that were typed with a dot for thousands.
+
+No known fault loses a record or moves money. Undoing a move keeps deals that have since got a call, an offer or a payment. It takes back a stop that only the undone file brought, so keep the old tool’s list of unsubscribed people. Rehearse a move with thousands of emails together with its undo.
+
+To undo, return to signed 0.4.62 with its own source lock on the same store. Pause the tools that send calls, offers and payments first, because 0.4.62 refuses those events and other tools cannot tell it a stop or ask it for one. What is stored stays, and is back after going forward again. RELEASE.md has the full upgrade, undo and recovery instructions, the limits and the known faults.
+
 ## 0.4.62 — 2026-12-23
 
 - A small firm that gets its customers through a web form can work a whole month in Orbit. An agent answers a customer from one read of the whole correspondence, also after the deal is won: orbit.drafts.read with thread true returns every letter both ways and the exact fields an answer takes. A refused letter says what is wrong with it. orbit.start.read names saved letters that never went. A handoff that cites a letter takes it off the waiting list.
