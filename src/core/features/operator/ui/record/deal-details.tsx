@@ -8,7 +8,8 @@ import {readRecord,saveRequest} from './record-api';
 import {CustomValues,type FieldDefinition} from './custom-values';
 import {DetailsGroup} from './details-panel';
 
-const money=(workspace:any):Parse=>text=>{const amount=Number(text.replace(/[^0-9.]/g,''));return !text.trim()?{value:0}:Number.isFinite(amount)&&amount>=0&&amount<=1_000_000_000?{value:Math.round(amount*100)}:{error:'Enter an amount such as 18000.'};};
+/** An amount with more than two decimals is a slip, such as two numbers in one or a dot for thousands, so it is asked again and never rounded. */
+const money=(workspace:any):Parse=>text=>{const typed=text.replace(/[^0-9.]/g,''),amount=Number(typed);return !text.trim()?{value:0}:Number.isFinite(amount)&&amount<=1_000_000_000&&!/\.\d{3}/.test(typed)?{value:Math.round(amount*100)}:{error:'Enter an amount such as 18000 or 18000.50.'};};
 /** A deal's expected close is a date on the workspace clock. */
 const day=(value:unknown)=>typeof value==='string'&&value?formatDateInput(workspaceLocalInput(value).slice(0,10)):'';
 const dayParse:Parse=text=>{try{return {value:text.trim()?workspaceInstant(`${parseDateInput(text)}T00:00`):null};}catch(error){return {error:(error as Error).message};}};

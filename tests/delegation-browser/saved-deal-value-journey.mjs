@@ -37,4 +37,16 @@ export async function savedDealValueJourney(page){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await page.screenshot({path:`${evidence}/saved-value-${width}.png`,fullPage:true});
  }
+ // Typing right after Tab replaces the old amount. Two amounts in one field are asked again, never rounded into a third.
+ await page.setViewportSize({width:1440,height:900});
+ await rows[3].getByRole('link').first().click();
+ const details=page.getByTestId('record-details'),amount=details.getByLabel('Value',{exact:true});
+ await expect(amount).toHaveValue(/1,234\.56/);
+ await details.getByLabel('Stage',{exact:true}).focus();await page.keyboard.press('Tab');
+ await expect(amount).toBeFocused();await expect(amount).toHaveValue('1234.56');
+ await page.keyboard.type('610');await page.keyboard.press('Tab');
+ await expect(amount).toHaveValue(/610/);await expect(amount).not.toHaveValue(/1,?234/);
+ await amount.focus();await page.keyboard.press('End');await page.keyboard.type('.75510');await page.keyboard.press('Tab');
+ await expect(details.getByText('Enter an amount such as 18000 or 18000.50.')).toBeVisible();
+ await page.reload();await expect(amount).toHaveValue(/610/);
 }
