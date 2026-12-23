@@ -508,9 +508,14 @@ Pass the last `as_of` as `since` for only what arrived after it. `total` and
 
 One email answers everything the person sent before it, so cover all their items
 in it. An item leaves the list when an email goes to the person, when they book,
-stop or are refused, or when its deal closes. An answer given by phone does not
-show here. Orbit does not email or text anybody about a new enquiry, so an agent
-that does not look does not know.
+stop or are refused, or when its deal closes after it came. An answer given by
+phone does not show here. For one that needs no email, or not yet, save a
+[handoff](#act-on-a-reply) on its open deal with the item’s `id` in `evidence`:
+`completed` when it is dealt with, or `open` with the `dueAt` on which you will
+come back to it. The item is listed again from that date. A thank-you that comes
+after the deal has closed stays until an email of yours answers it. Orbit does
+not email or text anybody about a new enquiry, so an agent that does not look
+does not know.
 
 ### Answers after a form changed or went
 
