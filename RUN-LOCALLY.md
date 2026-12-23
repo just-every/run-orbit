@@ -227,7 +227,9 @@ export/import accept their target, file and restore options. `check` accepts
 `--profile first-party`. Heavy commands accept `--no-queue` only when the
 original caller has `CI=true`. Release retains its own compatibility flags.
 
-The package-script aliases remain available from the same runnable root:
+The package-script aliases remain available from the same runnable root once its
+dependencies are installed. In a fresh checkout they answer `rer: not found`: run
+`rer install` or `npx -y @runeditrun/rer install` first.
 
 ```sh
 pnpm run deps
