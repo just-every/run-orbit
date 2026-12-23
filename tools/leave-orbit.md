@@ -7,6 +7,8 @@ rer export --output exports/leaving.rer
 pnpm exec tsx scripts/leave-csv.ts --archive exports/leaving.rer --output exports/leaving
 ```
 
+`rer export` reads an installation on this computer. For a running Orbit an owner makes the export: under **Settings › Data › Export and restore** press **Prepare export**, open the link in the email Orbit sends, press it again and download the file. Give that file to `--archive`. An agent cannot make it through its own door, so ask the owner for it first. [Operations](../OPERATIONS.md#moving-data) has the way from a terminal.
+
 The folder must be new. It holds names, addresses and letters of customers, and also the notes and tasks a colleague marked private (`private` = `yes`). Keep it with the owner, and take those lines out before you pass the files on.
 
 | File | One line for each |
