@@ -1,6 +1,13 @@
+/** The network an address belongs to: an IPv4 address itself, and the /64 that one IPv6 line hands out as a whole. */
+export function clientNetwork(ip:string){
+ if(!ip.includes(':')||ip.includes('.'))return ip;
+ const [head,tail]=ip.toLowerCase().split('::').map(part=>part.split(':').filter(Boolean)),groups=head!;
+ if(tail)groups.push(...Array<string>(Math.max(0,8-groups.length-tail.length)).fill('0'),...tail);
+ return groups.slice(0,4).map(group=>group.replace(/^0+(?=.)/,'')).join(':')+'::/64';
+}
 /** Durable fixed-minute limits shared by all isolates; identities expire after two minutes. */
 export async function publicIdentity(request:Request,now:number){
- const ip=request.headers.get('CF-Connecting-IP')??'local';
+ const ip=clientNetwork(request.headers.get('CF-Connecting-IP')??'local');
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${Math.floor(now/60000)}:${ip}`));
  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
 }

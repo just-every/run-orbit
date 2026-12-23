@@ -15,10 +15,11 @@ import {ownerClaimResponse} from './owner-claim';
 import {ownerSigninResponse} from './owner-signin';
 import {createOwnerKeyHandler,ownerSigninRequest,OWNER_KEY_PATH,OWNER_KEY_SIGNIN_PATH} from './owner-key.mjs';
 import {demoSignIn} from './demo-signin';
+import {clientNetwork} from '../../platform/public-rate-limit';
 // @ts-expect-error Base's HTML page helper is plain ESM.
 import { pageResponse } from '@runeditrun/rer/internal/modules/operator-auth/page.mjs';
 
-export const clientIp = (local: boolean) => (request: Request) => local ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '';
+export const clientIp = (local: boolean) => (request: Request) => local ? 'loopback' : clientNetwork(request.headers.get('CF-Connecting-IP') ?? '');
 
 const signInBranding = { productName: publicProductConfig.name, accentColor: '#16171d', signInPath: '/signin', theme: '/orbit-auth.css' };
 
