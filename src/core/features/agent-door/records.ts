@@ -82,7 +82,7 @@ const fieldSchema={type:'object',properties:{
   job_title:{type:['string','null'],maxLength:500},timezone:{type:['string','null'],maxLength:500},primary_domain:{type:['string','null'],maxLength:500},
   stage_id:string,owner_id:{type:['string','null'],maxLength:200},company_id:{type:['string','null'],maxLength:200},value_cents:{type:['integer','null'],minimum:0,maximum:100000000000,description:'In the workspace currency’s smallest unit. Null or left out: no value is known. Orbit stores that as 0 and reads both back as null.'},
   expected_close_at:{type:['string','null']},contact_ids:{type:'array',items:string,maxItems:1000},primary_contact_id:{type:['string','null'],maxLength:200},
-  contactability:{type:'string',enum:['contactable','do_not_contact'],description:'Set do_not_contact only when the person asked to stop. Where the company’s mail relay carries mail, that also ends every newsletter and list the company sends them, from any tool.'},custom_fields:{type:'object',additionalProperties:{type:['string','number','boolean','null']}}
+  contactability:{type:'string',enum:['contactable','do_not_contact'],description:'Only a person can set contactable again. Set do_not_contact only when the person asked to stop. Where the company’s mail relay carries mail, that also ends every newsletter and list the company sends them, from any tool.'},custom_fields:{type:'object',additionalProperties:{type:['string','number','boolean','null']}}
 },additionalProperties:false};
 
 /** No known value is stored as 0. */
@@ -160,6 +160,8 @@ export function recordTools(bindings:PlatformBindings) {
         const stage=(args.fields as {stage_id?:string}).stage_id;
         if(stage!==undefined&&!pipelineId.safeParse(stage).success)throw new ToolRefusal('invalid_arguments','stage_id must be a stage ID, not a stage name.',{field:'fields.stage_id',
           next:'Take the stage id from orbit.pipelines.list, then resend with a new idempotency_key. Won and lost are not stages: use orbit.opp.lifecycle.'});
+        if(args.kind==='contact'&&(args.fields as {contactability?:string}).contactability==='contactable'
+          &&(await readRecord(bindings,ctx,'contact',String(args.id))).fields.contactability==='do_not_contact')throw refused('person_decides');
         const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx);
         const result=await restrictedEdit(db,actor,args.kind as RecordKind,String(args.id),priced(args.fields),{access,expectedRevision:args.expected_revision as number|undefined});
         const uri=recordUri(String(args.kind),String(args.id));return {result,resources:[{uri,name:'Updated CRM record'}]};

@@ -65,6 +65,10 @@ export async function week({worker, door, data, sponsorEmail, id, instant, at, s
   const noEmail = await firstEmail(door, stoppedDeal, stoppedDeal.contacts.find(contact => leftAlone.has(contact)), sponsor, {subject: 'Su presupuesto', body: 'Hola'});
   show('an email to someone who said stop', noEmail);
   assert.ok(noEmail.refused);
+  // Nor can the agent lift the stop itself; it is told who can.
+  const person = [...leftAlone].find(contact => stoppedDeal.contacts.includes(contact)), kept = await act('records.read', {kind: 'contact', id: person}, 'records:read');
+  const lift = await door.attempt('records.update', {kind: 'contact', id: person, fields: {contactability: 'contactable'}, expected_revision: kept.ref.revision}, 'records:write');
+  assert.match(lift.refused, /only a person can lift/);
 
   // Five working days on the moved data.
   let newcomers = 0;
