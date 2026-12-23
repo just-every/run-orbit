@@ -31,6 +31,7 @@ export async function sheetMoveFlow(f:any){
   assert.deepEqual(receipt.counts['deals.csv'],{inFile:4,comes:3,staysBehind:1});assert.deepEqual(receipt.counts['contacts.csv'],{inFile:3,comes:3,staysBehind:0});
   assert.deepEqual(receipt.deals,{won:{deals:1,amount:1200,withoutAmount:0},lost:{deals:1,amount:720,withoutAmount:0},open:{deals:1,amount:0,withoutAmount:1}});
   assert.deepEqual(receipt.staysBehind.map(({file,row,id})=>({file,row,id})),[{file:'deals.csv',row:5,id:'r6'}]);assert.match(receipt.staysBehind[0].reason,/YYYY-MM-DD/);
+  assert.match(receipt.inCharge.Dele,/, 2 records$/);assert.equal(receipt.inCharge.Kim,'nobody, 1 record');
   await applyReview(f.request,review);
   const deal = await f.db.prepare("SELECT * FROM opportunities WHERE title='Books'").first();
   assert.equal(deal.lifecycle,'won');assert.equal(deal.closed_at,'2024-04-02T23:00:00.000Z','Midnight on the London clock');assert.equal(JSON.parse(deal.custom_fields_json)['Row in the sheet'],3);

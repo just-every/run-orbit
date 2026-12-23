@@ -62,7 +62,7 @@ export async function planSheet(request:RequestOrbit, {config,files}:Folder){
 
 interface ReviewRow {kind:string;sourceId:string;location:{artifact:string;row:number};status:string;reason:string}
 /** What an owner can hold against the old sheet: rows for each file, deals and money for each outcome, and every row that stays behind. */
-export function sheetReceipt({files}:Folder, review:{rows:ReviewRow[]}){
+export function sheetReceipt({files}:Folder, review:{rows:ReviewRow[];owners?:{value:string;ownerName:string|null;count:number}[]}){
  const rows = files.flatMap(({kind,name,csv,mapping})=>{
   const [headers,...body] = parseCsv(csv.replace(/^\uFEFF/,''));
   return body.map((cells,index)=>{
@@ -80,7 +80,8 @@ export function sheetReceipt({files}:Folder, review:{rows:ReviewRow[]}){
   outcome.deals++; if(amount) outcome.amount = Math.round((outcome.amount+Number(amount))*100)/100; else outcome.withoutAmount++;
  }
  const finding = ({kind,name,row,id,reason}:typeof rows[number])=>({kind,file:name,row,id,reason});
- return {counts,deals,staysBehind:rows.filter(row=>!row.comes).map(finding),toKnow:rows.filter(row=>row.comes&&row.reason).map(finding)};
+ const inCharge = Object.fromEntries((review.owners??[]).map(({value,ownerName,count})=>[value,`${ownerName??'nobody'}, ${count} ${count===1 ? 'record' : 'records'}`]));
+ return {counts,deals,inCharge,staysBehind:rows.filter(row=>!row.comes).map(finding),toKnow:rows.filter(row=>row.comes&&row.reason).map(finding)};
 }
 
 /** Takes back what this move added. What somebody changed in Orbit since stays, and is counted with its reason. */

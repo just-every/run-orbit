@@ -16,9 +16,11 @@ On a hosted installation use `--session-file` with the owner’s session cookie 
 | `emails.csv` | Every letter: brought in, sent and answered, with its words, time and direction |
 | `notes.csv`, `calls.csv`, `meetings.csv` | What was typed in, and what people wrote in an enquiry form |
 | `tasks.csv` | Open and completed tasks |
-| `stops.csv` | The address of everyone who must not be written to. Give this one to the next tool first. |
+| `stops.csv` | Every address Orbit does not write to. Give this one to the next tool first. |
 | `counts.json` | The totals to hold against Orbit, and `notInTheFiles`: how many history entries of each kind stay behind |
 | `move.json` | The stages and owners, so that the [sheet move-in command](sheet-move.md) can read the same folder |
+
+`stops.csv` holds both the people who asked to be left alone and the people who never gave permission; Orbit does not keep the two apart. Do not write to anyone on it without asking the owner. `subscribed` under `permission` in `contacts.csv` only means that Orbit may email the person. It is not proof that they asked for advertising.
 
 `sent` means that the mail provider accepted the letter. Times in the letter, note and task files are UTC. A file appears only when it has rows.
 
@@ -29,4 +31,4 @@ On a hosted installation use `--session-file` with the owner’s session cookie 
 3. Run the command once more after that, and hand over these files.
 4. Keep the whole workspace too. A [full archive](../AGENTS.md#back-up-and-restore) can be restored into another Orbit; these files cannot bring back approvals, history or settings.
 
-Bills, payments, forms, templates, settings, approvals and the change history are not in the files. Bills and payments are in the company’s own books.
+Letters that were written and never sent, bills, payments, forms, templates, settings, approvals and the change history are not in the files. Bills and payments are in the company’s own books.
