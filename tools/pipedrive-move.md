@@ -1,0 +1,63 @@
+# Move a Pipedrive export into Orbit
+
+This command takes the files Pipedrive exports, however many rows they have, and brings them in through Orbit’s own reviewed import: organizations, people, deals with their outcome and dates, leads, notes, work already done as history, and **work still planned as tasks for the same person at the same hour**. It reads local files and talks to Orbit only. It never signs in to Pipedrive.
+
+An agent can prepare everything. Two things belong to the owner: adding colleagues in **Settings › Team**, and saying yes to the plan before `apply`.
+
+1. Finish Orbit setup with the business name, the time zone Pipedrive shows its times in, and the currency most deals are in. Make a private restore point first if the installation already holds records. Rehearse on a scratch installation.
+2. Add everyone who sells or visits in **Settings › Team**, and the same pipelines and stages as in Pipedrive under **Settings › Pipelines**.
+3. In Pipedrive open **Tools and apps › Export data** and export organizations, people, deals, activities, notes and leads, one at a time, as CSV. Add the **ID** column of each record, and of the person, organization and deal it belongs to. For deals include Pipeline, Stage, Status, Value, Currency, Owner, Deal created, Won time and Lost time. For activities include Type, Subject, Due date, Due time, Duration, Done, Marked as done time and Assigned to user. For people include every email column and Marketing status. Leave the files as they are.
+4. Write a manifest beside the files. Run `plan` until nothing in it surprises anybody: it changes nothing in Orbit.
+5. Show the owner one page: `counts`, the money in `open`, `won` and `lost`, `plannedWork`, everything in `staysBehind`, and the `warnings`. Compare the numbers with Pipedrive’s own lists.
+6. After the owner’s yes, run `apply` with the same manifest and receipt. If it stops, run the same command again: it goes on where it was and repeats nothing.
+
+```json
+{
+  "account": "Example Pipedrive",
+  "currency": "EUR",
+  "files": {"organizations": "organizations.csv", "people": "people.csv", "deals": "deals.csv", "activities": "activities.csv", "notes": "notes.csv", "leads": "leads.csv"},
+  "stages": {"Sales: Quote sent": {"pipeline": "Sales", "stage": "Quote sent"}},
+  "owners": {"Sam Seller": "sam@example.com", "Former Colleague": null},
+  "stopColumns": ["Person - Do not call"],
+  "visits": ["Meeting", "Site visit"]
+}
+```
+
+```sh
+pnpm exec tsx scripts/move-pipedrive.ts plan \
+  --origin http://127.0.0.1:8787 --dev-key-file .rer/local/dev-key.env \
+  --manifest /path/to/manifest.json --receipt-file /private/path/pipedrive-plan.json
+pnpm exec tsx scripts/move-pipedrive.ts apply \
+  --origin http://127.0.0.1:8787 --dev-key-file .rer/local/dev-key.env \
+  --manifest /path/to/manifest.json --receipt-file /private/path/pipedrive-plan.json
+```
+
+On an installation that is not local, use `--session-file` with the owner’s current session cookie in a file only its owner can read. The development key works only on this computer. The receipt names customers, so keep it private.
+
+## Choices the export cannot make
+
+| `plan` says | Add to the manifest |
+| --- | --- |
+| Say in “stages” … | One line for each `Pipeline: Stage`. Two pipelines may use the same stage name. |
+| Say in “owners” … | The Orbit user who takes over that person’s records, deals and planned work, or `null` for nobody. Ask the owner about people who have left. |
+| `sharedWebsites`, `sharedAddresses` | Orbit knows a company by its website and a person by their email. `"mergeCopies": {"organizations": {"COPY_ID": "KEPT_ID"}, "people": {}}` puts everything of the copy on the kept record. Otherwise the second one comes without the website or address. |
+| A deal has no value | `"dealsWithoutValue": "zero"` brings it at 0, listed by name, with “No value” in a custom field. Without the line it stays behind. |
+| A deal is in another currency | `"otherCurrencies": "as-text"` brings it at 0 with the real amount in the custom field **Value in Pipedrive**. Orbit totals leave it out. Without the line it stays behind. |
+| Leads | `"leads": {"pipeline": "Sales", "stage": "New"}` brings them as open deals. |
+| A column nobody needs | `"leaveOut": ["Column name"]`. Every other filled column becomes a custom field. |
+
+`stopColumns` are the company’s own promises, such as a “Do not call” box: any filled value stops the person, except `false`, `no`, `0` and `none`. People Pipedrive marks **Unsubscribed** or **Bounced** are stopped without it, on every address they have. Only **Subscribed** carries permission to write; nothing else does.
+
+`visits` names the activity types that are meetings with a customer. Calls and visits with a length become calls and meetings in the history. Everything else done becomes a note that starts with its type.
+
+## What does not come along
+
+- An activity or note on no person, organization or deal. `staysBehind` lists each one with its day and its owner, so put it on a record in Pipedrive before you export, or in a calendar.
+- Emails synced into Pipedrive, files, products, automations, web forms, calendar links and reports. The export has none of them. Keep Pipedrive readable for as long as you may need them.
+- A time for an activity that had none. Its task stands at 09:00 and says so.
+
+## The moment of the switch
+
+Agree on one hour. Before it, rehearse. At it, switch off Pipedrive’s automations and web forms, export, `plan`, and `apply`. From then on everybody works in Orbit, and only looks things up in Pipedrive. Ask each seller to compare their next two weeks in both before anybody closes an account.
+
+To go back, undo the parts under **Settings › Data**, the last one first. Records somebody has changed since are kept and listed.
