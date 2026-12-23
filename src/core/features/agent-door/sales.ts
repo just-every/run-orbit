@@ -45,7 +45,8 @@ export function salesTools(bindings:PlatformBindings) {
       target:args=>args.opportunity_id?{kind:'opportunity',id:String(args.opportunity_id)}:{kind:'signal',id:String(args.signal_id)},
       summary:async args=>{
         const [fact]=await openFacts(db,'s.id=?',[String(args.signal_id)]);
-        return {target:{id:String(args.opportunity_id??args.signal_id)},items:[fact?.event.subject??'A fact from another tool',args.opportunity_id?'Join it to this deal':'Start a new deal with it']};
+        return {target:{id:String(args.opportunity_id??args.signal_id)},items:[fact?.event.subject??'A fact from another tool',...fact?.event.email?[`Address: ${fact.event.email}`]:[],args.opportunity_id?'Join it to this deal':'Start a new deal with it',
+          ...args.contact_id?[`Contact: ${args.contact_id}`]:[],...args.title?[`Deal title: ${args.title}`]:[],...args.name?[`Name: ${args.name}`]:[]]};
       },
       run:async(args,ctx:ToolContext)=>{
         const access=new AgentAccess(bindings,ctx),actor=await access.fullOperator();

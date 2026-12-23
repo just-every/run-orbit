@@ -16,7 +16,7 @@ export function moneyTools(bindings:PlatformBindings) {
     outputSchema:resultSchema({recorded:{type:'boolean'},...definition.output}),
     target:async(args,ctx)=>({kind:'opportunity',id:(await deal(ctx,args.opportunity_id)).ref.id}),
     classify:async(args,ctx)=>{await fullSeller(bindings,ctx);await deal(ctx,args.opportunity_id);return standard();},
-    summary:async(args,ctx)=>({target:{id:String(args.opportunity_id),name:String((await deal(ctx,args.opportunity_id)).fields.title)},items:[`${definition.label} of ${args.amount_minor} ${args.currency} (smallest unit)`,`${args.source} ${args.reference}`]}),
+    summary:async(args,ctx)=>({target:{id:String(args.opportunity_id),name:String((await deal(ctx,args.opportunity_id)).fields.title)},items:[`${definition.label} of ${args.amount_minor} ${args.currency} (smallest unit)`,`${args.source} ${args.reference}`,`At: ${args.paid_at??args.refunded_at}`,...args.bill?[`Bill: ${args.bill}`]:[]]}),
     run:async(args,ctx)=>{
       await fullSeller(bindings,ctx);
       const {ref}=await deal(ctx,args.opportunity_id),result=await definition.save(bindings,ctx,args);

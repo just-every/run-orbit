@@ -85,6 +85,8 @@ const fieldSchema={type:'object',properties:{
   contactability:{type:'string',enum:['contactable','do_not_contact'],description:'Only a person can set contactable again. Set do_not_contact only when the person asked to stop. Where the company’s mail relay carries mail, that also ends every newsletter and list the company sends them, from any tool.'},custom_fields:{type:'object',additionalProperties:{type:['string','number','boolean','null']}}
 },additionalProperties:false};
 
+/** What a person reads before saying yes to a save: each field with its exact value. */
+const fieldLines=(fields:unknown)=>Object.entries(fields as object).map(([key,value])=>`${key}: ${JSON.stringify(value)}`);
 /** No known value is stored as 0. */
 const priced=(fields:unknown)=>{const given=fields as Record<string,unknown>;return given.value_cents===null?{...given,value_cents:0}:given;};
 const dealFilters={contact_id:string,lifecycle:{type:'string',enum:['open','won','lost']}} as const;
@@ -133,7 +135,7 @@ export function recordTools(bindings:PlatformBindings) {
       }}),
     defineTool({name:'orbit.records.create',title:'Create a CRM record',description:'Create a native company, contact or opportunity. A deal needs a title and a stage_id; orbit.pipelines.list gives the stage ids and the fields a stage requires. Leave value_cents out while no price is known. Deal value is a CRM estimate, never a payment or legal acceptance.',scope:'records:write',readOnly:false,
       inputSchema:objectSchema({kind:kindSchema,record:fieldSchema}),outputSchema,classes:['standard'],clauses:['RECORD-001','RECORD-003','RECORD-007'],classify:async(_args,ctx)=>{await nativeAuthority(bindings.DB,ctx.person.id);return standard();},
-      summary:args=>({target:{name:String((args.record as Record<string,unknown>).name??(args.record as Record<string,unknown>).title??'New CRM record')},items:Object.keys(args.record as object)}),
+      summary:args=>({target:{name:String((args.record as Record<string,unknown>).name??(args.record as Record<string,unknown>).title??'New CRM record')},items:fieldLines(args.record)}),
       run:async(args,ctx)=>{
         await nativeAuthority(bindings.DB,ctx.person.id);
         const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx),kind=args.kind as RecordKind;
@@ -155,7 +157,7 @@ export function recordTools(bindings:PlatformBindings) {
       target:async(args,ctx)=>{const record=await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id));return {kind:record.kind,id:record.ref.id};},
       revision:async(args,ctx)=>(await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id))).ref.revision,
       classify:async(args,ctx)=>{await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),Object.keys(args.fields as object));return standard();},
-      summary:async(args,ctx)=>{const record=await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id));return {target:{id:String(args.id),name:String(record.fields.title??record.fields.name??args.id)},items:Object.entries(args.fields as object).map(([key,value])=>`${key}: ${JSON.stringify(value)}`)};},
+      summary:async(args,ctx)=>{const record=await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id));return {target:{id:String(args.id),name:String(record.fields.title??record.fields.name??args.id)},items:fieldLines(args.fields)};},
       run:async(args,ctx)=>{
         const stage=(args.fields as {stage_id?:string}).stage_id;
         if(stage!==undefined&&!pipelineId.safeParse(stage).success)throw new ToolRefusal('invalid_arguments','stage_id must be a stage ID, not a stage name.',{field:'fields.stage_id',

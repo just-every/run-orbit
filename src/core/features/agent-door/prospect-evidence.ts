@@ -61,7 +61,7 @@ export function prospectEvidenceTools(bindings: PlatformBindings) {
       scope: prospectEvidenceScopes.write, readOnly: false, classes: ['standard'], untrusted: true,
       clauses: ['PROSPECT-002'], inputSchema: claimSchema, outputSchema, target,
       classify: standard,
-      summary: args => ({target: {id:target(args).id}, items: [String(args.dimension), String(args.value), String(args.expiresAt)]}),
+      summary: args => ({target: {id:target(args).id}, items: [String(args.dimension), String(args.value), `Source: ${JSON.stringify(args.source)}`, String(args.expiresAt)]}),
       run: async (args, ctx) => ({result: await (await ProspectEvidence.forAgent(bindings, ctx)).recordClaim(args)}),
     }),
     defineTool({
