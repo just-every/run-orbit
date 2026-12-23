@@ -16,7 +16,7 @@
 .ob-feat--follow { height: calc(305 * var(--u)); }
 .ob-feat--follow .ob-feat-copy { left: calc(10 * var(--u)); top: calc(219 * var(--u)); width: calc(660 * var(--u)); }
 .ob-feat--export { height: calc(370 * var(--u)); }
-.ob-feat--export .ob-feat-copy { left: 0; top: calc(275 * var(--u)); width: calc(590 * var(--u)); }
+.ob-feat--export .ob-feat-copy { left: 0; top: calc(275 * var(--u)); width: 100%; }
 
 @media (min-width: 1200px) {
   .ob-rest-wrap { margin-top: clamp(16px, 2vw, 30px); }

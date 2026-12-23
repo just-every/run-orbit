@@ -45,7 +45,7 @@ const features = [
   { id: "records", title: "Customer records", line: "Contacts, companies and deals, with your own fields.", Drawing: RecordsDrawing },
   { id: "form", title: "Your contact form", line: "Each enquiry lands on the right contact.", Drawing: FormDrawing },
   { id: "follow", title: "Replies stop follow-ups", line: "A reply cancels what you scheduled for that person.", Drawing: FollowUpDrawing },
-  { id: "export", title: "Export and restore", line: "A complete archive of your workspace, any time.", Drawing: ExportDrawing }
+  { id: "export", title: "Export and restore", line: "A complete archive of your workspace, any time. Restore it into an empty Orbit.", Drawing: ExportDrawing }
 ];
 
 /** The rest of the product: four features, each drawn and laid out for what it shows (rest.css, rest-art.css). */

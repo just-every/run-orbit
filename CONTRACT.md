@@ -2553,7 +2553,7 @@ Expose case, evidence and handoff resources with the existing role checks. Publi
 | 7 | Contacts, companies and deals, with your own fields. | RECORD-001 |
 | 8 | Each enquiry lands on the right contact. | FORM-003 |
 | 9 | A reply cancels what you scheduled for that person. | OUT-007 |
-| 10 | A complete archive of your workspace, any time. | DATA-001, DATA-003 |
+| 10 | A complete archive of your workspace, any time. Restore it into an empty Orbit. | DATA-001, DATA-003 |
 | 11 | Keep your current CRM running while you try it. Import a CSV from the tool you use now. | RECORD-008 |
 | 12 | Invite your team. Put Orbit online with your own Cloudflare and SendGrid accounts, and everyone sees every customer. | TEAM-001, TEAM-002 |
 
