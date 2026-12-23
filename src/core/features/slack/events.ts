@@ -10,11 +10,13 @@ import type {SlackConfig} from './contracts';
 export function createSlackEventRoutes(db:D1Database,config:SlackConfig){
  const app=new Hono();
  app.post('/',async c=>{
-  const refuse=async(reason:string,status:401|403|400|503)=>{await db.batch([audit(db,null,'slack.event-refused','slack','event',{reason})]);return c.json({error:'Slack event refused'},status);};
-  if(await archiveImportActive(db))return refuse('restore',503);
-  const item=await installation(db);if(!item)return refuse('setup',401);
-  let secret:string;try{secret=(await credentials(db,config)).signingSecret;}catch{return refuse('setup',401);}
-  let raw:string;try{raw=await slackBody(c.req.raw);}catch{return c.json({error:'Slack request exceeds the supported body size'},413);}if(!await verified(secret,raw,c.req.header('X-Slack-Request-Timestamp')??'',c.req.header('X-Slack-Signature')??''))return refuse('signature-or-time',401);
+  const unverified=(status:401|503)=>c.json({error:'Slack event refused'},status);
+  // Only a request Slack signed is written to the history.
+  const refuse=async(reason:string,status:403|400)=>{await db.batch([audit(db,null,'slack.event-refused','slack','event',{reason})]);return c.json({error:'Slack event refused'},status);};
+  if(await archiveImportActive(db))return unverified(503);
+  const item=await installation(db);if(!item)return unverified(401);
+  let secret:string;try{secret=(await credentials(db,config)).signingSecret;}catch{return unverified(401);}
+  let raw:string;try{raw=await slackBody(c.req.raw);}catch{return c.json({error:'Slack request exceeds the supported body size'},413);}if(!await verified(secret,raw,c.req.header('X-Slack-Request-Timestamp')??'',c.req.header('X-Slack-Signature')??''))return unverified(401);
   let payload:any;try{payload=JSON.parse(raw);}catch{return refuse('payload',400);}
   if(payload.type==='url_verification'&&typeof payload.challenge==='string')return c.json({challenge:payload.challenge});
   const enterprise=payload.enterprise_id??payload.authorizations?.find((a:any)=>a.team_id===item.team_id)?.enterprise_id??'';
