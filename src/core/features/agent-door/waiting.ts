@@ -1,5 +1,6 @@
 import {defineTool,type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
+import {openFactCount} from '../ingestion/sales-join';
 import {websiteEnquiryBasis} from '../ingestion/source-authority';
 import {formBlocked,formFacts,inquiryDisclosure,type FormFacts} from '../prospecting/inquiry-authority';
 import {customerSignalSql} from '../signals/test-events';
@@ -29,6 +30,7 @@ const waiting=`WITH answers AS MATERIALIZED (${lastAnswers}),
     AND ${unanswered('c.id','s.received_at')} AND NOT ${decided('s')}
     AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN signals later ON later.id=l.signal_id WHERE l.record_type='contact' AND l.record_id=c.id
      AND (later.type IN('email.unsubscribed','email.bounced','meeting.booked') AND later.received_at>=s.received_at
+       AND (later.type<>'meeting.booked' OR later.occurred_at>=s.occurred_at)
       OR later.type='email.replied' AND (later.received_at,later.id)>(s.received_at,s.id)))
   UNION ALL
   SELECT 'unlinked',u.id,c.id,c.name,u.occurred_at FROM unlinked_replies u JOIN contacts c ON c.email_key=lower(trim(u.sender)) AND c.contactability='contactable' WHERE u.opportunity_id IS NULL)`;
@@ -92,21 +94,22 @@ export function waitingTools(bindings:PlatformBindings){
   name:'orbit.waiting.list',title:'See who is waiting for an answer',
   description:'Call this at the start of every turn. Lists enquiries (website tools and Orbit’s own forms) and replies that nobody has answered yet, oldest first, with how long each has waited, whether you can answer it now, and with what call or why not. A form that has since changed or been taken down does not close what people asked through it. An answer goes at any time, also at the weekend. '
    +'Pass the last as_of as since for only what arrived after it; total still counts everything waiting. Read the words first: orbit.enquiries.read for kind enquiry, orbit.forms.submissions for form, orbit.signals.read for reply. kind unlinked is a letter a person has to link first. '
-   +'One email answers everything the person sent before it, so cover all their items in it. An item leaves the list when it is answered, the person books, stops or is refused, or its deal closes.',
+   +'One email answers everything the person sent before it, so cover all their items in it. An item leaves the list when it is answered, the person books, stops or is refused, or its deal closes. '
+   +'open_facts counts calls, offers and payments from other tools that nobody could place on a deal yet: orbit.sales.list shows them.',
   scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-009','PROSPECT-003'],untrusted:true,
   inputSchema:objectSchema({since:{type:'string',minLength:20,maxLength:35,format:'date-time'},limit:{type:'integer',minimum:1,maximum:50}},[]),
-  outputSchema:resultSchema({waiting:items,total:{type:'integer'},longest_wait_hours:{type:['number','null']},more:{type:'boolean'},as_of:textOrNull}),
+  outputSchema:resultSchema({waiting:items,open_facts:{type:'integer'},total:{type:'integer'},longest_wait_hours:{type:['number','null']},more:{type:'boolean'},as_of:textOrNull}),
   classify:async(_args,ctx)=>{await fullSeller(bindings,ctx);return standard();},
   run:async(args,ctx)=>{
    await fullSeller(bindings,ctx);
    const as_of=new Date(ctx.now()).toISOString(),limit=Number(args.limit??20),since=args.since?new Date(String(args.since)).toISOString():'';
-   const [all,{results}]=await Promise.all([waitingNow(db),
+   const [all,open_facts,{results}]=await Promise.all([waitingNow(db),openFactCount(db),
     db.prepare(`${waiting} SELECT * FROM waiting WHERE received_at>? ORDER BY received_at,id LIMIT ?`).bind(since,limit+1).all<Waiting>()]);
    const rows=results.slice(0,limit),found=await details(db,rows,ctx);
    return {result:{waiting:rows.map(row=>{
     const {opportunity_ids,answer}=found.get(row.id)??{opportunity_ids:[],answer:{why_not:'Nobody has linked this letter to the person yet, so nobody has read it here. A person links it under Review, Unlinked replies.'}};
     return {...row,opportunity_ids,waited_hours:hours(row.received_at),can_answer:'answer_with' in answer,...answer};
-   }),...all,more:results.length>limit,as_of}};
+   }),open_facts,...all,more:results.length>limit,as_of}};
   },
  })];
 }

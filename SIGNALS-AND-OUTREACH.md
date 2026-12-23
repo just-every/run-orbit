@@ -132,6 +132,75 @@ The response holds no personal data. 400 names the wrong field, 401 and 403 mean
 
 One direct answer to what was asked, from the deal's owner or their agent, through [the first email](docs/AGENT-DOOR.md#answer-an-enquiry-from-another-website-tool). Company policy, approval, sending limits, Stop and opt-outs apply. An agent’s answer goes at any hour; the weekday sending hours hold only what the company starts. Any email with the person since the enquiry arrived closes it, and a later enquiry from them permits its own answer. It permits no second unanswered email, no phone callback and no marketing. Turning the source off, unmarking it or removing it withdraws that permission for all its enquiries.
 
+## Calls, offers and payments from another tool
+
+Any calendar, offer tool or payment tool can keep Orbit's deals up to date. When a call is booked, moved, cancelled, held or missed, when an offer is sent, opened, changed, signed, declined, withdrawn or expires, and when a payment arrives, the tool says so once. The deal shows it by itself with its source and its time, and the agent hears of it. Nobody copies it. Orbit needs no particular tool, and a tool must keep its own records so it works without Orbit.
+
+**The owner's step.** Open Settings › Capture › Website and app events, connect a source, choose **Calls, offers and payments from another tool**, and copy the connection. Paste it once in the other tool. It is one text: the address, a `#`, and the signing secret. A tool that asks for an address and a secret takes the two parts. To end it, remove or disable the source in Orbit, or disconnect it in the other tool; either is enough. What was already said stays on the deals.
+
+### Send a fact
+
+`POST https://<orbit>/api/v1/signals/<source-id>`, signed as under [Sign it](#sign-it). One event is one request.
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `eventId` | yes | This event's own id, the same on every retry: 1 to 128 characters |
+| `type` | yes | One of the types below |
+| `occurredAt` | yes | When it happened in your tool, with `Z` or an offset. Orbit orders by it, so a move that arrives before its booking still ends as the moved call |
+| `email` | to find the person | The person's address as your tool has it |
+| `record` | no | `{"type":"opportunity","id":"…"}` when your tool was told which deal this belongs to |
+| `data.name` | no | The person's name |
+| `data.call` | for a call | `id` (the call's own id, the same through every move), `start` and `end` with an offset, `previousStart` on a move, `timeZone`, `title`, `url` |
+| `data.offer` | for an offer | `id` (the same through every revision), `revision`, `title`, `amountMinor`, `taxMinor`, `depositMinor`, `currency`, `reason`, `url` |
+| `data.payment` | for a payment | `id`, `offerId` (the offer it pays), `kind` (`deposit` or `payment`), `amountMinor`, `taxMinor`, `currency`, `title`, `url` |
+| `subject` | no | One line for a person to read. Without it Orbit writes one, with times in the company's own time zone |
+
+Types: `meeting.booked`, `meeting.rescheduled`, `meeting.cancelled`, `meeting.completed` (held), `meeting.no_show` (missed); `proposal.sent`, `proposal.opened`, `proposal.changed` (a new revision nobody has been sent yet), `proposal.signed`, `proposal.declined`, `proposal.withdrawn`, `proposal.expired`; `payment.received`, `payment.refunded`.
+
+- Amounts are whole numbers in the currency's smallest unit and need their `currency`. `amountMinor` is what the buyer pays, tax included; `taxMinor` is the tax within it. Leave out what you do not know. Orbit shows it as unknown and never as zero.
+- Send `proposal.opened` only when your tool knows it was the buyer, not a mail scanner or a colleague.
+- `url` is where a teammate opens it. Never send a buyer's private signing link.
+- Send the same body on every retry. Keep the order of your own events if you can; Orbit sorts out the rest.
+
+```json
+{"eventId":"bk-81-2","type":"meeting.rescheduled","occurredAt":"2026-12-23T04:26:38.000Z","email":"reader@example.com","data":{"name":"Sam Reader","call":{"id":"bk-81","title":"First call","previousStart":"2027-01-04T09:00:00.000Z","start":"2027-01-05T13:00:00.000Z","end":"2027-01-05T13:30:00.000Z","timeZone":"Europe/Amsterdam"}}}
+```
+
+### Read the answer
+
+| Answer | What it means | What to do |
+| --- | --- | --- |
+| 201 `{"id","linked":true}` | It is on its deal | Go on with the next event |
+| 201 `{"id","linked":false,"held":"…"}` | Orbit keeps it open and says why | Go on. A person or the agent joins it once |
+| 201 `{"id":null,"erased":true}` | The person was erased in Orbit after this happened, so nothing was kept | Go on |
+| 201 with `"replayed":true` | It was already received | Go on |
+| 400 | The body needs a repair; `field` names it | Do not retry this body |
+| 401, 403 | The secret is wrong, or the source was disabled or removed | Stop and tell your owner to connect again |
+| 409 | The same `eventId` came with another body. The first one stands | Go on |
+| 413 | The body is over 262144 bytes | Do not retry this body |
+| 429, 503, no answer | Orbit is busy or away | Retry the same body later, in order. Orbit accepts events of any age |
+
+### Which deal it lands on
+
+Orbit never guesses. It takes the deal in `record`; otherwise the deal this same call or offer is already on, also after the deal closed; a payment follows its offer; otherwise the only open deal of the contact with exactly this address, or their only deal when none is open. In every other case the fact stays open with its reason: nobody has the address, the person has several open deals, or none.
+
+One join settles it, under Review or by an agent with `orbit.sales.join`. Everything else about the same call or offer comes along, and an address that was unknown is kept with that contact, so the next one finds its deal by itself. Orbit looks again each minute, so an open fact also lands by itself once the rules above name one deal.
+
+A closed deal takes the fact and stays closed. A late fact is kept in its place in time and changes nothing newer. A fact never sends a letter, never moves money, and never wins, loses or reopens a deal.
+
+### Share a stop
+
+`POST https://<orbit>/api/v1/signals/<source-id>/stops`, signed the same way. Do both of these:
+
+- Tell Orbit when somebody asked your tool for no more email: `{"stopped":[{"email":"reader@example.com","at":"2026-12-23T04:26:38.000Z"}]}`, up to 50 at once. When you connect, send the ones you already have.
+- Ask before each letter your tool sends: `{"emails":["reader@example.com"]}`, up to 50 at once. Orbit answers who stopped, wherever they said it: `{"recorded":0,"known":0,"lifted":0,"stopped":[{"email":"reader@example.com","since":"2026-12-23T04:27:02.118Z"}]}`. Do not write to them. A letter that answers what the person themselves did after `since`, such as the confirmation of a booking they just made, may still go. When Orbit does not answer, wait with letters the company starts.
+
+An empty body `{}` is a connection check. Only stops travel. Permission given in one tool is never passed to another, and a stop that a person at the company has since lifted in Orbit does not come back when it is sent again with its old date. Somebody Orbit simply has no permission to email is not listed: only people who asked are. For an address nobody in Orbit has, Orbit keeps a keyed proof and not the address.
+
+### When somebody is erased
+
+Erasing a contact in Orbit removes these facts with them. What another tool still sends about the time before that is answered and not kept. Orbit does not erase anything in the other tool: erase the person there too. Erasing somebody in the other tool does not erase what it already sent here.
+
 ## Mail and calendar capture
 
 `/app/capture` starts with one action, a private Orbit address: mail sent, BCC'd or forwarded to it (by Cloudflare Email Routing or signed SendGrid Inbound Parse) is captured with the same rules as a file, a forwarded message counts as coming from the sender it names, and a Gmail forwarding confirmation is shown with its code. A calendar's private iCal link is read about every 15 minutes. Google and Microsoft accounts connect through a guided, one-provider setup at `/app/capture/connect/google` or `/microsoft`. Reviewing proposed changes is its own page, `/app/capture/review`. Capture also takes `.eml` files, an mbox or `.ics` files from the owner's own mailbox and calendar exports. Only items with a participant who is a known contact (exact email) or at a known company (exact domain) are stored; the result says how many were not stored and why. A reply to an Orbit send attaches to its thread, a delivery report for an Orbit send records the bounce, and a reply or booked meeting stops that person's scheduled sends at once. Every other change is a proposal with its evidence that a person accepts, edits or declines. Capture never drafts or sends, and never makes a contact contactable. CONTRACT.md CAPTURE-001 to CAPTURE-007 define it.

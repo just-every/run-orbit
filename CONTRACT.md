@@ -270,7 +270,7 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### RECORD-012 — Contactability
 
-**Requirement.** A contact is contactable or do-not-contact. An operator can set do-not-contact at any time, and an unsubscribe event that identifies the person (OUT-012, OUT-020) or a permanent bounce also sets it, for that person only. An opt-out that cannot name one recipient of a multi-recipient message pauses those recipients' scheduled work rather than suppressing them (OUT-031). No operation sends customer email to a do-not-contact contact, the state is shown wherever the contact appears, and only an operator can clear it. A contact an operator creates by hand on a record page or through the Records API starts contactable unless the operator chooses do-not-contact or its address matches a retained suppression proof, in which case it starts do-not-contact; other doors state their own default (RECORD-008, CAPTURE-005, CAPTURE-012, FORM-001, OUT-019).
+**Requirement.** A contact is contactable or do-not-contact. An operator can set do-not-contact at any time, and an unsubscribe event that identifies the person (OUT-012, OUT-020), a stop a connected source reports (SIGNAL-009) or a permanent bounce also sets it, for that person only. A stop that was cleared here later is not set again by the same older report. An opt-out that cannot name one recipient of a multi-recipient message pauses those recipients' scheduled work rather than suppressing them (OUT-031). No operation sends customer email to a do-not-contact contact, the state is shown wherever the contact appears, and only an operator can clear it. A contact an operator creates by hand on a record page or through the Records API starts contactable unless the operator chooses do-not-contact or its address matches a retained suppression proof, in which case it starts do-not-contact; other doors state their own default (RECORD-008, CAPTURE-005, CAPTURE-012, FORM-001, OUT-019).
 
 **Acceptance.**
 1. Set do-not-contact, process unsubscribe and permanent-bounce events, then try immediate and scheduled sending; all remain blocked until an explicit current-state clear.
@@ -294,11 +294,12 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### SIGNAL-002 — Signal types
 
-**Requirement.** Orbit accepts form submissions; email sent, opened, replied, bounced, and unsubscribed events; meeting viewed, booked, rescheduled, completed, missed (no-show), and canceled events; page views; chats; content downloads; and firmographic changes. A source can add a type namespaced to itself, which changes no existing type. An event whose type is neither standard nor namespaced is rejected with 400. A later event from the same source can take back that source’s earlier attendance mark (completed or no-show): the earlier signal stays with its payload, is marked withdrawn, and counts in no score.
+**Requirement.** Orbit accepts form submissions; email sent, opened, replied, bounced, and unsubscribed events; meeting viewed, booked, rescheduled, completed, missed (no-show), and canceled events; proposal sent, opened, changed, signed, declined, withdrawn, and expired events; payment received and refunded events; page views; chats; content downloads; and firmographic changes. A proposal or payment event names the offer or payment it is about, and a meeting event can name its call; an amount is a whole number of the currency's smallest unit with its currency, and what a source leaves out stays unknown and is never shown as zero. A source can add a type namespaced to itself, which changes no existing type. An event whose type is neither standard nor namespaced is rejected with 400. A later event from the same source can take back that source’s earlier attendance mark (completed or no-show): the earlier signal stays with its payload, is marked withdrawn, and counts in no score.
 
 **Acceptance.**
 1. Submit every standard type, a source-namespaced type and an unknown type; accept the first two classes and reject the unknown without writes.
 2. Mark a meeting completed, then correct it as a no-show from the same source; the deal’s score and queue reason stop resting on the withdrawn mark, and a second correction of it is refused.
+3. Send a signed offer with its tax and currency, a deposit and a payment without an amount; read the first two with their amounts and the third as unknown, and see an amount without a currency refused by field.
 
 #### SIGNAL-003 — Idempotency
 
@@ -309,10 +310,11 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### SIGNAL-004 — Linking
 
-**Requirement.** A signal links first by an Orbit record ID the source supplies, then by RECORD-003. A uniquely linked signal appears once on that record's timeline. A signal with no unique match is held in the unlinked queue, where it changes no score; an operator linking it later appends it to the chosen record's timeline exactly once and triggers one evaluation.
+**Requirement.** A signal links first by an Orbit record ID the source supplies, then by RECORD-003. A uniquely linked signal appears once on that record's timeline. A signal with no unique match is held in the unlinked queue, where it changes no score; an operator linking it later appends it to the chosen record's timeline exactly once and triggers one evaluation. An event about one call, offer or payment belongs to one opportunity: the one the source names, else the one the same call or offer is already on, else, for the contact with exactly that address, their only open opportunity, or their only one when none is open. Any other stays held with its reason, and one join by an operator or their agent settles everything held about that call or offer and keeps an unknown address with the chosen contact. Such an event sends nothing, moves no money, and wins, loses or reopens no opportunity.
 
 **Acceptance.**
 1. Ingest exact, ambiguous and unknown identities; verify linked and held queues, then manually link the held event once and inspect evaluation.
+2. Send a call for an unknown address and one for a person with two open deals; both stay held with a reason, one join each settles them with their later events, and the next event from that address links by itself.
 
 #### SIGNAL-005 — Event time
 
@@ -320,6 +322,7 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 **Acceptance.**
 1. Deliver older evidence after newer evidence and inspect chronological history and fresh evaluation without overwriting later record state.
+2. Deliver a call's move before its booking; the call stands at the moved time, and the booking is marked as late in its own place.
 
 #### SIGNAL-006 — Evidence confidence
 
@@ -344,10 +347,11 @@ The primary journey: Bring customer records across, qualify a sourced prospect, 
 
 #### SIGNAL-009 — Signed sources
 
-**Requirement.** Supersedes BASE-ACCESS-004 for the paths the signed signal door and the signed mail-event door only: a request there is authorized by a signature from a source or mail provider configured in this deployment (or, at a source’s the source’s automation door endpoint only, its current private secret in an HTTPS Authorization Bearer header) instead of an operator session, and may write only signals, delivery states, and their timeline entries. A source the installation owner marked as sending website enquiries may also add an enquiry’s contact and open deal, by the identity, ownership and suppression rules of FORM-003 and FORM-004, and read back that enquiry’s outcome by its own id without personal data; only a line of its accepted words that starts “Reply to this enquiry, not marketing: ” permits one direct answer, only a line that starts “Email marketing: ” permits marketing, and any other wording permits neither. The separately scoped application-delegation boundary below is the only additional authorization exception. Authenticated mail callbacks report only the input position and disposition per item alongside the transport acknowledgement. An unchanged held receipt stays held. Check delivery identifiers across both stores and require the saved recipient. Preserve independent recipient stops even for a late report.
+**Requirement.** Supersedes BASE-ACCESS-004 for the paths the signed signal door and the signed mail-event door only: a request there is authorized by a signature from a source or mail provider configured in this deployment (or, at a source’s the source’s automation door endpoint only, its current private secret in an HTTPS Authorization Bearer header) instead of an operator session, and may write only signals, delivery states, and their timeline entries. A source the installation owner marked as sending website enquiries may also add an enquiry’s contact and open deal, by the identity, ownership and suppression rules of FORM-003 and FORM-004, and read back that enquiry’s outcome by its own id without personal data; only a line of its accepted words that starts “Reply to this enquiry, not marketing: ” permits one direct answer, only a line that starts “Email marketing: ” permits marketing, and any other wording permits neither. A configured source may also report addresses whose owner asked it for no more email, which records the stop for exactly those addresses, and may ask which of the addresses it names asked for none anywhere; the answer names only those and when, and carries no permission. The separately scoped application-delegation boundary below is the only additional authorization exception. Authenticated mail callbacks report only the input position and disposition per item alongside the transport acknowledgement. An unchanged held receipt stays held. Check delivery identifiers across both stores and require the saved recipient. Preserve independent recipient stops even for a late report.
 
 **Acceptance.**
 1. Exercise signed callbacks and HTTPS source-scoped automation; refuse invalid, disabled and rotated authority while retaining native session and ownership checks.
+2. Report a stop from one source and ask from another; it is named under every address of that person, somebody who merely has no permission is not named, and a removed source is refused.
 
 ### Mail and calendar capture
 
@@ -2194,6 +2198,8 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | `orbit.proposals.list` | Read each recorded proposal with its latest saved outcome | SIGNAL-001 | standard | available |
 | `orbit.signals.read` | Read a signal, its links or a linked reply with an optional observation cutoff | SIGNAL-001 | standard (+ sensitive for reply text) | available |
 | `orbit.waiting.list` | See enquiries and replies still waiting for an answer, oldest first | SIGNAL-009, PROSPECT-003 | standard | available |
+| `orbit.sales.list` | See each deal's calls, offers and payments from connected tools, and what no deal was found for | SIGNAL-004, SIGNAL-005 | standard | available |
+| `orbit.sales.join` | Say which deal a held call, offer or payment belongs to, or start one | SIGNAL-004, RECORD-012 | standard | available |
 | `orbit.enquiries.list`, `orbit.enquiries.read` | Find website enquiries without a deal id, then read one and its outcome | SIGNAL-009, PROSPECT-003 | standard (+ sensitive for the enquiry text) | available |
 | `orbit.prospects.continue` | Answer or write to a person in conversation or a client, or submit a single unanswered follow-up | OUT-001, OUT-003, OUT-004, PROSPECT-005, PROSPECT-006, PROSPECT-008 | external | available |
 | `orbit.prospects.list` | Read lead supply or compare verified conversations by source | PROSPECT-001, PROSPECT-006 | standard (+ sensitive for comparison) | available |

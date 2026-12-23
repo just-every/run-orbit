@@ -1,9 +1,10 @@
+import {attention,newFromTool} from '../ingestion/sales-facts';
 import {customerSignalSql} from '../signals/test-events';
 import {weights} from '../workbench/policies';
 
 /** Queue reasons that rest on something the customer did, so a planned next step can answer them. */
-const customerReasons = ['Customer reply','Email replied','Form submitted','Meeting booked','Meeting completed','Meeting no-show','Priority band rose'];
-const customerTypes = [...Object.entries(weights).filter(([,weight])=>weight>0).map(([type])=>type),'meeting.no_show'];
+const customerReasons = ['Customer reply','Email replied','Form submitted','Meeting booked','Meeting completed','Meeting no-show','Priority band rose',...Object.values(attention),newFromTool];
+const customerTypes = [...Object.entries(weights).filter(([,weight])=>weight>0).map(([type])=>type),'meeting.no_show',...Object.keys(attention)];
 const waiting = (title:string) => `Waiting for: ${title.slice(0,160)}`;
 
 export interface HandoffQueue {

@@ -509,6 +509,56 @@ stop or are refused, or when its deal closes. An answer given by phone does not
 show here. Orbit does not email or text anybody about a new enquiry, so an agent
 that does not look does not know.
 
+`open_facts` counts calls, offers and payments from other tools that no deal
+could be found for. The next section settles them.
+
+### See each deal’s calls, offers and money
+
+When the owner connected the company’s calendar, offer tool or payment tool
+([how, and what any tool can send](../SIGNALS-AND-OUTREACH.md#calls-offers-and-payments-from-another-tool)),
+`orbit.sales.list` (`signals:read`) answers in one call who is where. Do not
+copy a call, an offer or a payment into a deal by hand.
+
+```json
+{"name":"orbit.sales.list","arguments":{"since":"2026-12-19T09:00:00Z"}}
+```
+
+- `deals`: each deal with its `calls`, `offers` and `payments` as they stand
+  now, each with its `source`, when it happened there and when Orbit got it.
+  `todo` is what is left for the company. `by: "agent"` marks an offer that was
+  written down with `orbit.proposals.record`.
+- `came_in`: received and returned money per currency, over everything asked
+  for. Amounts are in the currency’s smallest unit; `tax_minor` is inside them.
+- `open`: facts that belong to nobody known here, or to more than one deal, with
+  the reason. They are on no deal until somebody joins them.
+- `still_waiting`: how many enquiries and replies wait for an answer.
+  `orbit.waiting.list` names them.
+- `tools`: when each connected tool was last heard.
+- `null` means the tool did not say it. It is never zero.
+
+Pass the last `as_of` as `since` for only the deals that changed after it. A
+fact arrives within about two minutes of the change with the tools that check
+every minute. Each one is also an event in
+[`orbit.events.list`](#identity-and-policy): `meeting.*`, `proposal.*`,
+`payment.*`, and `contact.stopped` when somebody asked a connected tool for no
+more email. Its evidence is the signal, for `orbit.signals.read`.
+
+Settle an open one once with `orbit.sales.join` (`records:write`):
+
+```json
+{"name":"orbit.sales.join","arguments":{"signal_id":"S","opportunity_id":"D","idempotency_key":"join-S"}}
+```
+
+Everything else about the same call or offer comes along. An unknown address is
+kept with that contact, so the next fact finds its deal by itself. Add
+`contact_id` when the deal has several people. Leave `opportunity_id` out for
+somebody new: this starts a deal and a contact that may not be emailed yet.
+Join only what you know belongs together; ask the company when you do not.
+
+A signature brings the deal to NOW and closes nothing: [close it](#close-a-deal)
+when it is decided. An open deal also comes to NOW for a cancelled or missed
+call and a declined offer. No fact sends anything or moves money.
+
 ### Answers after a form changed or went
 
 Someone who asked through one of Orbit’s own forms may be answered once, by the
@@ -1239,8 +1289,10 @@ review fresh input after upgrading again. The earlier preview can again include 
 ## Take a deal through a proposal
 
 Orbit does not make proposals. When the company makes them in another tool
-that you can also use, you carry the facts between the two. Nothing connects
-them behind your back, and Orbit works the same without one. You need
+that you can also use, make the proposal there from the deal. If the owner
+connected that tool, what happens to the proposal
+[shows on the deal by itself](#see-each-deals-calls-offers-and-money): skip
+steps 2 and 3. If not, you carry the facts, and Orbit works the same. You need
 `records:read` and `records:write` as a full operator's agent.
 
 1. **Take the facts from the deal.** `orbit.records.read` with
