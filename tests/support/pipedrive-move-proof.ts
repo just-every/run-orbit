@@ -27,7 +27,7 @@ const exports = {
  activities:['Activity - ID,Activity - Subject,Activity - Type,Activity - Due date,Activity - Due time,Activity - Duration,Activity - Done,Activity - Marked as done time,Activity - Assigned to user,Deal - ID,Person - ID,Organization - ID,Activity - Note',
   '31,Measure the foyer,Site visit,2027-01-07,09:30,01:30,To do,,Tess Seller,21,12,2,<p>Bring the <b>meter</b></p>','32,Send the drawing,Task,2027-01-08,,,To do,,Tess Seller,21,,,',
   '33,Lunch with nobody,Meeting,2027-01-11,12:00,01:00,To do,,Tess Seller,,,,','34,Asked about price,Call,2026-12-01,10:00,00:15,Done,2026-12-01 10:20:00,Tess Seller,21,12,,','35,Overdue call,Call,2026-12-10,11:00,,To do,,Former Colleague,,11,,'],
- notes:['Note - ID,Note - Content,Note - Add time,Note - User,Deal - ID,Person - ID,Organization - ID','41,<div>Prefers <b>grey</b> panels</div>,2026-11-20 14:00:00,Tess Seller,21,,'],
+ notes:['Note - ID,Note - Content,Note - Add time,Note - User,Deal - ID,Person - ID,Organization - ID,Lead - ID','41,<div>Prefers <b>grey</b> panels</div>,2026-11-20 14:00:00,Tess Seller,21,,,','43,Asked for a quote by phone,2026-12-15 10:05:00,Tess Seller,,,,51'],
  leads:['Lead - ID,Lead - Title,Lead - Owner,Person - ID,Organization - ID,Lead - Lead created','51,Second floor,Tess Seller,11,1,2026-12-15 10:00:00'],
 };
 const base = {account, currency:'EUR', files:Object.fromEntries(Object.keys(exports).map(name=>[name,`${name}.csv`])), stopColumns:['Person - Do not call'], visits:['Meeting','Site visit']};
@@ -54,7 +54,7 @@ export async function pipedriveMove(f:Fixture){
   // Without the owner's choices the copies are listed, and a deal Orbit cannot price honestly stays behind by name.
   const first = await read(choices), look = await planMove(f.request,first);
   assert.deepEqual([look.sharedWebsites.length,look.sharedAddresses.length],[1,1]);
-  assert.deepEqual(look.staysBehind.map(id).sort(),['activity 33','deal 23','deal 24','lead 51']);
+  assert.deepEqual(look.staysBehind.map(id).sort(),['activity 33','deal 23','deal 24','lead 51','note 43']);
   const rated = await planMove(f.request,await read({...choices,rates:{GBP:'1.2'}}));
   assert.deepEqual([rated.open,rated.staysBehind.map(id).includes('deal 23')],[{deals:2,value:'22100.50'},false],'A stated rate brings the pounds in at their worth');
 
@@ -83,6 +83,7 @@ export async function pipedriveMove(f:Fixture){
   const person = (source:string) => f.db.prepare('SELECT contactability,phone FROM contacts WHERE id=?').bind(record('contact',source)).first<any>();
   assert.deepEqual((await Promise.all(['11','13','14'].map(person))).map(row=>row.contactability),['contactable','do_not_contact','do_not_contact']);
   assert.ok(await f.db.prepare("SELECT 1 FROM crm_import_stops WHERE value_json LIKE '%bo@home.example.test%'").first(),'Every address of a stopped person is stopped');
+  assert.ok(await f.db.prepare("SELECT 1 FROM timeline_entry_records r JOIN timeline_entries t ON t.id=r.timeline_entry_id WHERE r.record_type='opportunity' AND r.record_id=? AND t.payload_json LIKE '%Asked for a quote by phone%'").bind(record('deal','lead-51')).first(),'What was written on a lead comes with it');
 
   const after = await rows();
   await applyMove(f.request,source,new Set(plan.staysBehind.map(id)),progress,async()=>{});
