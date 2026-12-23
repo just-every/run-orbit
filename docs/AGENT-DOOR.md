@@ -528,8 +528,12 @@ result before deciding what to do next. Respect approval holds and Stop.
 Call `orbit.waiting.list` (`signals:read`) at the start of every turn. It lists
 what people sent and nobody has answered yet, oldest first: enquiries from
 website tools (`enquiry`), submissions of Orbit’s own forms (`form`), each
-person’s latest unanswered reply (`reply`), and letters a person has to link
-first (`unlinked`). Each item has `name`, `contact_id`, `opportunity_ids`,
+person’s latest unanswered reply (`reply`), letters a person has to link
+first (`unlinked`), and last letters that came with the history from another
+CRM and have no email to the person after them (`brought`). A brought letter is
+listed when it is at most 30 days old, or at any age while the person is on an
+open deal. Read it with `orbit.records.history` of the contact. You can save the
+answer and a person sends it. Each item has `name`, `contact_id`, `opportunity_ids`,
 `received_at` and `waited_hours`. `can_answer` comes with `answer_with`, the
 tool and IDs for the answer, or with `why_not`. The sending tool checks
 everything again.
@@ -545,7 +549,8 @@ Pass the last `as_of` as `since` for only what arrived after it. `total` and
 
 One email answers everything the person sent before it, so cover all their items
 in it. An item leaves the list when an email goes to the person, when they book,
-stop or are refused, or when its deal closes after it came. An answer given by
+stop or are refused, or when its deal closes after it came and no answer to it
+is saved. A saved answer keeps it listed until it is sent or discarded. An answer given by
 phone does not show here. For one that needs no email, or not yet, save a
 [handoff](#act-on-a-reply) on its open deal with the item’s `id` in `evidence`:
 `completed` when it is dealt with, or `open` with the `dueAt` on which you will

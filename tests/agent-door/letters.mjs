@@ -82,6 +82,7 @@ try {
     // A letter saved and never sent is named until it goes, so nobody reports it as sent.
     await customer(later, {text: 'Yes, write to me again after April 15.'});
     const saved = await desk.draft(later, 'Workshop information', 'We will.'), unsent = async () => (await desk.start()).drafts.unsent.filter(letter => letter.draft_id === saved.id).length;
+    extra.draft = saved;
     extra.saved = await unsent();
     extra.listed = [await desk.waits(later)];
     await desk.later(later, instant(5, 9));
@@ -93,7 +94,15 @@ try {
 
   // Next Monday: something new to tell everybody who did not ask for quiet. The stranger gets the one follow-up.
   await at(7, 10);
-  if (more) extra.listed.push(await desk.waits(later));
+  if (more) {
+    extra.listed.push(await desk.waits(later));
+    // The deal is won while the answer is still a draft: they wait until a person sends it.
+    await close(later, 'won');
+    extra.listed.push(await desk.waits(later));
+    extra.agentSends = await desk.send(later, extra.draft);
+    extra.ownerSends = await owner.send(extra.draft.id);
+    extra.listed.push(await desk.waits(later));
+  }
   await together(by('answer', 'away'), async l => {
     found[l.key].new = await write(people[l.key], 'A date for the spring workshop', 'We have a date in spring. Would you like a place?', reading[l.reads]);
   });
@@ -111,6 +120,9 @@ try {
       {p: unwelcome, direction: 'received', at: instant(-30, 12), text: 'Please stop writing to me.'}, {p: untouched, direction: 'sent', at: instant(-30, 12), text: 'Hello.'},
       {p: wrote, direction: 'unlinked', at: instant(7, 12), text: 'Do you also work on Saturdays?'}]);
     await at(8, 11);
+    // Their last letter came with the history, so they wait. Whoever we wrote to last does not.
+    [extra.brought] = await desk.waiting(moved);
+    extra.quiet = [await desk.waits(followed), await desk.waits(untouched)];
     extra.newer = await write(moved, 'A new workshop', 'We have something new.');
     extra.followed = await write(followed, 'Workshop information', 'Did you see the guide?');
     extra.oldStop = await write(unwelcome, 'Workshop information', 'Did you see the guide?');
@@ -136,7 +148,13 @@ try {
   for (const l of letters) check(l);
   if (more) {
     assert.equal(extra.saved, 1);
-    assert.deepEqual(extra.listed, [true, false, true]);
+    // Listed, planned for later, due again, still listed once the deal is won, and gone when the saved answer is sent.
+    assert.deepEqual(extra.listed, [true, false, true, true, false]);
+    assert.match(extra.agentSends.refused, /out of date/);
+    assert.equal(extra.ownerSends.state, 'accepted', extra.ownerSends.refused);
+    assert.deepEqual([extra.brought.kind, extra.brought.can_answer, extra.brought.opportunity_ids], ['brought', false, [moved.opportunityId]]);
+    assert.match(extra.brought.why_not, /came with the history from another CRM/);
+    assert.deepEqual(extra.quiet, [false, false]);
     assert.equal(extra.second.state, 'accepted');
     assert.ok(extra.third.refused);
     assert.equal(extra.arrived, 'unlinked');

@@ -53,7 +53,7 @@ export function personBlocked(row:PersonRow,deals:Deal[],person:string){
  if(!row.same_address)return 'The contact now has a different email address than the enquiry. A person checks which is right.';
  if(row.stopped)return 'The person replied, booked a meeting or asked to stop after sending it. Read the deal before anything else.';
  const open=deals.filter(deal=>deal.lifecycle==='open');
- if(!open.length)return 'No open deal is linked to it.';
+ if(!open.length)return 'No open deal is linked to it, so you cannot send the answer. A person can open a saved answer, confirm it and send it.';
  const mine=open.filter(deal=>deal.owner_id===person);
  if(!mine.length)return open.some(deal=>!deal.owner_id)?`Its open deal has no owner. If it is yours to work, set owner_id to ${person} with orbit.records.update (records:write), then answer.`
   :'Its open deal belongs to another seller. Its owner answers, or a person assigns the deal to you.';

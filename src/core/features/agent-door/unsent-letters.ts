@@ -9,6 +9,10 @@ const stores = [
   ['record_mail_drafts','record_mail_outbound_messages','coalesce(d.opportunity_id,x.history_opportunity_id)','LEFT JOIN record_mail_context x ON x.draft_id=d.id'],
 ] as const;
 
+/** Somebody saved an email to this person at or after that time, and nobody declined to send it. */
+export const answerSaved = (contact:string,at:string) => `EXISTS(SELECT 1 FROM (${stores.map(([drafts]) => `SELECT id,revision,recipient_contact_id,created_at FROM ${drafts}`).join(' UNION ALL ')}) saved
+  WHERE saved.recipient_contact_id=${contact} AND saved.created_at>=${at} AND (saved.id,saved.revision) NOT IN(SELECT draft_id,revision FROM (${declinedDrafts})))`;
+
 /** Letters this person saved to somebody already written to that neither went nor leave by themselves: the send was
  * refused, failed or was never tried. One that waits for a person's yes is on its way, until the request runs out or is
  * withdrawn. A later email to the same person takes the place of an earlier draft. */

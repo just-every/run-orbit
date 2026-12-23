@@ -5,15 +5,17 @@ import {websiteEnquiryBasis} from '../ingestion/source-authority';
 import {formBlocked,formFacts,inquiryDisclosure,type FormFacts} from '../prospecting/inquiry-authority';
 import {customerSignalSql} from '../signals/test-events';
 import {conversationMail} from './conversation-history';
+import {broughtAnswers,broughtWaiting} from './brought-letters';
 import {askedToStop} from './correspondence';
 import {askedToLeave,enquirer,personBlocked,personFacts,projectEnquiries,type Deal,type PersonRow} from './enquiries';
 import {fullSeller} from './evidence';
 import {lastAnswers} from './mail-since';
 import {answerScope,conversationTool} from './prospect-conversation';
 import {items,objectSchema,resultSchema,standard,textOrNull} from './records';
+import {answerSaved} from './unsent-letters';
 
-/** The deal it came to was decided afterwards, so nobody is waiting on it. */
-const decided=(signal:string)=>`(EXISTS(SELECT 1 FROM signal_links l JOIN opportunities o ON o.id=l.record_id WHERE l.signal_id=${signal}.id AND l.record_type='opportunity' AND o.closed_at>=${signal}.received_at)
+/** The deal it came to was decided afterwards, so nobody is waiting on it, unless an answer to its writer c is saved and has not gone. */
+const decided=(signal:string)=>`(NOT ${answerSaved('c.id',`${signal}.received_at`)} AND EXISTS(SELECT 1 FROM signal_links l JOIN opportunities o ON o.id=l.record_id WHERE l.signal_id=${signal}.id AND l.record_type='opportunity' AND o.closed_at>=${signal}.received_at)
    AND NOT EXISTS(SELECT 1 FROM signal_links l JOIN opportunities o ON o.id=l.record_id WHERE l.signal_id=${signal}.id AND l.record_type='opportunity' AND o.lifecycle='open'))`;
 const unanswered=(contact:string,at:string)=>`COALESCE((SELECT a.at FROM answers a WHERE a.contact_id=${contact}),'')<${at}`;
 /** A handoff on its deal cites it and is done, or says when to come back to it. */
@@ -23,6 +25,7 @@ const planned=(signal:string,now:string)=>`EXISTS(SELECT 1 FROM signal_links l J
    WHERE l.signal_id=${signal}.id AND l.record_type='opportunity')`;
 /** Everything people sent that nobody has answered yet. Spam never becomes a signal, so it is never here. */
 const waiting=(now=new Date().toISOString())=>`WITH answers AS MATERIALIZED (${lastAnswers}),
+ ${broughtWaiting(now)},
  waiting AS (
   SELECT CASE WHEN s.linking_basis='${websiteEnquiryBasis}' THEN 'enquiry' ELSE 'form' END AS kind,s.id,c.id AS contact_id,c.name,s.received_at
    FROM signals s ${enquirer}
@@ -39,8 +42,10 @@ const waiting=(now=new Date().toISOString())=>`WITH answers AS MATERIALIZED (${l
        AND (later.type<>'meeting.booked' OR later.occurred_at>=s.occurred_at)
       OR later.type='email.replied' AND (later.received_at,later.id)>(s.received_at,s.id)))
   UNION ALL
-  SELECT 'unlinked',u.id,c.id,c.name,u.occurred_at FROM unlinked_replies u JOIN contacts c ON c.email_key=lower(trim(u.sender)) AND c.contactability='contactable' WHERE u.opportunity_id IS NULL)`;
-interface Waiting {kind:'enquiry'|'form'|'reply'|'unlinked';id:string;contact_id:string|null;name:string|null;received_at:string}
+  SELECT 'unlinked',u.id,c.id,c.name,u.occurred_at FROM unlinked_replies u JOIN contacts c ON c.email_key=lower(trim(u.sender)) AND c.contactability='contactable' WHERE u.opportunity_id IS NULL
+  UNION ALL
+  SELECT 'brought',id,contact_id,name,at FROM brought_waiting)`;
+interface Waiting {kind:'enquiry'|'form'|'reply'|'unlinked'|'brought';id:string;contact_id:string|null;name:string|null;received_at:string}
 
 const hours=(since:string)=>Math.max(0,Math.round((Date.now()-Date.parse(since))/360_000)/10);
 
@@ -89,9 +94,9 @@ async function replies(db:D1Database,ids:string[],person:string,scopes:readonly 
 
 async function details(db:D1Database,rows:Waiting[],ctx:ToolContext){
  const ids=(kind:Waiting['kind'])=>rows.filter(row=>row.kind===kind).map(row=>row.id),person=ctx.person.id;
- const [website,own,letters]=await Promise.all([
+ const [brought,website,own,letters]=await Promise.all([broughtAnswers(db,rows.filter(row=>row.kind==='brought')),
   ids('enquiry').length?projectEnquiries(db,ids('enquiry'),ctx):[],ids('form').length?formAnswers(db,ids('form'),person):[],ids('reply').length?replies(db,ids('reply'),person,ctx.scopes):[]]);
- return new Map<string,Detail>([...own,...letters,...website.map(item=>
+ return new Map<string,Detail>([...brought,...own,...letters,...website.map(item=>
   [item.id,{opportunity_ids:item.opportunity_ids,answer:'why_not' in item?{why_not:item.why_not!}:{answer_with:item.answer_with}}] as [string,Detail])]);
 }
 
@@ -101,8 +106,8 @@ export function waitingTools(bindings:PlatformBindings){
  return [defineTool({
   name:'orbit.waiting.list',title:'See who is waiting for an answer',
   description:'Call this at the start of every turn. Lists enquiries (website tools and Orbit’s own forms) and replies that nobody has answered yet, oldest first, with how long each has waited, whether you can answer it now, and with what call or why not. A form that has since changed or been taken down does not close what people asked through it. An answer goes at any time, also at the weekend. '
-   +'Pass the last as_of as since for only what arrived after it; total still counts everything waiting. Read the words first: orbit.enquiries.read for kind enquiry, orbit.forms.submissions for form, orbit.signals.read for reply. kind unlinked is a letter a person has to link first. '
-   +'One email answers everything the person sent before it, so cover all their items in it. An item leaves the list when it is answered, the person books, stops or is refused, or its deal closes after it came. When it needs no email, or not yet, cite its id in a handoff on its open deal (orbit.handoffs.upsert): completed when it is dealt with, open with a future dueAt when you will come back to it. '
+   +'Pass the last as_of as since for only what arrived after it; total still counts everything waiting. Read the words first: orbit.enquiries.read for kind enquiry, orbit.forms.submissions for form, orbit.signals.read for reply. kind unlinked is a letter a person has to link first. kind brought is a person’s last letter in the history from another CRM with no email to them after it, listed when it is at most 30 days old or they are on an open deal: read it with orbit.records.history of the contact. '
+   +'One email answers everything the person sent before it, so cover all their items in it. An item leaves the list when it is answered, the person books, stops or is refused, or its deal closes after it came and no answer is saved. A saved answer keeps it here until it is sent or discarded. When it needs no email, or not yet, cite its id in a handoff on its open deal (orbit.handoffs.upsert): completed when it is dealt with, open with a future dueAt when you will come back to it. '
    +'An offer sent from another tool does not take an item off, since the person may have asked for more than the offer covers: compare the two. '
    +'open_facts counts calls, offers and payments from other tools that nobody could place on a deal yet. Settle those first in orbit.sales.list: somebody here may already have booked from another address.',
   scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-009','PROSPECT-003'],untrusted:true,

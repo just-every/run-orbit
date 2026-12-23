@@ -81,10 +81,10 @@ export async function correspondent() {
     }
     return {replies, messages};
   }
-  async function submit(p, subject, body, how, answers) {
+  async function submit(p, subject, body, how, answers, before) {
     const {replies, messages} = await read(p), reply = answers ? replies[0] : null;
     if (answers && !reply) return {refused: 'The tools show no letter from this person.'};
-    const saved = await draft(p, subject, body);
+    const saved = before ?? await draft(p, subject, body);
     if (saved.refused) return saved;
     const evidence = optionalEvidence ? null : p.firstEmailEvidenceId;
     const args = {id: saved.id, revision: saved.revision, opportunity_id: p.opportunityId, contact_id: p.contactId,
@@ -121,6 +121,9 @@ export async function correspondent() {
     lead, first, contact, customer, sent, instant, draft,
     start: () => act('start.read', {}, 'records:read'),
     waits: async p => (await act('waiting.list', {limit: 50}, 'signals:read')).waiting.some(item => item.contact_id === p.contactId),
+    waiting: async p => (await act('waiting.list', {limit: 50}, 'signals:read')).waiting.filter(item => item.contact_id === p.contactId),
+    /** The agent sends an answer it saved before. */
+    send: (p, saved) => submit(p, saved.subject, saved.body, undefined, true, saved),
     /** Their latest letter needs no email now: come back to it on that date. */
     async later(p, dueAt) {
       const target = `opportunities/${p.opportunityId}/handoffs/${key()}`, {replies: [[letter]]} = await read(p);
@@ -157,6 +160,17 @@ export async function correspondent() {
           .bind(id, at, at, JSON.stringify({subject: 'From the old CRM', direction, text})),
         db.prepare("INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) VALUES(?,'contact',?)").bind(id, p.contactId)];
       }))),
+      /** The owner reads a saved email again on its own page, confirms it and sends it. */
+      async send(id) {
+        const page = async () => (await (await native('drafts/' + id)).json()).draft, {revision, updatedAt, recipientContactId, recipientEmail, subject, body} = await page();
+        const reviewed = await worker.native(`/api/v1/workbench/drafts/${id}/review`, {revision, reviewedUpdatedAt: updatedAt, recipientContactId, recipientEmail, subject, body});
+        if (!reviewed.ok) return {refused: (await reviewed.json()).error};
+        const now = await page(), {reviewHash} = await (await native(`library/drafts/${id}/render`)).json();
+        await native(`library/drafts/${id}/render`, {revision: now.revision, reviewHash});
+        const {localTime} = await (await native(`workbench/drafts/${id}/approval-preview`)).json();
+        const answer = await worker.native(`/api/v1/workbench/drafts/${id}/approve`, {revision: now.revision, quietHoursConfirmation: localTime}), result = await answer.json();
+        return answer.ok ? result : {refused: result.error};
+      },
       timeline: async p => (await native('records/contact/' + p.contactId)).text(),
     },
     dispose: async () => { await worker.dispose(); await clock.dispose(); },
