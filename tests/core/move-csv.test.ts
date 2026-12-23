@@ -11,7 +11,7 @@ import {launchFixture} from '../support/launch-fixture';
 /** The shapes another CRM exports: its own headers, long IDs, a firm entered twice, and notes and tasks that name one parent of any type. */
 const exported={
  'Accounts.csv':'\uFEFFRecord Id,Account Owner,Account Name,Website\r\nz_1,Ana Reis,Kettle House,https://www.kettle.example.com\r\nz_2,Old Seller,KETTLE HOUSE,www.kettle.example.com\r\nz_3,Ana Reis,"Thames, Larder",',
- 'Contacts.csv':'Record Id,Contact Owner,First Name,Last Name,Account Name.id,Email,Email Opt Out\nz_10,Ana Reis,Anke,Brandt,z_1,anke@kettle.example.com,false\nz_11,Old Seller,Jonas,Voss,z_2,jonas@kettle.example.com,true',
+ 'Contacts.csv':'Record Id,Contact Owner,First Name,Last Name,Account Name.id,Email,Email Opt Out\nz_10,Ana Reis,Anke,Brandt,z_1,anke@kettle.example.com,false\nz_11,Old Seller,Jonas,Voss,z_2,jonas@kettle.example.com,true\nz_12,Ana Reis,Phone,Only,z_1,,false',
  'Leads.csv':'Record Id,Lead Owner,Company,First Name,Last Name,Email,Email Opt Out\nz_50,Ana Reis,Kettle House,Anke,Brandt,anke@kettle.example.com,false\nz_51,Ana Reis,Falk,Ines,Falk,ines@falk.example.com,false',
  'Deals.csv':'Record Id,Deal Owner,Deal Name,Account Name.id,Contact Name.id,Amount,Currency,Exchange Rate,Stage,Closing Date\nz_20,Old Seller,Spring order,z_2,z_10,8421,GBP,0.8,Closed Won,2026-01-12\nz_21,Ana Reis,Next order,z_3,,100.50,USD,,Proposal,2026-03-01\nz_22,Ana Reis,No price yet,z_3,,,EUR,1,Proposal,2026-03-01',
  'Notes.csv':'Record Id,Note Owner,Note Content,Parent ID.id,Created Time\nz_30,Ana Reis,"Half now,\nhalf later",z_20,2026-01-20 16:40:00\nz_31,Ana Reis,Likes a call,z_2,2026-01-21 09:00:00\nz_32,Ana Reis,Met Jonas,z_11,2026-01-22 09:00:00\nz_33,Ana Reis,Met at the fair,z_51,2026-01-23 09:00:00',
@@ -46,8 +46,9 @@ test('RECORD-008 an agent moves another CRM in from its own CSV files',async()=>
   await assert.rejects(planCsvMove(f.request,stranger),/nobody@example.com is not an active seller/);
 
   const source=await read(manifest),review=await planCsvMove(f.request,source),report=csvReport(source,review);
-  assert.deepEqual(report.counts,{company:{input:3,carried:2,notCarried:1},contact:{input:4,carried:3,notCarried:1},deal:{input:3,carried:2,notCarried:1},note:{input:4,carried:4,notCarried:0},task:{input:1,carried:1,notCarried:0}});
-  assert.deepEqual([report.companiesNamedOnlyByPeople,report.email],[1,{permission:'mapped_permission',heldAsDoNotContact:3}],'The plan says which companies it adds and who may not be emailed');
+  assert.deepEqual(report.counts,{company:{input:3,carried:2,notCarried:1},contact:{input:5,carried:4,notCarried:1},deal:{input:3,carried:2,notCarried:1},note:{input:4,carried:4,notCarried:0},task:{input:1,carried:1,notCarried:0}});
+  assert.deepEqual([report.companiesNamedOnlyByPeople,report.email],[1,{permission:'mapped_permission',heldAsDoNotContact:4}],'The plan says which companies it adds and who may not be emailed, also without an address');
+  assert.deepEqual(report.rates,[{rate:'1 GBP = 1.25 EUR',deals:1}],'The rates are those the deals count at');
   assert.equal(report.notCarried.find(row=>row.kind==='deal')?.id,'Deals.csv row 3');
   assert.match(report.notCarried.find(row=>row.kind==='deal')!.reason,/USD/);
   assert.ok(report.notes.some(row=>row.id==='Deals.csv row 4'&&/no amount in the file/.test(row.reason)));
