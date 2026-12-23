@@ -69,7 +69,7 @@ export async function pipedriveMove(f:Fixture){
   assert.equal(await f.db.prepare("SELECT count(*) n FROM opportunities WHERE queue_reason='Opportunity became stale'").first('n'),0,'No deal is called stale before its calls and notes are in');
   assert.deepEqual([applied.counts,applied.open,applied.plannedWork],[plan.counts,plan.open,plan.plannedWork]);
   const task = (source:string) => f.db.prepare('SELECT title,due_at,owner_id,notes FROM sales_tasks WHERE id=?').bind(record('task',source)).first<any>();
-  assert.deepEqual(await task('31'),{title:'Measure the foyer',due_at:'2027-01-07T08:30:00.000Z',owner_id:seller.id,notes:'Site visit. Planned length 01:30\n\nBring the meter'});
+  assert.deepEqual(await task('31'),{title:'Measure the foyer',due_at:'2027-01-07T08:30:00.000Z',owner_id:seller.id,notes:'Site visit. With Ada Rooms. Planned length 01:30\n\nBring the meter'});
   assert.match((await task('32')).notes,/No time was set/);
   assert.equal((await task('35')).owner_id,null,'A former colleague’s work waits for somebody to take it');
   const deal = (source:string) => f.records.detail('opportunity',record('deal',source)).then(found=>({...found.record,custom:JSON.parse(found.record.custom_fields_json)}));

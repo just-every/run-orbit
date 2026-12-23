@@ -7,8 +7,11 @@ export interface Entry {kind:'note'|'call'|'meeting'|'task'; origin:Omit<Finding
 interface Clock {now:number; timezone:string}
 const linked = (links:Links) => !!(links.company_ids || links.contact_ids || links.deal_ids);
 
-/** Work already done becomes history. Work still to do, planned or overdue, becomes a task for the same person at the same hour. */
-export function activities(table:Table, choices:Choices, links:(row:Row)=>Links, {now,timezone}:Clock){
+/**
+ * Work already done becomes history. Work still to do, planned or overdue, becomes a task for the same person at the same hour.
+ * A task in Orbit is on one record, the deal when there is one, so its notes name the person to call or visit.
+ */
+export function activities(table:Table, choices:Choices, links:(row:Row)=>Links, personName:(id:string)=>string, {now,timezone}:Clock){
  const column = (...names:string[]) => find(table.headers,...names), at = (row:Row,name:string|undefined) => name ? row.values[name] : '';
  const [title,type,date,time,done,doneAt,length,who,words,place] = [column('subject'),column('type'),column('due date'),column('due time'),column('done'),column('marked as done time'),column('duration'),column('assigned to user','user'),column('note'),column('location')];
  if(!title || !type || !date || !done) throw new Error(`${table.file} needs the columns Subject, Type, Due date and Done, or nobody can tell planned work from history.`);
@@ -32,7 +35,7 @@ export function activities(table:Table, choices:Choices, links:(row:Row)=>Links,
   }
   if(!at(row,date)) {refuse(`${what} has no due date. Give it one in Pipedrive.`); continue;}
   if(!clock) warnings.push({...origin,reason:'Pipedrive has a day but no time for this. Orbit needs one, so it stands at 09:00 and its notes say so.'});
-  const details = [kind,at(row,place),minutes ? `Planned length ${at(row,length)}` : '',clock ? '' : 'No time was set in Pipedrive.'].filter(Boolean).join('. ');
+  const details = [kind,own.deal_ids && own.contact_ids ? `With ${personName(own.contact_ids)}` : '',at(row,place),minutes ? `Planned length ${at(row,length)}` : '',clock ? '' : 'No time was set in Pipedrive.'].filter(Boolean).join('. ');
   entries.push({kind:'task', origin, cells:{id:row.id,title:subject,text:[details,note].filter(Boolean).join('\n\n'),due_at:sourceInstant(`${at(row,date)} ${clock || '09:00'}`,timezone),
    status:'NOT_STARTED',task_type:call ? 'CALL' : visit ? 'MEETING' : /^e-?mail$/i.test(kind) ? 'EMAIL' : 'OTHER',owner:at(row,who),...own}});
  }
