@@ -34,7 +34,7 @@ export function Score() {
     <section className="ob-section ob-split ob-split--reverse" id="score" aria-labelledby="ob-score-title">
       <div className="ob-section-copy">
         <h2 id="ob-score-title">Every score shows its working.</h2>
-        <p>A score is what customers did, added up: a reply, a booked meeting, a form. Older activity counts for less. Open any deal to see what each one added.</p>
+        <p>A score is what customers did, added up: a reply, a booked meeting, a form. Older activity counts for less each time a deal is scored. Open any deal to see what each one added.</p>
       </div>
       <ScoreDrawing />
     </section>

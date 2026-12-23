@@ -36,7 +36,7 @@ Recording permission is shown separately from attendance. A disabled recording, 
 
 ## How a score works
 
-A score is what customers did, added up. The homepage illustrates this with a booked meeting (`meeting.booked`) adding 36 and a submitted form (`form.submitted`) adding 10. Those are example contributions, not the starting weights in your installation. The default scoring policy starts a new booked meeting at 45, a reply at 40, a form at 25 and a chat at 20. Smaller things like a page view add a little. Older activity counts for less and stops counting after 30 days, so a signal's current contribution can be lower than its starting weight. An unsubscribe or a bounced email takes points away. Your own notes never change a score.
+A score is what customers did, added up. The homepage illustrates this with a booked meeting (`meeting.booked`) adding 36 and a submitted form (`form.submitted`) adding 10. Those are example contributions, not the starting weights in your installation. The default scoring policy starts a new booked meeting at 45, a reply at 40, a form at 25 and a chat at 20. Smaller things like a page view add a little. A deal is scored again when something changes on it. Each time, older activity counts for less, and activity more than 30 days old counts for nothing, so a signal's contribution can be lower than its starting weight. An unsubscribe or a bounced email takes points away. Your own notes never change a score.
 
 Scores run from 0 to 100. A score of 70 or more is high and 40 or more is medium. Open any deal to see what each piece of activity added.
 

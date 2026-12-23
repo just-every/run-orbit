@@ -2549,7 +2549,7 @@ Expose case, evidence and handoff resources with the existing role checks. Publi
 | 3 | When company policy requires approval, Orbit shows the exact customer email for review before sending. | OUT-001 |
 | 4 | 100% free, open source alternative to HubSpot, Pipedrive and Salesforce. | OPS-001, BOUNDARY-001 |
 | 5 | Free on your own computer. Put it online with your own Cloudflare account. No seats. No plans. No fees. MIT licensed to use, change and run. | OPS-001, TEAM-001 |
-| 6 | Every score shows its working. Customer replies, meetings and forms add up; older activity counts for less. | OPP-003, OPP-004 |
+| 6 | Every score shows its working. Customer replies, meetings and forms add up; older activity counts for less each time a deal is scored. | OPP-003, OPP-004 |
 | 7 | Contacts, companies and deals, with your own fields. | RECORD-001 |
 | 8 | Each enquiry lands on the right contact. | FORM-003 |
 | 9 | A reply cancels what you scheduled for that person. | OUT-007 |
