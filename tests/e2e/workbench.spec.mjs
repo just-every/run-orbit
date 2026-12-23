@@ -54,6 +54,11 @@ test('a real account, attributed event and durable reviewed draft can be created
   await expect(value).toHaveValue(/12,000/);
   const persisted=await page.request.get(`/api/v1/records/opportunity/${opportunityId}`);expect((await persisted.json()).record.value_cents).toBe(1200000);
   await page.reload();await expect(page.getByTestId('record-details').getByLabel('Value',{exact:true})).toHaveValue(/12,000/);
+  // Amounts as they are written in Europe and in the US save the money that was meant.
+  for(const [typed,cents] of [['€ 11.500,50',1150050],['12,000',1200000]]){
+   const saved=page.waitForResponse(response=>response.request().method()==='PATCH'&&new URL(response.url()).pathname===`/api/v1/records/opportunity/${opportunityId}`);
+   await value.blur();await value.click();await expect(value).not.toHaveValue(/[^\d.]/);await value.fill(typed);await value.press('Enter');expect((await saved).request().postDataJSON().changes).toEqual({value_cents:cents});
+  }
   await page.getByRole('button',{name:'Add a note',exact:true}).click();
   await page.getByText('Log verified customer activity',{exact:true}).click();
   await page.getByRole('combobox',{name:'Event type',exact:true}).selectOption('email.replied');

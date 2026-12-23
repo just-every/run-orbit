@@ -28,6 +28,14 @@ export function formatCurrency(cents: number, presentation: WorkspacePresentatio
   return parts.map(part => part.type === "currency" && presentation.currency === "AUD" ? "A$" : part.value).join("");
 }
 
+/** Cents in a typed amount, with either mark for thousands or decimals: 9,900.50 and 9.900,50 are the same. Null when it is no clear amount. */
+export function parseAmount(text: string): number | null {
+  const typed = text.replace(/^[^\d.,-]+|[^\d.,]+$/g, "").replace(/[\s'’]/g, "");
+  const amount = /^(\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+)(?:([.,])(\d{1,2}))?$/.exec(typed);
+  if (!amount || (amount[2] && amount[1]!.includes(amount[2]))) return null;
+  return Number(amount[1]!.replace(/[.,]/g, "")) * 100 + Number((amount[3] ?? "").padEnd(2, "0"));
+}
+
 export function label(value: string): string {
   const names: Record<string, string> = {
     'email.replied': 'Replied to by the customer',
