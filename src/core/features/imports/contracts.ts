@@ -4,9 +4,12 @@ export const kinds = ['suppression','company','contact','deal','note','call','me
 export type ImportKind = typeof kinds[number];
 /** What one unit of another currency is worth in the workspace currency. */
 export const importRate = z.string().regex(/^\d{1,9}(\.\d{1,12})?$/).refine(rate=>Number(rate)>0);
+/** A longer list comes as several files of its type in one review, so its links are still checked together. */
+export const maxImportFiles=20;
+export const maxFileRows=1000;
 export const importInput = z.object({
  vendor:z.enum(['csv','hubspot','pipedrive']), account:z.string().trim().min(1).max(100),
- files:z.array(z.object({kind:z.enum(kinds),name:z.string().min(1).max(150),csv:z.string().max(2_000_000),mapping:z.record(z.string().max(60),z.string().max(200)),customFields:z.array(z.string().min(1).max(200)).max(100).optional(),separator:z.enum([';',',','|']).default(';')}).strict()).min(1).max(kinds.length),
+ files:z.array(z.object({kind:z.enum(kinds),name:z.string().min(1).max(150),csv:z.string().max(2_000_000),mapping:z.record(z.string().max(60),z.string().max(200)),customFields:z.array(z.string().min(1).max(200)).max(100).optional(),separator:z.enum([';',',','|']).default(';')}).strict()).min(1).max(maxImportFiles),
  owners:z.record(z.string().max(200),z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/).nullable()).optional(),
  stages:z.record(z.string().max(200),z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/)).default({}),
  outcomes:z.record(z.string().max(200),z.enum(['open','won','lost'])).optional(),

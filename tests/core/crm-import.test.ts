@@ -2,6 +2,7 @@ import {hubSpotMoveRegressions} from '../support/hubspot-move-regressions';
 import {hubSpotMoveProof} from '../support/hubspot-move-proof';
 import {hubSpotSingleCurrency} from '../support/hubspot-single-currency';
 import {hubSpotTwoPipelines} from '../support/hubspot-two-pipelines';
+import {hubSpotLongHistory} from '../support/hubspot-long-history';
 import {pipedriveApiProof} from '../support/pipedrive-api-proof';
 import {hubspotApiFlow,hubspotRegressionFlow} from '../support/hubspot-api-proof';
 import {hubspotExportFlow} from '../support/hubspot-export';
@@ -23,6 +24,7 @@ test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spr
  await hubSpotMoveRegressions();
  await hubSpotSingleCurrency();
  await hubSpotTwoPipelines();
+ await hubSpotLongHistory();
  await hubSpotMoveProof();
  const callFixture=await launchFixture();try{await hubspotRegressionFlow(callFixture,'textless-call');}finally{await callFixture.dispose();}
  const f=await launchFixture();try{for(const vendor of ['hubspot','pipedrive'] as const){
