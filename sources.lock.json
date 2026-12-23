@@ -11363,7 +11363,7 @@
       "executable": false
     },
     "tests/e2e/worker-smoke.spec.mjs": {
-      "sha256": "c7d459a95d2ca4c5dfb4611e5a4d7e8605f7060b936c12ae85ea1037fb2ecf7a",
+      "sha256": "65baa68bd01d8c72a8f578b0ab77ca11c97ddbecfcde20dcc257c38e364dac9a",
       "executable": false
     },
     "tests/e2e/zz-notifications.spec.mjs": {
