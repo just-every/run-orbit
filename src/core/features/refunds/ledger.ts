@@ -5,6 +5,7 @@ import {payloadHash} from '../../platform/source-security';
 import {createId} from '../../shared/ids';
 import {AgentAccess,agentDatabase} from '../agent-door/native-access';
 import {IngestionRepository} from '../ingestion/repository';
+import {dealPayments} from '../ingestion/sales-view';
 import {paymentSourceId,refundSourceId} from '../ingestion/source-authority';
 
 const text=(max:number)=>z.string().trim().min(1).max(max);
@@ -90,13 +91,16 @@ async function record(kind:Ledger,bindings:PlatformBindings,ctx:ToolContext,deal
   return {recorded:true,[kind]:{...entry,recorded_at:at,signal_id:id}};
 }
 
-/** Every payment and refund on a deal and their sums in each currency. Empty when none is recorded. */
+/** Every payment and refund on a deal and their sums in each currency, whether an agent recorded it or a connected tool sent it. Empty when none is known.
+ * An amount the tool did not say is null and stays out of the sum. */
 export async function dealMoney(db:D1Database,dealId:string) {
-  const read=async(kind:Ledger)=>{
-    const rows=(await db.prepare(`${select(kind)} AND l.record_id=? ORDER BY s.occurred_at,s.id`).bind(dealId).all<Row>()).results.map(row=>facts(kind,row)),sums=new Map<string,number>();
-    for(const row of rows)sums.set(row.currency,(sums.get(row.currency)??0)+row.amount_minor);
+  const money=await dealPayments(db,dealId);
+  const read=(kind:Ledger)=>{
+    const sums=new Map<string,number>(),rows=money.filter(one=>one.direction===(kind==='refund'?'returned':'in'))
+      .map(one=>({source:one.source,by:one.by,reference:one.id,amount_minor:one.amount_minor,currency:one.currency,...one.bill?{bill:one.bill}:{},[ledgers[kind].field]:one.happened_at,recorded_at:one.received_at,signal_id:one.signal_id}));
+    for(const row of rows)if(row.currency&&row.amount_minor!==null)sums.set(row.currency,(sums.get(row.currency)??0)+row.amount_minor);
     return {rows,sums:[...sums].map(([currency,amount_minor])=>({currency,amount_minor}))};
   };
-  const [paid,back]=await Promise.all([read('payment'),read('refund')]);
+  const paid=read('payment'),back=read('refund');
   return {...paid.rows.length?{payments:paid.rows,paid:paid.sums}:{},...back.rows.length?{refunds:back.rows,refunded:back.sums}:{}};
 }

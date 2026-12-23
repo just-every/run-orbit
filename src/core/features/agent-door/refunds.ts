@@ -28,6 +28,7 @@ export function moneyTools(bindings:PlatformBindings) {
     name:'orbit.payments.record',title:'Record a payment on a deal',label:'Payment',input:paymentInput,output:{payment:saved,payments:items,paid:items},save:recordPayment,
     description:'Save on a deal what a bank statement or payment tool says the customer paid: its reference, amount, currency, time and the bill it pays. Save the amount that arrived, also when it differs from the bill. The deal keeps its value, its won or lost outcome and its reason; '
       +'orbit.records.read returns payments and their sum as paid. No payments there means none is recorded, not that nothing was paid. The same source and reference is saved once: sending it again returns the first record (recorded: false). '
+      +'Do not record a payment a connected tool already sent, which orbit.sales.list shows: its line in the bank statement has another reference and would count twice. '
       +'It moves no money, makes no bill and is your report, not proof of payment.',
   }),tool({
     name:'orbit.refunds.record',title:'Record a refund on a deal',label:'Refund',input:refundInput,output:{refund:saved,refunds:items,refunded:items},save:recordRefund,

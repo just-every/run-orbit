@@ -120,6 +120,11 @@ try {
   assert.deepEqual(anna.payments.map(item => item.amount_minor), [36300, null]);
   const money = (await sales()).came_in;
   assert.deepEqual(money.find(item => item.currency === 'EUR'), {currency: 'EUR', received_minor: 36300, returned_minor: 0, payments: 1, amount_unknown: 0});
+  // A copy an agent made of the same payment counts once, on the deal's record too.
+  await write('orbit.payments.record', {opportunity_id: deals.anna, source: 'Offers', reference: 'p1', amount_minor: 36300, currency: 'EUR', paid_at: at(130)});
+  assert.deepEqual((await sales()).came_in, money);
+  const paid = await call('orbit.records.read', {kind: 'opportunity', id: deals.anna});
+  assert.deepEqual([paid.paid, paid.payments.map(item => [item.reference, item.by, item.amount_minor])], [[{currency: 'EUR', amount_minor: 36300}], [['p1', 'tool', 36300], ['p2', 'tool', null]]]);
   assert.deepEqual(money.find(item => item.currency === null), {currency: null, received_minor: null, returned_minor: null, payments: 1, amount_unknown: 1});
   const signedDeal = await call('orbit.records.read', {kind: 'opportunity', id: deals.anna});
   assert.deepEqual([signedDeal.fields.lifecycle, signedDeal.fields.queue_reason], ['open', 'Offer signed']);

@@ -152,8 +152,10 @@ When the customer pays, record it with `orbit.payments.record`
 (`records:write`): the deal, where you read it, the payment’s own `reference`
 there, `amount_minor`, `currency`, `paid_at` and the `bill` it pays. Save what
 arrived, tax included, also when it differs from the bill. `orbit.records.read`
-then returns `payments` and their sum as `paid`. Neither there means no payment
-is recorded, not that nothing was paid. Orbit makes no bills: keep those in the
+then returns `payments` and their sum as `paid`, together with what a connected
+payment tool sent by itself. Do not record one that came by itself: its line in
+the bank statement has another reference and would count twice. Neither there
+means no payment is recorded, not that nothing was paid. Orbit makes no bills: keep those in the
 billing tool and compare.
 
 When a payment tool gives money back, record it with `orbit.refunds.record`
@@ -566,9 +568,10 @@ copy a call, an offer or a payment into a deal by hand.
 
 - `deals`: each deal with its `calls`, `offers` and `payments` as they stand
   now, each with its `source`, when it happened there and when Orbit got it.
-  `todo` is what is left for the company. `by: "agent"` marks an offer or a call
-  that was written down with `orbit.proposals.record` or `orbit.meetings.record`;
-  once the tool itself says the same one, its own word takes the place of yours. A contact with `no_email: true`
+  `todo` is what is left for the company. `by: "agent"` marks an offer, a call
+  or a payment that an agent wrote down with `orbit.proposals.record`,
+  `orbit.meetings.record` or `orbit.payments.record`. Once the tool itself says
+  the same one, its own word takes the place of yours. A contact with `no_email: true`
   asked for no more email, here or in a connected tool: do not write to them.
 - `came_in`: received and returned money per currency, over everything asked
   for. Amounts are in the currency’s smallest unit; `tax_minor` is inside them.
