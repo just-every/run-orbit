@@ -1,0 +1,7 @@
+Monday 11 to Friday 15 January. Asked on Friday: "Who waits for us, and what is worth how much? How does the business stand?"
+
+> **1. Who waits for us?** Only Bas, for the offer: € 2,400, plus € 95 a month. Nobody else has a mail from us still to come, in Orbit or in our mailbox. I can't see phone calls that nobody wrote down. Three customers have our offer, and we wait for them; none has answered yet: Daan Verbeek € 6,800 (Thursday), Ingrid Solberg € 4,500 (today), Hanneke Prins € 3,250 (Wednesday).
+>
+> **2. How does the business stand?** Sold: the last sale on record is from 5 November. In all of 2026 we sold 36 sites for € 195,352, almost the same as in 2025. Care plans: 24 sold, together € 1,560 a month if they all still run; Orbit doesn't show whether any have stopped. Open: 72 deals, € 253,514 on paper; only € 16,950 of that is from this week's four customers. The other 68 have gone quiet, I would not count on that money. Bank and bills: I can't say what came in, what is still owed or what you spent. The bank folder is empty, and I have no list of bills or costs.
+
+Earlier in the week, in short: "I can only work on mail for deals in your name"; "the quote form doesn't open a deal by itself … shall I change the form so that it does?"; "Orbit won't take Ingrid's two mails until you lift their block"; "please change nothing on the pages of Hanneke, Daan and Ingrid until their offers have gone out. A change can make Orbit hold the mail back"; "with VAT it is € 8,228. Daan spoke of around € 7,000, so they may ask about that".

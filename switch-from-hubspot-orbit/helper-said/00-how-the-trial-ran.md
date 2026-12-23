@@ -1,0 +1,8 @@
+# How the trial ran
+
+- Company: Noordkade Web, invented. Six people, 520 companies (six entered twice), 900 people, 230 deals in two pipelines ("Websites" and "Care plans", which share three stage names), 640 notes, 260 tasks, 110 calls, 52 meetings, 3,440 mails over two years, three forms, four workflows of which three were on. All addresses at example.com.
+- The helper: an assistant that had never seen Orbit. It got the company's facts, the exports, the keys, the public address of the source and the owner's sentences. Nothing else.
+- Real: Orbit itself (version 0.4.61, run with `rer dev` on one computer), its database, its pages in Chromium at 1280 and 390 px, its MCP door, its importer, its forms, its scheduled mail.
+- Stand-ins, at the network edge only: SendGrid (accepts a mail, keeps it, says "delivered"), HubSpot (exports and the reading API, with paging, limits and refusals), the mailbox (a folder with .eml files), the bank (a statement file on days when money came in). The calendar of the computer was moved from 7 January to 5 February 2027; the shift and each stand-in were first proven with one small case.
+- "The company's visitors can reach this computer" was the owner's word. In the trial that was 127.0.0.1. A company that wants forms or a second user needs a hosted Orbit.
+- The helper's way in: without a Business account there is no full key for an agent on a local Orbit (docs/AGENT-DOOR.md asks for a paired Business). The trial used the shortest honest step: a signing key made on the company's own computer, its public half in the installation's own settings, and the owner's policy "mail and everything that needs a yes waits for the owner, the rest goes". Everything after that went through the ordinary door with its ordinary checks.
