@@ -48,7 +48,7 @@ export async function outcomes(f:Fixture){
   ['34','Pound deal','Qualified','100','GBP','Open','2026-03-04 10:00:00','','']]);
  await json(await f.request('settings','PUT',{name:'Launch checks',timezone:'Europe/Amsterdam',currency:'USD',workingHours:{days:[1,2,3,4,5],start:'09:00',end:'17:00'},staleIntervalDays:14,awaitingResponseWorkingDays:5,freeMailDomains:[]}));
  const imported=await move(f,[deals]);
- assert.deepEqual(imported.review.rows.map((row:any)=>row.status),['ready','ready','ready','rejected']);assert.match(imported.review.rows[3].reason,/currency differs/);
+ assert.deepEqual(imported.review.rows.map((row:any)=>row.status),['ready','ready','ready','rejected']);assert.match(imported.review.rows[3].reason,/what 1 GBP is worth in USD/);
  await imported.apply();
  const native=(await Promise.all(['31','32','33'].map(source=>f.records.detail('opportunity',id('deal',source))))).map(({record}:any)=>[record.lifecycle,record.created_at,record.closed_at]);
  assert.deepEqual(native,[
@@ -61,7 +61,7 @@ export async function outcomes(f:Fixture){
 /** The export's own column names need no hand mapping, and a home page says which company it is. */
 export async function ownHeaders(f:Fixture){
  const company=exported('company',[['Organization - ID','Organization - Name','Organization - Owner','Organization - Website'],
-  ['41','Website Company','Tess Seller','https://www.Website.example.test/'],['42','Page of another','','https://social.example.test/some-page']]);
+  ['41','Website Company','Tess Seller','https://www.Website.example.test/'],['42','Page of another','','https://www.facebook.com/page-of-another']]);
  assert.deepEqual(company.mapping,{id:'Organization - ID',name:'Organization - Name',domain:'Organization - Website',owner:'Organization - Owner'});
  const contact=exported('contact',[['Person - ID','Person - Name','Person - Owner','Person - Email - Work','Person - Email - Home','Person - Phone - Work','Person - Marketing status','Organization - ID'],['43','Ada Headers','Tess Seller','ada@website.example.test','','+31 10 000 0000','Subscribed','41']]);
  assert.deepEqual(contact.mapping,{id:'Person - ID',name:'Person - Name',email:'Person - Email - Work',phone:'Person - Phone - Work',company_ids:'Organization - ID',owner:'Person - Owner',permission:'Person - Marketing status'});
@@ -69,8 +69,9 @@ export async function ownHeaders(f:Fixture){
   {id:'Deal - ID',title:'Deal - Title',owner:'Deal - Owner',amount:'Deal - Value',currency:'Deal - Currency of Value',stage:'Deal - Stage',status:'Deal - Status',created_at:'Deal - Deal created',closed_at:'Deal - Deal closed on',close_date:'Deal - Expected close date',company_ids:'Organization - ID',contact_ids:'Person - ID'});
  assert.deepEqual(defaultMapping('pipedrive','note',['Note - ID','Note - Content','Note - Add time','Note - User','Deal - ID']),{id:'Note - ID',text:'Note - Content',occurred_at:'Note - Add time',owner:'Note - User',deal_ids:'Deal - ID'});
  const imported=await move(f,[company,contact]);
- assert.deepEqual(imported.review.rows.map((row:any)=>row.status),['ready','rejected','ready']);assert.match(imported.review.rows[1].reason,/without a URL path/);
+ assert.deepEqual(imported.review.rows.map((row:any)=>row.status),['ready','ready','ready']);assert.match(imported.review.rows[1].reason,/page on a site many companies share/);
  await imported.apply();
+ assert.equal((await f.records.detail('company',id('company','42'))).record.primary_domain,null,'Two companies with a page there are not one company');
  assert.equal((await f.records.detail('company',id('company','41'))).record.primary_domain,'website.example.test');
  assert.equal((await f.records.detail('contact',id('contact','43'))).record.contactability,'contactable');
  await imported.undo();

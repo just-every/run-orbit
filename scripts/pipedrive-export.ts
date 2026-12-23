@@ -70,13 +70,13 @@ export async function readPipedriveExport(manifestPath:string, clock:{now:number
  const stageOf = (row:Row) => [text(row,pipeline),row.values[stage]].filter(Boolean).join(': ');
  const missing = [...new Set(deals.rows.map(stageOf))].filter(name=>!choices.stages[name]);
  for(const row of deals.rows){
-  const from = origin('deal',deals,row), outcome = row.values[status].toLowerCase(), foreign = row.values[currency].toUpperCase()!==choices.currency, price = row.values[amount], original = foreign ? `${price || 'No value'} ${row.values[currency]}` : price ? '' : 'No value';
+  const from = origin('deal',deals,row), outcome = row.values[status].toLowerCase(), code = row.values[currency].toUpperCase(), foreign = code!==choices.currency && !choices.rates[code], price = row.values[amount], original = foreign ? `${price || 'No value'} ${row.values[currency]}` : price ? '' : 'No value';
   if(foreign ? !choices.otherCurrencies : !price && !choices.dealsWithoutValue){
-   rejected.push({...from,reason:foreign ? `Its value is in ${row.values[currency]}. An Orbit workspace has one currency, and nothing is converted.` : 'Pipedrive has no value for it. Orbit has no empty value and would show 0.'}); known.deal.delete(row.id); continue;
+   rejected.push({...from,reason:foreign ? `Its value is in ${row.values[currency]}. An Orbit workspace counts in one currency. Say in “rates” what 1 ${code} is worth in ${choices.currency}.` : 'Pipedrive has no value for it. Orbit has no empty value and would show 0.'}); known.deal.delete(row.id); continue;
   }
   if(original) warnings.push({...from,reason:foreign ? `Its value is in ${row.values[currency]}. It counts as 0 in every total in Orbit, and the custom field “${valueColumn}” keeps the amount.` : `Pipedrive has no value for it. Orbit shows 0 until someone prices it, and the custom field “${valueColumn}” says so.`});
   items.push({kind:'deal', origin:from, cells:{id:row.id,title:text(row,title),company_ids:link('organization',deals,row,'deal'),contact_ids:link('person',deals,row,'deal'),stage:stageOf(row),owner:text(row,owner),amount:original ? '0' : price,close_date:text(row,expected),
-   status:outcome,currency:choices.currency,created_at:text(row,created),closed_at:outcome==='open' ? '' : text(row,outcome==='won' ? won : lost) || text(row,closed)},
+   status:outcome,currency:original ? choices.currency : code,created_at:text(row,created),closed_at:outcome==='open' ? '' : text(row,outcome==='won' ? won : lost) || text(row,closed)},
    custom:{...custom(deals,row,[title,pipeline,stage,amount,currency,status,owner,created,closed,won,lost,expected]),...original ? {[valueColumn]:original} : {}}});
  }
  if(leads) for(const row of leads.rows){

@@ -2,7 +2,8 @@ import {readFile} from 'node:fs/promises';
 import {basename, dirname, resolve} from 'node:path';
 import {z} from 'zod';
 import {parseCsv} from '../src/core/shared/csv';
-import {defaultMapping, type ImportKind} from '../src/core/features/imports/contracts';
+import {defaultMapping, importRate, type ImportKind} from '../src/core/features/imports/contracts';
+import {isDomain, websiteDomain} from '../src/core/features/imports/website';
 import {email} from '../src/core/features/imports/source';
 
 const path = z.string().min(1), id = z.string().min(1), destination = z.object({pipeline:z.string(), stage:z.string()}).strict();
@@ -16,6 +17,7 @@ export const manifest = z.object({
  stopColumns:z.array(z.string().min(1)).default([]),
  mergeCopies:z.object({organizations:z.record(id,id).default({}), people:z.record(id,id).default({})}).strict().prefault({}),
  dealsWithoutValue:z.literal('zero').optional(),
+ rates:z.record(z.string().regex(/^[A-Z]{3}$/), importRate).default({}),
  otherCurrencies:z.literal('as-text').optional(),
  leads:destination.optional(),
  visits:z.array(z.string()).default(['Meeting']),
@@ -60,11 +62,8 @@ export function addresses(table:Table, row:Row){
  const typed = columns.flatMap(column=>row.values[column].split(/[,;]\s*/)).map(value=>value.trim()).filter(Boolean);
  return {columns, typed, valid:[...new Set(typed.flatMap(value=>email(value) ?? []))]};
 }
-export const website = (value:string) => {
- if(!value) return '';
- const url = URL.parse(value.includes('//') ? value : `https://${value}`);
- return url && url.pathname==='/' && !url.search ? url.hostname.replace(/^www\./,'') : '';
-};
+/** The domain Orbit takes from a website, or nothing when it would take none or refuse the row. */
+export const website = (value:string) => {const domain = websiteDomain(value); return domain && isDomain(domain) ? domain : '';};
 
 /** Records Orbit would treat as one, because it recognises a company by its website and a person by their email. */
 export function copies(rows:Row[], identity:(row:Row)=>string, merged:Record<string,string>, name:(row:Row)=>string){

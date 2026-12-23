@@ -54,6 +54,8 @@ export async function pipedriveMove(f:Fixture){
   const first = await read(choices), look = await planMove(f.request,first);
   assert.deepEqual([look.sharedWebsites.length,look.sharedAddresses.length],[1,1]);
   assert.deepEqual(look.staysBehind.map(id).sort(),['activity 33','deal 23','deal 24','lead 51']);
+  const rated = await planMove(f.request,await read({...choices,rates:{GBP:'1.2'}}));
+  assert.deepEqual([rated.open,rated.staysBehind.map(id).includes('deal 23')],[{deals:2,value:'22100.50'},false],'A stated rate brings the pounds in at their worth');
 
   const source = await read({...choices,mergeCopies:{organizations:{'2':'1'},people:{'12':'11'}},dealsWithoutValue:'zero',otherCurrencies:'as-text',leads:{pipeline:projects.pipeline_name,stage:'Quote sent'}});
   const rows = async () => Promise.all(['companies','contacts','opportunities','sales_tasks','timeline_entries','crm_import_reviews'].map(table=>f.db.prepare(`SELECT count(*) n FROM ${table}`).first<number>('n'))), before = await rows();

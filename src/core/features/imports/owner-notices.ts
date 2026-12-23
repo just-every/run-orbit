@@ -15,5 +15,8 @@ export function importOwnerNotice(db:D1Database,jobId:string,actor:string,author
  AND EXISTS(SELECT 1 FROM ik_provenance p JOIN record_ownership x ON x.record_id=p.target_id AND x.record_type=CASE p.target_kind WHEN 'contact-owner' THEN 'contact' ELSE 'company' END WHERE p.job_id=j.id AND p.reversed=0 AND p.target_kind IN('contact-owner','company-owner') AND x.owner_id=receiver.id)
  AND (${authority.sql})`).bind(new Date().toISOString(),actor,jobId,...authority.params??[]);
 }
+/** Once the import is taken back, its notice tells a seller about work that is no longer theirs. */
+export const withdrawImportOwnerNotice=(db:D1Database,jobId:string,authority:D1Sql)=>
+ db.prepare(`DELETE FROM notifications WHERE kind='record.assigned' AND instr(event_key,'import-ownership:'||?||':')=1 AND EXISTS(SELECT 1 FROM ik_jobs WHERE id=? AND state IN('undone','rolled_back')) AND (${authority.sql})`).bind(jobId,jobId,...authority.params??[]);
 /** Erase a whole grouped notice when one of its records is erased. */
 export function eraseImportOwnerNotices(db:D1Database,kind:string,id:string){return db.prepare("DELETE FROM notifications WHERE event_key IN(SELECT 'import-ownership:'||p.job_id||':'||json_extract(t.original_json,'$.row.owner_id') FROM ik_provenance p JOIN crm_import_targets t ON t.kind=p.target_kind AND t.id=p.target_id WHERE p.target_kind=? AND p.target_id=?)").bind(`${kind}-owner`,id);}

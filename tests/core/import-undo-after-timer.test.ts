@@ -27,5 +27,15 @@ test('RECORD-008 undo takes back deals that only the timer moved, and keeps thos
   assert.deepEqual((await f.db.prepare('SELECT name FROM contacts').all()).results.map(row=>row.name),['Ben Cole'],'Only what the changed deal needs stays');
   assert.equal(await entries(),1,'The timer’s entry about a deal goes with it');
   assert.equal((await f.db.prepare("SELECT id FROM notifications WHERE kind='opportunity.now'").all()).results.length,1,'And so does its notice');
+
+  // A deal the timer called stale and then took out of Now again, because a call came in with a later file, is as untouched as one it only moved in.
+  const days=(count:number)=>new Date(Date.now()+count*86_400_000),apply=async(files:ImportInput['files'])=>{const next=await json(await f.request('imports/dry-run','POST',{...input,account:'Second CRM',files}));await finish(f,next);return next;};
+  const quiet=await apply([{kind:'deal',name:'deals.csv',csv:'id,title,stage\nd3,Quiet deal,Qualified',mapping:{id:'id',title:'title',stage:'stage'},separator:';'}]);
+  const state=()=>f.db.prepare("SELECT queue_state FROM opportunities WHERE title='Quiet deal'").first('queue_state');
+  await runOrbitTimers(f.db,undefined,days(20));assert.equal(await state(),'now');
+  const later=await apply([{kind:'note',name:'notes.csv',csv:`id,text,at,deal\nn1,They called,${new Date().toISOString()},d3`,mapping:{id:'id',text:'text',occurred_at:'at',deal_ids:'deal'},separator:';'}]);
+  await runOrbitTimers(f.db,undefined,days(10));assert.equal(await state(),'none');
+  await finish(f,later,'undo');await finish(f,quiet,'undo');
+  assert.deepEqual((await deals()).map(deal=>deal.title),['Cast iron, second order']);
  }finally{await f.dispose();}
 });

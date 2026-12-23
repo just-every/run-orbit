@@ -2,6 +2,7 @@ import {readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
+import {dealValue} from '../src/core/features/imports/deal-currency';
 import {byReason} from './hubspot-switch';
 import {applyReview, orbitConnection, type RequestOrbit} from './move-hubspot';
 import {applyBatches, location, reviewBatches, type Batch, type Item} from './pipedrive-batches';
@@ -50,7 +51,7 @@ function destinations({choices}:PipedriveExport, settings:Settings){
   owners:Object.fromEntries(Object.entries(choices.owners).map(([name,address])=>[name,owner(name,address)]))};
 }
 async function review(request:RequestOrbit, source:PipedriveExport, places:ReturnType<typeof destinations>, batch:Batch){
- const saved = await json<Review>(request,'imports/dry-run','POST',{vendor:'pipedrive',account:source.choices.account,files:batch.files,contactability:'mapped_permission',...places});
+ const saved = await json<Review>(request,'imports/dry-run','POST',{vendor:'pipedrive',account:source.choices.account,files:batch.files,contactability:'mapped_permission',rates:source.choices.rates,...places});
  const outcomes = saved.rows.flatMap(row=>{const item = batch.items.get(location(row.location.artifact,row.location.row)); return item ? [{item,status:row.status,reason:row.reason} satisfies Outcome] : [];});
  if(outcomes.length!==batch.items.size) throw new Error(`Orbit answered for ${outcomes.length} of ${batch.items.size} rows of a review. Nothing was applied.`);
  return {id:saved.id, fingerprint:saved.fingerprint, outcomes};
@@ -100,10 +101,11 @@ function report(source:PipedriveExport, outcomes:Outcome[]){
  const count = (kind:string) => counts[kind] ??= {exported:0,comes:0,staysBehind:0};
  for(const item of came){count(item.origin.kind).exported++; count(item.origin.kind).comes++;}
  for(const finding of left){count(finding.kind).exported++; count(finding.kind).staysBehind++;}
- const sum = (items:Item[]) => ({deals:items.length,value:(items.reduce((cents,item)=>cents+Math.round(Number(item.cells.amount)*100),0)/100).toFixed(2)});
+ const {currency,rates} = source.choices, counted = ({cells}:Item) => dealValue(Math.round(Number(cells.amount)*100),cells,currency,rates).cents;
+ const sum = (items:Item[]) => ({deals:items.length,value:(items.reduce((cents,item)=>cents+counted(item),0)/100).toFixed(2)});
  const deals = came.filter(item=>item.kind==='deal' && item.origin.kind==='deal'), tasks = came.filter(item=>item.kind==='task');
  const perOwner = (items:Item[]) => Object.fromEntries(Object.entries(Object.groupBy(items,item=>item.cells.owner || 'nobody')).map(([name,own])=>[name,own!.length]));
- return {counts,currency:source.choices.currency,open:sum(deals.filter(item=>item.cells.status==='open')),won:sum(deals.filter(item=>item.cells.status==='won')),lost:sum(deals.filter(item=>item.cells.status==='lost')),
+ return {counts,currency,open:sum(deals.filter(item=>item.cells.status==='open')),won:sum(deals.filter(item=>item.cells.status==='won')),lost:sum(deals.filter(item=>item.cells.status==='lost')),
   openDealsOf:perOwner(deals.filter(item=>item.cells.status==='open')),plannedWork:{tasks:tasks.length,of:perOwner(tasks)},
   staysBehind:left,warnings:source.warnings,sharedWebsites:source.sharedWebsites,sharedAddresses:source.sharedAddresses};
 }
