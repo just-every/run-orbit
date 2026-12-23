@@ -6,7 +6,7 @@ import {dealValue} from '../src/core/features/imports/deal-currency';
 import {byReason} from './hubspot-switch';
 import {applyReview, orbitConnection, type RequestOrbit} from './move-hubspot';
 import {applyBatches, location, reviewBatches, type Batch, type Item} from './pipedrive-batches';
-import {readPipedriveExport, type PipedriveExport} from './pipedrive-export';
+import {readNewerExport, type NewerExport} from './pipedrive-newer';
 import type {Finding} from './pipedrive-tables';
 import {undoMove} from './pipedrive-undo';
 
@@ -34,7 +34,7 @@ export const workspace = async (request:RequestOrbit) => {
 };
 
 /** The two things the manifest names in people's words, as Orbit's own records. */
-function destinations({choices}:PipedriveExport, settings:Settings){
+function destinations({choices}:NewerExport, settings:Settings){
  if(settings.workspace.currency!==choices.currency) throw new Error(`Orbit's workspace currency is ${settings.workspace.currency} and the manifest says ${choices.currency}. Settle that in Settings first.`);
  const stage = (from:string, to:{pipeline:string; stage:string}) => {
   const matches = settings.stages.filter(item=>item.name===to.stage && item.pipeline_name===to.pipeline);
@@ -50,7 +50,7 @@ function destinations({choices}:PipedriveExport, settings:Settings){
  return {stages:Object.fromEntries([...Object.entries(choices.stages).map(([from,to])=>[from,stage(from,to)]),...choices.leads ? [['leads',stage('leads',choices.leads)]] : []]),
   owners:Object.fromEntries(Object.entries(choices.owners).map(([name,address])=>[name,owner(name,address)]))};
 }
-async function review(request:RequestOrbit, source:PipedriveExport, places:ReturnType<typeof destinations>, batch:Batch){
+async function review(request:RequestOrbit, source:NewerExport, places:ReturnType<typeof destinations>, batch:Batch){
  const saved = await json<Review>(request,'imports/dry-run','POST',{vendor:'pipedrive',account:source.choices.account,files:batch.files,contactability:'mapped_permission',rates:source.choices.rates,...places});
  const outcomes = saved.rows.flatMap(row=>{const item = batch.items.get(location(row.location.artifact,row.location.row)); return item ? [{item,status:row.status,reason:row.reason} satisfies Outcome] : [];});
  if(outcomes.length!==batch.items.size) throw new Error(`Orbit answered for ${outcomes.length} of ${batch.items.size} rows of a review. Nothing was applied.`);
@@ -58,7 +58,7 @@ async function review(request:RequestOrbit, source:PipedriveExport, places:Retur
 }
 
 /** What the owner reads before anything changes: Orbit itself has checked every row, and nothing is stored but the answer. */
-export async function planMove(request:RequestOrbit, source:PipedriveExport){
+export async function planMove(request:RequestOrbit, source:NewerExport){
  const places = destinations(source,await workspace(request));
  const checked = await Promise.all(reviewBatches(source.items).map(async batch=>{
   const result = await review(request,source,places,batch);
@@ -68,11 +68,14 @@ export async function planMove(request:RequestOrbit, source:PipedriveExport){
  }));
  const outcomes = new Map<Item,Outcome>();
  for(const outcome of checked.flat()) if(outcomes.get(outcome.item)?.status!=='rejected') outcomes.set(outcome.item,outcome);
- return report(source,[...outcomes.values()]);
+ const {account,after} = source.choices, {imports} = await json<{imports:{namespace:string; state:string|null}[]}>(request,'imports');
+ const again = !after && imports.some(({namespace,state})=>namespace===`orbit:pipedrive:${account}` && state==='completed');
+ return report(again ? {...source,warnings:[{kind:'account',file:'',row:0,id:account,reason:`Orbit already holds a move of this account. ${earlierMove}`},...source.warnings]} : source,[...outcomes.values()]);
 }
+const earlierMove = 'If this is a newer export of it, name the earlier manifest and receipt in “after”: a row Orbit has cannot come a second time once it changed.';
 
 /** Rejected rows must be the ones the owner read about. Anything new stops the move before that part is applied. */
-export async function applyMove(request:RequestOrbit, source:PipedriveExport, planned:ReadonlySet<string>, done:Progress[], save:(progress:Progress[])=>Promise<void>, tell:(words:string)=>void=()=>{}){
+export async function applyMove(request:RequestOrbit, source:NewerExport, planned:ReadonlySet<string>, done:Progress[], save:(progress:Progress[])=>Promise<void>, tell:(words:string)=>void=()=>{}){
  const places = destinations(source,await workspace(request)), batches = applyBatches(source.items), progress = done.slice(), outcomes:Outcome[] = [];
  for(const [index,batch] of batches.entries()){
   let entry = progress.find(item=>item.batch===index);
@@ -83,7 +86,9 @@ export async function applyMove(request:RequestOrbit, source:PipedriveExport, pl
    progress.push(entry); await save(progress);
   }
   if(!entry.completed){
-   await applyReview(request,{id:entry.id,fingerprint:entry.fingerprint});
+   await applyReview(request,{id:entry.id,fingerprint:entry.fingerprint}).catch((error:Error)=>{
+    throw /SOURCE_ID_CONTENT_CONFLICT|NATIVE_EDIT_CONFLICT/.test(error.message) ? new Error(`Part ${index+1} of ${batches.length} stopped: Orbit already has a row of it that changed since. ${earlierMove}`,{cause:error}) : error;
+   });
    entry.completed = true; await save(progress);
   }
   const saved = await json<Review>(request,`imports/${entry.id}`);
@@ -95,7 +100,7 @@ export async function applyMove(request:RequestOrbit, source:PipedriveExport, pl
 
 export const id = ({kind,id}:Pick<Finding,'kind'|'id'>) => `${kind} ${id}`;
 /** Counts by the export's own record types, the money and the planned work, and every row that stays behind with its reason. */
-function report(source:PipedriveExport, outcomes:Outcome[]){
+function report(source:NewerExport, outcomes:Outcome[]){
  const left = [...source.rejected,...outcomes.filter(outcome=>outcome.status==='rejected').map(({item,reason})=>({...item.origin,reason}))], came = outcomes.filter(outcome=>outcome.status!=='rejected').map(outcome=>outcome.item);
  const counts:Record<string,{exported:number; comes:number; staysBehind:number}> = {};
  const count = (kind:string) => counts[kind] ??= {exported:0,comes:0,staysBehind:0};
@@ -107,6 +112,7 @@ function report(source:PipedriveExport, outcomes:Outcome[]){
  const perOwner = (items:Item[]) => Object.fromEntries(Object.entries(Object.groupBy(items,item=>item.cells.owner || 'nobody')).map(([name,own])=>[name,own!.length]));
  return {counts,currency,open:sum(deals.filter(item=>item.cells.status==='open')),won:sum(deals.filter(item=>item.cells.status==='won')),lost:sum(deals.filter(item=>item.cells.status==='lost')),
   openDealsOf:perOwner(deals.filter(item=>item.cells.status==='open')),plannedWork:{tasks:tasks.length,of:perOwner(tasks)},
+  ...source.choices.after ? {alreadyInOrbit:Object.fromEntries(Object.entries(Object.groupBy(source.before.values(),item=>item.origin.kind)).map(([kind,own])=>[kind,own!.length])),changedSince:source.changed} : {},
   staysBehind:left,warnings:source.warnings,sharedWebsites:source.sharedWebsites,sharedAddresses:source.sharedAddresses};
 }
 
@@ -118,7 +124,7 @@ async function main(){
  const {timezone} = (await workspace(request)).workspace;
  const short = (receipt:ReturnType<typeof report>) => ({...receipt,staysBehind:byReason(receipt.staysBehind),warnings:byReason(receipt.warnings)});
  if(args[0]==='plan'){
-  const now = Date.now(), source = await readPipedriveExport(values.manifest,{now,timezone});
+  const now = Date.now(), source = await readNewerExport(values.manifest,{now,timezone});
   const plan = await planMove(request,source);
   await writeFile(output,JSON.stringify({origin,timezone,readAt:now,digest:source.digest,plan},null,2)+'\n',{mode:0o600,flag:'wx'});
   console.log(JSON.stringify(short(plan),null,1));
@@ -133,7 +139,7 @@ async function main(){
   return;
  }
  // A visit booked for tomorrow is work today and history next week. Read the export as it was planned.
- const source = await readPipedriveExport(values.manifest,{now:saved.readAt,timezone});
+ const source = await readNewerExport(values.manifest,{now:saved.readAt,timezone});
  if(saved.origin!==origin || saved.timezone!==timezone || saved.digest!==source.digest) throw new Error('The export, the manifest, the time zone or the Orbit address changed after the plan. Plan again with a new receipt file.');
  const applied = await applyMove(request,source,new Set(saved.plan.staysBehind.map(id)),saved.progress??[],async progress=>{saved.progress = progress; await writeFile(output,JSON.stringify(saved,null,2)+'\n',{mode:0o600});},words=>console.error(words));
  await writeFile(output,JSON.stringify({...saved,applied},null,2)+'\n',{mode:0o600});

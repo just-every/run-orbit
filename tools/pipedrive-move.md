@@ -60,6 +60,24 @@ For an Orbit that is online, give its address as `--origin` and `--session-file 
 
 Agree on one hour. Before it, rehearse. At it, switch off Pipedrive’s automations and web forms, export, `plan`, and `apply`. From then on everybody works in Orbit, and only looks things up in Pipedrive. Ask each seller to compare their next two weeks in both before anybody closes an account.
 
+## What the owner sees afterwards
+
+- **NOW** is empty at first. Within about an hour Orbit’s own timer puts the open deals there whose expected close date has passed, and later those nobody has touched for a while.
+- **Tasks** shows your own. Choose **Everyone** under **Filter** for the others.
+- “Unconfirmed” beside a person or company means that nobody has confirmed yet that they belong to this deal. It changes nothing about mail. Pressing it confirms.
+- Lists show dates the way the browser’s language does. In a browser set to US English, 02/01/2027 is 1 February.
+- A person Pipedrive marks **No consent**, or not at all, is **Do not contact**, and their page says the file did not say that they agreed.
+
+## A newer export
+
+If people went on working in Pipedrive after the move, export everything again into a folder of its own. Leave the first files, manifest and receipt where they are. Copy the manifest, keep `account` as it is, name the new files, and add the earlier move:
+
+```json
+"after": {"manifest": "../first/manifest.json", "receipt": "/private/path/pipedrive-plan.json"}
+```
+
+Run `plan` and `apply` with a receipt file of its own. Only what is new comes: people, deals, notes and work Orbit does not have, and the address of everybody who said no since. A record that is in Orbit stays as the people who work there have it. `changedSince` names each one that Pipedrive changed, with what it was and what it is, such as `status: open → won`. Somebody goes through that list in Orbit by hand. To go back, `undo` the newer move first. **That lifts the stops it brought**: before anybody mails again, set each person in `changedSince` who said no to **Do not contact** by hand. They and their company also stay in Orbit when the first move is undone, because their record changed since.
+
 ## Going back
 
 `undo` with the same receipt takes the whole move out again, the last part first. The owner can do the same part by part under **Settings › Data**. Records somebody has worked on since stay and are listed, with the people and companies on them. Try it in the rehearsal, before anybody works in Orbit.

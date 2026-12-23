@@ -3,7 +3,7 @@ import {mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {applyMove, id, planMove, type Progress} from '../../scripts/move-pipedrive';
-import {readPipedriveExport} from '../../scripts/pipedrive-export';
+import {readNewerExport} from '../../scripts/pipedrive-newer';
 import {undoMove} from '../../scripts/pipedrive-undo';
 import {createId} from '../../src/core/shared/ids';
 import type {D1UndoEffect} from '../../src/modules/import-kit/d1/index';
@@ -12,6 +12,7 @@ import {nativeId} from '../../src/core/features/imports/source';
 import {runOrbitTimers} from '../../src/core/features/outreach/timing-repository';
 import {json} from './crm-import-flow';
 import type {Fixture} from './pipedrive-files';
+import {newerExport} from './pipedrive-newer-proof';
 
 const account = 'Synthetic Pipedrive move', record = (kind:string,source:string) => nativeId(`orbit:pipedrive:${account}`,kind,source);
 /** An invented exporter's files. Two pipelines share a stage name, two people share an address and one visit is on nobody. */
@@ -34,7 +35,7 @@ const base = {account, currency:'EUR', files:Object.fromEntries(Object.keys(expo
 /** The whole export through the owner's door: the plan changes nothing, apply brings what it said, and the planned work keeps its person and hour. */
 export async function pipedriveMove(f:Fixture){
  const folder = await mkdtemp(join(tmpdir(),'pipedrive-move-')), path = join(folder,'manifest.json'), clock = {now:Date.parse('2026-12-23T11:00:00Z'),timezone:'Europe/Amsterdam'};
- const read = async (choices:object) => {await writeFile(path,JSON.stringify({...base,...choices})); return readPipedriveExport(path,clock);};
+ const read = async (choices:object) => {await writeFile(path,JSON.stringify({...base,...choices})); return readNewerExport(path,clock);};
  try{
   await Promise.all(Object.entries(exports).map(([name,rows])=>writeFile(join(folder,`${name}.csv`),'\ufeff'+rows.join('\r\n'))));
   await assert.rejects(read({stages:{},owners:{}}),/Projects: Quote sent; Service: Quote sent[\s\S]*Former Colleague/,'Every open choice is named at once');
@@ -100,5 +101,6 @@ export async function pipedriveMove(f:Fixture){
   assert.equal(await f.db.prepare("SELECT count(*) n FROM opportunities WHERE queue_state='now'").first('n'),4);
   assert.deepEqual(await undoMove(f.request,progress),[]);
   assert.deepEqual((await rows()).slice(0,4),before.slice(0,4),'Going back leaves what was there before the move');
+  await newerExport(f,{folder,exports,source,clock});
  }finally{await rm(folder,{recursive:true,force:true});}
 }
