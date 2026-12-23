@@ -8,6 +8,7 @@ import {createId} from '../../src/core/shared/ids';
 import type {D1UndoEffect} from '../../src/modules/import-kit/d1/index';
 import {prepareUndo} from '../../src/core/features/imports/undo';
 import {nativeId} from '../../src/core/features/imports/source';
+import {runOrbitTimers} from '../../src/core/features/outreach/timing-repository';
 import {json} from './crm-import-flow';
 import type {Fixture} from './pipedrive-files';
 
@@ -63,7 +64,8 @@ export async function pipedriveMove(f:Fixture){
   assert.deepEqual([plan.open,plan.won,plan.plannedWork],[{deals:3,value:'12500.50'},{deals:1,value:'900.00'},{tasks:3,of:{'Tess Seller':2,'Former Colleague':1}}]);
 
   let progress:Progress[] = [];
-  const applied = await applyMove(f.request,source,new Set(plan.staysBehind.map(id)),progress,async saved=>{progress = structuredClone(saved);});
+  const applied = await applyMove(f.request,source,new Set(plan.staysBehind.map(id)),progress,async saved=>{progress = structuredClone(saved); await runOrbitTimers(f.db);});
+  assert.equal(await f.db.prepare("SELECT count(*) n FROM opportunities WHERE queue_reason='Opportunity became stale'").first('n'),0,'No deal is called stale before its calls and notes are in');
   assert.deepEqual([applied.counts,applied.open,applied.plannedWork],[plan.counts,plan.open,plan.plannedWork]);
   const task = (source:string) => f.db.prepare('SELECT title,due_at,owner_id,notes FROM sales_tasks WHERE id=?').bind(record('task',source)).first<any>();
   assert.deepEqual(await task('31'),{title:'Measure the foyer',due_at:'2027-01-07T08:30:00.000Z',owner_id:seller.id,notes:'Site visit. Planned length 01:30\n\nBring the meter'});
