@@ -1,6 +1,6 @@
 import {freeMailDomains} from '../records/public-mail-domains';
 import {hubSpotCents} from './hubspot/deal-values';
-import {sourceInstant,sourceMoment} from './source-time';
+import {sourceInstant,sourceMoment,unreadableDate} from './source-time';
 import {readableText} from './readable-text';
 import {newTask} from '../tasks/mutations';
 import {manualEntryPayload} from '../records/manual';
@@ -194,7 +194,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    let expectedCloseAt:string|null=null;
    if(close){
     try{expectedCloseAt=reviewedDeal?sourceInstant(close,timezone):sourceMoment(close,timezone);}catch{/* Told below, as for a value that says no moment. */}
-    if(!expectedCloseAt)throw new Error('Close date is invalid.');
+    if(!expectedCloseAt)throw new Error(unreadableDate(close,'Close date is invalid.'));
    }
    const status=data.status?.toLowerCase()||input.outcomes?.[data.stage];
    if(requireValues&&!status)throw new Error('Export this deal with its current Deal Status.');
@@ -216,7 +216,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    for(const [i,contact] of [...new Set(contacts)].entries())links.push({opportunity_id:id,contact_id:contact,is_primary:i===0?1:0,created_at:at});
   }
   if(['note','call','meeting','email'].includes(row.kind)){
-   const mail=row.kind==='email',text=written(data.text),occurredAt=sourceMoment(data.occurred_at,timezone);if(!text?.trim()&&!(mail&&data.title))throw new Error(mail?'An email needs a subject or text.':'Note text is required.');if(!occurredAt||Date.parse(occurredAt)>Date.now())throw new Error(`The occurrence time of this ${row.kind} is missing, unreadable or later than now. Map the column that says when it happened.`);
+   const mail=row.kind==='email',text=written(data.text),occurredAt=sourceMoment(data.occurred_at,timezone);if(!text?.trim()&&!(mail&&data.title))throw new Error(mail?'An email needs a subject or text.':'Note text is required.');if(!occurredAt||Date.parse(occurredAt)>Date.now())throw new Error(unreadableDate(data.occurred_at,`The occurrence time of this ${row.kind} is missing, unreadable or later than now. Map the column that says when it happened.`));
    const missing:string[]=[];for(const kind of ['contact','company','deal'])for(const recordId of mail?linkedMail(row,kind,`${kind}_ids`,missing):linked(row,kind,`${kind}_ids`))links.push({timeline_entry_id:id,record_type:kind==='deal'?'opportunity':kind,record_id:recordId});
    if(!links.length)throw new Error(missing[0]??'A note requires at least one explicit record association.');
    if(missing.length)partly.set(row,missing);
@@ -228,7 +228,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
    if(!primary)throw new Error('A task requires at least one explicit record association.');
    const notes=written(data.text)??'',dueAt=sourceMoment(data.due_at,timezone);
    if(notes.length>20000)throw new Error('Task notes exceed 20,000 characters. Export a shorter note explicitly.');
-   if(!data.title||data.title.length>300||!dueAt)throw new Error('Task needs a title and a valid due time.');
+   if(!data.title||data.title.length>300||!dueAt)throw new Error(unreadableDate(data.due_at,'Task needs a title and a valid due time.'));
    const task=newTask({title:data.title,recordType:primary.kind as any,recordId:primary.recordId,ownerId:ownerMapping?.ownerId??null,dueAt,priority:taskPriority(data.priority),type:data.task_type==='CALL'?'call':data.task_type==='EMAIL'?'email':data.task_type==='MEETING'?'meeting':'other',notes,recurrence:'none',timezone,reminderMinutes:null},context.authorization.principalId,at);
    Object.assign(native,task,{id,series_id:nativeId(namespace,'task-series',row.id),status:taskDone(data.status)?'completed':'open'});
    if(differs){compared(row,differs,{row:native,links:[]});continue;}

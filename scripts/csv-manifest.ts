@@ -3,6 +3,8 @@ import {readFile} from 'node:fs/promises';
 import {basename, dirname, resolve} from 'node:path';
 import {z} from 'zod';
 import {defaultMapping, fields, importInput, kinds, type ImportFile, type ImportKind} from '../src/core/features/imports/contracts';
+import {numericDate} from '../src/core/features/imports/source-time';
+import {sendTimes, type DateOrder} from '../src/core/features/switch-on/send-times';
 import {parseCsv} from '../src/core/shared/csv';
 
 const linkable = ['company','contact','deal'] as const;
@@ -19,6 +21,8 @@ const manifestSchema = z.object({
   customFields:z.array(z.string()).default([]),
   /** One column that names a record of any type, as many CRMs write it on notes and tasks. */
   parent:z.string().min(1).optional(),
+  /** Which way round this file writes dates such as 05/01/2027. */
+  dates:z.enum(['day-first','month-first']).optional(),
   separator:z.enum([';',',','|']).default(';'),
  }).strict()).min(1),
  stages:z.record(z.string(),z.object({pipeline:z.string().min(1),stage:z.string().min(1),outcome:z.enum(['open','won','lost']).optional()}).strict()).default({}),
@@ -50,6 +54,30 @@ function column(name:string, headers:string[], header:string){
  const index = headers.indexOf(header);
  if(index<0) throw new Error(`${name} has no column “${header}”. Its columns are: ${headers.join(', ')}.`);
  return index;
+}
+
+const dateFields = ['close_date','created_at','closed_at','occurred_at','due_at'];
+/** Old tools write 05/01/2027 the way the exporting person's country does, so each file says which way that is. Such dates then travel as
+ * 2027-01-05, with their time still on the workspace clock. */
+function datesInOrder(name:string, headers:string[], rows:string[][], mapping:Record<string,string>, order?:DateOrder){
+ const found = dateFields.flatMap(field=>{
+  const at = mapping[field]===undefined ? -1 : headers.indexOf(mapping[field]);
+  return at<0 ? [] : rows.flatMap((values,index)=>numericDate.test(values[at]??'') ? [{values,at,row:index+2,text:values[at].trim()}] : []);
+ });
+ if(!found.length) return;
+ const texts = found.map(({text})=>text), looks = sendTimes(texts,'UTC').order;
+ if(!order){
+  const {text,at} = found[0], day = (chosen:DateOrder) => {const time = sendTimes([text],'UTC',chosen).read(text); return 'at' in time ? new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'long'}).format(new Date(time.at)) : '';};
+  const readings = [...new Set([day('day-first'),day('month-first')])].filter(Boolean);
+  throw new Error(`${name}: the column “${headers[at]}” holds dates like ${text}${readings.length>1 ? `, which is ${readings.join(' or ')}` : ''}. Add "dates": "day-first" or "dates": "month-first" to this file in the manifest.${looks==='day-first' || looks==='month-first' ? ` Its own dates look ${looks}.` : ''}`);
+ }
+ const wall = sendTimes(texts,'UTC',order), elsewhere = sendTimes(texts,'Asia/Tokyo',order);
+ for(const {values,at,row,text} of found){
+  if(Number(/(\d{1,2})[-/.](\d{1,2})[-/.]/.exec(text)![order==='day-first' ? 2 : 1])>12) throw new Error(`${name} row ${row}: ${text} in “${headers[at]}” cannot be ${order}. Correct the date, or the "dates" of this file in the manifest.`);
+  const time = wall.read(text), other = elsewhere.read(text);
+  // A date nobody can read stays as it is, and the plan lists its row. A time with an offset of its own is the same moment on every clock.
+  if('at' in time && 'at' in other) values[at] = time.at===other.at ? time.at : time.dayOnly ? time.at.slice(0,10) : time.at.slice(0,19).replace('T',' ');
+ }
 }
 
 /** Orbit takes one file of each kind. Leads and contacts are both people, so their files travel as one, joined by what each column means. */
@@ -91,6 +119,7 @@ export async function readCsvExport(path:string){
    for(const row of rows) row.push(Number(row[at])>0 ? String(Number((1/Number(row[at])).toFixed(12))) : row[at]);
    headers.push(header);
   }
+  datesInOrder(name,headers,rows,mapping,file.dates);
   return {...file,name,headers,rows:rows.map((values,row)=>({values,row:row+2})),mapping};
  });
  const known = new Map<string,Set<Linkable>>();

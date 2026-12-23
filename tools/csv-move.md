@@ -41,7 +41,7 @@ File paths are relative to the manifest. This one fits the headers of a Zoho CRM
      "customFields": ["Lead Status"]},
     {"kind": "deal", "path": "Deals.csv",
      "mapping": {"title": "Deal Name", "company_ids": "Account Name.id", "contact_ids": "Contact Name.id", "close_date": "Closing Date", "currency_rate": "1 / Exchange Rate"},
-     "customFields": ["Next Step", "Reason For Loss"]},
+     "customFields": ["Next Step", "Reason For Loss"], "dates": "day-first"},
     {"kind": "note", "path": "Notes.csv",
      "mapping": {"text": "Note Content", "occurred_at": "Created Time"}, "parent": "Parent ID.id"},
     {"kind": "task", "path": "Tasks.csv",
@@ -65,6 +65,7 @@ File paths are relative to the manifest. This one fits the headers of a Zoho CRM
 | `mapping` | Orbit’s field, then your column. Headers Orbit recognises need no line; `null` leaves one out. A wrong field or column name is refused with the names that exist. |
 | `customFields` | Other columns to keep as fields on companies, contacts and deals. The plan lists every filled column that stays behind. |
 | `parent` | A column that names one record of any type, as notes and tasks often have. The command finds which file holds it. |
+| `dates` | How this file writes dates such as `05/01/2027`: `day-first` or `month-first`. Old tools use the settings of the person who exports, so look at each file. A file without such dates needs no line. |
 | `stages` | Each stage of the old CRM and the Orbit stage it goes to. Say `won` or `lost` as its `outcome` when its deals are closed. |
 | `owners` | Each seller as the files write them, and their Orbit email. `null` leaves their records unassigned. The files’ own name stays in the history. |
 | `rates` | What one unit of another currency is worth in Orbit’s currency, for deals without a rate of their own. Where the old CRM kept a rate on each deal, map it to `currency_rate`, so that an old deal keeps the value it was sold at. Zoho’s exchange rate is the other way round (`1 EUR = 0.8421 GBP`): write the column as `1 / Exchange Rate`, and here 1 ÷ 0.8421 = `1.187507`. The plan names each deal whose own rate is 1, because that is often a rate nobody entered. Orbit never looks a rate up. Ask the owner which rates to use, and say in every total that it was made with them. |
