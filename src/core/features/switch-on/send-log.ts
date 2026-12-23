@@ -37,8 +37,9 @@ const didNotSend = /^(failed|failure|fail|error|errored|skipped|skip|dry[\s_-]?r
 // A bare no only means unsent under a column that asks whether it was sent. Under "outcome" it may be the person's answer.
 const saysNo = /^(false|no|n|0)$/i, asksIfSent = /^(success|((email|is|was) )?sent|ok)$/;
 // "No reply", "Not yet replied", "Unanswered", "Waiting for reply" and an automatic answer are not an answer from the person.
-const noReply = /\b((no|not|non|never|without|awaiting|waiting for|auto(matic|mated)?|out of office)[\s_-]*((a|yet|been)[\s_-]+)*|un)(repl|answer)/i;
-const saysReplied = (status:string|null) => status!==null && /repl(y|ied)|answered/i.test(status) && !noReply.test(status);
+// One word may stand between, as in "no email reply". A dash with spaces around it starts a new thought: "No - replied".
+const noReply = /(?:(?:\b(?:no|not|non|never|without|awaiting|waiting for|auto(?:matic|mated)?|out of office)|n['’]?t)(?:[\s_]|\b-\b)*(?:[a-z]+(?:[\s_]|\b-\b)+)?|\bun)(?:repl|answer)[a-z]*|\brepl(?:y|ies|ied)\s*:?\s*(?:none|no)\s*$/gi;
+const saysReplied = (status:string) => /repl(y|ied)|answered/i.test(status.replace(noReply,''));
 const saysSent = /^(sent|ok|success|delivered|bounced|opened|clicked|replied)$/i;
 // An apostrophe belongs in a name such as o'brien. Quotes and separators around an address do not.
 const address = /[^\s<>",;:()[\]@“”\u200b-\u200d\u2060]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu, wrapping = /^['‘’`/|]+/;
@@ -139,7 +140,11 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
   const date = taken.get('time');
   const clock = date===undefined ? -1 : labels.findIndex((label,column)=>/\b(time|hour|clock)\b/.test(label) && free(column) && filled(column).length>0 && filled(column).every(isClock));
   if (clock>=0) taken.set('clock',clock);
-  for (const field of ['name','subject','body','step','campaign','status'] as const) named(field);
+  for (const field of ['name','subject','body','step','campaign'] as const) named(field);
+  // "Email Status" can also say whether the address is a good one. Then it says nothing about the send.
+  named('status',column=>labels[column]!=='email status' || filled(column).some(cell=>saysSent.test(cell.trim()) || didNotSend.test(cell.trim()) || saysStop(cell) || saysReplied(cell)));
+  // Whichever column speaks for the send, a stop beside it in another one counts.
+  const alsoStops = labels.flatMap((label,column)=>free(column) && names.status.includes(label) && filled(column).some(saysStop) ? [column] : []);
   if (headerless) byContent('status',column=>filled(column).every(cell=>saysSent.test(cell.trim()) || didNotSend.test(cell.trim())) ? filled(column).length : 0);
 
   const value = (row:{cells:string[]}, field:Field) => { const column = taken.get(field); return column===undefined ? '' : (row.cells[column] ?? '').trim(); };
@@ -167,10 +172,10 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
       people = elsewhere;
     }
     if (row.cells.length>headers.length && row.cells.slice(headers.length).some(cell=>cell.trim())) report('partial','there are more cells than columns, so check the subject and time',row.number);
-    const status = value(row,'status');
+    const outcome = value(row,'status'), status = alsoStops.map(column=>(row.cells[column] ?? '').trim()).find(saysStop) ?? outcome;
     if (saysStop(status)) for (const email of people) stopped.add(email);
     else if (saysReplied(status)) for (const email of people) replied.add(email);
-    if (didNotSend.test(status) || (saysNo.test(status) && asksIfSent.test(labels[taken.get('status')!]!))) { report('not_sent',`the file says "${status.toLowerCase()}"`,row.number); continue; }
+    if (didNotSend.test(outcome) || (saysNo.test(outcome) && asksIfSent.test(labels[taken.get('status')!]!))) { report('not_sent',`the file says "${outcome.toLowerCase()}"`,row.number); continue; }
     if (!status && taken.has('status') && asksIfSent.test(labels[taken.get('status')!]!)) report('partial','it does not say whether it was sent, so it counts as sent',row.number);
     let sentAt:string|null = null, dayOnly = false;
     if (date===undefined) report('partial','the file has no time column',row.number);
@@ -182,13 +187,13 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     }
     const text = (field:Field) => value(row,field) || null;
     for (const email of people) {
-      const send:LoggedSend = {row:row.number,email,name:people.length===1 ? text('name') : null,sentAt,dayOnly,subject:text('subject'),body:text('body'),step:text('step'),campaign:text('campaign'),status:text('status')};
+      const send:LoggedSend = {row:row.number,email,name:people.length===1 ? text('name') : null,sentAt,dayOnly,subject:text('subject'),body:text('body'),step:text('step'),campaign:text('campaign'),status:status || null};
       const same = sendIdentity(send);
       if (seen.has(same)) { report('repeated','the same send is on an earlier row',row.number); continue; }
       seen.add(same); sends.push(send);
     }
   }
-  const kept = new Set([...taken.values(),...copies]);
+  const kept = new Set([...taken.values(),...copies,...alsoStops]);
   return {
     rows:rows.length,sends,reports:[...reports.values()],stopped:[...stopped],replied:[...replied].filter(email=>!stopped.has(email)),guessed,dateOrder:times.order,
     columns:Object.fromEntries([...[...taken].map(([field,column])=>[field,headers[column]!]),...(copies.length ? [['copied',copies.map(column=>headers[column]!).join(', ')]] : [])]),
