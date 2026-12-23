@@ -14,7 +14,7 @@ npx wrangler d1 time-travel info sales-orbit-production-db
 
 The database is named `sales-orbit-<environment>-db`, and `production` is the default environment. `.rer/deploy/<environment>.json` lists the exact name under `owned.d1`. The command uses the Cloudflare account and token of the deployment. A restore point is not a copy to keep: it stays inside the same database, goes when the database is deleted, and Cloudflare drops it after 30 days (7 on its free plan).
 
-To go back, stop sending and other writes, then run:
+Use it only for an update that fails at once, before any mail, enquiry or stop has been recorded since. Later, return to the earlier version on the same database as its release notes say. To go back, stop sending and other writes, then run:
 
 ```sh
 npx wrangler d1 time-travel restore sales-orbit-production-db --bookmark BOOKMARK
