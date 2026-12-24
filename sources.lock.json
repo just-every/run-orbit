@@ -12391,7 +12391,7 @@
       "executable": false
     },
     "tests/support/import-switch-proof.ts": {
-      "sha256": "946bac1f89bf78e50ec2aa28e441706a423b22391d4af0fc17de26eab182241a",
+      "sha256": "d05071671895e9cd2c5f59774bc14b8351fd87401fb187c92d4c642384c5a6c7",
       "executable": false
     },
     "tests/support/integrations-api-guide.mjs": {

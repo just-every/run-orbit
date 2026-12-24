@@ -75,6 +75,7 @@ export async function importSwitchProof({bindings, cookie, sign, door, adopt, ke
     await workspace.ensurePipelineStage({id: stage, name: 'Priced', position: 90});
     const priced = await json(await ask('imports/dry-run', 'POST', {...source, account: 'Priced deals', stages: {Lead: stage}, files: [{kind: 'deal', name: 'deals.csv',
       csv: dealColumns.join(',') + '\n1,Foyer,Lead,1500.50\n2,Attic,Lead,20', mapping: defaultMapping('csv', 'deal', dealColumns)}]}));
+    await approve(await waits(applyReview(await agent(), priced)), new RegExp(priced.id));
     await approve(await waits(applyReview(await agent(), priced)), /open deals: 2, worth 1520\.50 USD/);
     await finish({request: ask}, priced, 'undo');
     await adopt(autonomousPolicy());
