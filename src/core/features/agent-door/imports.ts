@@ -4,6 +4,7 @@ import type {PlatformBindings} from '../../platform/assets';
 import {importInput} from '../imports/contracts';
 import {importFailureWords} from '../imports/failure-words';
 import {importOwners} from '../imports/owners';
+import {planTotals} from '../imports/plan-totals';
 import {ImportRepository,summary} from '../imports/repository';
 import {PipelinesRepository} from '../pipelines/repository';
 import {RecordError} from '../records/shared';
@@ -53,14 +54,16 @@ export function importTools(bindings:PlatformBindings) {
       throw new ToolRefusal('import_stopped',importFailureWords(error as Error),{next:'Read the review with orbit.imports.read, or plan again.'});
     }
   }
-  /** What a person decides on: the source, and how many records of each kind come in or stay out. */
+  /** What a person decides on: the source, how many records of each kind come in or stay out, what the deals are worth and how many people may not be emailed. */
   async function planned(repo:ImportRepository,reviewId:string) {
     const review=await repo.review(reviewId);
     if(review.plan_json==='null')throw new RecordError(409,'Source review or connection authority was withdrawn. Start a new import from current source data.');
     const counts=new Map<string,number>();
-    const {rows}=summary(JSON.parse(review.plan_json));
+    const plan=JSON.parse(review.plan_json),{rows}=summary(plan),{heldPeople,dealTotals}=planTotals(plan);
+    const currency=await db.prepare("SELECT currency FROM workspace_settings WHERE id='workspace'").first<string>('currency');
+    const worth=Object.entries(dealTotals).map(([outcome,{deals,valueCents}])=>`${outcome} deals: ${deals}, worth ${(valueCents/100).toFixed(2)} ${currency}`).sort();
     for(const {kind,status} of rows){const key=`${kind}: ${{ready:'new',linked:'already in Orbit',rejected:'stays out'}[status as 'ready']}`;counts.set(key,(counts.get(key)??0)+1);}
-    return {from:from(review.namespace),counts:[...counts].map(([key,count])=>`${key}, ${count}`).sort()};
+    return {from:from(review.namespace),counts:[...[...counts].map(([key,count])=>`${key}, ${count}`).sort(),...worth,...(heldPeople?[`New people who may not be emailed: ${heldPeople}`]:[])]};
   }
   const read=(ctx:ToolContext)=>fullSeller(bindings,ctx).then(standard);
   return [defineTool({

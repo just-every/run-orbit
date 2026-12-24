@@ -20,6 +20,7 @@ import {dealValue} from './deal-currency';
 import {isDomain,websiteDomain} from './website';
 import {taskCancelled,taskDone,taskPriority,taskType} from './activity';
 import type {MailStop} from '../../shared/mail-stop';
+import {quoted} from '../../shared/quoted';
 
 /** A custom field keeps a whole number or decimal as a number, and everything else as text. */
 function customValues(values:Record<string,string>,vendor:ImportInput['vendor']){
@@ -113,7 +114,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(address&&listed.has(address)||row.data.bounce||positive(row.data.quarantined)||positive(row.data.dnc))return 'held';
   return permission(row)?null:'unknown';
  }
- function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key)??earlier.get(key);const file=kind==='deal'?'deals':kind==='company'?'companies':'contacts';if(match&&(duplicates.has(key)||rejectedRows.has(key)))throw new Error(`This row belongs to ${kind} ${value}, which is in the ${file} file but was not carried. Settle that row first.`);if(!match)throw new Error(`This row names a ${kind} ID that is not in the ${file} file, nor in an earlier import with this name. Add that file, or check the ID.`);return match;});}
+ function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key)??earlier.get(key);const file=kind==='deal'?'deals':kind==='company'?'companies':'contacts';if(match&&(duplicates.has(key)||rejectedRows.has(key)))throw new Error(`This row belongs to ${kind} ${quoted(value)}, which is in the ${file} file but was not carried. Settle that row first.`);if(!match)throw new Error(`This row names a ${kind} ID that is not in the ${file} file, nor in an earlier import with this name. Add that file, or check the ID.`);return match;});}
  // An email is kept with whoever did come: losing it would make its reader look like someone never written to.
  const partly=new Map<Row,string[]>();
  function linkedMail(row:Row,kind:string,field:string,missing:string[]){return ids(row.data[field],row.separator).flatMap(value=>{try{return linked({...row,data:{[field]:value}},kind,field);}catch(error){missing.push((error as Error).message);return [];}});}
@@ -208,12 +209,12 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   // The exact original remains in kit custody. Rejected rows need only their location and reason in the resumable plan, avoiding unindexed personal-data copies.
   row.source.sourceId=`rejected:${sha256(row.source.sourceId)}`;row.source.payload={rejected:true,...row.reviewColumns?{reviewColumns:row.reviewColumns}:{}};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}}
  for(const row of rows){const result=results.get(row.source);if(row.kind==='deal'&&input.vendor==='csv'&&!row.data.amount&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:'This deal has no amount in the file. Orbit counts it as 0 until someone enters one.'}];}
- for(const row of rows){const result=results.get(row.source);if(row.kind==='company'&&row.data.domain?.trim()&&!websiteDomain(row.data.domain)&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:`“${row.data.domain}” is a page on a site many companies share, so Orbit takes no website domain from it.`}];}
+ for(const row of rows){const result=results.get(row.source);if(row.kind==='company'&&row.data.domain?.trim()&&!websiteDomain(row.data.domain)&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:`${quoted(row.data.domain)} is a page on a site many companies share, so Orbit takes no website domain from it.`}];}
  for(const row of rows){const result=results.get(row.source),deal=row.kind==='deal'&&!existing.has(row)?result?.effects.find(effect=>effect.targetKind==='deal')?.value as any:undefined;if(deal&&deal.row.lifecycle!=='open'&&!deal.row.closed_at)result!.unmapped=[...result!.unmapped??[],{reason:`This ${deal.row.lifecycle} deal has no day it was ${deal.row.lifecycle} in the file. Orbit keeps it as ${deal.row.lifecycle}, and reports for a period leave it out.`}];}
  // An old system often fills in 1 where nobody entered a rate. The deal comes as the file says, and the review names it.
  for(const row of rows){const result=results.get(row.source),code=row.data.currency?.toUpperCase();if(row.kind==='deal'&&code&&row.data.amount&&Number(row.data.currency_rate)===1&&code!==settings?.currency&&result&&!result.rejection&&!existing.has(row))result.unmapped=[...result.unmapped??[],{reason:`The file’s own rate counts 1 ${code} as 1 ${settings?.currency}. Check that somebody meant it.`}];}
  for(const [row,missing] of partly){const result=results.get(row.source)!;if(!result.rejection)result.unmapped=[...result.unmapped??[],...missing.map(reason=>({reason:`Kept without one of its links. ${reason}`}))];}
- for(const row of rows)if(!row.error&&row.unmapped.length){const result=results.get(row.source)!;result.unmapped=[...result.unmapped??[],...row.unmapped.map(column=>({field:`column:${column}`,reason:`Column “${column}” is not imported. Orbit keeps it only in its private copy of the original file.`}))];}
+ for(const row of rows)if(!row.error&&row.unmapped.length){const result=results.get(row.source)!;result.unmapped=[...result.unmapped??[],...row.unmapped.map(column=>({field:`column:${column}`,reason:`Column ${quoted(column)} is not imported. Orbit keeps it only in its private copy of the original file.`}))];}
  // Each task projection has its own source identity. Erasure and preserved
  // undo receipts address one native target per source, just like owner effects.
  const taskSources:SourceRecord[]=[];

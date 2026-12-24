@@ -9,6 +9,7 @@ import {ownerClaimStatus} from '../../src/core/features/identity/owner-claim-sta
 import {defaultMapping} from '../../src/core/features/imports/contracts';
 import {ImportRepository} from '../../src/core/features/imports/repository';
 import {suppressionHashes, suppressionPredicate} from '../../src/core/features/records/suppression';
+import {createId} from '../../src/core/shared/ids';
 import {turnImports} from '../../src/owner-claim/import-switch.mjs';
 import {autonomousPolicy, type heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import type {PlatformBindings} from '../../src/core/platform/assets';
@@ -68,7 +69,14 @@ export async function importSwitchProof({bindings, cookie, sign, door, adopt, ke
     assert.deepEqual(same, saved, 'the person’s own session reads the same review'); assert.equal(job, null); assert.equal(review.rows.length, 250);
     const step = async () => json(await (await agent())(`imports/${review.id}/apply`, 'POST', confirm));
     await approve(await waits(applyReview(run, review)), new RegExp(review.id));
-    await approve(await waits(applyReview(await agent(), review)));
+    await approve(await waits(applyReview(await agent(), review)), /New people who may not be emailed: 250/);
+    // The owner says yes to deals with their worth in front of them.
+    const stage = createId(), dealColumns = ['id', 'title', 'stage', 'amount'];
+    await workspace.ensurePipelineStage({id: stage, name: 'Priced', position: 90});
+    const priced = await json(await ask('imports/dry-run', 'POST', {...source, account: 'Priced deals', stages: {Lead: stage}, files: [{kind: 'deal', name: 'deals.csv',
+      csv: dealColumns.join(',') + '\n1,Foyer,Lead,1500.50\n2,Attic,Lead,20', mapping: defaultMapping('csv', 'deal', dealColumns)}]}));
+    await approve(await waits(applyReview(await agent(), priced)), /open deals: 2, worth 1520\.50 USD/);
+    await finish({request: ask}, priced, 'undo');
     await adopt(autonomousPolicy());
     const checkpoint = async () => (await json(await ask(`imports/${review.id}`))).job.checkpoint as number;
     const begun = await checkpoint();
