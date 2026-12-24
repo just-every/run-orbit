@@ -66,6 +66,8 @@ export async function proveApiCredentials(db:D1Database,actor:string,cookie:stri
  const secondPage=await(await publicRequest('/deals?limit=1&cursor='+page.nextCursor,'GET',undefined,creator.secret)).json() as any;
  assert.equal(secondPage.deals.length,1);assert.notEqual(secondPage.deals[0].id,page.deals[0].id);assert.equal(secondPage.nextCursor,null,'Cursor pagination ends after the two scoped deals');
  const filtered=await(await publicRequest('/deals?title=synthetic-orbit-3','GET',undefined,creator.secret)).json() as any;assert.deepEqual(filtered.deals.map((deal:any)=>deal.id),[created.id],'An exact filter returns only the matching scoped deal');
+ const valueOnly=await(await request('','POST',{...definition,fields:['value_cents']})).json() as typeof issued;
+ assert.equal((await publicRequest('/deals?title=synthetic-orbit-1','GET',undefined,valueOnly.secret)).status,403,'A filter needs its field in the credential');
  const limit=Number(firstPage.headers.get('RateLimit-Limit'));
  await db.prepare('UPDATE public_rate_limits SET count=? WHERE bucket=?').bind(limit,`api:${creator.credential.id}:${Math.floor(clockNow.getTime()/60000)}`).run();
  const limited=await publicRequest('/deals','GET',undefined,creator.secret);assert.equal(limited.status,429,'The advertised rate limit is enforced at the HTTP edge');assert.ok(Number(limited.headers.get('Retry-After'))>0);

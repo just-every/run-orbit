@@ -85,9 +85,9 @@ export class IngestionRepository {
       if(authority)await this.assertAuthority(source,authority);
       return this.replay(existing,hash);
     }
-    if(!isTestEvent(event)&&(factOf(event)||event.type==='email.unsubscribed')&&await erasedSince(this.db,event)){
+    if(!isTestEvent(event)&&await erasedSince(this.db,event)){
       // Nothing of an erased person comes back. A stop still counts: it is kept as a proof that holds no address.
-      const stop=event.type==='email.unsubscribed'?await mailboxStopStatements(this.db,event,new Date().toISOString()):[];
+      const stop=await mailboxStopStatements(this.db,event,new Date().toISOString());
       if(authority||stop.length)await this.db.batch([...(authority?[this.sourceFence(source,authority)]:[]),...stop]);
       return {id:null,linked:false,erased:true};
     }

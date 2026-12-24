@@ -31,5 +31,10 @@ export async function privateEntriesProof(f:Awaited<ReturnType<typeof fixture>>)
  const restored=await (await import('../../tests/support/isolated-database')).isolatedDatabase();
  try{await (await import('../../tests/support/capture-privacy-archive')).localArchiveRoundTrip(f.db,restored.db);assert.equal(await restored.db.prepare('SELECT count(*) n FROM call_credentials').first('n'),0,'CLI archives never carry installation calling credentials');assert.deepEqual((await restored.db.prepare('SELECT * FROM entry_privacy ORDER BY source,entry_id').all()).results,(await f.db.prepare('SELECT * FROM entry_privacy ORDER BY source,entry_id').all()).results,'private visibility round-trips with its entry through the CLI portability engine');}finally{await restored.dispose();}
  await json(`/api/v1/records/opportunity/${deal.ref.id}/entries/${entries[0]}`,f.cookie,'DELETE',{});assert.equal(await f.db.prepare("SELECT 1 FROM entry_privacy WHERE source='entry' AND entry_id=?").bind(entries[0]).first(),null,'entry deletion erases its private flag');
+ await json(`/api/v1/workbench/opportunities/${deal.ref.id}/events`,f.cookie,'POST',{type:'email.replied',subject:'Synthetic customer reply',occurredAt:new Date(Date.now()-1000).toISOString(),eventId:createId()},201);
+ const activity=async()=>{const reader=legacyDatabase(f.db,await f.access.resolveOperatorContext(viewer.operator,'workspace',createId()));return (await Promise.all(['timeline_entries','signals'].map(async table=>(await reader.prepare(`SELECT id FROM ${table}`).all()).results.length>0)));};
+ assert.deepEqual(await activity(),[false,false],'the activity of a deal, customer mail included, goes with all of its fields');
+ const whole=await f.admin.grant(await f.nativeContext(),{subjectKind:'operator',subjectId:viewer.operator.operatorId,resourceType:'opportunity',resourceId:deal.ref.id,actions:['graph.read'],fields:['*'],purpose:'Read the whole deal',expiresAt:null});
+ assert.deepEqual(await activity(),[true,true],'someone who reads every field reads the activity');await f.admin.revokeGrant(await f.nativeContext(),whole.id);
  return {deal:deal.ref.id,viewer,entries};
 }

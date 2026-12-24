@@ -5,7 +5,7 @@ import {payloadHash} from '../../platform/source-security';
 import {createId} from '../../shared/ids';
 import {AgentAccess,agentDatabase} from '../agent-door/native-access';
 import {IngestionRepository} from '../ingestion/repository';
-import {dealPayments} from '../ingestion/sales-view';
+import {dealPayments,sourceKey} from '../ingestion/sales-view';
 import {paymentSourceId,refundSourceId} from '../ingestion/source-authority';
 
 const text=(max:number)=>z.string().trim().min(1).max(max);
@@ -56,7 +56,7 @@ async function record(kind:Ledger,bindings:PlatformBindings,ctx:ToolContext,deal
   const ledger=ledgers[kind],db=bindings.DB,at=new Date(ctx.now()).toISOString(),occurredAt=new Date(when).toISOString();
   const entry={...given,[ledger.field]:occurredAt};
   if(occurredAt>at)throw new ToolRefusal('invalid_arguments',`${ledger.field} is in the future. Nothing was saved.`,{field:ledger.field,next:ledger.early});
-  const eventId=`${kind}:`+(await payloadHash(`${given.source.normalize('NFKC').toLowerCase().replace(/\s+/g,' ')}|${given.reference}`)).slice(0,40);
+  const eventId=`${kind}:`+(await payloadHash(`${sourceKey(given.source)}|${given.reference}`)).slice(0,40);
   const prior=async()=>{
     const row=await db.prepare(`${select(kind)} AND s.source_event_id=?`).bind(eventId).first<Row>();
     if(!row)return null;

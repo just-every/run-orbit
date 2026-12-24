@@ -12,5 +12,6 @@ export async function submitForm(forms:FormService,slug:string,intake:FormIntake
  await new Promise(resolve=>setTimeout(resolve,2100));
  const response=await app.request(`${origin}/${slug}`,{method:'POST',headers,body:JSON.stringify({...intake,fillToken:token,honeypot:''})});
  if(!response.ok)throw Error(`Form admission refused (${response.status}).`);
- const receipt=await response.json() as {submissionId:string;reviewRequired:boolean;replayed:boolean};assert.equal(typeof receipt.submissionId,'string');return receipt;
+ const receipt=await response.json() as {submissionId:string;replayed:boolean};assert.deepEqual(Object.keys(receipt),['submissionId','replayed'],'a visitor is not told whether the company knows them');
+ return {...receipt,reviewRequired:await forms.db.prepare('SELECT review_required FROM marketing_form_submissions WHERE id=?').bind(receipt.submissionId).first('review_required')===1};
 }

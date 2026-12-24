@@ -6,7 +6,7 @@ import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {generateKeyPairSync,sign} from 'node:crypto';
+import {createHmac,generateKeyPairSync,sign} from 'node:crypto';
 import {chromium,expect} from '@playwright/test';
 import {isolatedDatabase} from '../support/isolated-database';
 import {availablePort} from '../support/available-port';
@@ -18,13 +18,14 @@ import {ApprovalRepository} from '../../src/core/features/outreach/approval-repo
 import {createId} from '../../src/core/shared/ids';
 import {signRelayBody} from '../../src/base/sendgrid-event-relay/crypto';
 import {publicIdentity} from '../../src/core/platform/public-rate-limit';
+import {createSourceSecurity} from '../../src/core/platform/source-security';
 import {identityVarArgs} from '../support/worker-identity.mjs';
 
 import {verifyManagedRelay} from './managed-relay';
 import {verifyCompanyRelay} from './company-relay';
 
 test('emitted Worker threads managed receipts, checks signed outcomes, replies and opt-out, verifies each provider before its separate limit, shows a signed bounce as the message outcome, and supports the reviewed native do-not-contact clear',async()=>{
- // Keep managed submissions and their callbacks separate from the saturated ingress buckets.
+ // Keep managed submissions and their callbacks separate from the saturated buckets.
  await verifyManagedRelay();
  await verifyCompanyRelay();
  const fixture=await isolatedDatabase(),port=await availablePort(),origin=`http://127.0.0.1:${port}`,secret=crypto.randomUUID()+crypto.randomUUID(),keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKey=keys.publicKey.export({type:'spki',format:'der'}).toString('base64');
@@ -38,20 +39,30 @@ test('emitted Worker threads managed receipts, checks signed outcomes, replies a
   const buyer=await db.prepare('SELECT contact_id FROM opportunity_contacts WHERE opportunity_id=?').bind(opportunity.id).first<{contact_id:string}>();
   const draft=await new OutreachRepository(db).createDraft(opportunity.id,{contactId:buyer!.contact_id,subject:'Runtime subject',body:'Runtime body'},actor),approval=new ApprovalRepository(db);
   const message=await approval.approve(draft.id,1,actor,{quietHoursConfirmation:(await approval.preview(draft.id)).localTime});await new OutreachRepository(db).settle(message.id,actor,'accepted','runtime-receipt',null);
-  // Saturate the previous shared bucket and unsigned per-IP budget in this and the next minute.
-  const ip='launch-provider-test',now=Date.now();for(const time of [now,now+60000]){
-   for(const [bucket,count]of [[`ingress:${Math.floor(time/60000)}`,600],[`signed-mail:${Math.floor(time/60000)}`,596],[`public:${await publicIdentity(new Request(origin,{headers:{'CF-Connecting-IP':ip}}),time)}`,299]] as const)await db.prepare('INSERT INTO public_rate_limits VALUES(?,?,?)').bind(bucket,count,time+180000).run();
+  // A connected tool, by its secret alone.
+  const encryption='22'.repeat(32),tool=createId(),toolSecret=crypto.randomUUID(),connectedAt=new Date().toISOString();
+  await db.prepare("INSERT INTO signal_sources(id,name,type,enabled,secret_ciphertext,created_at,updated_at) VALUES(?,'Runtime tool','signed_webhook',1,?,?,?)").bind(tool,await createSourceSecurity({ORBIT_ENCRYPTION_KEY:encryption})!.seal(toolSecret),connectedAt,connectedAt).run();
+  // Leave one signed request, five signed mails and one unproven request in each of the coming minutes.
+  const ip='launch-provider-test',now=Date.now();for(const time of [0,1,2,3,4].map(minutes=>now+minutes*60000)){
+   for(const [bucket,count]of [[`signed-signals:${Math.floor(time/60000)}`,599],[`signed-mail:${Math.floor(time/60000)}`,596],[`public:${await publicIdentity(new Request(origin,{headers:{'CF-Connecting-IP':ip}}),time)}`,299]] as const)await db.prepare('INSERT INTO public_rate_limits VALUES(?,?,?)').bind(bucket,count,time+180000).run();
   }
   await fixture.close();
   // Generated credentials live in a private disposable file, never process arguments or logs.
-  const secretsFile=join(fixture.directory,'provider.env');await writeFile(secretsFile,`RER_MAIL_RELAY_SECRET=${secret}\nSENDGRID_WEBHOOK_PUBLIC_KEY=${publicKey}\nSENDGRID_PARSE_PUBLIC_KEY=${publicKey}\n`,{mode:0o600});
+  const secretsFile=join(fixture.directory,'provider.env');await writeFile(secretsFile,`ORBIT_ENCRYPTION_KEY=${encryption}\nRER_MAIL_RELAY_SECRET=${secret}\nSENDGRID_WEBHOOK_PUBLIC_KEY=${publicKey}\nSENDGRID_PARSE_PUBLIC_KEY=${publicKey}\n`,{mode:0o600});
   worker=spawn(process.execPath,['node_modules/wrangler/bin/wrangler.js','dev','--config','dist/server/wrangler.json','--local','--persist-to',fixture.directory,'--port',String(port),'--inspector-port','0','--env-file',secretsFile,...identityVarArgs(origin)],{stdio:['ignore','pipe','pipe'],env:{...Object.fromEntries(['PATH','HOME','TMPDIR','USER','LANG','LC_ALL'].flatMap(name=>process.env[name]?[[name,process.env[name]!]]:[])),CI:'1',WRANGLER_SEND_METRICS:'false'}});
   worker.stdout!.resume();worker.stderr!.resume();let ready=false;for(let i=0;i<300;i++){try{if((await fetch(origin+'/health')).ok){ready=true;break;}}catch{}if(worker.exitCode!==null)break;await new Promise(resolve=>setTimeout(resolve,100));}assert.equal(ready,true,'Emitted Worker becomes healthy');
   const session_=`__Host-orbit_session=${session.token}`,api=async(path:string)=>{const response=await fetch(origin+'/api/v1/workbench'+path,{headers:{Cookie:session_}});assert.equal(response.status,200);return response.json() as any;};
   assert.equal((await api(`/opportunities/${opportunity.id}/messages`)).messages[0].state,'accepted');assert.equal((await api('/delivery-outcomes')).lastEventAt,null,'No signed delivery event has arrived yet');
+  // The limits count by the minute, so what follows starts early in one.
+  const left=60000-Date.now()%60000;if(left<40000)await new Promise(resolve=>setTimeout(resolve,left+100));
   const timestamp=String(Math.floor(Date.now()/1000)),body='[]',relayHeaders={'CF-Connecting-IP':ip,'x-rer-mail-timestamp':timestamp,'x-rer-mail-signature':await signRelayBody(secret,timestamp,body)};
   const relay=(signature=relayHeaders['x-rer-mail-signature'])=>fetch(origin+'/api/v1/mail/events/relay',{method:'POST',headers:{...relayHeaders,'x-rer-mail-signature':signature},body});
-  assert.equal((await relay('forged')).status,401);assert.equal((await relay('forged')).status,429);assert.equal((await relay()).status,200,'A valid relay survives saturated unsigned and general ingress buckets');
+  assert.equal((await relay('forged')).status,401);assert.equal((await relay('forged')).status,429);
+  const signal=(door:string,headers={})=>fetch(origin+'/api/v1/signals/'+door,{method:'POST',headers:{'CF-Connecting-IP':ip,...headers},body:'{}'});
+  for(const door of [tool,'unknown','zoom','mailchimp/unknown'])assert.equal((await signal(door)).status,429,`An unproven ${door} request spends its sender's own allowance`);
+  const signed={'X-Orbit-Timestamp':timestamp,'X-Orbit-Signature':createHmac('sha256',toolSecret).update(timestamp+'.{}').digest('hex')};
+  assert.equal((await signal(tool,signed)).status,200,'A connected tool is still heard in the same minute');assert.equal((await signal(tool,signed)).status,429,'Connected tools share their own limit');
+  assert.equal((await relay()).status,200,'A valid relay survives saturated unsigned and connected-tool buckets');
   const item={sg_event_id:createId(),event:'bounce',type:'bounce',reason:'550 5.1.1 Address does not exist',timestamp:Number(timestamp),email:'runtime-buyer@orbit.test',rer_product:'orbit',rer_delivery_id:message.idempotency_key};
   const bounce=JSON.stringify([{...item,sg_event_id:createId(),email:'other@orbit.test'},item,item,{...item,event:'delivered'}]);
   const signature=sign('sha256',Buffer.from(timestamp+bounce),keys.privateKey).toString('base64');

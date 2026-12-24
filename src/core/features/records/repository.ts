@@ -26,13 +26,16 @@ import { evaluationStatements } from '../workbench/evaluation-repository';
 import { createId } from '../../shared/ids';
 import { schemas } from './schema';
 import { audit, mutationJob, recordTimelineQuery, RecordError, requireRecord, tables, timeline, type RecordKind } from './shared';
-const changeLabels:Record<string,string>={company_id:'Company',stage_id:'Stage',owner_id:'Owner',value_cents:'Value',expected_close_at:'Expected close date',primary_domain:'Website domain'};
+const changeLabels:Record<string,string>={company_id:'Company',stage_id:'Stage',owner_id:'Owner',expected_close_at:'Expected close date',primary_domain:'Website domain'};
 const bookkeeping=new Set(['updated_at','email_key','primary_domain_key']);
 /** The timeline says which fields an edit changed, so the owner reads who changed what. */
 function changedText(before:Record<string,any>,after:Record<string,any>,definitions:TypedField[],separateFields:string[]=[]){
  const changed=Object.keys(after).filter(key=>!separateFields.includes(key)&&key!=='custom_fields_json'&&!bookkeeping.has(key)&&key in before&&(before[key]??null)!==(after[key]??null));
- const lines=changed.map(key=>changeLabels[key]??fieldLabel(key));
+ const lines=changed.filter(key=>key!=='value_cents').map(key=>changeLabels[key]??fieldLabel(key));
  const text=lines.length?[`Changed ${lines.join(', ')}`]:[];
+ // An agreed amount stays readable after it was changed. A deal without one is saved as 0.
+ const amount=(cents:number|null)=>cents?(cents/100).toLocaleString('en-US',{minimumFractionDigits:2}):'none';
+ if(changed.includes('value_cents'))text.push(`Changed Value: ${amount(before.value_cents)} → ${amount(after.value_cents)}`);
  const oldValues=JSON.parse(before.custom_fields_json),newValues=JSON.parse(after.custom_fields_json);
  const labels=new Map(definitions.map(field=>[field.field_key,field.label]));
  const display=(key:string,value:unknown)=>value===undefined||value===null||value===''?'Empty':valueText(importProvenance(key,value)??value);
@@ -124,7 +127,9 @@ export class RecordsRepository extends RecordSeedRepository {
   if(kind==='contact'&&data.contactability==='do_not_contact')statements.push(...await suppressionStatements(this.db,[data.email],marked?'asked':undefined,marked?{at:now,said_to:'Orbit, marked Do not contact on their record'}:undefined));
   if(kind==='contact'&&before?.contactability==='do_not_contact'&&!explicitClear&&before.email&&data.email&&before.email!==data.email)statements.push(companyStopFollows(this.db,[before.email],await suppressionHashes(this.db,before.email),[data.email]));
   if(explicitClear)statements.push(this.db.prepare("INSERT INTO runtime_controls(name,value) SELECT 'contact_clear_class',NULL WHERE NOT EXISTS(SELECT 1 FROM operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators WHERE operator_id=operators.id))").bind(actor),...clearSuppressionStatements(this.db,emailTokens));
-  const contactabilityValue=(update:boolean)=>`CASE WHEN ${update&&!explicitClear?"contactability='do_not_contact' OR ":''}${suppressionPredicate(emailTokens,!update)} THEN 'do_not_contact' ELSE ? END`;
+  // An address whose person was erased starts on Do not contact, on a new record and on one that is given it later.
+  const newAddress=!before||before.email!==data.email;
+  const contactabilityValue=(update:boolean)=>`CASE WHEN ${update&&!explicitClear?"contactability='do_not_contact' OR ":''}${suppressionPredicate(emailTokens,newAddress)} THEN 'do_not_contact' ELSE ? END`;
 
   // Validation and authority fences still run; an ordinary no-op changes no record or history.
   if(before&&options.ordinaryEdit&&!changes&&!associationsChanged)return {id,statements,key,keyColumn,kind,changed:false};

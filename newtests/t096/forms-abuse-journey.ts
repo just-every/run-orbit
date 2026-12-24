@@ -30,6 +30,10 @@ export async function formAbuseJourney(f:Awaited<ReturnType<typeof fixture>>,p:A
  await new Promise(resolve=>setTimeout(resolve,2100));assert.equal((await post({...normal,fillToken:normalToken,honeypot:''})).status,200);
  assert.equal((await post({...normal,fillToken:'expired-token',turnstileToken:'consumed-token'})).status,200,'accepted retries do not reverify expiring challenge tokens');
  let limited=false;for(let i=0;i<50&&!limited;i++){const response=await post({...input('held-rate@example.test'),honeypot:'bot'});limited=response.status===429;}assert.ok(limited,'a network flood is refused');
+ for(let i=0;i<30;i++)await post({...input('held-rate@example.test'),honeypot:'bot'});
+ const kept=(await(await operator(base)).json() as any[]).length;assert.equal((await post({...input('held-rate@example.test'),honeypot:'bot'})).status,429);assert.equal((await(await operator(base)).json() as any[]).length,kept,'a flood stops filling the spam list');
+ // The rest of the form's allowance is left to other networks, and one IPv6 line is one network.
+ const line=[];for(let i=1;i<=11;i++)line.push((await post({...input('held-line@example.test'),honeypot:'bot'},`2001:db8:0:7::${i}`)).status);assert.deepEqual(line,[...Array(10).fill(400),429]);
  // Distinct edge networks still share the form budget. Refused bots create no customers.
  let formLimited=false;for(let i=0;i<60&&!formLimited;i++){const response=await post({...input('held-form-rate@example.test'),honeypot:'bot'},`203.0.113.${i+1}`);formLimited=response.status===429;}assert.ok(formLimited,'a distributed flood is refused by the form budget');
  assert.equal(await f.db.prepare('SELECT count(*) n FROM contacts').first('n'),2);assert.equal(await f.db.prepare('SELECT count(*) n FROM outbound_messages').first('n'),0);

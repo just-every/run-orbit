@@ -106,13 +106,25 @@ try {
   assert.equal(bram.calls[0].starts_at, at(40), 'A mark that leaves out the time keeps the time');
   assert.equal((await call('orbit.records.read', {kind: 'opportunity', id: deals.bram})).fields.queue_reason, 'Meeting no-show');
 
+  // An offer its sender takes back is no longer a signed one, whatever came before it.
+  await offers(offerEvent('o2', 'signed', 92, 'bram'));
+  assert.equal((await offers({eventId: 'o2:withdrawn', type: 'proposal.withdrawn', occurredAt: at(94), email: mail('bram'), data: {offer: {id: 'o2', reason: 'Prices changed'}}})).linked, true);
+  const taken = await dealOf('bram');
+  assert.deepEqual([taken.offers.map(item => [item.state, item.reason, item.amount_minor]), taken.todo.some(line => /^Signed/.test(line))], [[['withdrawn', 'Prices changed', 121000]], false]);
+
   // An offer is opened, signed and its deposit comes in. The amounts keep their tax and currency; a payment without an amount is not zero.
   await offers(offerEvent('o1', 'sent', 100, 'anna'));
   await offers(offerEvent('o1', 'opened', 110, 'anna'));
-  await offers(offerEvent('o1', 'signed', 120, 'anna'));
+  await offers(offerEvent('o1', 'changed', 115, 'anna', {revision: 2, amountMinor: 242000, taxMinor: 42000}));
+  // What was signed is the first revision, at the first revision's price.
+  await offers({...offerEvent('o1', 'signed', 120, 'anna'), data: {offer: {id: 'o1', revision: 1}}});
   assert.match((await dealOf('anna')).todo[0], /deposit is not known/);
   const pay = (id, minutes, extra, more = {}) => ({eventId: id, type: 'payment.received', occurredAt: at(minutes), ...more, data: {payment: {id, offerId: 'o1', kind: 'deposit', ...extra}}});
-  assert.equal((await offers(pay('p1', 130, {amountMinor: 36300, currency: 'EUR'}))).linked, true, 'A payment follows its offer, also without an address');
+  assert.equal((await offers(pay('p1', 130, {amountMinor: 100, currency: 'EUR'}))).linked, true, 'A payment follows its offer, also without an address');
+  assert.match((await dealOf('anna')).todo[0], /deposit is not known/, 'A part of the deposit is not the deposit');
+  // The tool says more about the same payment, twice in one moment and under new event ids: it stays one payment, and its last amount stands.
+  await Promise.all(['again', 'twice'].map(name => offers({...pay('p1', 130, {amountMinor: 36300, currency: 'EUR'}), eventId: 'p1:' + name})));
+  assert.ok(!(await dealOf('anna')).todo.some(line => /deposit is not known/.test(line)));
   await offers(pay('p2', 131, {}));
   assert.equal((await offers(pay('p3', 132, {amountMinor: 1}), {status: 400})).field, 'data.payment.currency');
   anna = await dealOf('anna');
@@ -123,6 +135,9 @@ try {
   // A copy an agent made of the same payment counts once, on the deal's record too.
   await write('orbit.payments.record', {opportunity_id: deals.anna, source: 'Offers', reference: 'p1', amount_minor: 36300, currency: 'EUR', paid_at: at(130)});
   assert.deepEqual((await sales()).came_in, money);
+  // The same number on another customer's deal is another payment.
+  await write('orbit.payments.record', {opportunity_id: deals.dina, source: 'Bank', reference: 'p1', amount_minor: 500, currency: 'EUR', paid_at: at(131)});
+  assert.equal((await sales()).came_in.find(item => item.currency === 'EUR').received_minor, 36800);
   const paid = await call('orbit.records.read', {kind: 'opportunity', id: deals.anna});
   assert.deepEqual([paid.paid, paid.payments.map(item => [item.reference, item.by, item.amount_minor])], [[{currency: 'EUR', amount_minor: 36300}], [['p1', 'tool', 36300], ['p2', 'tool', null]]]);
   assert.deepEqual(money.find(item => item.currency === null), {currency: null, received_minor: null, returned_minor: null, payments: 1, amount_unknown: 1});
@@ -174,7 +189,7 @@ try {
   assert.deepEqual((await calendar({stopped: [{email: 'cleo.private@example.test', at: at(200)}]}, {path: '/stops', status: 200})).recorded, 0);
   assert.deepEqual((await offers({emails: [mail('cleo'), 'cleo.private@example.test', 'stranger@example.test', mail('bram')]}, {path: '/stops', status: 200})).stopped.map(item => item.email), [mail('cleo'), 'cleo.private@example.test', 'stranger@example.test']);
   const quiet = await dealOf('cleo');
-  assert.deepEqual([quiet.contacts.map(item => item.no_email), quiet.todo], [[true], ['cleo asked for no more email. Do not write to them.']]);
+  assert.deepEqual([quiet.contacts.map(item => item.no_email), quiet.todo], [[true], ['“cleo” asked for no more email. Do not write to them.']]);
   const cleo = await call('orbit.records.history', {kind: 'contact', id: people.cleo});
   assert.equal(cleo.entries.filter(item => item.kind === 'contactability.stopped' && item.by === 'Calendar').length, 1);
   await request(`/api/v1/records/contact/${people.cleo}`, {method: 'GET', headers: owner});

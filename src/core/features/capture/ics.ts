@@ -52,7 +52,7 @@ function time(property:Property|undefined):string|null{
 }
 function person(property:Property):Mailbox|null{
  const email=property.value.replace(/^mailto:/i,'').trim().toLowerCase();
- return /^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)?{email,name:text(property.params.CN??'')}:null;
+ return email.length<=320&&/^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)?{email,name:text(property.params.CN??'').slice(0,500)}:null;
 }
 
 /** Each VEVENT, or the reason it cannot be read; one unreadable event never hides the others. */

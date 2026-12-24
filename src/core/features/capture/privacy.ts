@@ -40,10 +40,13 @@ export async function capturePrivacy(db:D1Database,fact:Fact){
   if(!epoch)return false;
   if(await db.prepare('SELECT 1 FROM audit_entries WHERE action=? AND entity_id IN(SELECT value FROM json_each(?)) LIMIT 1').bind(itemAction,JSON.stringify(keys)).first())return true;
   const emails=mailboxes(fact);
-  // Bound crypto concurrency and D1 parameters even for a maximum-size quoted original.
+  // Bound crypto concurrency, and ask in large batches: the number of addresses a sender writes must not decide the number of queries.
+  let tokens:string[]=[];
   for(let offset=0;offset<emails.length;offset+=32){
-   const tokens=(await Promise.all(emails.slice(offset,offset+32).map(email=>match(email)))).flat();
-   for(let index=0;index<tokens.length;index+=256)if(await db.prepare('SELECT 1 FROM audit_entries WHERE action=? AND entity_id IN(SELECT value FROM json_each(?)) AND occurred_at>=? LIMIT 1').bind(mailboxAction,JSON.stringify(tokens.slice(index,index+256)),occurredAt).first())return true;
+   tokens.push(...(await Promise.all(emails.slice(offset,offset+32).map(email=>match(email)))).flat());
+   if(tokens.length<8192&&offset+32<emails.length)continue;
+   if(await db.prepare('SELECT 1 FROM audit_entries WHERE action=? AND entity_id IN(SELECT value FROM json_each(?)) AND occurred_at>=? LIMIT 1').bind(mailboxAction,JSON.stringify(tokens),occurredAt).first())return true;
+   tokens=[];
   }
   return false;
  };

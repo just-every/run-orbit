@@ -34,7 +34,7 @@ try {
   assert.equal((await permission()).state,'first_asks');
   said('open policy, before any call',(await permission()).explanation);
 
-  const no = await submit(await lead());
+  const stranger = await lead(), no = await submit(stranger);
   assert.ok(no.request,no.code+' '+no.text);
   said('first contact held',no.text);
   assert.equal((await (await owner(no.request,'reject')).answer()).status,200);
@@ -63,6 +63,8 @@ try {
   assert.equal(sends.length,2);
   said('second contact','sent without asking, receipt '+JSON.stringify(second.receipt));
   assert.equal((await no.fresh()).code,'draft_declined');
+  // The No is to the words, so a new draft with the same ones is refused as well.
+  assert.equal((await submit(stranger)).code,'draft_declined');
   assert.equal(sends.length,2);
   said('the email the owner said No to, under the lasting yes','not sent');
 

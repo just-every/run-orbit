@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.65 — 2026-12-23
+## 0.4.65 — 2026-12-24
 
 - A company’s own agent can connect with a key the owner makes under Settings › Team › Your own agent, without a Business. The owner chooses look only or look and work and up to 90 days, and stops it with one press. Such an agent sends no email: a letter it saved waits for a person.
 - An agent can bring a company in by itself and take it back out. Every move command, for Pipedrive, HubSpot, any CSV export and a sheet with a mail folder, works with that key, and so does its undo. The new tools are orbit.imports.setup, plan, apply, read and undo. The new permissions imports:read and imports:write are in no existing grant.
@@ -21,6 +21,39 @@ One migration, 0114, which adds one empty table and changes no existing row. No 
 No known fault loses a record or moves money. The import switch does not cover connected mailboxes, forms, events from other tools or the restore of Orbit’s own archive. Undoing a move takes back a stop that only the undone file brought, so keep the old tool’s list of unsubscribed people.
 
 To go back, return to signed 0.4.64 on the same store: an agent’s own key and the import switch wait there and are as before after going forward again. RELEASE.md has the full upgrade, undo and recovery instructions, the limits and the known faults.
+
+## 0.4.64 — 2026-12-24
+
+**Update today.** This version only mends. It closes 30 faults and adds nothing to learn. They let people outside the company disturb connected tools, forms, mailboxes and pages, let a stop or an erasure not hold in some cases, showed some people more than they should see, counted some payments and offers wrongly, and left details out of the page that asks for a yes. There is no migration, no new permission, no new setting and nothing to grant.
+
+**Look once, after the update.** The update does not change what older versions already saved or lost. An owner or an agent looks at these:
+
+- **Stops.** Compare the unsubscribe and spam lists in SendGrid with Orbit and mark those people Do not contact. Opt-out links in letters sent before a deal was removed or two contacts were merged may have reached nobody.
+- **Erased people.** Look for anybody you erased who is back because a connected tool sent an old enquiry again, and erase them again.
+- **Captured replies.** Look again at replies that surprised you, and at letters cancelled because of one. Check who really sent them.
+- **Collaborators.** Check each collaborator’s profile and save it once more. This ends older invitations, which otherwise run out within 30 days.
+- **Forms.** Look in the spam list for real enquiries marked `rate_limit`. Website code that reads `reviewRequired` from a form’s answer has to change, because that field is gone.
+- **Webhooks and Calendly.** Look at every workflow that sends a webhook, because they now really leave. Resume the runs that are held, and connect Calendly again if that failed.
+- **Offers and approvals.** Have the offer tool send again any withdrawal Orbit refused. Requests that wait for a yes during the update probably have to be asked again.
+- **Imported amounts.** Check imports in which a dot stood for thousands, such as 1.500.
+
+**What you will notice.**
+
+- A payment counts once, a signed offer keeps the price that was signed, a withdrawn offer is shown as withdrawn, and a deposit counts as paid only when all of it is there. Deals already saved show this at once.
+- An unsubscribe holds for the address the letter went to and for the person’s present one. An address whose person was erased starts on Do not contact on any record.
+- Email that a person refused is not sent to the same recipient from another draft with the same words.
+- The page that asks for a yes shows the amounts, people and values it is about.
+- People who may read only some fields of a record no longer see its activity, suggestions and notices.
+- An import asks for a clear amount instead of guessing what 1.500 means, and refuses a closing day that is still to come.
+- Changing the value of a won deal keeps both amounts in its history.
+
+### Upgrade and recovery
+
+No migration. Finish or undo an import that is still running, settle what waits for a yes, and back up the installation as MIGRATION-RECOVERY.md says. Coming from a version before 0.4.63, read the notes of the versions between first.
+
+Some known faults stay open. A removed colleague’s connected mailbox is still read until you disconnect it by hand. Sign-in by email can be refused for a quarter of an hour. A calendar invitation can cancel a scheduled letter. A stop noted only in a loaded list of earlier sent mail holds nobody back by itself. RELEASE.md says what to do about each. No known fault loses a record or moves money.
+
+To undo, return to signed 0.4.63 with its own source lock on the same store. Nothing is lost on the way back or forward again, but the faults closed here are open there. RELEASE.md has the full upgrade, undo and recovery instructions, the limits and the known faults.
 
 ## 0.4.63 — 2026-12-23
 

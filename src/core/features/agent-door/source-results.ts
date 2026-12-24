@@ -61,7 +61,7 @@ export function sourceResultTools(bindings:PlatformBindings) {
       description:'Record money already spent. kind spend takes the source, using the same name its leads carry. kind job takes the opportunityId of the deal it was spent delivering. Give the date and the amount in cents. '
         +'currency defaults to the workspace currency. The answer says whether any lead carries that source name (leadsRecorded) and whether the source already has an entry that day (otherEntriesSameDay). '
         +'This records a figure. It pays nothing and changes no ad account. Keep personal details out of the note.',
-      scope:'costs:write',readOnly:false,inputSchema:input(recordCost),outputSchema:resultSchema({entry:part,...matched},Object.keys(matched)),classes:['standard'],clauses:['REPORT-001'],
+      scope:'costs:write',readOnly:false,inputSchema:input(recordCost),outputSchema:resultSchema({entry:part,...matched},Object.keys(matched)),classes:['standard'],clauses:['REPORT-001'],untrusted:true,
       classify:risk,
       summary:args => ({target:{name:args.kind==='job' ? 'Job cost' : `Spend on ${args.source}`},items:lines(args)}),
       run:async (args,ctx) => explained(async () => {
@@ -71,7 +71,7 @@ export function sourceResultTools(bindings:PlatformBindings) {
       })}),
     defineTool({name:'orbit.costs.correct',title:'Correct a recorded cost',
       description:'Change a recorded amount, date, source, currency or note, or set removed to true for an entry that should not exist. Say why. The earlier figure stays in the entry’s history and stops counting. Setting removed to false restores it.',
-      scope:'costs:write',readOnly:false,inputSchema:input(correctCost),outputSchema:resultSchema({entry:part,previous:part,...matched},Object.keys(matched)),classes:['standard'],clauses:['REPORT-001'],
+      scope:'costs:write',readOnly:false,inputSchema:input(correctCost),outputSchema:resultSchema({entry:part,previous:part,...matched},Object.keys(matched)),classes:['standard'],clauses:['REPORT-001'],untrusted:true,
       target:args => ({kind:'cost_entry',id:String(args.id)}),
       revision:async (args,ctx) => {const {costs,actor} = await admitted(bindings,ctx);return costs.revision(actor,String(args.id));},
       classify:risk,

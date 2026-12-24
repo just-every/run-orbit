@@ -14,7 +14,7 @@ export async function contactStopStatements(db:D1Database,id:string,emails:Array
  return [
   ...await suppressionStatements(db,identities,stop,heard),
   ...stopContactFollowUps(db,recipients,bindings,at,doNotContactReason),
-  db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id IN(${recipients})`).bind(at,...bindings)
+  db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE contactability<>'do_not_contact' AND id IN(${recipients})`).bind(at,...bindings)
  ];
 }
 

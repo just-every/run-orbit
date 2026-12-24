@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {IngestionError} from './contracts';
+import {defaultProviderFetch} from '../capture/providers/config';
 
 const reference=(kind:string)=>z.string().regex(new RegExp(`^https://api\\.calendly\\.com/${kind}/[A-Za-z0-9_-]+$`));
 const user=z.object({resource:z.object({uri:reference('users'),current_organization:reference('organizations')})});
@@ -11,7 +12,7 @@ const created=z.object({resource:subscription});
 export async function connectCalendly(token:string,url:string,secret:string){
  async function request(path:string,init:RequestInit={}){
   let response:Response;
-  try{response=await fetch(`https://api.calendly.com${path}`,{...init,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});}
+  try{response=await defaultProviderFetch(`https://api.calendly.com${path}`,{...init,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});}
   catch{throw new IngestionError(503,'Calendly did not confirm the request. Check API & Webhooks in Calendly before trying again.');}
   if(!response.ok){
    await response.body?.cancel();

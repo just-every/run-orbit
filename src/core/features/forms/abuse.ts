@@ -1,5 +1,6 @@
 import {AccessError} from '../access/errors';
 import type {FormIntake} from './definition';
+import {clientNetwork} from '../../platform/public-rate-limit';
 export interface FormAbuseOptions {secret?:string;turnstileSecret?:string;fetch?:typeof fetch}
 const encoder=new TextEncoder();
 const hex=(bytes:ArrayBuffer)=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
@@ -11,10 +12,12 @@ export class FormAbuse {
   // Only Cloudflare's trusted connection metadata enables its injected address.
   // Local requests share one bucket; X-Forwarded-For never contributes.
   const ip=(request as (Request&{cf?:unknown})|undefined)?.cf?request!.headers.get('CF-Connecting-IP')??'local':'local';
-  const digest=await this.sign(`form-network:${ip}`),now=Date.now(),expires=now+60000;
-  const buckets=[`form:${formId}`,`form-network:${digest}`];
-  const result=await this.db.batch([this.db.prepare('DELETE FROM public_rate_limits WHERE expires_at<=?').bind(now),...buckets.map(bucket=>this.db.prepare('INSERT INTO public_rate_limits(bucket,count,expires_at) VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET count=CASE WHEN expires_at<=? THEN 1 ELSE count+1 END,expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING count').bind(bucket,expires,now,now))]);
-  return Number((result[1].results[0] as {count:number}).count)>30||Number((result[2].results[0] as {count:number}).count)>10;
+  const network=`form-network:${await this.sign(`form-network:${clientNetwork(ip)}`)}`,now=Date.now(),expires=now+60000;
+  // Only a network within its own allowance draws on the form's, so no single network can close the form to everyone else.
+  const charge=(bucket:string,condition='1',...args:unknown[])=>this.db.prepare(`INSERT INTO public_rate_limits(bucket,count,expires_at) SELECT ?,1,? WHERE ${condition} ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count`).bind(bucket,expires,...args);
+  const result=await this.db.batch<{count:number}>([this.db.prepare('DELETE FROM public_rate_limits WHERE expires_at<=?').bind(now),charge(network),charge(`form:${formId}`,'(SELECT count FROM public_rate_limits WHERE bucket=?)<=10',network)]);
+  const sent=result[1]!.results[0]!.count,form=result[2]!.results[0]?.count;
+  return {limited:form===undefined||form>30,/** Far past its allowance, a network leaves nothing behind to store. */flood:sent>30};
  }
  async reason(intake:FormIntake,operationId:string,siteKey?:string,hostname?:string){
   if(intake.honeypot?.trim())return 'honeypot';

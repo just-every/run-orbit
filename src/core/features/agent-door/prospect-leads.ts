@@ -31,10 +31,12 @@ export function prospectLeadTools(bindings: PlatformBindings) {
     clauses: ['PROSPECT-001', 'PROSPECT-002'], inputSchema, outputSchema,
     classify: standard,
     summary: args => {
-      const source = args.source as {name?: string; asOf?: string} | undefined, leads = (args.leads ?? []) as Array<{company?: {name?: string}; person?: {name?: string; email?: string; phone?: string}}>;
+      const source = args.source as {name?: string; asOf?: string} | undefined, leads = (args.leads ?? []) as Array<{company?: {name?: string}; person?: {name?: string; email?: string; phone?: string}; eligibility?: {value?: string; basis?: string}}>;
       return {target: {name: `Leads from ${source?.name ?? 'a source'}`}, items: [
         `${leads.length} lead${leads.length === 1 ? '' : 's'} as of ${source?.asOf ?? 'unknown'}`,
-        ...leads.map(lead => String(lead.company?.name ?? lead.person?.name ?? lead.person?.email ?? lead.person?.phone ?? 'Unnamed lead')),
+        // Who may be written to follows from this list, so each lead names its person, address and reason.
+        ...leads.map(lead => [lead?.company?.name, lead?.person?.name, lead?.person?.email, lead?.person?.phone,
+          lead?.eligibility && `email ${lead.eligibility.value}: ${lead.eligibility.basis}`].filter(Boolean).join(', ').replace(/\s+/g, ' ') || 'Unnamed lead'),
       ]};
     },
     run: async (args, ctx) => ({result: await LeadIntake.add(bindings, ctx, args)}),

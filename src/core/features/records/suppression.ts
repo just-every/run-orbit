@@ -51,8 +51,10 @@ export function suppressionContextFence(db:D1Database,tokens:readonly string[]){
  const contexts=[...new Set(tokens.map(token=>token.slice(0,32)))];
  return [db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'suppression_context_check',NULL WHERE EXISTS(SELECT 1 FROM privacy_matching_contexts WHERE context_id NOT IN(${contexts.map(context=>`'${context}'`).join(',')}))`)];
 }
+/** An imported list's proof goes when that import is undone, so a stop of the person's own gets a proof beside it. */
 export function suppressionProof(db:D1Database,token:string,condition='1=1',bindings:unknown[]=[]){
- return db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT ?,NULL,'contact.suppressed','mailbox',?,'{}',? WHERE ${condition} AND NOT EXISTS(SELECT 1 FROM audit_entries proof WHERE proof.entity_id=? AND ${activeProof})`).bind(createId(),token,new Date().toISOString(),...bindings,token);
+ return db.prepare(`INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) SELECT ?,NULL,'contact.suppressed','mailbox',?,'{}',? WHERE ${condition} AND NOT EXISTS(SELECT 1 FROM audit_entries proof WHERE proof.entity_id=? AND ${activeProof}
+  AND NOT EXISTS(SELECT 1 FROM crm_import_stops s WHERE instr(s.value_json,proof.id)>0))`).bind(createId(),token,new Date().toISOString(),...bindings,token);
 }
 /** Where they said it is somebody's own words. An address in them would be the one thing a proof never holds. */
 export const placeWords=(said_to:string)=>said_to.replace(/\S*@\S*/g,'…');

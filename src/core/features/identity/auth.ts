@@ -20,9 +20,10 @@ import {OwnerClaimError} from '@runeditrun/rer/modules/owner-claim';
 import {ownerClaimResponse} from './owner-claim';
 import {ownerSigninResponse} from './owner-signin';
 import {demoSignIn} from './demo-signin';
+import {clientNetwork} from '../../platform/public-rate-limit';
 import { pageResponse } from '@runeditrun/rer/internal/modules/operator-auth/page.mjs';
 
-export const clientIp = (local: boolean) => (request: Request) => local ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '';
+export const clientIp = (local: boolean) => (request: Request) => local ? 'loopback' : clientNetwork(request.headers.get('CF-Connecting-IP') ?? '');
 
 const signInBranding = { productName: publicProductConfig.name, accentColor: '#16171d', signInPath: '/signin', theme: '/orbit-auth.css' };
 

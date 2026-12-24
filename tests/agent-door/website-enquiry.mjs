@@ -55,7 +55,7 @@ const count = async kind => (await done('records.list',{kind,limit:100},'records
 try {
   // The worked example a website tool checks its own code against.
   const guide = readFileSync('SIGNALS-AND-OUTREACH.md','utf8'), [,example,time] = guide.match(/The secret is `(\w+)`, the timestamp is `(\d+)`/);
-  const shown = guide.match(/^\{"event.*\}$/gm);
+  const shown = guide.split('## Calls, offers and payments')[0].match(/^\{"event.*\}$/gm);
   assert.equal(shown.length,2);
   for (const body of shown) assert.ok(guide.includes('`'+sign(example,time,body)+'`'),'documented signature: '+body);
 
@@ -262,6 +262,16 @@ try {
   assert.equal(unsure.can_answer,false);
   assert.match(unsure.why_not,/Review/);
   assert.ok((await operator('sources/unlinked')).signals.some(signal=>signal.id===unsure.id));
+
+  // An erased person stays erased when the tool sends their enquiry again; what they ask after that is new.
+  const gone = enquiry('gone@shop.example.test'), people = async () => (await operator('records/contact?q=gone%40shop.example.test')).records;
+  assert.equal((await deliver(gone)).linked,true);
+  const [leaving] = await people();
+  assert.equal((await native('/api/v1/records/contact/'+leaving.id,{confirmed:true},'DELETE')).status,200);
+  const resent = await deliver(gone);
+  assert.deepEqual([resent.status,resent.id,resent.erased],[201,null,true]);
+  assert.deepEqual(await people(),[]);
+  assert.equal((await deliver(enquiry('gone@shop.example.test'))).linked,true);
 
   // Stop ends the agent's access and its answers.
   await worker.stop();

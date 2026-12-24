@@ -37,23 +37,31 @@ export function evidenceSummary(fact:Fact,sourceName:string){
  return {source:sourceName,sender,date:fact.occurredAt,subject:fact.subject,quote:fact.quote,...(attendees.length?{attendees}:{})};
 }
 
+/** Each key's one record; a key two records hold names neither. */
+function exact<T extends {key:string}>(rows:T[]){
+ const found=new Map<string|null,T|null>();for(const row of rows)found.set(row.key,found.has(row.key)?null:row);return found;
+}
+/** Read a whole address list at once: how many people a sender names must not decide how many queries a page of mail takes. */
 async function resolve(db:D1Database,participants:Participant[]):Promise<Known[]>{
  const operators=new Set((await db.prepare('SELECT lower(trim(email)) AS email FROM operators').all<{email:string}>()).results.map(row=>row.email));
  const settings=await db.prepare("SELECT free_mail_domains_json FROM workspace_settings WHERE id='workspace'").first<{free_mail_domains_json:string}>();
- const freeMail=freeMailDomains(settings?.free_mail_domains_json),seen=new Set<string>(),known:Known[]=[];
- for(const person of participants){
-  if(operators.has(person.email)||seen.has(person.email))continue;seen.add(person.email);
-  const key=contactEmailKey(person.email),domain=companyDomainKey(person.email.split('@')[1],freeMail);
-  // Exact keys only (RECORD-003): a mailbox or its retired alias, a primary domain or its retired alias. Never a name.
-  const contacts=key?(await db.prepare(`SELECT id,name,phone,company_id FROM contacts WHERE email_key=? UNION
-    SELECT c.id,c.name,c.phone,c.company_id FROM record_aliases a JOIN contacts c ON c.id=a.survivor_id WHERE a.record_type='contact' AND a.identity_key=?`).bind(key,key).all<NonNullable<Known['contact']>>()).results:[];
-  const companies=domain?(await db.prepare(`SELECT id,name FROM companies WHERE primary_domain_key=? UNION
-    SELECT c.id,c.name FROM record_aliases a JOIN companies c ON c.id=a.survivor_id WHERE a.record_type='company' AND a.identity_key=?`).bind(domain,domain).all<{id:string;name:string}>()).results:[];
-  const contact=contacts.length===1?contacts[0]!:null;
-  const company=contact?.company_id?await db.prepare('SELECT id,name FROM companies WHERE id=?').bind(contact.company_id).first<{id:string;name:string}>():companies.length===1?companies[0]!:null;
-  known.push({email:person.email,name:person.name,role:person.role,contact,company:company??null});
- }
- return known;
+ const freeMail=freeMailDomains(settings?.free_mail_domains_json),seen=new Set(operators);
+ const people=participants.filter(({email})=>!seen.has(email)&&seen.add(email)).map(person=>({...person,key:contactEmailKey(person.email),domain:companyDomainKey(person.email.split('@')[1],freeMail)}));
+ const keys=(name:'key'|'domain')=>JSON.stringify([...new Set(people.flatMap(person=>person[name]??[]))]);
+ // Exact keys only (RECORD-003): a mailbox or its retired alias, a primary domain or its retired alias. Never a name.
+ const contacts=exact((await db.prepare(`SELECT k.value AS key,c.id,c.name,c.phone,c.company_id,o.name AS company_name FROM (
+   SELECT value,c.id FROM json_each(?1) JOIN contacts c ON c.email_key=value UNION
+   SELECT value,a.survivor_id FROM json_each(?1) JOIN record_aliases a ON a.record_type='contact' AND a.identity_key=value
+  ) k JOIN contacts c ON c.id=k.id LEFT JOIN companies o ON o.id=c.company_id`).bind(keys('key')).all<NonNullable<Known['contact']>&{key:string;company_name:string|null}>()).results);
+ const companies=exact((await db.prepare(`SELECT k.value AS key,c.id,c.name FROM (
+   SELECT value,c.id FROM json_each(?1) JOIN companies c ON c.primary_domain_key=value UNION
+   SELECT value,a.survivor_id FROM json_each(?1) JOIN record_aliases a ON a.record_type='company' AND a.identity_key=value
+  ) k JOIN companies c ON c.id=k.id`).bind(keys('domain')).all<{id:string;name:string;key:string}>()).results);
+ return people.map(({email,name,role,key,domain})=>{
+  const row=contacts.get(key),account=companies.get(domain);
+  return {email,name,role,contact:row?{id:row.id,name:row.name,phone:row.phone,company_id:row.company_id}:null,
+   company:row?.company_id?row.company_name===null?null:{id:row.company_id,name:row.company_name}:account?{id:account.id,name:account.name}:null};
+ });
 }
 
 function signalType(fact:Fact,sourceId:string,senderIsOperator:boolean){

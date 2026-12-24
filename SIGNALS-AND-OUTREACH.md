@@ -90,6 +90,7 @@ Store the exact body with the enquiry and send the same bytes on every retry, wi
 | 201 `{"id","linked":true}` | Recorded with a contact and a deal | Stop |
 | 201 `{"id","linked":false,"held"}` | Recorded, and waiting for a person in Review for the reason in `held` | Stop |
 | 201 `{"id","replayed":true}` | Orbit already had it; nothing new was made | Stop |
+| 201 `{"id":null,"linked":false,"erased":true}` | The person was erased in Orbit after they sent this, so nothing was kept | Stop |
 | 201 `{"id","linked":false}` without `held` | The source is not marked as sending website enquiries | Tell the owner. Sending it again does not turn it into an enquiry |
 | 400 | A field is wrong; `error` names it, for example `data.consent.at` | Do not repeat it unchanged. After a fix the same id may be used |
 | 400 `Invalid event schema.` | The source is not marked as sending website enquiries, and the body lacks a `subject` | Tell the owner. The same bytes are accepted once it is marked |
@@ -126,7 +127,7 @@ Orbit answers 200 with one outcome per id, in the order you asked:
 | `won`, `lost` | Every deal linked to the enquiry closed with this result |
 | `unknown` | This source has no enquiry with this id: it never arrived, was sent before the source was marked, or was erased. `at` is `null`. Orbit never says whether another source sent it |
 
-The response holds no personal data. 400 names the wrong field, 401 and 403 mean what they do above. Ask every few minutes at most; all signed requests share 600 a minute.
+The response holds no personal data. 400 names the wrong field, 401 and 403 mean what they do above. Ask every few minutes at most; all signed requests share 600 a minute, and requests without a valid signature take nothing from that.
 
 ### What an enquiry permits
 
@@ -158,6 +159,8 @@ Any calendar, offer tool or payment tool can keep Orbit's deals up to date. When
 Types: `meeting.booked`, `meeting.rescheduled`, `meeting.cancelled`, `meeting.completed` (held), `meeting.no_show` (missed); `proposal.sent`, `proposal.opened`, `proposal.changed` (a new revision nobody has been sent yet), `proposal.signed`, `proposal.declined`, `proposal.withdrawn`, `proposal.expired`; `payment.received`, `payment.refunded`.
 
 - Amounts are whole numbers in the currency's smallest unit and need their `currency`. `amountMinor` is what the buyer pays, tax included; `taxMinor` is the tax within it. Leave out what you do not know. Orbit shows it as unknown and never as zero.
+- One payment has one `id`. Orbit counts it once, however many events name it, and the last amount stands. A second payment has its own `id`, also when it pays the same offer or bill.
+- Name the `revision` with every offer event once an offer has more than one. An amount counts for the revision it was sent with.
 - Send `proposal.opened` only when your tool knows it was the buyer, not a mail scanner or a colleague.
 - `url` is where a teammate opens it. Never send a buyer's private signing link.
 - Send the same body on every retry. Keep the order of your own events if you can; Orbit sorts out the rest.

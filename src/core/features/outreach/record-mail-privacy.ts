@@ -28,3 +28,20 @@ export function recordMailRecordErasure(db:D1Database,kind:'company'|'opportunit
  if(kind==='opportunity')statements.push(db.prepare('UPDATE record_mail_outbound_messages SET opportunity_id=NULL WHERE opportunity_id=?').bind(id),db.prepare('UPDATE record_mail_drafts SET opportunity_id=NULL,recommendation_id=NULL WHERE opportunity_id=?').bind(id));
  return statements;
 }
+/** Mail that went out on a deal stays the recipient's history when the deal goes: moved to the deal-less store with its opt-out link and
+ * provider identity, so an unsubscribe, a complaint or a reply still finds the letter it answers. Run these after the deal's own rows are gone. */
+export async function keepSentMail(db:D1Database,opportunityId:string){
+ const sent="SELECT id FROM outbound_messages WHERE opportunity_id=? AND contact_id IS NOT NULL AND (state IN('accepted','delivered','bounced','delivery-unknown','reconciling') OR state='queued' AND mailbox_submission_claimed=1)",kept:D1PreparedStatement[]=[];
+ for(const [table,key] of [['drafts','id'],['outbound_messages','id'],['outbound_message_opt_out','message_id'],['outbound_opt_out_capabilities','message_id'],['outbound_return_routes','outbound_id'],['company_mail_sends','outbound_id']] as const){
+  const rows=(await db.prepare(`SELECT * FROM ${table} WHERE ${key} IN(${table==='drafts'?`SELECT draft_id FROM outbound_messages WHERE id IN(${sent})`:sent})`).bind(opportunityId).all<Record<string,unknown>>()).results;
+  if(!rows.length)continue;
+  const columns=(await db.prepare(`PRAGMA table_info(record_mail_${table})`).all<{name:string}>()).results.map(column=>column.name).filter(name=>name in rows[0]!);
+  for(const row of rows){
+   if(table==='drafts')Object.assign(row,{opportunity_id:null,recommendation_id:null,is_stale:1,stale_reason:'Origin record removed'});
+   if(table==='outbound_messages')Object.assign(row,{opportunity_id:null,state:row.state==='queued'?'delivery-unknown':row.state});
+   kept.push(db.prepare(`INSERT INTO record_mail_${table}(${columns.join(',')}) VALUES(${columns.map(()=>'?').join(',')})`).bind(...columns.map(name=>row[name])));
+   if(table==='drafts')kept.push(db.prepare("INSERT INTO record_mail_context SELECT id,'contact',recipient_contact_id,NULL FROM record_mail_drafts WHERE id=? AND recipient_contact_id IS NOT NULL").bind(row.id));
+  }
+ }
+ return kept;
+}

@@ -1,6 +1,7 @@
 import {Hono} from 'hono';
 import {z} from 'zod';
 import {boundedRequestBody,RequestBodyTooLarge} from '../../platform/bounded-request-body';
+import {rejectedRateLimit,signedSignalRateLimit} from '../../platform/mail-event-rate-limit';
 import {payloadHash} from '../../platform/source-security';
 import {audit} from '../records/shared';
 import {ZoomError,zoomSource,type ZoomConfig,type ZoomRow} from './contracts';
@@ -17,9 +18,13 @@ export function zoomWebhookRoutes(db:D1Database,config:ZoomConfig){
  const app=new Hono();
  app.onError((error,c)=>error instanceof ZoomError?c.json({error:error.message},error.status):c.json({error:'Zoom delivery could not be applied. No completion was confirmed.'},503));
  app.post('/',async c=>{
-  let raw:string;try{raw=new TextDecoder('utf-8',{fatal:true}).decode(await boundedRequestBody(c.req.raw,262144));}catch(error){throw new ZoomError(error instanceof RequestBodyTooLarge?413:400,'Zoom delivery is unreadable or too large.');}
-  const saved=await openConnection(db,config),now=config.now?.()??new Date(),timestamp=c.req.header('x-zm-request-timestamp')??'';
-  if(!await signed(saved.credentials.webhookSecret,raw,timestamp,c.req.header('x-zm-signature')??'',now))throw new ZoomError(401,'Zoom signature is invalid or stale.');
+  // Who cannot prove the connection spends an allowance of their own, never the one honest tools share.
+  const reject=async(error:unknown)=>{const limited=await rejectedRateLimit(db,c.req.raw);if(limited)return limited;throw error;};
+  let raw:string;try{raw=new TextDecoder('utf-8',{fatal:true}).decode(await boundedRequestBody(c.req.raw,262144));}catch(error){return reject(new ZoomError(error instanceof RequestBodyTooLarge?413:400,'Zoom delivery is unreadable or too large.'));}
+  let saved:Awaited<ReturnType<typeof openConnection>>;try{saved=await openConnection(db,config);}catch(error){return reject(error);}
+  const now=config.now?.()??new Date(),timestamp=c.req.header('x-zm-request-timestamp')??'';
+  if(!await signed(saved.credentials.webhookSecret,raw,timestamp,c.req.header('x-zm-signature')??'',now))return reject(new ZoomError(401,'Zoom signature is invalid or stale.'));
+  const limited=await signedSignalRateLimit(db);if(limited)return limited;
   const digest=await payloadHash(raw);
   if(await db.prepare('SELECT 1 FROM zoom_deliveries WHERE digest=?').bind(digest).first())throw new ZoomError(409,'This Zoom delivery was already received.');
   let json:unknown;try{json=JSON.parse(raw);}catch{throw new ZoomError(400,'Zoom delivery must be valid JSON.');}

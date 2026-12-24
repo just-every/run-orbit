@@ -21,7 +21,8 @@ export function proposalTools(bindings:PlatformBindings) {
       scope:'records:write',readOnly:false,classes:['standard'],clauses:['SIGNAL-001','SIGNAL-002'],untrusted:true,
       inputSchema:schema(proposalInput),outputSchema,target,
       classify:async(args,ctx)=>{await fullSeller(bindings,ctx);await deal(ctx,args.opportunity_id);return standard();},
-      summary:async(args,ctx)=>({target:{id:String(args.opportunity_id),name:String((await deal(ctx,args.opportunity_id)).fields.title)},items:[`Proposal ${args.status}: ${args.title}`,`${args.source} ${args.proposal_id}, revision ${args.revision}`]}),
+      summary:async(args,ctx)=>({target:{id:String(args.opportunity_id),name:String((await deal(ctx,args.opportunity_id)).fields.title)},items:[`Proposal ${args.status}: ${args.title}`,`${args.source} ${args.proposal_id}, revision ${args.revision}`,
+        ...args.amount_minor===undefined?[]:[`Amount: ${args.amount_minor} ${args.currency} (smallest unit)`]]}),
       run:async(args,ctx)=>{
         await fullSeller(bindings,ctx);
         const result=await ProposalOutcomes.record(bindings,ctx,args),current=await deal(ctx,args.opportunity_id);

@@ -1,7 +1,6 @@
 import {joinReviewed} from './sales-join';
 import {createContactFromSignal} from './unlinked-contact';
 import {isNativeSource} from './source-authority';
-import {publicRateLimit} from '../../platform/public-rate-limit';
 import {Hono} from 'hono';
 import {z} from 'zod';
 import type {AuthenticatedOperator} from '../identity';
@@ -61,7 +60,6 @@ export function createSourceRoutes(db:D1Database,security?:SourceSecurity){
     const raw=JSON.stringify({eventId:crypto.randomUUID(),type:'form.submitted',subject:'Form submitted · test',occurredAt:new Date().toISOString(),record:{type:'contact',id:input.data.contactId},data:{test:true}}),timestamp=String(Math.floor(Date.now()/1000));
     const signature=await signSource(await security.open(source.secret_ciphertext),`${timestamp}.${raw}`);
     const request=new Request(new URL(`/api/v1/signals/${source.id}`,c.req.url),{method:'POST',headers:{'Content-Type':'application/json','X-Orbit-Timestamp':timestamp,'X-Orbit-Signature':signature},body:raw});
-    const limited=await publicRateLimit(db,request);if(limited)return limited;
     return await createSignalIngress(db,security).request(new Request(new URL(`/${source.id}`,c.req.url),request));
   });
   app.get('/replies',async c=>c.json({replies:await new ProviderRepository(db).unlinkedReplies()}));

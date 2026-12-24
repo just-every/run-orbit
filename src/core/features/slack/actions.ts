@@ -18,11 +18,13 @@ async function respond(url:string,text:string,fetcher:typeof fetch=fetch){
 export function createSlackActionRoutes(db:D1Database,config:SlackConfig){
  const app=new Hono();
  app.post('/',async c=>{
-  const refuse=async(reason:string,status:200|401=200)=>{await db.batch([audit(db,null,'slack.action-refused','slack','action',{reason})]);return c.json({response_type:'ephemeral',text:refusal},status);};
-  if(await archiveImportActive(db))return refuse('restore');
-  const item=await installation(db);if(!item||item.state!=='connected')return refuse('disconnected');
-  let secret:string;try{secret=(await credentials(db,config)).signingSecret;}catch{return refuse('credentials');}
-  let raw:string;try{raw=await slackBody(c.req.raw);}catch{return c.json({error:'Slack request exceeds the supported body size'},413);}if(!await verified(secret,raw,c.req.header('X-Slack-Request-Timestamp')??'',c.req.header('X-Slack-Signature')??''))return refuse('signature-or-time',401);
+  const answer=(status:200|401=200)=>c.json({response_type:'ephemeral',text:refusal},status);
+  // Only a request Slack signed is written to the history.
+  const refuse=async(reason:string)=>{await db.batch([audit(db,null,'slack.action-refused','slack','action',{reason})]);return answer();};
+  if(await archiveImportActive(db))return answer();
+  const item=await installation(db);if(!item||item.state!=='connected')return answer();
+  let secret:string;try{secret=(await credentials(db,config)).signingSecret;}catch{return answer();}
+  let raw:string;try{raw=await slackBody(c.req.raw);}catch{return c.json({error:'Slack request exceeds the supported body size'},413);}if(!await verified(secret,raw,c.req.header('X-Slack-Request-Timestamp')??'',c.req.header('X-Slack-Signature')??''))return answer(401);
   let payload:any;try{payload=JSON.parse(new URLSearchParams(raw).get('payload')??'');}catch{return refuse('payload');}
   if(payload.type!=='block_actions'||!installationMatches(item,payload)||payload.actions?.length!==1)return refuse('foreign-installation');
   // Slack receives its HTTP acknowledgment before task work or response_url delivery.

@@ -6,7 +6,9 @@ export async function proveSlackActions(f:SlackFixture,{deal,posts,call,signed}:
  const action=(user='UMAPPED',kind='orbit_ack',change:any={},message=posts[0])=>({type:'block_actions',api_app_id:'AORBIT',team:{id:'TWORKSPACE'},enterprise:null,user:{id:user,team_id:'TWORKSPACE'},channel:{id:'CINTERNAL'},container:{channel_id:'CINTERNAL',message_ts:message.ts},message:{ts:message.ts,user:'UBOT'},actions:[{action_id:kind,value:button(message,kind==='orbit_task'?'orbit_task':'orbit_ack'),action_ts:'1800000001.123456'}],response_url:'https://hooks.slack.com/actions/test-only/response',...change});
  const counts=async()=>({actions:await f.db.prepare('SELECT count(*) n FROM slack_actions').first('n'),tasks:await f.db.prepare('SELECT count(*) n FROM sales_tasks').first('n')});
  const refused=async(payload:any)=>{const before=await counts(),result=await signed(payload);assert.match(result.text,/Not changed/);assert.deepEqual(await counts(),before);};
+ const history=()=>f.db.prepare("SELECT count(*) n FROM audit_entries WHERE action='slack.action-refused'").first('n'),noted=await history();
  assert.equal((await signed(action(),'actions',{unsigned:true})).status,401);assert.equal((await signed(action(),'actions',{stale:true})).status,401);assert.equal((await signed(action(),'actions',{bad:true})).status,401);
+ assert.equal(await history(),noted,'Only requests Slack signed are written to the history');
  await refused(action());await call('mappings','PUT',{slackUserId:'UMAPPED',operatorId:f.actor,revoked:false});
  for(const change of [{team:{id:'TFOREIGN'}},{api_app_id:'AFOREIGN'},{enterprise:{id:'EFOREIGN'}},{user:{id:'UMAPPED',team_id:'TFOREIGN'}},{channel:{id:'CFOREIGN'}},{message:{ts:posts[0].ts,user:'UOTHER'}}])await refused(action('UMAPPED','orbit_ack',change));
  await refused(action('UMAPPED','mail_approve'));

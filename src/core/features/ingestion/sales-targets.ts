@@ -72,5 +72,5 @@ export const heard=(db:D1Database,id:string,type:string,uri:string,at:string)=>
 export async function erasedSince(db:D1Database,event:SignalEvent):Promise<boolean>{
  if(!event.email||!await db.prepare('SELECT 1 FROM audit_entries WHERE action=? LIMIT 1').bind(erasedMailboxAction).first())return false;
  return Boolean(await db.prepare('SELECT 1 FROM audit_entries WHERE action=? AND entity_id IN(SELECT value FROM json_each(?)) AND occurred_at>=? LIMIT 1')
-  .bind(erasedMailboxAction,JSON.stringify(await suppressionHashes(db,event.email)),event.occurredAt).first());
+  .bind(erasedMailboxAction,JSON.stringify(await suppressionHashes(db,event.email)),new Date(event.occurredAt).toISOString()).first());
 }

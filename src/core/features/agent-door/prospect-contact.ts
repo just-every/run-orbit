@@ -351,6 +351,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
    * timestamps, which move while an approved email waits. */
   const exact = async (prepared:Prepared) => digest({recipient:prepared.candidate.recipient,evidence:prepared.candidate.evidence_id,
     subject:prepared.rendered.review.subject,body:prepared.rendered.review.body,...outgoing(prepared)});
+  /** A request keeps no words of the email. This mark says later whether a person was asked about the same ones for the same address. */
+  const wordsLine = async ({rendered:{review}}:Prepared) => 'Words: '+await digest([review.recipientEmail,review.subject,review.body].map(text=>text.replace(/\s+/g,' ').trim().toLowerCase()));
   async function summary(prepared:Prepared) {
     const {logged,id,revision,candidate,research,known,rendered:{review},optOut,thread,company} = prepared;
     const sender = bindings.MAIL_FROM!;
@@ -381,7 +383,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         company ? 'Sender: the company’s name at its own domain' : `Installation sender: ${sender}`,
         ...(bindings.MAIL_REPLY_TO?[`Reply-to: ${bindings.MAIL_REPLY_TO}`]:company?['Reply-to: the company’s support email or its owner. Orbit does not see replies.']:[]),
         company ? 'Opt-out: the mail relay adds the company’s footer and a one-click unsubscribe link' : `Opt-out: ${optOut.carries?'Included':'Off under the saved one-to-one settings'}`,
-        `Review fingerprint: ${fingerprint}`
+        await wordsLine(prepared),`Review fingerprint: ${fingerprint}`
       ]
     };
   }
@@ -608,7 +610,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     run:async(args,ctx)=>{
       const prepared = await prepare(args,ctx);
       if (prepared.logged && !ctx.approvers.length) throw alreadyContacted(prepared);
-      if (!ctx.approvers.length && await draftDeclined(root,prepared.id,prepared.revision)) throw refused('draft_declined');
+      if (!ctx.approvers.length && await draftDeclined(root,prepared.id,prepared.revision,await wordsLine(prepared))) throw refused('draft_declined');
       await approvedKnowing(prepared,ctx);
       const later = await sendingWindow(prepared,ctx.person.id,new Date(ctx.now()));
       // Nobody said yes to this one, so nothing is kept. The agent sends it when the time comes.
