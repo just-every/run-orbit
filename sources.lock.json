@@ -1527,7 +1527,7 @@
       "executable": false
     },
     "newtests/t096/main-population.ts": {
-      "sha256": "3a135b8efaac4674a1d1b191dac0eabbec886e432c329935334c6ec36e22aecb",
+      "sha256": "6a38f9e65d6d83cd0f2be15dd5485f5da2149ec8a4670790daccfb50fb34e974",
       "executable": false
     },
     "newtests/t096/native-archive-http-fixture.ts": {
