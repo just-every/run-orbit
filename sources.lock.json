@@ -11303,7 +11303,7 @@
       "executable": false
     },
     "tests/e2e/contact-consent.mjs": {
-      "sha256": "abf50ea2a911a05668b3dac3cc6e2e753a3cdb2b308e72b47bbce8e96bca92c4",
+      "sha256": "4a856539f562de3423ac70c73e8fb1b9304b19e45023ddf40d3ae3326a0f0492",
       "executable": false
     },
     "tests/e2e/imports-clinic.mjs": {

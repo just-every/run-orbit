@@ -43,7 +43,12 @@ export async function erasedContactConsent(page,{expected='do_not_contact'}={}){
   await proof(page,'erased-address-recreated');
   await page.getByLabel('Email permission',{exact:true}).selectOption('contactable');
   await page.getByRole('group',{name:'Confirm change'}).getByRole('button',{name:'Keep do not contact',exact:true}).click();expect((await detail(page,id)).record.contactability).toBe('do_not_contact');
-  await page.getByLabel('Email permission',{exact:true}).selectOption('contactable');await page.getByRole('group',{name:'Confirm change'}).getByRole('button',{name:'Clear do-not-contact',exact:true}).click();
+  await page.getByLabel('Email permission',{exact:true}).selectOption('contactable');
+  // The selector shows the pending choice before the clear and its timeline entry are saved.
+  const clearUrl=new URL(`/api/v1/records/contact/${id}/clear-do-not-contact`,page.url()).href;
+  const clear=page.waitForResponse(response=>response.request().method()==='POST'&&response.url()===clearUrl);
+  await page.getByRole('group',{name:'Confirm change'}).getByRole('button',{name:'Clear do-not-contact',exact:true}).click();
+  expect((await clear).status()).toBe(200);
   await expect(page.getByLabel('Email permission',{exact:true})).toHaveValue('contactable');
   const cleared=await detail(page,id);expect(cleared.record.contactability).toBe('contactable');expect(cleared.timeline.some(entry=>entry.kind==='contactability.cleared')).toBe(true);
  }else await proof(page,'erased-address-recreated');
