@@ -63,6 +63,8 @@ export interface LoadedLog {
   sends:number; people:number; untimed:number; reading:StoredReading;
 }
 export interface StoredReading {
+  /** Older files predate stop and reply recognition. Only counts and file row numbers belong here. */
+  stopped?:number; stopRows?:number[]; replied?:number;
   rows:number; reports:{kind:string;reason:string;rows:number[]}[]; columns:Record<string,string>;
   guessed:string[]; ignored:string[]; dateOrder:string|null; timezone:string;
 }

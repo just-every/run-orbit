@@ -3,6 +3,7 @@ import {payloadHash} from '../../platform/source-security';
 import {contactEmailKey} from '../records/identity';
 import {audit,RecordError} from '../records/shared';
 import {erasedMailboxAction,privacyMatcher} from '../records/suppression';
+import {loggedStops} from './logged-stops';
 import {proposalInput,sendLogInput,type Actor,type LoadedLog,type StoredReading} from './model';
 import {readSendLog,SendLogError,sendIdentity,type LoggedSend} from './send-log';
 import type {z} from 'zod';
@@ -16,8 +17,7 @@ export function parsed<T>(schema:z.ZodType<T>, raw:unknown):T {
   throw new RecordError(400,`${issue.path.join('.')||'Request'}: ${issue.message}`);
 }
 
-/** What a company's scripts already sent and what its manager would send. This
- * feature has no path to contacts, drafts, enrolment or any mail transport. */
+/** Past sends and proposals never authorize mail. Stops also hold back work already prepared. */
 export class SwitchOnRepository {
   constructor(private readonly db:D1Database, private readonly now:()=>Date = ()=>new Date()) {}
 
@@ -41,11 +41,17 @@ export class SwitchOnRepository {
     let reading;
     try { reading = readSendLog(input.csv,{timezone,dateOrder:input.dateOrder,now}); }
     catch (error) { if (error instanceof SendLogError) throw new RecordError(400,error.message); throw error; }
-    const erased = await this.erased(reading.sends.map(send=>send.email));
+    const erased = await this.erased([...reading.sends.map(send=>send.email),...reading.stopped.keys()]);
     const sends = reading.sends.filter(send=>!erased.has(send.email));
+    const stops = [...reading.stopped.keys()].filter(email=>!erased.has(email));
+    const stopRows = [...new Set(stops.flatMap(email=>reading.stopped.get(email)!))].sort((a,b)=>a-b);
     const reports = [...reading.reports];
-    if (erased.size) reports.push({kind:'refused',reason:'this person was erased from Orbit',rows:reading.sends.filter(send=>erased.has(send.email)).map(send=>send.row)});
-    const stored:StoredReading = {rows:reading.rows,reports,columns:reading.columns as Record<string,string>,guessed:reading.guessed,ignored:reading.ignored,dateOrder:reading.dateOrder,timezone};
+    if (erased.size) {
+      const rows = [...reading.sends.filter(send=>erased.has(send.email)).map(send=>send.row),...[...erased].flatMap(email=>reading.stopped.get(email) ?? [])];
+      reports.push({kind:'refused',reason:'this person was erased from Orbit',rows:[...new Set(rows)].sort((a,b)=>a-b)});
+    }
+    const stored:StoredReading = {rows:reading.rows,reports,columns:reading.columns as Record<string,string>,guessed:reading.guessed,ignored:reading.ignored,dateOrder:reading.dateOrder,timezone,
+      stopped:stops.length,stopRows,replied:reading.replied.filter(email=>!erased.has(email)).length};
     const times = sends.flatMap(send=>send.sentAt ? [send.sentAt] : []).sort();
     const coveredFrom = times[0] ?? null, coveredTo = [times.at(-1),input.coveredTo].filter(Boolean).sort().at(-1) ?? null;
     const prints = await Promise.all(sends.map(send=>payloadHash(sendIdentity(send))));
@@ -54,15 +60,16 @@ export class SwitchOnRepository {
       ...stored,sends:sends.length,people:new Set(sends.map(send=>send.email)).size,untimed:sends.filter(send=>!send.sentAt).length,
       inEarlierLogs:known ?? 0,coveredFrom,coveredTo,
     };
-    if (input.preview) return {preview:true,...result,sample:sends.slice(0,5).map(({row,email,sentAt,dayOnly,subject})=>({row,email,sentAt,dayOnly,subject}))};
-    if (!sends.length) throw new RecordError(400,`No sends could be read from this file. ${reports.map(item=>`${item.rows.length} row${item.rows.length===1 ? '' : 's'}: ${item.reason}`).join('; ')}. Nothing was loaded.`);
+    if (input.preview) return {preview:true,alreadyLoaded:Boolean(prior),...result,sample:sends.slice(0,5).map(({row,email,sentAt,dayOnly,subject})=>({row,email,sentAt,dayOnly,subject}))};
+    if (!sends.length && !stops.length) throw new RecordError(400,`No sends could be read from this file. ${reports.map(item=>`${item.rows.length} row${item.rows.length===1 ? '' : 's'}: ${item.reason}`).join('; ')}. Nothing was loaded.`);
 
     const id = createId(now.getTime());
     await this.db.batch([
       this.db.prepare('INSERT INTO outside_send_logs(id,name,content_hash,loaded_by,loaded_at,covered_from,covered_to,reading_json) VALUES(?,?,?,?,?,?,?,?)')
         .bind(id,input.name,contentHash,actor.agent,at,coveredFrom,coveredTo,JSON.stringify(stored)),
+      ...await loggedStops(this.db,stops,at),
       ...this.insertSends(id,sends,prints),
-      audit(this.db,actor.operatorId,'switch_on.log_loaded','outside_send_log',id,{sends:sends.length,rows:reading.rows}),
+      audit(this.db,actor.operatorId,'switch_on.log_loaded','outside_send_log',id,{sends:sends.length,rows:reading.rows,stopped:stops.length}),
     ]);
     return {id,...result};
   }

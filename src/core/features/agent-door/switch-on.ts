@@ -17,9 +17,10 @@ const text = {type:'string'} as const, whole = {type:'integer'} as const, part =
 const partOrNull = {type:['object','null'],additionalProperties:true} as const;
 const sides = {old:textOrNull,new:textOrNull,better:{type:['string','null'],enum:['old','new','same',null]}} as const;
 // A file loaded before answers with its first reading, a preview with a sample, a new file with its id.
-const loaded = {id:text,alreadyLoaded:{type:'boolean'},preview:{type:'boolean'},sample:items,sends:whole,people:whole,untimed:whole,inEarlierLogs:whole,coveredFrom:textOrNull,coveredTo:textOrNull} as const;
+const loaded = {id:text,alreadyLoaded:{type:'boolean'},preview:{type:'boolean'},sample:items,sends:whole,people:whole,untimed:whole,inEarlierLogs:whole,coveredFrom:textOrNull,coveredTo:textOrNull,
+  stopped:whole,stopRows:{type:'array',items:whole},replied:whole} as const;
 
-/** Proposals and send logs. These tools reach no draft, enrolment, approval or mail transport, so they work with sending off. */
+/** Proposals and send logs work with sending off. A loaded stop can cancel pending work. */
 export function switchOnTools(bindings:PlatformBindings) {
   const page = () => new URL(path,bindings.AUTH_ORIGIN).href;
   async function writer(ctx:ToolContext) {
@@ -37,8 +38,8 @@ export function switchOnTools(bindings:PlatformBindings) {
   return [defineTool({
     name:'orbit.switch_on.read',title:'See who has already been contacted',
     description:'Read what would be sent if outbound were switched on (your saved proposals, unsent drafts and scheduled messages) beside what was actually sent to each person by the company\'s own scripts, a connected mailbox, the old CRM whose history was moved here, by hand and by Orbit. '
-      + 'standing is contacted, unknown (no send log is loaded, so never assume zero) or not_in_log (absent from the loaded logs, which end at coverage.to; afterLog marks a send the logs do not reach). '
-      + 'Orbit refuses your own first email to anyone in a loaded log, and your answer to an enquiry when the log shows an email since they asked; a person can still approve either. It also refuses a first email to anyone with email from the old CRM; the deal’s owner writes that one from their own mailbox. senderReady says only that a sender is connected; mail in orbit.start.read also says whether mail to people outside the company is on. counts cover the first 1,000 planned emails (counts.shown of counts.sends). Pass emails to check exact addresses before you write to them. page is the link to give the owner. This read sends nothing.',
+      + 'standing is contacted, unknown (no send log is loaded, so never assume zero) or not_in_log (no earlier outside send found). Check blocked independently. A stop still applies even without a send or with approval. coverage.to is where the logs end and afterLog marks a send they do not reach. '
+      + 'Orbit refuses your own first email to anyone already emailed in a loaded log, and your answer to an enquiry when the log shows an email since they asked. A person can approve either if no stop applies. It also refuses a first email to anyone with email from the old CRM; the deal’s owner writes that one from their own mailbox. senderReady says only that a sender is connected; mail in orbit.start.read also says whether mail to people outside the company is on. counts cover the first 1,000 planned emails (counts.shown of counts.sends). Pass emails to check exact addresses before you write to them. page is the link to give the owner. This read sends nothing.',
     scope:prospectEvidenceScopes.read,readOnly:true,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
     inputSchema:input(planQuery),outputSchema:resultSchema({asOf:text,senderReady:{type:'boolean'},logs:items,people:items,counts:part,coverage:partOrNull,notes:partOrNull,page:text}),classify:standard,
     run:async (args,ctx)=>{ await new AgentAccess(bindings,ctx).fullOperator(); return {result:await read(args.emails as string[]|undefined,ctx)}; },
@@ -79,10 +80,11 @@ export function switchOnTools(bindings:PlatformBindings) {
     description:'Load a CSV export of emails the company already sent outside Orbit. Column names are forgiving: it needs a recipient, and reads time, subject, body, step, campaign, name and status when present. '
       + 'Call with preview:true first. It says which columns were read, which were guessed or ignored, and every row that was refused, partial, repeated or marked as not sent, by row number. '
       + 'A row whose time cannot be read still counts as contacted. Give dateOrder when dates could be day-first or month-first, timezone when the times are not on the workspace clock, and coveredTo when the export is complete later than its last send. '
+      + 'Check stopped, stopRows and replied. Stops in any outcome column including Email Status mark Do not contact and cancel pending mail even if the attempt was suppressed. Removing a file leaves stops in place. '
       + 'Up to 10,000 rows. It creates no contact and sends nothing, and these sends stay out of Orbit\'s sent, reply and deal counts.',
     scope:prospectEvidenceScopes.write,readOnly:false,imports:true,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
     inputSchema:input(sendLogInput),outputSchema:resultSchema({rows:whole,reports:items,columns:part,guessed:texts,ignored:texts,dateOrder:textOrNull,timezone:text,page:text,...loaded},Object.keys(loaded)),classify:standard,
-    summary:args=>({target:{name:`Send log ${args.name ?? ''}`.trim()},items:[args.preview ? 'Preview only' : 'Load past sends for comparison. Nothing is sent.']}),
+    summary:args=>({target:{name:`Send log ${args.name ?? ''}`.trim()},items:[args.preview ? 'Preview only' : 'Load past sends and mark stops Do not contact. This cancels pending mail. Removing the file keeps the stops. Nothing is sent.']}),
     run:async (args,ctx)=>{
       const {repository,by} = await writer(ctx), {idempotency_key:_,...log} = args;
       return {result:{...await repository.loadLog(log,by),page:page()}};

@@ -10,7 +10,7 @@ import {count,day} from './words';
 import '../../operator/ui/settings/settings.css';
 import './switch-on.css';
 
-const groups:[PlannedPerson['standing'],string][] = [['contacted','Already contacted'],['unknown','Collision unknown'],['not_in_log','Not in your log']];
+const groups:[PlannedPerson['standing'],string][] = [['contacted','Already contacted'],['unknown','Collision unknown'],['not_in_log','No send in your log']];
 
 /** What would go out if outbound were on, beside what already went out. This page has no way to send. */
 export function SwitchOnPage() {
@@ -51,7 +51,7 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
     {counts.shown<counts.sends && <p className="settings-card__line">This page and its counts cover {count(counts.shown,'email')} to {count(counts.people,'person','people')}, those in your files first. The other {count(counts.sends-counts.shown,'email')} {counts.sends-counts.shown===1 ? 'is' : 'are'} not checked here.</p>}
     <dl className="switch-on-counts">
       <div className={counts.contacted ? 'is-hit' : undefined}><dt>Already contacted</dt><dd>{logs.length ? counts.contacted : counts.contacted ? `${counts.contacted} known` : 'Unknown'}</dd></div>
-      <div><dt>Not in your log</dt><dd>{logs.length ? counts.notInLog : 'Unknown'}</dd></div>
+      <div><dt>No send in your log</dt><dd>{logs.length ? counts.notInLog : 'Unknown'}</dd></div>
       <div><dt>Orbit would not send</dt><dd>{counts.blocked}</dd></div>
     </dl>
     <p className="settings-card__line">{!logs.length ? 'No send log is loaded, so Orbit cannot tell who your scripts have already written to.'
@@ -66,7 +66,7 @@ function Needs({plan}:{plan:SwitchOnPlan}) {
   const {logs,counts,coverage,senderReady,notes} = plan, untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
   const needs = [
     !logs.length && <><a href="#send-logs">Load an export</a> of what your scripts have sent.</>,
-    counts.contacted>0 && <>Decide what happens to the {count(counts.contacted,'person','people')} already contacted. An agent cannot send a first email to anyone in your files unless you approve it. It can still answer what they ask after your scripts last wrote, and their replies.</>,
+    counts.contacted>0 && <>Decide what happens to the {count(counts.contacted,'person','people')} already contacted. An agent needs your approval for another first email. It can still answer later enquiries and replies unless a stop applies.</>,
     logs.length>0 && <>Stop your scripts, then load one last export before switching on.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
     untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. To show when, remove that file and load a corrected one.</>,
     !senderReady && <>Set up the <a href="/app/settings/mail#mail-sender">mail sender</a>. Orbit cannot send yet.</>,
@@ -86,10 +86,12 @@ function Log({log,onRemoved}:{log:LoadedLog;onRemoved:()=>void}) {
   return <li>
     <div><strong>{log.name}</strong>
       <p>{count(log.sends,'send')} to {count(log.people,'person','people')}{log.coveredFrom && log.coveredTo ? `, ${day(log.coveredFrom)} to ${day(log.coveredTo)}` : ''}. Loaded {day(log.loadedAt)}{log.loadedBy ? ` by ${log.loadedBy}` : ''}.</p>
+      {log.reading.stopped===undefined && <p>Loaded before Orbit checked for stops. Preview the original and check each stop against Do not contact before sending.</p>}
+      {!!log.reading.stopped && <p>{count(log.reading.stopped,'stop')} in this file. Removing the file keeps the stops.</p>}
       {log.reading.reports.length>0 && <details><summary>{count(log.reading.reports.reduce((sum,item)=>sum+item.rows.length,0),'row')} to check</summary><RowReports reports={log.reading.reports}/></details>}
       {error && <OperatorState kind="error">{error}</OperatorState>}
     </div>
-    {confirming ? <div className="switch-on-confirm"><p>Remove it? Orbit will forget these sends.</p><button type="button" disabled={busy} onClick={()=>void remove()}>Remove file</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setConfirming(false)}>Keep it</button></div>
+    {confirming ? <div className="switch-on-confirm"><p>Remove it? Orbit forgets sends held only here. Do not contact stays in place.</p><button type="button" disabled={busy} onClick={()=>void remove()}>Remove file</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setConfirming(false)}>Keep it</button></div>
       : <button type="button" className="operator-text-button" aria-label={`Remove ${log.name}`} onClick={()=>setConfirming(true)}>Remove</button>}
   </li>;
 }

@@ -6,10 +6,12 @@ import {count,when} from './words';
 import type {StoredReading} from '../model';
 
 interface Preview extends StoredReading {
+  alreadyLoaded?:boolean;
   sends:number;people:number;untimed:number;inEarlierLogs:number;coveredFrom:string|null;coveredTo:string|null;
   sample:{row:number;email:string;sentAt:string|null;dayOnly:boolean;subject:string|null}[];
 }
 const fieldWords:Record<string,string> = {recipient:'recipient',copied:'people copied in',time:'time',clock:'time of day',name:'name',subject:'subject',body:'message',step:'step',campaign:'campaign',status:'status'};
+const summary = ({sends,stopped}:{sends:number;stopped?:number}) => count(sends,'send')+(stopped ? ' and '+count(stopped,'stop') : '');
 
 /** Choose an export, see how it was read, then load it. Nothing is stored until the second step. */
 export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
@@ -38,8 +40,8 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
     const form = event.currentTarget;
     setBusy(true); setError('');
     try {
-      const saved = await recordsRequest<{sends:number;alreadyLoaded?:boolean}>('switch-on/logs','POST',{...file,...(dateOrder ? {dateOrder} : {})});
-      setNotice(saved.alreadyLoaded ? 'This file was already loaded. Nothing changed.' : `Loaded ${count(saved.sends,'send')} from ${file.name}.`);
+      const saved = await recordsRequest<{sends:number;stopped?:number;alreadyLoaded?:boolean}>('switch-on/logs','POST',{...file,...(dateOrder ? {dateOrder} : {})});
+      setNotice(saved.alreadyLoaded ? 'This file was already loaded. Nothing changed.' : `Loaded ${summary(saved)} from ${file.name}.`);
       setFile(null); setPreview(null); form.reset(); onLoaded();
     } catch (problem) { setError((problem as Error).message); }
     finally { setBusy(false); }
@@ -54,6 +56,10 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
     {notice && <OperatorState>{notice}</OperatorState>}
     {file && preview && <section className="switch-on-preview" aria-label="How the file was read">
       <h3>{count(preview.sends,'send')} to {count(preview.people,'person','people')}, from {count(preview.rows,'row')}</h3>
+      {preview.alreadyLoaded && <p>This file is already loaded. Loading it again changes nothing. Check earlier files for missed stops before switching on.</p>}
+      {!!preview.stopped && <p>{count(preview.stopped,'address','addresses')} marked to stop. Loading a new file sets <strong>Do not contact</strong> and cancels pending mail, even on rows that were not sent. Removing the file keeps these stops.</p>}
+      {!!preview.stopRows?.length && <details><summary>Rows with stops</summary><p>{preview.stopRows.join(', ')}</p></details>}
+      {!!preview.replied && <p>The file reports replies from {count(preview.replied,'address','addresses')}.</p>}
       <p>Read {Object.entries(preview.columns).map(([field,column])=>`${fieldWords[field]} from “${column}”${preview.guessed.includes(field) ? ' (guessed from its contents)' : ''}`).join(', ')}.
         {preview.ignored.length>0 && ` Not kept: ${preview.ignored.join(', ')}.`} Times without a zone are read as {preview.timezone.replaceAll('_',' ')} time.</p>
       {preview.inEarlierLogs>0 && <p>{count(preview.inEarlierLogs,'send')} {preview.inEarlierLogs===1 ? 'is' : 'are'} already in an earlier file and will show once.</p>}
@@ -64,7 +70,7 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
       <RowReports reports={preview.reports}/>
       {preview.sample.length>0 && <div className="switch-on-sample" tabIndex={0} role="region" aria-label="First sends in the file"><table><thead><tr><th>Row</th><th>Recipient</th><th>Sent</th><th>Subject</th></tr></thead>
         <tbody>{preview.sample.map((send,index)=><tr key={index}><td>{send.row}</td><td>{send.email}</td><td>{when({at:send.sentAt,dayOnly:send.dayOnly})}</td><td>{send.subject ?? '—'}</td></tr>)}</tbody></table></div>}
-      <button type="submit" className="operator-primary-button" disabled={busy || !preview.sends}>{busy ? 'Loading…' : `Load ${count(preview.sends,'send')}`}</button>
+      <button type="submit" className="operator-primary-button" disabled={busy || (!preview.sends && !preview.stopped)}>{busy ? 'Loading…' : `Load ${summary(preview)}`}</button>
     </section>}
   </form>;
 }

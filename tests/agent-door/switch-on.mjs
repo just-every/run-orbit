@@ -274,6 +274,60 @@ try {
   // Files that cannot be read at all say why and load nothing.
   await request('POST', '/api/v1/switch-on/logs', {name: 'x', csv: 'name,when\nAna,today'}, 400);
   await request('POST', '/api/v1/switch-on/logs', {name: 'x', csv: 'to,subject\na@x.example.test,"open\nb@x.example.test,two'}, 400);
+
+  // A file can stop a person even when no email went out. Preview does neither.
+  const held = 'held@logs.example.test', heldId = await contact('Held', held);
+  const read = async email => (await tool('orbit.switch_on.read', {emails: [email]}, 'prospects:read')).people[0];
+  const heldDeal = await request('POST', '/api/v1/records/opportunity', {title: 'Waiting', stage_id: settings.stages[0].id, value_cents: 0, contact_ids: [heldId], primary_contact_id: heldId}, 201);
+  await tool('orbit.drafts.create', {kind: 'opportunity', id: heldDeal.id, contact_id: heldId, subject: 'Waiting', body: 'Draft for review.'}, 'drafts:write');
+  const permission = async id => (await request('GET', '/api/v1/records/contact/' + id)).record.contactability;
+  const stops = {name: 'held.csv', csv: `to,Email Status\n${held},Suppressed`};
+  await page.goto(origin + '/app/settings/mail/switch-on');
+  await page.getByLabel(/Export from your scripts/).setInputFiles({name: stops.name, mimeType: 'text/csv', buffer: Buffer.from(stops.csv)});
+  await expect(page.getByText(/1 address marked to stop/)).toBeVisible();
+  assert.equal(await permission(heldId), 'contactable');
+  assert.equal((await read(held)).planned[0].needsReview, null);
+  await page.getByRole('button', {name: 'Load 0 sends and 1 stop'}).click();
+  await expect(page.getByText('Loaded 0 sends and 1 stop from held.csv.')).toBeVisible();
+  assert.equal(await permission(heldId), 'do_not_contact');
+  const stopped = await read(held);
+  assert.ok(stopped.blocked && !stopped.actual.length && !stopped.replies.length);
+  assert.equal(stopped.planned[0].needsReview, 'Recipient permission or address changed');
+  assert.equal((await tool('orbit.switch_on.load_sends', stops)).alreadyLoaded, true);
+
+  const load = (name, csv, preview = false) => tool('orbit.switch_on.load_sends', {name, csv, preview});
+  const at = ago(45), old = 'old@logs.example.test', newAddress = 'new@logs.example.test', movedId = await contact('Moved', old);
+  const outcomes = ['to,sent_at,Email Status', ...['sent', 'failed', 'Replied', 'No reply', 'Not yet replied', 'Unanswered', 'Auto-reply', 'No email reply', 'Reply: none', 'Waiting for reply']
+    .map((status, i) => `${i}@logs.example.test,${at},${status}`), `${old},${at},sent`].join('\n');
+  const reading = await load('outcomes.csv', outcomes);
+  assert.deepEqual([reading.columns.status, reading.sends, reading.stopped, reading.replied], ['Email Status', 10, 0, 1]);
+  assert.deepEqual(reported(reading)['not_sent: the file says "failed"'], [3]);
+  await request('PATCH', '/api/v1/records/contact/' + movedId, {base: {email: old}, changes: {email: newAddress}});
+  const mixed = ['to,sent_at,Status,Email Status,Event', `${old},${at},sent,valid,Unsubscribed`,
+    `0@logs.example.test,${at},sent,Suppressed,`, `1@logs.example.test,${at},failed,Suppressed,`,
+    `1@logs.example.test,${at},failed,valid,Do not contact`, `${held},${at},sent,valid,`].join('\n');
+  const checked = await load('mixed.csv', mixed, true);
+  assert.deepEqual([checked.sends, checked.stopped, checked.stopRows, checked.ignored], [3, 3, [2, 3, 4, 5], []]);
+  assert.equal(await permission(movedId), 'contactable');
+  const saved = await load('mixed.csv', mixed);
+  assert.equal(await permission(movedId), 'do_not_contact');
+  assert.deepEqual((await read(newAddress)).actual.map(send => send.status), ['Unsubscribed']);
+  assert.deepEqual((await read('0@logs.example.test')).actual.map(send => send.status), ['Suppressed']);
+  const failed = await read('1@logs.example.test');
+  assert.ok(failed.blocked && !failed.actual.length && !failed.replies.length);
+  assert.deepEqual((await read('2@logs.example.test')).replies, [], 'A status supplies no linked reply time');
+  assert.equal(measured(await replay(ago(46), ago(44)), 'People known to have replied')[0], '1 known');
+  await request('DELETE', '/api/v1/switch-on/logs/' + saved.id, {});
+  assert.equal(await permission(movedId), 'do_not_contact');
+  assert.equal(await permission(heldId), 'do_not_contact');
+  assert.ok((await read('1@logs.example.test')).blocked);
+  assert.equal((await load('again.csv', mixed)).stopped, 3);
+  const validation = await load('check.csv', 'to,Email Status,Outcome\ncheck@logs.example.test,valid,failed', true);
+  assert.deepEqual([validation.columns.status, validation.sends, validation.ignored], ['Outcome', 0, ['Email Status']]);
+  const flags = await load('flags.csv', ['to,Sent,Event', 'x@logs.example.test,no,Unsubscribed', 'y@logs.example.test,yes,not suppressed',
+    'z@logs.example.test,yes,soft bounce', 'ana@alder.example.test,no,suppressed'].join('\n'), true);
+  assert.deepEqual([flags.sends, flags.stopped, flags.stopRows], [2, 1, [2]]);
+  assert.deepEqual(reported(flags)['refused: this person was erased from Orbit'], [5]);
   assert.equal(outbound, 0);
   assert.deepEqual(problems, []);
   console.log('Switch-on proof passed');

@@ -6,7 +6,7 @@ const kindWords:Record<PlannedSend['kind'],string> = {proposal:'Proposed',draft:
 function Mark({person,send,logEnds}:{person:PlannedPerson;send:PlannedSend;logEnds:string|null}) {
   if (person.standing==='contacted') return <span className="switch-on-mark switch-on-mark--hit">{collision(person,send)}</span>;
   if (person.standing==='unknown') return <span className="switch-on-mark switch-on-mark--unknown">Collision unknown</span>;
-  return <span className="switch-on-mark">{send.afterLog ? `Not in your log${logEnds ? `, which ends ${day(logEnds)}` : ''}` : 'Not in your log'}</span>;
+  return <span className="switch-on-mark">{send.afterLog ? `No send in your log${logEnds ? `, which ends ${day(logEnds)}` : ''}` : 'No send in your log'}</span>;
 }
 
 function Planned({person,send,logEnds}:{person:PlannedPerson;send:PlannedSend;logEnds:string|null}) {
@@ -42,7 +42,7 @@ export function PlannedPersonCard({person,logged,logEnds}:{person:PlannedPerson;
     <section><h4>Would be sent</h4>{person.planned.length ? <ol>{person.planned.map(send=><Planned key={send.kind+send.id} person={person} send={send} logEnds={logEnds}/>)}</ol> : <p>Nothing planned.</p>}</section>
     <section><h4>Already sent</h4>
       {person.actual.length ? <ol>{person.actual.map(send=><Actual key={send.source+send.id} send={send}/>)}</ol>
-        : <p>{logged ? 'Nothing in the files you loaded.' : 'Unknown until you load a send log.'}</p>}
+        : <p>{logged ? 'No send in the files you loaded.' : 'Unknown until you load a send log.'}</p>}
       {person.replies.length>0 && <p>Reply received {person.replies.map(at=>day(at)).join(', ')}.</p>}
     </section>
   </article>;

@@ -5,6 +5,7 @@ import {shownState} from '../outreach/approved-wait';
 import {RecordError} from '../records/shared';
 import {planScope,type ActualSend,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
 import {parsed,SwitchOnRepository} from './repository';
+import {combinedStatus} from './send-log';
 
 const mostPlanned = 1000;
 
@@ -95,19 +96,26 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
     all<{contact_id:string;at:string}>(`SELECT l.record_id AS contact_id,s.received_at AS at FROM signals s ${linked} AND s.type='email.replied' AND ${customerSignalSql()}
       UNION ALL SELECT l.record_id,t.occurred_at ${imported} AND json_extract(t.payload_json,'$.direction')='received' ORDER BY 2`,ids,ids),
   ]);
-  const seen = new Set<string>(), reached = new Set(JSON.parse(keys) as string[]);
+  const seen = new Map<string,ActualSend>(), reached = new Set(JSON.parse(keys) as string[]);
   // A send can belong to whoever holds the address now and to the contact who held it when it went.
   const holders = (row:SentRow) => [...new Set([...(row.contact_id && byId.has(row.contact_id) ? [person('',row.contact_id)] : []),...(!row.contact_id || reached.has(row.email ?? '') ? [person(row.email ?? '')] : [])])];
   for (const [source,rows] of [['log',logged],['mailbox',mailbox],['old_crm',oldCrm],['by_hand',byHand],['orbit',orbit]] as const) for (const row of rows) {
-    if (row.fingerprint) { if (seen.has(row.fingerprint)) continue; seen.add(row.fingerprint); }
     for (const entry of source==='log' ? holders(row) : [person(row.email ?? '',row.contact_id)]) {
+    const key = row.fingerprint && entry.key+':'+row.fingerprint;
     const at = row.at ? new Date(row.at).toISOString() : null;
     // A script that sends through a connected mailbox, or that the old CRM recorded, appears in both the log and there. Show it once.
     if ((source==='mailbox' || source==='old_crm') && entry.actual.some(send=>send.source==='log' && send.subject===row.subject && send.at && at && Math.abs(Date.parse(send.at)-Date.parse(at))<600_000)) continue;
     // Two exports of the same send can carry different columns. Same person, same moment: keep the fuller one.
-    const twin = source==='log' && at && !row.day_only ? entry.actual.findIndex(send=>send.source==='log' && send.at===at && !send.dayOnly && (!send.subject || !row.subject || send.subject===row.subject)) : -1;
-    if (twin>=0) { const kept = entry.actual[twin]!; for (const field of ['subject','body','step','campaign','status'] as const) kept[field] ??= row[field]; continue; }
-    entry.actual.push({source,id:row.id,at,dayOnly:Boolean(row.day_only),subject:row.subject,body:row.body,step:row.step,campaign:row.campaign,status:row.status,log:row.log} satisfies ActualSend);
+    const kept = (key && seen.get(key)) || (source==='log' && at && !row.day_only && entry.actual.find(send=>send.source==='log' && send.at===at && !send.dayOnly && (!send.subject || !row.subject || send.subject===row.subject)));
+    if (kept) {
+      for (const field of ['subject','body','step','campaign'] as const) kept[field] ??= row[field];
+      kept.status = combinedStatus(kept.status,row.status);
+      if (key) seen.set(key,kept);
+      continue;
+    }
+    const send = {source,id:row.id,at,dayOnly:Boolean(row.day_only),subject:row.subject,body:row.body,step:row.step,campaign:row.campaign,status:row.status,log:row.log};
+    entry.actual.push(send);
+    if (key) seen.set(key,send);
     }
   }
   for (const reply of replies) people.get(reply.contact_id)?.replies.push(new Date(reply.at).toISOString());
