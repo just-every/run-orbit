@@ -2,7 +2,7 @@
 
 ## From the version you have to the newest
 
-One update goes from your version straight to the newest. Do not install the versions in between. `package.json` says which version you have. This way was tried from 0.4.50 to 0.4.62 and back on a local installation with a month of invented data, and from 0.4.63 to 0.4.65 and back with one record of each new kind. The local 0.4.65 to 0.4.66 rehearsal used a populated database and a separate copy for the return. These checks did not cover hosting.
+One update goes from your version straight to the newest. Do not install the versions in between. `package.json` says which version you have. This way was tried from 0.4.50 to 0.4.62 and back on a local installation with a month of invented data, and from 0.4.63 to 0.4.65 and back with one record of each new kind. The local 0.4.65 to 0.4.66 rehearsal used a populated database and a separate copy for the return. 0.4.67 changes no stored format and no migration, and its step from 0.4.66 was not rehearsed on its own. These checks did not cover hosting.
 
 1. **Read** the table below, then [RELEASE.md](https://github.com/just-every/run-orbit/blob/main/RELEASE.md) of the newest version. You need the notes of a version in between only where a row names it.
 2. **Ask the owner** once, before you touch anything, with the list under the table.
@@ -15,6 +15,7 @@ Nobody has to sign in again to read and work. One exception, since 0.4.65: in an
 
 | If you come from a version before | This changes for a company that is already working |
 |---|---|
+| 0.4.67 | No migration and nothing to grant. Taking back a lasting yes now holds also when an earlier yes finishes late. A permission that came back before the update is still there: [check lasting permissions](#check-lasting-permissions) before agents send again. |
 | 0.4.66 | No new migration. Review agents with `prospects:write`. Loading a send log can now set **Do not contact** and stop waiting mail. [Check earlier send logs](#check-earlier-send-logs) before sending. Their stored readings have not changed. |
 | 0.4.65 | One migration, 0114, and rer 0.2.282. No grant allows more. Finish or undo an import that is still running. In an Orbit linked to a Business, sign in once more before answering requests, as said above. |
 | 0.4.64 | It holds only mends. No migration and nothing to grant. Update today, and before that look at every workflow that sends a webhook, because they now really leave. Afterwards look once at stops, erased people, captured replies, collaborators' profiles, forms and imported amounts, as the notes of 0.4.64 in CHANGELOG.md say: the update does not change what older versions already saved or lost. |
@@ -51,6 +52,16 @@ New permissions are in no older grant until its issuer adds them: `outreach:cont
 
 **Only the owner can:** agree to the stop and its time; answer or reject what waits on `/agents`; say whether each agent may keep a grant that now allows more, or withdraw it at its issuer; read the policy rule for `external`; and decide on going back.
 
+### Check lasting permissions
+
+From 0.4.61 to 0.4.66 a lasting yes the owner took back could return when an earlier yes finished late. The update stops that. It does not take back what is stored.
+
+1. Before the update, set **Sending outside the company** to **Ask first** under **Agent policy** on Agents (`/agents`), or with **Manage policy in Business**. Keep any stricter rule. Check rules for a single agent too, because a narrower rule wins. **Allow** is itself a yes to every first email.
+2. Let every yes already pressed show its outcome. If one is unknown, do not press again or resend.
+3. After the update, the owner opens **Goes out without asking you** on Agents and chooses **Take back** on whatever should ask again. Only the person who gave the yes can do that. If the section is not there, none of theirs is left.
+4. Open each approved email that still waits for sending hours or a sending limit. **Ask first** does not stop it. **Take back** stops it only if its own yes gave that permission. Discard the draft of each one that should not go. **Pause agents** ends every approved agent email that still waits, and the agent then has to ask again.
+5. Have the agent read `first_email` in `orbit.start.read`. Then choose the policy you want and let agents work again. `first_asks` or `each_asks` means that the next first email asks.
+
 ### Check earlier send logs
 
 1. Stop sending in Orbit, the old tool and any scripts. Open **Settings › Mail › Before you switch on**. Each file loaded through 0.4.65 keeps its old reading. Treat missing stop and reply counts as unknown. The update does not reread files.
@@ -60,11 +71,13 @@ New permissions are in no older grant until its issuer adds them: `outreach:cont
 
 ### Going back
 
+**Returning from 0.4.67 to 0.4.66.** A yes that finishes late can bring back a permission there. Before you go back, set **Sending outside the company** to **Ask first**, take back every lasting yes under **Goes out without asking you** and wait until every yes shows its outcome. Then stop sending, take a fresh private copy and return to signed 0.4.66 with its own lock on the current store. Keep migration 0114. Answer with **Yes to this one only** while you are there, and stay on **Ask first**. [Check lasting permissions](#check-lasting-permissions) again when you return to 0.4.67.
+
 **Returning from 0.4.66 to 0.4.65.** Stop sending and take a fresh private copy. Return to the previous source and its lock on the current store. Keep migration 0114. Existing holds and draft reviews remain. The old version does not apply stops from new logs and can count suppressed attempts as sends. Keep new loads on hold, record new stops by hand and check every queue in both systems. Carry stops both ways. When you return to 0.4.66, [check any files loaded in the meantime](#check-earlier-send-logs) before sending.
 
 Tell the owner this before the update. The release notes let a company work again on 0.4.58 or newer, on the same data. For 0.4.57 and older they allow only a test on a separate copy. 0.4.56 and older can put an answer on the wrong deal. Versions before 0.4.60 do not use the send logs an agent loaded, so keep first emails off there. A return from 0.4.62 to 0.4.50 in one step, and forward again, did work on a local installation with invented data. So below 0.4.58 going back is the owner's risk, for a short time only; mending the newer version is better.
 
-1. Settle or reject waiting requests. Check every approved email that has not left yet. It may go when due on 0.4.65. Even if an older version keeps it as a draft, it may go when you switch forward again. Withdraw what should not go. If other tools send Orbit calls, offers, payments or stops, pause that there: versions before 0.4.63 refuse them, and a refused one is not sent again. Let an agent's import or undo end: versions before 0.4.65 do not know an agent's own key and have no switch for imports, so imports are open there.
+1. Settle or reject waiting requests. Check every approved email that has not left yet. It may go when due on 0.4.65 or 0.4.66. Even if an older version keeps it as a draft, it may go when you switch forward again. Withdraw what should not go. If other tools send Orbit calls, offers, payments or stops, pause that there: versions before 0.4.63 refuse them, and a refused one is not sent again. Let an agent's import or undo end: versions before 0.4.65 do not know an agent's own key and have no switch for imports, so imports are open there.
 2. Stop, and copy the installation again.
 3. Return the source to your commit from before the update, with its own source lock. Leave `.wrangler/state` or the hosted database as it is. Never reverse a migration.
 4. Run `rer install` and `rer setup`, and start. The hosted way is `rer deploy` from that source; it was not tried over this jump. For a return across migrations, do not run `rer export` or restore an archive there. The older version refuses data with newer migrations.

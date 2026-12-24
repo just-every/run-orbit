@@ -1,34 +1,38 @@
-# Orbit 0.4.66
+# Orbit 0.4.67
 
 Date: 2026-12-24
 
-Previous version: 0.4.65
+Previous version: 0.4.66
 
-**Keep sending off while you check earlier send logs.** Orbit now carries stops from newly loaded files of sent mail. Files you loaded with 0.4.65 or earlier keep their old reading. The update does not reread them or apply the stops they missed.
+**Taking back a lasting yes now holds, also when an earlier yes finishes late.** From 0.4.61 to 0.4.66, a permission the owner took back could return that way, and the next first email went out without asking. The update does not remove a permission that already came back. Look at Agents before agents send again.
 
 ## What you see
 
-Open **Settings › Mail › Before you switch on**. Choose an export to preview it. Preview changes nothing. Loading it creates no contact and sends no mail.
+The owner answers an agent's first email to a stranger with **Yes, to this and later ones** or **Yes to this one only**. Lasting permissions stand on **Agents** (`/agents`) under **Goes out without asking you**, each with **Take back**.
 
-| What the file says | Sends | What else Orbit records |
-| --- | --- | --- |
-| Suppressed alone, or Failed with Suppressed | 0 | A stop, even if nobody at that address is in Orbit yet |
-| Sent under Status and Unsubscribed under Event | 1 | A stop for future customer mail |
-| Sent with No reply | 1 | No reported reply |
-| Replied | 1 | A reported reply for the comparison |
+A take-back now answers every yes pressed before it. An earlier yes that finishes afterwards still sends its own email once and leaves no permission behind. A lasting yes given after the take-back counts as before.
 
-The preview gives the row numbers of stops. Each stopped address counts once per file, even if already blocked. Each address with a reported reply on a send counts once unless the file also stops it. “Unanswered” and “Auto-reply” add no replies. The comparison can use a reported reply or linked mail. A file supplies no verified conversation and adds nothing to Orbit's own sent, reply or deal totals.
+**Company policy still decides what the next one does.** The page and the answers agents read now say so.
 
-A new stop marks a matching contact **Do not contact**. It can cancel scheduled or queued mail and make a waiting draft require review. Check the draft on the deal and the queue in every tool. An approval cannot override the hold.
+| Company policy after the take-back | The next first email |
+| --- | --- |
+| Only a general rule for all work allows it | Asks the owner, unless they have given a newer lasting yes |
+| A rule for **Sending outside the company** says **Allow** | Goes out without asking |
+| The rule that applies says **Ask first** | Asks whoever that rule names |
+| The rule that applies says **Block** | Is refused, and nobody is asked |
+
+**What a take-back does not cancel.** An email that has left cannot be recalled. An approved email that waits for sending hours or a sending limit ends only if its own yes gave the permission taken back. The others still leave. **Ask first** does not stop them either. Open the email and discard its draft, or choose **Pause agents**, which ends every approved agent email that still waits.
+
+**What an agent can do.** It can read whether the next first email asks (`first_email` in `orbit.start.read`), read what became of an approved email, and discard a draft where its permission and company policy allow. It cannot take back a yes, answer its own request or change the policy.
 
 ## Upgrade and recovery
 
-From 0.4.65 there is no migration, new binding, setting or permission to grant. Orbit keeps rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. **Review existing agents with `prospects:write`.** Their `orbit.switch_on.load_sends` can now stop customer mail under the existing import controls and company policy. Clients should list the tools again. For an earlier version follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest), including the steps for 0.4.65.
+From 0.4.66 there is no migration, new binding, setting or permission to grant. Orbit keeps rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. For an earlier version follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest), including the steps for 0.4.65 and 0.4.66.
 
-1. Pause sending and other writes, settle waiting approvals and finish or undo any import in progress. Record the current commit and source lock. Back up the stopped installation and rehearse on a separate copy. For a deployed Orbit, [take a restore point and a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
-2. After updating, [check earlier send logs](MIGRATION-RECOVERY.md#check-earlier-send-logs). Compare the original exports with current permissions, stops and erasures. If an erased person has reappeared in Orbit, erase them again. Remove their details from working files and handle erasure in other tools and copies. Preview the originals you can still use. A repeat load with the same text and time settings changes nothing, even after renaming the file. Missing stop or reply counts on older loads are unknown.
-3. **Load a corrected export before removing the old one.** The old send may be the only link to a moved contact. Check former and current addresses, actual sends, reply counts, stop rows and **Do not contact** while both loads are present. If the original must be loaded unchanged, secure every stop by hand first, then remove, reload and check again. If the original is missing, keep the old load and check independent records with the owner. Keep doubtful addresses blocked.
-4. Review waiting drafts and queued follow-ups everywhere. Cancel unsafe work and reconcile uncertain deliveries with the provider. [Carry stops in both directions](docs/AGENT-DOOR.md#carry-stops-from-a-send-log) until Orbit and every other sender agree. Pass on actual refusals with their time and source. A log hold alone does not tell the relay or the other tools that somebody opted out. Keep sending off until you have checked.
+1. Set **Sending outside the company** to **Ask first** under **Agent policy** on Agents, or with **Manage policy in Business**. Keep any stricter rule and check rules for a single agent. Let every yes already pressed show its outcome.
+2. Pause sending and other writes, settle waiting approvals and finish or undo any import in progress. Record the current commit and source lock. Back up the stopped installation and rehearse on a separate copy. For a deployed Orbit, [take a restore point and a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
+3. After updating, [check lasting permissions](MIGRATION-RECOVERY.md#check-lasting-permissions). Take back what should ask again, look at each approved email that still waits, and read the policy once more. Only then choose the policy you want and let agents work again.
+4. **Keep every hold you still have from 0.4.66.** If you loaded send logs with 0.4.65 or earlier, keep sending off until you have [checked them](MIGRATION-RECOVERY.md#check-earlier-send-logs). Those files keep their old reading. Load a corrected export before removing the old one, review waiting drafts and queued follow-ups, and [carry stops in both directions](docs/AGENT-DOOR.md#carry-stops-from-a-send-log). Review agents with `prospects:write`, because loading a send log can stop customer mail.
 
 ## Look once, if you come from a version before 0.4.64
 
@@ -44,6 +48,13 @@ The update does not change what older versions already saved or lost. An owner o
 - **Imported amounts.** Check imports in which a dot stood for thousands, such as 1.500.
 
 ## Limits and known faults
+
+### Taking back a lasting yes
+
+- A permission stored before the update stays until the owner takes it back.
+- A yes whose outcome is unknown stays unknown. Do not press again or resend. Check with the mail provider first.
+- When the owner of the company changes, the former owner's lasting yes stops counting. The new owner is asked.
+- The crossed order was tested on this version of Orbit's approval code inside a test app, with invented data. The built Orbit ran its own test of the lasting yes, the take-back and each policy above. Neither covered hosting or live mail.
 
 ### Reading a send log
 
@@ -98,13 +109,13 @@ The moves were tried with invented companies and the documented export shapes, n
 
 ## Undo
 
-**To undo a load**, choose **Remove** beside it and confirm **Remove file**. Orbit forgets sends held only there. Recorded stops survive removal, undo of a separate CRM import, re-import and a later file saying Sent. Only a person can clear **Do not contact** after checking permission. Clearing it never restarts cancelled mail. Review any draft afresh.
+**To undo a lasting yes**, choose **Take back** under **Goes out without asking you**. Then check the approved emails that still wait.
 
-**To undo the update**, stop sending, traffic and jobs, pause agents, settle pending work and make a fresh private copy. Return to signed 0.4.65 with its own source lock on the current store. Leave migration 0114 and the rest of the history in place. Follow [Going back](MIGRATION-RECOVERY.md#going-back). Replacing the store with a pre-update backup would lose later stops, erasures and mail history.
+**To undo a load of sent mail**, choose **Remove** beside it and confirm **Remove file**. Orbit forgets sends held only there. Recorded stops survive removal, undo of a separate CRM import, re-import and a later file saying Sent. Only a person can clear **Do not contact** after checking permission. Clearing it never restarts cancelled mail. Review any draft afresh.
 
-Existing holds and the waiting draft's review survive. In 0.4.65 a new file can count a suppressed attempt as a send and miss its stop. Defer new loads, record stops by hand and check queued mail in both systems. Carry stops both ways. On returning to 0.4.66, reconcile any files loaded in the meantime before sending again.
+**To undo the update**, first set **Sending outside the company** to **Ask first**, take back every lasting yes and wait until every yes shows its outcome. In 0.4.66 a yes that finishes late can bring a permission back. Then stop sending, traffic and jobs, pause agents, settle pending work and make a fresh private copy. Return to signed 0.4.66 with its own source lock on the current store. Leave migration 0114 and the rest of the history in place. Follow [Going back](MIGRATION-RECOVERY.md#going-back). Replacing the store with a pre-update backup would lose later stops, erasures and mail history.
 
-The local rehearsal used invented records, built versions of the operator page and a copy for rollback. It covered the old reading, corrected files, a moved contact, a waiting draft, removal, CRM import undo, re-import and restart. It did not test hosting or live mail.
+While on 0.4.66, stay on **Ask first** and answer with **Yes to this one only**. Stops, holds and the review of waiting drafts survive the way back. This return was not rehearsed on its own. 0.4.67 changes no stored format.
 
 ## Recovery
 

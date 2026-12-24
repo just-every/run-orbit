@@ -74,7 +74,7 @@ try {
   assert.match(await page('/agents/standing/'+row.id),/Agents do this without asking you\./);
   assert.notEqual((await agentPost('/agents/api/standing/'+row.id+'/take-back',{})).status,200);
   assert.equal((await native('/agents/api/standing/'+row.id+'/take-back',{})).status,200);
-  assert.match(await page('/agents/standing/'+row.id),/Taken back .* The next one of this kind asks you again\./);
+  assert.match(await page('/agents/standing/'+row.id),/Taken back /);
   const third = await submit(await lead());
   assert.ok(third.request);
   assert.equal(sends.length,2);
@@ -132,6 +132,26 @@ try {
   assert.ok(past.request,past.code+' '+past.text);
   assert.equal(sends.length,7);
   said('daily cap','one inside the cap sent, the next held by the policy');
+
+  // The lasting yes was taken back long ago. A policy that blocks customer sends then refuses the next one and asks nobody.
+  await worker.adopt({...open,rules:[...open.rules,{id:'none',class:'external',do:'blocked'}]});
+  assert.equal((await permission()).state,'blocked');
+  const none = await submit(await lead());
+  assert.deepEqual([none.code,none.request,sends.length],['policy_blocked',undefined,7]);
+  said('policy blocks customer sends','refused, nobody asked');
+
+  // A new lasting yes, given after the take-back, counts again until it is taken back too.
+  await worker.adopt(open);
+  const anew = await submit(await lead());
+  assert.ok(anew.request,anew.code+' '+anew.text);
+  assert.equal((await (await owner(anew.request,'approve','standing')).answer()).status,200);
+  assert.equal((await submit(await lead())).data?.state,'accepted');
+  assert.equal(sends.length,9);
+  const newer = (await (await native('/agents/api/standing')).json()).standing.find(item=>!item.revoked_at);
+  assert.equal((await native('/agents/api/standing/'+newer.id+'/take-back',{})).status,200);
+  assert.ok((await submit(await lead())).request);
+  assert.equal(sends.length,9);
+  said('a newer lasting yes, then taken back','two sent, the next one held');
 
   await worker.stop();
   assert.ok((await (await sendCall('orbit.start.read',{},'records:read')).json()).error);

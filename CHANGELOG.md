@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.67 — 2026-12-24
+
+- Taking back a lasting yes now holds also when an earlier yes was still on its way. That earlier yes still sends its own email once, but later ones no longer go out because of it.
+- The Agents page and the answers agents read now say that company policy or a newer lasting yes can decide the next one.
+- The agent guide names the right place, **Goes out without asking you**, and says which approved emails a take-back ends.
+- No new permission, migration, setting or binding. The rer pin stays at 0.2.282.
+
+### Upgrade and recovery
+
+**The update does not remove a permission that came back before it.** Keep **Sending outside the company** on **Ask first** until the owner has looked under **Goes out without asking you** on Agents, taken back what should not be there and checked the approved emails that still wait. Keep every hold from 0.4.66 on sending and send logs until its own checks are done.
+
+To go back, use signed 0.4.66 and its lock on the current store after a fresh backup. The fault returns with it, so set **Ask first** before that and answer with **Yes to this one only**. [RELEASE.md](RELEASE.md) gives the steps and limits.
+
 ## 0.4.66 — 2026-12-24
 
 - **Before you switch on** now shows stops and reported replies separately from sends. Suppressed alone means zero sends and a stop. Sent with a separate unsubscribe keeps both. No reply and automatic replies add no replies.

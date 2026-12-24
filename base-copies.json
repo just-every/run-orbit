@@ -1364,7 +1364,12 @@
         "src/base/modules/agent-door/approvals.ts": "8a5c7310c9b7404551e078050b19ea5224831b74",
         "src/base/modules/agent-door/types.ts": "8a5c7310c9b7404551e078050b19ea5224831b74",
         "src/base/modules/agent-door/pages.ts": "8a5c7310c9b7404551e078050b19ea5224831b74",
-        "src/base/modules/agent-door/import-switch.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+        "src/base/modules/agent-door/import-switch.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "src/base/modules/agent-door/approval-execution.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "src/base/modules/agent-door/standing.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "src/base/modules/agent-door/page-words.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "src/base/modules/agent-door/wire.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "src/base/modules/agent-door/answers.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
       },
       "acknowledged": {
         "src/base/modules/agent-door/saved-authority.ts": {
@@ -1388,7 +1393,7 @@
           "mode": "100644"
         },
         "src/base/modules/agent-door/approvals.ts": {
-          "sha256": "8a366e5207a8149eb456afe7ec896827b96753b1d283d8e594d202c95ac26e13",
+          "sha256": "a8233d998f8dee45d29219321b9904ab23583eda70ab95d4c0357d2159813bd4",
           "mode": "100644"
         },
         "src/base/modules/agent-door/types.ts": {
@@ -1396,11 +1401,31 @@
           "mode": "100644"
         },
         "src/base/modules/agent-door/pages.ts": {
-          "sha256": "b2d42e8631e4ef0c3f412eef1747add545841741deb49e650a552a1f8586e633",
+          "sha256": "6d56de65841f40745b8ba1f8098ae7ff8f7f3d6d6175a6f04251bf76f71b7681",
           "mode": "100644"
         },
         "src/base/modules/agent-door/import-switch.ts": {
           "sha256": "5f738046c902d0ac5110f8f7152ab76363e458dbc1d95dc727ef7618a65243dd",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/approval-execution.ts": {
+          "sha256": "e7a8e78292d8b2ba69c6ad89d99ede9dad24504694a44320ebf48f326d65dc3d",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/standing.ts": {
+          "sha256": "2601569ea4f152c345d76b4a93a060d5c4fa1f1c8da584866d0553285c6a9e52",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/page-words.ts": {
+          "sha256": "391e494b134dc232aff816a4c3b3a69469bbb366bf29779175def94e74486589",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/wire.ts": {
+          "sha256": "fe8823acad440ca4eaa560ba377c978f90d8b3575bd9c1016284aaab1310d1b3",
+          "mode": "100644"
+        },
+        "src/base/modules/agent-door/answers.ts": {
+          "sha256": "d0e5051575bb5c6e240cb28c6a0799787d177c6309769fb0cb7120c0f9f1070e",
           "mode": "100644"
         }
       }

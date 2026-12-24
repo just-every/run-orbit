@@ -1732,8 +1732,10 @@ email they approved outside the hours, or while the sending limit is used up,
 leaves by itself once when it may: the answer has state `scheduled` with
 `leaves_at`, and so does `orbit://outreach/<id>`. Do not send it again; a second
 call for the same draft answers `already_approved`. Discarding the draft, a
-reply, a refusal, a closed deal, a yes taken back, Pause, Stop or a policy that
-now decides otherwise ends it unsent, and the receipt’s `failure` says which.
+reply, a refusal, a closed deal, Pause, Stop or a policy that now blocks customer
+email ends it unsent, and the receipt’s `failure` says which. So does taking back
+a lasting yes, but only the one this same approval gave. A policy changed to
+**Ask first** does not end an email that is already approved.
 An email that needs no yes is not kept for you. It answers
 `outside_sending_hours` or `sending_limit` with `retry_at`: send the same call
 again then, with the same `idempotency_key`.
@@ -1850,12 +1852,36 @@ before you call `orbit.prospects.contact`. It reads the policy as it is now:
 A No sends nothing: the next first email asks again. It also holds for those words to
 that person, in any draft. A lasting yes given later does not send them, and the call answers
 `draft_declined` until the words change. Each
-request that waits needs its own answer, also after a yes to another one. The
-owner takes the yes back on the Agents page under **Standing approvals**. The
-next first email then asks again. A yes given outside the
-[sending hours](#when-it-may-be-sent) counts, and the email leaves by itself
-when they open. A lasting yes also ends when the email it was given for is
-refused at that moment.
+request that waits needs its own answer, also after a yes to another one. A yes
+given outside the [sending hours](#when-it-may-be-sent) counts, and the email
+leaves by itself when they open. A lasting yes also ends when the email it was
+given for is refused at that moment.
+
+The owner takes a lasting yes back on the Agents page under **Goes out without
+asking you**. That also answers every yes they pressed before it: one that
+finishes late sends its own email and leaves no permission behind. Its receipt
+then says `yes: once`. What happens to the next first email depends on company
+policy as it is then:
+
+- A rule that names `external` and allows it lets the email go without asking.
+- Where the rule that applies blocks it, the email is refused and nobody is asked.
+- Where the rule that applies asks, the email goes to whoever that rule names.
+- Where only a rule for `*` allows it, the email waits for the owner again,
+  unless they have given a newer lasting yes since.
+
+Read `first_email` again after a take-back instead of assuming the answer.
+If the yes is taken back while your call is on its way, the call answers
+`standing_approval_withdrawn` and sends nothing. Read `orbit://outreach/<id>`
+first. If the email is still wanted, repeat the call with the same
+`idempotency_key`, and the rules above decide it. If it was sent or you cannot
+tell, do not repeat it and tell the owner.
+
+Taking a yes back cancels nothing that has left. An approved email that still
+waits for its time ends only if its own approval gave the permission taken back.
+Others leave when due. To stop one, a person opens it and discards the draft, or
+you call `orbit.drafts.discard` with `drafts:write` where policy allows it. Read
+`orbit://outreach/<id>` afterwards to see that it ended. You cannot take a
+lasting yes back, answer a request or change the policy: ask the owner.
 
 While a request waits, and after it ran, repeat the call with the same
 `idempotency_key`. Once it ended without sending (declined, `approval_expired`
