@@ -1,63 +1,66 @@
-# Orbit 0.4.63
+# Orbit 0.4.64
 
-Date: 2026-12-23
+Date: 2026-12-24
 
-Previous version: 0.4.62
+Previous version: 0.4.63
 
-A small firm can leave HubSpot, or a spreadsheet and a shared mail folder, for Orbit, find every enquiry of its first month in one list, and take everything out again as plain files. One set of rules decides who is the same person and the same deal, whose work it is, on which day it happened and what an undo takes back, whichever tool a company comes from. A calendar, offer tool or payment tool can put its calls, offers and payments on the right deal by itself. A stop said to one tool of the company can hold in all of them: a connected tool tells Orbit and asks before each letter, and an agent can carry stops to and from the others. The owner can switch on one email for each new enquiry. SendGrid’s news about a delivery, a bounce or an unsubscribe now reaches the email it belongs to. No migration. The new permissions stops:read and stops:write are in no existing grant. Existing grants for records:write and signals:read gain uses, so review them before updating. The moves were tested with invented companies, not a real account. No known fault loses a record or moves money.
+**Update today.** This version only mends. It closes 30 faults and adds nothing to learn. They let people outside the company disturb connected tools, forms, mailboxes and pages, let a stop or an erasure not hold in some cases, showed some people more than they should see, counted some payments and offers wrongly, and left details out of the page that asks for a yes. There is no migration, no new permission, no new setting and nothing to grant.
 
-## What an agent can now do
+## Look once, after the update
 
-- **Bring a company in from HubSpot** with [one command](tools/hubspot-move.md). It takes two pipelines that share a stage name, a history of more than 1,000 emails in one review, and lists who filled in an old form in the last 30 days and got no answer.
-- **Bring a company in from a sheet and a mail folder** with [this guide](tools/sheet-move.md) and the same command as every CSV export. Each plan shows the deals and the money for won, lost and open, and who is put in charge, to hold against the old numbers before anything changes.
-- **Take everything out again** as [CSV files](tools/leave-orbit.md). `stops.csv` names every address that may not be written to, with when and where the person said it. `contacts.csv` says who agreed to or refused a newsletter. `counts.json` holds the totals to compare, and the same folder can be brought into an Orbit again.
-- **See calls, offers and payments on their deals.** `orbit.sales.list` returns what connected tools said about each deal and what could not be placed. `orbit.sales.join` settles an open one once, and later news about the same call or offer follows by itself.
-- **Record a payment.** `orbit.payments.record` keeps an amount, its bank reference, its day and its bill on the deal, once. If the payment tool reports the same payment, it counts once.
-- **Carry stops between tools.** `orbit.stops.read` returns who asked for no more email, with the day and the place, and a mark to go on from. `orbit.stops.take` gives Orbit up to 1,000 stops said elsewhere, also for people it has never seen. What was written, approved or scheduled for them is held back at once.
-- **Answer everybody.** The waiting list keeps a person while an answer to them is saved and not sent, also after their deal is won or lost. It also shows people whose last letter came with the history from an old CRM.
+The update does not change what older versions already saved or lost. An owner or an agent looks at these:
 
-An agent that tries to lift Do not contact is told that only a person can.
+- **Stops.** Compare the unsubscribe and spam lists in SendGrid with Orbit and mark those people Do not contact. Opt-out links in letters sent before a deal was removed or two contacts were merged may have reached nobody. The update cannot bring back those links or the stops that were lost.
+- **Erased people.** Look for anybody you erased who is back because a connected tool sent an old enquiry again, and erase them again.
+- **Captured replies.** Look again at replies that surprised you, and at letters cancelled because of one. Check who really sent them.
+- **Collaborators.** Check each collaborator’s profile and save it once more. This ends older invitations, which otherwise run out within 30 days.
+- **Forms.** Look in the spam list for real enquiries marked `rate_limit`. Website code that reads `reviewRequired` from a form’s answer has to change, because that field is gone.
+- **Webhooks and Calendly.** Look at every workflow that sends a webhook, because they now really leave. Resume the runs that are held, and connect Calendly again if that failed.
+- **Offers and approvals.** Have the offer tool send again any withdrawal Orbit refused. Requests that wait for a yes during the update probably have to be asked again. A No given before the update covers only that draft.
+- **Imported amounts.** Check imports in which a dot stood for thousands, such as 1.500.
 
-## What you see
+A connected mailbox that had stopped goes on by itself where it left off. Suggestions from forms that kept a contact, company or Review page from opening can be read and settled.
 
-- Settings › Mail has **Email me new enquiries**. It is off until the installation’s owner switches it on. It sends one email per accepted enquiry, only to that owner, through the sender that carries sign-in email. It holds a link and none of the customer’s words. Without a sender nothing goes, and the page says so.
-- Settings › Capture › Website and app events has **Calls, offers and payments from another tool**. Copy the connection once and paste it in the other tool.
-- A deal shows its calls, its offers and what was paid, with the source and the day of each. An amount nobody stated is shown as unknown, never as zero.
-- A letter saved on a deal can be confirmed and sent by a person after the deal is won or lost.
-- NOW and an empty Tasks page name your overdue tasks. A deal leaves NOW once its passed close date is cleared or moved ahead.
-- When you close a deal you can give the day the customer said yes or no. The reports count it there. Left empty, it is today.
-- A deal’s value can be typed the European way: 9.900,00 is nine thousand nine hundred. It was read as 9.90 before. An amount that is not clear is refused.
-- An existing client who asks for something new through your own form gets a new deal, as through a website form.
+## What you will notice
+
+- A payment counts once, however many events name it. A signed offer keeps the price that was signed, and a withdrawn offer is shown as withdrawn. A deposit counts as paid only when all of it is there. Deals already saved show this at once.
+- An unsubscribe holds for the address the letter went to and for the person’s present one, also after a merge or after the deal was removed. An address whose person was erased starts on Do not contact on any record that gets it.
+- A person’s own stop stays when an imported stop list that also named them is taken back.
+- Email that a person refused is not sent to the same recipient from another draft with the same words. Changed words are a new email.
+- The page that asks for a yes shows the amounts, people and values it is about.
+- People who may read only some fields of a record no longer see its activity, suggestions and notices.
+- A captured letter is filed under the one address it is from.
+- A visitor who sends a form gets the same answer whether the company knows them or not.
+- An import asks for a clear amount instead of guessing what 1.500 means, and refuses a closing day that is still to come.
+- Changing the value of a won deal keeps both amounts in its history.
+- Agents see an offer as withdrawn and read the same payment and deposit figures as you. Words from outside the company reach them in quotation marks and marked as such.
 
 ## Upgrade and recovery
 
-No migration and no new binding. Coming from a version before 0.4.61, read the notes of 0.4.61 in CHANGELOG.md first and apply its migrations.
+No migration, no new binding, no new setting and no new permission. Coming from a version before 0.4.63, read the notes of the versions between in CHANGELOG.md first.
 
-1. Finish or undo an import that is still running. Note a restore point of the database and make a lasting copy, as [Back up the deployed database](MIGRATION-RECOVERY.md#back-up-the-deployed-database) says. The lasting copy needs the owner.
-2. Give `stops:read` and `stops:write` only to an agent that carries stops between tools. No existing grant has them.
-3. Review these grants with their issuer, because they gain uses without a new consent:
-   - records:write adds `orbit.payments.record` and `orbit.sales.join`.
-   - signals:read adds `orbit.sales.list`.
-4. Clients should list the tools again after updating. Tools, arguments and answers have changed.
-5. Look once at deal values that were typed with a dot for thousands, and at deals brought in from files with dates such as 03/04/2024. This version reads both rightly or refuses them. It does not change what is already saved.
-
-SendGrid news that an earlier version set aside as a conflict is not read again. Compare the unsubscribes and bounces in SendGrid with Orbit once, and mark those people Do not contact.
+1. Finish or undo an import that is still running, and settle what waits for a yes. Note a restore point of the database and make a lasting copy, as [Back up the deployed database](MIGRATION-RECOVERY.md#back-up-the-deployed-database) says. The lasting copy needs the owner.
+2. Look at the workflows that send a webhook, and switch off those that should not run.
+3. Update, and go through [Look once, after the update](#look-once-after-the-update).
 
 If an update fails, follow [Recovery](#recovery) below.
-
-## What the owner still does by hand
-
-- Before a move: set the time zone and the currency, add the sellers in Settings › Team, agree to the plan and to who may be emailed. In HubSpot, a person pauses sequences and scheduled mail and switches the old form off. Rehearse the move and its undo on a scratch installation.
-- Connect each calendar, offer or payment tool once. Dial and Platter get the sending side in their next versions. In them it is Settings › **The tool that keeps your deals**.
-- Join a call or payment nobody could place, or let the agent do it.
-- Switch on the email for new enquiries. Orbit sends none for a request that waits for your yes, only for enquiries.
-- Lift Do not contact, and approve letters where company policy asks for it.
-- Make the lasting copy of the database.
 
 ## Limits and known faults
 
 No known fault loses a record or moves money. These can mislead you about money, hold work up or reach a person wrongly:
 
+- **A removed colleague’s connected mailbox is still read.** Disconnect it by hand when you remove them.
+- **Sign-in by email can be refused for a quarter of an hour** when too many links were asked for the same address. Wait and try again.
+- **A stop noted only in a loaded list of earlier sent mail holds nobody back by itself.** The person can still get a follow-up, and with some words for the stop a first email too. Mark those people Do not contact, or have the agent bring their stops with `orbit.stops.take`.
+- **A calendar invitation can cancel a letter** scheduled to the customer it names, as a booked meeting does. Look at cancelled letters, and save and schedule again those that should go.
+- A form that has reached its contact limit still takes known people and refuses new ones. Raise the limit in time.
+- Analysts and Sellers can read the text of email in the activity of the records they see. Guests cannot, unless notes are switched on for them. Choose the profile with that in mind.
+- On the page that asks for a yes, a long value can stand above the record it is about. Read the whole page before you agree.
+- An agent that works under a second consent needs new idempotency keys. With an old key and the same arguments it gets the earlier answer.
+- A deal removed while its letter is at the provider answers 404 although the letter has left.
+- A Guest with workspace pages can meet an error on Today. A deal whose stage is hidden from the reader, or a hidden contact’s email address, gives an error instead of an explanation. A workflow task for a removed colleague fails with a technical message.
+- An import reads 0x10 and 1e6 as numbers. Write amounts in plain digits.
+- The Calendly connection was mended without a real Calendly account to try it.
 - **Without a mail relay for the company, a letter can still leave between two of the agent’s rounds.** A stop said to another tool reaches Orbit only when that tool tells it or an agent brings it. With a relay, or a tool that asks Orbit before each letter, there is no such gap.
 - A stop never holds back a sign-in code.
 - With a relay, a yes the person gives in Orbit after a stop is not honoured by the relay. Orbit says so on the letter.
@@ -82,22 +85,17 @@ No known fault loses a record or moves money. These can mislead you about money,
 
 Known money faults: none is known. Orbit moves no money: `orbit.payments.record`, `orbit.refunds.record` and `orbit.costs.record` only write down what happened elsewhere. The same bill recorded twice counts twice, so check otherEntriesSameDay and correct it with `orbit.costs.correct`.
 
-The moves were tried with invented companies and the documented export shapes, never with a real account. No live relay has carried Orbit mail.
+The moves were tried with invented companies and the documented export shapes, never with a real account. No live relay has carried Orbit mail. The mends were tried with invented data on a local Orbit, not with real providers.
 
 ## Undo
 
-Return to signed 0.4.62 with its own source lock on the same store. There is no migration to reverse. Tried there and back once on one store with one record of each new kind.
+Return to signed 0.4.63 with its own source lock on the same store. There is no migration to reverse. Tried there and back once on one store with contacts, a deal, payments and stops.
 
-Before going back:
+Go back only for a fault that hurts more than the ones closed here, because all of them are open again in 0.4.63. Before going back, pause agents, settle or reject waiting requests, and pause workflows that send webhooks.
 
-1. Pause agents, and settle or reject waiting requests. A yes there to a tool 0.4.62 does not have runs nothing.
-2. Disable the sources that send calls, offers and payments, or pause that in the other tools. 0.4.62 refuses such an event with 400, and a tool that follows our guide does not send it again. It has no place to take or ask for stops, so another tool gets 404 there. Have the other tools wait with letters the company starts.
-3. Have the agent bring stops from other tools once more, with `orbit.stops.take`.
-4. Settle open calls, offers and payments in `orbit.sales.list`.
+What 0.4.63 then shows: people, deals and stops are all there, also a stop recorded on 0.4.64. A payment that two events name counts twice again. Opt-out links of removed deals and merged contacts can stop working again, so do not remove a deal or merge contacts there.
 
-What 0.4.62 then shows: people, companies and deals are all there, whichever way they came. Everybody who was stopped is still Do not contact, also through a stop taken from another tool. Calls, offers and payments stay stored, but the deal shows no sums for them and the new tools answer `tool_not_found`. The owner gets no email about enquiries. It can undo an import made on 0.4.63, and keeps the deals that got a payment since.
-
-After going forward again all of it is as before: every call, offer and payment is back on its deal, an event sent again still counts once, each stop has its first day and place, and the email about enquiries is on if it was on. It can then also report enquiries of the last 24 hours.
+After going forward again all of it is as before, and each payment counts once. Go through [Look once, after the update](#look-once-after-the-update) again for the time in between.
 
 ## Recovery
 
