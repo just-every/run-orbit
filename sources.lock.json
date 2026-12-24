@@ -8003,7 +8003,7 @@
       "executable": false
     },
     "src/core/features/records/archive-generations.ts": {
-      "sha256": "8523a0258d474dd458f8b2b43bf4a1853610cfa69acb5440e0b4364520729b77",
+      "sha256": "cd7da834c4e7c3c09e8a072751e4bff4a0601ca05e313213503088eca821c95a",
       "executable": false
     },
     "src/core/features/records/archive-import-context.ts": {
@@ -8275,7 +8275,7 @@
       "executable": false
     },
     "src/core/features/reports/forecast-page.tsx": {
-      "sha256": "8027bf5f414415341b1e626f1099bcc362bacda02affab3949241e50a84e9359",
+      "sha256": "88d8cf93dfcb4a1da4f554bce1e25af9f4788da7d53444cd882da7fc2f7deefb",
       "executable": false
     },
     "src/core/features/reports/index-page.tsx": {
