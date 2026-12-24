@@ -970,6 +970,7 @@
         "standard"
       ],
       "clauses": [
+        "RECORD-012",
         "PROSPECT-006",
         "PROSPECT-008"
       ]

@@ -2,20 +2,20 @@
 
 ## From the version you have to the newest
 
-One update goes from your version straight to the newest. Do not install the versions in between. `package.json` says which version you have. This way was tried from 0.4.50 to 0.4.62 and back on a local installation with a month of invented data, and from 0.4.63 to 0.4.65 and back with one record of each new kind, not on a hosted one.
+One update goes from your version straight to the newest. Do not install the versions in between. `package.json` says which version you have. This way was tried from 0.4.50 to 0.4.62 and back on a local installation with a month of invented data, and from 0.4.63 to 0.4.65 and back with one record of each new kind. The local 0.4.65 to 0.4.66 rehearsal used a populated database and a separate copy for the return. These checks did not cover hosting.
 
 1. **Read** the table below, then [RELEASE.md](https://github.com/just-every/run-orbit/blob/main/RELEASE.md) of the newest version. You need the notes of a version in between only where a row names it.
 2. **Ask the owner** once, before you touch anything, with the list under the table.
 3. **Copy** the installation while Orbit is stopped: for a local one the whole folder, with `.wrangler/state` and `.dev.vars`. Keep it private. This copy is your backup. A `rer export` archive is a way to move records, not a way back: it leaves out waiting requests, sessions, published pages, API keys, connected applications and source secrets, pauses workflows and cancels planned email. A hosted installation has no such copy; take a restore point and a lasting copy as in [Back up the deployed database](#back-up-the-deployed-database).
 4. **Rehearse** in a second copy with [Take an update](https://github.com/just-every/run-orbit/blob/main/AGENTS.md#take-an-update). First set `MAIL_PROVIDER=development` in the `.dev.vars` of that copy and take `SENDGRID_API_KEY` out, so that it cannot write to real customers. If a Gmail mailbox is allowed to send, also start the copy without a network connection. `rer setup`, or `rer deploy` on a hosted installation, applies every missing migration in order: 0102 came with 0.4.57, 0103, 0104 and 0108 with 0.4.60, 0107 and 0113 with 0.4.61, 0114 with 0.4.65. 0105, 0106 and 0109 to 0112 do not exist.
-5. **Switch** at the time the owner agreed: stop, merge, `rer install`, `rer setup`, start. The rehearsal shows how long that takes.
+5. **Switch** at the time the owner agreed. If you have earlier send logs, keep all sending off through [reconciliation](#check-earlier-send-logs). Stop, merge, `rer install`, `rer setup`, start. The rehearsal shows how long that takes.
 6. **Check** with the owner's own numbers: open and won deals, who must not be contacted, planned email, scheduled tasks, published pages, a sign-in, an agent call. List the agent's tools again.
 
 Nobody has to sign in again to read and work. One exception, since 0.4.65: in an Orbit linked to a Business, a person signed in through the claim, `rer signin` or the owner key signs in once more, by a mailed link, the company's sign-in or **Open** in the Business, before they can answer requests or make an agent's key. Keys, grants, connected applications, published pages, planned email, tasks, workflows and stops stay as they are. The update sends nothing by itself.
 
 | If you come from a version before | This changes for a company that is already working |
 |---|---|
-| After 0.4.65 (unreleased) | Keep sending off and [check earlier send logs](docs/AGENT-DOOR.md#carry-stops-from-a-send-log) in **Settings › Mail › Before you switch on**. The update does not reread them. Preview the originals, reconcile missing stops and check moved addresses before replacing any file. Removing a file leaves recorded stops in place. If you return to 0.4.65, keep the current database and check new stops by hand. |
+| 0.4.66 | No new migration. Review agents with `prospects:write`. Loading a send log can now set **Do not contact** and stop waiting mail. [Check earlier send logs](#check-earlier-send-logs) before sending. Their stored readings have not changed. |
 | 0.4.65 | One migration, 0114, and rer 0.2.282. No grant allows more. Finish or undo an import that is still running. In an Orbit linked to a Business, sign in once more before answering requests, as said above. |
 | 0.4.64 | It holds only mends. No migration and nothing to grant. Update today, and before that look at every workflow that sends a webhook, because they now really leave. Afterwards look once at stops, erased people, captured replies, collaborators' profiles, forms and imported amounts, as the notes of 0.4.64 in CHANGELOG.md say: the update does not change what older versions already saved or lost. |
 | 0.4.63 | Agents' grants allow more, see below. Finish or undo an import that is still running. Look once at deal values typed with a dot for thousands, since 9.900,00 was read as 9.90, and at deals from files with dates such as 03/04/2024: the update does not change what is saved. Compare the unsubscribes and bounces in SendGrid with Orbit once, and mark those people **Do not contact**: news that an older version set aside is not read again. |
@@ -45,19 +45,29 @@ Grants keep their name and allow more, without a new consent. Company policy, ap
 | `outreach:answer` with `outreach:continue` | write new letters to people who have written back and to clients | 0.4.61 |
 | `drafts:read` with `signals:read` | read the whole correspondence of a deal at once | 0.4.62 |
 | `prospects:read`, `prospects:write` | compare and load what older scripts already sent | 0.4.60, 0.4.62 |
+| `prospects:write` | set Do not contact from a send log, including a row with no send | 0.4.66 |
 
 New permissions are in no older grant until its issuer adds them: `outreach:continue` (0.4.53), `workflows:preview`, `workflows:activate` and `workflows:pause` (0.4.54), `outreach:answer` (0.4.55), `pipelines:write` (0.4.59), `costs:write` (0.4.60), `stops:read` and `stops:write` (0.4.63), `imports:read` and `imports:write` (0.4.65).
 
 **Only the owner can:** agree to the stop and its time; answer or reject what waits on `/agents`; say whether each agent may keep a grant that now allows more, or withdraw it at its issuer; read the policy rule for `external`; and decide on going back.
 
+### Check earlier send logs
+
+1. Stop sending in Orbit, the old tool and any scripts. Open **Settings › Mail › Before you switch on**. Each file loaded through 0.4.65 keeps its old reading. Treat missing stop and reply counts as unknown. The update does not reread files.
+2. Find the original exports and the current stop and erasure lists. If an erased person has returned, erase them again in Orbit and check the other tools too. Remove erased people and references to them from working copies. Preview each permitted original. Compare recipients, copied addresses, ignored columns, row reports, stops, sends and reported replies. An identical load keeps the old reading, even under a new filename.
+3. Check old and current addresses and any later consent. Load a corrected export **while the old load is still there**. An older send may be the only link to a moved contact. Confirm **Do not contact** and the corrected totals before removing the old file. Removal forgets sends held only there and keeps recorded stops. If you lack an original, keep the old load, reconstruct the missing stops with the owner from independent records and keep uncertain addresses blocked.
+4. Check waiting drafts, approvals and queued or scheduled follow-ups in every sender. Cancel unsafe work. Check the provider for mail already in progress. [Carry stops](docs/AGENT-DOOR.md#carry-stops-from-a-send-log) in both directions until the lists agree. Pass on actual refusals with their time and source. A log hold alone does not tell the relay or every other tool. Keep sending off until you have reconciled the differences.
+
 ### Going back
+
+**Returning from 0.4.66 to 0.4.65.** Stop sending and take a fresh private copy. Return to the previous source and its lock on the current store. Keep migration 0114. Existing holds and draft reviews remain. The old version does not apply stops from new logs and can count suppressed attempts as sends. Keep new loads on hold, record new stops by hand and check every queue in both systems. Carry stops both ways. When you return to 0.4.66, [check any files loaded in the meantime](#check-earlier-send-logs) before sending.
 
 Tell the owner this before the update. The release notes let a company work again on 0.4.58 or newer, on the same data. For 0.4.57 and older they allow only a test on a separate copy. 0.4.56 and older can put an answer on the wrong deal. Versions before 0.4.60 do not use the send logs an agent loaded, so keep first emails off there. A return from 0.4.62 to 0.4.50 in one step, and forward again, did work on a local installation with invented data. So below 0.4.58 going back is the owner's risk, for a short time only; mending the newer version is better.
 
-1. Settle or reject waiting requests. Look for approved email that has not left yet: the older version keeps it as a draft and does not send it. If you go forward again weeks later, it leaves then. Withdraw what should not go. If other tools send Orbit calls, offers, payments or stops, pause that there: versions before 0.4.63 refuse them, and a refused one is not sent again. Let an agent's import or undo end: versions before 0.4.65 do not know an agent's own key and have no switch for imports, so imports are open there.
+1. Settle or reject waiting requests. Check every approved email that has not left yet. It may go when due on 0.4.65. Even if an older version keeps it as a draft, it may go when you switch forward again. Withdraw what should not go. If other tools send Orbit calls, offers, payments or stops, pause that there: versions before 0.4.63 refuse them, and a refused one is not sent again. Let an agent's import or undo end: versions before 0.4.65 do not know an agent's own key and have no switch for imports, so imports are open there.
 2. Stop, and copy the installation again.
 3. Return the source to your commit from before the update, with its own source lock. Leave `.wrangler/state` or the hosted database as it is. Never reverse a migration.
-4. Run `rer install` and `rer setup`, and start. The hosted way is `rer deploy` from that source; it was not tried over this jump. Do not run `rer export` or restore an archive there: the older version refuses data with newer migrations.
+4. Run `rer install` and `rer setup`, and start. The hosted way is `rer deploy` from that source; it was not tried over this jump. For a return across migrations, do not run `rer export` or restore an archive there. The older version refuses data with newer migrations.
 
 Everything entered since the update stays: deals an agent closed stay closed and refusals still stop email. Costs, lasting approvals and other newer records stay stored but unseen. The older version loses its newer protections too: 0.4.60 and earlier send first emails without asking where policy lets everything run.
 

@@ -68,7 +68,7 @@ function Needs({plan}:{plan:SwitchOnPlan}) {
     !logs.length && <><a href="#send-logs">Load an export</a> of what your scripts have sent.</>,
     counts.contacted>0 && <>Decide what happens to the {count(counts.contacted,'person','people')} already contacted. An agent needs your approval for another first email. It can still answer later enquiries and replies unless a stop applies.</>,
     logs.length>0 && <>Stop your scripts, then load one last export before switching on.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
-    untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. To show when, remove that file and load a corrected one.</>,
+    untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. Load and check a corrected file before removing the old one.</>,
     !senderReady && <>Set up the <a href="/app/settings/mail#mail-sender">mail sender</a>. Orbit cannot send yet.</>,
     ...(notes?.needs ?? []).map(need=><>{notes?.by ?? 'Your manager'} asks: {need}</>),
   ].filter(Boolean);
@@ -86,12 +86,13 @@ function Log({log,onRemoved}:{log:LoadedLog;onRemoved:()=>void}) {
   return <li>
     <div><strong>{log.name}</strong>
       <p>{count(log.sends,'send')} to {count(log.people,'person','people')}{log.coveredFrom && log.coveredTo ? `, ${day(log.coveredFrom)} to ${day(log.coveredTo)}` : ''}. Loaded {day(log.loadedAt)}{log.loadedBy ? ` by ${log.loadedBy}` : ''}.</p>
-      {log.reading.stopped===undefined && <p>Loaded before Orbit checked for stops. Preview the original and check each stop against Do not contact before sending.</p>}
-      {!!log.reading.stopped && <p>{count(log.reading.stopped,'stop')} in this file. Removing the file keeps the stops.</p>}
-      {log.reading.reports.length>0 && <details><summary>{count(log.reading.reports.reduce((sum,item)=>sum+item.rows.length,0),'row')} to check</summary><RowReports reports={log.reading.reports}/></details>}
+      {log.reading.stopped===undefined && <p>Loaded before Orbit checked for stops. This file still has its old counts. Keep sending off. Preview the original, check old and current addresses, then load and check a corrected file before removing this one.</p>}
+      {log.reading.stopped!==undefined && <p>At load time, {count(log.reading.stopped,'address','addresses')} marked to stop and {count(log.reading.replied ?? 0,'address','addresses')} with a reported reply.</p>}
+      {!!log.reading.stopRows?.length && <details><summary>Rows with stops</summary><p>{log.reading.stopRows.join(', ')}</p></details>}
+      {log.reading.reports.length>0 && <details><summary>{count(new Set(log.reading.reports.flatMap(item=>item.rows)).size,'row')} to check</summary><RowReports reports={log.reading.reports}/></details>}
       {error && <OperatorState kind="error">{error}</OperatorState>}
     </div>
-    {confirming ? <div className="switch-on-confirm"><p>Remove it? Orbit forgets sends held only here. Do not contact stays in place.</p><button type="button" disabled={busy} onClick={()=>void remove()}>Remove file</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setConfirming(false)}>Keep it</button></div>
+    {confirming ? <div className="switch-on-confirm"><p>Remove it? Orbit forgets sends held only here. Check missing stops and moved contacts first. Recorded stops stay in place.</p><button type="button" disabled={busy} onClick={()=>void remove()}>Remove file</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setConfirming(false)}>Keep it</button></div>
       : <button type="button" className="operator-text-button" aria-label={`Remove ${log.name}`} onClick={()=>setConfirming(true)}>Remove</button>}
   </li>;
 }

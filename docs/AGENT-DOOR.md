@@ -1552,10 +1552,10 @@ a full operator.
    time. Ask the owner, then pass `day-first` or `month-first`. Pass `timezone`
    when the file's times are not on the workspace clock, and `coveredTo` when the
    export was complete later than its last send. Then call again without `preview`.
-   Loading the same file twice changes nothing. A send in two files shows once.
+   Loading the same file twice changes nothing. Identical sends in two files show once in the comparison.
    Check `alreadyLoaded` before relying on the preview of an older file.
-   A file holds at most 2 MB, here and on the owner's page, so split a larger
-   export. A call that waits for a yes holds 1.8 MB.
+   Split exports above 10,000 data rows or 2 MB of UTF-8 text. A call that
+   waits for a yes holds 1.8 MB. Keep the header on each part.
 3. Call `orbit.switch_on.propose` (`prospects:write`) with up to 50 emails per
    call: `email`, `step`, `sendAt`, `subject`, `body` and `reason`. Name the steps
    as you like. A past `sendAt` replays what you would have done in recent weeks.
@@ -1567,42 +1567,69 @@ a full operator.
 
 ### Carry stops from a send log
 
-Compare the preview with the export. Put the send result in **Status** or
-**Send Status**. **Email Status** also works. If it only describes address
-quality, Orbit uses the other outcome column. A stop in any recognized outcome
-column counts, including **Event**, **Outcome** and **Lead Status**.
+From 0.4.66, a new load can stop email and change work already waiting.
+Review existing `prospects:write` grants with the owner. No separate
+`stops:write` grant is needed to load a log. The import switch still applies.
 
-- `Suppressed` on its own means a stop and zero sends. `Failed` with
-  `Suppressed` also stops the address without counting a send. `Sent` with a
-  later `Suppressed` or `Unsubscribed` keeps the send and stops future mail.
-  Check the file's meaning before loading it. Use one recipient per row for
-  outcomes that apply to one person. The row covers everyone listed, including
-  copies.
-- `stopped` counts distinct stopped addresses in this file, including ones
-  already held. Loading marks matching contacts **Do not contact**, cancels
-  pending mail and holds the address even if the contact is added later. A send
-  date gives no date for the stop. Check other sending tools separately.
-- `replied` counts addresses with a reply reported on a send and no stop in
-  this file. `Replied` counts. `No reply`, `Unanswered` and `Auto-reply` do
-  not. A status gives replay evidence only. It supplies no reply text, time,
-  permission or new conversation.
+Compare the preview with the export before you load it.
 
-**Files loaded before this check** keep their original reading. Keep sending
-off. Preview the original CSV again, review the stop rows against the latest
-permissions and check both addresses for anyone who moved. A suppressed
-attempt alone does not say the person requested an opt-out. Load a corrected
-export with the missing outcomes **before**
-removing an older file, so Orbit can still match addresses from its sends.
-Changing the filename alone does nothing. If the original must be loaded
-unchanged, first secure the stops and check moved contacts, then have the
-operator remove that file on **Before you switch on** and load it again. Use a
-fresh call with a new `idempotency_key`. Check send totals and `blocked` again.
+- Put the send result in **Status** or **Send Status**. **Email Status**
+  also works. If it only describes address quality, Orbit looks for another
+  outcome column. Check **Event**, **Outcome** and **Lead Status** too.
+  A recognized stop in any of these columns covers every readable recipient
+  on the row, including copies. Split the row first if it applies to only one.
+- `Suppressed` alone or `Failed` with `Suppressed` gives zero sends and a
+  stop. `Sent` in **Status** with `Unsubscribed` in **Event** keeps the send
+  and stops future mail. Missing or unfamiliar outcomes can count as sent.
+  A missing time still leaves a send. Check ignored columns, unusual wording,
+  unread rows and duplicates yourself. A file of attempts alone cannot
+  establish delivery or the full history of who was contacted.
+- `stopRows` gives file row numbers. `stopped` counts distinct stopped
+  addresses, including ones already held. Matching contacts become **Do not
+  contact**. The address is held even if a contact is added later. A send
+  time says nothing about when a person asked to stop.
+- `replied` counts distinct addresses with a reported reply on a send and
+  no stop in this file. `Replied` counts. `No reply`, `Unanswered` and
+  `Auto-reply` do not. Replay can use a reported status or linked mail.
+  A status supplies no verified reply, reply time, permission or conversation.
 
-Removing a file forgets the sends held only there. It leaves recorded stops
-in place. Undoing a separate CRM import, repeating the file or loading a newer
-file showing a send cannot clear them. Only a person can clear **Do not
-contact** after review. This never restarts cancelled mail. A newly loaded
-file that still lists a stop can set it again, so reconcile old rows first.
+**Reconcile older files with sending off.** Files loaded through 0.4.65
+keep their old reading, including missed stops and mistaken send counts.
+The update cannot recover discarded rows or columns.
+
+1. Check the original exports against the latest permissions, erasures and
+   stop lists in every sending tool. Remove erased people and references to
+   them from working files and discard old previews. Handle erasure in the
+   other tools and private copies too. Orbit refuses recipients it recognizes
+   as erased. Check old and current addresses yourself, especially after a move.
+2. Preview each original you may still use. An `alreadyLoaded` preview shows
+   today's reading. Loading the same text with the same time settings, even
+   under a new name, returns the stored reading and applies no new stops.
+   Missing `stopped` or `replied` in a saved reading means it predates this
+   check. Never read missing counts as zero.
+3. Load a corrected export **before removing the old file**. A retained
+   send can link a former address to today's contact. Compare totals, stop
+   rows and both addresses using `orbit.switch_on.read`. Keep each missing
+   or doubtful address on hold by hand. Check **Do not contact** on the
+   contact. Only then remove the old load on **Before you switch on**.
+   If you must reload unchanged text, secure every stop and moved contact
+   first, then remove, reload and check again. Use a fresh `idempotency_key`
+   for each new call.
+4. Check waiting drafts and queued or scheduled follow-ups in Orbit and
+   every other sender. Cancel unsafe work. A newly blocked contact's draft
+   needs review. Mail already in progress may still arrive. Reconcile uncertain
+   delivery with the provider before considering another attempt.
+5. [Carry stops between tools](#carry-stops-between-the-companys-tools) in both directions until the
+   lists agree. Use `orbit.stops.take` for actual refusals with their original
+   time and source. Page through `orbit.stops.read` and pass those stops back.
+   A log hold alone does not establish a personal opt-out for that list or
+   the relay. Carry unresolved holds separately, including addresses Orbit
+   cannot name. Keep sending off wherever a stop is still in doubt.
+
+Removing a file forgets sends held only there. Recorded stops survive removal,
+a separate CRM import undo, re-import and a later file showing a send. Only a
+person can clear **Do not contact** after review. This never restarts cancelled
+mail. A new file that still lists a stop can set it again.
 
 ### Check earlier sends
 
@@ -1678,9 +1705,10 @@ as the email leaves. No tool sends past them.
 - **Already written to from another CRM** (`import.email` in
   `orbit.records.history`): no first email. An enquiry they send after that mail
   gets its one answer. For anything else save a task for the deal’s owner.
-- **In a loaded send log:** a stop blocks all email. Otherwise an earlier send
-  requires a person's approval for another first email. An enquiry they send
-  after that mail gets its one answer.
+- **In a send log:** a recorded hold blocks customer email. Check older logs
+  for missed stops as [described above](#carry-stops-from-a-send-log).
+  Otherwise an earlier send requires a person's approval for another first
+  email. An enquiry they send after that mail gets its one answer.
 - **Has a letter waiting under Review, Unlinked replies:** no first email from
   research and no later letter until a person links it.
 - **Has written back, or is on a won deal:** ordinary letters with
@@ -1878,9 +1906,9 @@ Settings › Capture, with the same result.
 
 ## Carry stops between the company's tools
 
-A person who tells one tool of the company to stop gets no more letters from any
-of them. Two calls carry such a stop. Every tool of the company that writes to
-people has the same two under its own name.
+Carry every personal refusal between the company's sending tools. A tool
+can keep sending until it learns of the refusal. Each participating tool
+provides two calls under its own name.
 
 - `orbit.stops.read` (`stops:read`) lists who said stop, when and where, in the
   order Orbit learned of it. That covers a stop link, an unsubscribe, a spam
@@ -1912,7 +1940,9 @@ later reading here cannot name them. A person who is **Do not contact** for
 another reason, such as a bounce or no permission given, did not say stop and is
 not listed.
 
-Where the company's mail relay carries mail, Orbit tells it every stop by itself,
+A [send log](#carry-stops-from-a-send-log) can also hold mail for reasons the
+file does not explain. Check those holds separately. Where the company's mail
+relay carries mail, Orbit tells it of recorded personal refusals
 within a minute, and asks it before each email. Elsewhere the round is yours:
 before letters go out, and at least once a day. A letter can still leave between
 two of your rounds.

@@ -50,16 +50,16 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
   return <form className="switch-on-loader" onSubmit={event=>void load(event)}>
     <label htmlFor={id}>Export from your scripts (CSV)</label>
     <input id={id} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" disabled={busy} onChange={event=>void choose(event.target.files?.[0])}/>
-    <p className="switch-on-quiet">It needs a recipient column. A time, subject, step or status helps. Loading creates no contacts and sends nothing.</p>
+    <p className="switch-on-quiet">Include a recipient and check the status of each send. Use one recipient per row if a stop applies to only one person. Preview changes nothing. Loading creates no contacts and sends nothing.</p>
     {busy && !preview && <OperatorState>Reading the file…</OperatorState>}
     {error && <OperatorState kind="error">{error}</OperatorState>}
     {notice && <OperatorState>{notice}</OperatorState>}
     {file && preview && <section className="switch-on-preview" aria-label="How the file was read">
       <h3>{count(preview.sends,'send')} to {count(preview.people,'person','people')}, from {count(preview.rows,'row')}</h3>
-      {preview.alreadyLoaded && <p>This file is already loaded. Loading it again changes nothing. Check earlier files for missed stops before switching on.</p>}
-      {!!preview.stopped && <p>{count(preview.stopped,'address','addresses')} marked to stop. Loading a new file sets <strong>Do not contact</strong> and cancels pending mail, even on rows that were not sent. Removing the file keeps these stops.</p>}
+      {preview.alreadyLoaded && <p>This file is already loaded. This preview shows how Orbit reads it today. Loading it again, even under a new name, changes nothing. Check for missed stops.</p>}
+      {!!preview.stopped && <p>{count(preview.stopped,'address','addresses')} marked to stop. A new file sets <strong>Do not contact</strong> even on unsent rows. Check waiting drafts and queued follow-ups. Mail already in progress may still arrive. Removing the file keeps these stops.</p>}
       {!!preview.stopRows?.length && <details><summary>Rows with stops</summary><p>{preview.stopRows.join(', ')}</p></details>}
-      {!!preview.replied && <p>The file reports replies from {count(preview.replied,'address','addresses')}.</p>}
+      <p>The file reports replies from {count(preview.replied ?? 0,'address','addresses')}. A reported reply gives no permission to email.</p>
       <p>Read {Object.entries(preview.columns).map(([field,column])=>`${fieldWords[field]} from “${column}”${preview.guessed.includes(field) ? ' (guessed from its contents)' : ''}`).join(', ')}.
         {preview.ignored.length>0 && ` Not kept: ${preview.ignored.join(', ')}.`} Times without a zone are read as {preview.timezone.replaceAll('_',' ')} time.</p>
       {preview.inEarlierLogs>0 && <p>{count(preview.inEarlierLogs,'send')} {preview.inEarlierLogs===1 ? 'is' : 'are'} already in an earlier file and will show once.</p>}
@@ -70,7 +70,7 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
       <RowReports reports={preview.reports}/>
       {preview.sample.length>0 && <div className="switch-on-sample" tabIndex={0} role="region" aria-label="First sends in the file"><table><thead><tr><th>Row</th><th>Recipient</th><th>Sent</th><th>Subject</th></tr></thead>
         <tbody>{preview.sample.map((send,index)=><tr key={index}><td>{send.row}</td><td>{send.email}</td><td>{when({at:send.sentAt,dayOnly:send.dayOnly})}</td><td>{send.subject ?? '—'}</td></tr>)}</tbody></table></div>}
-      <button type="submit" className="operator-primary-button" disabled={busy || (!preview.sends && !preview.stopped)}>{busy ? 'Loading…' : `Load ${summary(preview)}`}</button>
+      <button type="submit" className="operator-primary-button" disabled={busy || preview.alreadyLoaded || (!preview.sends && !preview.stopped)}>{busy ? 'Loading…' : preview.alreadyLoaded ? 'Already loaded' : `Load ${summary(preview)}`}</button>
     </section>}
   </form>;
 }

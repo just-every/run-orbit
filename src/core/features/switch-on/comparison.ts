@@ -126,7 +126,7 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
     entry.actual.sort((a,b)=>(a.at ?? '').localeCompare(b.at ?? ''));
     entry.standing = entry.actual.some(send=>send.source!=='orbit') ? 'contacted' : logs.length ? 'not_in_log' : 'unknown';
     const since = match ? (await match(entry.email)).flatMap(token=>stopped.get(token) ?? []).sort()[0] : undefined;
-    if (since) { entry.blocked ??= 'Opted out, bounced or erased'; entry.blockedSince = new Date(since).toISOString(); }
+    if (since) { entry.blocked ??= 'Customer email blocked for this address'; entry.blockedSince = new Date(since).toISOString(); }
     const ownSends = entry.actual.some(send=>send.source==='orbit');
     for (const send of entry.planned) send.step ||= ownSends || entry.standing==='contacted' ? 'Follow-up' : 'First email';
   }

@@ -89,7 +89,7 @@ export function replay(plan:SwitchOnPlan, period:Period, links:{page:string;cont
     {label:'People who had said no (opted out, bounced or marked do not contact)',old:known(stopped),new:'0',better:stopped ? 'new' : whole ? 'same' : null},
     compared('People who were customers already (they or their company had a won deal)',item=>item.customerOld.length,item=>item.customerNew.length),
     {label:'Days from first email to follow-up (middle value)',old:followUpDays(cases.flatMap(item=>item.newcomer ? [item.old] : [])),new:followUpDays(cases.map(item=>item.mine)),better:null},
-    {label:'People known to have replied to what was really sent',old:logged ? `${replies} known` : null,new:null,better:null},
+    {label:'People known to have replied from file reports or linked mail',old:logged ? `${replies} known` : null,new:null,better:null},
     {label:'People who replied and whom Orbit had no plan to write to',old:logged && hasPlan ? `${total(missed)} known` : null,new:would(0),better:total(missed) ? 'old' : null},
   ];
 
@@ -115,7 +115,7 @@ export function replay(plan:SwitchOnPlan, period:Period, links:{page:string;cont
       saved ? `Orbit's side is a plan last saved on ${day(saved)}, ${saved>period.from ? 'so it may draw on what had already happened' : 'before these dates'}. It assumes your scripts stopped and Orbit started on ${day(period.from)}, so anyone written to before then is held back for you. Had Orbit been in use earlier, it might have written to some of them. It does not replay sending hours, daily limits, permission checks or your own yes.`
         : 'No planned email has a time in this period, so what Orbit would have sent is unknown.',
       'An email that was never sent cannot show whether it would have brought a reply.',
-      `Orbit knows customers only from won deals. Replies come from the logs or linked mail${mark(outside,`, and ${outside} of these ${people(cases.length)} ${outside===1 ? 'is' : 'are'} not in Orbit`)}.`,
+      `Orbit knows customers only from won deals. Replies include unverified reports in the logs as well as linked mail${mark(outside,`, and ${outside} of these ${people(cases.length)} ${outside===1 ? 'is' : 'are'} not in Orbit`)}.`,
       `Orbit's 0 for people who had said no is its rule, not a count: it refuses everyone it holds a stop for, and cannot know of a no that never reached it.${undated ? ` ${people(undated)} your scripts wrote to ${undated===1 ? 'is' : 'are'} marked not to contact now, but Orbit recorded that later or without a date, so whether they had already said no is unknown.` : ''}`,
       'Emails sent by hand, from a connected mailbox or by Orbit itself are not counted as your scripts\' emails.',
     ].filter(sentence=>typeof sentence==='string'),
@@ -140,11 +140,11 @@ function example(item:Look, {logged,whole,hasPlan,missed,fewer,contact}:Facts):R
     note:`Their first won deal closed on ${day(person.customerSince!)}.${customerNew.length ? ' Orbit does not hold an email back for this by itself.' : ''}`});
   const spaced = (side:string|null, sends:Email[], close:boolean) => sends.length>1 ? `${side}, ${close ? 'two within a day' : 'more than a day apart'}` : side;
   if (twice || twiceNew) return say(2,'Two emails to the same person within a day',{old:spaced(base.old,old,twice),new:spaced(base.new,mine,twiceNew),better:fewer(twice ? 1 : 0,twiceNew ? 1 : 0)});
-  if (missed) return say(3,'Replied to your email, and Orbit had no plan to write',{better:'old',note:'A reply is on record. It does not say whether the answer was yes, and without an email from Orbit there could not have been one.'});
+  if (missed) return say(3,'Replied to your email, and Orbit had no plan to write',{better:'old',note:'A reported or linked reply does not tell us whether the answer was yes or whether they would have replied to Orbit.'});
   if (person.blocked) return say(old.length || mine.length ? 4 : 6,old.length || mine.length ? 'Now marked not to contact, but not known at the time' : 'Planned, but marked not to contact',
     {note:person.blockedSince ? `Orbit recorded the stop on ${day(person.blockedSince)}.` : 'Orbit holds no date for this.'});
   if (held) return say(5,'Already written to before the email Orbit had planned',{note:'Orbit does not send an agent\'s first email to someone already written to unless you approve it.'});
-  const note = item.replied ? {note:'They replied to what was really sent. Whether they would have replied to Orbit is unknown.'} : {};
+  const note = item.replied ? {note:'A file or linked mail reports a reply. Whether they would have replied to Orbit is unknown.'} : {};
   return old.length && mine.length ? say(7,'Written to either way',note) : old.length ? say(8,'Only your scripts wrote',note)
     : say(9,logged ? 'Only Orbit would have written' : 'Orbit would have written; whether your scripts already had is unknown');
 }

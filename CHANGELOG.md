@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.66 — 2026-12-24
+
+- **Before you switch on** now shows stops and reported replies separately from sends. Suppressed alone means zero sends and a stop. Sent with a separate unsubscribe keeps both. No reply and automatic replies add no replies.
+- A new log can set **Do not contact**, including for a failed attempt, and put a waiting draft back up for review. Removing the file, undoing a separate CRM import or loading another send does not clear that stop.
+- An agent with `prospects:write` can already load a log. Review that grant with the owner because a load can now stop mail. No new permission, migration or binding. The rer pin stays at 0.2.282.
+
+### Upgrade and recovery
+
+**Keep sending off.** Logs loaded through 0.4.65 keep their old reading. Check erasures and preview the originals. Load corrected files and reconcile both old and current addresses **before** removing earlier loads. Check waiting drafts, queued follow-ups and mail already in progress. Carry stops between Orbit and other senders in both directions until reconciled. A log hold alone does not report a personal opt-out to other tools.
+
+To go back, use signed 0.4.65 and its lock on the current store after a fresh backup. Existing holds remain. Record new stops by hand there and check any intervening files again when returning to 0.4.66. [RELEASE.md](RELEASE.md) gives limits, undo and recovery.
+
 ## 0.4.65 — 2026-12-24
 
 It holds every mend of 0.4.64. If you come from a version before that, update today and go through **Look once, after the update** in the notes of 0.4.64 below.

@@ -11,7 +11,7 @@ function Mark({person,send,logEnds}:{person:PlannedPerson;send:PlannedSend;logEn
 
 function Planned({person,send,logEnds}:{person:PlannedPerson;send:PlannedSend;logEnds:string|null}) {
   return <li>
-    <p className="switch-on-line"><strong>{send.step}</strong><span>{plannedWhen(send)}</span></p>
+    <p className="switch-on-line"><strong>{send.step}</strong><span>{person.blocked && !send.sendAt ? 'Blocked' : plannedWhen(send)}</span></p>
     <Mark person={person} send={send} logEnds={logEnds}/>
     <details><summary>{send.subject || 'No subject'}</summary><p className="switch-on-body">{send.body}</p></details>
     {send.reason && <p>Why: {send.reason}</p>}

@@ -1,34 +1,34 @@
-# Orbit 0.4.65
+# Orbit 0.4.66
 
 Date: 2026-12-24
 
-Previous version: 0.4.64
+Previous version: 0.4.65
 
-It holds every mend of 0.4.64. If you come from a version before that, update today and go through [Look once](#look-once-if-you-come-from-a-version-before-0464).
-
-A company’s own agent can connect with a key the owner makes, bring the records in by itself, take them back out, and get a yes that stands while other work goes on. Where Orbit is linked to a Business, the owner can turn imports off and on at any time, and only a session that shows the person is there answers requests. An approved call says what it did. Somebody who said “do not write” still gets no letter by any of these ways, and an agent’s own key sends no email at all. One new table, migration 0114. The new permissions imports:read and imports:write are in no existing grant, and no existing grant gains a use. Orbit now runs on rer 0.2.282. The moves were tested with invented companies, not a real account. No known fault loses a record or moves money.
-
-## What an agent can now do
-
-- **Get in without a Business.** The owner makes [a key for their own agent](docs/AGENT-DOOR.md#let-your-own-agent-in) under **Settings › Team › Your own agent**: a name, look only or look and work, and up to 90 days. The key is shown once, follows the company’s policy, and is stopped with one press. A letter it saves waits for a person to read and send.
-- **Move a company in by itself.** Every command for [Pipedrive](tools/pipedrive-move.md), [HubSpot](tools/hubspot-move.md), [any CSV export](tools/csv-move.md) and [a sheet with a mail folder](tools/sheet-move.md) now works with [such a key](tools/agent-key.md) in place of the owner’s signed-in browser, and so does its undo. Over the door the same work is `orbit.imports.setup`, `orbit.imports.plan`, `orbit.imports.apply`, `orbit.imports.read` and `orbit.imports.undo`.
-- **Bring more from Pipedrive.** Planned visits, the price of each deal and who the seller is come along, also for sellers who have left, and a company can keep Pipedrive in use beside Orbit. The guide says what each then does, and how to go back.
-- **Say what a yes did.** After an approved call has run, the owner reads one sentence on the request, such as “Handed to the mail provider.” or “Closed the deal as lost.”, and the agent gets the same sentence.
-- **Keep a yes.** A request that waits for the owner ends only when a record it is about changes. Other work no longer ends it. If something did change, the page names what.
-- **Ask for one kind of event.** `orbit.events.list` takes `type`.
+**Keep sending off while you check earlier send logs.** Orbit now carries stops from newly loaded files of sent mail. Files you loaded with 0.4.65 or earlier keep their old reading. The update does not reread them or apply the stops they missed.
 
 ## What you see
 
-- **Agents** has **Records coming in** in an Orbit linked to a Business. Turn it off and every import is refused in plain words, mail and calendar files included, also in the middle of a move. What is in stays in, and the undo still works.
-- **Settings › Team › Your own agent** lists the keys, what each did last, and Stop.
-- A person who is already on Do not contact can be recorded as having asked for no email.
-- Somebody who says stop a second time is kept with the later day too, so the company’s other tools learn of it. An older version kept only the first day.
-- The lasting copy of a deployed Orbit no longer needs an emailed link: [`rer export --target remote`](MIGRATION-RECOVERY.md#back-up-the-deployed-database) saves it as one file, from this version on.
-- Erasing a person or a colleague also takes their old name and address out of every copy an import keeps.
-- A deal’s page shows a price as you typed it.
-- The request for a yes to an import says what its deals are worth and how many new people may not be emailed.
-- On the forecast page, **Save forecast** waits until the page shows the current figures.
-- A Records backup made with 0.4.64 or an older version can be restored into this one.
+Open **Settings › Mail › Before you switch on**. Choose an export to preview it. Preview changes nothing. Loading it creates no contact and sends no mail.
+
+| What the file says | Sends | What else Orbit records |
+| --- | --- | --- |
+| Suppressed alone, or Failed with Suppressed | 0 | A stop, even if nobody at that address is in Orbit yet |
+| Sent under Status and Unsubscribed under Event | 1 | A stop for future customer mail |
+| Sent with No reply | 1 | No reported reply |
+| Replied | 1 | A reported reply for the comparison |
+
+The preview gives the row numbers of stops. Each stopped address counts once per file, even if already blocked. Each address with a reported reply on a send counts once unless the file also stops it. “Unanswered” and “Auto-reply” add no replies. The comparison can use a reported reply or linked mail. A file supplies no verified conversation and adds nothing to Orbit's own sent, reply or deal totals.
+
+A new stop marks a matching contact **Do not contact**. It can cancel scheduled or queued mail and make a waiting draft require review. Check the draft on the deal and the queue in every tool. An approval cannot override the hold.
+
+## Upgrade and recovery
+
+From 0.4.65 there is no migration, new binding, setting or permission to grant. Orbit keeps rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. **Review existing agents with `prospects:write`.** Their `orbit.switch_on.load_sends` can now stop customer mail under the existing import controls and company policy. Clients should list the tools again. For an earlier version follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest), including the steps for 0.4.65.
+
+1. Pause sending and other writes, settle waiting approvals and finish or undo any import in progress. Record the current commit and source lock. Back up the stopped installation and rehearse on a separate copy. For a deployed Orbit, [take a restore point and a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
+2. After updating, [check earlier send logs](MIGRATION-RECOVERY.md#check-earlier-send-logs). Compare the original exports with current permissions, stops and erasures. If an erased person has reappeared in Orbit, erase them again. Remove their details from working files and handle erasure in other tools and copies. Preview the originals you can still use. A repeat load with the same text and time settings changes nothing, even after renaming the file. Missing stop or reply counts on older loads are unknown.
+3. **Load a corrected export before removing the old one.** The old send may be the only link to a moved contact. Check former and current addresses, actual sends, reply counts, stop rows and **Do not contact** while both loads are present. If the original must be loaded unchanged, secure every stop by hand first, then remove, reload and check again. If the original is missing, keep the old load and check independent records with the owner. Keep doubtful addresses blocked.
+4. Review waiting drafts and queued follow-ups everywhere. Cancel unsafe work and reconcile uncertain deliveries with the provider. [Carry stops in both directions](docs/AGENT-DOOR.md#carry-stops-from-a-send-log) until Orbit and every other sender agree. Pass on actual refusals with their time and source. A log hold alone does not tell the relay or the other tools that somebody opted out. Keep sending off until you have checked.
 
 ## Look once, if you come from a version before 0.4.64
 
@@ -43,30 +43,17 @@ The update does not change what older versions already saved or lost. An owner o
 - **Offers and approvals.** Have the offer tool send again any withdrawal Orbit refused. A No given before the update covers only that draft.
 - **Imported amounts.** Check imports in which a dot stood for thousands, such as 1.500.
 
-## Upgrade and recovery
-
-One migration, `0114_business_opens.sql`. It adds one empty table and changes no existing row. Coming from a version before 0.4.61, read the notes of 0.4.61 in CHANGELOG.md first; its migrations are applied in the same step.
-
-1. Let the owner answer the requests that wait, and finish or undo an import that is still running. Note a restore point of the database and make a lasting copy, as [Back up the deployed database](MIGRATION-RECOVERY.md#back-up-the-deployed-database) says.
-2. Give `imports:read` and `imports:write` only to an agent that brings records in. No existing grant has them, and no existing grant gains another use with this version.
-3. Clients should list the tools again after updating. Tools, arguments and answers have changed. An answer that holds words from outside, such as a customer’s letter, now carries `_notice`, which says so.
-4. In an Orbit linked to a Business, a person signed in through the installation’s claim, `rer signin` or the owner key can still read, and signs in once more by a mailed link, the company’s sign-in or **Open** in the Business before answering a request or making a key. An Orbit linked to no Business sees no change.
-
-If an update fails, follow [Recovery](#recovery) below.
-
-## What the owner still does by hand
-
-- Make the agent’s key, copy it into the agent’s private file, and stop it when the work is done.
-- Before a move: set the time zone and the currency, add the sellers in Settings › Team, agree to the plan and to who may be emailed. A HubSpot move that adds colleagues still needs the owner’s own sign-in for that one step.
-- Say yes where the company’s policy asks. If it asks for a yes on standard work, an import asks once for every part of about 100 rows, so let standard work run while a large move is on.
-- Read and send every letter that an agent with its own key wrote.
-- Lift Do not contact.
-- Connect a HubSpot or Pipedrive account in Settings, if the company prefers that to files.
-- Make the lasting copy of the database.
-
 ## Limits and known faults
 
-No known fault loses a record or moves money. These can mislead you, hold work up or reach a person wrongly:
+### Reading a send log
+
+- Up to 10,000 data rows and 2 MB of UTF-8 text per file. Split larger exports with the headers on each part. An agent call waiting for approval holds 1.8 MB. The plan shows up to 1,000 planned emails at a time.
+- A recipient is required. A missing time leaves a send undated. A missing or unfamiliar status can count as a send. Orbit can miss a stop in unfamiliar words or an ignored column. Check all row reports, guessed columns and copied recipients. A stop on a row covers everyone Orbit can read on it. Separate recipients with different outcomes.
+- Counts belong to each file. The comparison combines identical sends across files. Changing the time or subject can make the same send appear twice. Check the overlap before removing a file. The comparison cannot establish delivery or what happened outside the files' coverage.
+- Only a link Orbit still holds can connect an old address to today's contact. A stopped address with no contact can stay blocked without a name to read back. The send time cannot date a refusal. Check later consent before loading a file, because a newly loaded stop can set a cleared hold again.
+- Mail already with a provider may still arrive. A log cannot recall it or cancel work at another sender. An empty send list or a reported reply gives no permission to send.
+
+### Other limits carried forward from 0.4.65
 
 - **The import switch** is there only in an Orbit linked to a Business. It does not cover connected mailboxes and calendars, forms, events from other tools, one record saved by a person or an agent, and restoring Orbit’s own archive. A paused or ended link to the Business also closes imports.
 - **A session from the claim or `rer signin`** can still approve a draft in Orbit, make a deals key and, shortly after signing in, a delegation. That was so before.
@@ -74,7 +61,6 @@ No known fault loses a record or moves money. These can mislead you, hold work u
 - **The lasting copy** starts with about 600 database queries in one request, which Cloudflare’s free plan may refuse. Then nothing is saved: take the Records archive instead. The copy goes back only into an empty local Orbit.
 - **A removed colleague’s connected mailbox is still read.** Disconnect it by hand when you remove them.
 - **Sign-in by email can be refused for a quarter of an hour** when too many links were asked for the same address. Wait and try again.
-- **A stop noted only in a loaded list of earlier sent mail holds nobody back by itself.** The person can still get a follow-up, and with some words for the stop a first email too. Mark those people Do not contact, or have the agent bring their stops with `orbit.stops.take`.
 - **A calendar invitation can cancel a letter** scheduled to the customer it names, as a booked meeting does. Look at cancelled letters, and save and schedule again those that should go.
 - A form that has reached its contact limit still takes known people and refuses new ones. Raise the limit in time.
 - Analysts and Sellers can read the text of email in the activity of the records they see. Guests cannot, unless notes are switched on for them. Choose the profile with that in mind.
@@ -84,12 +70,12 @@ No known fault loses a record or moves money. These can mislead you, hold work u
 - A Guest with workspace pages can meet an error on Today. A deal whose stage is hidden from the reader, or a hidden contact’s email address, gives an error instead of an explanation. A workflow task for a removed colleague fails with a technical message.
 - An import reads 0x10 and 1e6 as numbers. Write amounts in plain digits.
 - The Calendly connection was not tried with a real Calendly account.
-- **Without a mail relay for the company, a letter can still leave between two of the agent’s rounds.** A stop said to another tool reaches Orbit only when that tool tells it or an agent brings it. With a relay, or a tool that asks Orbit before each letter, there is no such gap.
+- **Without a mail relay for the company, a letter can still leave between two of the agent’s rounds.** A stop said to another tool reaches Orbit only when that tool tells it or an agent brings it. Check each tool and the relay for any stops still missing.
 - A stop never holds back a sign-in code.
 - With a relay, a yes the person gives in Orbit after a stop is not honoured by the relay. Orbit says so on the letter.
 - Stops for people Orbit does not know are counted and not named, so they cannot be read back from Orbit. If the relay was away when such a person was erased, their stop reaches it only when it is taken again.
 - **An earlier file brought again after a second import** can stop with NATIVE_EDIT_CONFLICT. Nothing is written twice or lost. Go on with the next file, or undo the later import first.
-- **Undoing a move** keeps deals that have since got a call, an offer or a payment, with their people. A refusal the person gave themselves stays. A stop that only the undone file brought goes with it, unless `orbit.stops.read` has already told another tool of it. Keep the old tool’s list of unsubscribed people, and load it again before you write to anybody.
+- **Undoing a CRM import** keeps deals that have since got a call, an offer or a payment, with their people. A refusal the person gave themselves stays. A stop that only the undone CRM import brought goes with it, unless `orbit.stops.read` has already told another tool of it. Keep the old tool’s list of unsubscribed people, and load it again before you write to anybody.
 - **Values.** A deal without a price counts as 0 in totals. A deal in another currency counts at the rate you gave. The forecast page works in US dollars only.
 - **Card deposits and refunds** from a payment tool were not tried on their own. Two installations talking to each other over the internet were not tried either.
 - An event a tool sends while its connection is wrong or removed is not kept. Send it again after connecting.
@@ -103,7 +89,7 @@ No known fault loses a record or moves money. These can mislead you, hold work u
 - A stop in unusual words can be missed, and the agent can misread it. Have company policy ask for approval of letters and read the agent’s reading before you approve.
 - Someone who asked a question, never agreed to marketing and wrote back can be sent an advertisement, because Orbit cannot tell one from an ordinary letter. Refuse such a letter when you approve.
 - Someone the old tool wrote to can get a second first email if its email history was not imported, so keep first emails to those people off.
-- One person with two addresses counts as two people. Merge the two contacts first.
+- Two addresses can count as two people. Check the links to the contact and merge confirmed duplicates first.
 - After a No the draft stays saved with a working send button for people. Discard it if nobody should send it.
 
 Known money faults: none is known. Orbit moves no money: `orbit.payments.record`, `orbit.refunds.record` and `orbit.costs.record` only write down what happened elsewhere. The same bill recorded twice counts twice, so check otherEntriesSameDay and correct it with `orbit.costs.correct`.
@@ -112,18 +98,13 @@ The moves were tried with invented companies and the documented export shapes, n
 
 ## Undo
 
-Return to signed 0.4.64 with its own source lock on the same store. Migration 0114 stays: its table is empty for the older version and is not read there. Tried there and back on one store with an agent’s own key, imports turned off, waiting requests and a finished import. No table lost a row, no letter left, and a request answered there did not run a second time after going forward.
+**To undo a load**, choose **Remove** beside it and confirm **Remove file**. Orbit forgets sends held only there. Recorded stops survive removal, undo of a separate CRM import, re-import and a later file saying Sent. Only a person can clear **Do not contact** after checking permission. Clearing it never restarts cancelled mail. Review any draft afresh.
 
-Before going back:
+**To undo the update**, stop sending, traffic and jobs, pause agents, settle pending work and make a fresh private copy. Return to signed 0.4.65 with its own source lock on the current store. Leave migration 0114 and the rest of the history in place. Follow [Going back](MIGRATION-RECOVERY.md#going-back). Replacing the store with a pre-update backup would lose later stops, erasures and mail history.
 
-1. Pause agents, and settle or reject waiting requests. A request made here can still be answered there and then runs once, but a yes to an import that an agent’s own key asked for closes it with `sponsor_unavailable` and brings nothing in.
-2. Let an import or an undo that an agent runs end. There only a person can bring records in or take them back, in the browser or with the owner’s session.
-3. If you turned imports off, know that 0.4.64 has no such switch: imports are open again there.
-4. Save the lasting copy of a deployed Orbit first. 0.4.64 does not have the command for it. Do not restore a backup from 0.4.65 there: it is refused with `migration_ledger` and nothing changes.
+Existing holds and the waiting draft's review survive. In 0.4.65 a new file can count a suppressed attempt as a send and miss its stop. Defer new loads, record stops by hand and check queued mail in both systems. Carry stops both ways. On returning to 0.4.66, reconcile any files loaded in the meantime before sending again.
 
-What 0.4.64 then shows: every person, company and deal is there, whichever way it came. Everybody who was stopped is still Do not contact. An import made here can be read there and undone by the owner. An agent’s own key answers 401 there and stays stored. Its records and requests stay. An approved call still answers with its result, without the sentence that says what it did. **Open** in the Business does not work there, and the session that answered requests before the update does so again.
-
-After going forward again all of it is as before: the own keys work, imports are off if they were off, waiting requests can be answered, and an agent goes on with its review or takes its import back. Load the stops that were said in the meantime once more with `orbit.stops.take`.
+The local rehearsal used invented records, built versions of the operator page and a copy for rollback. It covered the old reading, corrected files, a moved contact, a waiting draft, removal, CRM import undo, re-import and restart. It did not test hosting or live mail.
 
 ## Recovery
 

@@ -79,12 +79,12 @@ export function switchOnTools(bindings:PlatformBindings) {
     name:'orbit.switch_on.load_sends',title:'Load what the company\'s scripts already sent',
     description:'Load a CSV export of emails the company already sent outside Orbit. Column names are forgiving: it needs a recipient, and reads time, subject, body, step, campaign, name and status when present. '
       + 'Call with preview:true first. It says which columns were read, which were guessed or ignored, and every row that was refused, partial, repeated or marked as not sent, by row number. '
-      + 'A row whose time cannot be read still counts as contacted. Give dateOrder when dates could be day-first or month-first, timezone when the times are not on the workspace clock, and coveredTo when the export is complete later than its last send. '
-      + 'Check stopped, stopRows and replied. Stops in any outcome column including Email Status mark Do not contact and cancel pending mail even if the attempt was suppressed. Removing a file leaves stops in place. '
+      + 'A send with no readable time still counts as contacted. Give dateOrder when dates could be day-first or month-first, timezone when the times are not on the workspace clock, and coveredTo when the export is complete later than its last send. '
+      + 'Check stopped, stopRows and replied. A stop in any recognized outcome column, including Email Status, marks Do not contact even on an unsent row. Check queued follow-ups. Suppressed alone counts as zero sends. "No reply" adds no reported reply. If alreadyLoaded, the saved reading stays unchanged. Reconcile before removing a file. Recorded stops remain. '
       + 'Up to 10,000 rows. It creates no contact and sends nothing, and these sends stay out of Orbit\'s sent, reply and deal counts.',
-    scope:prospectEvidenceScopes.write,readOnly:false,imports:true,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
+    scope:prospectEvidenceScopes.write,readOnly:false,imports:true,classes:['standard'],untrusted:true,clauses:['RECORD-012','PROSPECT-006','PROSPECT-008'],
     inputSchema:input(sendLogInput),outputSchema:resultSchema({rows:whole,reports:items,columns:part,guessed:texts,ignored:texts,dateOrder:textOrNull,timezone:text,page:text,...loaded},Object.keys(loaded)),classify:standard,
-    summary:args=>({target:{name:`Send log ${args.name ?? ''}`.trim()},items:[args.preview ? 'Preview only' : 'Load past sends and mark stops Do not contact. This cancels pending mail. Removing the file keeps the stops. Nothing is sent.']}),
+    summary:args=>({target:{name:`Send log ${args.name ?? ''}`.trim()},items:[args.preview ? 'Preview only' : 'Load past sends and mark stops Do not contact. This can cancel queued mail and flag drafts for review. Check mail already in progress. Removing the file keeps the stops. Nothing is sent.']}),
     run:async (args,ctx)=>{
       const {repository,by} = await writer(ctx), {idempotency_key:_,...log} = args;
       return {result:{...await repository.loadLog(log,by),page:page()}};
