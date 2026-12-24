@@ -1,8 +1,10 @@
 # Orbit 0.4.65
 
-Date: 2026-12-23
+Date: 2026-12-24
 
 Previous version: 0.4.64
+
+It holds every mend of 0.4.64. If you come from a version before that, update today and go through [Look once](#look-once-if-you-come-from-a-version-before-0464).
 
 A company’s own agent can connect with a key the owner makes, bring the records in by itself, take them back out, and get a yes that stands while other work goes on. Where Orbit is linked to a Business, the owner can turn imports off and on at any time, and only a session that shows the person is there answers requests. An approved call says what it did. Somebody who said “do not write” still gets no letter by any of these ways, and an agent’s own key sends no email at all. One new table, migration 0114. The new permissions imports:read and imports:write are in no existing grant, and no existing grant gains a use. Orbit now runs on rer 0.2.282. The moves were tested with invented companies, not a real account. No known fault loses a record or moves money.
 
@@ -24,6 +26,22 @@ A company’s own agent can connect with a key the owner makes, bring the record
 - The lasting copy of a deployed Orbit no longer needs an emailed link: [`rer export --target remote`](MIGRATION-RECOVERY.md#back-up-the-deployed-database) saves it as one file, from this version on.
 - Erasing a person or a colleague also takes their old name and address out of every copy an import keeps.
 - A deal’s page shows a price as you typed it.
+- The request for a yes to an import says what its deals are worth and how many new people may not be emailed.
+- On the forecast page, **Save forecast** waits until the page shows the current figures.
+- A Records backup made with 0.4.64 or an older version can be restored into this one.
+
+## Look once, if you come from a version before 0.4.64
+
+The update does not change what older versions already saved or lost. An owner or an agent looks at these. The notes of 0.4.64 in [CHANGELOG.md](CHANGELOG.md) say more about each:
+
+- **Stops.** Compare the unsubscribe and spam lists in SendGrid with Orbit and mark those people Do not contact. Opt-out links in letters sent before a deal was removed or two contacts were merged may have reached nobody.
+- **Erased people** who are back because a connected tool sent an old enquiry again. Erase them again.
+- **Captured replies** that surprised you, and letters cancelled because of one. Check who really sent them.
+- **Collaborators.** Check each collaborator’s profile and save it once more, which ends older invitations.
+- **Forms.** Look in the spam list for real enquiries marked `rate_limit`. Website code that reads `reviewRequired` from a form’s answer has to change.
+- **Webhooks and Calendly.** Look at every workflow that sends a webhook, because they now really leave. Resume the runs that are held, and connect Calendly again if that failed.
+- **Offers and approvals.** Have the offer tool send again any withdrawal Orbit refused. A No given before the update covers only that draft.
+- **Imported amounts.** Check imports in which a dot stood for thousands, such as 1.500.
 
 ## Upgrade and recovery
 
@@ -54,20 +72,39 @@ No known fault loses a record or moves money. These can mislead you, hold work u
 - **A session from the claim or `rer signin`** can still approve a draft in Orbit, make a deals key and, shortly after signing in, a delegation. That was so before.
 - **Take a backup back alone.** An older backup together with a later one is now refused when the later one shows that somebody was erased or stopped since. A stop that was lifted again is refused too. Restore the latest backup alone.
 - **The lasting copy** starts with about 600 database queries in one request, which Cloudflare’s free plan may refuse. Then nothing is saved: take the Records archive instead. The copy goes back only into an empty local Orbit.
-- **Without a mail relay for the company, a letter can still leave between two of the agent’s rounds.** A stop said to another tool reaches Orbit only when that tool tells it or an agent brings it.
+- **A removed colleague’s connected mailbox is still read.** Disconnect it by hand when you remove them.
+- **Sign-in by email can be refused for a quarter of an hour** when too many links were asked for the same address. Wait and try again.
+- **A stop noted only in a loaded list of earlier sent mail holds nobody back by itself.** The person can still get a follow-up, and with some words for the stop a first email too. Mark those people Do not contact, or have the agent bring their stops with `orbit.stops.take`.
+- **A calendar invitation can cancel a letter** scheduled to the customer it names, as a booked meeting does. Look at cancelled letters, and save and schedule again those that should go.
+- A form that has reached its contact limit still takes known people and refuses new ones. Raise the limit in time.
+- Analysts and Sellers can read the text of email in the activity of the records they see. Guests cannot, unless notes are switched on for them. Choose the profile with that in mind.
+- On the page that asks for a yes, a long value can stand above the record it is about. Read the whole page before you agree.
+- An agent that works under a second consent needs new idempotency keys. With an old key and the same arguments it gets the earlier answer.
+- A deal removed while its letter is at the provider answers 404 although the letter has left.
+- A Guest with workspace pages can meet an error on Today. A deal whose stage is hidden from the reader, or a hidden contact’s email address, gives an error instead of an explanation. A workflow task for a removed colleague fails with a technical message.
+- An import reads 0x10 and 1e6 as numbers. Write amounts in plain digits.
+- The Calendly connection was not tried with a real Calendly account.
+- **Without a mail relay for the company, a letter can still leave between two of the agent’s rounds.** A stop said to another tool reaches Orbit only when that tool tells it or an agent brings it. With a relay, or a tool that asks Orbit before each letter, there is no such gap.
 - A stop never holds back a sign-in code.
 - With a relay, a yes the person gives in Orbit after a stop is not honoured by the relay. Orbit says so on the letter.
+- Stops for people Orbit does not know are counted and not named, so they cannot be read back from Orbit. If the relay was away when such a person was erased, their stop reaches it only when it is taken again.
+- **An earlier file brought again after a second import** can stop with NATIVE_EDIT_CONFLICT. Nothing is written twice or lost. Go on with the next file, or undo the later import first.
 - **Undoing a move** keeps deals that have since got a call, an offer or a payment, with their people. A refusal the person gave themselves stays. A stop that only the undone file brought goes with it, unless `orbit.stops.read` has already told another tool of it. Keep the old tool’s list of unsubscribed people, and load it again before you write to anybody.
 - **Values.** A deal without a price counts as 0 in totals. A deal in another currency counts at the rate you gave. The forecast page works in US dollars only.
-- Moving a deal to another stage cancels a letter already scheduled on it, also when the letter has nothing to do with the stage. The deal says so.
+- **Card deposits and refunds** from a payment tool were not tried on their own. Two installations talking to each other over the internet were not tried either.
+- An event a tool sends while its connection is wrong or removed is not kept. Send it again after connecting.
+- Moving a deal to another stage cancels a letter already scheduled on it, also when the letter has nothing to do with the stage. The deal says so. Save the letter again and send or schedule it.
+- A corrected draft after a returned letter is listed under neither the saved nor the unsent letters in `orbit.start.read`. Open it from the deal.
 - **A large move needs Cloudflare’s paid Workers plan**, because the free one limits how much is written in a day.
-- **A long history takes memory and time.** A HubSpot move with 2,000 emails took five minutes and 2.2 GB on a busy computer. Rehearse a large move with its undo, and keep the old tool until you have looked at the result.
+- **A long history takes memory and time.** On one busy computer with a local Orbit, a HubSpot move with 2,000 emails took five minutes and 2.2 GB, one with 5,000 took 25 minutes and 3.6 GB. Both went in complete. A move with 400 emails was taken back complete in half a minute. The undo of the 2,000 was stopped after 18 minutes, unfinished and without an error, and the undo of the 5,000 was not tried. A move this long into a hosted Orbit was not tried at all. Rehearse it with its undo, and keep the old tool until you have looked at the result.
+- **An export downloaded from Settings** leaves out addresses that only an import’s stop list named. `counts.json` says how many are missing. Use `rer export` for the way out, or bring the old stop list along.
+- A person whose email address is not valid stays behind, listed, until it is corrected in the file.
 - Attachments, synced email, products, quotes, sequences and automations do not come.
 - A stop in unusual words can be missed, and the agent can misread it. Have company policy ask for approval of letters and read the agent’s reading before you approve.
 - Someone who asked a question, never agreed to marketing and wrote back can be sent an advertisement, because Orbit cannot tell one from an ordinary letter. Refuse such a letter when you approve.
+- Someone the old tool wrote to can get a second first email if its email history was not imported, so keep first emails to those people off.
 - One person with two addresses counts as two people. Merge the two contacts first.
-
-The other limits of 0.4.63 in CHANGELOG.md still hold.
+- After a No the draft stays saved with a working send button for people. Discard it if nobody should send it.
 
 Known money faults: none is known. Orbit moves no money: `orbit.payments.record`, `orbit.refunds.record` and `orbit.costs.record` only write down what happened elsewhere. The same bill recorded twice counts twice, so check otherEntriesSameDay and correct it with `orbit.costs.correct`.
 
@@ -75,7 +112,7 @@ The moves were tried with invented companies and the documented export shapes, n
 
 ## Undo
 
-Return to signed 0.4.64 with its own source lock on the same store. Migration 0114 stays: its table is empty for the older version and is not read there. Tried there and back once on one store with one record of each new kind; no table lost a row, no letter left twice and nobody who had asked for no email was written to.
+Return to signed 0.4.64 with its own source lock on the same store. Migration 0114 stays: its table is empty for the older version and is not read there. Tried there and back on one store with an agent’s own key, imports turned off, waiting requests and a finished import. No table lost a row, no letter left, and a request answered there did not run a second time after going forward.
 
 Before going back:
 

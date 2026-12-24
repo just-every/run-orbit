@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "020fcfcc2734c5906ea9aab0e9b162ab9556f68eb85bdf692b482e90f2ffd4d3",
+      "sha256": "cba204373b4d4d8d4ac1bb808d636c24ed52af1ed65303f31cdc1e9750ba8d30",
       "executable": false
     },
     "CLAUDE.md": {
@@ -867,7 +867,7 @@
       "executable": false
     },
     "MIGRATION-RECOVERY.md": {
-      "sha256": "fa801bd65d525ef2184a4d1157fa98db47fffc462fe19cf3bbd736bd0d366008",
+      "sha256": "51be67cb787138083c2f451c1424d31baeaecdecf8e472a54e36ab8f3ad75f17",
       "executable": false
     },
     "migrations/core/0001_orbit_sample_spine.sql": {
@@ -2967,11 +2967,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "8a3834af772e0a30b1693c248f38de09235e174e80d271b8d00091b377066b40",
+      "sha256": "20bcf7f1d74c1cb8efd4a01a12f71051f2fdc594cbbcfe5606f5dadf3bd7a096",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "b662772b717b3e10db25b1350c4ba4a78580086ca9337bd142a511fec5595a4d",
+      "sha256": "a291e311c443b1b2008ed2021aa960913323636bc7fa7ddd344c571b1576a915",
       "executable": false
     },
     "rer-project.json": {
@@ -4803,7 +4803,7 @@
       "executable": false
     },
     "src/core/features/agent-door/imports.ts": {
-      "sha256": "b4cfef945152ea8e17b4f854f64ae11d1faa96a40fbe3cf20667ab3c27a179b3",
+      "sha256": "013afbe52103c1693be546f8c5759892aec114e90dd93c2e19627a81e54d87e8",
       "executable": false
     },
     "src/core/features/agent-door/index.ts": {
@@ -6087,7 +6087,7 @@
       "executable": false
     },
     "src/core/features/imports/planner.ts": {
-      "sha256": "35845b59d46ba1d22e976a912609a1af1c56a63245aae6bec4225a1af838f0c8",
+      "sha256": "18a74e805b31b5fb3bed3ec1920a62f760635bdc76160aa46618cb5c9f6c206b",
       "executable": false
     },
     "src/core/features/imports/readable-text.ts": {
@@ -6115,7 +6115,7 @@
       "executable": false
     },
     "src/core/features/imports/source-time.ts": {
-      "sha256": "e8592d1c8992693fde73be8a3dc6d9c3dbba1ac868bb560862bc8383b6fa1a88",
+      "sha256": "370de9cee81da302c6ae6879d3c6da06890447a5f3a40ec051ae7b25f42a8677",
       "executable": false
     },
     "src/core/features/imports/source.ts": {
@@ -12391,7 +12391,7 @@
       "executable": false
     },
     "tests/support/import-switch-proof.ts": {
-      "sha256": "2ad1a22efc55dae1a9f85cc4462ea14731d6329c888193ee74293e862530b89c",
+      "sha256": "946bac1f89bf78e50ec2aa28e441706a423b22391d4af0fc17de26eab182241a",
       "executable": false
     },
     "tests/support/integrations-api-guide.mjs": {

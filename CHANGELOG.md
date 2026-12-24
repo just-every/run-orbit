@@ -2,6 +2,8 @@
 
 ## 0.4.65 — 2026-12-24
 
+It holds every mend of 0.4.64. If you come from a version before that, update today and go through **Look once, after the update** in the notes of 0.4.64 below.
+
 - A company’s own agent can connect with a key the owner makes under Settings › Team › Your own agent, without a Business. The owner chooses look only or look and work and up to 90 days, and stops it with one press. Such an agent sends no email: a letter it saved waits for a person.
 - An agent can bring a company in by itself and take it back out. Every move command, for Pipedrive, HubSpot, any CSV export and a sheet with a mail folder, works with that key, and so does its undo. The new tools are orbit.imports.setup, plan, apply, read and undo. The new permissions imports:read and imports:write are in no existing grant.
 - In an Orbit linked to a Business the owner can turn imports off and on under Agents, also in the middle of a move. Every import is then refused in plain words, mail and calendar files included. What is in stays in, and the undo still works.
@@ -12,13 +14,14 @@
 - Orbit refuses to restore an older backup together with a later one that shows that somebody was erased or stopped since. Restore the latest backup alone.
 - The lasting copy of a deployed Orbit needs no emailed link: `rer export --target remote` saves it as one file. It goes back into an empty local Orbit.
 - Undoing an import keeps a refusal the person gave themselves, an interrupted undo of a Pipedrive move goes on where it stopped, and erasing somebody also takes their old name out of every copy an import keeps.
+- The request for a yes to an import says what its deals are worth and how many new people may not be emailed. **Save forecast** waits until the page shows the current figures. A Records backup made with 0.4.64 or an older version can be restored into this one.
 - Orbit runs on rer 0.2.282, with its parts for the agent door, sign-in, owner claim, export, import and Business settings taken whole.
 
 ### Upgrade and recovery
 
 One migration, 0114, which adds one empty table and changes no existing row. No existing grant gains a use. Clients should list the tools again. Let the owner answer waiting requests, finish or undo an import that is still running, and back up the installation as MIGRATION-RECOVERY.md says. In an Orbit linked to a Business, a person signed in through the claim, `rer signin` or the owner key signs in once more before answering requests.
 
-No known fault loses a record or moves money. The import switch does not cover connected mailboxes, forms, events from other tools or the restore of Orbit’s own archive. Undoing a move takes back a stop that only the undone file brought, so keep the old tool’s list of unsubscribed people.
+No known fault loses a record or moves money. The known faults of 0.4.64 stay open: above all, a stop noted only in a loaded list of earlier sent mail holds nobody back by itself, so mark those people Do not contact or have the agent bring their stops with `orbit.stops.take`. The import switch does not cover connected mailboxes, forms, events from other tools or the restore of Orbit’s own archive. Undoing a move takes back a stop that only the undone file brought, so keep the old tool’s list of unsubscribed people.
 
 To go back, return to signed 0.4.64 on the same store: an agent’s own key and the import switch wait there and are as before after going forward again. RELEASE.md has the full upgrade, undo and recovery instructions, the limits and the known faults.
 

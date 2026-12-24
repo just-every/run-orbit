@@ -16,7 +16,7 @@ Nobody has to sign in again to read and work. One exception, since 0.4.65: in an
 | If you come from a version before | This changes for a company that is already working |
 |---|---|
 | 0.4.65 | One migration, 0114, and rer 0.2.282. No grant allows more. Finish or undo an import that is still running. In an Orbit linked to a Business, sign in once more before answering requests, as said above. |
-| 0.4.64 | It holds only mends. No migration. |
+| 0.4.64 | It holds only mends. No migration and nothing to grant. Update today, and before that look at every workflow that sends a webhook, because they now really leave. Afterwards look once at stops, erased people, captured replies, collaborators' profiles, forms and imported amounts, as the notes of 0.4.64 in CHANGELOG.md say: the update does not change what older versions already saved or lost. |
 | 0.4.63 | Agents' grants allow more, see below. Finish or undo an import that is still running. Look once at deal values typed with a dot for thousands, since 9.900,00 was read as 9.90, and at deals from files with dates such as 03/04/2024: the update does not change what is saved. Compare the unsubscribes and bounces in SendGrid with Orbit once, and mark those people **Do not contact**: news that an older version set aside is not read again. |
 | 0.4.62 | Agents' grants allow more, see below. Finish or undo an import that is still running. |
 | 0.4.61 | **Requests that wait for the owner's yes:** an email an agent asked for before the update is not sent by a yes after it. The yes closes the request with `approval_evidence_changed`. Let the owner answer before the update. For what is still open afterwards, the agent makes the same call again with a new `idempotency_key` and the owner answers that one. |
