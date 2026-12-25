@@ -867,7 +867,7 @@
       "executable": false
     },
     "MIGRATION-RECOVERY.md": {
-      "sha256": "25140674dabf250d09df208e3f3b7fd7de53341276e57dbbbd1ed58107439805",
+      "sha256": "d06840476294700daded99aaaf934f178369200d6629f25edeccbf85e9a2666a",
       "executable": false
     },
     "migrations/core/0001_orbit_sample_spine.sql": {
@@ -2783,7 +2783,7 @@
       "executable": false
     },
     "newtests/t096/released-forecast-upgrade.ts": {
-      "sha256": "4c9bd698170fe44ab778a43f0bc626642e68c9041ee530a4c220159cd405745d",
+      "sha256": "e58755184832c41a7213a077278f8bce4c973c1fce44d46d7380262a5be88d14",
       "executable": false
     },
     "newtests/t096/renamed-tables.ts": {
@@ -2975,7 +2975,7 @@
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "737365484a997aed47a434d542056a5e466df6c5cf9bdb3e45f606124f4503a3",
+      "sha256": "7fac16193a32f3ef8476dd6cbeb94666bee8040e8ca0a704d1b090028c827ebe",
       "executable": false
     },
     "rer-project.json": {
@@ -3407,7 +3407,7 @@
       "executable": false
     },
     "scripts/verification-plan.mjs": {
-      "sha256": "9a937111396948c08023b5177831c1c1597fb4e62e0baf56a48497883674a466",
+      "sha256": "54ef9dc9b61da813ad1a96b8917bf8cfbfb5c512f6a31618480783c4c0e6a5d0",
       "executable": false
     },
     "scripts/verification-shard.mjs": {
@@ -11071,7 +11071,7 @@
       "executable": false
     },
     "tests/core/capture-upgrade.test.ts": {
-      "sha256": "0ba42d5508a2595eda9c227373d5ceb4183837e18d101bb8e89b389cbaec7591",
+      "sha256": "e9c7ec2b1344751c7f8110184d20fbfabe2d0279bb9fe47e0bf7e04d347832f1",
       "executable": false
     },
     "tests/core/contact-erasure.test.ts": {
@@ -12684,6 +12684,10 @@
     },
     "tests/support/sdk-worker-fixture.ts": {
       "sha256": "2259c9e742b0605819d5c5d782f4ba8275ec0cbd2a5561bd2cd28ab8c0a6b8ff",
+      "executable": false
+    },
+    "tests/support/search-layout-proof.ts": {
+      "sha256": "32218cd5be452b8d3821f5ea2c01230e7b341573b05615458d5083bb7dcccfa7",
       "executable": false
     },
     "tests/support/second-loading-proof.ts": {
