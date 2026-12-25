@@ -1,5 +1,6 @@
 import type {Json,SqlValue} from '../../shared/expansion-contracts';
 import {AccessError} from '../access/errors';
+import {noDealYet} from '../opportunities/no-deal-yet';
 import type {SalesPeriod} from './sales-period';
 import {inPeriod} from './sales-period';
 import type {GraphKind,GraphRef,SalesRow,StageConfig} from './sales-rows';
@@ -19,8 +20,8 @@ const sources:{name:string;columns:string;from:string;window:'none'|'start'|'bot
  {name:'stages',window:'none',columns:'id,name,position,pipeline_id,pipeline_name',from:'SELECT s.id,s.name,s.position,r.pipeline_id,p.name AS pipeline_name FROM pipeline_stages s JOIN pipeline_stage_rules r ON r.stage_id=s.id JOIN pipelines p ON p.id=r.pipeline_id ORDER BY s.position,s.id'},
  // Movement from the window start until now: conversion, creation stages and stage advances after an accepted message.
  {name:'movements',window:'start',columns:'id,occurred_at,recorded_at,deal_id,previous,current,previous_pipeline,current_pipeline',from:"SELECT t.id,t.occurred_at,t.recorded_at,r.record_id AS deal_id,json_extract(t.payload_json,'$.previous') AS previous,json_extract(t.payload_json,'$.current') AS current,json_extract(t.payload_json,'$.previousPipelineId') AS previous_pipeline,json_extract(t.payload_json,'$.currentPipelineId') AS current_pipeline FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id AND r.record_type='opportunity' WHERE t.kind='stage.changed' AND substr(t.occurred_at,1,10)>=? ORDER BY t.occurred_at,t.id"},
- // Time in the current stage of every open deal, from its latest recorded move into that stage.
- {name:'entered',window:'none',columns:'id,entered_at,moves',from:"SELECT o.id,(SELECT MAX(t.occurred_at) FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id AND r.record_type='opportunity' WHERE r.record_id=o.id AND t.kind='stage.changed' AND json_extract(t.payload_json,'$.current')=o.stage_id) AS entered_at,(SELECT count(*) FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id AND r.record_type='opportunity' WHERE r.record_id=o.id AND t.kind='stage.changed') AS moves FROM opportunities o WHERE o.lifecycle='open' ORDER BY o.id"},
+ // Time in the current stage of every open deal, from its latest recorded move into that stage, and whether it is one yet.
+ {name:'entered',window:'none',columns:'id,entered_at,moves,no_deal_yet',from:`SELECT o.id,(SELECT MAX(t.occurred_at) FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id AND r.record_type='opportunity' WHERE r.record_id=o.id AND t.kind='stage.changed' AND json_extract(t.payload_json,'$.current')=o.stage_id) AS entered_at,(SELECT count(*) FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id AND r.record_type='opportunity' WHERE r.record_id=o.id AND t.kind='stage.changed') AS moves,${noDealYet()} AS no_deal_yet FROM opportunities o WHERE o.lifecycle='open' ORDER BY o.id`},
  {name:'activities',window:'both',columns:'id,kind,occurred_at,recorded_at,actor_id,record_type,record_id',from:"SELECT t.id,t.kind,t.occurred_at,t.recorded_at,t.actor_id,r.record_type,r.record_id FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id WHERE t.kind IN('manual.note','manual.call','manual.meeting') AND substr(t.occurred_at,1,10) BETWEEN ? AND ? ORDER BY t.occurred_at,t.id,r.record_type,r.record_id"},
  {name:'messages',window:'both',columns:'id,opportunity_id,contact_id,operator_id,scheduled_at,occurred_at,recorded_at',from:`${accepted} SELECT * FROM scoped ORDER BY occurred_at,id`},
  {name:'deliveries',window:'both',columns:'kind,message_id,occurred_at,recorded_at',from:`${accepted} SELECT t.kind,json_extract(t.payload_json,'$.messageId') AS message_id,t.occurred_at,t.recorded_at FROM timeline_entries t WHERE t.kind IN('provider.delivered','provider.open','provider.click') AND json_extract(t.payload_json,'$.messageId') IN(SELECT id FROM scoped) ORDER BY t.occurred_at,t.id`},
@@ -31,7 +32,7 @@ const sources:{name:string;columns:string;from:string;window:'none'|'start'|'bot
  {name:'bookings',window:'both',columns:'id,type,occurred_at,received_at,source_event_id,source_name,json(links)',from:"SELECT s.id,s.type,s.occurred_at,s.received_at,s.source_event_id,ss.name AS source_name,json((SELECT json_group_array(json_array(record_type,record_id)) FROM (SELECT record_type,record_id FROM signal_links WHERE signal_id=s.id ORDER BY record_type,record_id))) AS links FROM signals s JOIN signal_sources ss ON ss.id=s.source_id AND ss.type IN('signed_webhook','website_enquiries') WHERE s.type IN('meeting.booked','meeting.cancelled') AND substr(s.occurred_at,1,10) BETWEEN ? AND ? ORDER BY s.occurred_at,s.id"},
 ];
 export interface Movement{id:string;at:string;recordedAt:string;dealId:string;from:string|null;to:string|null;fromPipeline:string|null;toPipeline:string|null}
-export interface NativePopulation{fingerprint:{sql:string;bindings:SqlValue[];value:string};stages:StageConfig[];movements:Map<string,Movement[]>;entered:Map<string,{at:string|null;moves:number}>;rows:SalesRow[]}
+export interface NativePopulation{fingerprint:{sql:string;bindings:SqlValue[];value:string};stages:StageConfig[];movements:Map<string,Movement[]>;entered:Map<string,{at:string|null;moves:number;noDealYet:boolean}>;rows:SalesRow[]}
 
 /** One statement returns every source as JSON; the same statement fences a save to exactly this population. */
 function statement(period:SalesPeriod){
@@ -51,7 +52,7 @@ export async function nativePopulation(db:D1Database,period:SalesPeriod):Promise
  for(const move of moves)push(movements,move.dealId,move);
  for(const row of data.deliveries!)push(deliveries,row[1]!,row);
  for(const row of data.evidence!)push(evidence,row[4]!,row);
- const entered=new Map(data.entered!.map(([id,at,moves])=>[String(id),{at:at as string|null,moves:Number(moves)}]));
+ const entered=new Map(data.entered!.map(([id,at,moves,noDeal])=>[String(id),{at:at as string|null,moves:Number(moves),noDealYet:noDeal===1}]));
  for(const move of moves)if(inPeriod(period,move.at))rows.push({key:`movement:${move.id}`,kind:'movement',id:move.id,refs:[{type:'opportunity',id:move.dealId}],dealId:move.dealId,needs:['stage_id'],at:move.at,recordedAt:move.recordedAt,facts:{from:move.from,to:move.to,from_pipeline:move.fromPipeline,to_pipeline:move.toPipeline}});
  for(const [id,kind,at,recordedAt,author,type,record] of data.activities!){
   if(!inPeriod(period,at as string))continue;const linked=ref(type,record);
@@ -80,11 +81,13 @@ export async function nativePopulation(db:D1Database,period:SalesPeriod):Promise
 /** Deal facts from the viewer's readable graph values, plus stage history facts derived from recorded movement. */
 export function dealFacts(values:Record<string,Json>,dealId:string,population:Pick<NativePopulation,'movements'|'entered'|'stages'>):Record<string,Json>{
  const facts:Record<string,Json>={};for(const field of ['lifecycle','stage_id','owner_id','value_cents','close_reason','closed_at','created_at'])if(Object.hasOwn(values,field))facts[field]=values[field]!;
+ const entry=population.entered.get(dealId);
+ if(entry?.noDealYet)facts.no_deal_yet=true;
  if(typeof values.stage_id!=='string')return facts;
  facts.pipeline_id=population.stages.find(stage=>stage.id===values.stage_id)?.pipelineId??null;
  if(typeof values.created_at!=='string')return facts;
  // A deal created inside the window has every move in the window; its first move left the stage it was created in.
- const own=population.movements.get(dealId)??[],entry=population.entered.get(dealId);
+ const own=population.movements.get(dealId)??[];
  facts.creation_stage=own.length&&Date.parse(own[0]!.at)>=Date.parse(values.created_at)?own[0]!.from:values.stage_id;
  if(entry)facts.stage_entered_at=entry.at??(entry.moves?null:values.created_at);
  return facts;

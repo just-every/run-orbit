@@ -1,4 +1,5 @@
 import type {Json} from '../../shared/expansion-contracts';
+import {noDealYetLabel} from '../opportunities/no-deal-yet';
 import {measureCatalog,type SalesDefinition,type SalesMeasure} from './sales-definition';
 import {inPeriod,monthKey,type SalesPeriod} from './sales-period';
 import type {SalesRow,StageConfig} from './sales-rows';
@@ -36,7 +37,9 @@ export function aggregate(definition:SalesDefinition,period:SalesPeriod,asOf:str
  const repOk=(value:Json|undefined)=>!reps.size||(typeof value==='string'&&reps.has(value));
  const month=(row:SalesRow)=>row.at?monthKey(Date.parse(row.at),period.timezone):undefined;
  const byMonth=(members:SalesRow[],cells:(rows:SalesRow[])=>Cell[])=>period.months.map(item=>({key:item.key,label:item.label,cells:cells(members.filter(row=>month(row)===item.key))}));
- const deals=rows.filter(row=>row.kind==='deal'&&pipelineOk(row)&&repOk(row.facts.owner_id));
+ const own=(row:SalesRow)=>row.kind==='deal'&&pipelineOk(row)&&repOk(row.facts.owner_id),approached=rows.filter(row=>row.facts.no_deal_yet===true&&own(row));
+ rows=rows.filter(row=>row.facts.no_deal_yet!==true);
+ const deals=rows.filter(own);
  const pipelineName=(id:string)=>id?labels.pipelines.get(id)??'Pipeline no longer configured':'Not entered';
  const stageName=(id:string)=>{const stage=labels.stages.get(id);return stage?`${stage.pipelineName} · ${stage.name}`:'Stage no longer configured';};
  const stageOrder=(id:string)=>labels.stages.get(id)?.position??Number.MAX_SAFE_INTEGER;
@@ -58,7 +61,7 @@ export function aggregate(definition:SalesDefinition,period:SalesPeriod,asOf:str
    for(const [id] of labels.pipelines)if((!pipelines.size||pipelines.has(id))&&!pipelineGroups.some(group=>group.key===id))pipelineGroups.push({key:id,label:pipelineName(id),cells:cells([])});
    for(const stage of labels.stages.values())if((!pipelines.size||pipelines.has(stage.pipelineId))&&!stageGroups.some(group=>group.key===stage.id))stageGroups.push({key:stage.id,label:stageName(stage.id),cells:cells([])});
    stageGroups.sort((a,b)=>stageOrder(a.key)-stageOrder(b.key)||a.label.localeCompare(b.label));
-   section(measure,{totals:[count('deals','Open deals',open),money('value','Open value',open)],tables:[
+   section(measure,{totals:[count('deals','Open deals',open),money('value','Open value',open),...(approached.length?[count('approached',noDealYetLabel,approached)]:[])],tables:[
     ...table('pipeline','Pipeline',pipelineGroups),
     ...table('stage','Stage',stageGroups),
     ...(full?table('owner','Owner',grouped(open,row=>fact(row,'owner_id'),operator,cells)):[])],withheld:full?null:withheld});

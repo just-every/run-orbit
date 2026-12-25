@@ -3,6 +3,7 @@ import {customerSignalSql} from '../signals/test-events';
 import { drizzle } from "drizzle-orm/d1";
 
 import type { NowOpportunityFacets, NowOpportunityFilters } from "./contracts";
+import { noDealYet } from "./no-deal-yet";
 
 import {
   companies,
@@ -87,7 +88,8 @@ export class OpportunitiesRepository {
         band: opportunities.band,
         queueState: opportunities.queueState,
         queueReason: opportunities.queueReason,
-        lastContributingSignalAt: opportunities.lastContributingSignalAt
+        lastContributingSignalAt: opportunities.lastContributingSignalAt,
+        noDealYet: sql<boolean>`${sql.raw(noDealYet("opportunities"))}`.mapWith(Boolean)
       })
       .from(opportunities)
       .innerJoin(pipelineStages, eq(opportunities.stageId, pipelineStages.id))

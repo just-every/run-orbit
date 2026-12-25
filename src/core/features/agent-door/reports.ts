@@ -63,7 +63,8 @@ async function readForecast(bindings:PlatformBindings,args:Record<string,unknown
     return forecast.snapshot(actor,String(args.id));
   }
   const state=await forecast.read(actor);
-  return args.opportunity_id?{...state,deals:state.deals.filter(deal=>deal.id===args.opportunity_id),dealInputs:state.dealInputs.filter(input=>input.dealId===args.opportunity_id),reviewHistory:state.reviewHistory.filter(review=>review.kind!=='deal'||review.subjectId===args.opportunity_id)}:state;
+  return args.opportunity_id?{...state,deals:state.deals.filter(deal=>deal.id===args.opportunity_id),dealInputs:state.dealInputs.filter(input=>input.dealId===args.opportunity_id),reviewHistory:state.reviewHistory.filter(review=>review.kind!=='deal'||review.subjectId===args.opportunity_id)}
+    :{...state,deals:state.deals.filter(deal=>!deal.no_deal_yet)};
 }
 async function forecastRisk(bindings:PlatformBindings,value:any,workspaceId:string) {
   const state=value.result?.inputs??value;

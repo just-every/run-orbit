@@ -106,7 +106,7 @@ An enquiry they send after it can be answered. The rest is in
 Call `orbit.start.read` with `records:read` first, and again whenever the next
 step is unclear. It returns the company and what it sells, the default
 pipeline’s stages, how many enquiries and
-replies are `waiting` for an answer, deal counts, and `next`: the open steps in
+replies are `waiting` for an answer, how many deals there are, and `next`: the open steps in
 order. Each step names the tool and scope an agent uses, or
 the page where a person acts. The steps grant nothing. Company policy still
 decides every call. It also says how these stand:
@@ -117,7 +117,11 @@ decides every call. It also says how these stand:
   the reason in words.
 - `first_email` says whether your next first email to someone
   [waits for a yes](#when-the-owner-has-to-say-yes). The send call decides again.
-- `deals.yours_without_email` counts your open deals nobody has written to yet.
+- `deals.open` counts deals. `deals.people_without_deal_yet` counts, apart from
+  them, the [people being approached who have no deal yet](#people-being-approached-who-have-no-deal-yet),
+  and `deals.says` puts both in words you can pass on.
+- `deals.yours_without_email` counts your open deals and people without a deal yet
+  whom nobody has written to.
   `drafts.saved` says for how many of those a first email is saved, and
   `drafts.refused` names those where a person discarded it or said no to sending
   it, when and why.
@@ -168,6 +172,26 @@ decides every call. It also says how these stand:
 A person still confirms the workspace, connects the customer-mail sender in
 Settings › Mail, sets company policy, issues grants, approves held actions and
 reopens a closed deal. `pipelines:write` is a separate grant.
+
+## People being approached who have no deal yet
+
+A first letter needs an open deal record. While you only approach somebody, that
+record is not a deal, and no number counts it as one: not `orbit.start.read`, the
+reports and dashboards, Lead sources or the forecast. The start answer and the open
+pipeline report count these people apart. `orbit.records.list` and the Records page
+still show every one, marked `no_deal_yet` or **No deal yet**.
+
+It becomes a deal as soon as one of these happens:
+
+- the person answers, books, fills in a form or sends an enquiry of their own;
+- it gets a value or an expected close date, a job cost or a deal forecast;
+- it moves to another stage, or somebody records a proposal, a call or a meeting on it;
+- a person edits it or writes a note on it;
+- it is closed as won or lost.
+
+A deal that a person typed in, a form opened or an import brought always counts, also
+without a value. So does one you enter for a customer, until you write that person a
+first email: log the call that brought them, or save the value, and it stays a deal.
 
 ## Close a deal
 
@@ -1507,9 +1531,10 @@ Read each row this way:
 
 - **`null` is not zero.** Nobody has recorded the figure. Spend is 0 only when
   someone recorded 0. A deal value of 0 counts as not recorded.
-- **Look at `open` before you judge.** A new source has most of its leads
-  there. A source with spend, no leads and nothing open has brought nothing so
-  far.
+- **Look at `open` and `leadsWithoutDeal` before you judge.** A new source has
+  most of its leads there. `leadsWithoutDeal` includes
+  [people being approached who have no deal yet](#people-being-approached-who-have-no-deal-yet).
+  A source with spend, no leads and nothing open has brought nothing so far.
 - **`contributionCents`** is won value less job cost, over the
   `contributionDeals` that have both. `netSoFarCents` also takes off spend and
   job costs on deals that were not won. It stays `null` until every part is

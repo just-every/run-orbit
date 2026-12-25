@@ -1,6 +1,7 @@
 import {ToolRefusal} from '../../../base/modules/agent-door/index.ts';
 import {AccessError} from '../access/errors';
 import {DelegationError} from '../delegation/protocol';
+import {noDealYet} from '../opportunities/no-deal-yet';
 import type {PlatformBindings} from '../../platform/assets';
 import type {RecordProjection} from '../../shared/expansion-contracts';
 
@@ -11,9 +12,18 @@ export const workspaceCurrency = (db:D1Database) => db.prepare("SELECT currency 
 export const withKnownValue = (record:RecordProjection):RecordProjection =>
   record.kind==='opportunity' && record.fields.value_cents===0 ? {...record,fields:{...record.fields,value_cents:null}} : record;
 
+/** A list shows the people being approached beside the deals, marked, so that nobody counts them as deals. */
+async function withoutDealMarked(db:D1Database,records:RecordProjection[]) {
+  const ids=records.flatMap(record=>record.kind==='opportunity'?[record.ref.id]:[]);
+  if(!ids.length)return records;
+  const rows=(await db.prepare(`SELECT o.id FROM opportunities o WHERE o.id IN(SELECT value FROM json_each(?)) AND ${noDealYet()}`).bind(JSON.stringify(ids)).all<{id:string}>()).results;
+  const marked=new Set(rows.map(row=>row.id));
+  return records.map(record=>marked.has(record.ref.id)?{...record,no_deal_yet:true}:record);
+}
+
 /** A deal's stage is saved as an id; a reader who may see that id also gets its name, as the owner's screens show it. */
 export async function withStageNames(db:D1Database,saved:RecordProjection[]) {
-  const records=saved.map(withKnownValue);
+  const records=await withoutDealMarked(db,saved.map(withKnownValue));
   const ids=records.flatMap(record=>record.kind==='opportunity'&&typeof record.fields.stage_id==='string'?[record.fields.stage_id]:[]);
   if(!ids.length)return records;
   const rows=(await db.prepare('SELECT id,name FROM pipeline_stages WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all<{id:string;name:string}>()).results;

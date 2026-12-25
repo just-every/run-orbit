@@ -12,6 +12,8 @@ export interface NowOpportunity {
   queueState: string;
   queueReason: string | null;
   lastContributingSignalAt: string | null;
+  /** Only the queue says it: somebody being approached, who is not counted as a deal. */
+  noDealYet?: boolean;
 }
 
 export interface NowOpportunityFilters {

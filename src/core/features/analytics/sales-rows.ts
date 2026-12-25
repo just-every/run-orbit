@@ -20,5 +20,5 @@ export interface SalesRow{
 }
 /** Deal fields a report may measure, and the derived deal facts with the fields that govern them. */
 export const dealFields=['lifecycle','stage_id','owner_id','value_cents','close_reason','closed_at','created_at'] as const;
-export const dealGoverned:Record<string,string[]>={...Object.fromEntries(dealFields.map(field=>[field,[field]])),pipeline_id:['stage_id'],creation_stage:['stage_id','created_at'],stage_entered_at:['stage_id','created_at']};
+export const dealGoverned:Record<string,string[]>={...Object.fromEntries(dealFields.map(field=>[field,[field]])),pipeline_id:['stage_id'],creation_stage:['stage_id','created_at'],stage_entered_at:['stage_id','created_at'],no_deal_yet:['lifecycle']};
 export interface StageConfig{id:string;name:string;position:number;pipelineId:string;pipelineName:string}

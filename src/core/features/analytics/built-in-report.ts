@@ -1,6 +1,7 @@
 import {snapshotStatements} from './snapshot-storage';
 import {reportMeasurement} from './measurement';
 import type { ActorContext, DependencyRef, MetricSnapshot, GraphPort, SqlStatement } from '../../shared/expansion-contracts';
+import { noDealYetLabel, withoutDealYet } from '../opportunities/no-deal-yet';
 import { AccessError } from '../access/errors';
 import { sha256 } from '../access/mutations';
 import type { AnalyticsMetrics, MetricDefinition } from './metrics';
@@ -54,8 +55,9 @@ async function assertDefinition(metrics: AnalyticsMetrics, context: ActorContext
   return definition;
 }
 
-async function currentOpenOpportunityInputs(context: ActorContext, graph: Pick<GraphPort,'searchRecords'>) {
-  const startedAt = new Date().toISOString();
+async function currentOpenOpportunityInputs(metrics: AnalyticsMetrics, context: ActorContext, graph: Pick<GraphPort,'searchRecords'>) {
+  const startedAt = new Date().toISOString(), noDeal = await withoutDealYet(metrics.store.db);
+  let approached = 0;
   const refs: DependencyRef[] = [];
   let cursor: string | undefined;
   let pages = 0;
@@ -72,12 +74,18 @@ async function currentOpenOpportunityInputs(context: ActorContext, graph: Pick<G
     pages += 1;
     if (page.incomplete) throw new AccessError('prerequisite', 'The CRM did not confirm a complete page. No report preview was produced.');
     if (page.watermark !== String(context.policyEpoch)) throw new AccessError('conflict', 'Workspace access changed while the report population was loading. Refresh and preview again.');
-    refs.push(...page.items.map(item => item.ref));
+    const deals = page.items.filter(item => !noDeal.ids.has(item.ref.id));
+    approached += page.items.length - deals.length;
+    refs.push(...deals.map(item => item.ref));
     cursor = page.nextCursor ?? undefined;
     if (cursor && seen.has(cursor)) throw new AccessError('conflict', 'The CRM returned a repeated page cursor. Refresh and preview again.');
     if (cursor) seen.add(cursor);
   } while (cursor);
-  return { refs, population: { pages, records: refs.length, startedAt, completedAt: new Date().toISOString() } };
+  const incompleteReasons = [
+    ...(refs.length ? [] : ['No open opportunities were returned by the current authorized CRM search.']),
+    ...(approached ? [`${noDealYetLabel}: ${approached}. They are not counted as deals.`] : []),
+  ];
+  return { refs, unchanged: metrics.store.guard(...noDeal.unchanged), incompleteReasons, population: { pages, records: refs.length, startedAt, completedAt: new Date().toISOString() } };
 }
 
 async function sourceProofs(metrics: AnalyticsMetrics, context: ActorContext, definition: MetricDefinition, refs: DependencyRef[]): Promise<SqlStatement[]> {
@@ -101,8 +109,8 @@ export async function previewOpenOpportunities(metrics: AnalyticsMetrics, graph:
   context = await metrics.permit(context, 'analytics.read', OPEN_OPPORTUNITIES_REPORT_ID);
   const shared = await metrics.sales.shares.assertVisible(context, OPEN_OPPORTUNITIES_REPORT_ID);
   const definition = await assertDefinition(metrics, context, version);
-  const { refs, population } = await currentOpenOpportunityInputs(context, graph);
-  const proofs = [...shared, ...await sourceProofs(metrics, context, definition, refs)];
+  const { refs, population, unchanged, incompleteReasons } = await currentOpenOpportunityInputs(metrics, context, graph);
+  const proofs = [...shared, ...unchanged, ...await sourceProofs(metrics, context, definition, refs)];
   const snapshot: BuiltInReportSnapshot = {
     sourceLineageVersion: 1,
     id: `preview-${crypto.randomUUID()}`,
@@ -120,9 +128,7 @@ export async function previewOpenOpportunities(metrics: AnalyticsMetrics, graph:
       denominator: null,
       unit: OPEN_OPPORTUNITIES_DEFINITION.unit,
     },
-    incompleteReasons: [
-      ...(refs.length ? [] : ['No open opportunities were returned by the current authorized CRM search.']),
-    ],
+    incompleteReasons,
     fxSnapshots: [],
     measurement: reportMeasurement(definition,null,true),
     reviewHash: await reviewHash(context, version, refs, population),
@@ -137,10 +143,10 @@ export async function saveOpenOpportunities(metrics: AnalyticsMetrics, graph: Pi
   await metrics.store.access.authorize(context, 'analytics.snapshot', { ...context, type: 'analytics', id: OPEN_OPPORTUNITIES_REPORT_ID }, []);
   const shared = await metrics.sales.shares.assertVisible(context, OPEN_OPPORTUNITIES_REPORT_ID);
   const definition = await assertDefinition(metrics, context, version);
-  const { refs, population } = await currentOpenOpportunityInputs(context, graph);
+  const { refs, population, unchanged, incompleteReasons } = await currentOpenOpportunityInputs(metrics, context, graph);
   const hash = await reviewHash(context, version, refs, population);
   if (hash !== expectedReviewHash) throw new AccessError('conflict', 'The permitted opportunity population changed after preview. Review a fresh preview before saving.');
-  const proofs = await sourceProofs(metrics, context, definition, refs);
+  const proofs = [...unchanged, ...await sourceProofs(metrics, context, definition, refs)];
   const id = crypto.randomUUID();
   const snapshot: BuiltInReportSnapshot = {
     sourceLineageVersion: 1,
@@ -159,9 +165,7 @@ export async function saveOpenOpportunities(metrics: AnalyticsMetrics, graph: Pi
       denominator: null,
       unit: OPEN_OPPORTUNITIES_DEFINITION.unit,
     },
-    incompleteReasons: [
-      ...(refs.length ? [] : ['No open opportunities were returned by the current authorized CRM search.']),
-    ],
+    incompleteReasons,
     fxSnapshots: [],
     measurement: reportMeasurement(definition,null,true),
     reviewHash: hash,

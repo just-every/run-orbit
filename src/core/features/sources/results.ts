@@ -2,6 +2,7 @@ import type {ActorContext} from '../../shared/expansion-contracts';
 import {payloadHash} from '../../platform/source-security';
 import {AccessError,check} from '../access/errors';
 import {ScopedMutations} from '../access/mutations';
+import {noDealYetMeaning} from '../opportunities/no-deal-yet';
 import {admitFullOperator,workspaceMoney} from './costs';
 import {readEvidence,type Evidence,type Intake,type SourceBasis,type SourcedDeal} from './evidence';
 import {parse,readDeals,readResults,sourceKey} from './model';
@@ -33,7 +34,8 @@ export const resultsMeaning = {
   source:'The source recorded when the lead arrived. It says where a lead was recorded as coming from. It does not say what caused the sale.',
   week:'Weeks run Monday to Sunday on the workspace clock. Each lead and its deal count once, in the week the lead arrived, whenever the deal is won or lost. Spend counts in the week of its own date. A week with nothing recorded is left out.',
   unknown:'null means nobody recorded it. It is never zero. Spend is 0 only when someone recorded 0. When some deals lack a figure, the sum covers the rest and the count beside it says how many are missing.',
-  open:'Deals still being worked. A young source has most of its leads here, so read open beside won before judging it.',
+  open:'Deals still being worked. A young source has most of its leads here or in leadsWithoutDeal, so read both beside won before judging it.',
+  leadsWithoutDeal:`Leads with no deal, or none yet. ${noDealYetMeaning}`,
   qualified:'Deals recorded in the Qualified stage at any time. null means the pipeline has no such stage. Pass qualifiedStageId to use another.',
   wonValue:'The value saved on won deals. It is not proof of payment. A saved value of 0 counts as not recorded.',
   contribution:'Won value less recorded job cost, over the won deals that have both (contributionDeals).',

@@ -11,8 +11,9 @@ import { useHashMap } from "./hash-target";
 import { Link } from "@tanstack/react-router";
 
 import { formatDateTime, label, reasonWords } from "./formatters";
-import { operatorApi } from "./operator-api";
+import { operatorApi, type NowOpportunity } from "./operator-api";
 import { OperatorShell, OperatorState } from "./operator-shell";
+import { DealBadge } from "./records-list";
 import { useOperatorResource } from "./use-operator-resource";
 
 // Notification links stored before tasks had their own page read /app#sales-task-<id> (or #sales-tasks).
@@ -21,12 +22,17 @@ function storedTaskLink(hash: string) {
   const id = /^sales-task-([0-9A-HJKMNP-TV-Z]{26})$/.exec(hash)?.[1];
   return id ? `/app/tasks/${id}` : null;
 }
-/** "8 deals", or while filtered "3 of 8 deals"; the queue holds at most the first 50. */
-function countLine(shown: number, total: number | null, filtered: boolean) {
-  const deals = (count: number) => `${count} ${count === 1 ? "deal" : "deals"}`;
-  if (!filtered) return shown >= 50 ? "First 50 deals" : deals(shown);
-  if (total === null) return deals(shown);
-  return total >= 50 ? `${shown} of the first 50 deals` : `${shown} of ${deals(total)}`;
+type Shown = { deals: number; people: number };
+const shownIn = (rows: NowOpportunity[]): Shown => {
+  const people = rows.filter((row) => row.noDealYet).length;
+  return { deals: rows.length - people, people };
+};
+/** "8 deals", or while filtered "3 of 8 deals", and beside them who has no deal yet; the queue holds at most the first 50. */
+function countLine(shown: Shown, total: Shown | null, filtered: boolean) {
+  const deals = (count: number) => `${count} ${count === 1 ? "deal" : "deals"}`, full = (rows: Shown) => rows.deals + rows.people >= 50;
+  const said = !filtered || !total ? (!filtered && full(shown) ? `First ${deals(shown.deals)}` : deals(shown.deals))
+    : `${shown.deals} of ${full(total) ? "the first " : ""}${deals(total.deals)}`;
+  return shown.people ? `${said} · ${shown.people} with no deal yet` : said;
 }
 
 /** NOW: the deals that need the operator, highest score first, with one Filter; a line above the queue only while
@@ -56,8 +62,8 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
   const loading = !resource.error && (resource.loading || !currentResults);
   const filtered = Boolean(owner || stage || band);
   // The unfiltered count, kept from the last unfiltered read, so a filtered row can say "3 of 8 deals".
-  const total = useRef<number | null>(null);
-  if (resource.data?.filtersKey === "::") total.current = resource.data.opportunities.length;
+  const total = useRef<Shown | null>(null);
+  if (resource.data?.filtersKey === "::") total.current = shownIn(resource.data.opportunities);
 
   const facets = resource.data?.facets;
   const showOwners = new Set(opportunities.map(opportunity => opportunity.ownerId)).size > 1;
@@ -74,7 +80,7 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
       title="NOW"
       heading={<div className="now-queue__head">
         <h1>NOW</h1>
-        <p role="status">{resource.data ? `${countLine(opportunities.length, total.current, resource.data.filtersKey !== "::")} · highest score first` : null}</p>
+        <p role="status">{resource.data ? `${countLine(shownIn(opportunities), total.current, resource.data.filtersKey !== "::")} · highest score first` : null}</p>
       </div>}
       action={<FilterButton panel={panel} applied={Object.values(filters).filter(Boolean).length} />}
     >
@@ -100,7 +106,7 @@ export function NowPage({ initialData }: { initialData?: Awaited<ReturnType<type
                 <div className="now-row" id={`deal-${opportunity.id}`}>
                   <span className="operator-queue-card__rank">{String(index + 1).padStart(2, "0")}</span>
                   <div className="operator-queue-card__headline">
-                    <h2>{opportunity.title}</h2>
+                    <h2>{opportunity.title}{opportunity.noDealYet ? <> <DealBadge record={{ lifecycle: opportunity.lifecycle, no_deal_yet: true }} /></> : null}</h2>
                     <p>{[opportunity.companyName ?? "No company", ...(showOwners || !opportunity.ownerId ? [opportunity.ownerName ?? "Unassigned"] : [])].filter(Boolean).join(" · ")}</p>
                   </div>
                   <span className="now-stage">{opportunity.stage}</span>

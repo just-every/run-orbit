@@ -129,7 +129,8 @@ try {
   assert.equal(directory.spendCents, null);
   assert.deepEqual(directory.otherSpend, [{currency: 'EUR', spendCents: 9_900, spendEntries: 1}]);
   assert.equal(directory.netSoFarCents, null);
-  assert.equal(directory.openValueCents, null);
+  // Two people from the directory, and nobody has made a deal of either yet.
+  assert.deepEqual([directory.leads, directory.open, directory.leadsWithoutDeal, directory.openValueCents], [2, 0, 2, 0]);
   assert.deepEqual([full.totals.spendCents, full.totals.otherSpend.length, full.totals.netSoFarCents], [671_000, 1, null]);
   assert.deepEqual([full.noRecordedSource.deals, full.noRecordedSource.wonValueCents, full.noRecordedSource.contributionCents], [1, 90_000, null]);
   assert.match(full.meaning.source, /does not say what caused/);

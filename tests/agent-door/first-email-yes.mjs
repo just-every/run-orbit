@@ -1,12 +1,13 @@
 // After build: pnpm exec tsx tests/agent-door/first-email-yes.mjs
 // The owner's one yes to first emails, on the emitted Worker: what the agent is told before it calls, the page the
 // owner reads, No, a lasting yes, later emails without asking, take back, a yes to one email only, and a stricter
-// policy that keeps deciding.
+// policy that keeps deciding. Then the numbers: the people written to are told apart from the deals.
 import assert from 'node:assert/strict';
 import {autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {inbound} from './form-reply.mjs';
 import {lab,key} from './conversation-lab.mjs';
 
-const {worker,sends,draft,done,lead} = await lab(), {native,sendCall,agentPost} = worker;
+const {worker,provider,operator,sends,draft,done,lead} = await lab(), {native,sendCall,agentPost} = worker;
 const said = (step,value) => console.log(`${step} | emails sent ${sends.length} | ${value}`);
 const start = () => done('start.read',{},'records:read'), permission = async () => (await start()).first_email;
 const page = async path => (await (await native(path)).text()).replace(/<(script|style)[\s\S]*?<\/\1>/g,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
@@ -19,7 +20,7 @@ async function submit(person) {
     return {data:result.isError ? undefined : result.structuredContent,code:meta['com.runeditrun/error']?.code,request:meta['com.runeditrun/approval']?.id,
       receipt:meta['com.runeditrun/receipt'],text:result.content?.[0]?.text??''};
   };
-  return {id:saved.id,...await send(),again:() => send(),fresh:() => send({...args,idempotency_key:key()})};
+  return {id:saved.id,person,...await send(),again:() => send(),fresh:() => send({...args,idempotency_key:key()})};
 }
 /** The owner's step: read the page and answer with what it showed. */
 async function owner(id,action,yes) {
@@ -152,6 +153,51 @@ try {
   assert.ok((await submit(await lead())).request);
   assert.equal(sends.length,9);
   said('a newer lasting yes, then taken back','two sent, the next one held');
+
+  // Every letter opened a record without a value. None of these people has a deal yet, and no number says so.
+  const definition = (await done('reports.list',{},'reports:read')).built_in.find(item => item.id==='sales-monthly').definition;
+  const {id:report} = await done('reports.update',{definition,idempotency_key:key()},'reports:write');
+  const month = days => new Date(Date.now()+days*864e5).toISOString().slice(0,7);
+  const told = async () => {
+    const {deals} = await start(), {sections} = await done('reports.preview',{id:report,version:1,from:month(-1),through:month(1)},'reports:read');
+    const cell = (measure,name) => sections.find(item => item.measure===measure).totals.find(item => item.key===name)?.value;
+    const {items} = await done('records.list',{kind:'opportunity',lifecycle:'open',limit:100},'records:read');
+    const page = (await operator('records/opportunity?lifecycle=open')), rows = Object.values(page).find(Array.isArray);
+    const {totals,noRecordedSource} = await done('sources.results',{},'reports:read'), forecast = await done('forecasts.read',{},'forecasts:read');
+    const listed = items.filter(item => item.no_deal_yet).length;
+    // One definition: every reader gives the same two numbers, and the lists lose nobody.
+    assert.deepEqual([cell('pipeline','deals'),cell('stage_age','deals'),items.length-listed,totals.open+noRecordedSource.open,forecast.deals.filter(deal => deal.lifecycle==='open').length],Array(5).fill(deals.open));
+    assert.deepEqual([cell('pipeline','approached')??0,listed,rows.filter(row => row.no_deal_yet).length],Array(3).fill(deals.people_without_deal_yet));
+    assert.equal(rows.length,items.length);
+    // The owner's queue marks the same people.
+    const {opportunities:queue} = await operator('opportunities/now');
+    assert.deepEqual(queue.map(deal => deal.noDealYet),queue.map(deal => Boolean(rows.find(row => row.id===deal.id).no_deal_yet)));
+    return [deals.open,deals.people_without_deal_yet];
+  };
+  const [,people] = await told();
+  assert.ok(people>=sends.length);
+  assert.equal((await start()).deals.says,`0 open deals, and ${people} people being approached who have no deal yet.`);
+  // A deal without an amount is a deal when a file brought it or a person or an agent entered it.
+  const {pipelines:[{stages}]} = await done('pipelines.list',{},'records:read'), stage_id = stages[0].id;
+  const csv = ['id,title,stage,amount','1,Brought with a price,Lead,1000','2,Brought without one,Lead,'].join('\n');
+  const review = await operator('imports/dry-run',{vendor:'csv',account:'firm',stages:{Lead:stage_id},contactability:'mapped_permission',
+    files:[{kind:'deal',name:'deals.csv',csv,mapping:{id:'id',title:'title',stage:'stage',amount:'amount'}}]});
+  for (let job; job?.state!=='completed';) ({job} = await operator('imports/'+review.id+'/apply',{fingerprint:review.fingerprint,confirmed:true}));
+  await operator('records/opportunity',{title:'Typed in without a price',stage_id,value_cents:0,contact_ids:[]});
+  await done('records.create',{kind:'opportunity',record:{title:'A customer who rang',stage_id},idempotency_key:key()},'records:write');
+  assert.deepEqual(await told(),[4,people]);
+  // An answer, a price and a move each make a deal of it. A won one is a deal too.
+  const [asked,priced,moved,won] = [second.person,named.person,within.person,yes.person], [,letter] = sends;
+  const post = await inbound(worker,provider,letter.personalizations[0].to[0].email,letter.headers['Message-ID'],'<'+key()+'@answer.example.test>','Yes please.');
+  assert.equal((await post()).status,200);
+  assert.deepEqual(await told(),[5,people-1]);
+  const change = (deal,fields) => done('records.update',{kind:'opportunity',id:deal.opportunityId,fields,idempotency_key:key()},'records:write');
+  await change(priced,{value_cents:90_000});
+  await change(moved,{stage_id:stages[1].id});
+  await done('opp.lifecycle',{id:won.opportunityId,state:'won',reason:'Ordered',idempotency_key:key()},'records:write');
+  assert.deepEqual(await told(),[7,people-4]);
+  assert.ok(!(await done('records.read',{kind:'opportunity',id:asked.opportunityId},'records:read')).no_deal_yet);
+  said('the numbers of deals',(await start()).deals.says);
 
   await worker.stop();
   assert.ok((await (await sendCall('orbit.start.read',{},'records:read')).json()).error);

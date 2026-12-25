@@ -5,6 +5,7 @@ import {AccessError,deny} from '../access/errors';
 import {isFullOperator,fullOperatorFence} from '../access/identity-class';
 import {sha256} from '../access/mutations';
 import {OperationsStore} from '../operations/store';
+import {noDealYet} from '../opportunities/no-deal-yet';
 import {domainEventStatements} from '../effects/event-statements';
 import {createId} from '../../shared/ids';
 import type {ActorContext,SqlStatement} from '../../shared/expansion-contracts';
@@ -35,7 +36,7 @@ export class ForecastRepository {
    this.db.prepare('SELECT id,name FROM pipeline_stages ORDER BY position,id'),
    this.db.prepare(`SELECT o.id,o.display_name AS name,o.setup_owner FROM operators o WHERE o.status='active' AND NOT EXISTS(SELECT 1 FROM access_collaborators c WHERE c.operator_id=o.id) AND ${operatorListingPredicate('o')} ORDER BY o.display_name,o.id`),
    this.db.prepare('SELECT r.*,COALESCE(json_extract(r.body_json,\'$.preparedBy.label\'),o.display_name) AS actor_name FROM forecast_revisions r LEFT JOIN operators o ON o.id=r.actor_id WHERE r.workspace_id=? ORDER BY r.kind,r.target_key,r.revision').bind(context.workspaceId),
-   this.db.prepare('SELECT * FROM opportunities ORDER BY id'),
+   this.db.prepare(`SELECT o.*,${noDealYet()} AS no_deal_yet FROM opportunities o ORDER BY o.id`),
    this.db.prepare("SELECT stale_interval_days,currency FROM workspace_settings WHERE id='workspace'"),
    this.db.prepare("SELECT 'contact' AS kind,contact_id AS id FROM opportunity_contacts UNION SELECT 'company',company_id FROM opportunities WHERE company_id IS NOT NULL"),
    this.db.prepare(`SELECT ${classStampSql} AS value`)

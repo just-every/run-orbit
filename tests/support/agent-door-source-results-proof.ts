@@ -32,7 +32,8 @@ export async function agentDoorSourceResultsProof({bindings,businessCall}:Pick<C
   const before = await read();
   assert.equal(row(before).spendCents,null);
   assert.equal(row(before).netSoFarCents,null);
-  assert.deepEqual([row(before).leads,row(before).won,row(before).lost,row(before).open],[3,1,1,1]);
+  // Nobody has made a deal of the third lead yet.
+  assert.deepEqual([row(before).leads,row(before).won,row(before).lost,row(before).open,row(before).leadsWithoutDeal],[3,1,1,0,1]);
   assert.ok(before.noRecordedSource.deals>0);
 
   const spend = await done('orbit.costs.record',{kind:'spend',source:'proof-ads',incurredOn:lastWeek,amountCents:3_000_00});

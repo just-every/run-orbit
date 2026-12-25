@@ -13,10 +13,11 @@ export function TileTable({groups,caption,heading,button,keys}:{groups:Group[];c
 export function NumberBody({report,section,button}:{report:SalesView;section:Section;button:CellDrill}){
  const primary=section.totals.find(c=>c.format==='money'||c.format==='percent')??section.totals[0],total=(key:string)=>section.totals.find(c=>c.key===key),color=pipelineColor(report),order=(key:string)=>{const index=report.filters.pipelines.findIndex(p=>p.id===key);return index<0?999:index;};
  if(!primary)return null;
- const count=section.measure==='pipeline'?total('deals'):section.measure==='revenue'?total('won'):section.totals.find(c=>c!==primary&&c.format==='count'),won=total('won'),lost=total('lost');
+ const count=section.measure==='pipeline'?total('deals'):section.measure==='revenue'?total('won'):section.totals.find(c=>c!==primary&&c.format==='count'),won=total('won'),lost=total('lost'),approached=total('approached');
  const second=section.measure==='win_rate'&&won?button(primary,section.title,`${cellValue(won,report.currency)} won of ${primary.rows.length} closed`):count?button(count,section.title,section.measure==='pipeline'?`${cellValue(count,report.currency)} open ${plural(count.value,'deal','deals')}`:section.measure==='revenue'?`${cellValue(count,report.currency)} won ${plural(count.value,'deal','deals')}`:`${cellValue(count,report.currency)} ${count.label.toLowerCase()}`):null;
  return <><div className="dash-number">{button(primary,section.title)}</div>{second&&<div className="dash-secondary">{second}</div>}
   {section.measure==='pipeline'&&<ul className="dash-breakdown">{[...section.tables.find(t=>t.key==='pipeline')?.groups??[]].sort((a,b)=>order(a.key)-order(b.key)).map(g=>{const value=g.cells.find(c=>c.format==='money'),deals=g.cells.find(c=>c.format==='count');return <li key={g.key}><i className="dash-dot" style={{background:color(g.key)}}/>{g.label} {value?cellValue(value,report.currency):''} · {deals?`${cellValue(deals,report.currency)} ${plural(deals.value,'deal','deals')}`:''}</li>;})}</ul>}
+  {approached&&<p className="dash-breakdown">{button(approached,section.title,`${approached.label}: ${cellValue(approached,report.currency)}`)}</p>}
   {section.measure==='win_rate'&&won&&lost&&<p className="dash-breakdown">{button(won,section.title,`${cellValue(won,report.currency)} won`)} · {button(lost,section.title,`${cellValue(lost,report.currency)} lost`)}</p>}
   {section.measure==='revenue'&&<TileTable groups={section.months} caption={`${section.title} by month`} heading="Month" keys={['revenue']} button={button}/>}
  </>;

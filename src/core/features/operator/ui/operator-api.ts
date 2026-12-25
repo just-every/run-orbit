@@ -13,7 +13,8 @@ const nowOpportunitySchema = z.object({
   band: z.string(),
   queueState: z.string(),
   queueReason: z.string().nullable(),
-  lastContributingSignalAt: z.string().nullable()
+  lastContributingSignalAt: z.string().nullable(),
+  noDealYet: z.boolean().optional()
 });
 
 const opportunityDetailSchema = nowOpportunitySchema.extend({

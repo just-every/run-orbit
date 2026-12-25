@@ -31,7 +31,7 @@ function safe(values:ForecastValues){for(const value of Object.values(values))if
 export function calculateForecast(state:ForecastState,period:ForecastPeriod,asOf:string,staleDays:number,timezone='UTC'):ForecastResult {
  const totals=empty(),reps=new Map<string|null,ForecastRep>(),stages=new Map(state.stageRules.map(rule=>[rule.stageId,rule])),inputs=new Map(state.dealInputs.map(input=>[input.dealId,input]));
  const rep=(id:string|null)=>{let result=reps.get(id);if(!result){result={operatorId:id,name:state.operators.find(o=>o.id===id)?.name??(id?'Former operator':'Unassigned'),totals:empty()};reps.set(id,result);}return result.totals;};
- const deals:ForecastDeal[]=state.deals.map(deal=>{
+ const deals:ForecastDeal[]=state.deals.filter(deal=>!deal.no_deal_yet).map(deal=>{
   const input=inputs.get(deal.id),stage=stages.get(deal.stage_id),probability=input?.probability??stage?.probability??null,category=input?.category??stage?.category??null;
   const closeDate=input?.closeDate??datePart(deal.expected_close_at,timezone),reviewedAt=input?.probability!==null&&input?.probability!==undefined?input.reviewedAt:stage?.reviewedAt??null;
   const result:ForecastDeal={deal,probability,category,closeDate,probabilitySource:input?.probability!==null&&input?.probability!==undefined?'deal':stage?'stage':'missing',reviewedAt,inPeriod:inPeriod(closeDate,period),weightedCents:probability===null?null:deal.value_cents*probability/100,warnings:[]};

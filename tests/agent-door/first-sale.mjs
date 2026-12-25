@@ -48,7 +48,7 @@ async function withoutSender() {
     await worker.adopt();
     const first = await start();
     assert.equal(first.mail.ready,false);
-    assert.deepEqual(first.deals,{open:0,won:0,lost:0,unassigned:0,yours_without_email:0});
+    assert.deepEqual(first.deals,{open:0,won:0,lost:0,unassigned:0,people_without_deal_yet:0,yours_without_email:0,says:'0 open deals.'});
     assert.deepEqual(first.default_pipeline.stages,['Open','Qualified','Proposal']);
     const sender = first.next.find(step=>step.url?.endsWith('/app/settings/mail'));
     assert.equal(sender.who,'person');

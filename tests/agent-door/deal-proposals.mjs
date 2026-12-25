@@ -78,7 +78,9 @@ try {
     {'p-signed': ['signed', 1, deals.signed], 'p-declined': ['declined', 1, deals.declined], 'p-expired': ['expired', 1, deals.expired], 'p-changed': ['sent', 2, deals.changed]});
 
   // Every outcome, a signature included, leaves the deal itself exactly as it was. The buyer's unsent draft needs a fresh look.
-  assert.deepEqual(await Promise.all(names.map(name => call('orbit.records.read', {kind: 'opportunity', id: deals[name]}))), before);
+  // Only the mark of somebody still being approached is gone: with a proposal it is a deal.
+  assert.ok(before.every(deal => deal.no_deal_yet === true));
+  assert.deepEqual(await Promise.all(names.map(name => call('orbit.records.read', {kind: 'opportunity', id: deals[name]}))), before.map(({no_deal_yet, ...deal}) => deal));
   const {draft} = await call('orbit.drafts.read', {id: unsent.id});
   assert.deepEqual([draft.isStale, draft.staleReason], [true, 'Customer evidence changed']);
 

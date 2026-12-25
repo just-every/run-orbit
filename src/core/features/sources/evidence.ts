@@ -1,5 +1,6 @@
 import {leadSignalType} from '../prospecting/leads/supply';
 import {leadSupplySourceId,websiteEnquiryBasis} from '../ingestion/source-authority';
+import {noDealYet} from '../opportunities/no-deal-yet';
 import {customerSignalSql} from '../signals/test-events';
 import {currentCosts,sourceKey,sourceLabel} from './model';
 
@@ -34,7 +35,7 @@ SELECT id,received_at,${nameColumns},COALESCE(
   (SELECT min(l.record_id) FROM signal_links l JOIN contacts c ON c.id=l.record_id WHERE l.signal_id=intake.id AND l.record_type='contact'),
   (SELECT min(l.record_id) FROM signal_links l WHERE l.signal_id=intake.id AND l.record_type='company'),id) AS person,
   received_at>=?1 AS in_window,
-  EXISTS(SELECT 1 FROM signal_links l JOIN opportunities o ON o.id=l.record_id WHERE l.signal_id=intake.id AND ${createdDeal}) AS has_deal
+  EXISTS(SELECT 1 FROM signal_links l JOIN opportunities o ON o.id=l.record_id WHERE l.signal_id=intake.id AND ${createdDeal} AND NOT ${noDealYet()}) AS has_deal
 FROM intake ORDER BY received_at,id`;
 
 const dealSql = `WITH deals AS (
@@ -47,7 +48,7 @@ SELECT a.id,a.title,a.lifecycle,a.value_cents,a.closed_at,a.intake_id,a.arrived_
     WHERE r.record_type='opportunity' AND r.record_id=a.id AND t.kind='stage.changed'
       AND (json_extract(t.payload_json,'$.current') IN(SELECT value FROM json_each(?3))
         OR json_extract(t.payload_json,'$.previous') IN(SELECT value FROM json_each(?3)))) AS qualified
-FROM arrived a WHERE a.arrived_at>=?1 AND a.arrived_at<?2 ORDER BY a.arrived_at DESC,a.id DESC`;
+FROM arrived a WHERE a.arrived_at>=?1 AND a.arrived_at<?2 AND NOT ${noDealYet('a')} ORDER BY a.arrived_at DESC,a.id DESC`;
 
 const spendSql = `SELECT source,source_key,incurred_on,amount_cents,currency FROM (${currentCosts})
   WHERE kind='spend' AND removed=0 AND incurred_on>=? AND incurred_on<=?`;
