@@ -7135,7 +7135,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/settings/team.tsx": {
-      "sha256": "b9cbde73b07ea98ff2ee6ec8f83bbb06c8d5b5b02f41e27092f320fcf7302df1",
+      "sha256": "a47ff57188caf563709d22f0fa3917f4434456f000d01333a1eb873a98584724",
       "executable": false
     },
     "src/core/features/operator/ui/settings/use-workspace-settings.ts": {
