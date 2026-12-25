@@ -342,6 +342,8 @@ try {
   // Its log names one of them. The others go once, that one goes back to its author, and the scheduled one goes at its time.
   await done('switch_on.load_sends',{name:'old-tool.csv',csv:`to,sent_at\n${overtaken.email},${instant(8,12)}`,coveredTo:new Date().toISOString(),sendsUntil:lastDay,idempotency_key:key()},'prospects:write');
   await tick(); await Promise.all([tick(),tick()]);
+  // The one an agent asked for is looked at again within the hour.
+  await at(9,9+2/60,each); await tick(); await Promise.all([tick(),tick()]);
   assert.equal(sends.length,13);
   assert.equal((await receipt((await waiting.again()).data.id)).state,'accepted');
   assert.deepEqual([waiting.person,untouched,overtaken].map(({email}) => sends.filter(sent => sent.personalizations[0].to[0].email===email).length),[1,1,0]);
