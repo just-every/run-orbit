@@ -197,7 +197,9 @@ export class RecordsRepository extends RecordSeedRepository {
   if(kind==='opportunity')for(const field of ['lifecycle','stage_id','owner_id','band','queue_state'])if(filters[field]){clauses.push(`${field}=?`);values.push(filters[field]);}
   if(kind==='opportunity'&&filters.pipeline_id){clauses.push('stage_id IN(SELECT stage_id FROM pipeline_stage_rules WHERE pipeline_id=?)');values.push(filters.pipeline_id);}
   const selection=kind==='opportunity'?`*,${noDealYet('opportunities')} AS no_deal_yet,(SELECT pipeline_id FROM pipeline_stage_rules WHERE stage_id=opportunities.stage_id) AS pipeline_id,(SELECT name FROM companies WHERE id=opportunities.company_id) AS company_name,(SELECT name FROM pipeline_stages WHERE id=opportunities.stage_id) AS stage_name,(SELECT display_name FROM operators WHERE id=opportunities.owner_id) AS owner_name`:kind==='contact'?'*,(SELECT name FROM companies WHERE id=contacts.company_id) AS company_name':'*';
-  const records=(await this.db.prepare(`SELECT ${selection} FROM ${tables[kind]} WHERE ${clauses.join(' AND ')} ORDER BY updated_at DESC,id ${options.sort?'':'LIMIT 50'}`).bind(...values).all()).results;
+  // The page is chosen first, so what is looked up beside a record is looked up for its rows only.
+  const matching=`${tables[kind]} WHERE ${clauses.join(' AND ')}`,rows=options.sort?matching:`(SELECT * FROM ${matching} ORDER BY updated_at DESC,id LIMIT 50) ${tables[kind]}`;
+  const records=(await this.db.prepare(`SELECT ${selection} FROM ${rows} ORDER BY updated_at DESC,id`).bind(...values).all()).results;
   if(kind!=='opportunity'&&options.ownership!==false&&!legacyActorContext(this.db)){const owners=await ownershipForRecords(this.db,kind,records.map(record=>String(record.id)));const enriched=records.map(record=>({...record,ownership:owners.get(String(record.id))??{ownerId:null,ownerName:null,revision:0}}));return options.sort?sortViewRecords(enriched,options.sort):enriched;}
   return options.sort?sortViewRecords(records,options.sort):records;
  }
