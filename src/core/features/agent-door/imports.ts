@@ -81,7 +81,7 @@ export function importTools(bindings:PlatformBindings) {
   }),defineTool({
     name:'orbit.imports.plan',title:'Check an import before anything changes',
     description:'Dry-run files exported from another CRM or a spreadsheet: vendor, account name, up to 20 CSV files each with its kind and column mapping, and the owners and stages to use. No customer record changes. '
-      +'The answer is the saved review: its id and fingerprint, counts, owners, deal totals and every row with ready, linked or rejected and the reason. When next_offset is set, read the rest with orbit.imports.read. Show the person the counts and what stays out, then call orbit.imports.apply.',
+      +'The answer is the saved review: its id and fingerprint, counts, owners, deal totals and every row with ready, linked or rejected and the reason. For a newer export under the same account name, secondLoading says once what is different in Orbit and stays as it is, who gets stopped and what is gone from the files. When next_offset is set, read the rest with orbit.imports.read. Show the person the counts and what stays out, then call orbit.imports.apply.',
     scope:'imports:write',readOnly:false,imports:true,classes:['standard'],clauses:['RECORD-008','MIGRATE-001','MIGRATE-002'],untrusted:true,
     inputSchema:planInput,outputSchema,classify:(_args,ctx)=>read(ctx),
     summary:args=>({target:{name:`Check ${vendors[args.vendor as string]}, account ${args.account}`},items:['Nothing comes in yet.',
