@@ -55,7 +55,7 @@ New permissions are in no older grant until its issuer adds them: `outreach:cont
 
 ### Check stops and erased people
 
-Through 0.4.67 a few stops could be missed, lifted or not reach a person, and an erased person could come back with an old address. The update stops that. It does not reread what is stored. Keep sending off until this is done. If you never loaded a list of sent mail, never undid an import and never erased anybody, there is nothing to do here.
+Through 0.4.67 a few stops could be missed, lifted or not reach a person, and an erased person could come back with an old address. The update stops that. It does not reread what is stored. Keep sending off until this is done. If you never loaded a list of sent mail or an import and never erased anybody, there is nothing to do here.
 
 1. **Lists of sent mail.** For each file under **Settings › Mail › Before you switch on**, look in the original for Blocked, Blocklisted, Dropped, Undeliverable, Remove me and the like. If it has such rows, load a corrected export or mark those people **Do not contact** by hand. The same file again changes nothing. To load it unchanged, secure its stops first, then remove it and load it again.
 2. **Imports you undid.** If the file or its list named people who said no and who are still in Orbit, mark them **Do not contact**, or load the old tool's list of unsubscribed people once more.

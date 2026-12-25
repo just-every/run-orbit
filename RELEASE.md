@@ -56,7 +56,6 @@ The update does not change what older versions already saved or lost. An owner o
 - A list loaded before the update keeps its old reading. In it, **Blocked**, **Dropped** and the like stopped nobody.
 - A stop that an undo already lifted in 0.4.67 or older does not come back by itself.
 - An address somebody had before is known only if Orbit wrote to it, a file brought it, or it was changed in Orbit since this update. Somebody erased before the update is recognised by the address they had when they were erased, and not always by earlier ones.
-- An address inside a longer text, such as a note about somebody else, stays when a person is erased.
 - Orbit knows what the old tool sent only from the lists you load. An agent's first email to somebody in one is refused, unless you approve that very email. Your own letters and scheduled ones do not look at the list, unless **No first emails until it has stopped** is on. Tick it, or take the people out of the old tool's sequence first.
 - While it is on, somebody written to only from a connected mailbox, who has not answered, waits too. An email you send in the same moment you tick it can still leave.
 - A Pipedrive deal that lost its value there stays in Orbit as it is and is listed. A new note or activity on it comes without the deal, until you give it a value or set `dealsWithoutValue`. A Pipedrive lead that became a deal comes as a new deal: close the record of the lead, or the totals count both.
