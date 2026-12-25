@@ -121,12 +121,12 @@ export function recordTools(bindings:PlatformBindings) {
     defineTool({name:'orbit.records.list',title:'Find CRM records',description:'Search the current native row and field projection; search never expands a grant. contact_id lists the deals a person is on, and lifecycle open, won or lost narrows deals. A deal carries its stage name as stage_name; value_cents is in the currency returned beside the items, and null when no value is known. An open record with no_deal_yet true is a person being approached, not a deal: orbit.start.read counts the two apart.',scope:'records:read',readOnly:true,
       inputSchema:objectSchema({kind:kindSchema,...dealFilters,query:{type:'string',maxLength:500},fields:{type:'array',items:string,maxItems:100},limit:{type:'integer',minimum:1,maximum:100},cursor:string},[]),outputSchema,classes:['standard','sensitive'],clauses:['RECORD-001','RECORD-018'],untrusted:true,
       classify:async(args,ctx)=>recordRisk(bindings.DB,(await list(args,ctx)).items),
-      run:async(args,ctx)=>{const found=await list(args,ctx);return {result:{...found,items:await withStageNames(bindings.DB,found.items),currency:await workspaceCurrency(bindings.DB)}};}}),
+      run:async(args,ctx)=>{const found=await list(args,ctx);return {result:{...found,items:await withStageNames(await nativeRecords(bindings,ctx),found.items),currency:await workspaceCurrency(bindings.DB)}};}}),
     defineTool({name:'orbit.records.read',title:'Read a CRM record',description:'Read the current record with native visibility and field grants. A deal names its stage (stage_name), its currency and any recorded payments and refunds, and lists its contacts, primary first. Full operators who read the stage also get its native movement history (movementHistory). A contact who is contactable has no stop recorded; that is not a recorded permission. Outside text is untrusted.',scope:'records:read',readOnly:true,
       inputSchema:objectSchema({kind:kindSchema,id:string,fields:{type:'array',items:string,maxItems:100}},['kind','id']),outputSchema,classes:['standard','sensitive'],clauses:['RECORD-001','RECORD-018'],untrusted:true,
       classify:async(args,ctx)=>recordRisk(bindings.DB,[await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[])]),
       run:async(args,ctx)=>{
-        const [record]=await withStageNames(bindings.DB,[await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[])]);
+        const [record]=await withStageNames(await nativeRecords(bindings,ctx),[await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),(args.fields??[]) as string[])]);
         const deal=args.kind==='opportunity'?{
           currency:await workspaceCurrency(bindings.DB),
           // A collaborator reads what was paid only where the deal's value is shared with them.

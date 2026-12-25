@@ -4,6 +4,7 @@ import {graphReadPolicy} from '../access/query-policy';
 import {isFullOperator,fullOperatorFence} from '../access/identity-class';
 import {entriesGrantSql} from '../access/grant-entries';
 import {AccessError} from '../access/errors';
+import {withoutDealYet} from '../opportunities/reader-no-deal-yet';
 import type {AnalyticsSourcePort} from './sources';
 import type {GraphRef,SalesRow} from './sales-rows';
 
@@ -14,6 +15,8 @@ export interface ViewerAccess{
  records:Map<string,{ref:DependencyRef;name:string|null}>;
  entries:Set<string>;
  operatorNames:Map<string,string>|null;
+ /** Who has no deal yet, as far as a viewer who is not a full operator may tell. */
+ noDeal:Awaited<ReturnType<typeof withoutDealYet>>|null;
 }
 const keyOf=(ref:GraphRef)=>`${ref.type}:${ref.id}`;
 
@@ -44,7 +47,7 @@ export async function viewerAccess(graph:GraphRecords,c:ActorContext,refs:GraphR
  // Operator names need workspace settings access, as for every report: collaborators see per-person groups withheld.
  const operatorNames=full?new Map((await graph.db.prepare('SELECT id,display_name FROM operators').all<{id:string;display_name:string}>()).results.map(row=>[row.id,row.display_name])):null;
  if(full)graph.access.addDependencyFences(c,fullOperatorFence(c),'native-class');
- return {full,operatorId,deals,records,entries,operatorNames};
+ return {full,operatorId,deals,records,entries,operatorNames,noDeal:full?null:await withoutDealYet(graph.access,c)};
 }
 
 /** Rows the viewer may see now, with each fact kept only while its deal fields are readable. Unlinked rows, messages and
@@ -58,6 +61,8 @@ export function applyAccess(access:ViewerAccess,rows:SalesRow[]):SalesRow[]{
   const fields=row.dealId?access.deals.get(row.dealId)?.fields:undefined;
   if(row.needs?.some(field=>!fields?.has(field)))continue;
   const facts={...row.facts};
+  // The row says what everything recorded comes to. This viewer is told only what they could tell themselves.
+  if(access.noDeal&&row.kind==='deal'){if(access.noDeal.ids.has(row.id))facts.no_deal_yet=true;else delete facts.no_deal_yet;}
   for(const [fact,needs] of Object.entries(row.governed??{}))if(needs.some(field=>!fields?.has(field)))delete facts[fact];
   visible.push({...row,facts});
  }

@@ -1,9 +1,13 @@
 import {ToolRefusal} from '../../../base/modules/agent-door/index.ts';
 import {AccessError} from '../access/errors';
 import {DelegationError} from '../delegation/protocol';
-import {noDealYet} from '../opportunities/no-deal-yet';
+import {amongWithoutDealYet} from '../opportunities/reader-no-deal-yet';
+import type {AccessService} from '../access/service';
 import type {PlatformBindings} from '../../platform/assets';
-import type {RecordProjection} from '../../shared/expansion-contracts';
+import type {ActorContext,RecordProjection} from '../../shared/expansion-contracts';
+
+/** Who reads, as the records themselves are read for them. */
+interface Reader {access:AccessService;actor:ActorContext}
 
 /** The currency every deal value in this workspace is in. */
 export const workspaceCurrency = (db:D1Database) => db.prepare("SELECT currency FROM workspace_settings WHERE id='workspace'").first<string>('currency');
@@ -13,17 +17,14 @@ export const withKnownValue = (record:RecordProjection):RecordProjection =>
   record.kind==='opportunity' && record.fields.value_cents===0 ? {...record,fields:{...record.fields,value_cents:null}} : record;
 
 /** A list shows the people being approached beside the deals, marked, so that nobody counts them as deals. */
-async function withoutDealMarked(db:D1Database,records:RecordProjection[]) {
-  const ids=records.flatMap(record=>record.kind==='opportunity'?[record.ref.id]:[]);
-  if(!ids.length)return records;
-  const rows=(await db.prepare(`SELECT o.id FROM opportunities o WHERE o.id IN(SELECT value FROM json_each(?)) AND ${noDealYet()}`).bind(JSON.stringify(ids)).all<{id:string}>()).results;
-  const marked=new Set(rows.map(row=>row.id));
+async function withoutDealMarked({access,actor}:Reader,records:RecordProjection[]) {
+  const marked=await amongWithoutDealYet(access,actor,records.flatMap(record=>record.kind==='opportunity'?[record.ref.id]:[]));
   return records.map(record=>marked.has(record.ref.id)?{...record,no_deal_yet:true}:record);
 }
 
 /** A deal's stage is saved as an id; a reader who may see that id also gets its name, as the owner's screens show it. */
-export async function withStageNames(db:D1Database,saved:RecordProjection[]) {
-  const records=await withoutDealMarked(db,saved.map(withKnownValue));
+export async function withStageNames(reader:Reader,saved:RecordProjection[]) {
+  const {db}=reader.access,records=await withoutDealMarked(reader,saved.map(withKnownValue));
   const ids=records.flatMap(record=>record.kind==='opportunity'&&typeof record.fields.stage_id==='string'?[record.fields.stage_id]:[]);
   if(!ids.length)return records;
   const rows=(await db.prepare('SELECT id,name FROM pipeline_stages WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all<{id:string;name:string}>()).results;

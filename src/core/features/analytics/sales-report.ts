@@ -85,9 +85,10 @@ export class SalesReports{
   // Dashboard predicates narrow the saved definition; they never replace its restrictions.
   if(filters){const intersect=(saved:string[],chosen:string[])=>!chosen.length?saved:!saved.length?chosen:saved.filter(id=>chosen.includes(id));definition.repIds=intersect(definition.repIds,filters.ownerIds);definition.pipelineIds=intersect(definition.pipelineIds,filters.pipelineIds);if(filters.ownerIds.length&&!definition.repIds.length)definition.repIds=['no-matching-owner'];if(filters.pipelineIds.length&&!definition.pipelineIds.length)definition.pipelineIds=['no-matching-pipeline'];}
   const period=filters?.dateRange?salesDateRange(filters.dateRange.from,filters.dateRange.through,settings.timezone):salesPeriod(fromMonth,throughMonth,settings.timezone),result=await this.population(c,definition,period,filters?.field??undefined);
-  const proofs=[...shareFence,...await accessProofs(this.sources,c,result.access,result.rows,'lineage'),...this.metrics.store.guard("EXISTS(SELECT 1 FROM workspace_settings WHERE id='workspace' AND timezone=? AND currency=?)",[settings.timezone,settings.currency])];
+  const proofs=[...shareFence,...await accessProofs(this.sources,c,result.access,result.rows,'lineage'),...this.noDealFence(result.access),...this.metrics.store.guard("EXISTS(SELECT 1 FROM workspace_settings WHERE id='workspace' AND timezone=? AND currency=?)",[settings.timezone,settings.currency])];
   return {c,definition,period,currency:settings.currency,...result,proofs,reviewHash:await this.hash(c,id,version,period,settings.currency,result.native.stages,result.rows)};
  }
+ private noDealFence(access:ViewerAccess):SqlStatement[]{return access.noDeal?this.metrics.store.guard(...access.noDeal.unchanged):[];}
  /** The whole native population must be unchanged when the result commits, as graph sources are by their epoch and revisions. */
  private populationFence(native:NativePopulation):SqlStatement[]{
   if(native.fingerprint.value.length>MAX_BODY)throw new AccessError('validation','This period has too many source records to save as one result. Choose fewer months or pipelines.');
@@ -116,7 +117,7 @@ export class SalesReports{
   const visible=applyAccess(access,snapshot.rows),complete=access.full&&visible.length===snapshot.rows.length&&visible.every((row,index)=>JSON.stringify(row.facts)===JSON.stringify(snapshot.rows[index]!.facts));
   const sections=aggregate(snapshot.definition,snapshot.period,snapshot.asOf,visible,this.labels(snapshot.stages,access)),current=await this.population(c,snapshot.definition,snapshot.period);
   const late=lateArriving(sections,current.sections,new Map(current.rows.map(row=>[row.key,row])),snapshot.asOf);
-  const proofs=[...shareFence,...await accessProofs(this.sources,c,access,visible,'current'),...await accessProofs(this.sources,c,current.access,current.rows,'lineage')];
+  const proofs=[...shareFence,...await accessProofs(this.sources,c,access,visible,'current'),...await accessProofs(this.sources,c,current.access,current.rows,'lineage'),...this.noDealFence(current.access)];
   await this.metrics.checkSources(c,proofs);
   const view=salesView({id:snapshot.id,saved:true,definitionId:snapshot.definitionId,definitionVersion:snapshot.definitionVersion,definition:snapshot.definition,period:snapshot.period,currency:snapshot.currency,asOf:snapshot.asOf,stages:snapshot.stages,sections,rows:visible,access,limited:!complete,late:{sections:late,rows:current.rows,computedAt:current.asOf,access:current.access}});
   this.readFences.set(view,[...this.metrics.store.access.fence(c),...proofs]);return view;
@@ -126,7 +127,7 @@ export class SalesReports{
   c=await this.metrics.permit(c,'analytics.read',id);const fence=await this.shares.assertVisible(c,id);await this.definition(c,id,version);
   const rows=(await this.db.prepare('SELECT id FROM analytics_snapshots WHERE tenant_id=? AND workspace_id=? AND definition_id=? AND definition_version=? ORDER BY created_at DESC,id DESC LIMIT 20').bind(c.tenantId,c.workspaceId,id,version).all<{id:string}>()).results;
   const snapshots:SalesSnapshotBody[]=[];for(const row of rows){const body=await this.db.prepare('SELECT body_json FROM analytics_snapshots WHERE id=?').bind(row.id).first<string>('body_json'),snapshot=body?await hydrateSnapshot(this.db,body):null;if(isSalesSnapshot(snapshot))snapshots.push(snapshot);}
-  const access=await viewerAccess(this.graph,c,snapshots.flatMap(snapshot=>snapshot.rows.flatMap(row=>row.refs))),proofs:SqlStatement[]=[...fence];
+  const access=await viewerAccess(this.graph,c,snapshots.flatMap(snapshot=>snapshot.rows.flatMap(row=>row.refs))),proofs:SqlStatement[]=[...fence,...this.noDealFence(access)];
   const items=[];for(const snapshot of snapshots){
    const visible=applyAccess(access,snapshot.rows),view=salesView({id:snapshot.id,saved:true,definitionId:id,definitionVersion:version,definition:snapshot.definition,period:snapshot.period,currency:snapshot.currency,asOf:snapshot.asOf,stages:snapshot.stages,sections:aggregate(snapshot.definition,snapshot.period,snapshot.asOf,visible,this.labels(snapshot.stages,access)),rows:[],access,limited:!access.full||visible.length!==snapshot.rows.length,late:null});
    proofs.push(...await accessProofs(this.sources,c,access,visible,'current'));

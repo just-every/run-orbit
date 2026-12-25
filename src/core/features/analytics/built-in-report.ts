@@ -1,7 +1,8 @@
 import {snapshotStatements} from './snapshot-storage';
 import {reportMeasurement} from './measurement';
 import type { ActorContext, DependencyRef, MetricSnapshot, GraphPort, SqlStatement } from '../../shared/expansion-contracts';
-import { noDealYetLabel, withoutDealYet } from '../opportunities/no-deal-yet';
+import { noDealYetLabel } from '../opportunities/no-deal-yet';
+import { withoutDealYet } from '../opportunities/reader-no-deal-yet';
 import { AccessError } from '../access/errors';
 import { sha256 } from '../access/mutations';
 import type { AnalyticsMetrics, MetricDefinition } from './metrics';
@@ -56,7 +57,7 @@ async function assertDefinition(metrics: AnalyticsMetrics, context: ActorContext
 }
 
 async function currentOpenOpportunityInputs(metrics: AnalyticsMetrics, context: ActorContext, graph: Pick<GraphPort,'searchRecords'>) {
-  const startedAt = new Date().toISOString(), noDeal = await withoutDealYet(metrics.store.db);
+  const startedAt = new Date().toISOString(), noDeal = await withoutDealYet(metrics.store.access, context);
   let approached = 0;
   const refs: DependencyRef[] = [];
   let cursor: string | undefined;

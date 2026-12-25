@@ -1,6 +1,7 @@
 import {equalOperatorBrowser} from './team-operator-browser';
 import {equalOperatorDoors} from './team-operator-doors';
 import {privateEntriesProof} from './private-entries-proof';
+import {noDealYetProof} from './no-deal-yet-proof';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {fixture,collaborator,nativeRecord,signIn} from './fixture';
@@ -28,6 +29,7 @@ test('TEAM-001 signed-in peers use native and shared record actions while collab
  const query=legacyDatabase(f.db,await f.access.resolveOperatorContext(viewer.operator,'workspace','before-removal')).prepare('SELECT id FROM companies');await f.admin.setMembership(await f.nativeContext(),viewer.operator.operatorId,'seller','removed');await assert.rejects(query.all());assert.equal(await createDependencies(f.db).auth.authenticate(viewer.cookie),undefined);await assert.rejects(f.admin.setMembership(await f.nativeContext(),viewer.operator.operatorId,'seller','active'));assert.equal(await isFullOperator(f.db,viewer.operator.operatorId),false);
  const newSession=await createDependencies(f.db).auth.createSession(viewer.operator.operatorId),operator=(await createDependencies(f.db).auth.authenticate(`__Host-orbit_session=${newSession.token}`))!;await assert.rejects(f.access.resolveOperatorContext(operator,'workspace','removed'));const invitation=await f.admin.invite(await f.nativeContext(),{email:operator.email,role:'guest',expiresAt:new Date(Date.now()+86400000).toISOString()});await f.admin.accept(operator,invitation.token);const renewed=await f.access.resolveOperatorContext(operator,'workspace','reauthorized');assert.equal((await f.graph.searchRecords(renewed,{types:['company'],query:'',fields:[],filters:{},limit:10})).items.length,0);assert.equal(await isFullOperator(f.db,operator.operatorId),false);
  await privateEntriesProof(f);
+ await noDealYetProof(f);
  await equalOperatorDoors();
  await equalOperatorBrowser();
  }finally{await f.close();}});

@@ -4,6 +4,8 @@ import {graphReadPolicy} from './query-policy';
 import {deny} from './errors';
 import {entriesGrantSql} from './grant-entries';
 import {privatePathsSql} from './field-policy';
+import {isActivity,openActivityRelation,openRecordRelations} from './activity-projection';
+import {readerNoDealYet} from '../opportunities/no-deal-yet';
 const policyCache=new WeakMap<ActorContext,ReturnType<typeof graphReadPolicy>>();
 const columnCache=new WeakMap<ActorContext,Map<string,Promise<Array<{name:string}>>>>();
 /** Fixed original-workspace tables only. Expansion backup belongs to operations' explicit scope. */
@@ -11,9 +13,10 @@ const related:Record<string,string>={
  handoff_tasks:"opportunity_id IN(SELECT id FROM _legacy_rows WHERE kind='opportunity')",
  opportunity_contacts:'opportunity_id IN(SELECT id FROM _legacy_rows WHERE kind=\'opportunity\') AND contact_id IN(SELECT id FROM _legacy_rows WHERE kind=\'contact\')',
  signal_links:"(record_type='company' AND record_id IN(SELECT id FROM _legacy_rows WHERE kind='company')) OR (record_type='contact' AND record_id IN(SELECT id FROM _legacy_rows WHERE kind='contact')) OR (record_type='opportunity' AND record_id IN(SELECT id FROM _legacy_rows WHERE kind='opportunity'))",
- signals:'EXISTS(SELECT 1 FROM main.signal_links l WHERE l.signal_id=b.id)',
+ // Rows of signals and timeline_entries come joined to _legacy_open_*, so only what else limits them stands here.
+ signals:'1',
  timeline_entry_records:"(record_type='company' AND record_id IN(SELECT id FROM _legacy_rows WHERE kind='company')) OR (record_type='contact' AND record_id IN(SELECT id FROM _legacy_rows WHERE kind='contact')) OR (record_type='opportunity' AND record_id IN(SELECT id FROM _legacy_rows WHERE kind='opportunity'))",
- timeline_entries:"NOT EXISTS(SELECT 1 FROM main.entry_privacy private WHERE private.source='entry' AND private.entry_id=b.id) AND EXISTS(SELECT 1 FROM main.timeline_entry_records t WHERE t.timeline_entry_id=b.id)",
+ timeline_entries:"NOT EXISTS(SELECT 1 FROM main.entry_privacy private WHERE private.source='entry' AND private.entry_id=b.id)",
  evaluations:'opportunity_id IN(SELECT id FROM _legacy_rows WHERE kind=\'opportunity\')',evaluation_contributions:'evaluation_id IN(SELECT id FROM evaluations) AND signal_id IN(SELECT id FROM signals)',
  recommendations:'opportunity_id IN(SELECT id FROM _legacy_rows WHERE kind=\'opportunity\')',recommendation_evidence:'recommendation_id IN(SELECT id FROM recommendations) AND signal_id IN(SELECT id FROM signals)',
  drafts:'opportunity_id IN(SELECT id FROM _legacy_rows WHERE kind=\'opportunity\') AND (recipient_contact_id IS NULL OR recipient_contact_id IN(SELECT id FROM _legacy_rows WHERE kind=\'contact\'))',
@@ -26,15 +29,16 @@ const related:Record<string,string>={
  ai_previews:'opportunity_id IN(SELECT id FROM _legacy_rows WHERE kind=\'opportunity\')',ai_calls:'opportunity_id IN(SELECT id FROM _legacy_rows WHERE kind=\'opportunity\')',
 };
 const dependencies:Record<string,string[]>={handoff_tasks:['opportunities'],opportunity_contacts:['opportunities','contacts'],signal_links:['companies','contacts','opportunities'],signals:['signal_links'],timeline_entry_records:['companies','contacts','opportunities'],timeline_entries:['timeline_entry_records'],evaluations:['opportunities'],evaluation_contributions:['evaluations','signals'],recommendations:['opportunities'],recommendation_evidence:['recommendations','signals'],drafts:['opportunities','contacts'],outbound_messages:['opportunities','contacts'],record_aliases:['companies','contacts'],record_merge_claims:['companies','contacts'],record_mutation_jobs:['opportunities'],action_completions:['recommendations'],notifications:['operators','opportunities'],audit_entries:['companies','contacts','opportunities'],ai_previews:['opportunities'],ai_calls:['opportunities']};
-export async function legacyProjection(db:D1Database,c:ActorContext,sql:string):Promise<{sql:string;bindings:SqlValue[]}>{
+export async function legacyProjection(db:D1Database,c:ActorContext,sql:string,access=new AccessService(db)):Promise<{sql:string;bindings:SqlValue[]}>{
  if(/\b(?:access_\w+|graph_\w+|schema_\w+|domain_\w+|native_stage_audit_custody|native_erased_audit_custody|sqlite_master|sqlite_schema)\b/i.test(sql))deny('Use the explicitly scoped administration or archive API.');
  if(!/^\s*(SELECT|WITH)\b/i.test(sql))return {sql,bindings:[]};
- const tables=new Set<string>();if(/\btimeline_search\b/i.test(sql))tables.add('timeline_entries');for(const table of ['companies','contacts','opportunities','operators','sessions',...Object.keys(related)])if(new RegExp(`\\b${table}\\b`,'i').test(sql))tables.add(table);
+ const noDeal=readerNoDealYet(sql),read=[noDeal.sql,...noDeal.relations].join(' ');sql=noDeal.sql;
+ const tables=new Set<string>();if(/\btimeline_search\b/i.test(sql))tables.add('timeline_entries');for(const table of ['companies','contacts','opportunities','operators','sessions',...Object.keys(related)])if(new RegExp(`\\b${table}\\b`,'i').test(read))tables.add(table);
  const directTables=new Set(tables);
  const add=(table:string)=>{for(const dependency of dependencies[table]??[]){if(!tables.has(dependency)){tables.add(dependency);add(dependency);}}};for(const table of [...tables])add(table);
  const literal=(value:SqlValue)=>value===null?'NULL':typeof value==='number'?String(value):`'${String(value).replaceAll("'","''")}'`;
  const inline=(fragment:{sql:string;bindings:SqlValue[]})=>{let index=0;return fragment.sql.replace(/\?/g,()=>literal(fragment.bindings[index++]));};
- if(!tables.size)return {sql,bindings:[]};const access=new AccessService(db);if(!policyCache.has(c))policyCache.set(c,graphReadPolicy(access,c));const policy=await policyCache.get(c)!,ctes:string[]=[],bindings:SqlValue[]=[];let columnsFor=columnCache.get(c);if(!columnsFor){columnsFor=new Map();columnCache.set(c,columnsFor);}
+ if(!tables.size)return {sql,bindings:[]};if(!policyCache.has(c))policyCache.set(c,graphReadPolicy(access,c));const policy=await policyCache.get(c)!,ctes:string[]=[],bindings:SqlValue[]=[];let columnsFor=columnCache.get(c);if(!columnsFor){columnsFor=new Map();columnCache.set(c,columnsFor);}
  // Evaluate the shared field policy once in the SQL text. Repeating its JSON
  // subtree rules for every native column exceeds D1's statement-size boundary.
  const nativeKinds:Record<string,string>={companies:'company',contacts:'contact',opportunities:'opportunity'};
@@ -56,11 +60,7 @@ export async function legacyProjection(db:D1Database,c:ActorContext,sql:string):
  const derivedTables=new Set(['signals','timeline_entries','evaluations','recommendations','drafts','outbound_messages','ai_previews','ai_calls','notifications','audit_entries']);
  const derived=[...tables].some(table=>derivedTables.has(table));
  if(projectionTables.length||derived){const field=policy.field('privacy.field','SELECT value AS path FROM json_each(privacy.hidden_json)');ctes.push(`_legacy_fields AS MATERIALIZED(SELECT r.id AS record_id,r.kind,privacy.field FROM main.graph_records r JOIN _legacy_privacy privacy ON privacy.id=r.id AND privacy.kind=r.kind WHERE ${scopedRows} AND ${inline(field)})`);}
- if(derived){
-  // Activity and anything drawn from a record can say what any of its fields held, so it goes to whoever reads them all.
-  ctes.push(`_legacy_derivable AS MATERIALIZED(SELECT r.id,r.kind FROM main.graph_records r WHERE ${scopedRows} AND r.id NOT IN(SELECT id FROM (SELECT held.id,field.key FROM main.graph_records held,json_each(held.fields_json) field WHERE held.workspace_id=${literal(c.workspaceId)} EXCEPT SELECT record_id,field FROM _legacy_fields)))`);
-  ctes.push(`_legacy_derived_opportunities AS MATERIALIZED(SELECT o.id FROM main.opportunities o WHERE EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=o.id AND visible.kind='opportunity') AND (o.company_id IS NULL OR EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=o.company_id AND visible.kind='company')) AND NOT EXISTS(SELECT 1 FROM main.opportunity_contacts participant WHERE participant.opportunity_id=o.id AND NOT EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=participant.contact_id AND visible.kind='contact')) AND NOT EXISTS(SELECT 1 FROM main.signal_links own JOIN main.signal_links dependency ON dependency.signal_id=own.signal_id WHERE own.record_type='opportunity' AND own.record_id=o.id AND NOT EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=dependency.record_id AND visible.kind=dependency.record_type)))`);
- }
+ if(derived)ctes.push(...openRecordRelations({workspace:literal(c.workspaceId),rows:scopedRows}));
  if(tables.has('timeline_entries'))ctes.push(`_legacy_shared_entries AS MATERIALIZED(SELECT shared_entry.timeline_entry_id FROM main.timeline_entry_records shared_entry WHERE ${entriesGrantSql(literal(c.principal.kind==='operator'?c.principal.operatorId:''),'shared_entry.record_type','shared_entry.record_id')})`);
  for(const table of tables){
   if(['companies','contacts','opportunities'].includes(table)){
@@ -78,12 +78,11 @@ export async function legacyProjection(db:D1Database,c:ActorContext,sql:string):
    if(['evaluations','recommendations','drafts','outbound_messages','ai_previews','ai_calls'].includes(table))condition+=' AND EXISTS(SELECT 1 FROM _legacy_derived_opportunities visible WHERE visible.id=b.opportunity_id)';
    if(table==='notifications')condition+=' AND (opportunity_id IS NULL OR EXISTS(SELECT 1 FROM _legacy_derived_opportunities visible WHERE visible.id=b.opportunity_id))';
    if(table==='audit_entries')condition+=' AND EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=b.entity_id AND visible.kind=b.entity_type)';
-   // Derivability includes row visibility and private-field access, so do not nest a second row-only check.
-   if(table==='signals')condition+=" AND NOT EXISTS(SELECT 1 FROM main.signal_links dependency WHERE dependency.signal_id=b.id AND (NOT EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=dependency.record_id AND visible.kind=dependency.record_type) OR (dependency.record_type='opportunity' AND NOT EXISTS(SELECT 1 FROM _legacy_derived_opportunities visible WHERE visible.id=dependency.record_id))))";
-   if(table==='timeline_entries')condition+=" AND NOT EXISTS(SELECT 1 FROM main.timeline_entry_records dependency WHERE dependency.timeline_entry_id=b.id AND (NOT EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=dependency.record_id AND visible.kind=dependency.record_type) OR (dependency.record_type='opportunity' AND NOT EXISTS(SELECT 1 FROM _legacy_derived_opportunities visible WHERE visible.id=dependency.record_id))))";
-   ctes.push(`${table} AS MATERIALIZED(SELECT b.* FROM main.${table} b WHERE (${condition}))`);
+   if(isActivity(table))ctes.push(openActivityRelation(table));
+   ctes.push(`${table} AS MATERIALIZED(SELECT b.* FROM main.${table} b ${isActivity(table)?`JOIN _legacy_open_${table} open ON open.id=b.id`:''} WHERE (${condition}))`);
   }
  }
+ ctes.push(...noDeal.relations);
  // Keep the native compound FTS query at the top level. Nesting its UNION
  // under id IN adds its full expression depth to the projected outer table.
  const search=sql.match(/SELECT record_id FROM record_search WHERE record_search MATCH \? AND record_type=\? UNION SELECT r.record_id FROM timeline_search s JOIN timeline_entry_records r ON r.timeline_entry_id=s.entry_id WHERE timeline_search MATCH \? AND r.record_type=\?/i);

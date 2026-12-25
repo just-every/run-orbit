@@ -3,7 +3,8 @@ import {GraphRecords} from '../graph/repository';
 import {domainEventStatements} from '../effects/event-statements';
 import {AccessError} from '../access/errors';
 import type {AnalyticsMetrics,MetricDefinition} from './metrics';
-import {noDealYetLabel,withoutDealYet} from '../opportunities/no-deal-yet';
+import {noDealYetLabel} from '../opportunities/no-deal-yet';
+import {withoutDealYet} from '../opportunities/reader-no-deal-yet';
 import {reportMeasurement} from './measurement';
 import {labelReportGroups} from './group-labels';
 import {reportValue} from './report-format';
@@ -12,7 +13,7 @@ export async function nativeMetricPopulation(metrics:AnalyticsMetrics,c:ActorCon
  const dateField=definition.dateField??'created_at';
  const fields=[...new Set([...definition.sourceFields,...Object.keys(definition.filters??{}),...[definition.valueField,definition.denominatorField,definition.groupBy,dateField].filter((f):f is string=>Boolean(f))])];
  const graph=new GraphRecords(metrics.store.db,metrics.store.access,domainEventStatements),refs:DependencyRef[]=[],groups=new Map<string,{n:number;sum:number;denominator:number;missing:number}>();let cursor:string|undefined,pages=0,invalidDates=0,approached=0;
- const noDeal=definition.sourceTypes.includes('opportunity')?await withoutDealYet(metrics.store.db):null;
+ const noDeal=definition.sourceTypes.includes('opportunity')?await withoutDealYet(metrics.store.access,c):null;
  do{const page=await graph.scanRecords(c,{types:definition.sourceTypes,query:'',fields,filters:definition.filters??{},limit:1000,...(cursor?{cursor}:{})});if(page.incomplete)throw new AccessError('prerequisite','CRM population is incomplete.');pages++;
   for(const record of page.items){const date=record.fields[dateField],instant=typeof date==='string'?Date.parse(date):NaN;if(!Number.isFinite(instant)){invalidDates++;continue;}if(instant<fromInstant||instant>=throughInstant)continue;if(record.ref.type==='opportunity'&&noDeal?.ids.has(record.ref.id)){approached++;continue;}refs.push(record.ref);const group=definition.groupBy?record.fields[definition.groupBy]??null:'All records',key=JSON.stringify(group),state=groups.get(key)??{n:0,sum:0,denominator:0,missing:0};state.n++;
    const value=definition.valueField?record.fields[definition.valueField]:null,denominator=definition.denominatorField?record.fields[definition.denominatorField]:null;

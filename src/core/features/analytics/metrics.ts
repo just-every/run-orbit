@@ -10,6 +10,8 @@ import type {SalesView} from './sales-view';
 import {z} from 'zod';
 import {sha256} from '../access/mutations';
 import {AccessError} from '../access/errors';
+import {isFullOperator} from '../access/identity-class';
+import {noDealYetLabel} from '../opportunities/no-deal-yet';
 import {OperationsStore} from '../operations/store';
 import type {ActorContext,DependencyRef,MetricSnapshot,SqlStatement} from '../../shared/expansion-contracts';
 export const metricDefinition=z.object({name:z.string().min(1).max(120),description:z.string().min(1).max(2000),aggregation:z.enum(['count','sum','mean','ratio']),unit:z.string().min(1).max(50),sourceTypes:z.array(z.string().min(1)).min(1).max(50),sourceOperation:z.string().regex(/^[a-z_.]+$/),sourceFields:z.array(z.string()).max(100),currency:z.string().regex(/^[A-Z]{3}$/).nullable(),missingPolicy:z.literal('incomplete'),lateArrival:z.literal('recompute'),attributionModel:z.enum(['none','first_touch','last_touch','linear']),attributionWindowDays:z.number().int().min(1).max(730),filters:z.record(z.string(),z.union([z.string(),z.number(),z.null()])).optional(),groupBy:z.string().optional(),valueField:z.string().optional(),denominatorField:z.string().optional(),dateField:z.enum(['created_at','updated_at','expected_close_at']).optional()}).strict();
@@ -71,6 +73,8 @@ export class AnalyticsMetrics {
   snapshot.values.unit=snapshot.measurement.unit;
   snapshot.values.formattedValue=reportValue(snapshot);
   proofs.push(...await labelReportGroups(this,ctx,definition,snapshot));
+  // How many people had no deal yet was weighed with all that whoever saved it could read.
+  if(ctx.principal.kind!=='operator'||!await isFullOperator(this.store.db,ctx.principal.operatorId))snapshot.incompleteReasons=snapshot.incompleteReasons.filter(reason=>!reason.startsWith(noDealYetLabel));
   await this.checkSources(ctx,proofs);return snapshot;
  }
  /** Reports this viewer may open: workspace-wide, their own, named for them, or every report for the installation owner. */
