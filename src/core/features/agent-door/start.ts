@@ -57,7 +57,8 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
     ...(tasks_due?[{who:'agent' as const,do:`Read the ${tasks_due} open task${tasks_due===1?'':'s'} due in the next seven days or overdue.`,tool:'orbit.tasks.list',scope:'records:read'}]:[]),
     ...(counts.unassigned?[{who:'agent' as const,do:`Give ${counts.unassigned} open deal${counts.unassigned===1?'':'s'} an owner by setting owner_id. A first email needs a deal its sender owns.`,tool:'orbit.records.update',scope:'records:write'}]:[]),
     ...(missing?[{who:'agent' as const,do:`Draft the first email for ${dealCount(missing)} that ${missing===1?'has':'have'} none.`,tool:'orbit.drafts.create',scope:'drafts:write'}]:[]),
-    ...(saved&&connected?[{who:'agent' as const,do:`Submit the first email saved for ${dealCount(saved)}. ${firstEmail.explanation}${mail.ready===false?' Mail is held now, so wait until a person has put it right; the call then asks the mail service again.':''}`,tool:'orbit.prospects.contact',scope:'outreach:send'}]:[]),
+    ...(oldTool?.firstEmailsHeld?[{who:'agent' as const,do:`${oldTool.firstEmailsHeld} Do not submit a first email before then. Save drafts, and propose each first email for a time after that day. Tell the owner what waits, until when, and that they decided it.`,tool:'orbit.switch_on.propose',scope:'prospects:write'}]:[]),
+    ...(saved&&connected&&!oldTool?.firstEmailsHeld?[{who:'agent' as const,do:`Submit the first email saved for ${dealCount(saved)}. ${firstEmail.explanation}${mail.ready===false?' Mail is held now, so wait until a person has put it right; the call then asks the mail service again.':''}`,tool:'orbit.prospects.contact',scope:'outreach:send'}]:[]),
     ...(refused.total?[{who:'agent' as const,do:`A person refused the first email for ${dealCount(refused.total)}: drafts.refused says when and why. Do not write it again unless the reason or the person asks for another. If a deal should not go on, close it with orbit.opp.lifecycle.`,tool:'orbit.drafts.read',scope:'drafts:read'}]:[]),
     ...(counts.open?[
       {who:'agent' as const,do:'Read who replied and what is due.',tool:'orbit.briefs.read',scope:'briefs:read'},
@@ -73,7 +74,7 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
     default_pipeline:{stages:stages.results.map(stage=>stage.name)},
     mail,
     old_tool:oldTool,
-    first_email:firstEmail,
+    first_email:oldTool?.firstEmailsHeld?{...firstEmail,explanation:`${oldTool.firstEmailsHeld} After that: ${firstEmail.explanation}`}:firstEmail,
     deals:{...counts,yours_without_email:first.unwritten},
     drafts:{saved,refused:refused.drafts,unsent:unsent.letters},
     next,

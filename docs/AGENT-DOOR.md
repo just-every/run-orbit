@@ -1690,11 +1690,30 @@ export of sent mail with `sendsUntil`, the last day on which it sends. Then:
 - To name another last day, load an export with the new `sendsUntil`. The newest file that
   names one counts. It can be at most two years ahead.
 
-Orbit cannot see what the old tool sends later on the same day or on the days after, and a
-person's own emails and scheduled messages do not wait for the log. Ask the owner to take the
-people you will write to out of the old sequence. If nobody can, and the sequence can still
-reach them, propose their first email for the day after `sendsUntil`, or say plainly when you
-ask for a yes that the old tool may write to the same person too.
+The owner can also decide that no first email goes to anybody until the old tool has
+stopped: a box beside its last day, on **Settings › Mail › Before you switch on**. It is off
+unless they set it, and no agent call sets or lifts it. While it holds:
+
+- `oldTool.firstEmailsHeld`, and `old_tool.firstEmailsHeld` in `orbit.start.read`, say in
+  words what is held, until which day, and that the owner decided it. Otherwise they are
+  `null`. Tell the owner the same when you report what waits.
+- Your first email answers `first_emails_held` with `retry_at` and sends nothing. Where
+  company policy asks for a yes on every email, the request says that it waits. An approved
+  one leaves by itself after that day. A scheduled first email moves there too, and the
+  owner’s own send button refuses one until then.
+- Answers to people who wrote to the company, and follow-ups in a conversation Orbit
+  already has, go as before. A follow-up still needs the log of the old tool.
+- A file with a later `sendsUntil` holds first emails longer. One from you with an earlier
+  day is refused: ask the owner to take the choice back first.
+- It ends when the last day has passed, when the owner takes it back, or when they remove
+  every file that names a last day. After the last day, load the log to its end as well.
+
+Orbit cannot see what the old tool sends later on the same day or on the days after, and
+without that choice a person's own emails and scheduled messages do not wait for the log. Ask
+the owner to take the people you will write to out of the old sequence. If nobody can, and the
+sequence can still reach them, propose their first email for the day after `sendsUntil`, or say
+plainly when you ask for a yes that the old tool may write to the same person too. If the owner
+wants to wait with everybody, name the box above. Then propose every first email for after that day.
 
 ### Show what would have happened
 

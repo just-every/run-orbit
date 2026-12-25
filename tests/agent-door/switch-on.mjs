@@ -256,6 +256,30 @@ try {
   await expect(page.getByText('Nothing planned.').first()).toBeVisible();
   await look('6-period');
 
+  // The old tool sends for two more days. The owner ticks the box beside its last day, and the agent reads what waits and why.
+  const lastDay = ago(-2).slice(0, 10), box = page.getByRole('checkbox', {name: 'No first emails until it has stopped'}), oldTool = async () => (await tool('orbit.switch_on.read', {}, 'prospects:read')).oldTool;
+  assert.equal(await oldTool(), null);
+  assert.equal((await tool('orbit.switch_on.load_sends', {name: 'still-sending.csv', csv: 'to,sent', coveredTo: new Date().toISOString(), sendsUntil: lastDay})).oldTool.firstEmailsHeld, null);
+  await page.goto(origin + '/app/settings/mail/switch-on');
+  await expect(box).not.toBeChecked();
+  await box.click();
+  await expect(box).toBeChecked();
+  await look('7-first-emails-wait');
+  assert.match((await oldTool()).firstEmailsHeld, new RegExp(`The owner decided .* Its last day is ${lastDay}`));
+  // The next file carries the choice on. Without a file that names the last day there is nothing to wait for.
+  const next = await tool('orbit.switch_on.load_sends', {name: 'next-day.csv', csv: 'to,sent', coveredTo: new Date().toISOString(), sendsUntil: ago(-3).slice(0, 10)});
+  assert.match(next.oldTool.firstEmailsHeld, new RegExp(ago(-3).slice(0, 10)));
+  await assert.rejects(tool('orbit.switch_on.load_sends', {name: 'sooner.csv', csv: 'to,sent', coveredTo: new Date().toISOString(), sendsUntil: lastDay}), /only the owner decides/);
+  await page.reload();
+  for (const name of ['next-day.csv', 'still-sending.csv']) {
+    await expect(box).toBeChecked();
+    await page.getByRole('button', {name: 'Remove ' + name}).click();
+    await page.getByRole('button', {name: 'Remove file'}).click();
+    await expect(page.getByText(name, {exact: true})).toHaveCount(0);
+  }
+  await expect(box).toHaveCount(0);
+  assert.equal(await oldTool(), null);
+
   // Removing one file forgets only that file.
   await page.getByRole('button', {name: 'Remove march-script.csv'}).click();
   await page.getByRole('button', {name: 'Remove file'}).click();

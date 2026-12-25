@@ -19,6 +19,7 @@ export const sendLogInput = z.strictObject({
   sendsUntil:z.iso.date().optional(),
   preview:z.boolean().optional(),
 });
+export const firstEmailsChoice = z.strictObject({wait:z.boolean()});
 export const proposedSend = z.strictObject({
   email:z.email().max(320),
   name:text(200).optional(),
@@ -72,6 +73,8 @@ export interface StoredReading {
   stopped?:number; stopRows?:number[]; replied?:number;
   rows:number; reports:{kind:string;reason:string;rows:number[]}[]; columns:Record<string,string>;
   guessed:string[]; ignored:string[]; dateOrder:string|null; timezone:string; sendsUntil?:string;
+  /** The owner's choice beside the last day: no first emails until the old tool has stopped. */
+  firstEmailsWait?:boolean;
 }
 export interface SwitchOnPlan {
   asOf:string; senderReady:boolean; logs:LoadedLog[]; people:PlannedPerson[];

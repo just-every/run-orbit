@@ -11,6 +11,7 @@ import { capabilityStatement } from './opt-out-capability';
 import { currentSubmission } from './submission';
 import { draftStopWords } from './stops';
 import { approvedWaits, waitStatements, type ApprovedWait, type Later } from './approved-wait';
+import { firstEmailHold } from '../switch-on/old-tool';
 interface ImmediateReview {
  /** Server-verified prior message, possibly in the other mail store. */
  thread?:{reference:string;messageId:string;replySignalId:string|null};
@@ -40,6 +41,9 @@ export class ApprovalRepository {
   const now=input.now??new Date(),at=now.toISOString(),preview=await this.preview(draftId,now);
   const immediate=input.immediateReview,wait=immediate?.wait;
   if(immediate&&(input.mailbox||input.scheduledAt||input.quietHoursConfirmation))throw new WorkbenchError(400,'This approval is for immediate submission using the installation sender.');
+  // The agent door asks the same itself, so that an email a person approved waits instead.
+  const hold=immediate?null:await firstEmailHold(this.db,draftId,now);
+  if(hold&&!(input.scheduledAt&&Date.parse(input.scheduledAt)>=Date.parse(hold.until)))throw new WorkbenchError(409,`${hold.words} Nothing was sent and your draft is saved. Schedule it for a time after that day, or change the choice under Settings, Mail, Before you switch on.`);
   if(!input.scheduledAt&&preview.quietHours&&!immediate?.answers&&!wait&&!recentLocalTime(input.quietHoursConfirmation,now,preview.timezone))throw new WorkbenchError(409,`Outside recipient sending hours (${preview.localTime}, ${preview.timezone}). Review the recipient time again; confirmation stays valid for ten minutes.`);
   if(input.scheduledAt&&(!Number.isFinite(Date.parse(input.scheduledAt))||Date.parse(input.scheduledAt)<=now.getTime()))throw new WorkbenchError(400,'Schedule a future time.');
   const scheduled=input.scheduledAt?nextPermitted(new Date(input.scheduledAt),preview.timezone).toISOString():null;
@@ -109,7 +113,8 @@ export class ApprovalRepository {
  }
  async message(id:string){const row=await this.db.prepare('SELECT * FROM outbound_messages WHERE id=?').bind(id).first<OutboundMessage>();if(!row)throw new WorkbenchError(404,'Outbound message not found.');return row;}
  async retryBlocked(id:string,actor:string,confirmation?:string){
-  const message=await this.message(id),now=new Date(),at=now.toISOString(),preview=await this.preview(message.draft_id,now);
+  const message=await this.message(id),now=new Date(),at=now.toISOString(),preview=await this.preview(message.draft_id,now),hold=await firstEmailHold(this.db,message.draft_id,now);
+  if(hold)throw new WorkbenchError(409,`${hold.words} Nothing was sent. Retry after that day.`);
   if(preview.quietHours&&!recentLocalTime(confirmation,now,preview.timezone))throw new WorkbenchError(409,`Review recipient local time ${preview.localTime} again before retrying; confirmation stays valid for ten minutes.`);
   const result=await this.db.prepare(`UPDATE outbound_messages SET state='queued',operator_id=?,claimed_at=?,first_attempt_at=COALESCE(first_attempt_at,?),attempt_count=1,failure=NULL,updated_at=?,render_snapshot_json=json_remove(render_snapshot_json,'$.approvedEnded') WHERE id=? AND state='draft' AND NOT ${approvedWaits('outbound_messages')} AND next_attempt_at<=? AND EXISTS(SELECT 1 FROM drafts d JOIN contacts c ON c.id=d.recipient_contact_id LEFT JOIN opportunities o ON o.id=d.opportunity_id LEFT JOIN opportunity_contacts oc ON oc.opportunity_id=o.id AND oc.contact_id=c.id WHERE d.id=outbound_messages.draft_id AND d.revision=outbound_messages.revision AND d.is_stale=0 AND c.contactability='contactable' AND (d.opportunity_id IS NULL OR (o.lifecycle='open' AND oc.contact_id IS NOT NULL)) AND d.body=COALESCE(json_extract(outbound_messages.render_snapshot_json,'$.sourceBody'),outbound_messages.body) AND d.subject=COALESCE(json_extract(outbound_messages.render_snapshot_json,'$.sourceSubject'),outbound_messages.subject) AND lower(trim(c.email))=lower(trim(outbound_messages.recipient_email)) AND (d.recommendation_id IS NULL OR EXISTS(SELECT 1 FROM recommendations WHERE id=d.recommendation_id AND is_current=1))${recordMailRecipientScope(this.db)}) AND (mailbox_source_id IS NOT NULL OR (SELECT COUNT(*) FROM outbound_delivery_budget WHERE ${installationBudgetPredicate} AND claimed_at>?)<${sharedLimitSql}) AND (SELECT COUNT(*) FROM outbound_delivery_budget WHERE operator_id=? AND claimed_at>?)<${oneToOneLimitSql('?')}`).bind(actor,at,at,at,id,at,new Date(now.getTime()-60000).toISOString(),actor,new Date(now.getTime()-86400000).toISOString(),actor).run();
   if(result.meta.changes!==1){const held=await deferral(this.db,actor,now,Boolean(message.mailbox_source_id));throw new WorkbenchError(409,held?held.failure:'Message changed or is no longer permitted.'+await draftStopWords(this.db,message.draft_id));}return this.message(id);

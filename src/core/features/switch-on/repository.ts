@@ -4,7 +4,8 @@ import {contactEmailKey} from '../records/identity';
 import {audit,RecordError} from '../records/shared';
 import {erasedMailboxAction,privacyMatcher} from '../records/suppression';
 import {loggedStops} from './logged-stops';
-import {proposalInput,sendLogInput,type Actor,type LoadedLog,type StoredReading} from './model';
+import {firstEmailsChoice,proposalInput,sendLogInput,type Actor,type LoadedLog,type StoredReading} from './model';
+import {dayOn,heldUntilSql,lookAgain,readOldTool} from './old-tool';
 import {readSendLog,SendLogError,sendIdentity,type LoggedSend} from './send-log';
 import type {z} from 'zod';
 
@@ -32,13 +33,22 @@ export class SwitchOnRepository {
 
   async loadLog(raw:unknown, actor:Actor) {
     const input = parsed(sendLogInput,raw), now = this.now(), at = now.toISOString();
-    const timezone = input.timezone ?? await this.db.prepare("SELECT timezone FROM workspace_settings WHERE id='workspace'").first<string>('timezone') ?? 'UTC';
+    const zone = await this.db.prepare("SELECT timezone FROM workspace_settings WHERE id='workspace'").first<string>('timezone') ?? 'UTC', timezone = input.timezone ?? zone;
     if (input.coveredTo && input.coveredTo>at) throw new RecordError(400,'The export cannot cover time that has not happened yet.');
     if (input.sendsUntil && Date.parse(input.sendsUntil)>now.getTime()+2*366*86_400_000)
       throw new RecordError(400,'sendsUntil can be at most two years ahead. If nobody knows the last day yet, give the day on which you will ask again.');
     const contentHash = await payloadHash(JSON.stringify([input.csv,timezone,input.dateOrder??null,input.coveredTo??null,...(input.sendsUntil || input.coveredFrom ? [input.sendsUntil??null,input.coveredFrom??null] : [])]));
     const prior = await this.db.prepare('SELECT id FROM outside_send_logs WHERE content_hash=?').bind(contentHash).first<string>('id');
-    if (prior && !input.preview) return {id:prior,alreadyLoaded:true,...(await this.logs()).find(log=>log.id===prior)!.reading};
+    if (prior && !input.preview) {
+      // The owner's choice is not part of what the file said; the old tool beside this answer tells it.
+      const {firstEmailsWait:_,...reading} = (await this.logs()).find(log=>log.id===prior)!.reading;
+      return {id:prior,alreadyLoaded:true,...reading};
+    }
+
+    // An earlier last day would end what the owner chose, so an agent cannot name one while that holds.
+    const held = actor.agent && input.sendsUntil ? await readOldTool(this.db,now) : null;
+    if (held?.firstEmailsHeld && input.sendsUntil!<held.sendsUntil)
+      throw new RecordError(400,`${held.firstEmailsHeld} An earlier last day would let them go sooner, which only the owner decides. Ask them to take the choice back under Settings, Mail, Before you switch on, then load this file again. With sendsUntil ${held.sendsUntil} it can be loaded now.`);
 
     let reading;
     try { reading = readSendLog(input.csv,{timezone,dateOrder:input.dateOrder,now,complete:Boolean(input.coveredTo)}); }
@@ -67,8 +77,11 @@ export class SwitchOnRepository {
 
     const id = createId(now.getTime());
     await this.db.batch([
-      this.db.prepare('INSERT INTO outside_send_logs(id,name,content_hash,loaded_by,loaded_at,covered_from,covered_to,reading_json) VALUES(?,?,?,?,?,?,?,?)')
-        .bind(id,input.name,contentHash,actor.agent,at,coveredFrom,coveredTo,JSON.stringify(stored)),
+      // While the owner's choice holds, it goes along with the last day that a new file names.
+      this.db.prepare(`INSERT INTO outside_send_logs(id,name,content_hash,loaded_by,loaded_at,covered_from,covered_to,reading_json) VALUES(?1,?2,?3,?4,?5,?6,?7,
+        CASE WHEN json_extract(?8,'$.sendsUntil') IS NOT NULL AND ${heldUntilSql}>=?9 THEN json_set(?8,'$.firstEmailsWait',json('true')) ELSE ?8 END)`)
+        .bind(id,input.name,contentHash,actor.agent,at,coveredFrom,coveredTo,JSON.stringify(stored),dayOn(now,zone)),
+      ...(input.sendsUntil ? lookAgain(this.db,at) : []),
       ...await loggedStops(this.db,stops,at),
       ...this.insertSends(id,sends,prints),
       audit(this.db,actor.operatorId,'switch_on.log_loaded','outside_send_log',id,{sends:sends.length,rows:reading.rows,stopped:stops.length}),
@@ -111,9 +124,23 @@ export class SwitchOnRepository {
     if (!await this.db.prepare('SELECT 1 FROM outside_send_logs WHERE id=?').bind(id).first()) throw new RecordError(404,'That log is no longer loaded.');
     await this.db.batch([
       this.db.prepare('DELETE FROM outside_send_logs WHERE id=?').bind(id),
+      ...lookAgain(this.db,this.now().toISOString()),
       audit(this.db,actor.operatorId,'switch_on.log_removed','outside_send_log',id),
     ]);
     return {id,removed:true};
+  }
+
+  /** The owner's choice beside the old tool's last day. No agent tool leads here. */
+  async holdFirstEmails(raw:unknown, actor:Actor) {
+    const {wait} = parsed(firstEmailsChoice,raw), now = this.now(), at = now.toISOString(), tool = await readOldTool(this.db,now);
+    if (wait && !(tool && at<tool.stoppedFrom)) throw new RecordError(409,'No last day of an old tool that still sends is known, so there is nothing to wait for.');
+    await this.db.batch([
+      this.db.prepare(`UPDATE outside_send_logs SET reading_json=${wait ? "json_set(reading_json,'$.firstEmailsWait',json('true'))" : "json_remove(reading_json,'$.firstEmailsWait')"}
+        WHERE json_extract(reading_json,'$.sendsUntil') IS NOT NULL`),
+      ...lookAgain(this.db,at),
+      audit(this.db,actor.operatorId,'switch_on.first_emails_wait','outside_send_log','old-tool',{wait}),
+    ]);
+    return {wait};
   }
 
   /** Saves what the manager would send. Proposing the same person and step again replaces the earlier version. */

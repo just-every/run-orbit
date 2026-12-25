@@ -31,8 +31,10 @@ export const firstEmailStanding = (db:D1Database, continuing:boolean):StandingKi
     if (!await researched(db,args.evidence_id)) return null;
     // Somebody the company's own scripts wrote to is refused as already_contacted, not put to the owner. While an old tool's
     // latest sends are missing nobody knows, so that is refused as send_log_out_of_date and the agent loads them first.
+    // While the owner holds every first email for that tool's last day, asking them for one is refused as first_emails_held.
     if (!continuing && !ctx.approvers.length) {
-      if ((await readOldTool(db,new Date(ctx.now())))?.outOfDate) return null;
+      const tool = await readOldTool(db,new Date(ctx.now()));
+      if (tool?.outOfDate || tool?.firstEmailsHeld) return null;
       const id = String(args.id), contact = await (await draftMailDatabase(db,id)).prepare('SELECT recipient_contact_id FROM drafts WHERE id=?').bind(id).first<string>('recipient_contact_id');
       if (contact && await loggedContact(db,contact,null)) return null;
     }

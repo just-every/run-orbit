@@ -363,12 +363,13 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   const wordsLine = async ({rendered:{review}}:Prepared) => 'Words: '+await digest([review.recipientEmail,review.subject,review.body].map(text=>text.replace(/\s+/g,' ').trim().toLowerCase()));
   async function summary(prepared:Prepared) {
     const {logged,id,revision,candidate,research,known,rendered:{review},optOut,thread,company} = prepared;
-    const sender = bindings.MAIL_FROM!;
+    const sender = bindings.MAIL_FROM!, held = continuing || answers(prepared) ? null : (await readOldTool(root,new Date()))?.firstEmailsHeld;
     const fingerprint = await digest({candidate,...outgoing(prepared)});
     return {
       text:review.body,target:{id,name:review.subject},recipients:[review.recipientEmail],
       items:[
         answers(prepared) ? 'When it goes: at once, or as soon as a sending limit allows.'
+          : held ? `When it goes: not yet. ${held}`
           : `When it goes: at once from Monday to Friday, 08:00 to 18:00 the recipient’s time (${candidate.timezone}). Outside those hours, when they next open.`,
         ...(thread?.replySignalId ? ['The agent answers after reviewing the full thread and exact answer.',
           'Request review SHA-256: '+thread.clearRequestSha256] : []),
@@ -407,12 +408,16 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   /** An answer to the person's own enquiry or latest letter goes at any time. What the company starts keeps to the
    * hours. The verified evidence decides, never what the call or the text says. */
   const answers = ({research,thread}:Prepared) => continuing ? Boolean(thread?.replySignalId) : !research;
-  /** What holds this email now, and when it may leave: an old tool whose latest sends are not loaded, the recipient's hours,
-   * the company's mail relay or a sending limit. None of them keeps an agent from asking or a person from saying yes. */
-  async function sendingWindow(prepared:Prepared, actor:string, now:Date):Promise<Later&{code:'send_log_out_of_date'|'outside_sending_hours'|'sending_limit';reason?:string;details?:Record<string,unknown>}|null> {
+  /** What holds this email now, and when it may leave: the owner's choice to wait for the old tool's last day, an old tool
+   * whose latest sends are not loaded, the recipient's hours, the company's mail relay or a sending limit. None of them keeps an agent from asking or a person from saying yes. */
+  async function sendingWindow(prepared:Prepared, actor:string, now:Date):Promise<Later&{code:'first_emails_held'|'send_log_out_of_date'|'outside_sending_hours'|'sending_limit';reason?:string;details?:Record<string,unknown>}|null> {
     const {db,candidate,company} = prepared, keepsHours = !answers(prepared), closed = keepsHours && !permitted(now,candidate.timezone);
-    // Whether the old tool wrote to this person yesterday is unknown until its sends are loaded. Orbit looks again within the hour.
     const tool = keepsHours ? await readOldTool(root,now) : null;
+    if (tool?.firstEmailsHeld && !continuing) {
+      const retryAt = nextPermitted(new Date(tool.stoppedFrom),candidate.timezone).toISOString();
+      return {code:'first_emails_held',retryAt,failure:`Approved. ${tool.firstEmailsHeld}`,details:{reason:tool.firstEmailsHeld,retry_at:retryAt,sends_until:tool.sendsUntil}};
+    }
+    // Whether the old tool wrote to this person yesterday is unknown until its sends are loaded. Orbit looks again within the hour.
     if (tool?.outOfDate) return {code:'send_log_out_of_date',retryAt:nextPermitted(new Date(now.getTime()+3_600_000),candidate.timezone).toISOString(),
       failure:`Approved. It waits until the old tool’s sends up to ${tool.neededTo} are loaded, because that tool still sends until ${tool.sendsUntil}.`,
       details:{sends_until:tool.sendsUntil,loaded_to:tool.loadedTo,needed_to:tool.neededTo}};
@@ -587,7 +592,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   return {tool:defineTool({
     ...(continuing ? conversationTool : {
       name,scope:'outreach:send',title:'Send a first email, or answer an enquiry',
-      description:'Submit the exact saved email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person, or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim, for a first email. Each enquiry permits one answer, also when earlier mail exists or its form has since changed or been taken down; any mail with the person since it arrived closes it. An answer to an enquiry goes at any time and waits for no first yes. The first email the company starts waits for the owner’s yes, as first_email in orbit.start.read says before you call. A first email the company starts goes Monday to Friday, 08:00 to 18:00 the recipient’s time. You can ask for a yes at any hour: state scheduled means the email is approved and leaves once by itself at leaves_at. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. Use the installation sender and company policy. Read the outreach receipt afterwards.',
+      description:'Submit the exact saved email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person, or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim, for a first email. Each enquiry permits one answer, also when earlier mail exists or its form has since changed or been taken down; any mail with the person since it arrived closes it. An answer to an enquiry goes at any time and waits for no first yes. The first email the company starts waits for the owner’s yes, as first_email in orbit.start.read says before you call. A first email the company starts goes Monday to Friday, 08:00 to 18:00 the recipient’s time. You can ask for a yes at any hour: state scheduled means the email is approved and leaves once by itself at leaves_at. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. first_emails_held means the owner lets no first email go until the old tool has stopped. Use the installation sender and company policy. Read the outreach receipt afterwards.',
       clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
       inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
     }),

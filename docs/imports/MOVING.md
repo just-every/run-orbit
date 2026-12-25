@@ -68,6 +68,8 @@ A sequence in the old tool can go on for days after the move. Orbit cannot see t
 
 Orbit cannot know what the old tool will send later the same day or on the days after. Give each person to one tool only: take the people whom Orbit will write to out of the old sequence. If you cannot take them out, and the old sequence can still reach them, let their first email from Orbit wait until the old tool has stopped. Otherwise the same person can get both.
 
+To let everybody wait, tick **No first emails until it has stopped** beside the old tool’s last day on **Before you switch on**. Until that day has passed, Orbit then sends nobody a first email, whether you, a schedule or an agent sends it. Answers to people who wrote to you and follow-ups in a conversation still go. No agent can set it or take it back. The box is there once a loaded list names the last day.
+
 ## Suppression, review and undo
 
 The separate suppression CSV needs an Email column; map its header if different. Any malformed suppression address blocks application of the whole import until corrected. Positive do-not-contact, bounce and quarantine values win over permission. New contacts are held as do-not-contact by default. An explicitly mapped permission value `subscribed`, or an explicit per-import contactability choice with your attestation that you may contact these people, makes a new imported contact eligible for later operator review. Review this choice before the dry run. The attestation applies only where no permission value is supplied. Missing permission never grants contactability on its own; explicit pending, unknown and no-consent values remain held. Existing do-not-contact stops, unsubscribes, bounces and quarantine always win.

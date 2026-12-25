@@ -1,8 +1,8 @@
-import {formatDateTime} from '../../operator/ui/formatters';
+import {formatDateTime,formatDay} from '../../operator/ui/formatters';
 import type {ActualSend,PlannedPerson,PlannedSend} from '../model';
 
 export const count = (n:number, one:string, many = `${one}s`) => `${n.toLocaleString('en-AU')} ${n===1 ? one : many}`;
-export const day = (at:string) => formatDateTime(at).split(',')[0]!;
+export const day = (at:string) => formatDay(at);
 export const when = (send:{at:string|null;dayOnly:boolean}) => !send.at ? 'Time unknown' : send.dayOnly ? day(send.at) : formatDateTime(send.at);
 export const plannedWhen = (send:PlannedSend) => send.sendAt ? `${Date.parse(send.sendAt)<Date.now() ? 'Would have gone ' : ''}${formatDateTime(send.sendAt)}`
   : send.kind==='draft' ? 'When someone approves it' : 'No time given';

@@ -272,16 +272,84 @@ try {
   await tick();
   assert.equal(sends.length,7);
 
+  // The old mail tool sends until Tuesday, and its list comes a day late. The owner lets no first email go until it has stopped.
+  await at(7,15);
+  const lastDay = instant(8,9).slice(0,10), oldList = (sendsUntil=lastDay,coveredTo=new Date().toISOString()) => done('switch_on.load_sends',{name:'old-tool.csv',csv:`to,sent_at\nother@old.example.test,${coveredTo}`,
+    coveredTo,sendsUntil,idempotency_key:key()},'prospects:write');
+  const hold = wait => operator('switch-on/first-emails',{wait},'PUT');
+  const press = async (person,more={}) => {
+    const saved = await draft(person,'From the owner'), response = await native('/api/v1/workbench/drafts/'+saved.id+'/approve',{revision:saved.revision,...more});
+    return {status:response.status,...await response.json()};
+  };
+  assert.equal((await native('/api/v1/switch-on/first-emails',{wait:true},'PUT')).status,409,'no last day is known');
+  const morning = instant(7,8);
+  assert.equal((await oldList(lastDay,morning)).oldTool.firstEmailsHeld,null);
+  const soon = await lead(), timed = await press(soon,{scheduledAt:instant(7,17)});
+  assert.equal(timed.state,'scheduled',timed.error);
+  await hold(true);
+  const choice = new RegExp('The owner decided that Orbit sends no first email .* Its last day is '+lastDay);
+  const again = await oldList(lastDay,morning);
+  assert.equal(again.alreadyLoaded,true);
+  assert.match(again.oldTool.firstEmailsHeld,choice);
+  const guide = await done('start.read',{},'records:read');
+  assert.match(guide.old_tool.firstEmailsHeld,choice);
+  assert.match(guide.first_email.explanation,choice);
+  assert.ok(guide.next.some(step => choice.test(step.do)) && !guide.next.some(step => step.tool==='orbit.prospects.contact'));
+  // The agent, the owner's own button and the schedule all hold a first email. Nobody is asked for a yes.
+  const early = await first(await lead());
+  assert.deepEqual([early.request,early.error?.code,early.error?.retry_at],[undefined,'first_emails_held',instant(9,8)]);
+  assert.match(early.text,choice);
+  const pressed = await press(await lead());
+  assert.equal(pressed.status,409);
+  assert.match(pressed.error,choice);
+  assert.equal((await press(await lead(),{scheduledAt:instant(8,10)})).status,409);
+  assert.equal((await press(await lead(),{scheduledAt:instant(9,10)})).state,'scheduled');
+  await at(7,17+1/60); await tick();
+  const [later] = (await operator('workbench/opportunities/'+soon.opportunityId+'/messages')).messages;
+  assert.deepEqual([later.state,later.retryAfter],['scheduled',instant(9,8)]);
+  assert.match(later.failure,choice);
+  assert.equal(sends.length,7);
+  // A follow-up to somebody Orbit already wrote to goes, by the agent and by the owner.
+  await worker.adopt({...open,rules:[...open.rules,{id:'sends',class:'external',do:'autonomous'}]});
+  assert.equal((await second(kept.person,handed.data.id)).data?.state,'accepted');
+  assert.equal((await press(kept.person)).state,'accepted');
+  assert.equal(sends.length,9);
+  // Where each email is asked about, the request says that it waits, and so does the approved email.
+  await worker.adopt(each);
+  const patient = await first(await lead());
+  assert.ok((await owner(patient)).summary.items.some(item => item.startsWith('When it goes: not yet. ') && choice.test(item)));
+  await waits(patient,instant(9,8),'no first email');
+  // An agent cannot end the wait with an earlier last day. The owner's change of mind ends it at once.
+  await assert.rejects(oldList(instant(7,9).slice(0,10)),/only the owner decides/);
+  await hold(false); await tick();
+  assert.equal(sends.length,11);
+  assert.deepEqual([patient.person,soon].map(({email}) => sends.filter(sent => sent.personalizations[0].to[0].email===email).length),[1,1]);
+  await hold(true);
+  const waiting = await first(await lead());
+  await owner(waiting); await waits(waiting,instant(9,8),'no first email');
+  await at(8,17,each); await tick();
+  assert.equal(sends.length,11);
+  // The day has passed and its sends are loaded: the approved email goes once, and the scheduled one at its time.
+  await at(9,8+1/60,each); await oldList();
+  await tick(); await Promise.all([tick(),tick()]);
+  assert.deepEqual([sends.length,to(),(await receipt((await waiting.again()).data.id)).state],[12,waiting.person.email,'accepted']);
+  assert.equal((await done('start.read',{},'records:read')).old_tool.firstEmailsHeld,null);
+  await at(9,10+1/60); await tick();
+  assert.equal(sends.length,13);
+  said('the old tool has stopped','every first email that waited went once');
+  // The choice ended with that day: a later file that names another last day does not bring it back.
+  assert.equal((await oldList(instant(20,9).slice(0,10))).oldTool.firstEmailsHeld,null);
+
   // Stop, the evening after. The approved email ends with it.
-  await at(7,20);
+  await at(9,20); await oldList();
   const halted = await first(await lead());
-  await owner(halted); await waits(halted,instant(8,8));
+  await owner(halted); await waits(halted,instant(10,8));
   await stop();
-  await clock.set(instant(8,9),worker.request); await tick();
+  await clock.set(instant(10,9),worker.request); await tick();
   const [ended] = (await operator('workbench/opportunities/'+halted.person.opportunityId+'/messages')).messages;
   assert.equal(ended.state,'draft');
   assert.match(ended.failure,/stopped or paused agents/);
-  assert.equal(sends.length,7);
+  assert.equal(sends.length,13);
   said('Business Stop',ended.failure);
   console.log('PASS a yes at any hour counts, and the email leaves once in the recipient’s hours or not at all');
 } finally { await worker.dispose(); await clock.dispose(); }

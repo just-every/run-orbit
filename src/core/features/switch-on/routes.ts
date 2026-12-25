@@ -19,5 +19,6 @@ export function createSwitchOnRoutes(db:D1Database, senderReady:boolean) {
   });
   app.post('/logs',async c=>c.json(await repository.loadLog(await c.req.json(),{operatorId:c.get('operator').operatorId,agent:null})));
   app.delete('/logs/:id',async c=>c.json(await repository.removeLog(c.req.param('id'),{operatorId:c.get('operator').operatorId,agent:null})));
+  app.put('/first-emails',async c=>c.json(await repository.holdFirstEmails(await c.req.json(),{operatorId:c.get('operator').operatorId,agent:null})));
   return app;
 }

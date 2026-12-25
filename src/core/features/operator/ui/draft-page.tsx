@@ -16,7 +16,7 @@ import type { DiscardedDraft } from "../../drafts/discard";
 import { DraftContentFields } from "../../drafts/ui/draft-content-fields";
 import { workbenchRequest } from './workbench-api';
 
-interface SubmittedMessage {sendingMailbox?:string; draftId: string; revision: number; state: string; scheduledAt: string | null;recipientEmail:string;subject:string;body:string }
+interface SubmittedMessage {sendingMailbox?:string; draftId: string; revision: number; state: string; scheduledAt: string | null;retryAfter?:string|null;failure?:string|null;recipientEmail:string;subject:string;body:string }
 const submittedTitles: Record<string, string> = { draft: "Kept as a draft", scheduled: "Scheduled message", failed: "Message not sent", bounced: "Message bounced", "delivery-unknown":"Delivery unresolved", reconciling:"Accepted for sending", queued:"Submission in progress", delivered:"Delivered message" };
 
 export function DraftPage() {
@@ -40,7 +40,7 @@ export function DraftPage() {
   const [saving, setSaving] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const { ask, dialog } = useOperatorDialog();
-  const [justSubmitted, setJustSubmitted] = useState<Pick<SubmittedMessage, "state" | "scheduledAt"> | null>(null);
+  const [justSubmitted, setJustSubmitted] = useState<Pick<SubmittedMessage, "state" | "scheduledAt" | "retryAfter" | "failure"> | null>(null);
 
   useEffect(() => {
     if (resource.data) { setDraft(resource.data.draft); setReviewed(false); }
@@ -99,7 +99,7 @@ export function DraftPage() {
   }
   if (!draft || !resource.data) return null;
   const presentation = resource.data.presentation;
-  const submitted = resource.data.submitted ?? justSubmitted;
+  const submitted = resource.data.submitted ?? justSubmitted, leaves = submitted?.state === "scheduled" ? submitted.retryAfter ?? submitted.scheduledAt : null;
   const byHand = draft.sentByHand;
   const contacts=resource.data.opportunity?.contacts??resource.data.contactContext?.contacts??[];
 
@@ -113,7 +113,7 @@ export function DraftPage() {
       <section className="operator-draft-editor" style={{display:"block"}} data-testid="draft-editor">
         {draft.preparedByLabel&&<p>Prepared by {draft.preparedByLabel}</p>}
         {byHand ? <OperatorState>{byHand.by ?? "Someone"} said they sent this from their own mailbox on <time dateTime={byHand.at}>{formatDateTime(byHand.at, presentation)}</time>. Orbit did not send it and has no delivery report. To write to this customer again, start a new follow-up from the record.</OperatorState> : null}
-        {submitted ? <OperatorState>{submitted.state === "scheduled" && submitted.scheduledAt ? <>This message is scheduled for <time dateTime={submitted.scheduledAt}>{formatDateTime(submitted.scheduledAt, presentation)}</time>. To change it, cancel it from the record first.</> : <>{messageStatus(submitted.state)} It can no longer be edited. To write to this customer again, start a new follow-up from the record.</>}</OperatorState> : null}
+        {submitted ? <OperatorState>{leaves ? <>This message is scheduled for <time dateTime={leaves}>{formatDateTime(leaves, presentation)}</time>.{submitted.failure ? ` ${submitted.failure}` : ""} To change it, cancel it from the record first.</> : <>{messageStatus(submitted.state)} It can no longer be edited. To write to this customer again, start a new follow-up from the record.</>}</OperatorState> : null}
         {byHand ? <SentMessage recipient={byHand.recipient} subject={byHand.subject} body={byHand.body} /> : submitted ? <SentMessage sendingMailbox={resource.data.submitted?.sendingMailbox} recipient={resource.data.submitted?.recipientEmail??draft.recipientEmail} subject={resource.data.submitted?.subject??draft.subject} body={resource.data.submitted?.body??draft.body} /> : <form className="operator-surface operator-draft-form" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}><fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
           <label>Recipient
             <input data-testid="draft-recipient" required onChange={(event) => setDraft({ ...draft, recipientEmail: event.target.value })} type="email" value={draft.recipientEmail} />
