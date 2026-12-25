@@ -11,6 +11,7 @@ For a company that comes from Zoho, HubSpot or Pipedrive: somebody who said no, 
 - A newer export of the same old CRM loads without stopping on what changed. Orbit overwrites nothing and lists what is different. New rows, new history and new opt-outs come in, and rows of erased people are emptied.
 - A company can name the last day on which its old tool still sends. Until that tool's mail up to today is loaded, an agent starts no email. With **No first emails until it has stopped** the owner holds every first email until then. A held one goes only when the old tool's list is complete, and comes back to its author if that tool wrote to the same person in the meantime.
 - Reports, dashboards, lead sources and the forecast count deals only, and say beside them how many people are being approached who have no deal yet. The number of open deals can be lower after the update.
+- A colleague who sees only part of Orbit gets the same mark from what they may read, so it does not hint at a private note, a cost or a forecast. Today opens for them, where it could show an error.
 - A reply shows its first words on the deal, contact and company. A letter that waits for a second yes says that it has not left. The CSV move can be told once which way round a file writes its dates.
 - A Pipedrive manifest with an `after` line is refused. Remove the line and plan again with a new receipt file.
 - No new permission, setting or binding. The rer pin stays at 0.2.282.

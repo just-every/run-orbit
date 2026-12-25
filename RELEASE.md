@@ -25,7 +25,9 @@ Previous version: 0.4.67
 
 **Your numbers count deals only.** Someone you wrote to, or a lead an agent found, no longer counts as a deal worth nothing. Reports, dashboards, lead sources and the forecast leave them out, and Today and the pipeline report say beside the deals how many **people being approached** have no deal yet. An answer, a value, a call or your own edit makes it a deal. So the number of open deals can be lower after the update. Nothing was removed.
 
-**Smaller things.** A reply shows its first words on the deal, contact and company. A letter that waits for your second yes says that it was not sent yet. The forms page names the way to unpublish. The CSV move can be told once which way round a file writes its dates.
+A colleague who sees only part of Orbit gets this from what they may read. If only a private note, a job cost, a deal forecast or a note not shared with them makes it a deal, they still see **No deal yet**, and their numbers can differ from yours.
+
+**Smaller things.** Today opens for every colleague you gave the workspace pages, where it could show an error. A reply shows its first words on the deal, contact and company. A letter that waits for your second yes says that it was not sent yet. The forms page names the way to unpublish. The CSV move can be told once which way round a file writes its dates.
 
 ## Upgrade and recovery
 
@@ -90,7 +92,7 @@ The update does not change what older versions already saved or lost. An owner o
 - On the page that asks for a yes, a long value can stand above the record it is about. Read the whole page before you agree.
 - An agent that works under a second consent needs new idempotency keys. With an old key and the same arguments it gets the earlier answer.
 - A deal removed while its letter is at the provider answers 404 although the letter has left.
-- A Guest with workspace pages can meet an error on Today. A deal whose stage is hidden from the reader, or a hidden contact’s email address, gives an error instead of an explanation. A workflow task for a removed colleague fails with a technical message.
+- A deal whose stage is hidden from the reader, or a hidden contact’s email address, gives an error instead of an explanation. A workflow task for a removed colleague fails with a technical message.
 - An import reads 0x10 and 1e6 as numbers. Write amounts in plain digits.
 - The Calendly connection was not tried with a real Calendly account.
 - **Without a mail relay for the company, a letter can still leave between two of the agent’s rounds.** A stop said to another tool reaches Orbit only when that tool tells it or an agent brings it. Check each tool and the relay for any stops still missing.

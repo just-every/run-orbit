@@ -193,6 +193,10 @@ A deal that a person typed in, a form opened or an import brought always counts,
 without a value. So does one you enter for a customer, until you write that person a
 first email: log the call that brought them, or save the value, and it stays a deal.
 
+Somebody who is not a full operator gets the mark from what they may read. A private
+note, a cost or a forecast does not show through it, so their list can say
+`no_deal_yet` where a full operator sees a deal.
+
 ## Close a deal
 
 Read the deal with `orbit.records.read`, then call `orbit.opp.lifecycle` with
