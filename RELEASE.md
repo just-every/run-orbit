@@ -1,38 +1,40 @@
-# Orbit 0.4.67
+# Orbit 0.4.68
 
-Date: 2026-12-24
+Date: 2026-12-25
 
-Previous version: 0.4.66
+Previous version: 0.4.67
 
-**Taking back a lasting yes now holds, also when an earlier yes finishes late.** From 0.4.61 to 0.4.66, a permission the owner took back could return that way, and the next first email went out without asking. The update does not remove a permission that already came back. Look at Agents before agents send again.
+**Somebody who said no, or was erased, stays that way through every file you load.** This version is for a company that comes from Zoho, HubSpot or Pipedrive, and works in the old tool a little longer. It closes five gaps in stops and erasures. Three of them can have left something behind in your Orbit, so [check stops and erased people](MIGRATION-RECOVERY.md#check-stops-and-erased-people) once after the update.
 
 ## What you see
 
-The owner answers an agent's first email to a stranger with **Yes, to this and later ones** or **Yes to this one only**. Lasting permissions stand on **Agents** (`/agents`) under **Goes out without asking you**, each with **Take back**.
+**Stops hold.**
 
-A take-back now answers every yes pressed before it. An earlier yes that finishes afterwards still sends its own email once and leaves no permission behind. A lasting yes given after the take-back counts as before.
+- A list of sent mail also stops people for **Blocked**, **Blocklisted**, **Dropped**, **Undeliverable** and **Remove me**, as it did for **Unsubscribed**. **Not blocked** or **Unsubscribed: no** stops nobody. **Before you switch on** says for each row whether somebody wants no more email or the mail could not be delivered.
+- Undoing an import keeps every stop it brought. Only a hold because the file gave no permission ends, for people who leave Orbit with that import. The question before the undo, and the request for a yes to it, say so.
+- A stop at an address somebody had before reaches them, also when only Orbit ever wrote to it. Mail that failed there holds that old address, not the person's present one.
 
-**Company policy still decides what the next one does.** The page and the answers agents read now say so.
+**Erased people stay erased.**
 
-| Company policy after the take-back | The next first email |
-| --- | --- |
-| Only a general rule for all work allows it | Asks the owner, unless they have given a newer lasting yes |
-| A rule for **Sending outside the company** says **Allow** | Goes out without asking |
-| The rule that applies says **Ask first** | Asks whoever that rule names |
-| The rule that applies says **Block** | Is refused, and nobody is asked |
+- Erasing somebody covers the addresses they had before. A list loaded later with one of them does not bring them back.
+- Their name leaves the search index at once. Names that earlier erasures left there go with this update, without anybody doing anything. Search never showed them, but they were still in the database file.
 
-**What a take-back does not cancel.** An email that has left cannot be recalled. An approved email that waits for sending hours or a sending limit ends only if its own yes gave the permission taken back. The others still leave. **Ask first** does not stop them either. Open the email and discard its draft, or choose **Pause agents**, which ends every approved agent email that still waits.
+**A newer export of the old tool loads.** Bring the same export again whenever you like. New rows come in, and a row that is the same changes nothing. Orbit never overwrites a record that is different: the review names the field, what Orbit has and what the file says. A new opt-out in it stops the person, also under an earlier address. Rows of erased people are emptied, and the others load.
 
-**What an agent can do.** It can read whether the next first email asks (`first_email` in `orbit.start.read`), read what became of an approved email, and discard a draft where its permission and company policy allow. It cannot take back a yes, answer its own request or change the policy.
+**The old tool may go on for a while.** Name its last day when you load its list of sent mail. Until its mail up to today is loaded, an agent starts no email. With **No first emails until it has stopped** you hold every first email, also your own and scheduled ones, until that day has passed. Afterwards a held email goes once the old tool's list is loaded to its end. If that list says that the old tool wrote to the same person in the meantime, the email comes back to its author. Answers and follow-ups go as before.
+
+**Your numbers count deals only.** Someone you wrote to, or a lead an agent found, no longer counts as a deal worth nothing. Reports, dashboards, lead sources and the forecast leave them out, and Today and the pipeline report say beside the deals how many **people being approached** have no deal yet. An answer, a value, a call or your own edit makes it a deal. So the number of open deals can be lower after the update. Nothing was removed.
+
+**Smaller things.** A reply shows its first words on the deal, contact and company. A letter that waits for your second yes says that it was not sent yet. The forms page names the way to unpublish. The CSV move can be told once which way round a file writes its dates.
 
 ## Upgrade and recovery
 
-From 0.4.66 there is no migration, new binding, setting or permission to grant. Orbit keeps rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. For an earlier version follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest), including the steps for 0.4.65 and 0.4.66.
+One migration, 0115. It cleans the search index and changes no record. It can take longer than usual on a large installation. There is no new binding, setting or permission to grant. Orbit keeps rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. For an earlier version follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest).
 
-1. Set **Sending outside the company** to **Ask first** under **Agent policy** on Agents, or with **Manage policy in Business**. Keep any stricter rule and check rules for a single agent. Let every yes already pressed show its outcome.
-2. Pause sending and other writes, settle waiting approvals and finish or undo any import in progress. Record the current commit and source lock. Back up the stopped installation and rehearse on a separate copy. For a deployed Orbit, [take a restore point and a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
-3. After updating, [check lasting permissions](MIGRATION-RECOVERY.md#check-lasting-permissions). Take back what should ask again, look at each approved email that still waits, and read the policy once more. Only then choose the policy you want and let agents work again.
-4. **Keep every hold you still have from 0.4.66.** If you loaded send logs with 0.4.65 or earlier, keep sending off until you have [checked them](MIGRATION-RECOVERY.md#check-earlier-send-logs). Those files keep their old reading. Load a corrected export before removing the old one, review waiting drafts and queued follow-ups, and [carry stops in both directions](docs/AGENT-DOOR.md#carry-stops-from-a-send-log). Review agents with `prospects:write`, because loading a send log can stop customer mail.
+1. Pause sending and other writes, settle waiting approvals and finish or undo any import in progress. Record the current commit and source lock. Back up the stopped installation and rehearse on a separate copy. For a deployed Orbit, [take a restore point and a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
+2. After updating, [check stops and erased people](MIGRATION-RECOVERY.md#check-stops-and-erased-people). Keep sending off until that is done.
+3. If you come from 0.4.66 or older, also [check lasting permissions](MIGRATION-RECOVERY.md#check-lasting-permissions). **Keep every hold you still have from 0.4.66.** If you loaded send logs with 0.4.65 or earlier, keep sending off until you have [checked them](MIGRATION-RECOVERY.md#check-earlier-send-logs), and [carry stops in both directions](docs/AGENT-DOOR.md#carry-stops-from-a-send-log).
+4. **A manifest for a Pipedrive move that still has an `after` line is refused.** Remove the line and plan again with a new receipt file. Orbit now compares the export with what an earlier move brought by itself.
 
 ## Look once, if you come from a version before 0.4.64
 
@@ -49,12 +51,23 @@ The update does not change what older versions already saved or lost. An owner o
 
 ## Limits and known faults
 
+### Stops, erasures and an old tool that still sends
+
+- A list loaded before the update keeps its old reading. In it, **Blocked**, **Dropped** and the like stopped nobody.
+- A stop that an undo already lifted in 0.4.67 or older does not come back by itself.
+- An address somebody had before is known only if Orbit wrote to it, a file brought it, or it was changed in Orbit since this update. Somebody erased before the update is recognised by the address they had when they were erased, and not always by earlier ones.
+- An address inside a longer text, such as a note about somebody else, stays when a person is erased.
+- Orbit knows what the old tool sent only from the lists you load. An agent's first email to somebody in one is refused, unless you approve that very email. Your own letters and scheduled ones do not look at the list, unless **No first emails until it has stopped** is on. Tick it, or take the people out of the old tool's sequence first.
+- While it is on, somebody written to only from a connected mailbox, who has not answered, waits too. An email you send in the same moment you tick it can still leave.
+- A Pipedrive deal that lost its value there stays in Orbit as it is and is listed. A new note or activity on it comes without the deal, until you give it a value or set `dealsWithoutValue`. A Pipedrive lead that became a deal comes as a new deal: close the record of the lead, or the totals count both.
+- Closing somebody you only approached as lost counts them as a lost deal from then on.
+
 ### Taking back a lasting yes
 
-- A permission stored before the update stays until the owner takes it back.
+- A permission stored before 0.4.67 stays until the owner takes it back.
 - A yes whose outcome is unknown stays unknown. Do not press again or resend. Check with the mail provider first.
 - When the owner of the company changes, the former owner's lasting yes stops counting. The new owner is asked.
-- The crossed order was tested on this version of Orbit's approval code inside a test app, with invented data. The built Orbit ran its own test of the lasting yes, the take-back and each policy above. Neither covered hosting or live mail.
+- **Ask first** and **Take back** do not stop an email that is already approved, unless its own yes gave the permission taken back. Discard its draft, or choose **Pause agents**.
 
 ### Reading a send log
 
@@ -85,8 +98,8 @@ The update does not change what older versions already saved or lost. An owner o
 - A stop never holds back a sign-in code.
 - With a relay, a yes the person gives in Orbit after a stop is not honoured by the relay. Orbit says so on the letter.
 - Stops for people Orbit does not know are counted and not named, so they cannot be read back from Orbit. If the relay was away when such a person was erased, their stop reaches it only when it is taken again.
-- **An earlier file brought again after a second import** can stop with NATIVE_EDIT_CONFLICT. Nothing is written twice or lost. Go on with the next file, or undo the later import first.
-- **Undoing a CRM import** keeps deals that have since got a call, an offer or a payment, with their people. A refusal the person gave themselves stays. A stop that only the undone CRM import brought goes with it, unless `orbit.stops.read` has already told another tool of it. Keep the old tool’s list of unsubscribed people, and load it again before you write to anybody.
+- **An earlier file brought again after a second import** overwrites nothing: what is different in Orbit by now is listed, and you decide. An import still stops with NATIVE_EDIT_CONFLICT when somebody changes one of its records between the review and Apply. Nothing is written twice or lost. Review the file again.
+- **Undoing a CRM import** keeps deals that have since got a call, an offer or a payment, with their people. Every stop stays, also one that only this import brought. If the file was wrong about somebody, a person clears **Do not contact** by hand.
 - **Values.** A deal without a price counts as 0 in totals. A deal in another currency counts at the rate you gave. The forecast page works in US dollars only.
 - **Card deposits and refunds** from a payment tool were not tried on their own. Two installations talking to each other over the internet were not tried either.
 - An event a tool sends while its connection is wrong or removed is not kept. Send it again after connecting.
@@ -99,7 +112,6 @@ The update does not change what older versions already saved or lost. An owner o
 - Attachments, synced email, products, quotes, sequences and automations do not come.
 - A stop in unusual words can be missed, and the agent can misread it. Have company policy ask for approval of letters and read the agent’s reading before you approve.
 - Someone who asked a question, never agreed to marketing and wrote back can be sent an advertisement, because Orbit cannot tell one from an ordinary letter. Refuse such a letter when you approve.
-- Someone the old tool wrote to can get a second first email if its email history was not imported, so keep first emails to those people off.
 - Two addresses can count as two people. Check the links to the contact and merge confirmed duplicates first.
 - After a No the draft stays saved with a working send button for people. Discard it if nobody should send it.
 
@@ -113,13 +125,15 @@ The moves were tried with invented companies and the documented export shapes, n
 
 **To undo a load of sent mail**, choose **Remove** beside it and confirm **Remove file**. Orbit forgets sends held only there. Recorded stops survive removal, undo of a separate CRM import, re-import and a later file saying Sent. Only a person can clear **Do not contact** after checking permission. Clearing it never restarts cancelled mail. Review any draft afresh.
 
-**To undo the update**, first set **Sending outside the company** to **Ask first**, take back every lasting yes and wait until every yes shows its outcome. In 0.4.66 a yes that finishes late can bring a permission back. Then stop sending, traffic and jobs, pause agents, settle pending work and make a fresh private copy. Return to signed 0.4.66 with its own source lock on the current store. Leave migration 0114 and the rest of the history in place. Follow [Going back](MIGRATION-RECOVERY.md#going-back). Replacing the store with a pre-update backup would lose later stops, erasures and mail history.
+**To undo an import**, use **Undo import** beside it. Every stop it brought stays.
 
-While on 0.4.66, stay on **Ask first** and answer with **Yes to this one only**. Stops, holds and the review of waiting drafts survive the way back. This return was not rehearsed on its own. 0.4.67 changes no stored format.
+**To undo the update**, first set **Sending outside the company** to **Ask first**, because 0.4.67 does not know **No first emails until it has stopped**. Look at every scheduled email and withdraw what should not go: one whose time has not come yet leaves at that time in 0.4.67. One that Orbit already held stays held until the old tool's last day has passed, and then leaves once, whether or not the old tool's list is loaded. Then stop sending, traffic and jobs, pause agents, settle pending work and make a fresh private copy. Return to signed 0.4.67 with its own source lock on the current store. Leave migration 0115 and the rest of the history in place. Follow [Going back](MIGRATION-RECOVERY.md#going-back). Replacing the store with a pre-update backup would lose later stops, erasures and mail history.
+
+While on 0.4.67, stay on **Ask first** and do not undo an import: there it lifts the stops the import brought. Stops, erasures and the cleaned search index survive the way back. The way from 0.4.67 to this version, back and forward again was tried on one local store with invented people: a held first email left once, a stop from a newer import and one at a former address stood throughout, and an erased person did not come back. It was not tried on a hosted Orbit.
 
 ## Recovery
 
-For recovery, freeze writers and isolate traffic, calls, callbacks, decisions, approvals, queues, timers, schedules, submissions, imports, exports and retries outside the Worker even under Stop. Drain work and reconcile original effects, pending reviews and uncertainty by ID and revision. Preserve the complete installation privately, including both mail stores and their route tables, send logs, costs, migration history through 0114, source locks, identity, settings, bindings, grants, revocations, receipts, audit, pending work, suppression and erasures. Never replay, resend, clear a stop, reverse migrations, restore erased data or restore D1 in place.
+For recovery, freeze writers and isolate traffic, calls, callbacks, decisions, approvals, queues, timers, schedules, submissions, imports, exports and retries outside the Worker even under Stop. Drain work and reconcile original effects, pending reviews and uncertainty by ID and revision. Preserve the complete installation privately, including both mail stores and their route tables, send logs, costs, migration history through 0115, source locks, identity, settings, bindings, grants, revocations, receipts, audit, pending work, suppression and erasures. Never replay, resend, clear a stop, reverse migrations, restore erased data or restore D1 in place.
 
 The one exception is the restore point noted just before this update, when the update itself fails before any mail, enquiry or stop has been recorded since. MIGRATION-RECOVERY.md says how. It loses everything recorded after it.
 

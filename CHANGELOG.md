@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.68 — 2026-12-25
+
+For a company that comes from Zoho, HubSpot or Pipedrive: somebody who said no, or was erased, stays that way through every file it loads.
+
+- A list of sent mail also stops people for Blocked, Blocklisted, Dropped, Undeliverable and Remove me. Orbit says which rows are a wish for no more email and which only say that mail could not be delivered.
+- Undoing an import keeps every stop it brought. The question before the undo and the request for a yes say so.
+- A stop at an address somebody had before reaches them, also when only Orbit ever wrote to it. Erasing somebody covers those addresses too.
+- An erased person's name leaves the search index at once. Migration 0115 takes out what earlier erasures left there.
+- A newer export of the same old CRM loads without stopping on what changed. Orbit overwrites nothing and lists what is different. New rows, new history and new opt-outs come in, and rows of erased people are emptied.
+- A company can name the last day on which its old tool still sends. Until that tool's mail up to today is loaded, an agent starts no email. With **No first emails until it has stopped** the owner holds every first email until then. A held one goes only when the old tool's list is complete, and comes back to its author if that tool wrote to the same person in the meantime.
+- Reports, dashboards, lead sources and the forecast count deals only, and say beside them how many people are being approached who have no deal yet. The number of open deals can be lower after the update.
+- A reply shows its first words on the deal, contact and company. A letter that waits for a second yes says that it has not left. The CSV move can be told once which way round a file writes its dates.
+- A Pipedrive manifest with an `after` line is refused. Remove the line and plan again with a new receipt file.
+- No new permission, setting or binding. The rer pin stays at 0.2.282.
+
+### Upgrade and recovery
+
+One migration, 0115, which changes no record. **Keep sending off until you have checked stops and erased people once**, as MIGRATION-RECOVERY.md says: lists loaded before the update keep their old reading, and a stop that an undo lifted does not come back by itself.
+
+To go back, set **Sending outside the company** to **Ask first** and look at every scheduled email before that, because 0.4.67 does not know the hold on first emails. Then use signed 0.4.67 and its lock on the current store after a fresh backup, and leave 0115 in place. Do not undo an import there. [RELEASE.md](RELEASE.md) gives the steps and limits.
+
 ## 0.4.67 — 2026-12-24
 
 - Taking back a lasting yes now holds also when an earlier yes was still on its way. That earlier yes still sends its own email once, but later ones no longer go out because of it.

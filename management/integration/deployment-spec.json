@@ -606,6 +606,12 @@
       "name": "0114_business_opens.sql",
       "sha256": "d17f3c46eecf9fcdacdfa04ea862df69d6112d12f94b8ad49c0696e8a54e8783",
       "sql": "-- One-time grants with which a linked Business opens Orbit for its owner (0050 of Base's default seed). They live for a\n-- minute, are used once and never travel with an archive. Base forgets them when the owner's row is deleted; here\n-- oa_operators is a view, so the trigger stands on operators. Only adds and can run again.\nCREATE TABLE IF NOT EXISTS oa_business_opens (\n id TEXT PRIMARY KEY NOT NULL, token_hash TEXT NOT NULL UNIQUE,\n operator_id TEXT NOT NULL, operator_version INTEGER NOT NULL,\n created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, consumed_at INTEGER,\n issuer_origin TEXT NOT NULL, tool_origin TEXT NOT NULL\n);\nCREATE INDEX IF NOT EXISTS oa_business_opens_operator ON oa_business_opens(operator_id);\nCREATE TRIGGER IF NOT EXISTS oa_forget_business_opens AFTER DELETE ON operators\n BEGIN DELETE FROM oa_business_opens WHERE operator_id=OLD.id; END;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_search_forgets_erased.sql",
+      "sha256": "83754384e27544b60848d95e9ad20b011ba8c5b12846f70658be7e56c0b4b20b",
+      "sql": "-- A search index used to keep the words of a deleted row until it next tidied itself, so the name of an erased person\n-- could still be read in it, though no search found it. From now on the words go together with the row.\nINSERT INTO record_search(record_search,rank) VALUES('secure-delete',1);\nINSERT INTO timeline_search(timeline_search,rank) VALUES('secure-delete',1);\nINSERT INTO record_search_fields(record_search_fields,rank) VALUES('secure-delete',1);\n-- The words of whoever was erased before this go now: each index is written anew, without what was deleted.\nINSERT INTO record_search(record_search) VALUES('optimize');\nINSERT INTO timeline_search(timeline_search) VALUES('optimize');\nINSERT INTO record_search_fields(record_search_fields) VALUES('optimize');\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -5,7 +5,7 @@ import {customerSignalSql} from '../signals/test-events';
 /** How every reader names them beside its deals. */
 export const noDealYetLabel = 'People being approached, no deal yet';
 /** The same in a sentence, after the number of deals. */
-export const noDealYetMeaning = 'Someone the company approaches, by a letter or as a lead an agent found, has an open record without a value. It is not counted as a deal until they answer, someone gives it a value or an expected close date, moves its stage, records a proposal, a call or a meeting on it, or a person edits it. A deal a person entered, a form opened or an import brought always counts, with or without a value.';
+export const noDealYetMeaning = 'Someone the company approaches, by a letter or as a lead an agent found, has an open record without a value. It is not counted as a deal until they answer, someone gives it a value or an expected close date, moves its stage, records a proposal, a call or a meeting on it, a person edits it, or it is closed as won or lost. A deal a person entered, a form opened or an import brought always counts, with or without a value.';
 
 const entry = (deal:string, which:string) => `EXISTS(SELECT 1 FROM timeline_entry_records r JOIN timeline_entries t ON t.id=r.timeline_entry_id
   WHERE r.record_type='opportunity' AND r.record_id=${deal}.id AND (${which}))`;
