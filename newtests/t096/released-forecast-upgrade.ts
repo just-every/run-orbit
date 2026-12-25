@@ -19,6 +19,7 @@ import {preOptOutCapabilityCatalog} from '../../src/core/features/records/archiv
 import {preLibraryCatalog} from '../../src/core/features/records/library-archive-compatibility';
 import {validateFoldManifest} from '../../src/core/features/records/archive-fold-validation';
 import {currentTable} from './renamed-tables';
+import {searchLayoutHolds} from '../../tests/support/search-layout-proof';
 
 /** Read historical schema without requiring the current generation's later tables. */
 async function releasedCatalog(db:D1Database){
@@ -40,11 +41,7 @@ async function snapshot(db:D1Database){
  for(const {name} of names){const columns=(await db.prepare(`PRAGMA table_info(${quote(name)})`).all<{name:string}>()).results.map(column=>column.name);tables.push({name,columns,rows:await rows(db,{name,columns})});}
  return tables;
 }
-// How a search index lays out its words is SQLite's, and a migration can have it tidied. Its rows are compared like all others, and SQLite checks that the words are those of the rows.
-const searchLayout=/^((?:record|timeline)_search(?:_fields)?)_(?:data|idx|config)$/;
-async function assertRetained(db:D1Database,tables:TableSnapshot[]){for(const table of tables){const name=await currentTable(db,table.name),index=searchLayout.exec(name)?.[1];
- if(index){await db.prepare(`INSERT INTO ${index}(${index},rank) VALUES('integrity-check',1)`).run();continue;}
- assert.deepEqual(await rows(db,{...table,name}),table.rows,`prior rows and every existing field retained in ${name}`);}}
+async function assertRetained(db:D1Database,tables:TableSnapshot[]){for(const table of tables){const name=await currentTable(db,table.name);if(!await searchLayoutHolds(db,name))assert.deepEqual(await rows(db,{...table,name}),table.rows,`prior rows and every existing field retained in ${name}`);}}
 function manifestFor(catalog:ArchiveTable[],before:TableSnapshot[],schemaHash:string,exportedAt:string){const counts=new Map(before.map(table=>[table.name,table.rows.length]));return{format:'orbit-export',version:3,generation:'orbit-fold-1',schemaHash,exportedAt,tables:catalog.map(table=>({name:table.name,columns:table.columns.map(column=>column.name),rows:counts.get(table.name)!})),rows:catalog.reduce((sum,table)=>sum+counts.get(table.name)!,0),parts:1};}
 
 export async function proveReleasedForecastUpgrade(){

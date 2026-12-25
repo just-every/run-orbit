@@ -4,6 +4,7 @@ import { priorCaptureUpgrade } from '../support/prior-capture-upgrade';
 import { createApp } from '../support/app';
 import { testAuth } from '../support/test-auth';
 import { eml } from '../support/capture-mail';
+import { searchLayoutHolds } from '../support/search-layout-proof';
 import { createSourceSecurity, payloadHash } from '../../src/core/platform/source-security';
 import { provePriorApprovalContinuity } from '../support/prior-opt-out-continuity';
 
@@ -19,7 +20,7 @@ test('CAPTURE-007 OUT-032 the capture migration upgrades a store from the previo
       const columns = originalColumns[table]!;
       assert.ok(columns.every(column => currentColumns[table]?.includes(column)), `${table} keeps every prior column`);
       const retained = after[table]!.map(encoded => { const row = JSON.parse(encoded); return JSON.stringify(Object.fromEntries(columns.map(column => [column, row[column]]))); }).sort();
-      assert.deepEqual(retained, before[table], `${table} keeps every prior row unchanged`);
+      if (!await searchLayoutHolds(target.db, table)) assert.deepEqual(retained, before[table], `${table} keeps every prior row unchanged`);
     }
     for (const encoded of after.drafts!) {
       const row = JSON.parse(encoded);
