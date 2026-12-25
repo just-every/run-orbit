@@ -1,3 +1,4 @@
+import {logUnexpected} from '../../../platform/unexpected-error';
 import {audit} from '../../records/shared';
 import {sha256} from '../../../../modules/import-kit/d1/index';
 import {Hono} from 'hono';
@@ -10,7 +11,7 @@ import {nextPage,pages,readPull,pullView,startPull} from './inventory';
 import {bundle} from './bundle';
 const options=z.object({owners:z.record(z.string().max(200),z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/).nullable()).default({}),stages:z.record(z.string().max(200),z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/)).default({}),contactability:z.enum(['mapped_permission','confirmed_contactable']).default('mapped_permission')}).strict();
 export function hubspotRoutes(db:D1Database,config:HubSpotConfig){const app=new Hono<{Variables:{operator:AuthenticatedOperator}}>();
- app.onError((error,c)=>error instanceof HubSpotError?c.json({error:error.message,retryAt:error.retryAt},error.status):c.json({error:'HubSpot import stopped. Review its saved checkpoint and connection settings.'},409));
+ app.onError((error,c)=>{if(error instanceof HubSpotError)return c.json({error:error.message,retryAt:error.retryAt},error.status);logUnexpected('hubspot',error);return c.json({error:'HubSpot import stopped. Review its saved checkpoint and connection settings.'},409);});
  app.use('*',async(c,next)=>{await owner(db,c.get('operator'));await next();});
  app.get('/connection',async c=>c.json(await connectionView(db)));
  app.post('/connection',async c=>{const parsed=z.object({token:z.string().trim().min(1).max(1000)}).strict().safeParse(await c.req.json());if(!parsed.success)throw new HubSpotError(400,'Enter the read-only HubSpot private-app token.');return c.json(await connect(db,config,c.get('operator'),parsed.data.token));});

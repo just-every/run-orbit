@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {defineTool,ToolRefusal,type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
+import {logUnexpected} from '../../platform/unexpected-error';
 import {importInput} from '../imports/contracts';
 import {importFailureWords} from '../imports/failure-words';
 import {importOwners} from '../imports/owners';
@@ -51,6 +52,7 @@ export function importTools(bindings:PlatformBindings) {
       if(error instanceof ToolRefusal)throw error;
       if(error instanceof RecordError&&error.status===403)throw new ToolRefusal('import_authority_ended','This import was started for somebody who is no longer a full user here, or its agent was stopped or paused.',{next:'The owner can check the agent and the person on the Agents page.'});
       if(error instanceof RecordError)throw error.status===404?refused('resource_unavailable'):new ToolRefusal('import_stopped',error.message,{next:'Read the review with orbit.imports.read, or plan again.'});
+      logUnexpected('imports',error);
       throw new ToolRefusal('import_stopped',importFailureWords(error as Error),{next:'Read the review with orbit.imports.read, or plan again.'});
     }
   }
