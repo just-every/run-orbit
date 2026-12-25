@@ -4,6 +4,7 @@ import {heard} from '../ingestion/sales-targets';
 import {websiteEnquiryBasis} from '../ingestion/source-authority';
 import {websiteMarketingSql,websiteReplySql} from '../ingestion/website-consent';
 import {carriedStopStatement} from '../records/company-stops';
+import {formerOwnersSql} from '../records/former-addresses';
 import {activeProof,erasedMailboxAction,keptStops,placeWords,privacyMatcher,stopProofs,suppressionContextFence,suppressionProof,type StopProof} from '../records/suppression';
 import {clearedAt,knownStops,toldAmong} from './company-stop-list';
 import {readStops,STOPS_AT_ONCE,type Stop} from './company-stops';
@@ -18,7 +19,7 @@ const best=<T extends {at:string}>(kept:Map<string,T>,tokens:readonly string[])=
 /** What Orbit records of a stop in its own places (a link, a reply, an agent, an import, the relay) gets its proof here, before the list is read or
  * added to. The proof's place in the audit trail is the order in which Orbit learned of it. Somebody who says stop again gets one more, so the later
  * time comes after every mark given out. */
-async function rememberStops(db:D1Database){
+export async function rememberStops(db:D1Database){
  const {active,tokens,asked}=await knownStops(db),kept=await keptStops(db);
  const missing=[...asked].flatMap(([{email},{at,said,again,said_to}])=>{
   const own=tokens.get(email)!,standing=best(kept,own),heard=standing?again:said??at;
@@ -66,11 +67,14 @@ const yeses=`SELECT entity_id AS contact_id,occurred_at AS at FROM audit_entries
   WHERE s.type='form.submitted' AND substr(s.source_id,1,5)='form:' AND json_extract(s.payload_json,'$.contactBasis.kind')='inquiry' AND json_extract(s.payload_json,'$.contactBasis.accepted')=1
  UNION ALL SELECT l.record_id,s.occurred_at FROM signals s JOIN signal_links l ON l.signal_id=s.id AND l.record_type='contact'
   WHERE s.type='form.submitted' AND s.linking_basis='${websiteEnquiryBasis}' AND (${websiteReplySql} OR ${websiteMarketingSql})`;
-interface Person{id:string;email:string;contactability:string}
-/** Contacts at these addresses, one row for each address they have. */
+/** `former`: an address they had before. `theirs`: somebody else has it now, and a yes from there is not this person's. */
+interface Person{id:string;email:string;contactability:string;former:number;theirs:number}
+/** Contacts who have or had these addresses, one row for each address they have and for each of these they had. */
 const peopleAt=async(db:D1Database,emails:readonly string[])=>(await db.prepare(`WITH addresses(id,email) AS (SELECT id,lower(trim(email)) FROM contacts WHERE email IS NOT NULL
-  UNION SELECT survivor_id,lower(trim(identity_key)) FROM record_aliases WHERE record_type='contact')
- SELECT a.id,a.email,c.contactability FROM addresses a JOIN contacts c ON c.id=a.id WHERE a.id IN(SELECT id FROM addresses WHERE email IN(SELECT value FROM json_each(?)))`)
+  UNION SELECT survivor_id,lower(trim(identity_key)) FROM record_aliases WHERE record_type='contact'),
+ had(id,email) AS (SELECT id,address FROM (${formerOwnersSql('?1')}) EXCEPT SELECT id,email FROM addresses)
+ SELECT a.id,a.email,c.contactability,0 AS former,0 AS theirs FROM addresses a JOIN contacts c ON c.id=a.id WHERE a.id IN(SELECT id FROM addresses WHERE email IN(SELECT value FROM json_each(?1)) UNION SELECT id FROM had)
+ UNION ALL SELECT had.id,had.email,c.contactability,1,EXISTS(SELECT 1 FROM addresses now WHERE now.email=had.email) FROM had JOIN contacts c ON c.id=had.id`)
  .bind(JSON.stringify(emails)).all<Person>()).results;
 async function yesTimes(db:D1Database,people:readonly Person[]){
  const latest=new Map<string,string>(),cleared=await clearedAt(db);
@@ -79,7 +83,7 @@ async function yesTimes(db:D1Database,people:readonly Person[]){
   const time=Date.parse(row.at??'');if(Number.isNaN(time))continue;
   const at=new Date(time).toISOString();if(at>(row.withdrawn??'')&&at>(latest.get(row.id)??''))latest.set(row.id,at);
  }
- return (email:string,tokens:readonly string[])=>[...tokens.flatMap(token=>cleared.get(token)??[]),...people.filter(person=>person.email===email).flatMap(person=>latest.get(person.id)??[])].sort().at(-1)??null;
+ return (email:string,tokens:readonly string[])=>[...tokens.flatMap(token=>cleared.get(token)??[]),...people.filter(person=>person.email===email&&!person.theirs).flatMap(person=>latest.get(person.id)??[])].sort().at(-1)??null;
 }
 /** The person's yes to this company's Orbit, if they gave one after that moment: a stop from before it does not undo it. */
 export async function laterYes(db:D1Database,email:string,at:string){
@@ -111,8 +115,10 @@ export async function takeStops(db:D1Database,write:D1Database,bearer:StopBearer
  const erased=(email:string,tokens:readonly string[])=>!people.some(person=>person.email===email)&&tokens.some(token=>erasedTokens.has(token));
  for(const stop of stops){
   // Whoever is stopped here stays so: a yes counts only for somebody Orbit may write to, or has no stop of.
-  const tokens=await match(stop.email),standing=best(kept,tokens),open=people.some(person=>person.email===stop.email&&person.contactability==='contactable'),yes_at=standing&&!open?null:yes(stop.email,tokens);
-  if(standing&&(standing.at>=stop.at||repeated(stop,tokens)))already.push({...stop,at:standing.at});else if(erased(stop.email,tokens)&&tokens.some(token=>active.has(token)))already.push(stop);else if(yes_at&&yes_at>stop.at)newer_yes.push({email:stop.email,yes_at});else taken.push(stop);
+  const tokens=await match(stop.email),standing=best(kept,tokens),open=people.some(person=>person.email===stop.email&&!person.theirs&&person.contactability==='contactable'),yes_at=standing&&!open?null:yes(stop.email,tokens);
+  // A stop Orbit took before it knew whose address this once was has not reached them yet.
+  const missed=people.some(person=>person.email===stop.email&&person.former&&person.contactability==='contactable')&&!(yes_at&&yes_at>stop.at);
+  if(standing&&!missed&&(standing.at>=stop.at||repeated(stop,tokens)))already.push({...stop,at:standing.at});else if(erased(stop.email,tokens)&&tokens.some(token=>active.has(token)))already.push(stop);else if(yes_at&&yes_at>stop.at)newer_yes.push({email:stop.email,yes_at});else taken.push(stop);
  }
  // One person's stop holds for every address Orbit knows of them.
  const given=new Map(taken.map(stop=>[stop.email,stop])),stopped=new Map<string,Carried>(),held=[...taken];
@@ -142,12 +148,12 @@ export async function takeStops(db:D1Database,write:D1Database,bearer:StopBearer
 /** Whoever is a contact becomes Do not contact and everything prepared for them stops, with the words for its page: when, where, not sent. */
 function contactStops(db:D1Database,bearer:StopBearer,held:readonly Stop[],people:readonly Person[],stopped:ReadonlyMap<string,Stop>){
  const at=new Date().toISOString(),emails=JSON.stringify(held.map(stop=>stop.email));
- const recipients=`SELECT id FROM contacts WHERE lower(trim(email)) IN(SELECT value FROM json_each(?)) OR id IN(SELECT survivor_id FROM record_aliases WHERE record_type='contact' AND lower(trim(identity_key)) IN(SELECT value FROM json_each(?)))`;
+ const recipients=`SELECT id FROM contacts WHERE lower(trim(email)) IN(SELECT value FROM json_each(?)) OR id IN(SELECT survivor_id FROM record_aliases WHERE record_type='contact' AND lower(trim(identity_key)) IN(SELECT value FROM json_each(?))) OR id IN(SELECT value FROM json_each(?))`,reached=[emails,emails,JSON.stringify([...stopped.keys()])];
  const words=JSON.stringify([...stopped].map(([id,stop])=>({id,words:stopNotice(stop)}))),said="(SELECT json_extract(value,'$.words') FROM json_each(?) WHERE json_extract(value,'$.id')=";
  const entries=[...stopped].filter(([id])=>people.some(person=>person.id===id&&person.contactability==='contactable')).map(([id,stop])=>({entry:createId(),id,source:stop.said_to,at:stop.at}));
  return [
-  ...stopContactFollowUps(db,recipients,[emails,emails],at,doNotContactReason),
-  db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE contactability<>'do_not_contact' AND id IN(${recipients})`).bind(at,emails,emails),
+  ...stopContactFollowUps(db,recipients,reached,at,doNotContactReason),
+  db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE contactability<>'do_not_contact' AND id IN(${recipients})`).bind(at,...reached),
   ...(stopped.size?['outbound_messages','record_mail_outbound_messages'].map(table=>db.prepare(`UPDATE ${table} SET failure=COALESCE(${said}${table}.contact_id),failure) WHERE state='cancelled' AND failure=? AND updated_at=?`)
    .bind(words,doNotContactReason,at)):[]),
   ...(stopped.size?['drafts','record_mail_drafts'].map(table=>db.prepare(`UPDATE ${table} SET stale_reason=COALESCE(${said}${table}.recipient_contact_id),stale_reason) WHERE is_stale=1 AND stale_reason=? AND updated_at=?`)

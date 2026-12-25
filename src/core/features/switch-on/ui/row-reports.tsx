@@ -11,3 +11,14 @@ export function RowReports({reports}:{reports:StoredReading['reports']}) {
     {report.rows.length>12 ? <details><summary>Row numbers</summary><p>{report.rows.join(', ')}</p></details> : <span>Row{report.rows.length===1 ? '' : 's'} {report.rows.join(', ')}.</span>}
   </li>)}</ul>;
 }
+
+/** Which rows stop somebody, and which of them say only that the mail failed. */
+export function StopRows({reading:{stopRows=[],undeliveredRows}}:{reading:Pick<StoredReading,'stopRows'|'undeliveredRows'>}) {
+  if (!stopRows.length) return null;
+  if (!undeliveredRows) return <details><summary>Rows with stops</summary><p>{stopRows.join(', ')}</p></details>;
+  const others = stopRows.filter(row=>!undeliveredRows.includes(row));
+  return <details><summary>Rows with stops</summary>
+    {others.length>0 && <p>Wants no more email, or no reason given: {others.join(', ')}</p>}
+    {undeliveredRows.length>0 && <p>Mail could not be delivered: {undeliveredRows.join(', ')}</p>}
+  </details>;
+}

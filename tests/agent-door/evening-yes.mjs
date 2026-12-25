@@ -324,18 +324,33 @@ try {
   await hold(false); await tick();
   assert.equal(sends.length,11);
   assert.deepEqual([patient.person,soon].map(({email}) => sends.filter(sent => sent.personalizations[0].to[0].email===email).length),[1,1]);
+  // Two more that the owner approved for later wait too. The old tool will write to one of them in the meantime.
+  const [untouched,overtaken] = [await lead(),await lead()];
+  for (const person of [untouched,overtaken]) assert.equal((await press(person,{scheduledAt:instant(7,17.2)})).state,'scheduled');
   await hold(true);
+  await at(7,17.5,each); await tick();
+  assert.equal(sends.length,11);
   const waiting = await first(await lead());
   await owner(waiting); await waits(waiting,instant(9,8),'no first email');
   await at(8,17,each); await tick();
   assert.equal(sends.length,11);
-  // The day has passed and its sends are loaded: the approved email goes once, and the scheduled one at its time.
-  await at(9,8+1/60,each); await oldList();
+  // The day has passed, and its sends are not loaded yet: the old tool may have written to anybody meanwhile, so all of them wait on.
+  await at(9,8+1/60,each); await tick();
+  assert.equal(sends.length,11);
+  const stateOf = async person => (await operator('workbench/opportunities/'+person.opportunityId+'/messages')).messages[0];
+  assert.match((await stateOf(untouched)).failure,/its log is loaded only up to .* Load its last log/);
+  // Its log names one of them. The others go once, that one goes back to its author, and the scheduled one goes at its time.
+  await done('switch_on.load_sends',{name:'old-tool.csv',csv:`to,sent_at\n${overtaken.email},${instant(8,12)}`,coveredTo:new Date().toISOString(),sendsUntil:lastDay,idempotency_key:key()},'prospects:write');
   await tick(); await Promise.all([tick(),tick()]);
-  assert.deepEqual([sends.length,to(),(await receipt((await waiting.again()).data.id)).state],[12,waiting.person.email,'accepted']);
+  assert.equal(sends.length,13);
+  assert.equal((await receipt((await waiting.again()).data.id)).state,'accepted');
+  assert.deepEqual([waiting.person,untouched,overtaken].map(({email}) => sends.filter(sent => sent.personalizations[0].to[0].email===email).length),[1,1,0]);
+  const returned = await stateOf(overtaken);
+  assert.equal(returned.state,'draft');
+  assert.match(returned.failure,/your old tool wrote to this person after you approved/);
   assert.equal((await done('start.read',{},'records:read')).old_tool.firstEmailsHeld,null);
   await at(9,10+1/60); await tick();
-  assert.equal(sends.length,13);
+  assert.equal(sends.length,14);
   said('the old tool has stopped','every first email that waited went once');
   // The choice ended with that day: a later file that names another last day does not bring it back.
   assert.equal((await oldList(instant(20,9).slice(0,10))).oldTool.firstEmailsHeld,null);
@@ -349,7 +364,7 @@ try {
   const [ended] = (await operator('workbench/opportunities/'+halted.person.opportunityId+'/messages')).messages;
   assert.equal(ended.state,'draft');
   assert.match(ended.failure,/stopped or paused agents/);
-  assert.equal(sends.length,13);
+  assert.equal(sends.length,14);
   said('Business Stop',ended.failure);
   console.log('PASS a yes at any hour counts, and the email leaves once in the recipient’s hours or not at all');
 } finally { await worker.dispose(); await clock.dispose(); }

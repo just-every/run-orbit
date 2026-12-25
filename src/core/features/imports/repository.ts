@@ -11,6 +11,8 @@ import { prepareImport } from './planner';
 import {stillInOrbit} from './loaded-before';
 import { targets,sql } from './targets';
 import { prepareUndo } from './undo';
+import {permissionHolds,stopRemove} from './targets-stop';
+import {rememberStops} from '../outreach/stops';
 import {reviewStatements,reviewPlan} from './reviews';
 import {importOwnerSummary} from './owners';
 import {importReviewRows} from './review-labels';
@@ -27,7 +29,7 @@ async function inSteps<T>(step:(batchSize:number)=>Promise<T>,first=stepRows){
 }
 export class ImportRepository {
  constructor(readonly db:D1Database,readonly actor:ImportActor){}
- context(namespace:string,review?:{id:string;fingerprint:string;currency?:string},undo=false):D1ImportContext{return{destination:'workspace',namespace,mappingVersion:'orbit-csv-v1',batchSize:10,maxBatches:1,reversalPolicy:'preserve-conflicts',storage:{database:this.db,targets:{...targets,write:target=>ownerKinds.includes(target.targetKind)?writeOwnerTarget(target,undo?this.actor.operatorId:undefined):targets.write(target),remove:(destination,kind,id)=>ownerKinds.includes(kind)?removeOwnerTarget(kind,id,undo?this.actor.operatorId:undefined):targets.remove(destination,kind,id),preparePreservedUndo:prepareUndo}},authorization:{principalId:this.actor.operatorId,predicate:(_action,destination)=>{if(destination!=='workspace')return sql('0');const p=importAuthority(this.actor);
+ context(namespace:string,review?:{id:string;fingerprint:string;currency?:string},undo?:{released:string[]}):D1ImportContext{return{destination:'workspace',namespace,mappingVersion:'orbit-csv-v1',batchSize:10,maxBatches:1,reversalPolicy:'preserve-conflicts',storage:{database:this.db,targets:{...targets,write:target=>ownerKinds.includes(target.targetKind)?writeOwnerTarget(target,undo?this.actor.operatorId:undefined):targets.write(target),remove:(destination,kind,id)=>ownerKinds.includes(kind)?removeOwnerTarget(kind,id,undo?this.actor.operatorId:undefined):kind==='suppression'?stopRemove(id,undo?.released):targets.remove(destination,kind,id),preparePreservedUndo:prepareUndo}},authorization:{principalId:this.actor.operatorId,predicate:(_action,destination)=>{if(destination!=='workspace')return sql('0');const p=importAuthority(this.actor);
   if(!review)return p;
   const connection=connectedReviewAuthority(review.id);
   const currency=review.currency?sql("EXISTS(SELECT 1 FROM workspace_settings WHERE id='workspace' AND currency=?)",review.currency):sql("1");
@@ -77,8 +79,11 @@ export class ImportRepository {
  if(job.state==='completed')await this.db.batch([importOwnerNotice(this.db,job.id,this.actor.operatorId,importAuthority(this.actor))]);
  return {id,job};
  }
- async undo(id:string){const row=await this.review(id),context=this.context(row.namespace,undefined,true);if(!row.job_id){const p=importAuthority(this.actor);await this.db.prepare(`DELETE FROM crm_import_reviews WHERE id=? AND actor_id=? AND ${p.sql}`).bind(id,this.actor.operatorId,...p.params!).run();return {id,job:null};}
- const current=await readD1ImportJob(row.job_id,context),reverse=['completed','undoing','undone'].includes(current.state)?undoD1Import:rollbackD1Import,job=await inSteps(batchSize=>reverse(current.id,{...context,batchSize}));
+ async undo(id:string){const row=await this.review(id),context=this.context(row.namespace,undefined,{released:row.job_id&&row.plan_json!=='null'?permissionHolds(JSON.parse(row.plan_json)):[]});if(!row.job_id){const p=importAuthority(this.actor);await this.db.prepare(`DELETE FROM crm_import_reviews WHERE id=? AND actor_id=? AND ${p.sql}`).bind(id,this.actor.operatorId,...p.params!).run();return {id,job:null};}
+ const current=await readD1ImportJob(row.job_id,context);
+ // Whoever asked to be left alone keeps the time and the place of it once the import's own list is gone.
+ if(!['undoing','undone','rolling_back','rolled_back'].includes(current.state))await rememberStops(this.db);
+ const reverse=['completed','undoing','undone'].includes(current.state)?undoD1Import:rollbackD1Import,job=await inSteps(batchSize=>reverse(current.id,{...context,batchSize}));
  if(['undone','rolled_back'].includes(job.state)){const p=importAuthority(this.actor);await this.db.batch([this.db.prepare(`UPDATE crm_import_reviews SET safety_pending=0 WHERE id=? AND ${p.sql}`).bind(id,...p.params!),withdrawImportOwnerNotice(this.db,job.id,p)]);}
  return{id,job,undo:await this.undoReport(row.job_id,context)};
  }

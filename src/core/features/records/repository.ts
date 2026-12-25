@@ -164,7 +164,8 @@ export class RecordsRepository extends RecordSeedRepository {
   const fieldHistory=before&&kind==='opportunity'?changedText(before,data,typedSave.fields,['owner_id','stage_id']):changes;
   const history=associationsChanged?{text:[fieldHistory&&'text' in fieldHistory?fieldHistory.text:null,'Changed Associated contacts'].filter(Boolean).join('\n')}:fieldHistory;
   if(history)statements.push(...timeline(this.db,actor,kind,id,before?'record.updated':'record.created',{...history,...(options.workflowContactIds?.length?{contactIds:options.workflowContactIds}:{})}));
-  statements.push(audit(this.db,actor,before?'record.updated':'record.created',kind,id));
+  // The address somebody leaves is still theirs when it is stopped or erased later: see former-addresses.ts. It goes when they are erased.
+  statements.push(audit(this.db,actor,before?'record.updated':'record.created',kind,id,kind==='contact'&&before?.email_key&&before.email_key!==key?{formerEmail:before.email}:{}));
   return {id,statements,key,keyColumn,kind,changed:true};
  }
  async save(kind:RecordKind,input:unknown,actor:string,id?:string,options:{ordinaryEdit?:boolean;createId?:string;workflowContactIds?:string[];expectedRecord?:Record<string,any>}={}){

@@ -3,6 +3,7 @@ import {ids,nativeId,type Row} from './source';
 import {tables,type NativeValue} from './targets';
 import {readUndoTargets} from './undo-targets';
 import {mailboxListSql} from './mailboxes';
+import {formerOwners} from '../records/former-addresses';
 
 /** What an earlier import under the same name brought for a row. `same`: the row and its record are as they were then, and `value` is what
  * was saved. `differs`: one of them changed, and `now` is the record as Orbit holds it. */
@@ -31,13 +32,10 @@ export async function pointedRecords(db:D1Database,namespace:string,rows:Row[]){
  }
  return found;
 }
-/** The people in Orbit whom any earlier import brought under one of these addresses, whatever address they have now. */
-export async function broughtUnder(db:D1Database,addresses:string[]){
- if(!addresses.length)return [];
- const wanted=JSON.stringify(addresses),brought=(await db.prepare(`SELECT id,lower(trim(json_extract(original_json,'$.row.email'))) AS address FROM crm_import_targets WHERE kind='contact' AND lower(trim(json_extract(original_json,'$.row.email'))) ${within}
-  UNION SELECT record_id,lower(trim(mailbox)) FROM crm_import_references WHERE record_kind='contact' AND lower(trim(mailbox)) ${within}`).bind(wanted,wanted).all<{id:string;address:string}>()).results;
- const record=await living(db,'contact',brought.map(row=>row.id));
- return brought.flatMap(({id,address})=>{const now=record(id);return now?[{...now,address}]:[];});
+/** The people in Orbit who had one of these addresses, with every address they have now. */
+export async function knownUnder(db:D1Database,addresses:string[]){
+ const had=await formerOwners(db as unknown as Parameters<typeof formerOwners>[0],addresses),record=await living(db,'contact',had.map(row=>row.id));
+ return had.flatMap(({id,address})=>{const now=record(id);return now?[{...now,address}]:[];});
 }
 
 /** A saved stop is used again only while everything it covers is as it left it. Otherwise the file's stops get a new one beside it. */
@@ -143,9 +141,11 @@ const nameInFile=(row:Row)=>row.data.title||row.data.name||[row.data.first_name,
 export interface ChangedRow {row:Row;now:NativeValue;differences:Difference[]}
 export interface SecondLoading {
  changed:{kind:string;artifact:string;row:number;name:string;differences:{field:string;orbit:string;file:string}[]}[];
- gone:{kind:string;count:number;names:string[]}[];
+ gone:{kind:string;count:number;names:string[];ids:string[]}[];
  otherImport?:{name:string;rows:number};
  stopped:string[];
+ /** The same people as records, because two can have one name. */
+ stoppedIds:string[];
 }
 /** What the person who loads a newer export should know before anything is applied. The values are told once, in the answer to the dry run:
  * the saved plan keeps only the names of the fields, so that erasing a person leaves no copy behind. */
@@ -173,7 +173,7 @@ export async function secondLoading(db:D1Database,namespace:string,rows:Row[],ch
  const loaded=new Set(rows.map(row=>`${row.kind}:${row.id}`)),kinds=[...new Set(rows.map(row=>row.kind))];
  const missing=own.filter(row=>kinds.includes(row.kind)&&!loaded.has(`${row.kind}:${row.source}`)),missingNames=await namesOf(db,missing.map(row=>row.id));
  const notes=new Set((await db.prepare(`SELECT id FROM timeline_entries WHERE id ${within}`).bind(JSON.stringify(missing.map(row=>row.id))).all()).results.map(row=>row.id));
- const gone=kinds.flatMap(kind=>{const still=missing.filter(row=>row.kind===kind&&(missingNames.has(row.id)||notes.has(row.id)));return still.length?[{kind,count:still.length,names:still.flatMap(row=>missingNames.get(row.id)??[]).slice(0,10)}]:[];});
+ const gone=kinds.flatMap(kind=>{const still=missing.filter(row=>row.kind===kind&&(missingNames.has(row.id)||notes.has(row.id)));return still.length?[{kind,count:still.length,names:still.flatMap(row=>missingNames.get(row.id)??[]).slice(0,10),ids:still.map(row=>row.source)}]:[];});
  // The same record IDs under another name are most likely the same tool, about to come in a second time.
  const vendor=namespace.split(':',2).join(':')+':';
  let otherImport:SecondLoading['otherImport'];
@@ -186,6 +186,6 @@ export async function secondLoading(db:D1Database,namespace:string,rows:Row[],ch
  return {
   changed:changed.map(({row,now,differences})=>({kind:row.kind,artifact:row.source.location.artifact,row:row.source.location.row!,name:names.get(now.row.id)??String(parsed(now.row.payload_json).subject||parsed(now.row.payload_json).text||row.id).slice(0,60),
    differences:differences.map(difference=>({field:difference.field,orbit:told(difference,'orbit',row),file:told(difference,'file',row)}))})),
-  gone,...otherImport?{otherImport}:{},stopped:stopped.map(id=>names.get(id)??id),
+  gone,...otherImport?{otherImport}:{},stopped:stopped.map(id=>names.get(id)??id),stoppedIds:stopped,
  };
 }

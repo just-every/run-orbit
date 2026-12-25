@@ -67,14 +67,19 @@ async function review(request:RequestOrbit, source:PipedriveExport, places:Retur
 }
 
 /** What the reviews say together about a newer export. A review knows only its own rows, so what is gone from the export
- * is told for a kind of record when one of them held every row of it. */
-function together(items:Item[], checked:{batch:Batch; secondLoading:SecondLoading}[]):Omit<Second,'changed'>{
+ * is told for a kind of record when one of them held every row of it. A row that stays behind is still in the export. */
+function together({items,rejected}:PipedriveExport, checked:{batch:Batch; secondLoading:SecondLoading}[]):Omit<Second,'changed'>{
  const rows = (kind:string, of:Iterable<Item>) => [...of].filter(item=>item.kind===kind).length, other = checked.find(({secondLoading})=>secondLoading.otherImport)?.secondLoading.otherImport;
- // Somebody named in two reviews is one person. Two people of one name stand twice in the same review.
- const stopped = new Map<string,number>();
- for(const {secondLoading} of checked) for(const [name,own] of Map.groupBy(secondLoading.stopped,name=>name)) stopped.set(name,Math.max(stopped.get(name)??0,own.length));
- return {stopped:[...stopped].flatMap(([name,count])=>Array<string>(count).fill(name)),
-  gone:[...new Set(items.map(item=>item.kind))].flatMap(kind=>checked.find(({batch})=>rows(kind,batch.items.values())===rows(kind,items))?.secondLoading.gone.filter(row=>row.kind===kind) ?? []),
+ // Somebody named in two reviews is one person, and two people can have one name.
+ const stopped = new Map(checked.flatMap(({secondLoading:{stopped:names,stoppedIds}})=>stoppedIds.map((id,index)=>[id,names[index]!] as const)));
+ const behind = new Set(rejected.filter(row=>row.kind==='deal').map(row=>row.id));
+ const really = (row:SecondLoading['gone'][number]) => {
+  if(row.kind!=='deal') return [row];
+  const ids = row.ids.filter(id=>!behind.has(id));
+  return ids.length ? [{...row,ids,count:ids.length,names:row.names.filter((_,index)=>!behind.has(row.ids[index]!))}] : [];
+ };
+ return {stopped:[...stopped.values()],
+  gone:[...new Set(items.map(item=>item.kind))].flatMap(kind=>checked.find(({batch})=>rows(kind,batch.items.values())===rows(kind,items))?.secondLoading.gone.filter(row=>row.kind===kind).flatMap(really) ?? []),
   ...other ? {otherImport:checked.length===1 ? other : {name:other.name}} : {}};
 }
 
@@ -89,7 +94,7 @@ export async function planMove(request:RequestOrbit, source:PipedriveExport){
  }));
  const outcomes = new Map<Item,Outcome>();
  for(const outcome of checked.flatMap(result=>result.outcomes)) if(outcomes.get(outcome.item)?.status!=='rejected') outcomes.set(outcome.item,outcome);
- return report(source,[...outcomes.values()],together(source.items,checked));
+ return report(source,[...outcomes.values()],together(source,checked));
 }
 
 /** Rejected rows must be the ones the owner read about. Anything new stops the move before that part is applied.

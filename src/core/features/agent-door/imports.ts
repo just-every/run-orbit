@@ -121,7 +121,7 @@ export function importTools(bindings:PlatformBindings) {
     },
   }),defineTool({
     name:'orbit.imports.undo',title:'Take an import back',
-    description:'Take the next part of an import back out of Orbit, by its review id. Repeat with a new idempotency_key until job.state is undone or rolled_back. What somebody changed since, and what hangs on it, stays and is named in undo. A review that was never applied is deleted, and job is null. This also works while the owner has imports turned off.',
+    description:'Take the next part of an import back out of Orbit, by its review id. Repeat with a new idempotency_key until job.state is undone or rolled_back. What somebody changed since, and what hangs on it, stays and is named in undo. Every stop it brought stays too; only a hold for a missing permission ends, for people who leave with it. A review that was never applied is deleted, and job is null. This also works while the owner has imports turned off.',
     scope:'imports:write',readOnly:false,classes:['standard','destructive'],clauses:['RECORD-008','MIGRATE-001','MIGRATE-002'],untrusted:true,
     inputSchema:objectSchema({id}),outputSchema,
     // The first step is the decision. The rest carries it out, and a review that brought nothing in destroys nothing.
@@ -137,7 +137,7 @@ export function importTools(bindings:PlatformBindings) {
     },
     summary:(args,ctx)=>step(async()=>{
       const row=await (await repository(ctx)).review(args.id as string);
-      return {target:{id:args.id as string,name:`Take back the import from ${from(row.namespace)}`},items:['Records it brought in leave Orbit. What somebody changed since stays.']};
+      return {target:{id:args.id as string,name:`Take back the import from ${from(row.namespace)}`},items:['Records it brought in leave Orbit. What somebody changed since stays.','Every stop it brought stays: whoever unsubscribed, asked for no email, bounced or was on a list is still Do not contact. Only a hold because the file gave no permission ends, for people who leave with the import.']};
     }),
     run:async(args,ctx)=>{
       const repo=await repository(ctx);

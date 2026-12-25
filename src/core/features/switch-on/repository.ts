@@ -63,7 +63,7 @@ export class SwitchOnRepository {
       reports.push({kind:'refused',reason:'this person was erased from Orbit',rows:[...new Set(rows)].sort((a,b)=>a-b)});
     }
     const stored:StoredReading = {rows:reading.rows,reports,columns:reading.columns as Record<string,string>,guessed:reading.guessed,ignored:reading.ignored,dateOrder:reading.dateOrder,timezone,
-      stopped:stops.length,stopRows,replied:reading.replied.filter(email=>!erased.has(email)).length,...(input.sendsUntil ? {sendsUntil:input.sendsUntil} : {})};
+      stopped:stops.length,stopRows,undeliveredRows:reading.undeliveredRows.filter(row=>stopRows.includes(row)),replied:reading.replied.filter(email=>!erased.has(email)).length,...(input.sendsUntil ? {sendsUntil:input.sendsUntil} : {})};
     const times = sends.flatMap(send=>send.sentAt ? [send.sentAt] : []).sort();
     const coveredFrom = [times[0],input.coveredFrom].filter(Boolean).sort()[0] ?? null, coveredTo = [times.at(-1),input.coveredTo].filter(Boolean).sort().at(-1) ?? null;
     const prints = await Promise.all(sends.map(send=>payloadHash(sendIdentity(send))));
@@ -82,7 +82,7 @@ export class SwitchOnRepository {
         CASE WHEN json_extract(?8,'$.sendsUntil') IS NOT NULL AND ${heldUntilSql}>=?9 THEN json_set(?8,'$.firstEmailsWait',json('true')) ELSE ?8 END)`)
         .bind(id,input.name,contentHash,actor.agent,at,coveredFrom,coveredTo,JSON.stringify(stored),dayOn(now,zone)),
       ...(input.sendsUntil ? lookAgain(this.db,at) : []),
-      ...await loggedStops(this.db,stops,at),
+      ...await loggedStops(this.db,stops,reading.undelivered,at),
       ...this.insertSends(id,sends,prints),
       audit(this.db,actor.operatorId,'switch_on.log_loaded','outside_send_log',id,{sends:sends.length,rows:reading.rows,stopped:stops.length}),
     ]);
@@ -137,7 +137,7 @@ export class SwitchOnRepository {
     await this.db.batch([
       this.db.prepare(`UPDATE outside_send_logs SET reading_json=${wait ? "json_set(reading_json,'$.firstEmailsWait',json('true'))" : "json_remove(reading_json,'$.firstEmailsWait')"}
         WHERE json_extract(reading_json,'$.sendsUntil') IS NOT NULL`),
-      ...lookAgain(this.db,at),
+      ...lookAgain(this.db,at,!wait),
       audit(this.db,actor.operatorId,'switch_on.first_emails_wait','outside_send_log','old-tool',{wait}),
     ]);
     return {wait};

@@ -1,4 +1,6 @@
 import {nativeMailDatabase} from '../outreach/record-mail-storage';
+import {customerSignalSql} from '../signals/test-events';
+import {loggedSince} from './logged-contact';
 import {sendTimes} from './send-times';
 
 /** An old tool that keeps sending beside Orbit. `loadedTo` is how far the loaded logs reach and `neededTo` how far
@@ -39,13 +41,12 @@ export async function readOldTool(db:D1Database, now:Date):Promise<OldTool|null>
 
 const stores = ['outbound_messages','record_mail_outbound_messages'];
 
-/** What holds a person's own or a scheduled email: the choice above, when Orbit has no conversation with the recipient yet. */
-export async function firstEmailHold(db:D1Database, draft:string, now:Date) {
-  const root = nativeMailDatabase(db), tool = await readOldTool(root,now);
-  if (!tool?.firstEmailsHeld) return null;
-  const contact = await db.prepare('SELECT recipient_contact_id FROM drafts WHERE id=?').bind(draft).first<string>('recipient_contact_id');
-  const begun = await root.prepare(`SELECT 1 FROM contacts c WHERE c.id=? AND (
-      EXISTS(SELECT 1 FROM signal_links l JOIN signals s ON s.id=l.signal_id WHERE l.record_type='contact' AND l.record_id=c.id AND s.type IN('email.replied','email.sent','form.submitted','chat.started','meeting.booked','meeting.rescheduled','meeting.completed'))
+const recipientOf = (db:D1Database, draft:string) => db.prepare('SELECT recipient_contact_id FROM drafts WHERE id=?').bind(draft).first<string>('recipient_contact_id');
+
+/** Whether Orbit already has a conversation with a contact. An email that only a connected mailbox saw leaving starts none:
+ * the old tool may have sent it from there. */
+const hasConversation = (root:D1Database, contact:string|null) => root.prepare(`SELECT 1 FROM contacts c WHERE c.id=? AND (
+      EXISTS(SELECT 1 FROM signal_links l JOIN signals s ON s.id=l.signal_id WHERE l.record_type='contact' AND l.record_id=c.id AND s.type IN('email.replied','form.submitted','chat.started','meeting.booked','meeting.rescheduled','meeting.completed') AND ${customerSignalSql()})
       OR EXISTS(SELECT 1 FROM marketing_form_submissions m WHERE m.contact_id=c.id)
       OR EXISTS(SELECT 1 FROM unlinked_replies u WHERE lower(trim(u.sender))=lower(trim(c.email)))
       OR EXISTS(SELECT 1 FROM timeline_entry_records r JOIN timeline_entries t ON t.id=r.timeline_entry_id AND t.kind='import.email'
@@ -54,9 +55,26 @@ export async function firstEmailHold(db:D1Database, draft:string, now:Date) {
       OR EXISTS(SELECT 1 FROM opportunity_contacts oc JOIN opportunities o ON o.id=oc.opportunity_id AND o.lifecycle='won' WHERE oc.contact_id=c.id)
       OR EXISTS(SELECT 1 FROM (${stores.map(table=>`SELECT contact_id,recipient_email,state FROM ${table}`).join(' UNION ALL ')}) mail
         WHERE mail.state IN('accepted','delivered','reconciling','delivery-unknown') AND (mail.contact_id=c.id OR lower(trim(mail.recipient_email))=lower(trim(c.email)))))`).bind(contact).first();
-  return begun ? null : {until:tool.stoppedFrom,words:tool.firstEmailsHeld};
+
+/** What holds a person's own or a scheduled email: the choice above, when Orbit has no conversation with the recipient yet. */
+export async function firstEmailHold(db:D1Database, draft:string, now:Date) {
+  const root = nativeMailDatabase(db), tool = await readOldTool(root,now);
+  if (!tool?.firstEmailsHeld) return null;
+  return await hasConversation(root,await recipientOf(db,draft)) ? null : {until:tool.stoppedFrom,words:tool.firstEmailsHeld};
 }
 
-/** Emails that wait for the old tool's last day are looked at again at once: the day or the choice has changed. */
-export const lookAgain = (db:D1Database, at:string) => stores.map(table=>db.prepare(`UPDATE ${table} SET next_attempt_at=?1,failure=NULL
+/** What a scheduled first email still waits for once nothing holds it. The old tool may have written to the same person after the
+ * approval: a loaded log that says so sends the email back to its author, and one that was held goes only when the log is complete. */
+export async function firstEmailOvertaken(db:D1Database, message:{draft_id:string;approved_at:string;failure:string|null}, now:Date) {
+  const root = nativeMailDatabase(db), contact = await recipientOf(db,message.draft_id);
+  if (!contact || await hasConversation(root,contact)) return null;
+  if (await loggedSince(root,contact,message.approved_at))
+    return {review:true,words:'Not sent: your old tool wrote to this person after you approved this email. Review it, then retry.'};
+  const tool = message.failure?.includes(heldWords) ? await readOldTool(root,now) : null;
+  return tool?.outOfDate ? {review:false,words:`${heldWords} That day has passed, but its log is loaded only ${tool.loadedTo ? `up to ${tool.loadedTo}` : 'without a date'}, so it may have written to this person since. Load its last log under Settings, Mail, Before you switch on, and this email goes.`} : null;
+}
+
+/** Emails that wait for the old tool's last day are looked at again at once: the day or the choice has changed. They stay
+ * marked as held, so that its last log still counts, unless the owner took the choice back. */
+export const lookAgain = (db:D1Database, at:string, released=false) => stores.map(table=>db.prepare(`UPDATE ${table} SET next_attempt_at=?1${released ? ',failure=NULL' : ''}
   WHERE state IN('draft','scheduled') AND next_attempt_at>?1 AND instr(failure,?2)>0`).bind(at,heldWords));

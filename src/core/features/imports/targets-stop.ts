@@ -1,4 +1,4 @@
-import { canonicalJson,type D1Database,type D1Sql,type TargetRow } from '../../../modules/import-kit/d1/index';
+import { canonicalJson,type D1Database,type D1Sql,type ImportPlan,type TargetRow } from '../../../modules/import-kit/d1/index';
 import {mailboxListSql} from './mailboxes';
 import {companyStopBindings,companyStopSql} from '../records/company-stops';
 const sql=(sql:string,...params:any[]):D1Sql=>({sql,params});
@@ -39,13 +39,19 @@ export function stopWrite(target:TargetRow){
  sql(`UPDATE outbound_messages SET state='cancelled',failure='Imported suppression' WHERE state IN('scheduled','queued') AND contact_id IN(${recipients})`,emails,emails,records),
  sql('INSERT INTO crm_import_stops VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,value_json=excluded.value_json',target.targetId,target.revision,canonicalJson(value))];
 }
-export function stopRemove(id:string){
- // Independent proofs belong to this contact's current primary/alias identities, not every mailbox in the atomic import group.
- const independent=`EXISTS(SELECT 1 FROM audit_entries proof WHERE ${active} AND proof.entity_id IN(SELECT value FROM json_each(j.value,'$.mailboxDigests')))`;
- return [
- sql("INSERT INTO runtime_controls(name,value) SELECT 'crm_privacy_fence',NULL WHERE EXISTS(SELECT 1 FROM privacy_matching_contexts WHERE context_id NOT IN(SELECT substr(json_extract(j.value,'$.mailboxDigest'),1,32) FROM crm_import_stops s,json_each(s.value_json,'$.proofs') j WHERE s.id=?))",id),
- sql("DELETE FROM audit_entries WHERE id IN(SELECT json_extract(value,'$.id') FROM crm_import_stops s,json_each(s.value_json,'$.proofs') WHERE s.id=?)",id),
- sql(`UPDATE contacts SET contactability=(SELECT json_extract(j.value,'$.prior') FROM crm_import_stops s,json_each(s.value_json,'$.contacts') j WHERE s.id=? AND json_extract(j.value,'$.id')=contacts.id) WHERE EXISTS(SELECT 1 FROM crm_import_stops s,json_each(s.value_json,'$.contacts') j WHERE s.id=? AND json_extract(j.value,'$.id')=contacts.id AND json_extract(j.value,'$.contactability_revision')=contacts.contactability_revision AND NOT ${independent})`,id,id),
- sql(`INSERT INTO runtime_controls(name,value) SELECT 'crm_stop_undo_fence',NULL WHERE EXISTS(SELECT 1 FROM crm_import_stops s,json_each(s.value_json,'$.contacts') j LEFT JOIN contacts c ON c.id=json_extract(j.value,'$.id') WHERE s.id=? AND (c.id IS NULL OR ${mailboxListSql('c')} IS NOT json_extract(j.value,'$.mailboxes') OR CASE WHEN ${independent} THEN c.contactability<>json_extract(j.value,'$.contactability') OR c.contactability_revision<>json_extract(j.value,'$.contactability_revision') ELSE c.contactability<>json_extract(j.value,'$.prior') OR c.contactability_revision<>json_extract(j.value,'$.contactability_revision')+1 END))`,id),
- sql('DELETE FROM crm_import_stops WHERE id=?',id)];
+/** The proofs of a plan that only hold back people whose file gave no permission, and who come in with it. Nobody said no there, and a permission
+ * column that was read wrongly would hold them back for good. A plan that does not tell them apart gives none. */
+export function permissionHolds(plan:ImportPlan){
+ const stop=plan.entries.flatMap(entry=>entry.effects).find(effect=>effect.targetKind==='suppression')?.value as unknown as StopValue|undefined;if(!stop?.asked)return [];
+ const said=new Set([...stop.asked,...stop.unsure??[]]),held=new Set<string>();
+ for(const {targetKind,value} of plan.entries.flatMap(entry=>entry.effects)){
+  if(targetKind!=='contact')continue;
+  const {row,suppressionTokens=[]}=value as any;
+  if(row.email&&!said.has(row.email.toLowerCase())&&JSON.parse(row.custom_fields_json).import_source?.mailStop==='unknown')for(const token of suppressionTokens)held.add(token);
+ }
+ return stop.proofs.filter(proof=>held.has(proof.mailboxDigest)).map(proof=>proof.id);
+}
+/** A no does not end because the file it came in was wrong: the proofs stay, and whoever is Do not contact stays so. Only `released` go. */
+export function stopRemove(id:string,released:string[]=[]){
+ return [sql('DELETE FROM audit_entries WHERE id IN(SELECT value FROM json_each(?))',JSON.stringify(released)),sql('DELETE FROM crm_import_stops WHERE id=?',id)];
 }

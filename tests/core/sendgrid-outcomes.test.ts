@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { isolatedDatabase } from '../support/isolated-database';
 import { createDependencies } from '../support/dependencies';
 import { createId } from '../../src/core/shared/ids';
@@ -12,7 +12,11 @@ import { createMailEventRoutes } from '../../src/core/features/outreach/provider
 import { signRelayBody } from '../../src/base/sendgrid-event-relay/crypto';
 import { signedReplies, replyForm, routeReply } from '../support/signed-reply';
 
-for (const status of [202, 408]) test(`SendGrid ${status} persists honest outcome, never resubmits, and reconciles real evidence`, async context => {
+test('SendGrid 202 and 408 persist honest outcome, never resubmit, and reconcile real evidence', async context => {
+  for (const status of [202, 408]) await outcome(context, status);
+});
+
+async function outcome(context: TestContext, status: number) {
   const platform = await isolatedDatabase();
   try {
     const db = platform.db, deps = createDependencies(db), actor = createId(), stage = createId();
@@ -110,4 +114,4 @@ for (const status of [202, 408]) test(`SendGrid ${status} persists honest outcom
       assert.equal(await humanReplies(), 1);
     }
   } finally { context.mock.timers.reset(); context.mock.restoreAll(); await platform.dispose(); }
-});
+}

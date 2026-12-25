@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
+import {test,type TestContext} from 'node:test';
 import {importCopies} from '../support/crm-import-privacy';
 import {launchFixture} from '../support/launch-fixture';
 import {suppressionHashes,suppressionPredicate} from '../../src/core/features/records/suppression';
 import {addNew,change,export1,grow,secondLoading} from '../support/second-loading-proof';
 
-test('RECORD-008 a second loading with one new opt-out completes and leaves earlier stops as they are',async()=>{
+/** A second loading with one new opt-out completes and leaves earlier stops as they are. */
+async function oneNewStop(){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   const one=await kit.load(export1());assert.equal((await one.apply())!.state,'completed');
   const letter=await f.message(await kit.idOf('contacts','name','Anke Brandt'),await kit.idOf('opportunities','title','Spring order'));
@@ -24,21 +25,29 @@ test('RECORD-008 a second loading with one new opt-out completes and leaves earl
   assert.equal((await three.apply())!.state,'completed');
   assert.deepEqual((await kit.people()).slice(0,2),['Anke Brandt|anke@kettle.example.com|do_not_contact|1','Cleo Dunn|cleo@thames.example.com|do_not_contact|1']);
   assert.equal((await three.undo()).state,'undone');
-  assert.deepEqual((await kit.people()).slice(0,4).map(row=>row.split('|')[2]),['do_not_contact','contactable','contactable','do_not_contact'],'Undo lifts only the stop that import brought');
+  assert.deepEqual((await kit.people()).slice(0,4).map(row=>row.split('|')[2]),['do_not_contact','do_not_contact','contactable','do_not_contact'],'Undo keeps the stop that import brought');
  }finally{await kit.done();await f.dispose();}
-});
+}
 
-test('RECORD-008 one row with an address that is not valid is listed and the others load',async()=>{
+/** One row with an address that is not valid is listed and the others load. */
+async function unreadableRow(){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   const files=export1();change(files,'Contacts.csv','p2','Email','jonas at kettle');
   const one=await kit.load(files);
   assert.deepEqual((one.review as any).rows.filter((row:any)=>row.status==='rejected').map((row:any)=>row.reason),['Email is invalid; provide one address per row.']);
   assert.equal((await one.apply())!.state,'completed');
   assert.deepEqual((await kit.people()).map(row=>row.split('|')[0]),['Anke Brandt','Cleo Dunn','Dora Ek']);
+  // Somebody typed a person in twice since. Neither row can be read, and the new deal still finds the person Orbit has.
+  files['Contacts.csv'].push('p8,Ana,Anke,Twin,c1,anke@kettle.example.com,8,false');files['Deals.csv'].push('d9,Ana,New deal,c1,p1,9000,Proposal,2099-09-01');
+  const two=await kit.load(files);
+  assert.deepEqual((two.review as any).rows.filter((row:any)=>row.status==='rejected').map((row:any)=>row.sourceId).sort(),['p1','p2','p8']);
+  assert.equal((await two.apply())!.state,'completed');
+  assert.deepEqual(await kit.rows("SELECT c.name FROM opportunities o JOIN opportunity_contacts oc ON oc.opportunity_id=o.id JOIN contacts c ON c.id=oc.contact_id WHERE o.title='New deal'"),['Anke Brandt']);
  }finally{await kit.done();await f.dispose();}
-});
+}
 
-test('RECORD-008 a new opt-out stops the person its row points to, also at another address',async()=>{
+/** A new opt-out stops the person its row points to, also at another address. */
+async function stopAtAnotherAddress(){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   assert.equal((await (await kit.load(export1())).apply())!.state,'completed');
   await kit.edit('contact',await kit.idOf('contacts','name','Cleo Dunn'),{email:'cleo.dunn@thames.example.com'});
@@ -51,9 +60,10 @@ test('RECORD-008 a new opt-out stops the person its row points to, also at anoth
   assert.deepEqual((await kit.people()).map(row=>row.split('|').slice(0,3).join('|')),[
    'Anke Brandt||do_not_contact','Cleo Dunn|cleo.dunn@thames.example.com|do_not_contact','Dora Ek|dora@thames.example.com|do_not_contact','Jonas Voss|jonas@kettle.example.com|do_not_contact']);
  }finally{await kit.done();await f.dispose();}
-});
+}
 
-test('RECORD-008 a list that names an earlier address stops the person who came in under it, and whoever has it now',async()=>{
+/** A list that names an earlier address stops the person who came in under it, and whoever has it now. */
+async function stopAtEarlierAddress(){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   assert.equal((await (await kit.load(export1())).apply())!.state,'completed');
   await kit.edit('contact',await kit.idOf('contacts','name','Cleo Dunn'),{email:'cleo.dunn@thames.example.com'});
@@ -68,9 +78,10 @@ test('RECORD-008 a list that names an earlier address stops the person who came 
   assert.equal((await (await load()).apply())!.state,'completed');
   assert.deepEqual(await kit.people(),people);
  }finally{await kit.done();await f.dispose();}
-});
+}
 
-test('RECORD-008 a second loading brings new rows and lists every row that differs, without taking it over',async()=>{
+/** A second loading brings new rows and lists every row that differs, without taking it over. */
+async function newRowsAndDifferences(){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   const one=await kit.load(export1());assert.equal((await one.apply())!.state,'completed');
   const summer=await kit.idOf('opportunities','title','Summer order');
@@ -117,8 +128,9 @@ test('RECORD-008 a second loading brings new rows and lists every row that diffe
   assert.match(other.report.otherImport!,/^12 of these rows have the record IDs of rows already imported as “Zoho CRM”/);
   assert.equal(two.report.otherImport,undefined);
  }finally{await kit.done();await f.dispose();}
-});
-test('RECORD-008 a second loading costs what its new rows cost, and either loading can be taken back',async t=>{
+}
+/** A second loading costs what its new rows cost, and either loading can be taken back. */
+async function costAndUndo(t:TestContext){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   const steps=async(loading:Awaited<ReturnType<typeof kit.load>>)=>{let count=0;const started=Date.now();assert.equal((await loading.apply(()=>{count++;}))!.state,'completed');t.diagnostic(`${loading.review.rows.length} rows in ${count} steps, ${Date.now()-started} ms`);return count;};
   const one=await kit.load(grow(export1(),120)),first=await steps(one);
@@ -148,8 +160,9 @@ test('RECORD-008 a second loading costs what its new rows cost, and either loadi
   assert.equal((await two.undo()).state,'undone');
   assert.deepEqual(await kit.rows("SELECT title FROM opportunities ORDER BY title"),['Spring order']);
  }finally{await kit.done();await f.dispose();}
-});
-test('RECORD-008 a record erased in Orbit does not hold up the next loading',async()=>{
+}
+/** A record erased in Orbit does not hold up the next loading. */
+async function erasedRecord(){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   assert.equal((await (await kit.load(export1())).apply())!.state,'completed');
   for(const name of ['Jonas Voss','Cleo Dunn'])assert.ok((await f.request(`records/contact/${await kit.idOf('contacts','name',name)}`,'DELETE',{confirmed:true})).ok);
@@ -171,8 +184,9 @@ test('RECORD-008 a record erased in Orbit does not hold up the next loading',asy
   for(const said of ['jonas@','Voss','cleo@','Dunn','Whisper'])assert.ok(!copies.includes(said),`${said} is in no plan, stop, reference or original`);
   assert.equal(await stopped(),1,'The new stop holds without the address');
  }finally{await kit.done();await f.dispose();}
-});
-test('RECORD-008 new history on a deal comes in after its contact was erased or its company deleted',async()=>{
+}
+/** New history on a deal comes in after its contact was erased or its company deleted. */
+async function historyAfterErasure(){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   assert.equal((await (await kit.load(export1())).apply())!.state,'completed');
   assert.ok((await f.request(`records/contact/${await kit.idOf('contacts','name','Cleo Dunn')}`,'DELETE',{confirmed:true})).ok);
@@ -187,8 +201,9 @@ test('RECORD-008 new history on a deal comes in after its contact was erased or 
    ['Spring order|Asked for an earlier date','Spring order|First talk','Summer order|Signed by the managing director']);
   assert.deepEqual(await kit.deals(),before);
  }finally{await kit.done();await f.dispose();}
-});
-test('RECORD-008 a newer export that names erased people in other rows keeps their address out and the rest right',async()=>{
+}
+/** A newer export that names erased people in other rows keeps their address out and the rest right. */
+async function erasedInOtherRows(){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   const erase=async(name:string)=>assert.ok((await f.request(`records/contact/${await kit.idOf('contacts','name',name)}`,'DELETE',{confirmed:true})).ok);
   assert.ok((await f.request('records/contact','POST',{name:'Gil Native',email:'gil@reed.example.com'})).ok);await erase('Gil Native');
@@ -216,8 +231,9 @@ test('RECORD-008 a newer export that names erased people in other rows keeps the
   assert.deepEqual(await kit.rows("SELECT name,contactability,json_extract(json_extract(custom_fields_json,'$.import_source'),'$.mailStop') FROM contacts WHERE email LIKE 'gil@%'"),['Gil Again|do_not_contact|asked']);
   assert.equal(await f.db.prepare("SELECT count(*) n FROM crm_import_stops s,json_each(s.value_json,'$.asked') a WHERE a.value='gil@reed.example.com'").first('n'),1);
  }finally{await kit.done();await f.dispose();}
-});
-test('RECORD-008 erasing a person also clears a later file that had them again',async()=>{
+}
+/** Erasing a person also clears a later file that had them again. */
+async function laterFileCleared(){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   // Without an address, only the record tells that the later file is about them.
   const files=export1();
@@ -233,4 +249,12 @@ test('RECORD-008 erasing a person also clears a later file that had them again',
   assert.ok(!left.includes('Silent')&&!left.includes('Whispered twice'),'No plan, review or original keeps a copy');
   assert.equal(notes.review.rows.length,3);
  }finally{await kit.done();await f.dispose();}
+}
+
+test('RECORD-008 a newer export brings its new rows at their own cost, lists what differs, stops whoever said no since and can be taken back without lifting a stop',async t=>{
+ for(const proof of [newRowsAndDifferences,unreadableRow,oneNewStop,stopAtAnotherAddress,stopAtEarlierAddress])await proof();
+ await costAndUndo(t);
+});
+test('RECORD-008 DATA-002 a newer export that still has an erased person brings nothing of them back and everything else',async()=>{
+ for(const proof of [erasedRecord,historyAfterErasure,erasedInOtherRows,laterFileCleared])await proof();
 });

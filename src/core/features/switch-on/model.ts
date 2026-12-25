@@ -71,6 +71,8 @@ export interface LoadedLog {
 export interface StoredReading {
   /** Older files predate stop and reply recognition. Only counts and file row numbers belong here. */
   stopped?:number; stopRows?:number[]; replied?:number;
+  /** Of the rows with stops, those that say only that mail could not be delivered. Absent on files loaded before this was kept. */
+  undeliveredRows?:number[];
   rows:number; reports:{kind:string;reason:string;rows:number[]}[]; columns:Record<string,string>;
   guessed:string[]; ignored:string[]; dateOrder:string|null; timezone:string; sendsUntil?:string;
   /** The owner's choice beside the last day: no first emails until the old tool has stopped. */

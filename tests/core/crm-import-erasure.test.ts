@@ -6,6 +6,8 @@ import {crmFixture} from '../support/crm-fixtures';
 import {json,finish} from '../support/crm-import-flow';
 import {importCopies,publicArchive} from '../support/crm-import-privacy';
 import {erasedAfterLargeMove} from '../support/large-move-erasure';
+import {indexForgets,leftAddresses,logWords} from '../support/stays-stopped-proof';
+import {readFile} from 'node:fs/promises';
 import {nativeId} from '../../src/core/features/imports/source';
 
 test('RECORD-008 DATA-002 T-098 erasure removes imported personal data from native records, search, archives and decoded custody while preserving later company edits',async()=>{
@@ -51,6 +53,8 @@ test('RECORD-008 DATA-002 T-098 erasure reaches applied rejected-only uploads wi
   assert.ok(!(await importCopies(f.db)).includes(mailbox),'Rejected source bytes must be withdrawn, including decoded base64');
   for(const dry of reviews){const status=await json(await f.request(`imports/${dry.id}`));assert.equal(status.sourceWithdrawn,true);assert.equal(status.rows,undefined,'Withdrawn reviews cannot expose rejected-row labels');await finish(f,dry,'undo');}
   await unrelatedReviewsStay(f);
+  logWords();await leftAddresses(f);
+  await indexForgets(f.db,await readFile('migrations/core/0115_search_forgets_erased.sql','utf8'));
  }finally{await f.dispose();}
 });
 

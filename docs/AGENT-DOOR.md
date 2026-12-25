@@ -1608,7 +1608,9 @@ Compare the preview with the export before you load it.
   A recognized stop in any of these columns covers every readable recipient
   on the row, including copies. Split the row first if it applies to only one.
 - `Suppressed` alone or `Failed` with `Suppressed` gives zero sends and a
-  stop. `Sent` in **Status** with `Unsubscribed` in **Event** keeps the send
+  stop, and so do `Blocked`, `Blocklisted`, `Dropped`, `Undeliverable` and
+  `Remove me`. `Not blocked` and `Unsubscribed: no` are no stop. `Sent` in
+  **Status** with `Unsubscribed` in **Event** keeps the send
   and stops future mail. Missing or unfamiliar outcomes can count as sent.
   A missing time still leaves a send. Check ignored columns, unusual wording,
   unread rows and duplicates yourself. A file of attempts alone cannot
@@ -1616,14 +1618,17 @@ Compare the preview with the export before you load it.
 - `stopRows` gives file row numbers. `stopped` counts distinct stopped
   addresses, including ones already held. Matching contacts become **Do not
   contact**. The address is held even if a contact is added later. A send
-  time says nothing about when a person asked to stop.
+  time says nothing about when a person asked to stop. `undeliveredRows` are
+  the stop rows that only say the mail could not be delivered. That is no wish
+  of the person: it holds that address, and nobody who has another by now.
 - `replied` counts distinct addresses with a reported reply on a send and
   no stop in this file. `Replied` counts. `No reply`, `Unanswered` and
   `Auto-reply` do not. Replay can use a reported status or linked mail.
   A status supplies no verified reply, reply time, permission or conversation.
 
 **Reconcile older files with sending off.** Files loaded through 0.4.65
-keep their old reading, including missed stops and mistaken send counts.
+keep their old reading, including missed stops and mistaken send counts. In one
+loaded through 0.4.67, `Blocked`, `Dropped` and the like stopped nobody.
 The update cannot recover discarded rows or columns.
 
 1. Check the original exports against the latest permissions, erasures and
@@ -1730,6 +1735,10 @@ unless they set it, and no agent call sets or lifts it. While it holds:
   already has, go as before. A follow-up still needs the log of the old tool.
 - A file with a later `sendsUntil` holds first emails longer. One from you with an earlier
   day is refused: ask the owner to take the choice back first.
+- After the last day, a held email goes once the old tool's log is loaded to its end. If a log
+  loaded since the approval names the same person, the email goes back to its author instead.
+- An email that only a connected mailbox saw leaving starts no conversation: the old tool may
+  have sent it from there. Somebody who has not answered it waits too.
 - It ends when the last day has passed, when the owner takes it back, or when they remove
   every file that names a last day. After the last day, load the log to its end as well.
 

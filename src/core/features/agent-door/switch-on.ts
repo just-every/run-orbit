@@ -19,7 +19,7 @@ const partOrNull = {type:['object','null'],additionalProperties:true} as const;
 const sides = {old:textOrNull,new:textOrNull,better:{type:['string','null'],enum:['old','new','same',null]}} as const;
 // A file loaded before answers with its first reading, a preview with a sample, a new file with its id.
 const loaded = {id:text,alreadyLoaded:{type:'boolean'},preview:{type:'boolean'},sample:items,sends:whole,people:whole,untimed:whole,inEarlierLogs:whole,coveredFrom:textOrNull,coveredTo:textOrNull,
-  stopped:whole,stopRows:{type:'array',items:whole},replied:whole,sendsUntil:text,oldTool:partOrNull} as const;
+  stopped:whole,stopRows:{type:'array',items:whole},undeliveredRows:{type:'array',items:whole},replied:whole,sendsUntil:text,oldTool:partOrNull} as const;
 
 /** Proposals and send logs work with sending off. A loaded stop can cancel pending work. */
 export function switchOnTools(bindings:PlatformBindings) {
@@ -83,7 +83,7 @@ export function switchOnTools(bindings:PlatformBindings) {
       + 'A send with no readable time still counts as contacted. Give dateOrder when dates could be day-first or month-first, timezone when the times are not on the workspace clock, and coveredFrom and coveredTo when the export is complete earlier than its first send or later than its last. '
       + 'If the tool it comes from still sends by itself for a while, a sequence in the old CRM for example, give sendsUntil, its last day. From then on Orbit starts no email of yours until that tool’s sends up to the start of today are loaded, so load its export each morning; one with the same column names and no rows says, with coveredTo, that nothing went. oldTool says what is missing. That tool can still write to somebody after you did: where it can reach a person and nobody can take them out, propose their first email for the day after sendsUntil. '
       + 'The owner can decide on page that no first email goes to anybody until that tool has stopped. oldTool.firstEmailsHeld then says so: propose every first email for after sendsUntil and tell the owner what waits, until which day, and that they decided it. A later sendsUntil holds them longer; you cannot name an earlier one meanwhile. '
-      + 'Check stopped, stopRows and replied. A stop in any recognized outcome column, including Email Status, marks Do not contact even on an unsent row. Check queued follow-ups. Suppressed alone counts as zero sends. "No reply" adds no reported reply. If alreadyLoaded, the saved reading stays unchanged. Reconcile before removing a file. Recorded stops remain. '
+      + 'Check stopped, stopRows and replied. A stop in any recognized outcome column, including Email Status, marks Do not contact even on an unsent row. undeliveredRows are the ones that say only that mail failed (bounced, blocked, dropped); the others say that the person wants no more, or give no reason. Check queued follow-ups. Suppressed alone counts as zero sends. "No reply" adds no reported reply. If alreadyLoaded, the saved reading stays unchanged. Reconcile before removing a file. Recorded stops remain. '
       + 'Many exports leave stops out; ask for the old tool’s list of them too. '
       + 'Up to 10,000 rows. It creates no contact and sends nothing, and these sends stay out of Orbit\'s sent, reply and deal counts.',
     scope:prospectEvidenceScopes.write,readOnly:false,imports:true,classes:['standard'],untrusted:true,clauses:['RECORD-012','PROSPECT-006','PROSPECT-008'],

@@ -140,6 +140,14 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
     }});
   };
   await open();
+  /** The owner has just confirmed by email, which a new connector asks for. The emailed link itself is tested elsewhere. */
+  async function confirm(){
+   const local=runtime.runtimes.find(controller=>controller.mf)?.mf;
+   assert.ok(local);
+   const {meta}=await (await local.getD1Database('DB')).prepare(`UPDATE identity_sessions SET proof_at=?,proof_version=authority_version
+    WHERE session_id=(SELECT id FROM sessions ORDER BY created_at DESC,rowid DESC LIMIT 1)`).bind(Date.now()).run();
+   assert.equal(meta.changes,1);
+  }
   async function restart(inspect:(db:D1Database)=>Promise<void>,replyTo?:string){
    await runtime.teardown();
    await fixture.reopen();
@@ -175,6 +183,6 @@ export async function formsWorker(mail?:{parseKey:string; eventKey?:string; send
    const result=await emitted.scheduled({cron:'* * * * *',scheduledTime:new Date()});
    assert.equal(result.outcome,'ok');
   };
-  return {open,request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,refresh,dispose,restart,settings,tick,today,retireKey,stop:()=>settings(2,true)};
+  return {open,confirm,request,native,formPost,inbound,returnRoutes,agentPost,call,sendCall,discover,adopt,refresh,dispose,restart,settings,tick,today,retireKey,stop:()=>settings(2,true)};
  }catch(error){await dispose();throw error;}
 }

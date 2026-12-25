@@ -72,22 +72,24 @@ Agree on one hour. Before it, rehearse. At it, switch off Pipedrive’s automati
 
 ## A newer export
 
-If people went on working in Pipedrive after the move, export everything again into a folder of its own. Copy the manifest, keep `account` as it is and name the new files. Then run `plan` and `apply` with a receipt file of its own. Orbit compares every row with what it holds now, so the earlier files are not needed.
+If people went on working in Pipedrive after the move, export everything again into a folder of its own. Copy the manifest, keep `account` as it is and name the new files. Then run `plan` and `apply` with a receipt file of its own. Orbit compares every row with what it holds now, so the earlier files are not needed. A manifest from an earlier version may still have an `after` line. Remove it, or `plan` stops and says so.
 
 - **Only what is new comes**: people, deals, notes and work Orbit does not have. `alreadyInOrbit` counts the rows that are there and say the same.
 - **A record that is in Orbit stays as the people who work there have it**, also when Pipedrive says something else by now. `differentInOrbit` names each one with the field, what Orbit holds and what the file says. Somebody goes through that list, and where the file is right, changes the record in Orbit. A deal won or lost in the meantime is closed with `orbit.opp.lifecycle`, its closing day as `closed_on`.
 - **A new no always counts.** `stoppedInOrbit` names who is marked **Do not contact** by this move, also when their address in Orbit is another by now. A no that is gone from the export lifts nothing.
 - **Work that was planned and is done now** comes as history. Its task in Orbit stays open until somebody ticks it off, and is counted under `goneFromTheFiles` as long as the export still has other planned work.
 - **A row that is gone from the export** is counted there too, and its record stays in Orbit. A kind of which the export has no row left is not told, and an export with more records of one kind than one review takes does not say this for that kind.
+- **A deal that lost its value in Pipedrive**, or has one in a currency without a rate, stays in Orbit as it is and is listed under `staysBehind`. Give it a value or a rate, or set `dealsWithoutValue`, and plan again before you apply: until then a new note or activity on it comes without the deal.
+- **A lead that became a deal in Pipedrive** comes as a new deal. If the first move brought the lead, close its own record, named under `goneFromTheFiles`, or the totals count both.
 - **Another `account` name brings everything a second time.** The plan warns under `otherImport`.
 
-To go back, `undo` the newer move first. **That lifts the stops it brought**: before anybody mails again, set each person in `stoppedInOrbit` to **Do not contact** by hand. They and their company also stay in Orbit when the first move is undone, because their record changed since.
+To go back, `undo` the newer move first. **The stops it brought stay**: everybody in `stoppedInOrbit` is still **Do not contact**, because a no does not end when a file is taken back. They and their company also stay in Orbit when the first move is undone, because their record changed since.
 
 ## Going back
 
 `undo` with the same receipt takes the whole move out again, the last part first. The owner can do the same part by part under **Settings › Data**. Records somebody has worked on since stay and are listed, with the people and companies on them. Try it in the rehearsal, before anybody works in Orbit.
 
-- The stops of the move go with it. Nobody should mail from that Orbit until the move is in again.
+- Its stops stay in Orbit. Whoever said no is stopped again when they come back with a later move.
 - Orbit keeps the imported files and its log of the import. To remove those as well, delete the rehearsal installation.
 - Bring a whole move into the real Orbit once. After a move of several hundred deals has gone in, out and in again in the same installation, Orbit stops with an error when somebody asks to be deleted for good. If a move has to be repeated from the start, use a fresh installation.
 

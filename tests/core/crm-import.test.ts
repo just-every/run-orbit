@@ -57,7 +57,7 @@ test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spr
   assert.equal((await f.records.detail('contact',restorable.contactId)).record.contactability,'do_not_contact');
   await finish(f,dry,'undo');assert.equal((await f.db.prepare('SELECT count(*) n FROM contacts').first<any>())!.n,before);assert.equal(await f.db.prepare('SELECT id FROM opportunities WHERE id=?').bind(deal).first(),null);
   assert.equal((await f.records.detail('contact',independentlyStopped.contactId)).record.contactability,'do_not_contact','A pre-existing independent stop survives');
-  assert.equal((await f.records.detail('contact',restorable.contactId)).record.contactability,'contactable','An unrelated mailbox regains its exact pre-import permission');
+  assert.equal((await f.records.detail('contact',restorable.contactId)).record.contactability,'do_not_contact','A stop outlives the import that brought it');
   assert.equal((await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(scheduled.id).first<any>())!.state,'cancelled','Undo never resumes cancelled mail');
   const survivingProofs=new Set((await f.db.prepare("SELECT id FROM audit_entries WHERE action='contact.suppressed'").all<{id:string}>()).results.map(row=>row.id));assert.ok(independentProofs.every(id=>survivingProofs.has(id)));
   t.diagnostic(`${vendor}: ${dry.counts.input} rows, one listed rejection; a changed source row is listed and Orbit keeps its own, persisted restart at ${resumed.checkpoint} of ${resumed.total} resumed the same job; records, associations, notes, replay and kit undo reconciled.`);

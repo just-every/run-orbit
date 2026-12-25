@@ -24,8 +24,16 @@ export async function newerExport(f:Fixture, {folder,exports,source,clock}:{fold
   deals:[...exports.deals.filter(row=>!row.startsWith('24,')).map(row=>row.replace('Open,2026-11-02 09:00:00,,','Won,2026-11-02 09:00:00,2026-11-28 10:00:00,')),'25,Attic,Tess Seller,4000,EUR,1,15,Projects,Quote sent,Open,2026-12-29 09:00:00,,,'],
   notes:[...exports.notes,'42,Wants to start in March,2026-12-14 14:00:00,Tess Seller,21,,,']};
  await Promise.all(Object.entries(said).map(([name,rows])=>writeFile(join(later,`${name}.csv`),rows.join('\r\n'))));
- const read = async (account=source.choices.account) => {await writeFile(manifest,JSON.stringify({...source.choices,account})); return readPipedriveExport(manifest,{now:Date.parse('2026-12-30T11:00:00Z'),timezone:clock.timezone});};
+ const read = async (account=source.choices.account,choices:object=source.choices) => {await writeFile(manifest,JSON.stringify({...choices,account})); return readPipedriveExport(manifest,{now:Date.parse('2026-12-30T11:00:00Z'),timezone:clock.timezone});};
  assert.match((await planMove(f.request,await read('Pipedrive again'))).otherImport!,new RegExp(`already imported as “${source.choices.account}”`));
+
+ await assert.rejects(read(undefined,{...source.choices,after:{manifest:'../manifest.json',receipt:'first.json'}}),/Remove the “after” line and plan again/);
+ // A deal without a value stays behind when nobody chose what it counts as. It is still in the export, so it is not called gone.
+ const {dealsWithoutValue:_,...unchosen} = source.choices, unpriced = exports.deals.find(row=>row.startsWith('24,'))!;
+ await writeFile(join(later,'deals.csv'),[...said.deals,unpriced].join('\r\n'));
+ const asked = await planMove(f.request,await read(undefined,unchosen));
+ assert.deepEqual([asked.goneFromTheFiles,asked.staysBehind.map(id).filter(name=>name==='deal 24')],[undefined,['deal 24']]);
+ await writeFile(join(later,'deals.csv'),said.deals.join('\r\n'));
 
  const {plan,applied,progress} = await move(await read());
  assert.deepEqual([plan.counts.person,plan.counts.deal,plan.counts.note,plan.open],

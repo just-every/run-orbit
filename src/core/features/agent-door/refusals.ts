@@ -3,6 +3,7 @@ import type {PlatformBindings} from '../../platform/assets';
 import {createCompanyRelay} from '../../platform/company-relay';
 import {carriedStopStatement} from '../records/company-stops';
 import {contactEmailKey} from '../records/identity';
+import {formerOwnersSql} from '../records/former-addresses';
 import {audit,timeline} from '../records/shared';
 import {contactSuppressionStatements,erasedAddressPredicate,suppressionHashes,suppressionPredicate,suppressionStatements} from '../records/suppression';
 import {contactStopStatements} from '../records/suppression-effects';
@@ -32,11 +33,12 @@ export function refusalTools(bindings:PlatformBindings) {
     summary:args=>({target:{name:`An address at ${address(args).split('@')[1]}`},items:['Refuse all email to this address',`Said in: ${args.source}`]}),
     run:async(args,ctx)=>{
       const email=address(args),at=new Date().toISOString(),access=new AgentAccess(bindings,ctx),actor=await access.fullOperator(),db=agentDatabase(bindings.DB,access,actor,ctx);
-      const known=await bindings.DB.prepare(`SELECT id,contactability FROM contacts WHERE id IN(SELECT id FROM contacts WHERE email_key=? UNION
-        SELECT survivor_id FROM record_aliases WHERE record_type='contact' AND identity_key=?)`).bind(email,email).first<{id:string;contactability:string}>();
+      // Whoever has the address now comes first. Whoever had it before asked as well.
+      const [known,...others]=(await bindings.DB.prepare(`WITH now AS (SELECT id FROM contacts WHERE email_key=?1 UNION SELECT survivor_id FROM record_aliases WHERE record_type='contact' AND identity_key=?1)
+        SELECT id,contactability FROM contacts WHERE id IN now OR id IN(SELECT id FROM (${formerOwnersSql('json_array(?1)')})) ORDER BY id IN now DESC,id`).bind(email).all<{id:string;contactability:string}>()).results;
       const refused=await bindings.DB.prepare(`SELECT 1 WHERE ${suppressionPredicate(await suppressionHashes(bindings.DB,email))}`).first();
       const erased=await bindings.DB.prepare(`SELECT 1 WHERE ${erasedAddressPredicate(await suppressionHashes(bindings.DB,email))}`).first();
-      const changed=!refused||Boolean(known&&known.contactability!=='do_not_contact');
+      const changed=!refused||[known,...others].some(person=>person&&person.contactability!=='do_not_contact');
       const said={at,said_to:`Orbit, recorded by an agent: ${args.source}`,asked:true as const};
       // The company's mail relay hears every refusal, also from somebody Orbit already held back for another reason.
       await db.batch([
@@ -45,8 +47,10 @@ export function refusalTools(bindings:PlatformBindings) {
         ...!known?[...await suppressionStatements(db,[email],undefined,erased?undefined:said),
           ...createCompanyRelay(bindings)?[carriedStopStatement(db,[{email,at}])]:[]]:changed
           ?[...await contactStopStatements(db,known.id,[email],'asked',{at}),...timeline(db,ctx.person.id,'contact',known.id,'contactability.stopped',{source:args.source},at)]
-          // Their own proof, so that undoing an import that held them back too does not lift what they said.
+          // Their own proof, so that undoing an import that held them back for a missing permission does not lift what they said.
           :await contactSuppressionStatements(db,known.id,'asked',said),
+        ...(await Promise.all(others.filter(person=>person.contactability!=='do_not_contact').map(async({id})=>[
+          ...await contactStopStatements(db,id,[],'asked',{at}),...timeline(db,ctx.person.id,'contact',id,'contactability.stopped',{source:args.source},at)]))).flat(),
         // The receipt names who recorded it and where it was said, never the address.
         ...known||changed?[audit(db,ctx.person.id,'contact.refusal_recorded',known?'contact':'mailbox',known?.id??'not-in-crm',{source:args.source},at)]:[],
       ]);

@@ -225,7 +225,8 @@ export async function matchedReply({worker, mail, manager, read, signals, signal
 }
 
 // Independent native consent, limited to this opportunity. Never follow the callback off Worker.
-async function connect({native, formPost, request}, id) {
+async function connect({native, formPost, request, confirm}, id) {
+  await confirm();
   const target = 'opportunities/' + id;
   const client_id = 'workshop', redirect_uri = 'https://booking.example.test/callback';
   assert.equal((await formPost('/delegation/clients', {id: client_id, redirect_uri}, true)).status, 303);

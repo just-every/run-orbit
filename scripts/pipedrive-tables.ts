@@ -22,6 +22,7 @@ export const manifest = z.object({
  leads:destination.optional(),
  visits:z.array(z.string()).default(['Meeting']),
  leaveOut:z.array(z.string()).default([]),
+ after:z.never('Remove the “after” line and plan again with a new receipt file. Orbit itself compares the export with what an earlier move brought.').optional(),
 }).strict();
 export type Choices = z.infer<typeof manifest>;
 /** `line` is the row's place in the exported file; `values` keeps the export's own column names. */

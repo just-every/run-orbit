@@ -5,7 +5,7 @@ import { submissionOutcome, transientSubmission } from '../../platform/outbound-
 import { OutreachRepository } from '../workbench/outreach-repository';
 import { ApprovalRepository, type OutboundMessage } from './approval-repository';
 import { nextPermitted, permitted } from './time';
-import { firstEmailHold } from '../switch-on/old-tool';
+import { firstEmailHold, firstEmailOvertaken } from '../switch-on/old-tool';
 import { boundOptOut, relayRefusal, relayRefusalAudit, relayRefusedAtDispatch } from './opt-out';
 import { deferral, oneToOneLimitSql, sharedLimitSql, installationBudgetPredicate } from './sending-limits';
 import { messageOptOutUrl } from './opt-out-capability';
@@ -94,6 +94,9 @@ export class OutreachService {
    const preview=await approval.preview(message.draft_id,now),hold=await firstEmailHold(this.db,message.draft_id,now);
    // Tries the provider turned down before the choice was made do not use up the ones that come after it.
    if(hold){await this.db.prepare("UPDATE outbound_messages SET next_attempt_at=?,failure=?,first_attempt_at=NULL,attempt_count=0 WHERE id=? AND state='scheduled'").bind(nextPermitted(new Date(hold.until),preview.timezone).toISOString(),hold.words,row.id).run();continue;}
+   const overtaken=await firstEmailOvertaken(this.db,message,now);
+   if(overtaken?.review){await this.db.batch([this.db.prepare("UPDATE outbound_messages SET state='draft',failure=?,next_attempt_at=?,updated_at=? WHERE id=? AND state='scheduled'").bind(overtaken.words,now.toISOString(),now.toISOString(),message.id),this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=?,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'").bind(overtaken.words,now.toISOString(),message.opportunity_id)]);continue;}
+   if(overtaken){await this.db.prepare("UPDATE outbound_messages SET next_attempt_at=?,failure=? WHERE id=? AND state='scheduled'").bind(nextPermitted(new Date(now.getTime()+3600000),preview.timezone).toISOString(),overtaken.words,row.id).run();continue;}
    if(!permitted(now,preview.timezone)){await this.db.prepare("UPDATE outbound_messages SET next_attempt_at=? WHERE id=? AND state='scheduled'").bind(nextPermitted(now,preview.timezone).toISOString(),row.id).run();continue;}
    const valid=await this.db.prepare(`SELECT id FROM outbound_messages WHERE id=? AND ${currentSubmission(this.db,'outbound_messages')}`).bind(message.id).first();
    if(!valid){await this.db.batch([this.db.prepare("UPDATE outbound_messages SET state='failed',failure='Approved message changed, became stale, or is no longer permitted',updated_at=? WHERE id=? AND state='scheduled'").bind(now.toISOString(),message.id),this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason='Scheduled message cannot be sent',next_due_at=NULL WHERE id=? AND lifecycle='open'").bind(message.opportunity_id)]);continue;}

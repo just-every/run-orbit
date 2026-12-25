@@ -14,6 +14,7 @@ import {erasedMentions} from './mentions';
 import {captureImportErasure,withdrawRelatedImportCopies,eraseImportedContact} from '../imports/erasure';
 import {captureErasureStatements as capturePrivacyErasureStatements} from '../capture/privacy';
 import {retainedEvidenceIdentityMatch,retainedEvidenceIdentityPatterns} from '../capture/privacy-evidence';
+import {formerAddresses} from './former-addresses';
 import { bareProofs, privacyMatcher, suppressionProof } from './suppression';
 import { identityMatch, identityPatterns } from './erasure-identity';
 import { executeArchiveErasure } from './archive-erasure';
@@ -53,7 +54,8 @@ export class DataRepository {
    // Remove every signal carrying this contact, including copies linked to other records.
    const signalIds="SELECT signal_id FROM record_erasure_signals WHERE contact_id=?";
    const aliases=(await db.prepare("SELECT identity_key FROM record_aliases WHERE record_type='contact' AND survivor_id=?").bind(id).all<{identity_key:string}>()).results.map(row=>row.identity_key);
-   const identities=[...new Set([record.email,...aliases].filter((value):value is string=>typeof value==='string'&&value.length>0))];
+   const known=[...new Set([record.email,...aliases].filter((value):value is string=>typeof value==='string'&&value.length>0))];
+   const identities=[...known,...(await formerAddresses(db,id)).filter(email=>!known.some(value=>value.trim().toLowerCase()===email))];
    contactEmails=identities;
    // What the agent door recorded about this contact (held calls, approvals, outcomes, audit, events) goes in the same batch.
    const retiredIds=(await db.prepare("SELECT retired_id FROM record_merge_claims WHERE record_type='contact' AND survivor_id=?").bind(id).all<{retired_id:string}>()).results.map(row=>row.retired_id);

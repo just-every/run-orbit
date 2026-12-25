@@ -17,7 +17,7 @@ import {mapImportOwners,importOwners} from './owners';
 import {namedCompanies} from './named-companies';
 import {earlierRecords} from './earlier-records';
 import {readWithoutErased} from './erased-rows';
-import {broughtUnder,differences,loadedBefore,ownerSourceId,ownerSourcePayload,pointedRecords,reusableStop,secondLoading,type Before,type ChangedRow,type PointedRecord} from './loaded-before';
+import {differences,knownUnder,loadedBefore,ownerSourceId,ownerSourcePayload,pointedRecords,reusableStop,secondLoading,type Before,type ChangedRow,type PointedRecord} from './loaded-before';
 import {dealValue} from './deal-currency';
 import {isDomain,websiteDomain} from './website';
 import {taskCancelled,taskDone,taskPriority,taskType} from './activity';
@@ -86,9 +86,9 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(known.has(contactEmailKey(address))||emailTokens.has(address)){stopEmails.add(address);if(theirs)asked.add(address);}
   else for(const token of await matchEmail(address))if(!activeStops.has(token))erasedStops.add(token);
  }
- // A list may name only the address an earlier import brought them under. Whoever has that address now is stopped by it as well.
- const broughtAs=await broughtUnder(db,[...asked,...unsure]);
- for(const record of broughtAs)stopRecord(record,asked.has(record.address));
+ // A list may name only an address they had before. Whoever has that address now is stopped by it as well.
+ const hadBefore=await knownUnder(db,[...asked,...unsure]);
+ for(const record of hadBefore)stopRecord(record,asked.has(record.address));
  for(const row of rows){
   const record=row.kind==='contact'?pointed.get(row):undefined,address=email(row.data.email??'');if(!record)continue;
   const theirs=positive(row.data.dnc)&&listReason(row.data.dnc)!=='held'||leftList(row.data.permission)||!!address&&asked.has(address);
@@ -172,7 +172,9 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  // An email is kept with whoever did come: losing it would make its reader look like someone never written to.
  const partly=new Map<Row,string[]>();
  function linkedMail(row:Row,kind:string,field:string,missing:string[]){return ids(row.data[field],row.separator).flatMap(value=>{try{return linked({...row,data:{[field]:value}},kind,field);}catch(error){missing.push((error as Error).message);return [];}});}
- const rejectedRows=new Set(rows.filter(row=>row.error).map(row=>`${row.kind}:${row.id}`));
+ // A record from an earlier import is in Orbit whatever its row says now, so new history still finds it.
+ const isHere=(row:Row)=>['same','differs'].includes(before.get(row)?.state??'');
+ const rejectedRows=new Set(rows.filter(row=>row.error&&!isHere(row)).map(row=>`${row.kind}:${row.id}`));
  for(const row of rows.sort((a,b)=>['suppression','company','contact','deal','note','call','meeting','email','task'].indexOf(a.kind)-['suppression','company','contact','deal','note','call','meeting','email','task'].indexOf(b.kind))){try{
   if(erased.has(row)){
    const {record}=erased.get(row)!;
@@ -271,8 +273,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(Object.values(native).some(v=>typeof v==='number'&&!Number.isFinite(v)))throw new Error('Native record has an unsupported default.');
   results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:{row:native,links,...row.kind==='contact'?{suppressionTokens:emailTokens.get(native.email)??[]}:{} } as any},...ownerEffects],...row.derivedContacts?{unmapped:[{reason:'New company, from the Company name column of the contacts file. Orbit does not reuse a company it already has just because the name matches.'}]}:{}});
  }catch(error){row.error=(error as Error).message;
-  // A record from an earlier import is in Orbit whatever its row says now, so new history still finds it.
-  const held=before.get(row)?.state==='differs';if(!held)rejectedRows.add(`${row.kind}:${row.id}`);if(connected)source.diagnostics.push({severity:'warning',code:'UNSUPPORTED_RECORD',message:row.error,kind:row.kind,sourceId:row.id,location:row.source.location});
+  const held=isHere(row);if(!held)rejectedRows.add(`${row.kind}:${row.id}`);if(connected)source.diagnostics.push({severity:'warning',code:'UNSUPPORTED_RECORD',message:row.error,kind:row.kind,sourceId:row.id,location:row.source.location});
   // The exact original remains in kit custody. Rejected rows need only their location and reason in the resumable plan, avoiding unindexed personal-data copies.
   setAside(row,{effects:[],rejection:row.error},{rejected:true,...held?brought(row,false):{}});}}
  for(const row of rows){const result=results.get(row.source);if(row.kind==='deal'&&input.vendor==='csv'&&!row.data.amount&&result&&!result.rejection&&!existing.has(row)&&!erased.has(row))result.unmapped=[...result.unmapped??[],{reason:'This deal has no amount in the file. Orbit counts it as 0 until someone enters one.'}];}

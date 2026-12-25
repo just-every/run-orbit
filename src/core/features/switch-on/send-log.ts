@@ -11,6 +11,8 @@ export interface RowReport {kind:'refused'|'partial'|'not_sent'|'repeated';reaso
 export interface LogReading {
   rows:number; sends:LoggedSend[]; reports:RowReport[];
   stopped:Map<string,number[]>; replied:string[];
+  /** Of the stopped, the addresses and rows where the file says only that mail could not be delivered. */
+  undelivered:Set<string>; undeliveredRows:number[];
   columns:Partial<Record<Field,string>>; guessed:Field[]; ignored:string[];
   dateOrder:DateOrder|'unclear'|null;
 }
@@ -38,14 +40,21 @@ const saysNo = /^(false|no|n|0)$/i, asksIfSent = /^(success|((email|is|was) )?se
 // One word may stand between, as in "no email reply". A dash with spaces around it starts a new thought: "No - replied".
 const noReply = /(?:(?:\b(?:no|not|non|never|without|awaiting|waiting for|auto(?:matic|mated)?|out of office)|n['’]?t)(?:[\s_]|\b-\b)*(?:[a-z]+(?:[\s_]|\b-\b)+)?|\bun)(?:repl|answer)[a-z]*|\brepl(?:y|ies|ied)\s*:?\s*(?:none|no)\s*$/gi;
 const replyWords = /\b(reply|replied|answered|unanswered)\b/i;
-const stopWords = /\b(unsub(?:scribe[ds]?)?|opt(?:ed)? ?out|do not (?:contact|e ?mail|mail|send)|dnc|stop(?:ped)?|suppressed|bounce[ds]?|spam(?: ?report)?|complaint|complained)\b/i;
-export const saysStop = (status:string) => stopWords.test(status.replace(/[_-]+/g,' ')
-  .replace(/\b(?:no|not|never|without|soft|temporary) (?:a |hard )?(?:bounce[ds]?|unsubscribed?|suppressed|spam|complaint|opt(?:ed)? out|stop)\b/gi,''));
+// What the person wants, and what says only that mail to them failed. Suppressed gives no reason, so it is not taken for a mere failure.
+const wanted = "unsub(?:scribe[ds]?)?|opt(?:ed)? ?out|dnc|stop(?:ped)?|suppressed|spam(?: ?report)?|complaint|complained", told = "do(?:n['’]?t| not) (?:contact|e ?mail|mail|send)|(?:remove|take) (?:me|us)\\b";
+const failed = 'bounce[ds]?|blocked|(?:block|black) ?list(?:ed)?|dropped|undeliverable';
+const wishWords = new RegExp(`\\b(?:${wanted}|${told})\\b`,'i'), stopWords = new RegExp(`\\b(?:${wanted}|${told}|${failed})\\b`,'i');
+// "Not yet unsubscribed" and "Bounced: false" are no stop. "No - unsubscribed" and "Unsubscribed: no longer interested" are.
+const denied = new RegExp(`(?:\\b(?:no|not|never|without|soft|temporary|temporarily)|n['’]t) (?:(?:a|hard|been|yet|longer) )*(?:${wanted}|${failed})\\b`,'gi');
+const answeredNo = new RegExp(`\\b(?:${wanted}|${told}|${failed})(?:\\s*[:=?(]+\\s*|\\s+)(?:no|none|not(?: yet)?|never|false|n/a|n|0)(?=\\s*(?:$|[,;|/.)]))`,'gi');
+const affirmed = (status:string) => status.replace(/[_-]+/g,' ').replace(answeredNo,'').replace(denied,'');
+export const saysStop = (status:string) => stopWords.test(affirmed(status));
+const saysWish = (status:string) => wishWords.test(affirmed(status));
 export const saysReplied = (status:string) => !saysStop(status) && replyWords.test(status.replaceAll('_',' ').replace(noReply,''));
 /** Repeated exports may add the outcome to an otherwise identical send. */
 export function combinedStatus(first:string|null, next:string|null) {
   if (!first || !next) return first || next;
-  return saysStop(first) ? first : saysStop(next) || saysReplied(next) ? next : first;
+  return saysWish(first) || (saysStop(first) && !saysWish(next)) ? first : saysStop(next) || saysReplied(next) ? next : first;
 }
 const saysSent = /^(sent|ok|success|delivered|bounced|opened|clicked|replied)$/i;
 // An apostrophe belongs in a name such as o'brien. Quotes and separators around an address do not.
@@ -107,7 +116,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
   if (!rows.length) {
     const recipient = headers.find(header=>names.recipient.includes(words(header)));
     if (!options.complete || !recipient) throw new SendLogError('This file has column names but no rows. If nothing was sent, load it again with coveredTo as the moment it was exported.');
-    return {rows:0,sends:[],stopped:new Map(),replied:[],reports:[],guessed:[],dateOrder:null,columns:{recipient},ignored:[]};
+    return {rows:0,sends:[],stopped:new Map(),undelivered:new Set(),undeliveredRows:[],replied:[],reports:[],guessed:[],dateOrder:null,columns:{recipient},ignored:[]};
   }
   if (rows.length>maxLogRows) throw new SendLogError(`This file has ${rows.length} rows. Load up to ${maxLogRows} at a time. Nothing was loaded.`);
 
@@ -167,7 +176,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     reports.set(key,entry);
   };
   const latest = options.now.getTime()+86_400_000, sends:LoggedSend[] = [], seen = new Map<string,LoggedSend>();
-  const stopped = new Map<string,number[]>(), replied = new Set<string>();
+  const stopped = new Map<string,number[]>(), wishes = new Set<string>(), undeliveredRows:number[] = [], replied = new Set<string>();
   for (const row of rows) {
     const written = [value(row,'recipient'),...copies.map(column=>row.cells[column] ?? '')].join(' , ');
     let people = addresses(written);
@@ -185,11 +194,13 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     if (row.cells.length>headers.length && row.cells.slice(headers.length).some(cell=>cell.trim())) report('partial','there are more cells than columns, so check the subject and time',row.number);
     const outcomes = statusColumns.map(column=>(row.cells[column] ?? '').trim()), primary = outcomes[0] ?? '';
     // A stop survives a failed attempt, a duplicate send and even a file with no sends at all.
-    const stop = outcomes.find(saysStop);
+    const wish = outcomes.find(saysWish), stop = wish || outcomes.find(saysStop);
     if (stop) for (const email of people) {
       const numbers = stopped.get(email) ?? [];
       numbers.push(row.number); stopped.set(email,numbers);
+      if (wish) wishes.add(email);
     }
+    if (stop && !wish) undeliveredRows.push(row.number);
     // A separate stop does not erase an explicit send. Suppressed alone describes an attempt.
     const sent = saysSent.test(primary) || (asks[0] && /^(yes|true|y|1)$/i.test(primary));
     const unsent = !sent && outcomes.find((cell,index)=>didNotSend.test(cell) || (asks[index] && saysNo.test(cell)) || (/\bsuppressed\b/i.test(cell) && saysStop(cell)));
@@ -215,7 +226,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
   }
   const kept = new Set([...taken.values(),...copies,...others]);
   return {
-    rows:rows.length,sends,stopped,replied:[...replied].filter(email=>!stopped.has(email)),reports:[...reports.values()],guessed,dateOrder:times.order,
+    rows:rows.length,sends,stopped,undelivered:new Set([...stopped.keys()].filter(email=>!wishes.has(email))),undeliveredRows,replied:[...replied].filter(email=>!stopped.has(email)),reports:[...reports.values()],guessed,dateOrder:times.order,
     columns:Object.fromEntries([...[...taken].map(([field,column])=>[field,headers[column]!]),...(copies.length ? [['copied',copies.map(column=>headers[column]!).join(', ')]] : [])]),
     ignored:headers.filter((_,column)=>!kept.has(column)),
   };

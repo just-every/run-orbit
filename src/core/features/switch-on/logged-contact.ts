@@ -23,6 +23,11 @@ export async function loggedContact(db:D1Database, contact:string, since:string|
   return rows.length ? {sends:new Set(rows.map(row=>row.fingerprint)).size,last:rows.flatMap(row=>row.sent_at ?? []).sort().at(-1) ?? null,stopped:rows.some(row=>row.stopped),reason} : null;
 }
 
+/** A log loaded after this moment names a send to this contact that no log loaded before it knew. */
+export const loggedSince = (db:D1Database, contact:string, at:string) => db.prepare(`SELECT 1 ${loggedTo('?1')}
+  AND EXISTS(SELECT 1 FROM outside_send_logs later WHERE later.id=sent.log_id AND later.loaded_at>?2)
+  AND NOT EXISTS(SELECT 1 FROM outside_sends known JOIN outside_send_logs earlier ON earlier.id=known.log_id WHERE known.fingerprint=sent.fingerprint AND earlier.loaded_at<=?2) LIMIT 1`).bind(contact,at).first();
+
 /** The same check inside another query. */
 export const loggedContactSql = (contact:string, since:string) => `EXISTS(SELECT 1 ${loggedTo(contact)} AND ${wentSince(since)})`;
 

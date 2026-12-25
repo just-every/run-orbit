@@ -8,7 +8,10 @@ import { ManualRepository } from '../../src/core/features/records/manual';
 import { createDependencies } from '../support/dependencies';
 import { createId } from '../../src/core/shared/ids';
 
-for(const deleteOpportunityFirst of [false,true])test(`DATA-002 RECORD-013 erasing one contact preserves distinct same-name customer history and AI accounting (opportunity deleted first: ${deleteOpportunityFirst})`, async () => {
+test('DATA-002 RECORD-013 erasing one contact preserves distinct same-name customer history and AI accounting, whether or not their opportunity was deleted first',async()=>{
+ for(const deleteOpportunityFirst of [false,true])await erasesOne(deleteOpportunityFirst);
+});
+async function erasesOne(deleteOpportunityFirst:boolean){
  const fixture=await isolatedDatabase(),db=fixture.db,actor=createId(),stage=createId(),now=new Date().toISOString();
  try {
   await createDependencies(db).auth.ensureOperator({id:actor,email:'erasure-operator@example.test',displayName:'Erasure operator'});
@@ -43,7 +46,7 @@ for(const deleteOpportunityFirst of [false,true])test(`DATA-002 RECORD-013 erasi
   for(const [table,id]of [['contacts',removed.contact.id],['timeline_entries',removed.entry.id],['notifications',removed.notification],['ai_previews',removed.preview]])assert.equal(await db.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first(),null,`Target ${table} erased`);
   assert.deepEqual(await db.prepare('SELECT input_tokens,output_tokens,cached_input_tokens,estimated_cost,error FROM ai_calls WHERE id=?').bind(removed.call).first(),{input_tokens:123,output_tokens:45,cached_input_tokens:6,estimated_cost:0.0123,error:null});
  } finally {await fixture.dispose();}
-});
+}
 
 test('DATA-002 erasure matches complete current and alias mailboxes while preserving shared-opportunity recipient previews',async()=>{
  const fixture=await isolatedDatabase(),db=fixture.db,actor=createId(),stage=createId(),source=createId(),now=new Date().toISOString();

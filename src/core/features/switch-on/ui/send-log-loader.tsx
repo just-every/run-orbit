@@ -1,7 +1,7 @@
 import {useId,useState,type FormEvent} from 'react';
 import {OperatorState} from '../../operator/ui/operator-shell';
 import {recordsRequest} from '../../operator/ui/records-api';
-import {RowReports} from './row-reports';
+import {RowReports,StopRows} from './row-reports';
 import {count,when} from './words';
 import type {StoredReading} from '../model';
 
@@ -58,7 +58,7 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
       <h3>{count(preview.sends,'send')} to {count(preview.people,'person','people')}, from {count(preview.rows,'row')}</h3>
       {preview.alreadyLoaded && <p>This file is already loaded. This preview shows how Orbit reads it today. Loading it again, even under a new name, changes nothing. Check for missed stops.</p>}
       {!!preview.stopped && <p>{count(preview.stopped,'address','addresses')} marked to stop. A new file sets <strong>Do not contact</strong> even on unsent rows. Check waiting drafts and queued follow-ups. Mail already in progress may still arrive. Removing the file keeps these stops.</p>}
-      {!!preview.stopRows?.length && <details><summary>Rows with stops</summary><p>{preview.stopRows.join(', ')}</p></details>}
+      <StopRows reading={preview}/>
       <p>The file reports replies from {count(preview.replied ?? 0,'address','addresses')}. A reported reply gives no permission to email.</p>
       <p>Read {Object.entries(preview.columns).map(([field,column])=>`${fieldWords[field]} from “${column}”${preview.guessed.includes(field) ? ' (guessed from its contents)' : ''}`).join(', ')}.
         {preview.ignored.length>0 && ` Not kept: ${preview.ignored.join(', ')}.`} Times without a zone are read as {preview.timezone.replaceAll('_',' ')} time.</p>
