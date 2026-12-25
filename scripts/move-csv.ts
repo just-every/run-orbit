@@ -6,26 +6,11 @@ import {applyReview, orbitConnection, ownerSettings, reviewKey, type RequestOrbi
 import {dealMoney, inCharge} from './move-totals';
 import {byReason} from './hubspot-switch';
 import {readCsvExport} from './csv-manifest';
+import {changedRow, secondReport} from './second-loading';
 import type {SecondLoading} from '../src/core/features/imports/loaded-before';
 
 type Export = Awaited<ReturnType<typeof readCsvExport>>;
 type CsvReview = Review & {heldPeople:number;ratesUsed:{rate:string;deals:number}[];currency:string;secondLoading:SecondLoading};
-const names = (values:string[], count=values.length) => `${values.map(value=>`“${value}”`).join(', ')}${count>values.length?` and ${count-values.length} more`:''}`;
-
-/** What a newer export of the same old CRM meets in Orbit. Each part is there only when there is something to say. */
-function secondReport({changed,gone,otherImport,stopped}:SecondLoading, place:(artifact:string,row:number)=>string){
- return {
-  ...otherImport ? {otherImport:`${otherImport.rows} of these rows have the record IDs of rows already imported as “${otherImport.name}”. Under another name Orbit brings them a second time, and every total counts them twice. Unless this is another old CRM, write "account": "${otherImport.name}" and plan again.`} : {},
-  ...changed.length ? {differentInOrbit:{
-   meaning:'These rows came in with an earlier import, and the file or the record in Orbit has changed since. Orbit keeps what it holds and brings the other rows. If the file is right, a person or the agent must change it in Orbit.',
-   rows:changed.flatMap(({kind,artifact,row,name,differences})=>differences.map(({field,orbit,file})=>`${nouns[kind]} “${name}” (${place(artifact,row)}). ${field}: Orbit holds ${orbit}, the file says ${file}.`)),
-  }} : {},
-  ...stopped.length ? {stoppedInOrbit:`${stopped.length===1?'1 person':`${stopped.length} people`} in Orbit will be marked Do not contact: ${names(stopped)}.`} : {},
-  ...gone.length ? {goneFromTheFiles:gone.map(({kind,count,names:some})=>`${count} ${count===1?`${kind==='contact'?'person':kind} from an earlier import is`:`${{company:'companies',contact:'people'}[kind]??`${kind}s`} from an earlier import are`} no longer in these files. Orbit keeps ${count===1?'it':'them'}${some.length?`: ${names(some,count)}`:''}.`)} : {},
- };
-}
-const nouns:Record<string,string> = {company:'Company',contact:'Person',deal:'Deal',note:'Note',call:'Call',meeting:'Meeting',email:'Email',task:'Task'};
-
 /** Send the files to Orbit's own import review. Nothing is written to the customer records here. */
 export async function planCsvMove(request:RequestOrbit, {manifest,files}:Export){
  const settings = await ownerSettings(request);
@@ -73,7 +58,7 @@ export function csvReport({manifest,files,copies}:Export, review:CsvReview){
    if(outcome.reason) notes.push({kind:file.kind,id,reason:outcome.reason});
   }
  }
- return {counts,...secondReport(review.secondLoading,place),companiesNamedOnlyByPeople:own.get(false)?.filter(row=>row.status==='ready').length??0,
+ return {counts,...secondReport({...review.secondLoading,changed:review.secondLoading.changed.flatMap(row=>changedRow(row,place(row.artifact,row.row)))}),companiesNamedOnlyByPeople:own.get(false)?.filter(row=>row.status==='ready').length??0,
   email:{permission:manifest.contactability,heldAsDoNotContact:review.heldPeople},deals:dealMoney(review),rates:review.ratesUsed,inCharge:inCharge(review),notCarried,notes};
 }
 

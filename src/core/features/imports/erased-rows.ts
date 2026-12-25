@@ -1,11 +1,11 @@
-import {canonicalJson,sha256,type D1Database} from '../../../modules/import-kit/d1/index';
+import {canonicalJson,sha256,type D1Database,type SourceBundle} from '../../../modules/import-kit/d1/index';
 import {contactEmailKey} from '../records/identity';
 import {erasedMailboxAction,privacyMatcher} from '../records/suppression';
 import {parseCsv} from '../../shared/csv';
 import type {ImportInput} from './contracts';
 import {pointedRecords} from './loaded-before';
 import {importOwners} from './owners';
-import {email,ids,nativeId,readImport,type Row} from './source';
+import {email,ids,nativeId,readImport,type ConnectedSource,type Row} from './source';
 
 const history=new Set(['note','call','meeting','email','task']),within='IN(SELECT value FROM json_each(?))';
 const erasedSource=(namespace:string,kind:string,id:string)=>sha256(canonicalJson(['workspace',namespace,kind,id]));
@@ -68,12 +68,16 @@ function blankRows(csv:string,blank:ReadonlySet<number>,cells:ReadonlySet<string
 }
 
 /** Read the files without what they say about anybody erased in Orbit, so that no plan, stop or kept original has it again.
- * `erased` are the emptied rows with what they said, which stays in memory, and the record that is in Orbit all the same. */
-export async function readWithoutErased(db:D1Database,input:ImportInput){
- const read=readImport(input),{found,held,cells}=await erasedRows(db,read.namespace,read.rows,input),erased=new Map<Row,{said:Row;record?:string}>();
- if(!found.length&&!cells.size)return {...read,erased};
+ * `erased` are the emptied rows with what they said, which stays in memory, and the record that is in Orbit all the same.
+ * `originals` and `connected` are what a connected account answered. That has no rows to empty, so Orbit then keeps only its name and digest. */
+export async function readWithoutErased(db:D1Database,input:ImportInput,originals:SourceBundle['artifacts'],connected?:ConnectedSource){
+ const read=readImport(input,connected),{found,held,cells}=await erasedRows(db,read.namespace,read.rows,input),erased=new Map<Row,{said:Row;record?:string}>();
+ if(!found.length&&!cells.size){read.source.artifacts.push(...originals);return {...read,erased};}
  const place=(row:Row)=>`${row.source.location.artifact}#${row.source.location.row}`,before=new Map(found.map(row=>[place(row),row]));
- const next=readImport({...input,files:input.files.map(file=>({...file,csv:blankRows(file.csv,new Set(found.filter(row=>row.source.location.artifact===`${file.kind}/${file.name}`).map(row=>row.source.location.row!)),cells)}))});
+ const named=new Set(found.map(row=>`${row.kind}:${row.id}`)),digest=(artifact:SourceBundle['artifacts'][number])=>({...artifact,original:{status:'unavailable',reason:'not-supplied'} as const});
+ const next=readImport({...input,files:input.files.map(file=>({...file,csv:blankRows(file.csv,new Set(found.filter(row=>row.source.location.artifact===`${file.kind}/${file.name}`).map(row=>row.source.location.row!)),cells)}))},
+  connected&&{...connected,artifacts:connected.artifacts.map(digest),diagnostics:connected.diagnostics.filter(({kind,sourceId})=>!named.has(`${kind}:${sourceId}`))});
+ next.source.artifacts.push(...originals.map(digest));
  for(const row of next.rows){const said=before.get(place(row));if(said){row.id=row.source.sourceId=`erased:${place(row)}`;row.error=undefined;erased.set(row,{said,record:held.get(`${said.kind}:${said.id}`)});}}
  return {...next,erased};
 }

@@ -50,6 +50,18 @@ Agree one time with the owner, such as Friday at 18:00. From then on nothing goe
 
 Orbit has no automatic follow-on for someone halfway through a HubSpot sequence. It refuses to treat them as new: `orbit.prospects.contact` answers that this is not a first email when imported history shows one (so include the email files), unless the person has sent a new enquiry since. A seller writes the next message from their own mailbox.
 
+## Load a newer export
+
+If people went on working in HubSpot after the move, export everything again, keep the same `account` in the manifest, and run `plan` and `apply` with a new receipt path. Orbit compares every row with what it holds now, so the earlier files are not needed.
+
+- **New rows come in**, and a row that says the same changes nothing: `warnings` lists it as already in Orbit.
+- **A row that changed, or whose record somebody changed in Orbit, is never taken over.** `differentInOrbit` names it with the field, what Orbit holds and what the file says, and `counts` has it as `different`. The other rows still come. Where the file is right, change the record in Orbit; a deal won or lost in the meantime is closed with `orbit.opp.lifecycle`, its closing day as `closed_on`.
+- **A new opt-out always counts.** `stoppedInOrbit` names who is marked **Do not contact** by this import. An opt-out that is gone from the export lifts nothing.
+- **A row that is gone from the export** is counted under `goneFromTheFiles`, and its record stays in Orbit.
+- **Another `account` name brings everything a second time.** The plan warns under `otherImport`.
+
+`undo` with the second receipt takes back only what the second import added. **That lifts the stops it brought**: before anybody mails again, set each person in `stoppedInOrbit` to **Do not contact** by hand.
+
 ## Field mapping
 
 | Source export | Destination |

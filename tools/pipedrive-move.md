@@ -72,13 +72,16 @@ Agree on one hour. Before it, rehearse. At it, switch off Pipedrive’s automati
 
 ## A newer export
 
-If people went on working in Pipedrive after the move, export everything again into a folder of its own. Leave the first files, manifest and receipt where they are. Copy the manifest, keep `account` as it is, name the new files, and add the earlier move:
+If people went on working in Pipedrive after the move, export everything again into a folder of its own. Copy the manifest, keep `account` as it is and name the new files. Then run `plan` and `apply` with a receipt file of its own. Orbit compares every row with what it holds now, so the earlier files are not needed.
 
-```json
-"after": {"manifest": "../first/manifest.json", "receipt": "/private/path/pipedrive-plan.json"}
-```
+- **Only what is new comes**: people, deals, notes and work Orbit does not have. `alreadyInOrbit` counts the rows that are there and say the same.
+- **A record that is in Orbit stays as the people who work there have it**, also when Pipedrive says something else by now. `differentInOrbit` names each one with the field, what Orbit holds and what the file says. Somebody goes through that list, and where the file is right, changes the record in Orbit. A deal won or lost in the meantime is closed with `orbit.opp.lifecycle`, its closing day as `closed_on`.
+- **A new no always counts.** `stoppedInOrbit` names who is marked **Do not contact** by this move, also when their address in Orbit is another by now. A no that is gone from the export lifts nothing.
+- **Work that was planned and is done now** comes as history. Its task in Orbit stays open until somebody ticks it off, and is counted under `goneFromTheFiles` as long as the export still has other planned work.
+- **A row that is gone from the export** is counted there too, and its record stays in Orbit. A kind of which the export has no row left is not told, and an export with more records of one kind than one review takes does not say this for that kind.
+- **Another `account` name brings everything a second time.** The plan warns under `otherImport`.
 
-Run `plan` and `apply` with a receipt file of its own. Only what is new comes: people, deals, notes and work Orbit does not have, and the address of everybody who said no since. A record that is in Orbit stays as the people who work there have it. `changedSince` names each one that Pipedrive changed, with what it was and what it is, such as `status: open → won`. Somebody goes through that list in Orbit by hand; a deal closed there gets that day as its closing day. To go back, `undo` the newer move first. **That lifts the stops it brought**: before anybody mails again, set each person in `changedSince` who said no to **Do not contact** by hand. They and their company also stay in Orbit when the first move is undone, because their record changed since.
+To go back, `undo` the newer move first. **That lifts the stops it brought**: before anybody mails again, set each person in `stoppedInOrbit` to **Do not contact** by hand. They and their company also stay in Orbit when the first move is undone, because their record changed since.
 
 ## Going back
 

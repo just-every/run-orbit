@@ -10,6 +10,8 @@ import {byReason, inOrbit} from './hubspot-switch';
 import {dealMoney, inCharge, type DealTotals} from './move-totals';
 import {keyConnection} from './orbit-connection';
 import {undoMove} from './pipedrive-undo';
+import {changedRow, secondReport} from './second-loading';
+import type {SecondLoading} from '../src/core/features/imports/loaded-before';
 
 type Export = Awaited<ReturnType<typeof readHubSpotExport>>;
 export type RequestOrbit = (path:string, method?:'GET'|'POST', body?:unknown) => Promise<Response>;
@@ -41,11 +43,12 @@ async function json<T>(request:RequestOrbit, path:string, method:'GET'|'POST'='G
  }
  return await response.json() as T;
 }
-function totals(rows:SourceRow[], omitted:Finding[], carried:boolean){
- const counts:Record<string,{input:number;carried:number;reportedNotCarried:number}> = {};
+function totals(rows:SourceRow[], omitted:Finding[], different:SourceRow[], carried:boolean){
+ const counts:Record<string,{input:number;carried:number;reportedNotCarried:number;different?:number}> = {};
  for(const row of rows) (counts[row.kind]??={input:0,carried:0,reportedNotCarried:0}).input++;
  for(const row of omitted) counts[row.kind].reportedNotCarried++;
- for(const item of Object.values(counts)) item.carried = carried ? item.input - item.reportedNotCarried : 0;
+ for(const {kind} of different) counts[kind].different = (counts[kind].different??0)+1;
+ for(const item of Object.values(counts)) item.carried = carried ? item.input - item.reportedNotCarried - (item.different??0) : 0;
  return counts;
 }
 const key = (row:SourceRow) => `${row.kind}/${row.file}#${row.row}`;
@@ -95,14 +98,15 @@ export async function prepareMove(request:RequestOrbit, source:Export, admit:boo
  const owners = Object.fromEntries(Object.entries(source.config.members?.owners??{}).map(([from,to])=>{
   return [from,to===null ? null : operatorIds.get(to)??null];
  }));
- const review = await json<Review>(request,'imports/dry-run','POST',{...source.input, stages, owners});
- return {review, warnings, rejected, added, workspace:settings.workspace};
+ const {secondLoading,...review} = await json<Review & {secondLoading:SecondLoading}>(request,'imports/dry-run','POST',{...source.input, stages, owners});
+ return {review, secondLoading, warnings, rejected, added, workspace:settings.workspace};
 }
 
 export async function moveReceipt(request:RequestOrbit, source:Export, prepared:Awaited<ReturnType<typeof prepareMove>>, apply=false,
  progress?:(job:Job)=>void){
- const {review, warnings, rejected, added} = prepared;
- const omitted = rejected.slice(), deviations = warnings.slice();
+ const {review, secondLoading, warnings, rejected, added} = prepared;
+ const omitted = rejected.slice(), deviations = warnings.slice(), different:SourceRow[] = [];
+ const changed = new Map(secondLoading.changed.map(row=>[`${row.artifact}#${row.row}`,row]));
  const alreadyRejected = new Set(omitted.map(key));
  const outcomes = new Map(review.rows.map(row=>[`${row.location.artifact}#${row.location.row}`,row]));
  const duplicates = new Set(review.diagnostics.filter(item=>item.code==='DUPLICATE_SOURCE'&&item.location)
@@ -110,7 +114,8 @@ export async function moveReceipt(request:RequestOrbit, source:Export, prepared:
  for(const row of source.rows){
   if(alreadyRejected.has(key(row))) continue;
   const outcome = outcomes.get(reviewLocation(row));
-  if(!outcome){
+  if(changed.has(reviewLocation(row))) different.push(row);
+  else if(!outcome){
    if(!duplicates.has(reviewLocation(row))) throw new Error(`Orbit did not report ${row.kind} row ${row.row} of ${row.file}. Apply stopped.`);
    omitted.push({...location(row),reason:'Duplicate source row.'});
   } else if(outcome.status==='rejected') omitted.push({...location(row),reason:outcome.reason});
@@ -130,7 +135,7 @@ export async function moveReceipt(request:RequestOrbit, source:Export, prepared:
  for(const row of source.subscriptions){
   if(alreadyRejected.has(key(row))) continue;
   const contact = contactRows.get(row.contactId), outcome = contact && outcomes.get(reviewLocation(contact));
-  if(!outcome || outcome.status==='rejected'){
+  if(!outcome || outcome.status==='rejected' && !changed.has(reviewLocation(contact))){
    omitted.push({...location(row),reason:'The corresponding contact did not carry.'});
   } else if(apply || outcome.recordId){
    const id = outcome.recordId ?? nativeId(`orbit:hubspot:${source.input.account}`,'contact',row.contactId);
@@ -143,8 +148,9 @@ export async function moveReceipt(request:RequestOrbit, source:Export, prepared:
  const linked = new Map(source.rows.flatMap(row=>{const recordId=outcomes.get(reviewLocation(row))?.recordId; return recordId ? [[`${row.kind}:${row.id}`,recordId] as const] : [];}));
  const atTheSwitch = inOrbit(source.atTheSwitch,timezone,(kind,id)=>notCarried.has(`${kind}:${id}`) ? null : linked.get(`${kind}:${id}`) ?? nativeId(`orbit:hubspot:${source.input.account}`,kind,id));
  const rows = [...source.rows,...source.members,...source.subscriptions];
- return {review:reviewKey.parse(review),job,addedMembers:added,counts:totals(rows,omitted,apply),
-  ...(apply ? {} : {eligible:totals(rows,omitted,true)}),
+ return {review:reviewKey.parse(review),job,addedMembers:added,counts:totals(rows,omitted,different,apply),
+  ...(apply ? {} : {eligible:totals(rows,omitted,different,true)}),
+  ...secondReport({...secondLoading,changed:different.flatMap(row=>changedRow(changed.get(reviewLocation(row))!,`${row.file} row ${row.row}`))}),
   reportedNotCarried:omitted,warnings:deviations,sharedDomains:source.sharedDomains,atTheSwitch,
   deals:dealMoney({...review,currency}),inCharge:inCharge(review),
   ...(source.config.subscriptions ? {subscriptionType:source.config.subscriptions.type} : {})};
@@ -255,13 +261,14 @@ async function main(){
  } else {
   if(values['confirm-team']) throw new Error('Use --confirm-team only with plan.');
   if(!previous) throw new Error('Plan and review the import before applying it.');
-  const {review:saved,team} = previous;
+  // A plan saved by an earlier version says nothing of a newer export.
+  const {review:saved,team:{secondLoading={changed:[],gone:[],stopped:[]},...team}} = previous;
   const {id,fingerprint} = reviewKey.parse(saved);
   const review = await json<Review>(request,`imports/${id}`);
   if(review.fingerprint!==fingerprint) throw new Error('Orbit withdrew or changed this review. Plan again.');
   console.error('Applying the saved Orbit review');
   let reportedCheckpoint = 0;
-  const receipt = await moveReceipt(request,source,{...team,review},true,(job)=>{
+  const receipt = await moveReceipt(request,source,{...team,secondLoading,review},true,(job)=>{
    if(job.state==='completed' || job.checkpoint>=reportedCheckpoint+100){
     console.error(`Orbit checkpoint ${job.checkpoint} (${job.state})`);
     reportedCheckpoint = job.checkpoint;

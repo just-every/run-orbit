@@ -3,21 +3,25 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {dealValue} from '../src/core/features/imports/deal-currency';
+import type {SecondLoading} from '../src/core/features/imports/loaded-before';
 import {byReason} from './hubspot-switch';
 import {applyReview, orbitConnection, type RequestOrbit} from './move-hubspot';
 import {applyBatches, location, reviewBatches, type Batch, type Item} from './pipedrive-batches';
-import {readNewerExport, type NewerExport} from './pipedrive-newer';
+import {readPipedriveExport, type PipedriveExport} from './pipedrive-export';
 import type {Finding} from './pipedrive-tables';
 import {undoMove, type Kept} from './pipedrive-undo';
+import {changedRow, secondReport} from './second-loading';
 
 interface Settings {
  owner:{editable:boolean}|null; workspace:{timezone:string; currency:string};
  operators:{id:string; email:string; status:string; collaborator:number}[]; stages:{id:string; name:string; pipeline_name:string}[];
 }
 interface Review {id:string; fingerprint:string; rows:{location:{artifact:string; row:number}; status:'ready'|'linked'|'rejected'; reason:string}[]}
-interface Outcome {item:Item; status:Review['rows'][number]['status']; reason:string}
+/** `different`: Orbit has the row from an earlier import and it says something else, in these words. */
+interface Outcome {item:Item; status:Review['rows'][number]['status']; reason:string; different?:string[]}
+type Second = Parameters<typeof secondReport>[0];
 /** The batches already sent, so that an apply cut short goes on where it stopped. */
-export interface Progress {batch:number; id:string; fingerprint:string; completed:boolean}
+export interface Progress {batch:number; id:string; fingerprint:string; completed:boolean; different?:Record<string,string[]>; stopped?:string[]}
 
 async function json<T>(request:RequestOrbit, path:string, method:'GET'|'POST'='GET', body?:unknown):Promise<T>{
  const response = await request(path,method,body);
@@ -34,7 +38,7 @@ export const workspace = async (request:RequestOrbit) => {
 };
 
 /** The two things the manifest names in people's words, as Orbit's own records. */
-function destinations({choices}:NewerExport, settings:Settings){
+function destinations({choices}:PipedriveExport, settings:Settings){
  if(settings.workspace.currency!==choices.currency) throw new Error(`Orbit's workspace currency is ${settings.workspace.currency} and the manifest says ${choices.currency}. Settle that in Settings first.`);
  const stage = (from:string, to:{pipeline:string; stage:string}) => {
   const matches = settings.stages.filter(item=>item.name===to.stage && item.pipeline_name===to.pipeline);
@@ -50,69 +54,85 @@ function destinations({choices}:NewerExport, settings:Settings){
  return {stages:Object.fromEntries([...Object.entries(choices.stages).map(([from,to])=>[from,stage(from,to)]),...choices.leads ? [['leads',stage('leads',choices.leads)]] : []]),
   owners:Object.fromEntries(Object.entries(choices.owners).map(([name,address])=>[name,owner(name,address)]))};
 }
-async function review(request:RequestOrbit, source:NewerExport, places:ReturnType<typeof destinations>, batch:Batch){
- const saved = await json<Review>(request,'imports/dry-run','POST',{vendor:'pipedrive',account:source.choices.account,files:batch.files,contactability:'mapped_permission',rates:source.choices.rates,...places});
- const outcomes = saved.rows.flatMap(row=>{const item = batch.items.get(location(row.location.artifact,row.location.row)); return item ? [{item,status:row.status,reason:row.reason} satisfies Outcome] : [];});
+/** Every row of a part with Orbit's answer, and the words for those that are different in Orbit. */
+function outcomesOf(batch:Batch, rows:Review['rows'], different:Record<string,string[]>):Outcome[]{
+ return rows.flatMap(row=>{const at = location(row.location.artifact,row.location.row), item = batch.items.get(at); return item ? [{item,status:row.status,reason:row.reason,...different[at] ? {different:different[at]} : {}}] : [];});
+}
+async function review(request:RequestOrbit, source:PipedriveExport, places:ReturnType<typeof destinations>, batch:Batch){
+ const {id,fingerprint,rows,secondLoading} = await json<Review & {secondLoading:SecondLoading}>(request,'imports/dry-run','POST',{vendor:'pipedrive',account:source.choices.account,files:batch.files,contactability:'mapped_permission',rates:source.choices.rates,...places});
+ const different = Object.fromEntries(secondLoading.changed.map(row=>{const at = location(row.artifact,row.row), {origin} = batch.items.get(at)!; return [at,changedRow(row,`${origin.file} row ${origin.row}`)];}));
+ const outcomes = outcomesOf(batch,rows,different);
  if(outcomes.length!==batch.items.size) throw new Error(`Orbit answered for ${outcomes.length} of ${batch.items.size} rows of a review. Nothing was applied.`);
- return {id:saved.id, fingerprint:saved.fingerprint, outcomes};
+ return {id, fingerprint, outcomes, different, secondLoading};
+}
+
+/** What the reviews say together about a newer export. A review knows only its own rows, so what is gone from the export
+ * is told for a kind of record when one of them held every row of it. */
+function together(items:Item[], checked:{batch:Batch; secondLoading:SecondLoading}[]):Omit<Second,'changed'>{
+ const rows = (kind:string, of:Iterable<Item>) => [...of].filter(item=>item.kind===kind).length, other = checked.find(({secondLoading})=>secondLoading.otherImport)?.secondLoading.otherImport;
+ // Somebody named in two reviews is one person. Two people of one name stand twice in the same review.
+ const stopped = new Map<string,number>();
+ for(const {secondLoading} of checked) for(const [name,own] of Map.groupBy(secondLoading.stopped,name=>name)) stopped.set(name,Math.max(stopped.get(name)??0,own.length));
+ return {stopped:[...stopped].flatMap(([name,count])=>Array<string>(count).fill(name)),
+  gone:[...new Set(items.map(item=>item.kind))].flatMap(kind=>checked.find(({batch})=>rows(kind,batch.items.values())===rows(kind,items))?.secondLoading.gone.filter(row=>row.kind===kind) ?? []),
+  ...other ? {otherImport:checked.length===1 ? other : {name:other.name}} : {}};
 }
 
 /** What the owner reads before anything changes: Orbit itself has checked every row, and nothing is stored but the answer. */
-export async function planMove(request:RequestOrbit, source:NewerExport){
+export async function planMove(request:RequestOrbit, source:PipedriveExport){
  const places = destinations(source,await workspace(request));
  const checked = await Promise.all(reviewBatches(source.items).map(async batch=>{
   const result = await review(request,source,places,batch);
   // Only the answer matters here. The apply asks again, because each part builds on the one before it.
   await json(request,`imports/${result.id}/undo`,'POST',{confirmed:true});
-  return result.outcomes;
+  return {batch,...result};
  }));
  const outcomes = new Map<Item,Outcome>();
- for(const outcome of checked.flat()) if(outcomes.get(outcome.item)?.status!=='rejected') outcomes.set(outcome.item,outcome);
- const {account,after} = source.choices, {imports} = await json<{imports:{namespace:string; state:string|null}[]}>(request,'imports');
- const again = !after && imports.some(({namespace,state})=>namespace===`orbit:pipedrive:${account}` && state==='completed');
- return report(again ? {...source,warnings:[{kind:'account',file:'',row:0,id:account,reason:`Orbit already holds a move of this account. ${earlierMove}`},...source.warnings]} : source,[...outcomes.values()]);
+ for(const outcome of checked.flatMap(result=>result.outcomes)) if(outcomes.get(outcome.item)?.status!=='rejected') outcomes.set(outcome.item,outcome);
+ return report(source,[...outcomes.values()],together(source.items,checked));
 }
-const earlierMove = 'If this is a newer export of it, name the earlier manifest and receipt in “after”: a row Orbit has cannot come a second time once it changed.';
 
-/** Rejected rows must be the ones the owner read about. Anything new stops the move before that part is applied. */
-export async function applyMove(request:RequestOrbit, source:NewerExport, planned:ReadonlySet<string>, done:Progress[], save:(progress:Progress[])=>Promise<void>, tell:(words:string)=>void=()=>{}){
+/** Rejected rows must be the ones the owner read about. Anything new stops the move before that part is applied.
+ * A row that is different in Orbit changes nothing there, so it holds nothing up and is named again. */
+export async function applyMove(request:RequestOrbit, source:PipedriveExport, planned:ReadonlySet<string>, done:Progress[], save:(progress:Progress[])=>Promise<void>, tell:(words:string)=>void=()=>{}){
  const places = destinations(source,await workspace(request)), batches = applyBatches(source.items), progress = done.slice(), outcomes:Outcome[] = [];
  for(const [index,batch] of batches.entries()){
   let entry = progress.find(item=>item.batch===index);
   if(!entry){
-   const checked = await review(request,source,places,batch), surprise = checked.outcomes.filter(({item,status})=>status==='rejected' && !planned.has(id(item.origin)));
+   const checked = await review(request,source,places,batch), surprise = checked.outcomes.filter(({item,status,different})=>status==='rejected' && !different && !planned.has(id(item.origin)));
    if(surprise.length) throw new Error(`Part ${index+1} of ${batches.length} was not applied: Orbit now refuses ${surprise.length} rows the plan carried, first ${id(surprise[0].item.origin)}: ${surprise[0].reason} Plan again.`);
-   entry = {batch:index, id:checked.id, fingerprint:checked.fingerprint, completed:false};
+   entry = {batch:index, id:checked.id, fingerprint:checked.fingerprint, completed:false, different:checked.different, stopped:checked.secondLoading.stopped};
    progress.push(entry); await save(progress);
   }
   if(!entry.completed){
-   await applyReview(request,{id:entry.id,fingerprint:entry.fingerprint}).catch((error:Error)=>{
-    throw /SOURCE_ID_CONTENT_CONFLICT|NATIVE_EDIT_CONFLICT/.test(error.message) ? new Error(`Part ${index+1} of ${batches.length} stopped: Orbit already has a row of it that changed since. ${earlierMove}`,{cause:error}) : error;
-   });
+   await applyReview(request,{id:entry.id,fingerprint:entry.fingerprint});
    entry.completed = true; await save(progress);
   }
-  const saved = await json<Review>(request,`imports/${entry.id}`);
-  outcomes.push(...saved.rows.flatMap(row=>{const item = batch.items.get(location(row.location.artifact,row.location.row)); return item ? [{item,status:row.status,reason:row.reason}] : [];}));
+  outcomes.push(...outcomesOf(batch,(await json<Review>(request,`imports/${entry.id}`)).rows,entry.different??{}));
   tell(`Part ${index+1} of ${batches.length} is in Orbit.`);
  }
- return report(source,outcomes);
+ return report(source,outcomes,{gone:[],stopped:progress.flatMap(entry=>entry.stopped??[])});
 }
 
 export const id = ({kind,id}:Pick<Finding,'kind'|'id'>) => `${kind} ${id}`;
 /** Counts by the export's own record types, the money and the planned work, and every row that stays behind with its reason. */
-function report(source:NewerExport, outcomes:Outcome[]){
- const left = [...source.rejected,...outcomes.filter(outcome=>outcome.status==='rejected').map(({item,reason})=>({...item.origin,reason}))], came = outcomes.filter(outcome=>outcome.status!=='rejected').map(outcome=>outcome.item);
- const counts:Record<string,{exported:number; comes:number; staysBehind:number}> = {};
- const count = (kind:string) => counts[kind] ??= {exported:0,comes:0,staysBehind:0};
- for(const item of came){count(item.origin.kind).exported++; count(item.origin.kind).comes++;}
- for(const finding of left){count(finding.kind).exported++; count(finding.kind).staysBehind++;}
+function report(source:PipedriveExport, outcomes:Outcome[], second:Omit<Second,'changed'>){
+ const different = outcomes.filter(outcome=>outcome.different), settled = outcomes.filter(outcome=>!outcome.different);
+ const left = [...source.rejected,...settled.filter(outcome=>outcome.status==='rejected').map(({item,reason})=>({...item.origin,reason}))], came = settled.filter(outcome=>outcome.status!=='rejected');
+ const counts:Record<string,{exported:number; comes:number; staysBehind:number; alreadyInOrbit?:number; differentInOrbit?:number}> = {};
+ const count = (kind:string) => {const row = counts[kind] ??= {exported:0,comes:0,staysBehind:0}; row.exported++; return row;};
+ for(const {item,status} of came){const row = count(item.origin.kind); if(status==='linked') row.alreadyInOrbit = (row.alreadyInOrbit??0)+1; else row.comes++;}
+ for(const {item} of different){const row = count(item.origin.kind); row.differentInOrbit = (row.differentInOrbit??0)+1;}
+ for(const finding of left) count(finding.kind).staysBehind++;
  const {currency,rates} = source.choices, counted = ({cells}:Item) => dealValue(Math.round(Number(cells.amount)*100),cells,currency,rates).cents;
  const sum = (items:Item[]) => ({deals:items.length,value:(items.reduce((cents,item)=>cents+counted(item),0)/100).toFixed(2)});
- const deals = came.filter(item=>item.kind==='deal' && item.origin.kind==='deal'), tasks = came.filter(item=>item.kind==='task');
+ // What Orbit already has is in its own totals and lists, so the money and the work are those of the new rows.
+ const fresh = came.filter(outcome=>outcome.status==='ready').map(outcome=>outcome.item);
+ const deals = fresh.filter(item=>item.kind==='deal' && item.origin.kind==='deal'), tasks = fresh.filter(item=>item.kind==='task');
  const perOwner = (items:Item[]) => Object.fromEntries(Object.entries(Object.groupBy(items,item=>item.cells.owner || 'nobody')).map(([name,own])=>[name,own!.length]));
  return {counts,currency,open:sum(deals.filter(item=>item.cells.status==='open')),won:sum(deals.filter(item=>item.cells.status==='won')),lost:sum(deals.filter(item=>item.cells.status==='lost')),
   openDealsOf:perOwner(deals.filter(item=>item.cells.status==='open')),plannedWork:{tasks:tasks.length,of:perOwner(tasks)},
-  ...source.choices.after ? {alreadyInOrbit:Object.fromEntries(Object.entries(Object.groupBy(source.before.values(),item=>item.origin.kind)).map(([kind,own])=>[kind,own!.length])),changedSince:source.changed} : {},
+  ...secondReport({...second,changed:different.flatMap(outcome=>outcome.different!)}),
   staysBehind:left,warnings:source.warnings,sharedWebsites:source.sharedWebsites,sharedAddresses:source.sharedAddresses};
 }
 
@@ -124,7 +144,7 @@ async function main(){
  const {timezone} = (await workspace(request)).workspace;
  const short = (receipt:ReturnType<typeof report>) => ({...receipt,staysBehind:byReason(receipt.staysBehind),warnings:byReason(receipt.warnings)});
  if(args[0]==='plan'){
-  const now = Date.now(), source = await readNewerExport(values.manifest,{now,timezone});
+  const now = Date.now(), source = await readPipedriveExport(values.manifest,{now,timezone});
   const plan = await planMove(request,source);
   await writeFile(output,JSON.stringify({origin,timezone,readAt:now,digest:source.digest,plan},null,2)+'\n',{mode:0o600,flag:'wx'});
   console.log(JSON.stringify(short(plan),null,1));
@@ -140,7 +160,7 @@ async function main(){
   return;
  }
  // A visit booked for tomorrow is work today and history next week. Read the export as it was planned.
- const source = await readNewerExport(values.manifest,{now:saved.readAt,timezone});
+ const source = await readPipedriveExport(values.manifest,{now:saved.readAt,timezone});
  if(saved.origin!==origin || saved.timezone!==timezone || saved.digest!==source.digest) throw new Error('The export, the manifest, the time zone or the Orbit address changed after the plan. Plan again with a new receipt file.');
  saved.undone = undefined;
  const applied = await applyMove(request,source,new Set(saved.plan.staysBehind.map(id)),saved.progress??[],async progress=>{saved.progress = progress; await writeFile(output,JSON.stringify(saved,null,2)+'\n',{mode:0o600});},words=>console.error(words));

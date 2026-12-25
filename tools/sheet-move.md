@@ -56,6 +56,10 @@ Name only the files you have. Use the same `account` for a later run: it updates
 - **People who asked to be left alone.** Look for them in the notes and in the mail as well as in the sheet, and put them in `stops.csv`. This stop wins over everything else.
 - **Who may be written to.** Everyone comes in as Do not contact unless the `permission` cell says `subscribed`. Fill it only for people the owner says agreed to hear from the company. An open quote is not that by itself; ask the owner.
 
+## When somebody typed into the old sheet since
+
+Give every row the ID it had in the first folder, and new rows new ones. Then [load the newer export](csv-move.md#load-a-newer-export) under the same `account`: new rows come in, and a row that is different in Orbit is named and left as it is.
+
 ## What does not come
 
 Colours, comments, formulas, other tabs, attachments and the sheet’s edit history stay in the old files. Bills stay in the company’s books. Someone with imported mail is not a new contact, so Orbit does not send them a first email; [who may be written to](../docs/AGENT-DOOR.md#who-may-be-written-to) has the rest. Keep the old sheet readable for at least a month, and agree with the owner on the day after which nobody types into it. If the sheet stays in use beside Orbit, agree instead which deals are kept in which, and that nobody gets letters from both Orbit and the old mailbox. If the company goes back later, [take the records out](leave-orbit.md) as files.

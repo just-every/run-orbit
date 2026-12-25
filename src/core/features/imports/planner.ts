@@ -7,7 +7,7 @@ import {manualEntryPayload} from '../records/manual';
 import { planD1Import,canonicalJson,sha256,type D1ImportContext,type MappingResult,type SourceRecord,type TargetEffect } from '../../../modules/import-kit/d1/index';
 import { contactEmailKey,companyDomainKey } from '../records/identity';
 import { privacyMatcher,activeSuppressionTokens } from '../records/suppression';
-import { readImport,nativeId,email,positive,ids,type Row,type ConnectedSource } from './source';
+import { nativeId,email,positive,ids,type Row,type ConnectedSource } from './source';
 import { tables,type NativeValue } from './targets';
 import type { StopValue } from './targets-stop';
 import {mailboxListSql} from './mailboxes';
@@ -48,8 +48,7 @@ const listReason=(value:string|undefined)=>{
 };
 
 export async function prepareImport(input:ImportInput,context:D1ImportContext,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource){
- const db=context.storage.database,{source,rows,namespace,erased}=input.vendor==='csv'?await readWithoutErased(db,input):{...readImport(input,connected),erased:new Map<Row,{said:Row;record?:string}>()},at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
- source.artifacts.push(...originals);
+ const db=context.storage.database,{source,rows,namespace,erased}=await readWithoutErased(db,input,originals,connected),at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
  const ownerMappingTable=mapImportOwners(rows,input,await importOwners(db));
  // A file imported before other sources assigned deals says nothing of an owner. Without a chosen one it still reads as the same row.
  for(const row of rows)if(['deal','task'].includes(row.kind)&&row.ownerMapping&&(input.vendor==='hubspot'||row.ownerMapping.ownerId)){row.source.payload={...row.source.payload as any,chosenOwner:row.ownerMapping.ownerId};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
@@ -107,8 +106,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const stopId=await reusableStop(db,namespace,nativeId(namespace,'suppression',sha256(canonicalJson(withoutAddress.length||anonymous.length?{emails,records:withoutAddress,...anonymous.length?{anonymous}:{}}:emails))));
  const existing=new Set<Row>(),duplicates=new Set<string>();
  const identityRows=new Map<string,Row[]>();for(const row of rows){const key=identityKey(row);if(key){const group=identityRows.get(`${row.kind}:${key}`)??[];group.push(row);identityRows.set(`${row.kind}:${key}`,group);}}for(const group of identityRows.values())if(new Set(group.map(r=>r.id)).size>1)for(const row of group)row.error??='Several source IDs share this native identity. Consolidate them explicitly before importing.';
- const markerRows=(await db.prepare('SELECT kind,id,original_json FROM crm_import_targets WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify(rows.filter(r=>r.kind!=='suppression').flatMap(r=>[nativeId(namespace,r.kind,r.id),...r.kind==='task'?[nativeId(namespace,'task-series',r.id),nativeId(namespace,'task-entry',r.id)]:[]]))).all()).results;
- const nativeOriginals=new Map(markerRows.map(r=>[`${r.kind}:${r.id}`,r.original_json]));
+ const imported=new Set((await db.prepare('SELECT kind,id FROM crm_import_targets WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify(rows.filter(r=>r.kind!=='suppression').map(r=>nativeId(namespace,r.kind,r.id)))).all()).results.map(r=>`${r.kind}:${r.id}`));
  const currentIds=new Map<string,Set<string>>(),identities=new Map<string,string[]>();
  for(const kind of ['company','contact','deal','note','call','meeting','email','task']){const candidates=rows.filter(r=>r.kind===kind),ids=candidates.map(r=>nativeId(namespace,kind,r.id));currentIds.set(kind,new Set((await db.prepare(`SELECT id FROM ${tables[nativeKind(kind)]} WHERE id IN(SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all()).results.map(r=>r.id)));
   if(kind==='contact'||kind==='company'){const keys=JSON.stringify(candidates.map(identityKey).filter(Boolean)),column=kind==='contact'?'email_key':'primary_domain_key';
@@ -120,9 +118,9 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   const key=`${row.kind}:${row.id}`;if(references.has(key)){duplicates.add(key);continue;}
   if(row.kind==='suppression'){references.set(key,stopId);continue;}
   let id=nativeId(namespace,row.kind,row.id),current=currentIds.get(row.kind)!.has(id);
-  if(current&&!nativeOriginals.has(`${nativeKind(row.kind)}:${id}`))existing.add(row);
+  if(current&&!imported.has(`${nativeKind(row.kind)}:${id}`))existing.add(row);
   if(!current&&(row.kind==='contact'||row.kind==='company')){
-   const identity=identityKey(row),record=input.vendor==='csv'?pointed.get(row)?.id:undefined;
+   const identity=identityKey(row),record=pointed.get(row)?.id;
    // What the source ID stood for in an earlier import comes before what the address says now.
    const matches=record?[record]:identity?identities.get(`${row.kind}:${identity}`)??[]:[];
    if(matches.length>1)row.error??='Identity matches several existing records.';else if(matches.length){id=matches[0];existing.add(row);}
@@ -145,8 +143,8 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  // The stop also cancels their scheduled letters, and Orbit then puts the deal of such a letter in the queue.
  const lettersStopped=(await db.prepare("SELECT DISTINCT opportunity_id FROM outbound_messages WHERE state='scheduled' AND opportunity_id IS NOT NULL AND contact_id IN(SELECT value FROM json_each(?))").bind(JSON.stringify(stoppedNow)).all()).results.map(row=>row.opportunity_id);
  const ownerEffect=(row:Row)=>row.ownerMapping&&['contact','company'].includes(row.kind)?plannedOwner(ownerSnapshots,namespace,row.kind,references.get(`${row.kind}:${row.id}`)!,row.id,row.ownerMapping,context.authorization.principalId,at,input.account):[];
- // A newer export of the same source: what an earlier import brought is compared, never overwritten. The vendor exports still refuse a changed row at Apply.
- const before=await loadedBefore(db,namespace,rows.filter(row=>input.vendor==='csv'||row.kind==='suppression'),references,existing,new Set([...stoppedNow,...lettersStopped]),row=>ownerEffect(row)[0]),changed:ChangedRow[]=[];
+ // A newer export of the same source: what an earlier import brought is compared, never overwritten.
+ const before=await loadedBefore(db,namespace,rows,references,existing,new Set([...stoppedNow,...lettersStopped]),row=>ownerEffect(row)[0]),changed:ChangedRow[]=[];
  /** An entry that writes nothing belongs to this plan alone. Under an identity an earlier import used, Apply would prove that whole import again at every step. */
  const once=(sourceId:string)=>sha256(canonicalJson([sourceId,at]));
  /** A row that an earlier import brought. `record` is what it stands for in Orbit, so that erasing the record also finds this file. */
@@ -184,19 +182,15 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   }
   if(row.error)throw new Error(row.error);if(duplicates.has(`${row.kind}:${row.id}`))throw new Error('Duplicate source ID in this file.');
   const was=before.get(row),differs=was?.state==='differs'?was:null;
-  if(row.kind==='suppression'&&was&&(was.state!=='same'||input.vendor==='csv')){setAside(row,{effects:[],unmapped:[{reason:'Already on Orbit’s Do not contact list from an earlier import.'}]},{broughtBefore:true});continue;}
+  if(row.kind==='suppression'&&was){setAside(row,{effects:[],unmapped:[{reason:'Already on Orbit’s Do not contact list from an earlier import.'}]},{broughtBefore:true});continue;}
   if(was?.state==='erased')throw new Error('This record was erased in Orbit. An import does not bring it back.');
   if(was?.state==='gone')throw new Error('An earlier import brought this record, and it was deleted in Orbit since. An import does not bring it back.');
   // Orbit has the row as it is, so there is nothing to write. New rows still find its record.
-  if(row.kind!=='suppression'&&was?.state==='same'){setAside(row,{effects:[],unmapped:[{reason:'Already in Orbit from an earlier import, with the same details.'}]},brought(row,row.kind==='contact'&&was.value.row.contactability==='do_not_contact'));continue;}
-  if(row.kind==='suppression'&&was?.state==='same'){results.set(row.source,{effects:[{targetKind:'reference',targetId:nativeId(namespace,'suppression-reference',row.id),value:was.value}]});continue;}
+  if(was?.state==='same'){setAside(row,{effects:[],unmapped:[{reason:'Already in Orbit from an earlier import, with the same details.'}]},brought(row,row.kind==='contact'&&was.value.row.contactability==='do_not_contact'));continue;}
   if(row.kind==='suppression'){const reference=nativeId(namespace,'suppression-reference',row.id);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:'suppression',record_id:stopId,source_id:row.id,mailbox:email(row.data.email)!},links:[]}}]});continue;}
   const ownerMapping=row.ownerMapping,ownerEffects=ownerEffect(row);
   if(existing.has(row)&&!differs){const reference=nativeId(namespace,'reference',`${row.kind}:${row.id}`);results.set(row.source,{effects:[{targetKind:'reference',targetId:reference,value:{row:{id:reference,record_kind:row.kind,record_id:references.get(`${row.kind}:${row.id}`)!,source_id:row.id,mailbox:row.kind==='contact'?email(row.data.email)??null:null},links:[]}},...ownerEffects],unmapped:[{reason:'Already in Orbit, with the same email or website domain. Orbit keeps the saved record and does not apply differences from the file. Only a stop in the file (unsubscribed, bounced or Do not contact) changes whether Orbit may email them.'}]});continue;}
-  const id=references.get(`${row.kind}:${row.id}`)!,original=differs?undefined:nativeOriginals.get(`${nativeKind(row.kind)}:${id}`);
-  if(original&&row.kind==='task'){const seriesId=nativeId(namespace,'task-series',row.id),entryId=nativeId(namespace,'task-entry',row.id),series=nativeOriginals.get(`task-series:${seriesId}`),entry=nativeOriginals.get(`note:${entryId}`);if(!series||!entry)throw new Error('The imported task source is withdrawn. Start a fresh reviewed export.');results.set(row.source,{effects:[{targetKind:'task-series',targetId:seriesId,value:JSON.parse(series)},{targetKind:'task',targetId:id,value:JSON.parse(original)},{targetKind:'note',targetId:entryId,value:JSON.parse(entry)}]});continue;}
-  if(original){results.set(row.source,{effects:[{targetKind:nativeKind(row.kind),targetId:id,value:JSON.parse(original)},...ownerEffects]});continue;}
-  const data=row.data,native:Record<string,any>={...shapes[nativeKind(row.kind)],id,created_at:at,updated_at:at},links:Record<string,any>[]=[];
+  const id=references.get(`${row.kind}:${row.id}`)!,data=row.data,native:Record<string,any>={...shapes[nativeKind(row.kind)],id,created_at:at,updated_at:at},links:Record<string,any>[]=[];
   const stopped=row.kind==='contact'?mailStop(row):null;
   const provenance={...stopped?{mailStop:stopped}:{},vendor:input.vendor,account:input.account,sourceId:row.id,owner:data.owner??null,...ownerMapping?{ownerId:ownerMapping.ownerId}:{},stage:data.stage??null,description:data.description??null,file:row.source.location.artifact.replace(/^[a-z]+\//,''),row:row.source.location.row};
   if(['company','contact','deal'].includes(row.kind))native.custom_fields_json=JSON.stringify({...customValues(row.custom,input.vendor),import_source:JSON.stringify(provenance)});
@@ -303,9 +297,9 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  }
  if(ownerMappingTable.length){const payload={owners:ownerMappingTable},ownerSource:SourceRecord={namespace,kind:'owner-mapping',sourceId:nativeId(namespace,'owner-mapping',once(canonicalJson(payload))),payload,payloadHash:sha256(canonicalJson(payload)),artifactHash:source.artifacts[0].sha256,location:{artifact:source.artifacts[0].name,pointer:'/owner-mapping'}};ownershipSources.push(ownerSource);results.set(ownerSource,{effects:[]});}
  // Stops that Orbit holds already are named in the plan and not written again.
- const stopsHeld=input.vendor==='csv'&&(!!saved||!stops);
+ const stopsHeld=!!saved||!stops;
  const payload={emails,...stopsHeld&&saved?{stop:stopId}:{}},safety:SourceRecord={namespace,kind:'safety',sourceId:stopsHeld?once(stopId):stopId,payload,payloadHash:sha256(canonicalJson(payload)),artifactHash:source.artifacts[0].sha256,location:{artifact:source.artifacts[0].name,pointer:'/suppression-first'}};
  const effect:TargetEffect={targetKind:'suppression',targetId:stopId,value:value as any};source.records=[safety,...taskSources.filter(record=>record.kind==='task-series'),...rows.map((r,i)=>duplicates.has(`${r.kind}:${r.id}`)?{...r.source,sourceId:`duplicate-row-${i}:${once(r.id)}`} :r.source),...ownershipSources,...taskSources.filter(record=>record.kind==='task-entry')];results.set(safety,{effects:!stopsHeld&&stops?[effect]:[]});
  const plan=await planD1Import(source,{version:'orbit-csv-v1',map:record=>{const original=record.kind==='safety'?safety:[...rows.map(row=>row.source),...ownershipSources,...taskSources].find(other=>other.kind===record.kind&&other.location.artifact===record.location.artifact&&other.location.row===record.location.row),result=original?results.get(original):undefined;if(!result)throw new Error('Import source mapping is unavailable.');return result;}},{...context,namespace});
- return {plan,...input.vendor==='csv'?{secondLoading:await secondLoading(db,namespace,rows,changed,references,stoppedNow)}:{}};
+ return {plan,secondLoading:await secondLoading(db,namespace,rows,changed,references,stoppedNow)};
 }

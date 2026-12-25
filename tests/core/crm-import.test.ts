@@ -60,7 +60,7 @@ test('RECORD-008 connected HubSpot and Pipedrive, vendor exports and generic spr
   assert.equal((await f.records.detail('contact',restorable.contactId)).record.contactability,'contactable','An unrelated mailbox regains its exact pre-import permission');
   assert.equal((await f.db.prepare('SELECT state FROM outbound_messages WHERE id=?').bind(scheduled.id).first<any>())!.state,'cancelled','Undo never resumes cancelled mail');
   const survivingProofs=new Set((await f.db.prepare("SELECT id FROM audit_entries WHERE action='contact.suppressed'").all<{id:string}>()).results.map(row=>row.id));assert.ok(independentProofs.every(id=>survivingProofs.has(id)));
-  t.diagnostic(`${vendor}: ${dry.counts.input} rows, one listed rejection; source conflict refused, persisted restart at ${resumed.checkpoint} of ${resumed.total} resumed the same job; records, associations, notes, replay and kit undo reconciled.`);
+  t.diagnostic(`${vendor}: ${dry.counts.input} rows, one listed rejection; a changed source row is listed and Orbit keeps its own, persisted restart at ${resumed.checkpoint} of ${resumed.total} resumed the same job; records, associations, notes, replay and kit undo reconciled.`);
  }await genericCsvFlow(f);await importOwnerFlow(f);await hubspotExportFlow(f);await hubspotApiFlow(f);}finally{await f.dispose();}
  const pipedrive=await launchFixture();try{await pipedriveApiProof(pipedrive);}finally{await pipedrive.dispose();}
 });

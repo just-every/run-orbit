@@ -86,7 +86,7 @@ People often keep typing in the old CRM for a while. Export again, keep the same
 - **A row that is gone from the export** is counted under `goneFromTheFiles`, and its record stays in Orbit.
 - **Another `account` name brings everything a second time.** The plan warns under `otherImport` when the record IDs were already imported under another name.
 
-`undo` with the second receipt takes back only what the second import added.
+`undo` with the second receipt takes back only what the second import added. **That lifts the stops it brought**: before anybody mails again, set each person in `stoppedInOrbit` to **Do not contact** by hand.
 
 ## What stays behind
 

@@ -175,12 +175,13 @@ export async function secondLoading(db:D1Database,namespace:string,rows:Row[],ch
  const notes=new Set((await db.prepare(`SELECT id FROM timeline_entries WHERE id ${within}`).bind(JSON.stringify(missing.map(row=>row.id))).all()).results.map(row=>row.id));
  const gone=kinds.flatMap(kind=>{const still=missing.filter(row=>row.kind===kind&&(missingNames.has(row.id)||notes.has(row.id)));return still.length?[{kind,count:still.length,names:still.flatMap(row=>missingNames.get(row.id)??[]).slice(0,10)}]:[];});
  // The same record IDs under another name are most likely the same tool, about to come in a second time.
+ const vendor=namespace.split(':',2).join(':')+':';
  let otherImport:SecondLoading['otherImport'];
- const others=own.length?[]:(await db.prepare("SELECT DISTINCT namespace FROM ik_jobs WHERE destination='workspace' AND namespace LIKE 'orbit:csv:%' AND namespace<>?").bind(namespace).all<{namespace:string}>()).results;
+ const others=own.length?[]:(await db.prepare("SELECT DISTINCT namespace FROM ik_jobs WHERE destination='workspace' AND substr(namespace,1,length(?))=? AND namespace<>?").bind(vendor,vendor,namespace).all<{namespace:string}>()).results;
  for(const other of others){
   const identities=rows.filter(row=>nouns[row.kind]&&!row.derivedContacts).flatMap(row=>[row.kind,`${row.kind}-reference`].map(kind=>hash(['workspace',other.namespace,kind,row.id])));
   const same=(await db.prepare(`SELECT count(DISTINCT source_identity) n FROM ik_provenance WHERE reversed=0 AND source_identity ${within}`).bind(JSON.stringify(identities)).first<{n:number}>())!.n;
-  if(same){otherImport={name:other.namespace.replace('orbit:csv:',''),rows:same};break;}
+  if(same){otherImport={name:other.namespace.slice(vendor.length),rows:same};break;}
  }
  return {
   changed:changed.map(({row,now,differences})=>({kind:row.kind,artifact:row.source.location.artifact,row:row.source.location.row!,name:names.get(now.row.id)??String(parsed(now.row.payload_json).subject||parsed(now.row.payload_json).text||row.id).slice(0,60),

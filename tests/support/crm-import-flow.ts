@@ -80,17 +80,13 @@ export async function sourceConflictFlow(f:any,source:ImportInput){
  file.csv=[headers,...rows].map(row=>row.map(value=>'"'+value.replaceAll('"','""')+'"').join(',')).join('\r\n');
  assert.notEqual(file.csv,source.files.find(file=>file.kind==='contact')!.csv);
  const native=await importRecords(f),review=await json(await f.request('imports/dry-run','POST',changed));
- assert.equal(review.counts.rejected,1);assert.ok(review.rows.some((row:any)=>row.kind==='contact'&&row.sourceId==='person-0'));
- let conflict:Response|undefined;
- for(let batch=0;batch<100;batch++){
-  const response=await f.request(`imports/${review.id}/apply`,'POST',{fingerprint:review.fingerprint,confirmed:true});
-  if(!response.ok){conflict=response;break;}
-  assert.notEqual((await json(response)).job.state,'completed','A changed source identity cannot complete silently');
- }
- assert.ok(conflict);assert.equal(conflict.status,409);assert.match((await conflict.json() as any).error,/SOURCE_ID_CONTENT_CONFLICT/);
- assert.deepEqual(await importRecords(f),native,'Source conflict preserves native fields, associations and notes');
- const retained=await json(await f.request(`imports/${review.id}`));assert.notEqual(retained.job.state,'completed');
- await finish(f,review,'undo');assert.deepEqual(await importRecords(f),native,'Undo of the refused import cannot steal the original effects');
+ const person=review.rows.find((row:any)=>row.kind==='contact'&&row.location.row===2);
+ assert.equal(review.counts.rejected,2);assert.equal(person.status,'rejected');assert.match(person.reason,/different there/);
+ const told=review.secondLoading.changed.map((row:any)=>[row.kind,row.differences.map((difference:any)=>difference.field)]);
+ assert.deepEqual(told,[['contact',['Name']]]);assert.match(review.secondLoading.changed[0].differences[0].file,/Changed source person/,'What the file says is told beside what Orbit holds');
+ await finish(f,review,'apply');
+ assert.deepEqual(await importRecords(f),native,'A changed row preserves native fields, associations and notes');
+ await finish(f,review,'undo');assert.deepEqual(await importRecords(f),native,'Undo of the second import cannot take the original records');
 }
 
 /** Invalid suppression input must refuse the entire review before any customer or sending state changes. */
