@@ -5,6 +5,7 @@ import {test} from 'node:test';
 import {isolatedDatabase} from '../support/isolated-database';
 import {authorityFixture} from './authority-fixture';
 import {snapshot} from '../../src/core/features/delegation/evidence';
+import {WorkbenchRepository} from '../../src/core/features/workbench/repository';
 import {writeHandoff} from '../../src/core/features/delegation/effects';
 import {bearer} from '../../src/core/features/delegation/authority';
 
@@ -84,9 +85,86 @@ test('delegation D1 transaction rolls back task, timeline, provenance and receip
    const r=await f.native.request('https://orbit.test/handoffs',{method:'POST',headers:{Cookie:f.cookie,Origin:'https://orbit.test','Content-Type':'application/json'},body:JSON.stringify(update)});assert.equal(r.status,200,await r.text());
    const recovered=await(await g.request('/effects/atomic')).json();assert.equal(recovered.receipt.afterRevision,replayRevision);assert.deepEqual(recovered.observed.content,update.content);
   }
-  assert.equal((await db.prepare('SELECT count(*) n FROM outbound_messages').first<{n:number}>())!.n,0);
+  await followUpQueue(fixture);
+  assert.equal((await fixture.db.prepare('SELECT count(*) n FROM outbound_messages').first<{n:number}>())!.n,0);
  }finally{await fixture.dispose();}
 });
+
+// OPP-007: the seller dates the reviewed task, then returns to several identical follow-ups.
+async function followUpQueue(fixture:Awaited<ReturnType<typeof isolatedDatabase>>) {
+ const workbench=()=>new WorkbenchRepository(fixture.db);
+ const reply=async(eventId:string)=>(await workbench().recordEvent('opp',{eventId,type:'email.replied',subject:'Can we renew?',occurredAt:new Date().toISOString()},'owner')).id;
+ const queue=async()=>{
+  const deal=(await workbench().inventory()).opportunities.find(row=>row.id==='opp')!;
+  return [deal.queueState,deal.queueReason,deal.nextDueAt];
+ };
+ const due=new Date(Date.now()+2*86400000).toISOString(),later=new Date(Date.now()+4*86400000).toISOString();
+ const waiting=['next','Waiting for: Check renewal',due];
+ const save=async(id:string,dueAt:string|null,status:'open'|'completed'|'cancelled'='open',title='Check renewal',signal?:string)=>{
+  const target='opportunities/opp/handoffs/'+id, current=await snapshot(fixture.db,target,true);
+  return writeHandoff(fixture.db,{operation:'orbit.handoff.upsert',operationKey:crypto.randomUUID(),target,
+   expectedRevision:current.revision,expectedAudienceRevision:current.audience.audienceRevision,
+   content:{title,description:'',assigneeId:'owner',dueAt,status,...(signal?{evidence:[signal]}:{})}},{actor:'owner'});
+ };
+ const first=await reply('renewal');
+ // Recreate the earlier timeline format. Only the dated write at the deal's
+ // update time can establish ownership, even with another matching title.
+ const legacy=await save('task',later,'open','Check renewal',first);
+ await fixture.db.prepare("UPDATE timeline_entries SET payload_json=json_remove(payload_json,'$.queue') WHERE id=?").bind(legacy.receipt.id).run();
+ await save('second',due,'open','Check renewal',first);
+ await save('second',due,'completed');
+ assert.deepEqual(await queue(),['next','Waiting for: Check renewal',later]);
+ await save('task',due);
+ assert.deepEqual(await queue(),waiting);
+ await save('second',due,'open','Check renewal',first);
+ await save('third',due,'open','Check renewal',first);
+ await fixture.close();
+ await fixture.reopen();
+ assert.deepEqual(await queue(),waiting);
+ await save('second',later);
+ assert.deepEqual(await queue(),waiting);
+ await save('second',later,'completed');
+ assert.deepEqual(await queue(),waiting);
+ await save('third',due,'cancelled');
+ assert.deepEqual(await queue(),waiting);
+
+ const transitions=()=>fixture.db.prepare("SELECT COUNT(*) FROM timeline_entries WHERE source='orbit-handoff' AND json_type(payload_json,'$.queue')='object'").first<number>('COUNT(*)');
+ assert.equal(await transitions(),1);
+ const before=await snapshot(fixture.db,target);
+ await fixture.db.exec("CREATE TRIGGER fail_queue BEFORE UPDATE OF queue_state ON opportunities BEGIN SELECT RAISE(ABORT,'queue failure'); END;");
+ await assert.rejects(save('task',later,'open','Review terms'),/queue failure/);
+ await fixture.db.exec('DROP TRIGGER fail_queue');
+ assert.equal((await snapshot(fixture.db,target)).revision,before.revision);
+ assert.equal(await transitions(),1,'the failed reschedule left no queue transition');
+ assert.deepEqual(await queue(),waiting);
+ const moved=await save('task',later,'open','Review terms');
+ assert.equal(moved.receipt.afterRevision,(await snapshot(fixture.db,target)).revision);
+ assert.deepEqual(await queue(),['next','Waiting for: Review terms',later]);
+ await save('task',later,'completed','Review terms');
+ assert.deepEqual(await queue(),['now','Done: Review terms',null]);
+
+ const renewed=await reply('renewed');
+ await save('task',due,'open','Check renewal',renewed);
+ assert.deepEqual(await queue(),waiting);
+ const next=await reply('terms');
+ assert.deepEqual(await queue(),['now','Customer reply',null]);
+ await save('task',due,'open','Check renewal',renewed);
+ assert.deepEqual(await queue(),['now','Customer reply',null]);
+ await save('second',due,'open','Check renewal',next);
+ await save('task',due,'cancelled');
+ assert.deepEqual(await queue(),waiting,'the latest wait belongs to the second task');
+ await save('second',due,'cancelled');
+ assert.deepEqual(await queue(),['now','Dropped: Check renewal',null]);
+
+ // Two old entries with the same timestamp and deadline cannot identify the owner.
+ const last=await reply('return');
+ const a=await save('task',due,'open','Check renewal',last);
+ const b=await save('second',due,'open','Check renewal',last);
+ await fixture.db.prepare("UPDATE timeline_entries SET payload_json=json_remove(payload_json,'$.queue') WHERE source='orbit-handoff'").run();
+ await fixture.db.prepare('UPDATE timeline_entries SET recorded_at=? WHERE id=?').bind(a.receipt.committedAt,b.receipt.id).run();
+ await save('second',later);
+ assert.deepEqual(await queue(),waiting);
+}
 
 test('delegation D1 authority changing after snapshot refuses every durable effect',async()=>{
  const fixture=await isolatedDatabase(),db=fixture.db;

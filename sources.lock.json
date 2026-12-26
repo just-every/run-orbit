@@ -5547,7 +5547,7 @@
       "executable": false
     },
     "src/core/features/delegation/effects.ts": {
-      "sha256": "e1a12642a33d2c9715eae2daf5b6614a515c1eb45e8b8d04705c60ba80209f39",
+      "sha256": "0e70416a6eda09f804a8fa1fe68606be65d0106b87582d1e5fad4a6c70a6beda",
       "executable": false
     },
     "src/core/features/delegation/evidence.ts": {
@@ -5555,7 +5555,7 @@
       "executable": false
     },
     "src/core/features/delegation/handoff-queue.ts": {
-      "sha256": "0e02df501f0b979ed07f9eeee1db15e4dc2341188e92e8e57719fe9be055f3a0",
+      "sha256": "3ef04cc53012ce30c4ee2c975807c3d84bca944f52ab72a66d08b2b2662f1290",
       "executable": false
     },
     "src/core/features/delegation/lifetime.ts": {
@@ -11303,7 +11303,7 @@
       "executable": false
     },
     "tests/delegation/authority-regressions.test.ts": {
-      "sha256": "2cb172d7f1dee565ddca0ab46704c1d6c98d01a9fabce2c578b45c41a0bb87f4",
+      "sha256": "4c7063b5a699e9703557778496dc5c70560485d7af27c25733f1eee3ba8dbcff",
       "executable": false
     },
     "tests/delegation/brief-handoff.test.ts": {

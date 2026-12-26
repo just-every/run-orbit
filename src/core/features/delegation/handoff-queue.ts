@@ -14,11 +14,35 @@ export interface HandoffQueue {
 }
 interface Handoff {title:string;dueAt:string|null;status:string}
 
+// Only a handoff that actually changed the queue records a queue snapshot. Read
+// the last transition for the deal, including releases, before checking its id.
+async function holdsWait(db:D1Database, deal:Record<string,unknown>, taskId:unknown) {
+  const history = `FROM timeline_entry_records r JOIN timeline_entries t ON t.id=r.timeline_entry_id
+    WHERE r.record_type='opportunity' AND r.record_id=? AND t.source='orbit-handoff'`;
+  const last = await db.prepare(`SELECT json_extract(t.payload_json,'$.handoffId') AS id,
+    json_extract(t.payload_json,'$.queue') AS queue ${history}
+    AND json_type(t.payload_json,'$.queue')='object' ORDER BY t.recorded_at DESC,t.rowid DESC LIMIT 1`)
+    .bind(deal.id).first<{id:string;queue:string}>();
+  if (last) {
+    const queue:HandoffQueue = JSON.parse(last.queue);
+    return last.id===taskId && queue.state==='next' && queue.reason===deal.queue_reason && queue.next_due_at===deal.next_due_at;
+  }
+
+  // Older writes stamped the deal and the linked entry with the same instant.
+  // Without one unambiguous write, leave the existing wait to its timer.
+  const {results} = await db.prepare(`SELECT json_extract(t.payload_json,'$.handoffId') AS id,
+    json_extract(t.payload_json,'$.title') AS title ${history}
+    AND t.recorded_at=? AND json_extract(t.payload_json,'$.status')='open'
+    AND json_extract(t.payload_json,'$.dueAt')=? LIMIT 2`)
+    .bind(deal.id,deal.updated_at,deal.next_due_at).all<{id:string;title:string}>();
+  return results.length===1 && results[0].id===taskId && waiting(results[0].title)===deal.queue_reason;
+}
+
 /** A deal leaves NOW while its next step has a date and rests on the newest thing the customer did.
  * Newer customer evidence, the date itself, or closing the handoff brings it back (OPP-007). */
 export async function handoffQueue(db:D1Database, deal:Record<string,unknown>, handoff:Handoff, evidence:string[], before:Record<string,unknown>|null, now:string) {
   const state = String(deal.queue_state), reason = deal.queue_reason as string|null;
-  const held = before && state==='next' && reason===waiting(String(before.title));
+  const held = before && state==='next' && deal.next_due_at && await holdsWait(db,deal,before.id);
   const change = (state:string, reason:string, due:string|null) => ({
     queue:{state,reason,next_due_at:due} as HandoffQueue,
     fields:{queue_state:state,queue_reason:reason,next_due_at:due,updated_at:now} as Record<string,unknown>,
