@@ -1,5 +1,5 @@
-import {identityMatch,identityPatterns} from '../records/erasure-identity';
-/** Remove tasks attributable to an erased contact and exact mailbox copies in other task notes. */
-export function taskContactErasure(db:D1Database,contactId:string,identities:string[]){
- return [db.prepare('DELETE FROM sales_tasks WHERE contact_id=? OR opportunity_id IN(SELECT opportunity_id FROM opportunity_contacts WHERE contact_id=?)').bind(contactId,contactId),...identities.map(identity=>{const patterns=identityPatterns(identity);return db.prepare(`DELETE FROM sales_tasks WHERE ${identityMatch('title')} OR ${identityMatch('notes')}`).bind(...patterns,...patterns);})];
+/** Delete exactly the guarded set used to withdraw import copies and agent
+ * decisions. The sales_task_erase trigger removes each task's full history. */
+export function taskContactErasure(db:D1Database,taskIds:ReadonlySet<string>){
+ return db.prepare('DELETE FROM sales_tasks WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify([...taskIds]));
 }

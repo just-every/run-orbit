@@ -1,4 +1,5 @@
 import type { AgentArtifactMap } from '../../../base/modules/agent-door/index.ts'
+import { mailboxMatch } from '../records/erasure-identity'
 
 // The seed declares every table and column. ?1 holds native identifiers plus
 // bounded text selectors, never caller SQL. JSON numbers and keys are metadata,
@@ -37,13 +38,19 @@ const textMention = (column: string) => `EXISTS(
     AND ${boundary('pos-1', -1)}
     AND ${boundary('pos+length(source)', 1)}
 )`
+// Fold only typed mailbox selectors. Native IDs, including task and review
+// IDs, stay case-sensitive. Use the same address boundaries as native erasure.
+const mailbox = "CASE WHEN subject.type='object' THEN json_extract(subject.value,'$.email') END"
 const mentions = (table: string, columns: string[]) => 'EXISTS(SELECT 1 FROM json_each(?1) subject WHERE ' + columns.map(name => {
   const column = table + '.' + name
-  return "((subject.type='text' OR subject.type='object') AND (CAST(" + column + " AS TEXT)=(" + sourceId + ') OR ' + textMention(column) + '))'
+  return `CASE WHEN (${mailbox}) IS NOT NULL THEN EXISTS(
+    SELECT 1 FROM json_tree(CASE WHEN json_valid(${column}) THEN ${column} ELSE json_quote(${column}) END) content
+    WHERE content.type='text' AND instr(lower(content.value),(${mailbox}))>0 AND ${mailboxMatch('content.value',mailbox)}
+  ) ELSE (subject.type='text' OR subject.type='object') AND (CAST(${column} AS TEXT)=(${sourceId}) OR ${textMention(column)}) END`
 }).join(' OR ') + ')'
 // A held creation has no task ID yet. Follow only this tool's typed deal link.
 // The shared deal ID and the title must never become general text selectors.
-const pendingTask = `json_extract(saved,'$.tool')='orbit.tasks.create' AND json_extract(saved,'$.args.kind')='opportunity'
+export const pendingTask = `json_extract(saved,'$.tool')='orbit.tasks.create' AND json_extract(saved,'$.args.kind')='opportunity'
   AND json_extract(saved,'$.args.id') IN (SELECT opportunity_id FROM opportunity_contacts WHERE contact_id IN (SELECT value FROM json_each(?1)))`
 const approvals = mentions('agent_door_approvals', ['saved', 'approvals', 'result']) + ' OR (' + pendingTask + ')'
 const calls = mentions('agent_door_calls', ['key', 'outcome']), reviews = mentions('agent_door_reviews', ['saved', 'marked_by']), audits = mentions('agent_door_audit', ['row', 'evidence'])

@@ -48,13 +48,25 @@ export async function redactImportedNativeCopies(db:D1Database,contactId:string,
  const markers=(await db.prepare(`${query} ORDER BY kind,id`).bind(contactId).all<{kind:string;id:string;original_json:string}>()).results;
  // Attribute the whole imported task snapshot through its original task or
  // timeline associations, even after native edits or conflict-preserving undo.
- const deals=new Set((await db.prepare('SELECT opportunity_id FROM opportunity_contacts WHERE contact_id=?').bind(contactId).all<{opportunity_id:string}>()).results.map(row=>row.opportunity_id));
+ const dealTaskIds=new Set(links?.dealTaskIds),tasksWithContacts=new Set(links?.tasksWithContacts);
  const contacts=links?.contacts??new Set<string>(),taskIds=new Set(links?.taskIds),seriesIds=new Set<string>(),linkedDeals=new Set<string>();
  for(const marker of markers){
   const value=JSON.parse(marker.original_json);
-  if(marker.kind==='task'&&(contacts.has(value.row.contact_id)||deals.has(value.row.opportunity_id)||JSON.stringify(value)!==JSON.stringify(redact(value,emails))))taskIds.add(marker.id);
-  if(marker.kind==='note'&&value.taskId&&(value.links.some((link:any)=>link.record_type==='contact'&&contacts.has(link.record_id))||JSON.stringify(value)!==JSON.stringify(redact(value,emails))))taskIds.add(value.taskId);
+  if(marker.kind==='task'){
+   if(links?.deals.has(value.row.opportunity_id))dealTaskIds.add(marker.id);
+   if(contacts.has(value.row.contact_id)||JSON.stringify(value)!==JSON.stringify(redact(value,emails)))taskIds.add(marker.id);
+  }
+  if(marker.kind==='note'&&value.taskId){
+   // The original can predate a merge or outlive a removed timeline entry.
+   // A peer link rules out only the deal fallback, never a direct match.
+   for(const link of value.links)if(link.record_type==='contact'){
+    tasksWithContacts.add(value.taskId);
+    if(contacts.has(link.record_id))taskIds.add(value.taskId);
+   }
+   if(JSON.stringify(value)!==JSON.stringify(redact(value,emails)))taskIds.add(value.taskId);
+  }
  }
+ for(const id of dealTaskIds)if(!tasksWithContacts.has(id))taskIds.add(id);
  for(const marker of markers)if(marker.kind==='task'&&taskIds.has(marker.id))seriesIds.add(JSON.parse(marker.original_json).row.series_id);
  const removed=markers.filter(marker=>{const value=JSON.parse(marker.original_json);return marker.kind==='task'&&taskIds.has(marker.id)||marker.kind==='task-series'&&seriesIds.has(marker.id)||marker.kind==='note'&&taskIds.has(value.taskId);});
  const removedKeys=new Set(removed.map(marker=>`${marker.kind}:${marker.id}`));

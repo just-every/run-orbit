@@ -62,7 +62,6 @@ export class DataRepository {
    statements.push(...messageContactErasure(db,identities));
    statements.push(...switchOnContactErasure(db,id,identities));
    statements.push(...formAbuseErasure(db,identities));
-   statements.push(...taskContactErasure(db,id,identities));
    statements.push(...relationshipContactErasure(db,id,identities));
    statements.push(...await capturedValueErasureStatements(db,id,identities),...await formMappedValueErasure(db,identities,id));
    statements.push(db.prepare("DELETE FROM notifications WHERE event_key IN(SELECT 'form:'||id FROM marketing_form_submissions WHERE contact_id=?)").bind(id));
@@ -111,15 +110,13 @@ export class DataRepository {
   if(kind==='contact'){
    const links=await contactErasureLinks(db,id,contactEmails);
    const imports=await prepareContactImportErasure(db,actor,id,contactEmails,links,sessionId);
-   const agent=await contactAgentErasureStatements(db,this.agentErasureSecret,links.contacts,[...contactEmails,...imports.taskIds,...imports.reviewIds]);
-   // The imported timeline can link a second contact even when the task's primary record is different.
-   const secondary=[...imports.taskIds].filter(task=>!links.taskIds.has(task));
-   if(secondary.length)statements.unshift(db.prepare('DELETE FROM sales_tasks WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify(secondary)));
-   await executeArchiveErasure(db,[...links.guards,...agent,...statements],all=>imports.erase(all.map(statement=>{
+   const agent=await contactAgentErasureStatements(db,this.agentErasureSecret,links.contacts,contactEmails,[...imports.taskIds,...imports.reviewIds]);
+   await executeArchiveErasure(db,[...links.guards,...agent.statements,taskContactErasure(db,imports.taskIds),...statements,...agent.notices],all=>imports.erase(all.map(statement=>{
     const query=capture.queries.get(statement);
     if(!query)throw new Error('Untracked native erasure statement.');
     return query;
    })));
+   if(agent.withdrawn.length)return {deleted:true,withdrawnTaskRequests:agent.withdrawn};
   }else await db.batch(statements);
   return {deleted:true};
  }
