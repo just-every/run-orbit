@@ -4731,7 +4731,7 @@
       "executable": false
     },
     "src/core/features/agent-door/contact-erasure.ts": {
-      "sha256": "46a88ef75532698d7c10b2ff0421f6ed361dd5cc6367f593f0659364e18118e6",
+      "sha256": "14bc28741d04627ff33ffc2bed27ee630c7ab17d3f5f62b7cedd1c8cc1f7be8a",
       "executable": false
     },
     "src/core/features/agent-door/contact-refusal.ts": {
@@ -4775,7 +4775,7 @@
       "executable": false
     },
     "src/core/features/agent-door/erasure.ts": {
-      "sha256": "43db7b98657fe775b69f2708b00f9a7286a2668f599d7f315b9e15fac1ebbc52",
+      "sha256": "607636aa11e3b6203b3c108fb5b8f670d9eb48b704675c20395e754f0e2c0297",
       "executable": false
     },
     "src/core/features/agent-door/errors.ts": {
@@ -6007,7 +6007,7 @@
       "executable": false
     },
     "src/core/features/imports/erasure.ts": {
-      "sha256": "a3bef188b27f143799cddc66dca998e317ca2c9efc30fed4da9e411fb5938a58",
+      "sha256": "2881eeef772c2024bf5df5210e44a0a3e0308fa75015ff0d0bd00afeead2f42c",
       "executable": false
     },
     "src/core/features/imports/failure-words.ts": {
@@ -6055,7 +6055,7 @@
       "executable": false
     },
     "src/core/features/imports/native-erasure.ts": {
-      "sha256": "b4a9d05778cde34577643f67d3a7a95e541b2b7aa5e7de30c2ffde9f78b31dac",
+      "sha256": "b7210e12e28ad8744b9abb55f95902f99db4bf3338bc8395f98090fab3ca360e",
       "executable": false
     },
     "src/core/features/imports/owner-notices.ts": {
@@ -6063,7 +6063,7 @@
       "executable": false
     },
     "src/core/features/imports/owner-privacy.ts": {
-      "sha256": "b1229daea65f09857eeb192bce1fd28fc9e03c1a9af0105e476718cabe4edddd",
+      "sha256": "b3db12588e57a422f62368ade274a46164c7cc9f0e941e03c8152ff5242a5963",
       "executable": false
     },
     "src/core/features/imports/owner-targets.ts": {
@@ -6123,7 +6123,7 @@
       "executable": false
     },
     "src/core/features/imports/review-erasure.ts": {
-      "sha256": "b4e3a4b10e6bf9ceefc75faecf266ed720ffd7e76a33e8b9e31415d853b38cf3",
+      "sha256": "5f66eed69fea0ecf4121b06f6d2b05254e980b3e0a179ead3026793345ca450a",
       "executable": false
     },
     "src/core/features/imports/review-labels.ts": {
@@ -8131,7 +8131,7 @@
       "executable": false
     },
     "src/core/features/records/data.ts": {
-      "sha256": "21321008037f06df846bb6481325cf1fbcaffed19a868d0a3146b69f03536817",
+      "sha256": "8081d32d93f4c0c9363f7182a3d1d6cc5eef14e160c04db9472e143ceebd554f",
       "executable": false
     },
     "src/core/features/records/entry-privacy.ts": {
@@ -8139,7 +8139,7 @@
       "executable": false
     },
     "src/core/features/records/erasure-identity.ts": {
-      "sha256": "ab303c9bdae96e0a4dd6d03cca721348b2982e90121de41bc17ffe848c79f486",
+      "sha256": "8d9e391f6545288dac29c293181e4e853a5abcd8a68a670ad2e4294c682cdf79",
       "executable": false
     },
     "src/core/features/records/forecast-archive-compatibility.ts": {

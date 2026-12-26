@@ -41,19 +41,28 @@ const mentions = (table: string, columns: string[]) => 'EXISTS(SELECT 1 FROM jso
   const column = table + '.' + name
   return "((subject.type='text' OR subject.type='object') AND (CAST(" + column + " AS TEXT)=(" + sourceId + ') OR ' + textMention(column) + '))'
 }).join(' OR ') + ')'
-const calls = mentions('agent_door_calls', ['key', 'outcome']), approvals = mentions('agent_door_approvals', ['saved', 'approvals', 'result']), reviews = mentions('agent_door_reviews', ['saved', 'marked_by']), audits = mentions('agent_door_audit', ['row', 'evidence'])
-const decisions = "SELECT decision_id FROM agent_door_calls WHERE " + calls + " UNION SELECT json_extract(saved,'$.decision_id') FROM agent_door_approvals WHERE " + approvals + " UNION SELECT json_extract(saved,'$.decision_id') FROM agent_door_reviews WHERE " + reviews + " UNION SELECT id FROM agent_door_audit WHERE " + audits
+// A held creation has no task ID yet. Follow only this tool's typed deal link.
+// The shared deal ID and the title must never become general text selectors.
+const pendingTask = `json_extract(saved,'$.tool')='orbit.tasks.create' AND json_extract(saved,'$.args.kind')='opportunity'
+  AND json_extract(saved,'$.args.id') IN (SELECT opportunity_id FROM opportunity_contacts WHERE contact_id IN (SELECT value FROM json_each(?1)))`
+const approvals = mentions('agent_door_approvals', ['saved', 'approvals', 'result']) + ' OR (' + pendingTask + ')'
+const calls = mentions('agent_door_calls', ['key', 'outcome']), reviews = mentions('agent_door_reviews', ['saved', 'marked_by']), audits = mentions('agent_door_audit', ['row', 'evidence'])
 const match = (sql: string) => ({ sql, params: ['values'] })
-export const contactAgentArtifacts: AgentArtifactMap = { artifacts: [
+// Scan the calls and audit once for the whole set of linked IDs. Base guards
+// this decision list and each selected row in the native erasure transaction.
+const decisionQuery = match("SELECT decision_id FROM agent_door_calls WHERE " + calls + " UNION SELECT json_extract(saved,'$.decision_id') FROM agent_door_approvals WHERE " + approvals + " UNION SELECT json_extract(saved,'$.decision_id') FROM agent_door_reviews WHERE " + reviews + " UNION SELECT id FROM agent_door_audit WHERE " + audits)
+const decisions = 'SELECT value FROM json_each(?2)'
+const related = (sql: string) => ({ sql, params: ['values', 'decisions'] })
+export const contactAgentArtifacts: AgentArtifactMap = { decisions: decisionQuery, artifacts: [
   { table: 'agent_door_relay', columns: ['sequence','decision_id','business'], unrelated: 'Value-free decision ids and installation Business id only; projections are computed from the erasure-aware audit.' },
   { table: 'agent_door_state', columns: ['id','envelope','local_document','local_revision','local_paused','decision_lock','decision_until'], unrelated: 'Installation policy and admission leases; customer subjects are not policy principals.' },
   { table: 'agent_door_agents', columns: ['id','name','specialist','sponsor','sponsor_name','revoked','window','requests','tombstone'], unrelated: 'Non-person agent identities and native operator sponsors; customer subjects are not operators.' },
-  { table: 'agent_door_calls', columns: ['agent','key','digest','decision_id','created_at','state','outcome','expires_at'], match: match('decision_id IN (' + decisions + ')') },
-  { table: 'agent_door_audit', columns: ['sequence','id','at','agent','classes','row','evidence'], match: match('id IN (' + decisions + ') OR json_extract(row,\'$.decision_id\') IN (' + decisions + ') OR json_extract(row,\'$.replay_of\') IN (' + decisions + ')') },
-  { table: 'agent_door_approvals', columns: ['id','state','saved','approvals','result','version'], match: match('json_extract(saved,\'$.decision_id\') IN (' + decisions + ') OR ' + approvals) },
-  { table: 'agent_door_reviews', columns: ['id','state','saved','marked_by','marked_at','version'], match: match('json_extract(saved,\'$.decision_id\') IN (' + decisions + ') OR ' + reviews) },
-  { table: 'agent_door_events', columns: ['sequence','id','uri','event'], match: match(mentions('agent_door_events', ['uri','event']) + ' OR json_extract(event,\'$.decision_id\') IN (' + decisions + ')') },
-  { table: 'agent_door_usage', columns: ['decision_id','at','seed','specialist','agent','classes'], match: match('decision_id IN (' + decisions + ')') },
+  { table: 'agent_door_calls', columns: ['agent','key','digest','decision_id','created_at','state','outcome','expires_at'], match: related('decision_id IN (' + decisions + ')') },
+  { table: 'agent_door_audit', columns: ['sequence','id','at','agent','classes','row','evidence'], match: related('id IN (' + decisions + ') OR json_extract(row,\'$.decision_id\') IN (' + decisions + ') OR json_extract(row,\'$.replay_of\') IN (' + decisions + ')') },
+  { table: 'agent_door_approvals', columns: ['id','state','saved','approvals','result','version'], match: related('json_extract(saved,\'$.decision_id\') IN (' + decisions + ') OR ' + approvals) },
+  { table: 'agent_door_reviews', columns: ['id','state','saved','marked_by','marked_at','version'], match: related('json_extract(saved,\'$.decision_id\') IN (' + decisions + ') OR ' + reviews) },
+  { table: 'agent_door_events', columns: ['sequence','id','uri','event'], match: related(mentions('agent_door_events', ['uri','event']) + ' OR json_extract(event,\'$.decision_id\') IN (' + decisions + ')') },
+  { table: 'agent_door_usage', columns: ['decision_id','at','seed','specialist','agent','classes'], match: related('decision_id IN (' + decisions + ')') },
   { table: 'agent_door_installer_grants', columns: ['id','token_hash','request_jti','kid','agent','agent_name','job','scopes','sponsor','issued_at','expires_at','revoked_at','revoked_by','revoked_person'], unrelated: 'Installer agent grants and native operator sponsors; customer subjects are not operators. Excluded from archives and exports.' },
   { table: 'agent_door_access_revocations', columns: ['issuer','origin','business','installation_id','token_id','token_exp'], unrelated: 'Retirements identify a signed token and its installation. They contain no person identifiers. Excluded from archives and exports.' },
   { table: 'agent_door_standing_approvals', columns: ['id','business','installation','owner','native_owner','surface','rule','classes','granted_at','granted_by_approval','revoked_at','revoked_by'], unrelated: 'The owner\'s standing approval of a kind of email and its take-back; customer subjects are not operators. Excluded from archives and exports.' },

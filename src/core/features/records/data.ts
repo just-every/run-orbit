@@ -11,12 +11,12 @@ import {forecastErasureStatements} from '../forecast/privacy';
 import {formAbuseErasure} from './form-abuse-erasure';
 import {taskContactErasure} from '../tasks/privacy';
 import {erasedMentions} from './mentions';
-import {captureImportErasure,withdrawRelatedImportCopies,eraseImportedContact} from '../imports/erasure';
+import {captureImportErasure,prepareContactImportErasure} from '../imports/erasure';
 import {captureErasureStatements as capturePrivacyErasureStatements} from '../capture/privacy';
 import {retainedEvidenceIdentityMatch,retainedEvidenceIdentityPatterns} from '../capture/privacy-evidence';
 import {formerAddresses} from './former-addresses';
 import { bareProofs, privacyMatcher, suppressionProof } from './suppression';
-import { identityMatch, identityPatterns } from './erasure-identity';
+import { contactErasureLinks, identityMatch, identityPatterns } from './erasure-identity';
 import { executeArchiveErasure } from './archive-erasure';
 import { captureErasureStatements } from './capture-erasure';
 import { capturedValueErasureStatements } from './capture-value-erasure';
@@ -57,9 +57,6 @@ export class DataRepository {
    const known=[...new Set([record.email,...aliases].filter((value):value is string=>typeof value==='string'&&value.length>0))];
    const identities=[...known,...(await formerAddresses(db,id)).filter(email=>!known.some(value=>value.trim().toLowerCase()===email))];
    contactEmails=identities;
-   // What the agent door recorded about this contact (held calls, approvals, outcomes, audit, events) goes in the same batch.
-   const retiredIds=(await db.prepare("SELECT retired_id FROM record_merge_claims WHERE record_type='contact' AND survivor_id=?").bind(id).all<{retired_id:string}>()).results.map(row=>row.retired_id);
-   statements.push(...await contactAgentErasureStatements(db,this.agentErasureSecret,id,[...identities,...retiredIds]));
    statements.push(...await workflowContactErasure(db,id,identities));
    statements.push(...apiCredentialErasure(db,kind,id,identities));
    statements.push(...messageContactErasure(db,identities));
@@ -111,6 +108,19 @@ export class DataRepository {
    for(const opportunity of affected)statements.push(...evaluationStatements(db,opportunity.opportunity_id,actor,'Contact erased'));
   }
   statements.push(db.prepare('DELETE FROM record_merge_claims WHERE record_type=? AND (survivor_id=? OR retired_id=?)').bind(kind,id,id),db.prepare('DELETE FROM record_aliases WHERE record_type=? AND survivor_id=?').bind(kind,id),db.prepare('DELETE FROM timeline_entry_records WHERE record_type=? AND record_id=?').bind(kind,id),erasedMentions(db),db.prepare('DELETE FROM signal_links WHERE record_type=? AND record_id=?').bind(kind,id),audit(db,actor,'record.deleted',kind,kind==='contact'?'erased':id));
-  if(kind==='contact'){const notes=await withdrawRelatedImportCopies(db,actor,id,contactEmails,sessionId);await executeArchiveErasure(db,statements,all=>eraseImportedContact(db,actor,id,all.map(statement=>{const query=capture.queries.get(statement);if(!query)throw new Error('Untracked native erasure statement.');return query;}),sessionId,contactEmails,notes));}else await db.batch(statements);return {deleted:true};
+  if(kind==='contact'){
+   const links=await contactErasureLinks(db,id,contactEmails);
+   const imports=await prepareContactImportErasure(db,actor,id,contactEmails,links,sessionId);
+   const agent=await contactAgentErasureStatements(db,this.agentErasureSecret,links.contacts,[...contactEmails,...imports.taskIds,...imports.reviewIds]);
+   // The imported timeline can link a second contact even when the task's primary record is different.
+   const secondary=[...imports.taskIds].filter(task=>!links.taskIds.has(task));
+   if(secondary.length)statements.unshift(db.prepare('DELETE FROM sales_tasks WHERE id IN(SELECT value FROM json_each(?))').bind(JSON.stringify(secondary)));
+   await executeArchiveErasure(db,[...links.guards,...agent,...statements],all=>imports.erase(all.map(statement=>{
+    const query=capture.queries.get(statement);
+    if(!query)throw new Error('Untracked native erasure statement.');
+    return query;
+   })));
+  }else await db.batch(statements);
+  return {deleted:true};
  }
 }
