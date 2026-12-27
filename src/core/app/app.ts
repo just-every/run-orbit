@@ -5,6 +5,8 @@ import {obligationRoutes} from '../features/obligations/routes';
 import type {AgentDoor} from '../../base/modules/agent-door/index.ts';
 import {workflowRoutes} from '../features/workflows/routes';
 import {directNotificationAction,notificationDatabase} from '../features/notifications/direct-action';
+import {repairImportedContacts} from '../features/imports/erasure';
+import {retireMissingContacts} from '../features/workflows/contact-repair';
 import {collectWorkflowRuns} from '../features/workflows/engine';
 import {apiCredentialRoutes} from '../features/api/routes';
 import {publicApiRoutes} from '../features/api/public-routes';
@@ -69,8 +71,15 @@ type AppEnvironment = {
   Variables: { operator: AuthenticatedOperator };
 };
 
+// createApp is called per request. Keep the same wrapper for each binding
+// so one Worker can recognise history it has already inspected. The actor
+// is scoped to the current transaction by notificationDatabase.
+const databases=new WeakMap<D1Database,D1Database>();
+
 export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: AssetStore; database: D1Database; authenticate: (request: Request) => Promise<AuthenticatedOperator | undefined>; stepUp: (request: Request, action: StepUpAction, returnTo?: string) => Promise<Response | null>; outboundMail?: OutboundMail; mailSettings?: CustomerMailStatus; hosted?:boolean; aiProvider?: AIProvider; sourceSecurity?: SourceSecurity; captureOrigin?:string; /** The owner's import switch, in an Orbit linked to a Business. */ importDoor?:{setting?:string}; captureFetch?:ProviderFetch; pipedriveFetch?:ProviderFetch; pipedriveNow?:()=>number; formAbuse?:FormAbuseOptions; captureMailAddress?:string; mailEventKeys?: {eventKey?:string;parseKey?:string;relaySecret?:string}; publicDemoEnabled?: boolean; agentErasureSecret?: string; deployment?: { sourceSha?: string; fingerprint?: string; versionId?: string } }) {
-  input={...input,database:notificationDatabase(input.database)};
+  const database=databases.get(input.database)??notificationDatabase(input.database);
+  databases.set(input.database,database);
+  input={...input,database};
   const mail=mailboxTransportResolver(input.database,input.outboundMail,{security:input.sourceSecurity,origin:input.captureOrigin,fetcher:input.captureFetch});
   const app = new Hono<AppEnvironment>();
   const dependencies = createDependencies(input.database);
@@ -151,6 +160,16 @@ export function createApp(input: { agentDoor?:AgentDoor; clock?:Clock; assets: A
   app.use("/api/*", async (context, next) => {
     const guarded = context.req.method === "POST" ? stepUps.find(([path]) => path.test(context.req.path)) : undefined;
     if (guarded) { const refused = await input.stepUp(context.req.raw, guarded[1], guarded[2]); if (refused) return refused; }
+    await next();
+  });
+  // Repair earlier erasures before returning a run, approval or its linked
+  // record. Waiting until the first Process click can expose a stopped plan.
+  app.use('/api/*',async(c,next)=>{
+    if(/^\/api\/(?:workflows|v1\/(?:records|imports))(?:\/|$)/.test(c.req.path)&&!c.req.path.startsWith('/api/v1/records/archive')){
+      const actor=c.get('operator');
+      await repairImportedContacts(input.database,actor.operatorId,actor.sessionId);
+      await retireMissingContacts(input.database);
+    }
     await next();
   });
   app.route('/api/workflows',workflowRoutes(input.database,{fetcher:input.captureFetch,now:input.clock?()=>input.clock!.now():undefined}));

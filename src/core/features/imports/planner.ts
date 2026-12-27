@@ -167,8 +167,11 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
   if(address&&listed.has(address)||row.data.bounce||positive(row.data.quarantined)||positive(row.data.dnc))return 'held';
   return permission(row)?null:'unknown';
  }
+ // File identifiers belong only in the immediate dry-run response.
+ const refusedLinks=new Map<string,string>();
+ const erasedLink=(kind:string,value:string)=>`This row belongs to ${kind} ${quoted(value)}, which was erased in Orbit.`;
  const erasedKeys=new Set([...erased.values()].filter(({record})=>!record).map(({said})=>`${said.kind}:${said.id}`));
- function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key)??earlier.get(key);const file=kind==='deal'?'deals':kind==='company'?'companies':'contacts';if(erasedKeys.has(key))throw new Error(`This row belongs to ${kind} ${quoted(value)}, which was erased in Orbit.`);if(match&&(duplicates.has(key)||rejectedRows.has(key)))throw new Error(`This row belongs to ${kind} ${quoted(value)}, which is in the ${file} file but was not carried. Settle that row first.`);if(!match)throw new Error(`This row names a ${kind} ID that is not in the ${file} file, nor in an earlier import with this name. Add that file, or check the ID.`);return match;});}
+ function linked(row:Row,kind:string,field:string){const values=ids(row.data[field],row.separator);return values.map(value=>{const key=`${kind}:${value}`,match=references.get(key)??earlier.get(key);const file=kind==='deal'?'deals':kind==='company'?'companies':'contacts';if(erasedKeys.has(key))throw new Error(erasedLink(kind,value));if(match&&(duplicates.has(key)||rejectedRows.has(key)))throw new Error(`This row belongs to ${kind} ${quoted(value)}, which is in the ${file} file but was not carried. Settle that row first.`);if(!match)throw new Error(`This row names a ${kind} ID that is not in the ${file} file, nor in an earlier import with this name. Add that file, or check the ID.`);return match;});}
  // An email is kept with whoever did come: losing it would make its reader look like someone never written to.
  const partly=new Map<Row,string[]>();
  function linkedMail(row:Row,kind:string,field:string,missing:string[]){return ids(row.data[field],row.separator).flatMap(value=>{try{return linked({...row,data:{[field]:value}},kind,field);}catch(error){missing.push((error as Error).message);return [];}});}
@@ -177,7 +180,13 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const rejectedRows=new Set(rows.filter(row=>row.error&&!isHere(row)).map(row=>`${row.kind}:${row.id}`));
  for(const row of rows.sort((a,b)=>['suppression','company','contact','deal','note','call','meeting','email','task'].indexOf(a.kind)-['suppression','company','contact','deal','note','call','meeting','email','task'].indexOf(b.kind))){try{
   if(erased.has(row)){
-   const {record}=erased.get(row)!;
+   const {record,refusedContact}=erased.get(row)!;
+   if(refusedContact){
+    const outcome=record?' The existing deal stays unchanged.':' No deal was created.';
+    setAside(row,{effects:[],rejection:'This row links to an erased contact.'+outcome},record?{broughtBefore:true,record}:{rejected:true});
+    if(!refusedContact.includes('@'))refusedLinks.set(row.source.sourceId,erasedLink('contact',refusedContact)+outcome);
+    continue;
+   }
    if(record){setAside(row,{effects:[],unmapped:[{reason:'Already in Orbit. This row named somebody erased in Orbit, so Orbit keeps the record as it is and nothing of the row.'}]},{broughtBefore:true,record});continue;}
    if(row.kind!=='suppression')throw new Error('This record, or the person it is about, was erased in Orbit. An import does not bring it back, and Orbit keeps nothing of this row.');
    setAside(row,{effects:[],unmapped:[{reason:'This person was erased in Orbit. The stop holds, and Orbit keeps it without the address.'}]},{broughtBefore:true});continue;
@@ -302,5 +311,5 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const payload={emails,...stopsHeld&&saved?{stop:stopId}:{}},safety:SourceRecord={namespace,kind:'safety',sourceId:stopsHeld?once(stopId):stopId,payload,payloadHash:sha256(canonicalJson(payload)),artifactHash:source.artifacts[0].sha256,location:{artifact:source.artifacts[0].name,pointer:'/suppression-first'}};
  const effect:TargetEffect={targetKind:'suppression',targetId:stopId,value:value as any};source.records=[safety,...taskSources.filter(record=>record.kind==='task-series'),...rows.map((r,i)=>duplicates.has(`${r.kind}:${r.id}`)?{...r.source,sourceId:`duplicate-row-${i}:${once(r.id)}`} :r.source),...ownershipSources,...taskSources.filter(record=>record.kind==='task-entry')];results.set(safety,{effects:!stopsHeld&&stops?[effect]:[]});
  const plan=await planD1Import(source,{version:'orbit-csv-v1',map:record=>{const original=record.kind==='safety'?safety:[...rows.map(row=>row.source),...ownershipSources,...taskSources].find(other=>other.kind===record.kind&&other.location.artifact===record.location.artifact&&other.location.row===record.location.row),result=original?results.get(original):undefined;if(!result)throw new Error('Import source mapping is unavailable.');return result;}},{...context,namespace});
- return {plan,secondLoading:await secondLoading(db,namespace,rows,changed,references,stoppedNow)};
+ return {plan,refusedLinks,secondLoading:await secondLoading(db,namespace,rows,changed,references,stoppedNow)};
 }

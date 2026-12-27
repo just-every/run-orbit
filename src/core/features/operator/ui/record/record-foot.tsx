@@ -6,6 +6,12 @@ import {recordsRequest,type RecordKind} from '../records-api';
 import {listPath} from '../records-query';
 import {closedOn} from './deal-outcome';
 
+type DealCounts={opportunityId:string;count:number}[];
+interface ErasureReceipt {withdrawnTaskRequests?:DealCounts;removedDealTasks?:DealCounts}
+declare module '@tanstack/react-router' {
+ interface HistoryState extends ErasureReceipt {}
+}
+
 type Asking={kind:'won'|'lost'}|{kind:'delete'}|null;
 const noun:Record<RecordKind,string>={opportunity:'opportunity',contact:'contact',company:'company'};
 // A deal closes as a yes or a no: words that read the same for a customer buying and a person taking an invitation.
@@ -24,7 +30,10 @@ export function RecordFoot({kind,id,name,record,deleteSentence,onChanged}:{kind:
  const navigate=useNavigate(),opener=useRef<HTMLButtonElement|null>(null),[asking,setAsking]=useState<Asking>(null),[reason,setReason]=useState(''),[day,setDay]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function run(work:()=>Promise<void>){setBusy(true);setError('');try{await work();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  const close=(state:'won'|'lost'|'open')=>run(async()=>{await recordsRequest(`records/opportunity/${id}/lifecycle`,'POST',{state,reason:state==='open'?'':reason,...(state!=='open'&&day?{closed_on:day}:{})});setAsking(null);setReason('');setDay('');onChanged();});
- const remove=()=>run(async()=>{await recordsRequest(`records/${kind}/${id}`,'DELETE',{confirmed:true});await navigate({to:listPath[kind],replace:true,ignoreBlocker:true});});
+ const remove=()=>run(async()=>{
+  const {withdrawnTaskRequests,removedDealTasks}=await recordsRequest<ErasureReceipt>(`records/${kind}/${id}`,'DELETE',{confirmed:true});
+  await navigate({to:listPath[kind],replace:true,ignoreBlocker:true,state:{withdrawnTaskRequests,removedDealTasks}});
+ });
  // Keeping things as they were returns focus to the button that asked.
  const keep=()=>{setAsking(null);setError('');requestAnimationFrame(()=>opener.current?.focus());};
  const ask=(next:Asking)=>(event:React.MouseEvent<HTMLButtonElement>)=>{opener.current=event.currentTarget;setAsking(next);setError('');};
@@ -40,7 +49,9 @@ export function RecordFoot({kind,id,name,record,deleteSentence,onChanged}:{kind:
    <label>Why it closed<textarea autoFocus rows={2} maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)}/></label>
    <label>Day they said {answer[asking.kind]} (today if left empty)<input type="date" value={day} onChange={event=>setDay(event.target.value)}/></label>
   </InlineConfirm>:null}
-  {asking?.kind==='delete'?<InlineConfirm sentence={deleteSentence} action="Delete" keep="Keep it" busy={busy} error={error} onConfirm={()=>void remove()} onKeep={keep}/>:null}
+  {asking?.kind==='delete'?<InlineConfirm sentence={deleteSentence} action="Delete" keep="Keep it" busy={busy} error={error} onConfirm={()=>void remove()} onKeep={keep}>
+   {kind==='contact'?<p>Check tasks and pending approvals first. Orbit removes tasks and withdraws requests linked only to this contact’s deals, even if the work was for someone else. Workflow versions that reference this contact will stop. The owner can review them in Workflows.</p>:null}
+  </InlineConfirm>:null}
   {!asking&&error?<p className="r-fail" role="alert">{error}</p>:null}
   <CreatedLine created={record.created_at} updated={record.updated_at}/>
  </div>;

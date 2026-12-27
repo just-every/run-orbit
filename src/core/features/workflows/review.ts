@@ -1,3 +1,5 @@
+import {retireMissingContacts} from './contact-repair';
+import {missingContact} from './contact-references';
 import {activation,internalDraft,sameGrant,sameManager,standingAuthority,stopDelegatedRuns,type Grant,type DelegatedReview} from './delegation';
 import {payloadHash} from '../../platform/source-security';
 import {createId} from '../../shared/ids';
@@ -61,7 +63,7 @@ async function commit(db:D1Database,v:Version,review:Review,statements:D1Prepare
   await db.batch([
    authorityFence(db,review.actor,review.authority),versionFence(db,v.workflow_id,v.version),
    guard(db,{sql:`${inputs}=? AND EXISTS(SELECT 1 FROM workflow_versions WHERE workflow_id=? AND version=?
-    AND definition_json=? AND status=? AND preview_id IS ? AND json_extract(preview_json,'$.review.continuation') IS ?)`,
+    AND definition_json=? AND NOT ${missingContact('definition_json')} AND status=? AND preview_id IS ? AND json_extract(preview_json,'$.review.continuation') IS ?)`,
     args:[review.state,v.workflow_id,v.version,v.definition_json,v.status,v.preview_id,savedReview(v)?.continuation??null]}),
    // A new manager rule must never displace someone else's running version.
    ...(review.grant?[guard(db,{sql:"NOT EXISTS(SELECT 1 FROM workflow_versions WHERE workflow_id=? AND status='active')",args:[v.workflow_id]})]:[]),
@@ -113,13 +115,16 @@ export async function recheckVersion(db:D1Database,actor:string,id:string,previe
 }
 
 export async function reviewVersion(db:D1Database,actor:string,id:string,at:string,continuation?:string,delegated?:DelegatedReview){
- const {version:authority}=await owner(db,actor),v=await currentVersion(db,id);
+ const {version:authority}=await owner(db,actor);
+ await retireMissingContacts(db);
+ const v=await currentVersion(db,id);
  if(delegated)internalDraft(v,delegated.version);
  const definition=await payloadHash(v.definition_json);
  const prior=continuation?savedReview(v):undefined;
  if(continuation&&(!prior?.scan||prior.continuation!==continuation||prior.actor!==actor||
     prior.authority!==authority||prior.definition!==definition||!sameGrant(prior.grant,delegated?.grant)))throw changed();
  const d=JSON.parse(v.definition_json);
+ if(d.withdrawn)throw new WorkflowError(409,'A referenced contact is no longer available. Create and preview a new workflow.');
  const {state,audit}=(await db.prepare(`SELECT ${inputs} AS state,COALESCE((SELECT max(rowid) FROM audit_entries),0) AS audit`)
   .first<{state:string;audit:number}>())!;
  const activityAudit=d.trigger.kind==='activity_logged'?prior?.activityAudit??audit:null;
@@ -142,7 +147,9 @@ export async function reviewVersion(db:D1Database,actor:string,id:string,at:stri
 }
 
 export async function activateVersion(db:D1Database,actor:string,id:string,previewId:string,at:string,delegated?:DelegatedReview){
- const {version:authority}=await owner(db,actor),v=await currentVersion(db,id);
+ const {version:authority}=await owner(db,actor);
+ await retireMissingContacts(db);
+ const v=await currentVersion(db,id);
  const review=await reviewedDraft(db,v,previewId,delegated);
  if(review.actor!==actor||review.authority!==authority||review.definition!==await payloadHash(v.definition_json))throw changed();
  const grant=delegated?JSON.stringify({...delegated.grant,operationId:delegated.operationId}):null;

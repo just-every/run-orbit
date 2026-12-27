@@ -6,7 +6,7 @@ import {RecordOwner} from './record-owner';
 import {PipelineBoard} from './pipeline-board';
 import './records.css';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {Link,useElementScrollRestoration,useNavigate,useRouter,useSearch} from '@tanstack/react-router';
+import {Link,useElementScrollRestoration,useNavigate,useRouter,useRouterState,useSearch} from '@tanstack/react-router';
 import {OperatorShell,OperatorState} from './operator-shell';
 import {recordsRequest,type CustomerRecord,type RecordKind} from './records-api';
 import {listFilters,listPath,pluralName,searchFilters,type RecordsSearch} from './records-query';
@@ -18,6 +18,11 @@ const newWords:Record<RecordKind,string>={opportunity:'New opportunity',contact:
  * record at the record's own address. */
 export function RecordsPage({kind}:{kind:RecordKind}){
  const {full}=useAppAccess();
+ const removed=useRouterState({select:state=>state.location.state.removedDealTasks});
+ const withdrawn=useRouterState({select:state=>state.location.state.withdrawnTaskRequests});
+ const affected=new Map<string,{removed:number;withdrawn:number}>();
+ for(const {opportunityId,count} of removed??[])affected.set(opportunityId,{removed:count,withdrawn:0});
+ for(const {opportunityId,count} of withdrawn??[])affected.set(opportunityId,{removed:affected.get(opportunityId)?.removed??0,withdrawn:count});
  const search=useSearch({strict:false}) as RecordsSearch,navigate=useNavigate(),router=useRouter();
  const filters=listFilters(search),view=kind==='opportunity'&&search.view==='board'?'board':'list';
  const [query,setQuery]=useState(search.q??''),written=useRef(search.q??'');
@@ -45,6 +50,13 @@ export function RecordsPage({kind}:{kind:RecordKind}){
  const emptyWords=kind==='opportunity'&&customers===false?'No customers yet. Add your first customer to start tracking opportunities.':`No ${pluralName[kind].toLowerCase()} yet.`;
  return <OperatorShell title="Records" action={full?<>{kind==='opportunity'?<Link className="operator-text-button" to="/app/opportunities/new" search={{list:1}}>Add from a list</Link>:null}<Link className="operator-button" to={`${listPath[kind]}/new`}>{newWords[kind]}</Link></>:undefined}><div className="records-workspace">
   <nav className="records-tabs" aria-label="Record types">{kinds.map(type=><Link key={type} to={listPath[type]} aria-current={type===kind?'page':undefined}>{pluralName[type]}</Link>)}</nav>
+  {full&&kind==='contact'&&affected.size>0?<OperatorState>
+   Contact erased.
+   {[...affected].map(([id,counts],index)=><span key={id}> <Link to="/app/opportunities/$id" params={{id}}>Review {affected.size===1?'the deal':`deal ${index+1}`}</Link>
+    {' ('}{[counts.removed&&`${counts.removed} ${counts.removed===1?'task':'tasks'} removed`,
+     counts.withdrawn&&`${counts.withdrawn} pending ${counts.withdrawn===1?'request':'requests'} withdrawn`].filter(Boolean).join(', ')}). </span>)}
+   Recreate only confirmed work in <Link to="/app/tasks">Tasks</Link> → New task. Choose Contact under “Link to”.
+  </OperatorState>:null}
   {error?<OperatorState kind="error">{error}</OperatorState>:null}
   <RecordsFilters query={query} onQuery={setQuery} filters={filters} onFilters={next=>go(searchFilters(next))} settings={settings} opportunities={kind==='opportunity'}/>
   {full?<SavedRecordViews kind={kind} search={search} query={query} onSearch={go} onColumns={setColumns} onOpen={()=>setRefreshed(value=>value+1)}/>:null}

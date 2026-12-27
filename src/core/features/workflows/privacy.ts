@@ -1,8 +1,11 @@
+import {legacyCopies,type CopiedField} from './legacy-copies';
+import type {WorkflowRecordPlan} from './record-types';
 import {mailboxPattern} from '../imports/review-erasure';
-import {tables,type RecordKind} from '../records/shared';
-import {identityMatch,identityPatterns} from '../records/erasure-identity';
+import {tables} from '../records/shared';
+import {eraseContactPlans,withdrawContactVersions} from './contact-references';
 /** Erasure withdraws private plans and cached previews before their source links disappear. */
-export async function workflowContactErasure(db:D1Database,id:string,identities:string[]){
+export async function workflowContactErasure(db:D1Database,survivor:string,contacts:ReadonlySet<string>,identities:string[]){
+ const ids=JSON.stringify([...contacts]);
  // Withdraw reviews and record cursors. Retain the journal boundary and
  // the authority restriction so erasure can never promote a rule to native.
  const statements:D1PreparedStatement[]=[db.prepare(`UPDATE workflow_versions SET preview_id=NULL,
@@ -10,36 +13,78 @@ export async function workflowContactErasure(db:D1Database,id:string,identities:
    THEN json_remove(preview_json,'$.review','$.scheduleAfter')
    WHEN json_extract(preview_json,'$.delegation') IS NOT NULL
    THEN json_object('delegation',json_extract(preview_json,'$.delegation')) END`)];
- const identity=mailboxPattern(identities);
- const fromErasedContact=(p:any,field:string)=>p.sources?.[field]?.some((source:any)=>source.recordType==='contact'&&source.recordId===id)??false;
- const derived=(await db.prepare("SELECT plan_json FROM workflow_record_writes WHERE EXISTS(SELECT 1 FROM json_each(plan_json,'$.relatedRecords') WHERE json_extract(value,'$.recordType')='contact' AND json_extract(value,'$.recordId')=?) ORDER BY occurred_at DESC,rowid DESC").bind(id).all<{plan_json:string}>()).results;
- for(const row of derived){const p=JSON.parse(row.plan_json);if(p.recordType==='contact'&&p.recordId===id||!Object.hasOwn(tables,p.recordType)||p.field==='contactability')continue;
-  const source=p.action.sourceTarget??'trigger',root=p.relatedRecords?.[0],contactSource=source==='form'||source==='trigger'&&root?.recordType==='contact'||['primary_contact','associated_contacts','all_contacts'].includes(source)||source.startsWith('contacts_by_role:');
-  if(identity)identity.lastIndex=0;const personalCopy=p.action.kind==='copy'&&(p.sources?fromErasedContact(p,p.field):contactSource),mentionsIdentity=!!identity?.test(JSON.stringify(p.after));
-  const table=tables[p.recordType as RecordKind];
-  if(p.field==='create_record'){
-   for(const [field,descriptor]of Object.entries(p.action.values??{})){if(!descriptor||typeof descriptor!=='object'||!('sourceField' in descriptor))continue;const d=descriptor as {sourceTarget?:string;sourceField:string},from=d.sourceTarget??'trigger',fromContact=p.sources?fromErasedContact(p,field):from==='form'||from==='trigger'&&root?.recordType==='contact'||from==='primary_contact';if(!fromContact)continue;
-    const after=p.createdValues?.[field];if(typeof after!=='string')continue;
-    if(field==='title')statements.push(db.prepare(`UPDATE ${table} SET title='Erased source',updated_at=? WHERE id=? AND title IS ?`).bind(new Date().toISOString(),p.recordId,after));
-   }
-   for(const [key,descriptor]of Object.entries(p.action.values?.custom_fields??{})){const d=descriptor as any,from=d?.sourceTarget??'trigger',copied=!!d&&typeof d==='object'&&'sourceField' in d&&(p.sources?fromErasedContact(p,`custom:${key}`):from==='form'||from==='trigger'&&root?.recordType==='contact'||from==='primary_contact'),after=p.createdValues?.custom_fields?.[key];if(identity)identity.lastIndex=0;if(!copied&&!identity?.test(JSON.stringify(after)))continue;const path='$.'+JSON.stringify(key);statements.push(db.prepare(`UPDATE ${table} SET custom_fields_json=json_remove(custom_fields_json,?),updated_at=? WHERE id=? AND json_extract(custom_fields_json,?) IS json_extract(?,'$')`).bind(path,new Date().toISOString(),p.recordId,path,JSON.stringify(after??null)));}
-   if(identity)identity.lastIndex=0;if(identity?.test(JSON.stringify(p.createdValues?.title)))statements.push(db.prepare(`UPDATE ${table} SET title='Erased source',updated_at=? WHERE id=? AND title IS ?`).bind(new Date().toISOString(),p.recordId,p.createdValues.title));
-   statements.push(db.prepare('DELETE FROM workflow_events WHERE id IN(SELECT event_id FROM workflow_event_snapshots WHERE record_type=? AND record_id=?)').bind(p.recordType,p.recordId));
-   continue;
-  }
-  if(!personalCopy&&!mentionsIdentity)continue;
-  const key=p.field.startsWith('custom:')?p.field.slice(7):null;
-  if(key!==null){const path='$.'+JSON.stringify(key);statements.push(db.prepare(`UPDATE ${table} SET custom_fields_json=json_set(custom_fields_json,?,json(?)),updated_at=? WHERE id=? AND json_extract(custom_fields_json,?) IS json_extract(?,'$')`).bind(path,JSON.stringify(p.before??null),new Date().toISOString(),p.recordId,path,JSON.stringify(p.after??null)));}
-  else if(['name','email','phone','job_title','timezone','primary_domain','title'].includes(p.field))statements.push(db.prepare(`UPDATE ${table} SET ${p.field}=?,updated_at=? WHERE id=? AND ${p.field} IS ?`).bind(p.before??null,new Date().toISOString(),p.recordId,p.after??null));
-  statements.push(db.prepare('DELETE FROM workflow_events WHERE id IN(SELECT event_id FROM workflow_event_snapshots WHERE record_type=? AND record_id=?)').bind(p.recordType,p.recordId));
- }
-
- for(const identity of [id,...identities]){
-  const match=identity===id?'instr(definition_json,?)>0':identityMatch('definition_json'),args=identity===id?[id]:identityPatterns(identity);
-  const affected=`SELECT workflow_id FROM workflow_versions WHERE ${match}`;
-  statements.push(db.prepare(`DELETE FROM workflow_record_writes WHERE workflow_id IN(${affected})`).bind(...args),db.prepare(`DELETE FROM workflow_runs WHERE workflow_id IN(${affected})`).bind(...args),db.prepare(`DELETE FROM workflow_versions WHERE ${match}`).bind(...args));
-  if(identity!==id){for(const [table,column]of [['workflow_runs','plan_json'],['workflow_record_writes','plan_json'],['workflow_event_snapshots','values_json']] as const)statements.push(db.prepare(`DELETE FROM ${table} WHERE ${identityMatch(column)}`).bind(...identityPatterns(identity)));}
- }
+ statements.push(...await eraseWorkflowCopies(db,contacts,identities),
+  ...withdrawContactVersions(db,ids,identities),...eraseContactPlans(db,survivor,ids,identities));
  return statements;
+}
+// Only reverse a retained copy while the target still holds that write.
+// Removing the private snapshot is necessary even after an independent edit.
+function clearCopy(db:D1Database,copy:CopiedField){
+ const {kind,id,field,created,after,before,at}=copy;
+ if(!Object.hasOwn(tables,kind)||field==='contactability'||after==null)return [];
+ const custom=field.startsWith('custom:');
+ if(!custom&&!['name','email','phone','job_title','timezone','primary_domain','title'].includes(field))return [];
+ const path='$.'+JSON.stringify(custom?field.slice(7):field);
+ const value=JSON.stringify(after),previous=JSON.stringify(before??null);
+ // A no-op write never made the existing value a derivative.
+ if(!created&&value===previous)return [];
+ const stored=custom?"json_extract(json_extract(s.values_json,'$.custom_fields_json'),?)":"json_extract(s.values_json,?)";
+ const current=custom?'json_extract(custom_fields_json,?)':field;
+ const restore=custom?created?'json_remove(custom_fields_json,?)':'json_set(custom_fields_json,?,json(?))':"json_extract(?,'$')";
+ const args=custom?created?[path]:[path,previous]:[created?JSON.stringify('Erased source'):previous];
+ const updated="json_extract(s.values_json,'$.updated_at')";
+ const snapshots=`FROM workflow_event_snapshots s WHERE s.record_type=? AND s.record_id=? AND ${updated}`;
+ // If someone edited this field away and back, even identical text from
+ // the later edit is independent. Stop at the first different value.
+ const changed=`SELECT min(${updated}) ${snapshots}>? AND ${stored} IS NOT json_extract(?,'$')`;
+ const held=`WITH edit(at) AS (${changed})
+   SELECT event_id ${snapshots}>=? AND ${stored} IS json_extract(?,'$')
+   AND NOT EXISTS(SELECT 1 FROM edit WHERE at<=${updated})`;
+ const evidence=[kind,id,at,path,value];
+ return [
+  db.prepare(`UPDATE ${tables[kind]} SET ${custom?'custom_fields_json':field}=${restore},updated_at=?
+   WHERE id=? AND ${current} IS json_extract(?,'$') AND (${changed}) IS NULL`)
+    .bind(...args,new Date().toISOString(),id,...(custom?[path]:[]),value,...evidence),
+  // Remove the trigger when the copy was on the triggering record. If
+  // it was merely associated, keep the peer's event and other snapshots.
+  db.prepare(`DELETE FROM workflow_events WHERE record_type=? AND record_id=? AND id IN(${held})`)
+    .bind(kind,id,...evidence,...evidence),
+  db.prepare(`DELETE FROM workflow_event_snapshots WHERE record_type=? AND record_id=? AND event_id IN(${held})`)
+    .bind(kind,id,...evidence,...evidence)
+ ];
+}
+
+export async function eraseWorkflowCopies(db:D1Database,contacts:ReadonlySet<string>,identities:string[]){
+ const {copies}=await legacyCopies(db,contacts);
+ const identity=mailboxPattern(identities);
+ const mentions=(value:unknown)=>{if(!identity)return false;identity.lastIndex=0;return identity.test(JSON.stringify(value));};
+ const derived=await db.prepare(`SELECT plan_json,occurred_at FROM workflow_record_writes
+  WHERE EXISTS(SELECT 1 FROM json_each(plan_json,'$.relatedRecords')
+   WHERE json_extract(value,'$.recordType')='contact' AND json_extract(value,'$.recordId') IN(SELECT value FROM json_each(?)))
+  ORDER BY occurred_at DESC,rowid DESC`).bind(JSON.stringify([...contacts])).all<{plan_json:string;occurred_at:string}>();
+ for(const row of derived.results){
+  const p=JSON.parse(row.plan_json) as WorkflowRecordPlan;
+  if(p.recordType==='contact'&&contacts.has(p.recordId))continue;
+  const copied=(field:string,descriptor:unknown)=>{
+   if(!descriptor||typeof descriptor!=='object'||!('sourceField' in descriptor))return false;
+   if(p.sources)return p.sources[field]?.some(r=>r.recordType==='contact'&&contacts.has(r.recordId));
+   const source=(descriptor as {sourceTarget?:string}).sourceTarget??'trigger',root=p.relatedRecords?.[0];
+   return source==='form'||source==='trigger'&&root?.recordType==='contact'||['primary_contact','associated_contacts','all_contacts'].includes(source)||source.startsWith('contacts_by_role:');
+  };
+  const add=(field:string,after:unknown)=>copies.push({kind:p.recordType,id:p.recordId,field,after,before:p.before,created:p.field==='create_record',at:row.occurred_at});
+  if(p.field==='create_record'){
+   const values=p.createdValues,custom=values?.custom_fields as Record<string,unknown>|undefined;
+   if(copied('title',p.action.values?.title)||mentions(values?.title))add('title',values?.title);
+   for(const [key,d]of Object.entries(p.action.values?.custom_fields??{})){
+    const field='custom:'+key;
+    if(copied(field,d)||mentions(custom?.[key]))add(field,custom?.[key]);
+   }
+  }else if((p.action.kind==='copy'&&copied(p.field,p.action))||mentions(p.after))add(p.field,p.after);
+ }
+ if(!copies.length)return [];
+ // The privacy correction must never become an event for another workflow.
+ return [db.prepare("INSERT INTO runtime_controls(name,value) VALUES('workflow_suppressed','erasure')"),
+  ...copies.sort((a,b)=>b.at.localeCompare(a.at)).flatMap(copy=>clearCopy(db,copy)),
+  db.prepare("DELETE FROM runtime_controls WHERE name='workflow_suppressed'")];
 }
 export function workflowOperatorErasure(db:D1Database,id:string){return [db.prepare("DELETE FROM notifications WHERE event_key IN(SELECT 'workflow-owner:'||id FROM workflow_record_writes WHERE field='owner_id' AND (before_json=? OR after_json=?))").bind(JSON.stringify(id),JSON.stringify(id)),db.prepare("UPDATE workflow_versions SET status='paused',preview_id=NULL,preview_json=NULL WHERE activated_by=?").bind(id),db.prepare('DELETE FROM workflow_runs WHERE owner_id=?').bind(id),db.prepare('DELETE FROM workflow_record_writes WHERE actor_id=?').bind(id)];}

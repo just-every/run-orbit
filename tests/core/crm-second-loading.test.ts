@@ -192,14 +192,25 @@ async function historyAfterErasure(){
   assert.ok((await f.request(`records/contact/${await kit.idOf('contacts','name','Cleo Dunn')}`,'DELETE',{confirmed:true})).ok);
   assert.ok((await f.request(`records/company/${await kit.idOf('companies','name','Kettle House')}`,'DELETE',{confirmed:true})).ok);
   const before=await kit.deals(),files=export1();
+  // Changing the deal ID must not put a refused buyer back into custody.
+  files['Deals.csv'].push('new-sale,Ana,Other order,c2,p4;p3,1200,Proposal,2099-05-02');
   files['Notes.csv'].push('n8,Ana,Signed by the managing director,d2,2026-01-25 10:00:00','n9,Ana,Asked for an earlier date,d1,2026-01-25 11:00:00');
   const two=await kit.load(files);
   assert.deepEqual(two.report.counts.note,{input:3,carried:3,notCarried:0});
   assert.match(two.report.notCarried.find(row=>row.id==='Deals.csv row 3')!.reason,/contact “p3”, which was erased in Orbit/);
+  assert.ok(two.report.notCarried.some(row=>row.id==='Deals.csv row 5'));
+  const saved=await (await f.request(`imports/${two.review.id}`)).json() as any;
+  const deal=saved.rows.find((row:any)=>row.kind==='deal'&&row.location.row===3);
+  assert.equal(deal.status,'rejected');
+  assert.match(deal.reason,/erased contact/);
+  assert.equal(saved.rows.find((row:any)=>row.kind==='deal'&&row.location.row===5).status,'rejected');
+  assert.doesNotMatch(JSON.stringify(saved),/“p3”|Cleo|Dunn|cleo@/,'Only the immediate report quotes the refused source ID');
+  assert.equal((await two.apply())!.state,'completed');
   assert.equal((await two.apply())!.state,'completed');
   assert.deepEqual(await kit.rows("SELECT o.title,json_extract(t.payload_json,'$.text') FROM timeline_entries t JOIN timeline_entry_records r ON r.timeline_entry_id=t.id AND r.record_type='opportunity' JOIN opportunities o ON o.id=r.record_id WHERE t.kind='import.note' ORDER BY 2"),
    ['Spring order|Asked for an earlier date','Spring order|First talk','Summer order|Signed by the managing director']);
   assert.deepEqual(await kit.deals(),before);
+  assert.doesNotMatch(await importCopies(f.db),/“p3”|p4;p3|Cleo|Dunn|cleo@/,'Neither the saved plan nor decoded originals bring the person back');
  }finally{await kit.done();await f.dispose();}
 }
 /** A newer export that names erased people in other rows keeps their address out and the rest right. */
@@ -257,4 +268,30 @@ test('RECORD-008 a newer export brings its new rows at their own cost, lists wha
 });
 test('RECORD-008 DATA-002 a newer export that still has an erased person brings nothing of them back and everything else',async()=>{
  for(const proof of [erasedRecord,historyAfterErasure,erasedInOtherRows,laterFileCleared])await proof();
+});
+
+test('RECORD-008 DATA-002 first read after legacy contact deletion retires retained deal links and source material',async()=>{
+ const f=await launchFixture(),kit=await secondLoading(f);try{
+  const files=export1();
+  files['Tasks.csv']=files['Tasks.csv'].slice(0,2);
+  const first=await kit.load(files);
+  assert.equal((await first.apply())!.state,'completed');
+  const id=await kit.idOf('contacts','name','Cleo Dunn');
+  // The earlier native deletion ran without withdrawing all the linked
+  // source material. No new erasure request can be made for a missing ID.
+  await f.db.batch([
+   f.db.prepare('DELETE FROM contacts WHERE id=?').bind(id),
+   f.db.prepare("INSERT INTO audit_entries(id,actor_id,action,entity_type,entity_id,details_json,occurred_at) VALUES('old-removal',?,'record.deleted','contact','erased','{}',?)").bind(f.actor,new Date().toISOString())
+  ]);
+  assert.ok((await importCopies(f.db)).includes(id));
+  await f.restart();
+  const review=await f.request('imports/'+first.review.id);
+  assert.equal(review.status,200);
+  assert.equal((await review.json() as {sourceWithdrawn?:boolean}).sourceWithdrawn,true);
+  assert.ok(!(await importCopies(f.db)).includes(id));
+  const again=await kit.load(files);
+  assert.match(again.report.notCarried.find(row=>row.id==='Deals.csv row 3')!.reason,/contact “p3”, which was erased in Orbit/);
+  assert.doesNotMatch(await importCopies(f.db),/“p3”|Cleo|Dunn|cleo@/);
+  assert.deepEqual(await kit.rows("SELECT name FROM contacts WHERE contactability='do_not_contact'"),['Jonas Voss']);
+ }finally{await kit.done();await f.dispose();}
 });

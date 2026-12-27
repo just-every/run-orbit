@@ -1,6 +1,6 @@
 import {tables} from '../records/shared';
 import type {Definition,Event} from './contracts';
-import {activityMatches,matches} from './repository';
+import {activityMatches,liveFields,matches} from './repository';
 
 export const pageSize=160;
 export type Candidate={id:string;updated_at:string;name?:string;title?:string};
@@ -18,7 +18,7 @@ export async function recordPage(db:D1Database,d:Definition,at:string,after:stri
   where+=' AND NOT EXISTS(SELECT 1 FROM workflow_events WHERE id=?||r.id)';
   args.push(schedulePrefix);
  }
- return (await db.prepare(`SELECT r.* FROM ${tables[d.trigger.recordType]} r WHERE ${where} ORDER BY r.id LIMIT ${pageSize}`)
+ return (await db.prepare(`SELECT ${liveFields(d.trigger.recordType)} FROM ${tables[d.trigger.recordType]} r WHERE ${where} ORDER BY r.id LIMIT ${pageSize}`)
   .bind(...args).all<Candidate>()).results;
 }
 

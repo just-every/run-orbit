@@ -19,7 +19,7 @@ export async function eraseImportOwnerIdentity(db:D1Database,id:string,email:str
   source:record=>{const payload=record.payload as any;return payload.ownerMapping?.ownerId===id||payload.owners?.some((owner:any)=>owner.ownerId===id)||payload.actorId===id||payload.previousOwnerId===id||containsMailbox(JSON.stringify(payload),[email]);},
   original:bytes=>containsMailbox(Buffer.from(bytes).toString('utf8'),[email])
  });
- const statements=[...await withdrawImportReviews(db,id,[email]),...await redactImportedNativeCopies(db,'',[email])];
+ const statements=[...(await withdrawImportReviews(db,id,[email])).statements,...(await redactImportedNativeCopies(db,'',[email])).statements];
  // The source owner's label belongs to the mapped identity, even when it is not an email. Records, their history, the import's own copies and the workflow journal keep it.
  // Orbit keeps these documents as text inside each other; ||'' stops SQLite from nesting them as objects, which a later import could not read.
  for(const [table,column,path] of [['contacts','custom_fields_json'],['companies','custom_fields_json'],['opportunities','custom_fields_json'],['timeline_entries','payload_json'],

@@ -13,7 +13,7 @@ import {approvalFields,canonicalField,customKey,fieldValue,plannedRecord,recordK
 export {validateAction} from './record-validation';
 export type {WorkflowContext,WorkflowRecordAction,WorkflowRecordPlan,WorkflowRecordReceipt} from './record-types';
 
-async function identity(context:WorkflowContext,action:WorkflowRecordAction,kind:RecordKind,id:string){
+export function writeIdentity(context:Pick<WorkflowContext,'workflowId'|'version'|'eventId'|'actionIndex'>,action:WorkflowRecordAction,kind:RecordKind,id:string){
  return payloadHash(JSON.stringify([context.workflowId,context.version,context.eventId,context.actionIndex??action,kind,id]));
 }
 export async function stamp(context:WorkflowContext,action:WorkflowRecordAction,type:string){
@@ -94,7 +94,7 @@ export async function planRecordAction(context:WorkflowContext,action:WorkflowRe
   try {
   const raw=await requireRecord(context.db,target.kind,target.id),snapshot=context.triggerSnapshots?.get(`${target.kind}:${target.id}`),row=plannedRecord(context,target.kind,target.id,snapshot??raw);
   if(action.kind==='create_record'){
-   const kind=recordKind(action.recordType??'opportunity'),id=await identity(context,action,kind,target.id);
+   const kind=recordKind(action.recordType??'opportunity'),id=await writeIdentity(context,action,kind,target.id);
    const existing=await context.db.prepare('SELECT plan_json FROM workflow_record_writes WHERE id=?').bind(id).first<string>('plan_json');
    if(existing){plans.push(JSON.parse(existing));continue;}
    const copied=await creationValues(context,action);
@@ -141,7 +141,7 @@ export async function planRecordAction(context:WorkflowContext,action:WorkflowRe
   // Native edits do not yet store per-field old values. Refuse a target edited
   // after the event rather than treating its later value as trigger-time state.
   const changedAfterTrigger=context.previewHistorical?false:snapshot?JSON.stringify(fieldValue(raw,field)??null)!==JSON.stringify(fieldValue(snapshot,field)??null):Date.parse(String(row.updated_at))>Date.parse(context.occurredAt);
-  plans.push({id:await identity(context,action,target.kind,target.id),recordId:target.id,recordType:target.kind,field,before,after,needsApproval:await needsRecordApproval(context,target.kind,field),action,readAt:String(row.updated_at),relatedRecords:distinctSources(relatedRecords),sources:{[field]:sources},...(changedAfterTrigger?{reason:'Record changed after the triggering event.'}:{})});
+  plans.push({id:await writeIdentity(context,action,target.kind,target.id),recordId:target.id,recordType:target.kind,field,before,after,needsApproval:await needsRecordApproval(context,target.kind,field),action,readAt:String(row.updated_at),relatedRecords:distinctSources(relatedRecords),sources:{[field]:sources},...(changedAfterTrigger?{reason:'Record changed after the triggering event.'}:{})});
   if(!changedAfterTrigger&&context.plannedValues){
    const key=`${target.kind}:${target.id}`,values=context.plannedValues.get(key)??{};
    values[field]=after;context.plannedValues.set(key,values);
@@ -152,7 +152,7 @@ export async function planRecordAction(context:WorkflowContext,action:WorkflowRe
    const row=await requireRecord(context.db,target.kind,target.id).catch(()=>null);
    const before=row&&field!=='create_record'?fieldValue(row,field):null;
    const reason=error instanceof Error?error.message:String(error);
-   plans.push({id:await identity(context,action,target.kind,target.id),recordId:target.id,recordType:target.kind,field,before,after:before,needsApproval:false,failed:true,reason,error:reason,action,readAt:String(row?.updated_at??context.runAt),relatedRecords});
+   plans.push({id:await writeIdentity(context,action,target.kind,target.id),recordId:target.id,recordType:target.kind,field,before,after:before,needsApproval:false,failed:true,reason,error:reason,action,readAt:String(row?.updated_at??context.runAt),relatedRecords});
   }
  }
  return plans;

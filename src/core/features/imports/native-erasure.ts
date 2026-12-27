@@ -1,4 +1,5 @@
 import type {D1Sql} from '../../../modules/import-kit/d1/index';
+import type {ContactErasureLinks} from '../records/erasure-identity';
 import {mailboxPattern,containsMailbox} from './review-erasure';
 import {stretches,unchangedRows} from './stretches';
 import {sql} from './targets';
@@ -28,7 +29,7 @@ function redact(value:any,emails:string[],field?:string):any{
 /** Native projections and Orbit's own target snapshots join the final contact
  * erasure transaction. Complete ordered snapshots fence concurrent edits and
  * newly imported rows. Kit custody is deliberately left to its public API. */
-export async function redactImportedNativeCopies(db:D1Database,contactId:string,emails:string[],taskIds:Set<string>=new Set()):Promise<D1Sql[]>{
+export async function redactImportedNativeCopies(db:D1Database,contactId:string,emails:string[],links?:ContactErasureLinks){
  const statements:D1Sql[]=[];
  const definitions=[
   {kind:'company',table:'companies',fields:['name','custom_fields_json']},
@@ -47,17 +48,40 @@ export async function redactImportedNativeCopies(db:D1Database,contactId:string,
  const markers=(await db.prepare(`${query} ORDER BY kind,id`).bind(contactId).all<{kind:string;id:string;original_json:string}>()).results;
  // Attribute the whole imported task snapshot through its original task or
  // timeline associations, even after native edits or conflict-preserving undo.
- const deals=new Set((await db.prepare('SELECT opportunity_id FROM opportunity_contacts WHERE contact_id=?').bind(contactId).all<{opportunity_id:string}>()).results.map(row=>row.opportunity_id));
- const seriesIds=new Set<string>();
- for(const marker of markers){const value=JSON.parse(marker.original_json);if(marker.kind==='task'&&(value.row.contact_id===contactId||deals.has(value.row.opportunity_id)||JSON.stringify(value)!==JSON.stringify(redact(value,emails))))taskIds.add(marker.id);
-  if(marker.kind==='note'&&value.taskId&&(value.links.some((link:any)=>link.record_type==='contact'&&link.record_id===contactId)||JSON.stringify(value)!==JSON.stringify(redact(value,emails))))taskIds.add(value.taskId);
+ const dealTaskIds=new Set(links?.dealTaskIds),tasksWithContacts=new Set(links?.tasksWithContacts);
+ const contacts=links?.contacts??new Set<string>(),taskIds=new Set(links?.taskIds),seriesIds=new Set<string>(),linkedDeals=new Set<string>();
+ for(const marker of markers){
+  const value=JSON.parse(marker.original_json);
+  if(marker.kind==='task'){
+   if(links?.deals.has(value.row.opportunity_id))dealTaskIds.add(marker.id);
+   if(contacts.has(value.row.contact_id)||JSON.stringify(value)!==JSON.stringify(redact(value,emails)))taskIds.add(marker.id);
+  }
+  if(marker.kind==='note'&&value.taskId){
+   // The original can predate a merge or outlive a removed timeline entry.
+   // A peer link rules out only the deal fallback, never a direct match.
+   for(const link of value.links)if(link.record_type==='contact'){
+    tasksWithContacts.add(value.taskId);
+    if(contacts.has(link.record_id))taskIds.add(value.taskId);
+   }
+   if(JSON.stringify(value)!==JSON.stringify(redact(value,emails)))taskIds.add(value.taskId);
+  }
  }
+ for(const id of dealTaskIds)if(!tasksWithContacts.has(id))taskIds.add(id);
  for(const marker of markers)if(marker.kind==='task'&&taskIds.has(marker.id))seriesIds.add(JSON.parse(marker.original_json).row.series_id);
  const removed=markers.filter(marker=>{const value=JSON.parse(marker.original_json);return marker.kind==='task'&&taskIds.has(marker.id)||marker.kind==='task-series'&&seriesIds.has(marker.id)||marker.kind==='note'&&taskIds.has(value.taskId);});
  const removedKeys=new Set(removed.map(marker=>`${marker.kind}:${marker.id}`));
- const changes=markers.flatMap(marker=>{if(removedKeys.has(`${marker.kind}:${marker.id}`))return [];const before=JSON.parse(marker.original_json),after=redact(before,emails);return JSON.stringify(before)===JSON.stringify(after)?[]:[{...marker,original_json:JSON.stringify(after)}];});
- statements.push(...unchangedRows('crm_target_erasure_fence',{keys:['kind','id'],texts:['original_json']},query,[contactId],markers,[contactId,...emails]));
+ const changes=markers.flatMap(marker=>{
+  if(removedKeys.has(`${marker.kind}:${marker.id}`))return [];
+  const before=JSON.parse(marker.original_json),after=redact(before,emails);
+  // A deal's saved links predate any merge. Keep the deal and its other people.
+  if(marker.kind==='deal'&&before.links.some((link:any)=>contacts.has(link.contact_id))){
+   linkedDeals.add(marker.id);
+   return [{...marker,original_json:JSON.stringify({...after,links:after.links.filter((link:any)=>!contacts.has(link.contact_id))})}];
+  }
+  return JSON.stringify(before)===JSON.stringify(after)?[]:[{...marker,original_json:JSON.stringify(after)}];
+ });
+ statements.push(...unchangedRows('crm_target_erasure_fence',{keys:['kind','id'],texts:['original_json']},query,[contactId],markers,[...contacts,...emails]));
  for(const part of stretches(changes))statements.push(sql("UPDATE crm_import_targets SET original_json=json_extract(change.value,'$.original_json') FROM json_each(?) change WHERE crm_import_targets.kind=json_extract(change.value,'$.kind') AND crm_import_targets.id=json_extract(change.value,'$.id')",JSON.stringify(part)));
  if(removed.length)statements.push(sql("DELETE FROM crm_import_targets WHERE EXISTS(SELECT 1 FROM json_each(?) erased WHERE crm_import_targets.kind=json_extract(erased.value,'$.kind') AND crm_import_targets.id=json_extract(erased.value,'$.id'))",JSON.stringify(removed.map(({kind,id})=>({kind,id})))));
- return statements;
+ return {statements,taskIds,linkedDeals};
 }

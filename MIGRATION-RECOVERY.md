@@ -15,6 +15,7 @@ Nobody has to sign in again to read and work. One exception, since 0.4.65: in an
 
 | If you come from a version before | This changes for a company that is already working |
 |---|---|
+| After 0.4.68 (unreleased) | No new migration or grant. If you ever used contact merges, erasure, workflow copies or repeated imports, [check workflow history](#check-workflow-history) before letting work resume. Check for deals already created and withdrawn imports even if you ran 0.4.68 only briefly. |
 | 0.4.68 | One migration, 0115, and nothing to grant. It takes the names of erased people out of the search index and changes no record. Finish or undo an import that is still running. [Check stops and erased people](#check-stops-and-erased-people) before sending: the update does not reread lists or bring back a stop that an undo lifted. **The number of open deals can be lower**, because somebody you only approached no longer counts as a deal. A Pipedrive manifest with an `after` line is refused: remove the line and plan again. |
 | 0.4.67 | No migration and nothing to grant. Taking back a lasting yes now holds also when an earlier yes finishes late. A permission that came back before the update is still there: [check lasting permissions](#check-lasting-permissions) before agents send again. |
 | 0.4.66 | No new migration. Review agents with `prospects:write`. Loading a send log can now set **Do not contact** and stop waiting mail. [Check earlier send logs](#check-earlier-send-logs) before sending. Their stored readings have not changed. |
@@ -62,6 +63,29 @@ Through 0.4.67 a few stops could be missed, lifted or not reach a person, and an
 3. **People who changed their address.** Load the old tool's list of unsubscribed people again. A stop at an address Orbit wrote to or an import brought now reaches them under the address they have today.
 4. **Erased people.** Search for everybody you erased. Whoever came back with an older address, through a list or a tool, is erased again. An address that Orbit was never told belonged to them cannot be recognised: take them out of the old files too.
 
+### Check workflow history
+
+1. Stop the old Worker and its timer. Keep other writers, imports and deliveries off. Start the updated code on the **current** store. Have the owner open **Settings › Pipeline › Workflows** before resuming automation. The first read checks saved work and linked imports. Workflow processing also checks its history before collecting or dispatching work. If a repair fails, keep work stopped and retry with one writer.
+2. Check **Versions withdrawn because a contact is unavailable**, **Execution history**, **Approvals** and each affected deal’s Activity. Losing the original primary or contact list can stop work and close an approval even if the deal now has another buyer. A different version may still be active. Check the current buyer and stops, then preview a new rule or recreate only confirmed missing tasks. Review any work already carried out by the old version separately. An update cannot recall it.
+3. **Check deal creation before Process.** On 0.4.68 a merge could lose the run and write receipt, then queue the same event again. If a creation in Activity has the same workflow ID, version, event ID and write ID under a different run, Orbit stops the replacement and expires its pending approvals. A later edit can still start new work. Check any remaining steps individually. Already posted deals stay in place, including duplicates. Have the owner reconcile them before changing either deal. If the receipt and the Activity entry are both missing, pause the rule and match the original event and intended work against independent business records. A matching buyer or title alone cannot establish a duplicate.
+4. **Check imports as a full operator.** The first check withdraws older reviews with a confirmed refused buyer link and removes the affected job’s originals. Previously applied notes and stops remain. A withdrawn review cannot be applied again. Remove erased people and links from your working files, start a fresh review under the same source account and check the remaining rows and stops. A new deal ID cannot make the link valid. An existing deal still accepts independent notes. The immediate row report can quote a source ID. Keep it private.
+
+   If an older file had no contacts sheet and the contact column, ID separator or source history cannot be established, keep the affected import out of use. Have the maintainer check the saved mapping, source account, file and row against permitted evidence, withdraw confirmed private copies through import erasure and verify the review, job and decoded originals after restart. Do not edit job checkpoints or remove a stop to get a file through.
+5. **Check earlier copies.** A merge used to drop the workflow write receipt. Orbit can still trace a direct copy when the timeline identifies one source contact and the exact action can be verified against that version. A later independent edit stays. If both the receipt and usable timeline evidence are gone, Orbit cannot tell a copied job title from an independently chosen deal title. It leaves the value in place. This can also affect custom fields and copies passed through another record.
+
+For that last case, keep the affected rules paused. Ask the maintainer to list deals touched by copy or create workflows during the affected period. This read-only query can help narrow the review. It lists references, without field values. The chain can include earlier rules and can itself be missing. It does not prove a copy.
+
+```sql
+SELECT DISTINCT s.record_id AS deal, e.occurred_at, step.value AS workflow
+FROM workflow_event_snapshots s
+JOIN workflow_events e ON e.id = s.event_id
+JOIN json_each(e.chain_json) step
+WHERE s.record_type = 'opportunity'
+ORDER BY e.occurred_at, deal;
+```
+
+Check each deal against independent, permitted business records with the owner. Correct confirmed copies in the deal editor. Editing the current value alone leaves historical snapshots. Have the maintainer isolate the matching record, field and event IDs, remove confirmed private history from the affected snapshots, plans and approvals under the installation’s erasure procedure, and verify the deal, search, history and pending work again after restart. Preserve unrelated fields and run receipts that prevent replay. If attribution remains uncertain, keep those records out of use and escalate to the owner. Never infer ownership from a matching string or reload an older copy to find the person.
+
 ### Check lasting permissions
 
 From 0.4.61 to 0.4.66 a lasting yes the owner took back could return when an earlier yes finished late. The update stops that. It does not take back what is stored.
@@ -80,6 +104,8 @@ From 0.4.61 to 0.4.66 a lasting yes the owner took back could return when an ear
 4. Check waiting drafts, approvals and queued or scheduled follow-ups in every sender. Cancel unsafe work. Check the provider for mail already in progress. [Carry stops](docs/AGENT-DOOR.md#carry-stops-from-a-send-log) in both directions until the lists agree. Pass on actual refusals with their time and source. A log hold alone does not tell the relay or every other tool. Keep sending off until you have reconciled the differences.
 
 ### Going back
+
+**Going back to 0.4.68 after the workflow repair.** Reverting the code does not recover removed history or reopen approvals. Keep the current store. Never restore a copy from before an erasure. The old Worker can act on incomplete evidence, accept stale work and lose copy history on a merge. Keep it and its timer stopped on live data. If an older version ran, stop it, return to the repaired version and repeat [the history check](#check-workflow-history), including tasks and decisions made in between.
 
 **Returning from 0.4.68 to 0.4.67, or to 0.4.66.** Neither knows **No first emails until it has stopped**. Before you go back, set **Sending outside the company** to **Ask first** and look at every scheduled email. One whose time has not come yet leaves at that time there: withdraw it if it should wait. One that Orbit already held stays held until the old tool's last day has passed, and then leaves once without looking at the old tool's list. Then stop sending, take a fresh private copy and return to the signed version with its own lock on the current store. Keep migration 0115. Stay on **Ask first** there. Do not undo an import there, because that lifts the stops it brought, and mark people from new lists with Blocked, Dropped or Remove me by hand. Stops and erasures from 0.4.68 stay in force. [Check stops and erased people](#check-stops-and-erased-people) again when you return to 0.4.68.
 

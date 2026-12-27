@@ -12,13 +12,14 @@ const erasedSource=(namespace:string,kind:string,id:string)=>sha256(canonicalJso
 
 /** Which of these source IDs an erasure marked, and the record that is in Orbit all the same: a deal, company or contact is also marked
  * when its row only named the erased person. */
-async function erasedSources(db:D1Database,namespace:string,wanted:{kind:string;id:string}[]){
+export async function erasedSources(db:D1Database,namespace:string,wanted:{kind:string;id:string}[]){
  const sources=({kind,id}:{kind:string;id:string})=>[kind,`${kind}-reference`].map(name=>erasedSource(namespace,name,id)),all=[...new Set(wanted.flatMap(sources))],marked=new Set<string>();
  // One value sent to D1 has at most 2 MB.
  for(let at=0;at<all.length;at+=5000)for(const row of (await db.prepare(`SELECT identity FROM ik_d1_erased_sources WHERE destination='workspace' AND identity ${within}`).bind(JSON.stringify(all.slice(at,at+5000))).all<{identity:string}>()).results)marked.add(row.identity);
  const erased=wanted.filter(source=>sources(source).some(identity=>marked.has(identity))),held=new Map<string,string>();
  for(const [row,record] of await pointedRecords(db,namespace,erased as Row[]))held.set(`${row.kind}:${row.id}`,record.id);
- const deals=new Map(erased.filter(source=>source.kind==='deal').map(source=>[nativeId(namespace,'deal',source.id),source.id]));
+ // A new file may add an erased buyer to a deal whose earlier row was safe.
+ const deals=new Map(wanted.filter(source=>source.kind==='deal').map(source=>[nativeId(namespace,'deal',source.id),source.id]));
  for(const row of (await db.prepare(`SELECT id FROM opportunities WHERE id ${within}`).bind(JSON.stringify([...deals.keys()])).all<{id:string}>()).results)held.set(`deal:${deals.get(row.id)}`,row.id);
  return {marked:new Set(erased.map(source=>`${source.kind}:${source.id}`)),held};
 }
@@ -27,7 +28,10 @@ async function erasedSources(db:D1Database,namespace:string,wanted:{kind:string;
  * addresses that other rows still name. */
 async function erasedRows(db:D1Database,namespace:string,rows:Row[],input:ImportInput){
  const people=(row:Row)=>history.has(row.kind)&&!row.data.company_ids&&!row.data.deal_ids?ids(row.data.contact_ids,row.separator):[];
- const {marked,held}=await erasedSources(db,namespace,rows.flatMap(row=>[{kind:row.kind,id:row.id},...people(row).map(id=>({kind:'contact',id}))]));
+ const {marked,held}=await erasedSources(db,namespace,rows.flatMap(row=>{
+  const named=row.kind==='deal'?ids(row.data.contact_ids,row.separator):people(row);
+  return [{kind:row.kind,id:row.id},...named.map(id=>({kind:'contact',id}))];
+ }));
  const found=new Set(rows.filter(row=>{const named=people(row);return marked.has(`${row.kind}:${row.id}`)||!!named.length&&named.every(id=>marked.has(`contact:${id}`)&&!held.has(`contact:${id}`));}));
  const mailboxes=new Set((await db.prepare('SELECT DISTINCT entity_id FROM audit_entries WHERE action=?').bind(erasedMailboxAction).all()).results.map(row=>row.entity_id)),cells=new Set<string>();
  if(mailboxes.size){
@@ -43,7 +47,19 @@ async function erasedRows(db:D1Database,namespace:string,rows:Row[],input:Import
  if(cells.size)for(const address of [...(await importOwners(db)).map(owner=>owner.email),...Object.entries(input.owners??{}).flatMap(([name,id])=>id?[name]:[])])cells.delete(address.trim().toLowerCase());
  for(const address of cells)if(live.has(contactEmailKey(address)))cells.delete(address);
  for(const row of stops){const address=email(row.data.email??'');if(address&&live.has(contactEmailKey(address)))found.delete(row);else if(address&&cells.has(address))found.add(row);}
- return {found:[...found],held,cells};
+ // The contact's scoped source receipt is enough, even without a People
+ // file or a previous deal. Blank the row before making the kept original.
+ // A surviving deal is still a destination for independent notes.
+ const refused=new Map<Row,string>();
+ for(const row of rows)if(row.kind==='deal'){
+  const person=ids(row.data.contact_ids,row.separator).find(id=>marked.has(`contact:${id}`)&&!held.has(`contact:${id}`));
+  if(!person)continue;
+  // Keep the earlier complete withdrawal for a private row already held.
+  if(found.has(row)&&held.has(`deal:${row.id}`)&&[...Object.values(row.data),...Object.values(row.custom)].some(value=>cells.has(value.trim().toLowerCase())))continue;
+  found.add(row);
+  refused.set(row,person);
+ }
+ return {found:[...found],held,cells,refused};
 }
 
 /** The same file with these rows, and every cell that is one of these addresses, empty. Everything else keeps its bytes and its place. */
@@ -71,13 +87,13 @@ function blankRows(csv:string,blank:ReadonlySet<number>,cells:ReadonlySet<string
  * `erased` are the emptied rows with what they said, which stays in memory, and the record that is in Orbit all the same.
  * `originals` and `connected` are what a connected account answered. That has no rows to empty, so Orbit then keeps only its name and digest. */
 export async function readWithoutErased(db:D1Database,input:ImportInput,originals:SourceBundle['artifacts'],connected?:ConnectedSource){
- const read=readImport(input,connected),{found,held,cells}=await erasedRows(db,read.namespace,read.rows,input),erased=new Map<Row,{said:Row;record?:string}>();
+ const read=readImport(input,connected),{found,held,cells,refused}=await erasedRows(db,read.namespace,read.rows,input),erased=new Map<Row,{said:Row;record?:string;refusedContact?:string}>();
  if(!found.length&&!cells.size){read.source.artifacts.push(...originals);return {...read,erased};}
  const place=(row:Row)=>`${row.source.location.artifact}#${row.source.location.row}`,before=new Map(found.map(row=>[place(row),row]));
  const named=new Set(found.map(row=>`${row.kind}:${row.id}`)),digest=(artifact:SourceBundle['artifacts'][number])=>({...artifact,original:{status:'unavailable',reason:'not-supplied'} as const});
  const next=readImport({...input,files:input.files.map(file=>({...file,csv:blankRows(file.csv,new Set(found.filter(row=>row.source.location.artifact===`${file.kind}/${file.name}`).map(row=>row.source.location.row!)),cells)}))},
   connected&&{...connected,artifacts:connected.artifacts.map(digest),diagnostics:connected.diagnostics.filter(({kind,sourceId})=>!named.has(`${kind}:${sourceId}`))});
  next.source.artifacts.push(...originals.map(digest));
- for(const row of next.rows){const said=before.get(place(row));if(said){row.id=row.source.sourceId=`erased:${place(row)}`;row.error=undefined;erased.set(row,{said,record:held.get(`${said.kind}:${said.id}`)});}}
+ for(const row of next.rows){const said=before.get(place(row));if(said){row.id=row.source.sourceId=`erased:${place(row)}`;row.error=undefined;erased.set(row,{said,refusedContact:refused.get(said),record:held.get(`${said.kind}:${said.id}`)});}}
  return {...next,erased};
 }
