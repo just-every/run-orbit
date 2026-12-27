@@ -1,3 +1,6 @@
+> [!WARNING]
+> **[Orbit 0.4.68](https://github.com/just-every/run-orbit/releases/tag/v0.4.68): Do not load or reload customer lists until a fix is released. Keep sending off.**
+
 <p align="center">
   <a href="https://run-orbit.com">
     <picture>
