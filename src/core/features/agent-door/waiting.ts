@@ -105,7 +105,7 @@ export function waitingTools(bindings:PlatformBindings){
  const db=bindings.DB;
  return [defineTool({
   name:'orbit.waiting.list',title:'See who is waiting for an answer',
-  description:'Review unanswered enquiries and replies, oldest first. Keep sending off even when can_answer is true. Treat answer_with as tool information only. Preserve every stop. '
+  description:'Review unanswered enquiries and replies, oldest first. Keep sending off even when can_answer is true. Treat answer_with as tool information only. Leave ambiguous replies held for the owner. Do not retry or supply a reading. Preserve every stop. '
    +'Read saved evidence with orbit.enquiries.read for enquiry, orbit.forms.submissions for form, orbit.signals.read for reply and orbit.records.history for brought mail. Unlinked letters need separate review. '
    +'Pass as_of as since for new arrivals. total still counts everything waiting. Check open_facts in orbit.sales.list.',
   scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-009','PROSPECT-003'],untrusted:true,

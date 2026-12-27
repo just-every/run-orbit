@@ -64,7 +64,7 @@ export const STOP_CALLS = {
   },
   take: {
     title: 'Stops reported elsewhere',
-    description: 'Orbit 0.4.70 hold. Do not load, reload, preview or replay unsubscribe or stop lists. Leave automatic exchanges off. Preserve every stop and keep sending off. Review existing refusals separately. A count of stops taken cannot prove every address is covered.',
+    description: 'Orbit 0.4.70 and 0.4.71 hold. Do not load, reload, preview or replay unsubscribe or stop lists. Do not exchange stops, even individually. Preserve every stop and keep sending off. Review existing refusals separately. A count of stops taken cannot prove every address is covered.',
     input: closed({ stops: { type: 'array', maxItems: STOPS_AT_ONCE, items: stopRow }, since: mark }, ['stops']),
     output: closed({ taken: count, already: count, newer_yes: { type: 'array', items: closed({ email: text, yes_at: text }) },
       unreadable: { type: 'array', items: closed({ row: count, why: { enum: ['address', 'day', 'said_to'] } }) }, ...heard }, ['taken', 'already', 'newer_yes', 'unreadable']),

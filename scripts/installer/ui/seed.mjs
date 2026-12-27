@@ -1,4 +1,4 @@
 export const product = { name: 'Orbit', slugPrefix: 'orbit' };
 export const branding = product;
 export const features = { hosting: false, artwork: false, github: false, localTrialWithoutEmail: true };
-export const readySummary = draft => `${draft.displayName} becomes Orbit's first owner. Orbit builds, applies its migrations and runs on this computer; finish first-run setup at /setup after signing in.`;
+export const readySummary = draft => `${draft.displayName} becomes Orbit's first owner. Orbit builds, applies its migrations and runs on this computer. Keep the sign-in link private. For a fresh isolated trial, finish first-run setup at /setup with invented details. Orbit 0.4.70 and 0.4.71 hold. Keep sending and intake off. Do not load, reload, preview or pull customer, lead or unsubscribe lists or send logs. Preserve every stop and keep original evidence at its source. Leave ambiguous replies for the owner. Do not retry or exchange stops. For an existing installation, keep work paused and follow MIGRATION-RECOVERY.md.`;

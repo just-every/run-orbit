@@ -23,7 +23,7 @@ export function refusalTools(bindings:PlatformBindings) {
   };
   return [defineTool({
     name:'orbit.contacts.record_refusal',title:'Record that an address asked to be left alone',
-    description:'Orbit 0.4.70 hold. Keep sending off and preserve every stop. Honor an individual refusal in every channel even without a matching contact. Keep the original request private at its source with the exact words, address and time. '
+    description:'Orbit 0.4.70 and 0.4.71 hold. Keep sending off and preserve every stop. Honor an individual refusal in every channel even without a matching contact. Keep the original request private at its source with the exact words, address, time and channel. Do not record or exchange stops during the hold. '
       +'This write takes one address and source and uses the time of recording. Do not upload an unsubscribe list or use orbit.stops.take to fill gaps. '
       +stopReview,
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['RECORD-012'],

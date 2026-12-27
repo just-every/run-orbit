@@ -1,5 +1,7 @@
 # Orbit
 
+> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Keep sending and intake off. Preserve every stop.** Skip list loads, reloads, previews, forms and automatic pulls. Use only invented details in a fresh isolated trial. Returning to an installation? [Isolate it before starting](../MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest).
+
 Orbit is a CRM that keeps every deal moving. When a customer replies, Orbit puts that deal in your NOW queue and tells you why, so you always know who to follow up with next. It is free and open source under the MIT licence, and you run it yourself.
 
 ## What you work with

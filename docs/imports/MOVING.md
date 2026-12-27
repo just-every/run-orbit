@@ -1,7 +1,7 @@
 # Move customer records into Orbit
 
 > [!WARNING]
-> **[Orbit 0.4.70](../../RELEASE.md) — Do not load or reload customer lists. Keep sending off. Preserve every stop.** This covers leads, unsubscribe files, send logs and corrected exports. A new source ID can recreate an erased person even when their address stays blocked.
+> **[Orbit 0.4.70 and 0.4.71](../../RELEASE.md) — Do not load or reload customer lists. Keep sending off. Preserve every stop.** This covers leads, unsubscribe files, send logs and corrected exports. A new source ID can recreate an erased person even when their address stays blocked.
 
 Skip **Start an import**, file uploads, previews, dry runs, Apply and Resume, even when the app offers them. Do not rehearse with customer data. Pause automatic pulls, including connected mail and calendars, and stop agent intake. Do not make a key for a move. [Stop existing move keys](../../tools/agent-key.md) and leave **Records coming in** off on Agents wherever available. That switch alone cannot stop connected mailboxes, forms or individual entries.
 
@@ -78,7 +78,7 @@ In **Settings › Mail › Before you switch on**, [check existing readings](../
 
 **Do not upload a stop list, apply a saved review or use Undo.** A dry run can retain the file. Undo can leave edited records behind. The update cannot recover a stop missed or lifted earlier.
 
-Compare existing evidence of refusals, bounces and erasures, including each source and time. [Check the actual contact and each address](../AGENT-DOOR.md#carry-stops-between-the-companys-tools). With the owner, mark confirmed missing stops on surviving contacts **Do not contact** under controlled access. Leave existing holds in force even if a file says `subscribed`. A provider’s own suppression may never have reached Orbit.
+Compare existing evidence of refusals, bounces and erasures, including each source and time. [Check the actual contact and each address](../AGENT-DOOR.md#carry-stops-between-the-companys-tools). Preserve each original privately at its source. Report missing **Do not contact** marks to the owner. Do not change records, retry or exchange stops. Keep ambiguous replies held even if `can_answer` is true. Leave existing holds in force even if a file says `subscribed`. A provider’s own suppression may never have reached Orbit.
 
 After an erasure, some reviews and originals can disappear while copies in longer text or related records survive. Keep affected material isolated for the [history check](../../MIGRATION-RECOVERY.md#check-workflow-history). Records and local installation archives omit private import files, reviews, job authority and live undo data. Neither archive is a way to reverse the move.
 

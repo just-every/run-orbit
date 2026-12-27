@@ -14,7 +14,7 @@ export function orbitNotTools(): NotTool[] {
     {clauses: ['MOBILE-001'], reason: 'device', description: 'Only native device, offline and push behavior is device-only. Server-side sales jobs remain eligible for tools.'},
     {clauses: ['OPS-001'], reason: 'installation', description: 'Installation and provider setup facts are not actions. Person-only provider consent remains a gated handoff; provider jobs remain eligible for tools.'},
     {clauses: ['BOUNDARY-001'], reason: 'installation', description: 'Product boundaries and the cross-product qualification journey describe the installation; sales and integration actions remain eligible for tools.'},
-    {clauses: ['MIGRATE-001', 'MIGRATE-002'], reason: 'import-door', description: 'HubSpot and Pipedrive connections in Settings belong to the owner. Keep pulls and file imports paused on 0.4.70.'},
-    {clauses: ['MIGRATE-003'], reason: 'import-door', description: 'Salesforce migration belongs to the guided import door. Leave the move paused and existing reviews in place on 0.4.70.'},
+    {clauses: ['MIGRATE-001', 'MIGRATE-002'], reason: 'import-door', description: 'HubSpot and Pipedrive connections in Settings belong to the owner. Keep pulls and file imports paused on 0.4.70 and 0.4.71.'},
+    {clauses: ['MIGRATE-003'], reason: 'import-door', description: 'Salesforce migration belongs to the guided import door. Leave the move paused and existing reviews in place on 0.4.70 and 0.4.71.'},
   ];
 }

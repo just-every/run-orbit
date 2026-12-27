@@ -1,5 +1,7 @@
 # Signals and customer mail
 
+> **[Orbit 0.4.70 and 0.4.71](RELEASE.md) — Keep sending and intake off. Preserve every stop.** The recipes below describe capabilities. Skip submissions, retries, list loads, reloads, previews, pulls and stop exchanges. Keep original evidence private at its source. Leave uncertain replies held even if `can_answer` is true. [Report gaps to the owner](MIGRATION-RECOVERY.md#check-stops-and-erased-people).
+
 Source settings live at `/app/sources`. `rer setup` generates the source encryption key in private local settings; `rer deploy` generates it only when the target has no key and inherits an existing key. Neither command prints it. Source signing secrets are encrypted with AES-GCM; the source list never returns them. Connecting a source generates its signing secret and shows it once with Copy. Reloading and source lists never reveal it. Advanced contains signing-secret rotation, which takes effect immediately; update your connected tools before delivering more events.
 
 POST an event to `/api/v1/signals/<source-id>`. Set `X-Orbit-Timestamp` to the current Unix time in seconds. `X-Orbit-Signature` is the hexadecimal HMAC-SHA256 of `<timestamp>.<exact request body>` using that source's secret. The timestamp must be within five minutes of the deployment clock. The body limit is 262144 bytes.
@@ -194,11 +196,15 @@ A closed deal takes the fact and stays closed. A late fact is kept in its place 
 
 ### Check which deal a receipt paid
 
+Reports from 0.4.68 and 0.4.69 can count one receipt on two deals. Match each payment ID, amount and deal with the issuer. Leave campaign credit open.
+
 Refresh `orbit.sales.list` and read each deal by ID with `orbit.records.read`, especially when the titles match. For the same source and payment ID, a deal named in `record` takes precedence over an email match. Only the named deal gets credit. The earlier match stays in Activity. This also applies to saved history without replaying any events.
 
 If the source explicitly names two deals for one receipt, `came_in` counts it once overall and neither deal gets credit. Each deal’s `todo` flags the conflict. Ask the owner to compare both Activity histories with the original receipt and allocation in the payment tool. These events are already linked, so `orbit.sales.join` cannot settle the conflict. Leave the credit unresolved. Do not add another payment, change a deal’s outcome or lift a stop.
 
 ### Share a stop
+
+**Do not exchange stops during the hold.** Keep each original refusal at source and suspend contact across channels. The protocol below is for future reference.
 
 `POST https://<orbit>/api/v1/signals/<source-id>/stops`, signed the same way. Do both of these:
 

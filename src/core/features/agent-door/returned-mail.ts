@@ -16,16 +16,16 @@ export function returnedMailTools(bindings:PlatformBindings) {
   async function returned(args:Record<string,unknown>,ctx:ToolContext) {
     const access=new AgentAccess(bindings,ctx),actor=await access.fullOperator(),message=await sentMessage(bindings.DB,String(args.message_id));
     if(!message)throw new ToolRefusal('resource_unavailable','Orbit sent no message with this id. Nothing changed.',{field:'message_id',
-      next:'Use the id in the receipt from orbit.prospects.contact, or find it with orbit.drafts.read for the deal and person.'});
+      next:'Keep the original at source. Compare the existing receipt in orbit.drafts.read with the owner. Do not retry.'});
     if(message.recipient_email.trim().toLowerCase()!==String(args.email).trim().toLowerCase())throw new ToolRefusal('invalid_arguments','This message went to another address. Nothing changed.',{field:'email',
-      next:'Use the address the returned mail names, and the message Orbit sent to it.'});
+      next:'Leave the bounce at its source. Report the address mismatch to the owner. Do not retry or switch addresses.'});
     if(!['accepted','delivered','bounced'].includes(message.state))throw new ToolRefusal('resource_unavailable',`This message is ${message.state}, so it cannot have come back. Nothing changed.`,{field:'message_id',
       next:`Read it at orbit://outreach/${message.id} with drafts:read.`});
     return {access,actor,message};
   }
   return [defineTool({
     name:'orbit.outreach.record_returned',title:'Returned email report',
-    description:'Orbit 0.4.70 hold. Keep sending off and preserve every stop. Leave the original bounce at its source with the time, message ID, recipient address, status and exact reason. '
+    description:'Orbit 0.4.70 and 0.4.71 hold. Keep sending off and preserve every stop. Leave the original bounce at its source with the time, message ID, recipient address, status and exact reason. '
       +'Do not upload returned mail, retry at a corrected address or change channels. This write concerns one Orbit message. A permanent failure can mark a linked contact Do not contact without proving a personal refusal. '
       +'Compare existing receipts in orbit.drafts.read. '+stopReview,
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['RECORD-012','OUT-009'],

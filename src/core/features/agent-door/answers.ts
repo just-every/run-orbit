@@ -3,7 +3,7 @@ import {answerFor,ToolRefusal,type AnswerEntry,type doorAnswers} from '../../../
 export const stopHold = 'Keep sending off and preserve every stop. Suspend contact in every channel. '
   +'Keep the original evidence private at its source with the exact words, address, time and channel. '
   +'Flag gaps or conflicts for the owner to reconcile across all addresses, senders and any relay. '
-  +'Do not retry, change records or exchange stops. Review cannot lift the 0.4.70 hold.';
+  +'Do not retry, change records or exchange stops. Leave ambiguous replies held for the owner even if can_answer is true. Review cannot lift the hold on 0.4.70 and 0.4.71.';
 
 /** Orbit's own refusal codes, added to the door's table: what happened, and what the agent can do next. */
 export const orbitAnswers = {
@@ -49,7 +49,7 @@ export const orbitAnswers = {
   reserved_act_unavailable: {message:'Orbit cannot prepare this callback while agents are paused or records are being restored.',
     next:'Wait for access to resume, then check the customer request and the current handoff before trying again.'},
   unavailable: {message:'Orbit is restoring an archive, so this call did not run.',
-    next:'Resend the same call with the same idempotency_key in a minute; carry on with other work meanwhile.'},
+    next:'Leave the call paused. Report the gap to the owner. Do not retry.'},
 } satisfies Record<string,AnswerEntry>;
 
 export type OrbitCode = keyof typeof orbitAnswers|keyof typeof doorAnswers;

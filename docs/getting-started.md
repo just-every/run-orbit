@@ -1,5 +1,7 @@
 # Getting started
 
+> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Keep sending and intake off. Preserve every stop.** Skip list loads, reloads, previews, forms and automatic pulls. Use only invented details in a fresh isolated trial. Returning to an installation? [Isolate it before starting](../MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest).
+
 Orbit runs on your own computer. Open a terminal (on a Mac, Terminal in Applications → Utilities; on Windows, your WSL2 distribution), copy this line into it and press Enter:
 
 ```sh

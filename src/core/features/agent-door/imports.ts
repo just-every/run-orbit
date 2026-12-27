@@ -59,7 +59,7 @@ export function importTools(bindings:PlatformBindings) {
   /** What a person decides on: the source, how many records of each kind come in or stay out, what the deals are worth and how many people may not be emailed. */
   async function planned(repo:ImportRepository,reviewId:string) {
     const review=await repo.review(reviewId);
-    if(review.plan_json==='null')throw new RecordError(409,'Source review or connection authority was withdrawn. Start a new import from current source data.');
+    if(review.plan_json==='null')throw new RecordError(409,'Source review or connection authority was withdrawn. Leave the move paused. Do not start a new import.');
     const counts=new Map<string,number>();
     const plan=JSON.parse(review.plan_json),{rows}=summary(plan),{heldPeople,dealTotals}=planTotals(plan);
     const currency=await db.prepare("SELECT currency FROM workspace_settings WHERE id='workspace'").first<string>('currency');
@@ -70,7 +70,7 @@ export function importTools(bindings:PlatformBindings) {
   const read=(ctx:ToolContext)=>fullSeller(bindings,ctx).then(standard);
   return [defineTool({
     name:'orbit.imports.setup',title:'Import mapping settings',
-    description:'Orbit 0.4.70 hold. Skip this mapping lookup and leave planning paused. Do not make or use a move key. For earlier reviews use orbit.imports.read. Keep sending off and preserve every stop.',
+    description:'Orbit 0.4.70 and 0.4.71 hold. Skip this mapping lookup and leave planning paused. Do not make or use a move key. For earlier reviews use orbit.imports.read. Keep sending off and preserve every stop.',
     scope:'imports:read',readOnly:true,classes:['standard'],clauses:['RECORD-008'],untrusted:true,inputSchema:objectSchema({}),outputSchema,classify:(_args,ctx)=>read(ctx),
     run:async(_args,ctx)=>{
       await (await repository(ctx)).authorized();
@@ -80,7 +80,7 @@ export function importTools(bindings:PlatformBindings) {
     },
   }),defineTool({
     name:'orbit.imports.plan',title:'Import plan and saved review',
-    description:'Orbit 0.4.70 hold. Do not load, reload, preview or dry-run customer, lead or unsubscribe files, including corrections. Planning saves a review. Leave existing reviews in place. Keep sending off and preserve every stop.',
+    description:'Orbit 0.4.70 and 0.4.71 hold. Do not load, reload, preview or dry-run customer, lead or unsubscribe files, including corrections. Planning saves a review. Leave existing reviews in place. Keep sending off and preserve every stop.',
     scope:'imports:write',readOnly:false,imports:true,classes:['standard'],clauses:['RECORD-008','MIGRATE-001','MIGRATE-002'],untrusted:true,
     inputSchema:planInput,outputSchema,classify:(_args,ctx)=>read(ctx),
     summary:args=>({target:{name:`Check ${vendors[args.vendor as string]}, account ${args.account}`},items:['Nothing comes in yet.',
@@ -92,7 +92,7 @@ export function importTools(bindings:PlatformBindings) {
     },
   }),defineTool({
     name:'orbit.imports.read',title:'Read imports and how far they are',
-    description:'Read existing history only. Without id, see the last 50 imports for the person you work for. With id, see rows, job checkpoints and any earlier undo results. Pass next_offset as offset until null. Leave files and reviews in place. Do not resume, retry or undo. Keep sending off and preserve every stop.',
+    description:'Check existing history under isolation. A read can change stored history or withdraw a review. Without id, see the last 50 imports for the person you work for. With id, see rows, job checkpoints and any earlier undo results. Pass next_offset as offset until null. Leave files and reviews in place. Do not resume, retry or undo. Keep sending off and preserve every stop.',
     scope:'imports:read',readOnly:true,classes:['standard'],clauses:['RECORD-008'],untrusted:true,inputSchema:objectSchema({id,offset},[]),outputSchema,classify:(_args,ctx)=>read(ctx),
     run:async(args,ctx)=>{
       const repo=await repository(ctx);
@@ -100,7 +100,7 @@ export function importTools(bindings:PlatformBindings) {
     },
   }),defineTool({
     name:'orbit.imports.apply',title:'Import application',
-    description:'Orbit 0.4.70 hold. This writes part of a saved plan. Do not apply, resume or retry it. A new source ID can recreate an erased person. Leave checkpoints in place and check history with orbit.imports.read. Keep sending off and preserve every stop.',
+    description:'Orbit 0.4.70 and 0.4.71 hold. This writes part of a saved plan. Do not apply, resume or retry it. A new source ID can recreate an erased person. Leave checkpoints in place and check history with orbit.imports.read. Keep sending off and preserve every stop.',
     scope:'imports:write',readOnly:false,imports:true,classes:['standard'],clauses:['RECORD-008','MIGRATE-001','MIGRATE-002'],untrusted:true,
     inputSchema:objectSchema({id,fingerprint:{type:'string',pattern:'^[a-f0-9]{64}$'}}),outputSchema,classify:(_args,ctx)=>read(ctx),
     summary:(args,ctx)=>step(async()=>{
@@ -120,7 +120,7 @@ export function importTools(bindings:PlatformBindings) {
     },
   }),defineTool({
     name:'orbit.imports.undo',title:'Import undo',
-    description:'Orbit 0.4.70 hold. Do not undo, replay or restore an older copy. Undo can remove records or a saved review. Check earlier outcomes with orbit.imports.read. Keep sending off and preserve every stop.',
+    description:'Orbit 0.4.70 and 0.4.71 hold. Do not undo, replay or restore an older copy. Undo can remove records or a saved review. Check earlier outcomes with orbit.imports.read. Keep sending off and preserve every stop.',
     scope:'imports:write',readOnly:false,classes:['standard','destructive'],clauses:['RECORD-008','MIGRATE-001','MIGRATE-002'],untrusted:true,
     inputSchema:objectSchema({id}),outputSchema,
     // The first step is the decision. The rest carries it out, and a review that brought nothing in destroys nothing.

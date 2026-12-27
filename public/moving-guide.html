@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Customer imports are on hold · Orbit 0.4.70</title>
+  <title>Customer imports are on hold · Orbit 0.4.70 and 0.4.71</title>
   <style>
     body { max-width: 44rem; margin: 2rem auto 4rem; padding: 0 1.2rem; background: #faf8f1; color: #1b2723; font: 1rem/1.55 system-ui; overflow-wrap: anywhere }
     h1, h2 { font-family: Georgia, serif; line-height: 1.2; margin-bottom: .5rem }
@@ -18,7 +18,7 @@
 </head>
 <body>
 <main>
-  <strong>Orbit 0.4.70 · Moving guide</strong>
+  <strong>Orbit 0.4.70 and 0.4.71 · Moving guide</strong>
   <h1>Customer imports are on hold</h1>
   <div class="hold">
     <p><strong>Do not load or reload customer, lead or unsubscribe lists or send logs. Keep sending off. Preserve every stop.</strong></p>
@@ -28,13 +28,14 @@
   <h2>Stop intake and sending</h2>
   <p>Stop sequences and scheduled mail in every sender, including the old tool. Pause agents, forms and automatic pulls, including connected mailboxes and calendars. Do not connect or pull from HubSpot or Pipedrive.</p>
   <p>On Agents, keep <strong>Records coming in</strong> off where available. Only installations linked to a Business have this switch. It does not cover mailboxes, calendars, forms, incoming events, individual entries and archive restores.</p>
-  <p><strong>Do not make or use a move key.</strong> On <code>/agents/keys</code>, choose <strong>Stop</strong> beside each existing move key. Signing out leaves it active. If you see <strong>Mail me a link</strong>, stop there. On 0.4.70 the button fails before sending. Tell the maintainer if you cannot stop a key.</p>
+  <p><strong>Do not make or use a move key.</strong> On <code>/agents/keys</code>, choose <strong>Stop</strong> beside each existing move key. Signing out leaves it active. If you see <strong>Mail me a link</strong>, stop there. On both versions the button fails before sending. Do not retry. Tell the maintainer if you cannot stop a key.</p>
 
   <h2>Check earlier work with the owner</h2>
   <p>Leave files, reviews and checkpoints in place. <strong>Do not undo, replay or restore an older copy.</strong> A dry run can retain a file. An older copy can lose stops and bring back erased people. A new source ID can recreate someone even if their address stays blocked.</p>
   <ul>
     <li>After a merge or erasure, keep old writers stopped and timers, agents, <strong>Process due runs</strong>, approvals, imports and retries paused. Use one updated writer on the current store. A read can change history. Check Workflows and deal Activity first for withdrawn versions, duplicates and missing tasks.</li>
     <li>Check <a href="/app/settings/data/import">Import history in Move in</a>. Leave withdrawn reviews and uncertain records out of use. Never change IDs to bypass a refusal. Compare refusals, bounces and erasures across every sender and relay, including former and extra addresses. A text field or a stop counted as “taken” can miss the person. Keep doubtful addresses blocked. Never recreate an erased person to record a stop.</li>
+    <li>Keep original refusals, replies and bounces private at their source. A bounce alone cannot prove a refusal. Suspend contact across channels and leave ambiguous replies for the owner even if <code>can_answer</code> is true. Report gaps without retries or stop exchanges.</li>
     <li>Check <a href="/app/settings/mail/switch-on">existing send logs</a>. Do not replace or remove them, even with an empty or corrected file. A saved send may be the only link to a former address. Missing counts mean unknown. Check drafts, approvals and scheduled or in-flight mail separately. A first-email hold can expire and miss replies or follow-ups.</li>
     <li>Reports from 0.4.68 or 0.4.69 can count a receipt twice. Match each payment ID, amount and deal with the issuer. Leave conflicts and campaign credit open. Do not enter the payment again.</li>
   </ul>

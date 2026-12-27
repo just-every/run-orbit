@@ -26,7 +26,7 @@ export const broughtMail=(deal:string,contact:string,since?:string)=>`EXISTS(SEL
         ${since?`AND mail.occurred_at>=${since}`:''})`;
 
 /** The first email's candidate query already refused. Name the one fact that
- * refused it and the call that moves on. This decides nothing: an unexplained
+ * refused it and how to review it. This decides nothing: an unexplained
  * refusal keeps the full list of conditions. */
 export async function contactRefusal(bindings:PlatformBindings,input:{id:string;revision:number;evidenceId:string;actor:string;recordMail:boolean;
   research:{companyId:string;contactId:string|null;opportunityId:string|null}|null}):Promise<ToolRefusal> {
@@ -55,31 +55,31 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
     WHERE d.id=?1 LIMIT 1`).bind(id,research?1:0,evidenceId).first<State>();
   const discarded=state?null:await discardedDraft(bindings.DB,id);
   if(discarded)return refusal(discardedWords(discarded),discardedNext(discarded),{field:'id'});
-  if(!state)return refusal('No saved draft has this id.','Save the email with orbit.drafts.create for the deal and person, read it with orbit.drafts.read, then send its id and revision with a new idempotency_key.',{field:'id'});
-  if(!state.opportunity_id)return refusal('This draft is not on a deal.','Save the email with orbit.drafts.create with kind opportunity, the deal’s id and the person’s contact_id.',{field:'id'});
+  if(!state)return refusal('No saved draft has this id.','Check earlier orbit.drafts.create receipts and orbit.drafts.read. Leave the gap for the owner. Do not retry.',{field:'id'});
+  if(!state.opportunity_id)return refusal('This draft is not on a deal.','Leave this draft unsent. Do not replace it on another deal.',{field:'id'});
   if(state.message_id&&!research)return refusal(`This enquiry permits one answer, and an email to this person went out after it arrived (state ${state.message_state}).`,
-    `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. If they write back, answer that with orbit.prospects.continue (outreach:continue). A new enquiry from them permits its own answer.`,{message_id:state.message_id});
+    `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. Leave replies and new enquiries unsent. Do not retry.`,{message_id:state.message_id});
   if(state.message_id)return refusal(`This deal already has an earlier email (state ${state.message_state}).`,
-    `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. To answer, follow up or write about something new use orbit.prospects.continue (outreach:continue).`,{message_id:state.message_id});
+    `Read its receipt at orbit://outreach/${state.message_id} with drafts:read. Do not answer, follow up or retry.`,{message_id:state.message_id});
   if(state.corresponded||state.by_hand)return refusal(research?'An email with this person is already on record, so this is no longer a first email.':'There has been an email with this person since the enquiry arrived, so it no longer permits an answer.',
-    'Read the conversation with orbit.signals.list and orbit.drafts.read, then write with orbit.prospects.continue (outreach:continue). Leave what it refuses to the deal’s owner.');
+    'Review the conversation with orbit.signals.list and orbit.drafts.read. Leave it unsent. Do not retry.');
   if(state.brought&&state.contactability==='contactable'){
     const mail=JSON.parse(state.brought) as {at:string;direction:string;subject:string};
     return refusal(`This person already has email from the company in the history brought from its old CRM (last ${mail.direction==='received'?'received':'sent'} ${mail.at}: ${quoted(mail.subject)}), so this is not a first email.`,
-      'Read orbit.records.history for the deal and the person. Save the next step as a task for the deal’s owner with orbit.tasks.create, who writes it from their own mailbox. If the person writes or sends an enquiry again, you can answer that.');
+      'Read orbit.records.history for the deal and the person. Keep sending off in every mailbox, even for a new enquiry.');
   }
   if(state.lifecycle!=='open')return refusal(`This deal is recorded as ${state.lifecycle}.`,'Carry on with open deals. Only a person can reopen this one.');
-  if(!state.owner_id)return refusal('This deal has no owner.',`If it is yours to work, set owner_id to ${actor} with orbit.records.update (records:write), then check and save the draft again.`);
+  if(!state.owner_id)return refusal('This deal has no owner.',`Report the missing owner. Do not assign the deal to ${actor} to retry.`);
   if(state.owner_id!==actor)return refusal('This deal belongs to another seller.','Leave the email with the deal’s owner, or ask a person to reassign the deal.');
-  if(state.contactability==='do_not_contact')return refusal('This person is marked do-not-contact.','Do not email this person; carry on with other prospects.');
-  if(!state.recipient_contact_id||!state.on_deal)return refusal('The draft’s recipient is not a contact on this deal.','Read the deal’s contacts with orbit.records.read, then save a draft for one of them.');
+  if(state.contactability==='do_not_contact')return refusal('This person is marked do-not-contact.','Preserve the stop across channels. Keep sending off.');
+  if(!state.recipient_contact_id||!state.on_deal)return refusal('The draft’s recipient is not a contact on this deal.','Check the deal’s contacts with orbit.records.read. Do not switch recipients.');
   if(state.revision!==revision)return refusal(`The draft is at revision ${state.revision}, not ${revision}.`,
-    `Read it with orbit.drafts.read, then resend with revision ${state.revision} and a new idempotency_key if it is still the email to send.`,{field:'revision',current_revision:state.revision});
+    `Check revision ${state.revision} with orbit.drafts.read. Do not retry.`,{field:'revision',current_revision:state.revision});
   if(state.is_stale)return refusal(`The draft is out of date${state.stale_reason?`: ${state.stale_reason}`:''}.`,
-    'Check the deal with orbit.records.read, save the email it needs now with orbit.drafts.create, then send that draft. The old draft stays for a person to review; orbit.drafts.discard removes it.');
+    'Check the deal with orbit.records.read. Keep the stale draft for review. Do not replace it with orbit.drafts.create or retry.');
   if(!state.contact_email||state.contact_email.trim().toLowerCase()!==state.recipient_email?.trim().toLowerCase())return refusal('The draft’s address is not the person’s current email address.',
-    'Read the person with orbit.records.read, then save the draft with that address using orbit.drafts.update.');
-  if(state.import_review)return refusal('An import is waiting for a person’s safety review, which holds all first emails.','Ask the owner to finish the import review in Orbit, then resend with a new idempotency_key.');
+    'Check the person with orbit.records.read. Do not retry at a corrected address.');
+  if(state.import_review)return refusal('An import is waiting for a person’s safety review, which holds all first emails.','Leave the import review paused and sending off. Do not retry.');
   const claims=state.company_id?` at orbit://prospects/${state.company_id} (prospects:read)`:'';
   if(!research) {
     const signal=await bindings.DB.prepare(`SELECT s.linking_basis,s.type='form.submitted' AND substr(s.source_id,1,5)='form:' AS own_form,
@@ -87,19 +87,19 @@ export async function contactRefusal(bindings:PlatformBindings,input:{id:string;
       FROM signals s LEFT JOIN signal_links asked ON asked.signal_id=s.id AND asked.record_type='contact' WHERE s.id=?1`)
       .bind(evidenceId,state.recipient_contact_id,inquiryDisclosure).first<FormFacts&{linking_basis:string|null;own_form:number;same_person:number}>();
     if(signal?.linking_basis===websiteEnquiryBasis)return refusal('This website enquiry does not permit an answer from you now.',
-      'Read it with orbit.enquiries.read: why_not says what stops the answer. Leave it to a person unless you can put that right.',{field:'evidence_id'});
+      'Check why_not in orbit.enquiries.read. Leave it unanswered.',{field:'evidence_id'});
     const closed=signal?.own_form&&signal.same_person?formBlocked(signal):null;
-    if(closed)return refusal(closed,'Leave it to a person, and carry on with others from orbit.waiting.list.',{field:'evidence_id'});
+    if(closed)return refusal(closed,'Leave the form closed and sending off.',{field:'evidence_id'});
     return signal
-      ? refusal('The cited signal is not a one-to-one email enquiry from this person on this deal, it was already answered, or the person has since asked for no follow-up.',`For someone who asked through a form, use the submission’s signal_id from orbit.waiting.list or orbit.forms.submissions with a draft to that person on that deal; it stays valid when the page has changed or been taken down. For someone you researched, use the email_eligibility claim${claims}.`,{field:'evidence_id'})
-      : refusal('No enquiry or evidence claim has this evidence_id.',`Use firstEmailEvidenceId from orbit.prospects.add, the claimId from orbit.prospects.record_claim (email_eligibility, supports), or the submission’s signal_id from orbit.forms.submissions. Existing claims are${claims||' listed by orbit.prospects.list'}.`,{field:'evidence_id'});
+      ? refusal('The cited signal is not a one-to-one email enquiry from this person on this deal, it was already answered, or the person has since asked for no follow-up.',`Check existing submissions in orbit.forms.submissions or earlier claims${claims}. Preserve every stop and do not retry.`,{field:'evidence_id'})
+      : refusal('No enquiry or evidence claim has this evidence_id.',`Check the original firstEmailEvidenceId, claimId or submission signal_id with the owner. Do not add evidence or retry. Existing claims are${claims||' listed by orbit.prospects.list'}.`,{field:'evidence_id'});
   }
   if(research.contactId!==state.recipient_contact_id||research.opportunityId!==state.opportunity_id)return refusal('The cited evidence is for a different person or deal than this draft.',
-    'Save the exact person and deal with orbit.prospects.select, record the evidence for them, then send that claim.',{field:'evidence_id'});
+    'Report the mismatch to the owner. Do not change the selection or retry.',{field:'evidence_id'});
   if(state.marketing_withdrawn)return refusal('This person withdrew their agreement to marketing, so research does not permit an email to them.',
-    'Leave them, and carry on with other prospects. If they ask a question themselves, answer that.',{field:'evidence_id'});
+    'Respect the withdrawal. Keep sending off, including replies.',{field:'evidence_id'});
   if(state.question_only)return refusal('This person asked a question and has not agreed to marketing, so research does not permit an email to them.',
-    'Answer what they asked instead: cite the enquiry from orbit.enquiries.list or the signal_id from orbit.forms.submissions as evidence_id. If it was answered already, leave the next step to them or to a person.',{field:'evidence_id'});
+    'Review existing evidence in orbit.enquiries.list or orbit.forms.submissions. Leave the question unanswered.',{field:'evidence_id'});
   return refusal('A researched first email needs a current saved draft to the selected contact on your open selected opportunity. The person must have no stop, reply, earlier send, unsettled or scheduled email, or open reserved step.',
-    'Check this person’s other deals with orbit.drafts.read and orbit.signals.list. If an email is scheduled or a stop is recorded, leave them and carry on with other prospects.');
+    'Check this person’s other deals with orbit.drafts.read and orbit.signals.list. Keep sending off. Preserve every stop and do not retry.');
 }

@@ -16,7 +16,7 @@ const inputSchema = objectSchema({
 export function prospectLeadTools(bindings: PlatformBindings) {
   return [defineTool({
     name: 'orbit.prospects.add', title: 'Lead intake',
-    description: 'Orbit 0.4.70 hold. Do not add or reload leads from lists, directories, websites, exports or feeds. Skip previews, pulls and retries. Never change IDs to bypass a refusal. Check past intake with orbit.prospects.list or orbit.prospects.read_delivery. Keep sending off and preserve every stop.',
+    description: 'Orbit 0.4.70 and 0.4.71 hold. Do not add or reload leads from lists, directories, websites, exports or feeds. Skip previews, pulls and retries. Never change IDs to bypass a refusal. Check past intake with orbit.prospects.list or orbit.prospects.read_delivery. Keep sending off and preserve every stop.',
     scope: prospectEvidenceScopes.write, readOnly: false, imports: true, classes: ['standard'], untrusted: true,
     clauses: ['PROSPECT-001', 'PROSPECT-002'], inputSchema, outputSchema,
     classify: standard,

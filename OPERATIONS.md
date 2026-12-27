@@ -1,5 +1,10 @@
 # Orbit operations
 
+> [!WARNING]
+> **Orbit 0.4.70 and 0.4.71. Keep sending and intake off. Preserve every stop.** Skip list loads, reloads, send logs, previews, forms, automatic pulls and live setup or tests below. Keep originals private at source. Do not retry or exchange stops.
+>
+> Returning operators should [isolate before starting](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Local dev runs a timer. Reads can change history. Keep old writers stopped and timers, Process, imports and decisions paused. Only use the launch below for a fresh isolated trial with invented data. The [current return instructions](MIGRATION-RECOVERY.md#going-back) supersede older rollback examples.
+
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-orbit
 ```
@@ -56,7 +61,7 @@ Add the same `--environment NAME` used to deploy. Preserve `.rer/deploy/<environ
 
 Hosted native sign-in requires `MAIL_FROM` and `SENDGRID_API_KEY`. Customer outreach also requires `MAIL_REPLY_TO` and `SENDGRID_UNSUBSCRIBE_GROUP_ID`. Configure the reply address's SendGrid Inbound Parse route to `/api/v1/mail/events/reply` with its `SENDGRID_PARSE_PUBLIC_KEY`. Delivery outcomes (delivered, bounced, dropped, unsubscribes and spam reports) need one of two connections. Settings › Mail › Delivery reports walks the owner through the usual one: a SendGrid signed Event Webhook posting to `/api/v1/mail/events/sendgrid`, with its verification key in `SENDGRID_WEBHOOK_PUBLIC_KEY`. It shows the exact Post URL, the events to tick and the deploy command, and reports connected/not connected with the time of the last signed event. A fleet can instead use the pinned Base event relay at `/api/v1/mail/events/relay` with `RER_MAIL_RELAY_SECRET`; the relay must forward only this product's events. Add a new Event Webhook rather than replacing another app's. Until one is connected, sent messages say “Accepted by SendGrid · delivery not tracked”. Email Activity access supports reconciliation of unknown submissions without another send. Sending to customers needs a configured provider in an ordinary installation. Under `rer demo`, reviewed sends return success without contacting the provider.
 
-Settings › Mail › Sender shows the hosted commands with your deployment environment. `MAIL_FROM` is a public variable in `deploy.json`: apply a new or changed sender with a full `rer deploy --env-file .dev.vars.deploy`, adding the same `--environment NAME` used for that installation. The full deployment reads all four mail values from the private file. For later changes to just `SENDGRID_API_KEY`, `MAIL_REPLY_TO` or `SENDGRID_UNSUBSCRIBE_GROUP_ID`, the page also gives separate `--set-secret NAME` commands; run the matching line independently. `MAIL_FROM` cannot be applied with `--set-secret`. Return to Sender and choose **Check sender configuration**, then send yourself the reviewed test.
+Settings › Mail › Sender shows the hosted commands with your deployment environment. `MAIL_FROM` is a public variable in `deploy.json`: apply a new or changed sender with a full `rer deploy --env-file .dev.vars.deploy`, adding the same `--environment NAME` used for that installation. The full deployment reads all four mail values from the private file. For later changes to just `SENDGRID_API_KEY`, `MAIL_REPLY_TO` or `SENDGRID_UNSUBSCRIBE_GROUP_ID`, the page also gives separate `--set-secret NAME` commands; run the matching line independently. `MAIL_FROM` cannot be applied with `--set-secret`. Return to Sender and choose **Check sender configuration**, and leave test mail unsent.
 
 Verified SendGrid, inbound-reply and relay requests share a durable limit of 600 requests per minute, after cryptographic verification. Invalid traffic uses the 300-request public per-IP limit and cannot consume that provider quota. A known provider identity with changed contents is recorded in source diagnostics and acknowledged without applying the replacement. Storage failures remain retryable; each provider event's receipt and effects commit together.
 
@@ -73,6 +78,8 @@ AI is optional. Set `OPENAI_API_KEY`, `AI_MODEL`, `AI_INPUT_COST_PER_MILLION`, a
 The Worker runs a minute Cron for bounded provider capture, scheduled dispatch, timed queue transitions, retryable failures, reconciliation and removal of transfer copies left by an interrupted erasure. Operator mutations evaluate pending changes within their request. An ambiguous submission is reconciled by its durable key, never blindly resent. Monitor visible message states, source diagnostics and stale evaluations in the operator app. `/health` checks the D1 schema; provider readiness and workflow outcome checks are separate.
 
 ## Moving data
+
+**Leave existing loads and checkpoints alone.** Never undo, replay or restore an older copy. The restore commands below are for [separate recovery](MIGRATION-RECOVERY.md#recover-into-an-empty-installation) with a verified current archive in an empty isolated installation. Keep sources disconnected and forms closed.
 
 Archives restore another Orbit. To go on in another CRM or a spreadsheet, turn an archive into CSV files with [Take everything out of Orbit](tools/leave-orbit.md).
 
@@ -130,6 +137,8 @@ revocations and installation-local delegation evidence. Versions before
 0.4.46 cannot enforce these terms. Never drop the delegation column.
 
 ### Connected application rollback
+
+**Historical procedure only.** Do not return to 0.4.46.
 
 Before returning to signed 0.4.46, stop traffic and jobs and take a private
 snapshot. Rehearse on a disposable copy of the same installation. Follow the

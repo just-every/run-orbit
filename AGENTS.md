@@ -149,6 +149,31 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 ## Work on Orbit
 
+**Orbit 0.4.70 and 0.4.71 hold for installers and agents.** This takes
+precedence over generic setup, update, restore and scheduled work instructions,
+including the examples below. Keep sending and intake off. Preserve every stop.
+Use only invented records in a fresh isolated trial. Keep `RER_OPEN` private.
+For a returning owner, start with [recovery](MIGRATION-RECOVERY.md) before
+launching anything. Local dev also runs a timer.
+
+- Do not load or reload customer, lead or unsubscribe lists or send logs.
+  Skip corrected files, previews, dry runs, forms and automatic pulls, including
+  mail and calendars. Leave files, reviews and checkpoints in place. Keep
+  **Records coming in** off where available. Do not make or use a move key.
+  Have the owner [stop existing move keys](tools/agent-key.md). If you see
+  **Mail me a link** on `/agents/keys`, stop there. It fails before sending.
+  Tell the maintainer if the owner cannot stop a key.
+- Keep original refusals, replies and bounces private at their source.
+  Leave ambiguous replies for the owner. A bounce alone cannot prove refusal.
+  Suspend contact in every channel, even with `can_answer: true` or approval.
+  Report gaps to the owner. Do not retry, exchange stops or change records.
+- Keep old writers stopped and agents, timers, **Process due runs**, imports
+  and decisions paused. Reads can change history. Under isolation have the
+  owner [check Workflows first](MIGRATION-RECOVERY.md#check-workflow-history)
+  with one updated writer on the current store. Reconcile 0.4.68 and 0.4.69
+  reports with each receipt’s issuer. Leave campaign credit open.
+  Never replay work or restore an older copy. Review gives no clearance.
+
 Use Node 22.20.0 and pnpm 10.12.4. Read `README.md`, `OPERATIONS.md`,
 `DIVERGENCE.md` and any recorded owner intent before changing behavior.
 
@@ -157,9 +182,9 @@ ask the owner once for a lasting copy, as
 [Back up the deployed database](MIGRATION-RECOVERY.md#back-up-the-deployed-database)
 describes.
 
-Restore the latest backup alone. An older one brings back people erased since
-and loses later stops, also with a later backup as `--journal`: Orbit refuses
-that restore and changes nothing. See [Moving data](OPERATIONS.md#moving-data).
+For separate recovery use only a verified current backup in an empty isolated
+installation. An older backup can revive erased people and lose later stops.
+Orbit refuses a restore with a later `--journal` showing those changes. See [Moving data](OPERATIONS.md#moving-data).
 
 To update a company that already works with Orbit, start with
 [From the version you have to the newest](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest):
@@ -174,12 +199,14 @@ with a `name`), `timeZone`, `currency`, `locale`, `email`, `phone` and
 workspace opens at `/app`. Keep access and deployment secrets out of the
 company content. Setup must preserve saved deals, forecasts and reports.
 
-Use the reviewed import at `/app/settings/data/import`. Preserve Orbit's native operator
-and collaborator grants, field access and audit attribution. The public
+Leave the reviewed import at `/app/settings/data/import` paused.
+Preserve Orbit’s native operator and collaborator grants, field access
+and audit attribution. The public
 [agent guide](docs/AGENT-DOOR.md) documents the tools in `agent-surface.json`.
 Preserve scope, company policy, native review and erasure on the MCP door.
 
-For Orbit paired with Business, call `rer business call app.access` with the
+For future work after a release lifts the hold, an agent in Orbit paired
+with Business uses `rer business call app.access` with the
 installation and only the scopes the task needs. Keep the bearer in memory and
 use it at the returned resource. Request fresh access when it expires. A call
 held for a person outlives it.
@@ -187,7 +214,8 @@ Follow the [paired Business door](https://github.com/runeditrun/agent-harness/bl
 Scheduled work uses the company's standing access and honors its holds,
 native approvals and delivery limits. Follow the [scheduled work guidance](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/manage-on-schedule/SKILL.md#scheduled-authority).
 
-Use the [form publication journey](docs/AGENT-DOOR.md#publish-and-renew-an-enquiry-form)
+Keep forms paused. For future reference, use the
+[form publication journey](docs/AGENT-DOOR.md#publish-and-renew-an-enquiry-form)
 for a delegated enquiry page. Inspect the exact compiled operation before
 publishing or renewing it under company policy. Choose each term explicitly.
 Never assume open capture or infer permission to send from a submission.
@@ -197,7 +225,8 @@ commitments with the owner.
 Keep source identity, event identity, occurred and received times, and
 immutable evidence on signals. Stage, owner, score, queue and delivery are
 independent. Native customer sends require a person's exact-revision review.
-For an eligible first email answering a published enquiry, the paired
+Keep even approved mail unsent. After the hold, for an eligible first
+email answering a published enquiry, the paired
 Business agent follows the company's current policy and Pause on the exact
 saved revision. Require a person's approval when that policy calls for it.
 Retain recipient permission, staleness checks and ambiguous delivery

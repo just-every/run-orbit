@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.71 — 2026-12-27
+
+**Do not load or reload customer lists. Keep sending off. Preserve every stop.** The hold on 0.4.70 continues. This update changes guidance only. The controls can still run.
+
+- The installer, move guides and import screens now warn before list and send-log previews. Skip lead and unsubscribe files, corrected exports, dry runs and automatic pulls. Leave earlier loads in place.
+- Agent discovery, startup and refusal prompts point to existing evidence. Keep original refusals, replies and bounces private at their source. A bounce alone cannot prove a personal refusal. Suspend contact across channels. Leave ambiguous replies for the owner even if `can_answer` is true. Do not retry or exchange stops.
+- For a refused second touch, check the saved stop flag separately from the send count. A recent send can block a follow-up without a stop. An older unsubscribe still matters.
+- On `/agents/keys`, **Mail me a link** still fails before sending. Stop there and tell the maintainer if you cannot stop a move key.
+
+No new migration, permission or dependency. [Check history under isolation](MIGRATION-RECOVERY.md#check-workflow-history). Reads can change it. Keep old writers stopped and timers, Process, decisions and imports paused. Reconcile 0.4.68 and 0.4.69 reports with each receipt’s issuer. Leave campaign credit open. [Returning to original signed 0.4.70](MIGRATION-RECOVERY.md#going-back) brings back conflicting instructions. Keep the same current store isolated and paused. Every hold still applies. Never replay or restore an older copy.
+
 ## 0.4.70 — 2026-12-27
 
 **Do not load or reload customer lists. Keep sending off. Preserve every stop.** Every hold from 0.4.69 stays in force.

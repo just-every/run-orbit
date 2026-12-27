@@ -1,17 +1,25 @@
-# Orbit 0.4.70
+# Orbit 0.4.71
 
 Date: 2026-12-27
 
-Previous version: 0.4.69
+Previous version: 0.4.70
 
 > [!WARNING]
-> **Do not load or reload customer lists. Keep sending off. Preserve every stop.** Leave existing loads alone. This includes corrected exports, lead lists, unsubscribe files, send logs, previews and automatic pulls. Skip conflicting prompts in the app, move guides, agent instructions and earlier release notes. These controls can still run.
+> **Do not load or reload customer lists. Keep sending off. Preserve every stop.** The hold applies to 0.4.70 and 0.4.71. Skip lead and unsubscribe lists, send logs, corrected or empty files, previews, dry runs and automatic pulls. Keep agents, forms, mailboxes and calendars paused. Leave earlier loads and checkpoints alone.
 
-**One receipt now counts on one deal.** On 0.4.68 and 0.4.69 a payment that first matched a deal by email stayed there after the payment tool named another deal. A single $680 receipt could show on both. 0.4.70 credits only the deal the tool names, in either order and for saved history. **Known issue: figures read, copied or reported before this update can still be too high.**
+**The guidance changed. The controls can still run.** The installer, move guides, import screens, agent discovery, startup and refusal prompts now explain the hold. Ignore conflicting prompts, including a ready sender, an approval, a retry time or a tool named in `next`. For example, `approval_expired` can still suggest asking again with a new key. Leave the decision expired. This update gives no clearance to resume or roll out.
+
+## Returning to an existing installation
+
+1. Keep old writers stopped and timers, agents, **Process due runs**, decisions, imports and retries paused. [Isolate before opening Orbit](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Even a read can repair history or withdraw a review. Have the owner check Workflows and deal Activity first with one updated writer on the current store.
+2. [Check original evidence](MIGRATION-RECOVERY.md#check-stops-and-erased-people) privately at its source. Honor a refusal across channels even without a contact. Keep the words, address, time and channel. Keep a bounce with the message ID, recipient, time, status and reason. Failed delivery alone cannot prove a personal refusal. Suspend contact. Report gaps across current, former and extra addresses, senders and any relay. A stop counted as `taken` can match nobody.
+3. Leave ambiguous replies unresolved for the owner even if `can_answer` is true. Do not retry, supply a new reading, change channels, record a refusal or exchange stops to fill gaps. Do not create or use a move key. Have the owner [stop existing move keys](tools/agent-key.md). If **Mail me a link** appears on `/agents/keys`, stop there. On both versions it fails before sending. Tell the maintainer if a key cannot be stopped.
 
 ## Check the receipts
 
-Refresh `orbit.sales.list` and read each deal by ID with `orbit.records.read`, especially when titles match.
+**Known issue in 0.4.68 and 0.4.69.** A payment matched by email could stay on one deal after the payment tool named another. A single $680 receipt could show on both. Since 0.4.70, only the named deal gets credit in either order, including for saved history. **Earlier reports, exports and decisions can still reflect the double credit.**
+
+Refresh `orbit.sales.list` without `since` and read each deal by ID with `orbit.records.read`, especially when titles match.
 
 | What the payment tool said | What Orbit shows |
 | --- | --- |
@@ -21,11 +29,11 @@ Refresh `orbit.sales.list` and read each deal by ID with `orbit.records.read`, e
 
 [Match each receipt to the issuer’s own record](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) with the owner. Leave a conflict unresolved. Do not record the payment again, change a deal’s outcome or lift a stop. Leave campaign credit open. A receipt shows that money arrived, not which campaign brought it.
 
-Everything below is carried forward from 0.4.69 and still applies. After a merge and erasure you can see which deals lost work, check which workflow versions were withdrawn and use Activity to identify a repeated deal creation. **Already posted duplicates remain. Missing work stays missing.** The checks depend on surviving evidence. They cannot guarantee historical cleanup.
+The history checks from 0.4.69 still apply. After a merge and erasure you can see which deals lost work, check which workflow versions were withdrawn and use Activity to identify a repeated deal creation. **Already posted duplicates remain. Missing work stays missing.** The checks depend on surviving evidence. They cannot guarantee historical cleanup.
 
 ## Upgrade and recovery
 
-From 0.4.69 or 0.4.68 there is no new migration, grant, setting, binding or dependency. Keep migration 0115, rer 0.2.282, Node 22.20.0 and pnpm 10.12.4.
+From 0.4.70, 0.4.69 or 0.4.68 there is no new migration, grant, setting, binding or dependency. Keep migration 0115, rer 0.2.282, Node 22.20.0 and pnpm 10.12.4.
 
 1. Follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Agree on the outage with the owner. [Isolate the installation](#recovery) before switching. Record the commit and source lock, take a fresh private copy while stopped and rehearse separately. For hosted Orbit [record a restore point and ask the owner for a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
 2. Keep old writers stopped. Use one updated writer on the **current store** for the [history check](MIGRATION-RECOVERY.md#check-workflow-history). Keep the minute timer, other schedules, agents, **Process due runs**, approvals, imports and retries paused through reconciliation. A first read can change stored history. Never use Process, Resume, Undo or an approval to find out what happened.
@@ -49,7 +57,7 @@ Even without a notice, check the intended contact, owner, due date and work stil
 
 Have the owner open **Settings › Pipeline › Workflows** and choose **Refresh workflows**. Check these separately.
 
-- **Versions withdrawn because a contact is unavailable.** Select the workflow and compare its active version. A reference to a merged or erased contact can withdraw an entire version, including its actions and preview. Other versions can still run. For confirmed future work choose **New workflow**, review the conditions and actions and preview afresh. Leave activation paused.
+- **Versions withdrawn because a contact is unavailable.** Select the workflow and compare its active version. A reference to a merged or erased contact can withdraw an entire version, including its actions and preview. Other versions can still run. Defer new workflows, previews and activation.
 - **Execution history and Approvals.** A merge can stop a plan. Loss of the original buyer or contact list can stop work and expire decisions even if a new buyer now qualifies. Orbit keeps a missing primary out of the old snapshot. It cannot treat today’s buyer as the original one. Look for stopped runs even without a withdrawn version.
 - **Activity on each deal.** A 0.4.68 merge could lose the run and write receipt and queue a replacement. A surviving workflow creation entry with the same workflow ID, version, event ID and write ID under a different run can stop the entire replacement and expire its pending approvals. A distinct later edit can still create a deal. An interrupted original run needs its own review.
 
@@ -77,6 +85,7 @@ Also review earlier opt-outs, returned contacts, unlinked or misattributed repli
 - **Earlier use of a double credit is not undone.** This includes exports, reports, commissions and decisions made from the old figures.
 - Existing files keep their original readings. A stop missed or lifted by an earlier undo does not return automatically. An unknown former address may escape matching. A sender or relay may have different evidence. Keep uncertain addresses blocked.
 - A stored permission from before 0.4.67 can survive until its issuer withdraws it. **Ask first** cannot stop already approved mail. **Take back** only stops pending mail covered by that permission. Check in-flight outcomes independently. Mail already submitted may still arrive.
+- For a blocked follow-up, `already_contacted` with `reason: second_touch` can reflect a recent send or an earlier unsubscribe. Check `stopped` separately. Preserve the old log. Neither a count nor an absent flag clears an address.
 - A missing or unfamiliar status can count as a send. A stop in unusual wording or an ignored column can be missed. Old recipient counts, empty logs and replies give no permission to send.
 - A Pipedrive deal that lost its value there can retain its old value here. A converted lead may appear separately as a deal. Closing a prospect as lost counts it as a lost deal.
 
@@ -87,9 +96,9 @@ Also review earlier opt-outs, returned contacts, unlinked or misattributed repli
 - **Backup age matters.** An empty installation may accept an older backup without detecting intervening stops or erasures. Never use one.
 - **The lasting copy** starts with about 600 database queries in one request, which Cloudflare’s free plan may refuse. Then nothing is saved: take the Records archive instead. The copy goes back only into an empty local Orbit.
 - **A removed colleague’s connected mailbox is still read.** Disconnect it by hand when you remove them.
-- **Sign-in by email can be refused for a quarter of an hour** when too many links were asked for the same address. Wait and try again.
+- **Sign-in by email can be refused for a quarter of an hour** when too many links were asked for the same address. The separate **Mail me a link** failure on `/agents/keys` happens before sending. Do not retry it.
 - **A calendar invitation can cancel a scheduled letter**, as a booked meeting does. Leave it cancelled.
-- A form that has reached its contact limit still takes known people and refuses new ones. Raise the limit in time.
+- A form that has reached its contact limit still takes known people and refuses new ones. Leave capture paused.
 - Analysts and Sellers can read the text of email in the activity of the records they see. Guests cannot, unless notes are switched on for them. Choose the profile with that in mind.
 - On the page that asks for a yes, a long value can stand above the record it is about. Read the whole page before you agree.
 - An old key with the same arguments can return an earlier answer. Never change keys to repeat an action.
@@ -126,7 +135,9 @@ The moves were tried with invented companies and the documented export shapes, n
 
 A code change cannot restore erased evidence or removed tasks, reopen approvals or undo completed actions. Never replay, resend, clear a stop or reverse migrations. Leave imports and send logs in place.
 
-If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), use only the original signed 0.4.69 with its own lock on the same current store, isolated for checks only. **Never re-sign 0.4.69.** Keep the old Worker and timer stopped. **0.4.69 shows the double credit again**, so do not use its deal totals or record payments there. Do not merge, erase, Process, import or approve anything there, and do not go further back to 0.4.68. Return forward paused. If an older writer ran even briefly, repeat the receipt, history, task, import and stop checks and account for every intervening effect.
+If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.70 with its own lock on the same current store**, paused for isolated checks only. Never re-sign 0.4.70. Reads can write. Stay stopped if writes cannot be excluded.
+
+**0.4.70 keeps the receipt correction but brings back conflicting instructions.** Ignore prompts to load, preview, send or retry. Every hold remains in force. Keep old writers stopped and timers, agents, Process, imports and decisions paused. Do not merge, erase, record or join payments, approve or exchange stops. Do not go back to 0.4.69, which double-counts receipts across deals, or 0.4.68, which can also lose merge evidence and tasks. Return forward paused and account for every intervening effect by ID. If an old writer ran even briefly, repeat the receipt, history, task, import and stop checks.
 
 ## Recovery
 

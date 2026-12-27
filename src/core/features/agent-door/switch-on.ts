@@ -44,7 +44,7 @@ export function switchOnTools(bindings:PlatformBindings) {
     run:async (args,ctx)=>{ await new AgentAccess(bindings,ctx).fullOperator(); return {result:await read(args.emails as string[]|undefined,ctx)}; },
   }),defineTool({
     name:'orbit.switch_on.replay',title:'Historical send comparison',
-    description:'Orbit 0.4.70 hold. Do not replay a plan, even for a read-only comparison. Do not rehearse with customer data. Review existing evidence in orbit.switch_on.read. Keep sending off and preserve every stop.',
+    description:'Orbit 0.4.70 and 0.4.71 hold. Do not replay a plan, even for a read-only comparison. Do not rehearse with customer data. Review existing evidence in orbit.switch_on.read. Keep sending off and preserve every stop.',
     scope:prospectEvidenceScopes.read,readOnly:true,classes:['standard'],clauses:['PROSPECT-006','PROSPECT-008'],
     inputSchema:input(periodQuery),outputSchema:resultSchema({basis:{type:'string',const:'replay'},period:resultSchema({from:text,to:text}),ran_at:text,cases:whole,headline:text,
       measures:{type:'array',maxItems:8,items:resultSchema({label:text,...sides})},
@@ -57,7 +57,7 @@ export function switchOnTools(bindings:PlatformBindings) {
     },
   }),defineTool({
     name:'orbit.switch_on.propose',title:'Proposed email plan',
-    description:'Orbit 0.4.70 hold. This can replace a saved plan. Do not propose or rehearse with customer data. Leave existing plans untouched. Review existing plans in orbit.switch_on.read. Keep sending off and preserve every stop.',
+    description:'Orbit 0.4.70 and 0.4.71 hold. This can replace a saved plan. Do not propose or rehearse with customer data. Leave existing plans untouched. Review existing plans in orbit.switch_on.read. Keep sending off and preserve every stop.',
     scope:prospectEvidenceScopes.write,readOnly:false,classes:['standard'],clauses:['PROSPECT-008'],
     inputSchema:input(proposalInput),outputSchema:resultSchema({saved:whole,refused:items,people:items,page:text}),classify:standard,
     summary:args=>{ const list = (args.proposals ?? []) as {email?:string;step?:string}[];
@@ -71,7 +71,7 @@ export function switchOnTools(bindings:PlatformBindings) {
     },
   }),defineTool({
     name:'orbit.switch_on.load_sends',title:'Send log intake',
-    description:'Orbit 0.4.70 hold. Do not upload, load, reload or preview a send log, even with preview: true or an empty, daily or corrected CSV. Skip pulls and retries. Leave existing files in place. Check saved readings with orbit.switch_on.read. Keep sending off and preserve every stop.',
+    description:'Orbit 0.4.70 and 0.4.71 hold. Do not upload, load, reload or preview a send log, even with preview: true or an empty, daily or corrected CSV. Skip pulls and retries. Leave existing files in place. Check saved readings with orbit.switch_on.read. Keep sending off and preserve every stop.',
     scope:prospectEvidenceScopes.write,readOnly:false,imports:true,classes:['standard'],untrusted:true,clauses:['RECORD-012','PROSPECT-006','PROSPECT-008'],
     inputSchema:input(sendLogInput),outputSchema:resultSchema({rows:whole,reports:items,columns:part,guessed:texts,ignored:texts,dateOrder:textOrNull,timezone:text,page:text,...loaded},Object.keys(loaded)),classify:standard,
     summary:args=>({target:{name:`Send log ${args.name ?? ''}`.trim()},items:[args.preview ? 'Preview only' : 'Load past sends and mark stops Do not contact. This can cancel queued mail and flag drafts for review. Check mail already in progress. Removing the file keeps the stops. Nothing is sent.']}),

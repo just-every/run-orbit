@@ -135,7 +135,7 @@ export function formTools(bindings:PlatformBindings){
     }),nextBefore:rows.length>limit?rows[limit-1].id:null}};
    }}),
   defineTool({...routine,name:'orbit.forms.create',title:'Create an enquiry form',scope:'forms:write',readOnly:false,
-   description:'Saves an unpublished form and landing page. Keep form intake paused on 0.4.70. Do not publish or renew.',
+   description:'Saves an unpublished form and landing page. Keep form intake paused on 0.4.70 and 0.4.71. Do not publish or renew.',
    inputSchema:schema(create),summary:args=>({items:[JSON.stringify(parse(create,args))]}),
    run:async(args,ctx)=>{
     const {forms,actor}=await admitted(bindings,ctx,'create');
@@ -154,7 +154,7 @@ export function formTools(bindings:PlatformBindings){
     return {result};
    }}),
   defineTool({...routine,name:'orbit.forms.publish',title:'Enquiry form publication and renewal',scope:'forms:publish',readOnly:false,
-   description:'Orbit 0.4.70 hold. This can open or renew live capture. Keep forms paused even with approval. Check existing receipts with orbit.forms.submissions. Keep sending off.',
+   description:'Orbit 0.4.70 and 0.4.71 hold. This can open or renew live capture. Keep forms paused even with approval. Check existing receipts with orbit.forms.submissions. Keep sending off.',
    inputSchema:schema(publication),target,classes:['external','live'],clauses:['FORM-001','SURFACE-003'],
    classify:async(_,ctx)=>{await admitted(bindings,ctx);return [external,live];},
    summary:async(args,ctx)=>{

@@ -239,7 +239,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   async function admit(ctx:ToolContext) {
     // Orbit's local credentials carry no customer send scope. An embedded
     // invocation supplies no signed Business transport authority.
-    if (ctx.door!=='mcp'||!ctx.consent||!bindings.RER_OWNER_CLAIM_ISSUER) throw new ToolRefusal('insufficient_scope','This tool runs only for an agent paired through the company\'s Business door with consent; this credential cannot use it.',{next:'Call it through the Business door (rer business call app.access with the scope the tool names), or leave this step to a person in Orbit and carry on with other work.'});
+    if (ctx.door!=='mcp'||!ctx.consent||!bindings.RER_OWNER_CLAIM_ISSUER) throw new ToolRefusal('insufficient_scope','This tool runs only for an agent paired through the company\'s Business door with consent; this credential cannot use it.',{next:'Keep sending off. Do not retry through another door.'});
     await fullSeller(bindings,ctx);
   }
 
@@ -256,12 +256,12 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     if (gate?.optedOut.size) {
       const {statements,words} = await relayStop(root,candidate.contact_id,candidate.recipient,[...gate.optedOut.values()][0]!);
       if (statements.length) await root.batch(statements);
-      throw new ToolRefusal('resource_unavailable',words,{reason:words,next:'Do not email this person again; carry on with other prospects.'});
+      throw new ToolRefusal('resource_unavailable',words,{reason:words,next:'Preserve the stop and keep sending off. Do not retry or change channels.'});
     }
     // A hold that ends by itself only moves when the email leaves.
     if (gate?.hold && !gate.hold.retryAt) {
       const {failure} = gate.hold;
-      throw new ToolRefusal('native_unavailable',`${failure} Nothing was sent.`,{reason:failure,next:'The saved draft is kept. Ask the owner once, carry on with other work, and send the same draft revision when this has changed. orbit://outreach/company-mail says how it stands.'});
+      throw new ToolRefusal('native_unavailable',`${failure} Nothing was sent.`,{reason:failure,next:'Keep the draft unsent. Report the hold to the owner. Do not retry even if orbit://outreach/company-mail changes.'});
     }
     return gate;
   }
@@ -286,11 +286,11 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const recipient = person?.contactability==='contactable' ? person.id : null;
     // A stop comes before everything else that could refuse this: none of it can be put right for them.
     const stop = person && !recipient && person.email ? await heardStop(root,person.email) : null;
-    if (stop) throw new ToolRefusal('resource_unavailable',stopNotice(stop),{reason:stopNotice(stop),next:'Do not email this person; carry on with other prospects.'});
+    if (stop) throw new ToolRefusal('resource_unavailable',stopNotice(stop),{reason:stopNotice(stop),next:'Honor the stop in all channels. Keep sending off and do not retry.'});
     if (recipient) await refuseStopped(root,recipient);
     const research = evidence===null ? null : await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(evidence);
     if (research?.refusal) throw new ToolRefusal('resource_unavailable',research.refusal,{reason:research.refusal,
-      next:`${known ? 'This person has written back or is a client, so evidence_id may be null. Otherwise read' : 'Read'} the person's claims at orbit://prospects/${research.companyId} (prospects:read). Record what is missing or out of date with orbit.prospects.record_claim, then resend with the current email_eligibility claim's id and a new idempotency_key.`});
+      next:`${known ? 'This person has written back or is a client, so evidence_id may be null. Otherwise read' : 'Read'} the person's claims at orbit://prospects/${research.companyId} (prospects:read). Report missing or outdated claims to the owner. Keep sending off. Do not retry.`});
     // Nobody has read what an unlinked letter says. Only an enquiry's own answer goes out beside one.
     const writingTo = continuing ? String(args.contact_id) : research && recipient;
     if (writingTo) await refuseUnlinked(root,writingTo);
@@ -316,7 +316,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const tokens = await (await privacyMatcher(root,[]))(candidate.recipient);
     if (await root.prepare(`SELECT 1 WHERE ${suppressionPredicate(tokens)}`).first()) {
       const stop = await heardStop(root,candidate.recipient);
-      throw new ToolRefusal('resource_unavailable',`The recipient is suppressed for email. ${stop ? stopNotice(stop) : 'Nothing was sent.'}`,{reason:'The recipient is suppressed for email.',next:'Do not email this person; carry on with other prospects.'});
+      throw new ToolRefusal('resource_unavailable',`The recipient is suppressed for email. ${stop ? stopNotice(stop) : 'Nothing was sent.'}`,{reason:'The recipient is suppressed for email.',next:'Preserve the stop. Keep sending off and do not retry.'});
     }
     const mail = customerSender(bindings);
     if (!mail) throw senderMissing(bindings);
@@ -326,7 +326,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     requireRendered(rendered.review);
     const optOut = await draftOptOut(db,id,optOutTransport);
     if (optOut.refusal) throw new ToolRefusal('native_unavailable',optOut.refusal,{reason:optOut.refusal});
-    if (rendered.review.revision!==revision||rendered.review.recipientEmail!==candidate.recipient) throw new ToolRefusal('revision_conflict','The draft or its recipient changed after that revision. Nothing was sent.',{current_revision:rendered.review.revision,next:`Read the draft with orbit.drafts.read, then resend with revision ${rendered.review.revision} if it is still the email to send.`});
+    if (rendered.review.revision!==revision||rendered.review.recipientEmail!==candidate.recipient) throw new ToolRefusal('revision_conflict','The draft or its recipient changed after that revision. Nothing was sent.',{current_revision:rendered.review.revision,next:`Check revision ${rendered.review.revision} with orbit.drafts.read. Leave it unsent. Do not retry.`});
     const thread = await history?.thread(candidate.thread,rendered.review);
     // An email the agent starts repeats any logged send. An answer repeats one only if it went after the person asked,
     // and a second touch only if it went after the first. Someone in conversation is written to about what they wrote.
@@ -457,7 +457,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const leaves = waits ? `${localTime(new Date(receipt.next_attempt_at!),candidate.timezone).label} (${candidate.timezone})` : '';
       ctx.emit(`message.${state}`,uri,{draftId:id,opportunityId:candidate.opportunity_id,contactId:candidate.contact_id});
       return {receipt,output:{result:{id:receipt.id,draft_id:id,contact_id:candidate.contact_id,revision,state,
-        ...(waits?{leaves_at:receipt.next_attempt_at,note:`Approved, and not sent when this answer was given. Orbit sends it once at leaves_at, or later while what failure names still holds it. Do not send it again and do not ask again while it waits. A repeat of this call returns this same answer, also after the email has gone: orbit://outreach/${receipt.id} says where it stands now. If that says it was stopped, for instance by a pause, it will not leave: ask again with a new idempotency_key.`}:{}),
+        ...(waits?{leaves_at:receipt.next_attempt_at,note:`Approved, and not sent when this answer was given. Orbit sends it once at leaves_at, or later while what failure names still holds it. Do not send it again and do not ask again while it waits. A repeat of this call returns this same answer, also after the email has gone: orbit://outreach/${receipt.id} says where it stands now. If stopped, leave it stopped. Do not retry or ask again under a new key.`}:{}),
         ...(prepared.thread?{opportunity_id:candidate.opportunity_id,prior_message_id:prepared.thread.messageId,
           reply_signal_id:prepared.thread.replySignalId}:{}),
         provider_message_id:receipt.provider_message_id,failure:receipt.failure,
@@ -592,7 +592,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   return {tool:defineTool({
     ...(continuing ? conversationTool : {
       name,scope:'outreach:send',title:'First email or enquiry answer',
-      description:'Orbit 0.4.70 hold. Keep sending off and preserve every stop. Do not submit, schedule or retry first emails or enquiry answers. This tool can send a saved draft. Policy and approval notices below do not lift the hold. Check existing receipts with orbit.drafts.read.',
+      description:'Orbit 0.4.70 and 0.4.71 hold. Keep sending off and preserve every stop. Do not submit, schedule or retry first emails or enquiry answers. This tool can send a saved draft. Policy and approval notices below do not lift the hold. Check existing receipts with orbit.drafts.read.',
       clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
       inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
     }),

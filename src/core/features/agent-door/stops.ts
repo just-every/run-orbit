@@ -7,7 +7,7 @@ import {AgentAccess,agentDatabase} from './native-access';
 import {standard} from './records';
 
 export const stopReview = 'Report gaps or conflicts to the owner. Before any later decision, have them reconcile each current, former and extra address in Orbit, every sender and any relay. This review cannot authorize a write or lift the hold.';
-export const outsideStop = `For a new bounce or individual refusal elsewhere, keep the original private at its source with the address and time. Suspend contact in every channel. Matching counts can hide a stop Orbit missed. ${stopReview}`;
+export const outsideStop = `For a new bounce or individual refusal elsewhere, keep the original private at its source with the address and time. Suspend contact in every channel. Do not retry, change records or exchange stops. Matching counts can hide a stop Orbit missed. ${stopReview}`;
 
 /** The two calls that carry a stop between the company's tools. Orbit's own are written down where they are heard; see features/outreach/stops.ts. */
 export function stopTools(bindings:PlatformBindings) {
