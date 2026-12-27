@@ -1,6 +1,7 @@
 import {contactEmailKey} from '../records/identity';
 import {erasedMailboxAction,suppressionHashes} from '../records/suppression';
-import {callTypes,offerTypes,paymentTypes,type SalesFact} from './sales-facts';
+import {customerSignalSql} from '../signals/test-events';
+import {callTypes,offerTypes,paymentTypes,type PaymentFact,type SalesFact} from './sales-facts';
 import type {SignalEvent} from './contracts';
 import type {SignalTarget} from './linking-repository';
 
@@ -15,7 +16,35 @@ const withLate=(types:readonly string[])=>JSON.stringify(types.flatMap(type=>[ty
 const aboutThing="s.source_id=?1 AND s.type IN(SELECT value FROM json_each(?2)) AND json_extract(s.payload_json,?3)=?4";
 const thingBindings=(source:string,kind:SalesFact['kind'],id:string)=>[source,withLate(things[kind].types),things[kind].path,id] as const;
 
-async function dealsOfThing(db:D1Database,source:string,kind:SalesFact['kind'],id:string){
+const explicitRecord='Explicit Orbit record ID';
+// readFact trims the id but the stored evidence is the original JSON. SQLite's default
+// trim removes only spaces. Match the whitespace and line terminators of String.trim().
+export const paymentIdSql=`trim(json_extract(s.payload_json,'$.data.payment.id'),
+ char(9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279))`;
+
+/** Use the basis Orbit saved on the opportunity link. The signal itself can still say
+ * "Unlinked" after a person joined it. Two choices at the same level need review. */
+export function paymentDeals(links:readonly {deal_id:string|null;linking_basis:string|null}[]){
+ const linked=new Set<string>(),named=new Set<string>();
+ for(const {deal_id,linking_basis} of links){
+  if(!deal_id)continue;
+  linked.add(deal_id);
+  if(linking_basis===explicitRecord||linking_basis==='Joined by a person'||linking_basis==='Operator reviewed record link')named.add(deal_id);
+ }
+ return [...(named.size?named:linked)];
+}
+
+async function priorPaymentDeals(db:D1Database,source:string,payment:PaymentFact){
+ const {results}=await db.prepare(`SELECT DISTINCT o.id AS deal_id,l.linking_basis,s.type,json_extract(s.payload_json,'$.data.payment.kind') AS kind
+  FROM signals s JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity' JOIN opportunities o ON o.id=l.record_id
+  WHERE s.source_id=? AND s.type IN('payment.received','payment.refunded') AND ${paymentIdSql}=? AND ${customerSignalSql()}`)
+  .bind(source,payment.id).all<{deal_id:string;linking_basis:string;type:string;kind:string|null}>();
+ const received=results.filter(row=>row.type==='payment.received');
+ const known=received.length?received:results;
+ return paymentDeals(known.filter(row=>!payment.kind||!row.kind||row.kind===payment.kind));
+}
+
+async function dealsOfThing(db:D1Database,source:string,kind:'call'|'offer',id:string){
  return (await db.prepare(`SELECT DISTINCT o.id FROM signals s JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity' JOIN opportunities o ON o.id=l.record_id WHERE ${aboutThing}`)
   .bind(...thingBindings(source,kind,id)).all<{id:string}>()).results.map(row=>row.id);
 }
@@ -26,6 +55,7 @@ export const heldReasons={
  noDeal:'This person has no deal yet',
  severalOpen:'This person has more than one open deal',
  severalClosed:'This person has more than one deal and none of them is open',
+ conflictingPayment:'This payment is linked to different deals. Check its allocation with the owner.',
 };
 export interface SaleTargets {targets:SignalTarget[];contactId:string|null;held:string|null}
 
@@ -39,8 +69,9 @@ export async function saleTargets(db:D1Database,source:string,event:SignalEvent,
  const on=async(id:string,basis:string):Promise<SaleTargets>=>({contactId,held:null,targets:[
   ...(contactId&&await db.prepare('SELECT 1 FROM opportunity_contacts WHERE opportunity_id=? AND contact_id=?').bind(id,contactId).first()?[{type:'contact' as const,id:contactId,basis}]:[]),
   {type:'opportunity',id,basis}]});
- if(event.record?.type==='opportunity'&&await db.prepare('SELECT 1 FROM opportunities WHERE id=?').bind(event.record.id).first())return on(event.record.id,'Explicit Orbit record ID');
- let known=await dealsOfThing(db,source,fact.kind,fact.value.id);
+ if(event.record?.type==='opportunity'&&await db.prepare('SELECT 1 FROM opportunities WHERE id=?').bind(event.record.id).first())return on(event.record.id,explicitRecord);
+ let known=fact.kind==='payment'?await priorPaymentDeals(db,source,fact.value):await dealsOfThing(db,source,fact.kind,fact.value.id);
+ if(fact.kind==='payment'&&known.length>1)return {targets:[],contactId,held:heldReasons.conflictingPayment};
  if(!known.length&&fact.kind==='payment'&&fact.value.offerId)known=await dealsOfThing(db,source,'offer',fact.value.offerId);
  if(known.length===1)return on(known[0]!,`The same ${fact.kind==='payment'?'payment or offer':fact.kind} is already on this deal`);
  if(!contactId)return {targets:[],contactId:null,held:key?heldReasons.unknown:heldReasons.noAddress};

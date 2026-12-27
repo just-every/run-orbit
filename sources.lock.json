@@ -3455,7 +3455,7 @@
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
-      "sha256": "4570bda3c8b6be108c756419f19d28eb99dba3a879df843946654a95823db9aa",
+      "sha256": "5d93df78197fbe406b5f3cbba8e09947f8d3c4328244370bdbc8a04716022e58",
       "executable": false
     },
     "src/assets/design/assistance-cutout-24-607cce6690f6.png": {
@@ -4935,7 +4935,7 @@
       "executable": false
     },
     "src/core/features/agent-door/refunds.ts": {
-      "sha256": "407d8bc5515f8214d4cae9aa74e397e4850e7a838e165092fb44d139119468a6",
+      "sha256": "9e64e79a56e328a5ea0520dc331122b218b66928a8681f490fe18efbff77407d",
       "executable": false
     },
     "src/core/features/agent-door/refusals.ts": {
@@ -6243,11 +6243,11 @@
       "executable": false
     },
     "src/core/features/ingestion/sales-targets.ts": {
-      "sha256": "6666d87ea6f825133bab3b0883d75ab935b1c4f96a4895c372c5fbe0cdb83d55",
+      "sha256": "a9380e0ba73e375fa118df20785d8fbe09cc9b5db97bdf3013ed048351889ebe",
       "executable": false
     },
     "src/core/features/ingestion/sales-view.ts": {
-      "sha256": "d9c096124d601f4082f821c7613c381976f552cec0cc5fe83056f154ba7247b8",
+      "sha256": "8923a48932322efb0fea7f9a86812f31b200fd295843f6fbeb7d4f45b6d30979",
       "executable": false
     },
     "src/core/features/ingestion/source-authority.ts": {
@@ -11231,7 +11231,7 @@
       "executable": false
     },
     "tests/core/signals-outreach.test.ts": {
-      "sha256": "2594bf973f36cf782b6207b90850f72825134c2e6b64eda484dcdf19a0c905c8",
+      "sha256": "1bf4619cb01a80cf9dfc6849370f880f15c7aa39ce6dd0e338f65833211814c3",
       "executable": false
     },
     "tests/core/source-onboarding.test.ts": {
@@ -12572,6 +12572,10 @@
     },
     "tests/support/partial-save-race.ts": {
       "sha256": "f7145fb640dc1a88a2ccebed211b6bc23b6ed3361bf09f6430d06fabe41fef7d",
+      "executable": false
+    },
+    "tests/support/payment-allocation.ts": {
+      "sha256": "a18c8682c90a5f4f4f86d9b59bde1ca323aa38e5a634318eb2ba0dbcdf5050ab",
       "executable": false
     },
     "tests/support/personal-slack-proof.ts": {

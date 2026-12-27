@@ -20,7 +20,8 @@ export function moneyTools(bindings:PlatformBindings) {
     run:async(args,ctx)=>{
       await fullSeller(bindings,ctx);
       const {ref}=await deal(ctx,args.opportunity_id),result=await definition.save(bindings,ctx,args);
-      const money=Object.entries(await dealMoney(bindings.DB,ref.id)).filter(([key])=>key in definition.output);
+      // A saved report can be a copy of a receipt allocated elsewhere. The write result still requires both lists.
+      const money=Object.entries({payments:[],paid:[],refunds:[],refunded:[],...await dealMoney(bindings.DB,ref.id)}).filter(([key])=>key in definition.output);
       return {result:{...result,...Object.fromEntries(money)},did:result.recorded?`Recorded the ${definition.label.toLowerCase()} on the deal. Orbit moved no money.`:'This was already on the deal. Nothing changed.',resources:[{uri:recordUri('opportunity',ref.id),name:'CRM record'}]};
     },
   });

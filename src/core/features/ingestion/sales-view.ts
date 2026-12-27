@@ -3,13 +3,18 @@ import {customerSignalSql} from '../signals/test-events';
 import {stoppedAmong} from '../outreach/company-stop-list';
 import {callTypes,companyDay,companyTime,factOf,offerTypes,paymentTypes,type CallFact,type OfferFact,type PaymentFact} from './sales-facts';
 import {companyZone} from './sales-ingest';
+import {paymentDeals,paymentIdSql} from './sales-targets';
 import type {SignalEvent} from './contracts';
 import {quoted} from '../../shared/quoted';
 
 const agentTypes=['sent','changed','signed','declined','expired','withdrawn'].map(status=>`${proposalSourceId}:${status}`);
 const agentMoney=[`${paymentSourceId}:recorded`,`${refundSourceId}:recorded`],moneyTypes=[...paymentTypes,...agentMoney];
 const types=JSON.stringify([...callTypes,...offerTypes,...moneyTypes,...agentTypes]);
-interface Row {id:string;type:string;subject:string;occurred_at:string;received_at:string;payload_json:string;source_id:string;source:string;deal_id:string|null;reason:string|null}
+interface Row {id:string;type:string;subject:string;occurred_at:string;received_at:string;payload_json:string;source_id:string;source:string;deal_id:string|null;linking_basis:string|null;reason:string|null}
+const salesRows=`SELECT s.id,s.type,s.subject,s.occurred_at,s.received_at,s.payload_json,s.source_id,ss.name AS source,l.record_id AS deal_id,l.linking_basis,u.reason
+ FROM signals s JOIN signal_sources ss ON ss.id=s.source_id LEFT JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity'
+ LEFT JOIN unlinked_signals u ON u.signal_id=s.id AND u.resolved_at IS NULL
+ WHERE s.type IN(SELECT value FROM json_each(?1)) AND ${customerSignalSql()} AND (l.record_id IS NOT NULL OR u.signal_id IS NOT NULL)`;
 /** Where a fact came from, when it happened there and when Orbit got it. */
 interface From {source:string;by:'tool'|'agent';happened_at:string;received_at:string;signal_id:string}
 const from=(row:Row,agent=false):From=>({source:row.source,by:agent?'agent':'tool',happened_at:row.occurred_at,received_at:row.received_at,signal_id:row.id});
@@ -48,27 +53,78 @@ function recordedMoney(row:Row,zone:string):Payment {
 }
 /** One spelling of the name an agent gives a source. */
 export const sourceKey=(name:string)=>name.trim().normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
-/** Every payment once, however many events its tool sent about it; the last one stands. A refund may carry the id of the payment it returns part of,
- * so two at different moments are two. The tool's own word replaces what an agent copied from it: the same id on the same deal, or from the source
- * the agent named, or open with the same amount. The same number on another customer's deal is another payment. */
-function moneyNow(rows:Row[],zone:string):Payment[] {
- const money=rows.filter(row=>moneyTypes.includes(row.type)),thing=(row:Row)=>JSON.stringify([row.source_id,row.type,...(({id,kind})=>[id,kind])(factOf(eventOf(row))!.value as PaymentFact),...row.type==='payment.refunded'?[row.occurred_at]:[]]);
- const told=[...grouped(money.filter(row=>!byAgent(row)),thing).values()].map(group=>({deal:group.at(-1)!.deal_id,one:paymentNow(group,zone)}));
- const sameId=grouped(told,({one})=>`${one.direction}|${one.id}`);
- const copied=(row:Row,copy:Payment)=>(sameId.get(`${copy.direction}|${copy.id}`)??[]).some(({deal,one})=>deal===row.deal_id||sourceKey(one.source)===sourceKey(copy.source)
-  ||deal===null&&one.amount_minor===copy.amount_minor&&one.currency===copy.currency);
- return [...told.map(({one})=>one),...money.filter(byAgent).flatMap(row=>{const copy=recordedMoney(row,zone);return copied(row,copy)?[]:[copy];})]
-  .sort((one,other)=>one.happened_at.localeCompare(other.happened_at)||one.signal_id.localeCompare(other.signal_id));
+
+type PaymentReport=Row & {payment:PaymentFact};
+interface Allocation {payment:Payment;dealId:string|null;history:Row[];conflict:boolean}
+function paymentReports(rows:Row[]):PaymentReport[]{
+ return rows.flatMap(row=>{
+  const fact=factOf(eventOf(row));
+  return fact?.kind==='payment'?[{...row,payment:fact.value}]:[];
+ });
 }
+
+/** A single-deal read or a limited sales window may omit the very signal that names
+ * the deal. Fetch the histories of just the payment references in that selection. */
+async function paymentHistory(db:D1Database,reports:PaymentReport[],copies:Allocation[]){
+ const ids=new Set([...reports.map(row=>row.payment.id),...copies.map(copy=>copy.payment.id)]);
+ // An agent's copy names a tool in the agent's own words, without a source id.
+ const bindings=[JSON.stringify(paymentTypes),JSON.stringify([...ids])];
+ if(!copies.length)bindings.push(JSON.stringify([...new Set(reports.map(row=>row.source_id))]));
+ const {results}=await db.prepare(`${salesRows} AND ${paymentIdSql} IN(SELECT value FROM json_each(?2))
+  ${copies.length?'':'AND s.source_id IN(SELECT value FROM json_each(?3))'}
+  ORDER BY s.occurred_at,s.rowid`).bind(...bindings).all<Row>();
+ return paymentReports(results);
+}
+
+/** A refund can reuse the payment's id. Two returns at different moments are two refunds.
+ * Keep distinct deposits and payments separate. An omitted kind alone cannot create a second receipt. */
+function receipts(rows:PaymentReport[]){
+ const reports=grouped(rows,row=>JSON.stringify([row.source_id,row.type,row.payment.id,row.type==='payment.refunded'?row.occurred_at:null]));
+ return [...reports.values()].flatMap(history=>{
+  const kinds=grouped(history,row=>row.payment.kind);
+  return kinds.has('deposit')&&kinds.has('payment')?[...kinds.values()]:[history];
+ });
+}
+
+/** Resolve each receipt once. Which deal it belongs to follows the evidence of allocation,
+ * independently of which update supplied its latest amount. */
+async function moneyNow(db:D1Database,rows:Row[],zone:string,partial:boolean):Promise<Allocation[]> {
+ const money=rows.filter(row=>moneyTypes.includes(row.type));
+ if(!money.length)return [];
+ const copies=money.filter(byAgent).map(row=>({payment:recordedMoney(row,zone),dealId:row.deal_id,history:[row],conflict:false}));
+ const reports=paymentReports(money.filter(row=>!byAgent(row))),visible=new Set(reports.map(row=>row.id));
+ const tools=partial?await paymentHistory(db,reports,copies):reports;
+ const told=receipts(tools).map(history=>{
+  const deals=paymentDeals(history);
+  return {payment:paymentNow(history,zone),dealId:deals.length===1?deals[0]!:null,history,conflict:deals.length>1};
+ });
+ // The tool replaces a copy made on the same deal or from the same named source, or an open receipt for the same amount.
+ const reference=({payment}:Allocation)=>`${payment.direction}|${payment.id}`;
+ const sameId=grouped(told,reference);
+ const copied=(copy:Allocation)=>(sameId.get(reference(copy))??[]).some(({dealId,payment,conflict})=>{
+  if(sourceKey(payment.source)===sourceKey(copy.payment.source))return true;
+  // Neither a displaced match nor a disputed link can hide a different source's receipt.
+  if(dealId)return dealId===copy.dealId;
+  return !conflict&&payment.amount_minor===copy.payment.amount_minor&&payment.currency===copy.payment.currency;
+ });
+ return [...told.filter(({history})=>history.some(row=>visible.has(row.id))),...copies.filter(copy=>!copied(copy))]
+  .sort(({payment:a},{payment:b})=>a.happened_at.localeCompare(b.happened_at)||a.signal_id.localeCompare(b.signal_id));
+}
+
 /** The payments on one deal, oldest first, for its record. */
 export async function dealPayments(db:D1Database,dealId:string):Promise<Payment[]> {
- const {results}=await db.prepare(`SELECT s.id,s.type,s.subject,s.occurred_at,s.received_at,s.payload_json,s.source_id,ss.name AS source,l.record_id AS deal_id,NULL AS reason
-  FROM signal_links l JOIN signals s ON s.id=l.signal_id JOIN signal_sources ss ON ss.id=s.source_id
-  WHERE l.record_type='opportunity' AND l.record_id=?1 AND s.type IN(SELECT value FROM json_each(?2)) AND ${customerSignalSql()} ORDER BY s.occurred_at,s.rowid`).bind(dealId,JSON.stringify(moneyTypes)).all<Row>();
- return results.length?moneyNow(results.filter(row=>byAgent(row)||factOf(eventOf(row))),await companyZone(db)):[];
+ const {results}=await db.prepare(`${salesRows} AND l.record_id=?2 ORDER BY s.occurred_at,s.rowid`).bind(JSON.stringify(moneyTypes),dealId).all<Row>();
+ if(!results.length)return [];
+ const money=await moneyNow(db,results,await companyZone(db),true);
+ return money.filter(item=>item.dealId===dealId).map(item=>item.payment);
 }
-function paymentNow(rows:Row[],zone:string):Payment {
- const row=rows.at(-1)!,value=Object.assign({},...rows.map(row=>known(factOf(eventOf(row))!.value as PaymentFact))) as PaymentFact;
+function paymentNow(rows:PaymentReport[],zone:string):Payment {
+ const row=rows.at(-1)!,value:PaymentFact={id:row.payment.id};
+ for(const {payment} of rows){
+  // An allocation may omit the amount. Never carry an earlier price across currencies.
+  if(payment.currency&&payment.currency!==value.currency){delete value.amountMinor;delete value.taxMinor;}
+  Object.assign(value,known(payment));
+ }
  return {id:value.id,direction:row.type==='payment.refunded'?'returned':'in',kind:value.kind??null,offer_id:value.offerId??null,amount_minor:value.amountMinor??null,tax_minor:value.taxMinor??null,currency:value.currency??null,bill:null,day:companyDay(row.occurred_at,zone),...from(row)};
 }
 /** What an agent read in another tool and recorded itself: orbit.proposals.record. */
@@ -113,20 +169,35 @@ function todo(deal:SalesDeal,now:string):string[] {
 export interface SalesFilter {opportunityId?:string;since?:string;limit:number}
 export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
  const zone=await companyZone(db);
- const {results:rows}=await db.prepare(`SELECT s.id,s.type,s.subject,s.occurred_at,s.received_at,s.payload_json,s.source_id,ss.name AS source,l.record_id AS deal_id,u.reason
-  FROM signals s JOIN signal_sources ss ON ss.id=s.source_id LEFT JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity'
-  LEFT JOIN unlinked_signals u ON u.signal_id=s.id AND u.resolved_at IS NULL
-  WHERE s.type IN(SELECT value FROM json_each(?1)) AND ${customerSignalSql()} AND (l.record_id IS NOT NULL OR u.signal_id IS NOT NULL)
+ const {results:rows}=await db.prepare(`${salesRows}
    AND (json_extract(s.payload_json,'$.data.call.id') IS NOT NULL OR s.source_id='${meetingSourceId}' OR s.type NOT LIKE 'meeting.%') AND (?2 IS NULL OR l.record_id=?2)
   ORDER BY s.occurred_at DESC,s.rowid DESC LIMIT 5001`).bind(types,filter.opportunityId??null).all<Row>();
  const incomplete=rows.length>5000,all=rows.slice(0,5000).reverse().filter(row=>byAgent(row)||factOf(eventOf(row)));
  const byDeal=grouped(all.filter(row=>row.deal_id),row=>row.deal_id!);
+ const touched=({received_at,occurred_at}:Row)=>!filter.since||received_at>filter.since||occurred_at>filter.since;
+ const money=await moneyNow(db,all,zone,incomplete||!!filter.opportunityId),paymentsByDeal=grouped(money,item=>item.dealId);
+ const changed=new Set<string>(),conflicts=new Map<string,string[]>();
+ for(const {history,payment,conflict} of money){
+  // A new allocation changes the earlier deal too, even though its Activity stays where it was recorded.
+  const recent=history.some(touched);
+  for(const id of new Set(history.map(row=>row.deal_id))){
+   if(!id||filter.opportunityId&&filter.opportunityId!==id)continue;
+   // The named deal may have no other event in the most recent 5,000.
+   if(!byDeal.has(id))byDeal.set(id,history.filter(row=>row.deal_id===id));
+   if(recent)changed.add(id);
+   if(conflict){
+    const notes=conflicts.get(id)??[],sourceId=history[0]!.source_id;
+    const source=payment.source===sourceId?`source ID ${quoted(sourceId)}`:`${quoted(payment.source)} (source ID ${quoted(sourceId)})`;
+    notes.push(`${payment.direction==='in'?'Payment':'Refund'} ${quoted(payment.id)} from ${source} has conflicting deal links. It counts once overall and on no deal. Check the receipt and Activity with the owner. Do not record it again.`);
+    conflicts.set(id,notes);
+   }
+  }
+ }
  const titles=new Map((await db.prepare(`SELECT o.id,o.title,o.lifecycle,(SELECT json_group_array(json_object('id',c.id,'name',c.name,'email',lower(trim(c.email))) ORDER BY oc.is_primary DESC) FROM opportunity_contacts oc JOIN contacts c ON c.id=oc.contact_id WHERE oc.opportunity_id=o.id) AS contacts
   FROM opportunities o WHERE o.id IN(SELECT value FROM json_each(?))`).bind(JSON.stringify([...byDeal.keys()])).all<{id:string;title:string;lifecycle:string;contacts:string}>()).results.map(row=>[row.id,{...row,contacts:JSON.parse(row.contacts) as {id:string;name:string|null;email:string|null}[]}]));
  const stopped=await stoppedAmong(db,[...new Set([...titles.values()].flatMap(row=>row.contacts.flatMap(contact=>contact.email??[])))]);
- const touched=({received_at,occurred_at}:Pick<Row,'received_at'|'occurred_at'>)=>!filter.since||received_at>filter.since||occurred_at>filter.since;
  const deals=[...byDeal].flatMap(([id,facts])=>{
-  const record=titles.get(id);if(!record||!facts.some(touched))return [];
+  const record=titles.get(id);if(!record||!changed.has(id)&&!facts.some(touched))return [];
   const things=(names:readonly string[])=>[...grouped(facts.filter(row=>!byAgent(row)&&names.includes(row.type)),row=>`${row.source_id}|${factOf(eventOf(row))!.value.id}`).values()];
   const offers=things(offerTypes).map(offerNow),agent=[...grouped(facts.filter(row=>row.source_id===proposalSourceId).map(recorded),offer=>`${offer.source}|${offer.id}`).values()].map(said=>said.at(-1)!);
   const calls=things(callTypes).map(group=>callNow(group,zone)),copied=[...grouped(facts.filter(row=>row.source_id===meetingSourceId),bookingOf).values()].map(group=>recordedCall(group,zone));
@@ -134,11 +205,11 @@ export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
    // The tool's own word replaces what an agent copied from it.
    calls:[...calls,...copied.filter(call=>!calls.some(own=>own.id===call.id||own.starts_at===call.starts_at))].sort((one,other)=>(one.starts_at??'').localeCompare(other.starts_at??'')),
    offers:[...offers,...agent.filter(offer=>!offers.some(own=>own.id===offer.id))].sort((one,other)=>one.happened_at.localeCompare(other.happened_at)),
-   payments:moneyNow(facts,zone),todo:[],last_at:facts.at(-1)!.occurred_at};
-  deal.todo=todo(deal,now);
+   payments:(paymentsByDeal.get(id)??[]).map(item=>item.payment),todo:[],last_at:facts.at(-1)!.occurred_at};
+  deal.todo=todo(deal,now).concat(conflicts.get(id)??[]);
   return [deal];
  }).sort((one,other)=>other.last_at.localeCompare(one.last_at));
- const payments=moneyNow(all,zone).filter(one=>touched({received_at:one.received_at,occurred_at:one.happened_at}));
+ const payments=money.filter(item=>(!filter.opportunityId||item.dealId===filter.opportunityId)&&item.history.some(touched)).map(item=>item.payment);
  const open=filter.opportunityId?[]:await openLines(db,all.filter(row=>!row.deal_id&&row.reason!==null));
  return {deals:deals.slice(0,filter.limit),more:deals.length>filter.limit||incomplete,came_in:totals(payments),open,time_zone:zone,today:companyDay(now,zone)};
 }

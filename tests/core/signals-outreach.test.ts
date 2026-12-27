@@ -1,4 +1,5 @@
 import {exerciseRecordMail} from '../support/record-mail';
+import {exercisePaymentAllocation} from '../support/payment-allocation';
 import assert from 'node:assert/strict';
 import { after,test } from 'node:test';
 import { isolatedDatabase } from '../support/isolated-database';
@@ -22,7 +23,7 @@ async function ingestionInventory(){
  const rows=await db.batch(tables.map(table=>db.prepare(`SELECT * FROM ${table} ORDER BY rowid`)));
  return Object.fromEntries(tables.map((table,index)=>[table,rows[index]!.results]));
 }
-test('SIGNAL-001 SIGNAL-003 SIGNAL-004 SIGNAL-007 SIGNAL-008 signed replay-safe ingestion links exact identity; unauthorized and anonymous tracking write nothing',async()=>{
+test('SIGNAL-001 SIGNAL-003 SIGNAL-004 SIGNAL-007 SIGNAL-008 signed replay-safe ingestion links exact identity; unauthorized and anonymous tracking write nothing',async context=>{
  const f=await fixture(),security=createSourceSecurity({ORBIT_ENCRYPTION_KEY:'11'.repeat(32)})!,repository=new IngestionRepository(db),source=createId(),secret='source-secret-'.repeat(4);await repository.configure({id:source,name:'Source',enabled:true,secret},security);const app=createSignalIngress(db,security),timestamp=String(Math.floor(Date.now()/1000));
  const event={eventId:createId(),type:'email.replied',subject:'Reply',occurredAt:f.at,email:f.email};const raw=JSON.stringify(event),signature=await sign(secret,raw,timestamp);
  const request=(body=raw,sig=signature,sourceId=source)=>app.request(`https://orbit.test/${sourceId}`,{method:'POST',headers:{'X-Orbit-Timestamp':timestamp,'X-Orbit-Signature':sig},body});
@@ -44,6 +45,7 @@ test('SIGNAL-001 SIGNAL-003 SIGNAL-004 SIGNAL-007 SIGNAL-008 signed replay-safe 
  const sourceRead=await records.request('https://orbit.test/api/v1/sources',{headers:{Cookie:`__Host-orbit_session=${reader.token}`}});assert.equal(sourceRead.status,200);
  const diagnostics=await sourceRead.json() as {sources:{id:string;rejected_count:number;last_error:string;last_accepted_at:string}[]},diagnostic=diagnostics.sources.find(row=>row.id===source);
  assert.equal(diagnostic?.rejected_count,1);assert.match(diagnostic!.last_error,/different payload/);assert.ok(diagnostic!.last_accepted_at);
+ await exercisePaymentAllocation(context,security,sign);
 });
 test('OUT-008 recipient clocks respect weekdays, DST and time to review an out-of-hours send',async context=>{
  const sunday=new Date('2026-09-13T10:00:00Z');assert.equal(nextPermitted(sunday,'Europe/London').toISOString(),'2026-09-14T07:00:00.000Z');

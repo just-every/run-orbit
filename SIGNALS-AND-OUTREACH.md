@@ -192,6 +192,12 @@ One join settles it, under Review or by an agent with `orbit.sales.join`. Everyt
 
 A closed deal takes the fact and stays closed. A late fact is kept in its place in time and changes nothing newer. A fact never sends a letter, never moves money, and never wins, loses or reopens a deal.
 
+### Check which deal a receipt paid
+
+Refresh `orbit.sales.list` and read each deal by ID with `orbit.records.read`, especially when the titles match. For the same source and payment ID, a deal named in `record` takes precedence over an email match. Only the named deal gets credit. The earlier match stays in Activity. This also applies to saved history without replaying any events.
+
+If the source explicitly names two deals for one receipt, `came_in` counts it once overall and neither deal gets credit. Each deal’s `todo` flags the conflict. Ask the owner to compare both Activity histories with the original receipt and allocation in the payment tool. These events are already linked, so `orbit.sales.join` cannot settle the conflict. Leave the credit unresolved. Do not add another payment, change a deal’s outcome or lift a stop.
+
 ### Share a stop
 
 `POST https://<orbit>/api/v1/signals/<source-id>/stops`, signed the same way. Do both of these:
