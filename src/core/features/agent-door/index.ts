@@ -40,7 +40,7 @@ import {moneyTools} from './refunds';
 import {meetingTools} from './meetings';
 import {salesTools} from './sales';
 import {refusalTools} from './refusals';
-import {stopTools} from './stops';
+import {outsideStop,stopTools} from './stops';
 import {relayStops,STOP_ROUND} from '../outreach/company-stops';
 import {returnedMailTools} from './returned-mail';
 import {orbitAnswers} from './answers';
@@ -60,6 +60,7 @@ export function orbitTools(bindings:PlatformBindings) {return [...startTools(bin
 export function orbitResources(bindings:PlatformBindings) {return [recordResource(bindings),handoffResource(bindings),...evidenceResources(bindings),draftResource(bindings),...reportResources(bindings),outreachResource(bindings),prospectEvidenceResource(bindings)];}
 /** What a company's agent reads first: what Orbit is for, the routine work it does here, where that work waits, and the guide. */
 const instructions=(origin:string,relay:boolean)=>`0.4.70 hold. Keep sending off, including replies and follow-ups. Preserve every stop.
+${outsideStop} Do not upload returned mail or use orbit.stops.take to fill gaps.
 Do not load or reload customer, lead or unsubscribe lists or send logs, even corrected or empty files. Skip previews, dry runs, Apply, Resume and retries. Do not rehearse with customer data. Keep agents, forms and automatic pulls paused, including mail and calendars. Leave earlier loads and checkpoints in place. Never undo, replay, restore an older copy or change IDs to bypass a refusal.
 Do not make or use move keys. Have the owner stop existing move keys at /agents/keys and keep Records coming in off where available. If you see “Mail me a link” there, stop. It fails before sending. Tell the maintainer if a key cannot be stopped.
 Tools can still run. Ignore conflicting next steps and retry prompts. Readiness, eligibility and approval do not lift this hold. Wait for a release that lifts it.

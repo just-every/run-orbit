@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "497b66fe87fd5faac5b1b719e113e64aa6d0b478ab9b47951bea3973e7821e4d",
+      "sha256": "38e72a9a11859cf34cac51b10a9a2a34bb2f50e5baba69f47b6c141e3fb21606",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -4823,7 +4823,7 @@
       "executable": false
     },
     "src/core/features/agent-door/index.ts": {
-      "sha256": "e54e1572c6d50b27ca12dce05a62d4580ecbb53ef16b9e389146cd8e88b2875b",
+      "sha256": "6434b7a9ecf50106cff465c882f7066cfbc061f94674d6ce3226d665c5f3cfbc",
       "executable": false
     },
     "src/core/features/agent-door/installation-trust.ts": {
@@ -4939,7 +4939,7 @@
       "executable": false
     },
     "src/core/features/agent-door/refusals.ts": {
-      "sha256": "510eba359870141c26bb6f2518d117caca00ffc7669f49e93ceb8f3151106a31",
+      "sha256": "38b7bbda05a1be692ca1761420c4f4c59af6d1f7b4756731f088424f808cddf7",
       "executable": false
     },
     "src/core/features/agent-door/reply-pages.ts": {
@@ -4955,7 +4955,7 @@
       "executable": false
     },
     "src/core/features/agent-door/returned-mail.ts": {
-      "sha256": "855d17edb0b52c73dbe0c8543893652cf3e5963c6dd006b5914ff79d2e6c24a3",
+      "sha256": "191401e1244bcadb531c1d8d26495853d39267784b1c64cf4f414d4bed94c010",
       "executable": false
     },
     "src/core/features/agent-door/sales.ts": {
@@ -4975,11 +4975,11 @@
       "executable": false
     },
     "src/core/features/agent-door/start.ts": {
-      "sha256": "330d28d2a6567aba662ad1a88e3d2423082bc1a40cced67787212bd67a458f69",
+      "sha256": "1a3ef96ed1854a03db7a402bd6a1a2df4facd49958830663f2843bb2c5d7613f",
       "executable": false
     },
     "src/core/features/agent-door/stops.ts": {
-      "sha256": "3f114905046cffc4b1a47822c23930aa1b03900e77e6c6fb55cf5fc43c0a6715",
+      "sha256": "aa375e16bd4ca9f7a1ef39bbf6e176524b5fbd87cd3b06b73598ae826c24c629",
       "executable": false
     },
     "src/core/features/agent-door/switch-on.ts": {

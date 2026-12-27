@@ -5,6 +5,9 @@
 > Do not load or reload customer, lead or unsubscribe lists or send logs.
 > Skip previews, corrected files, rehearsals with customer data and automatic
 > pulls. Leave earlier loads alone. Do not undo, replay or restore an older copy.
+> If [mail comes back](#record-an-email-that-came-back) or [someone says stop
+> elsewhere](#carry-stops-between-the-companys-tools), keep the original at its
+> source and suspend contact in every channel.
 > This hold overrides app prompts, tool suggestions and older instructions below.
 > Use intake and sending instructions only after a release lifts the hold.
 
@@ -1937,20 +1940,31 @@ mail authority is unavailable, retain the evidence and continue research.
 
 ### Record an email that came back
 
-**Keep sending off. Do not upload returned mail or lift a stop.** A receipt
-marked `accepted` says the provider took the message. It may still bounce.
-Check the original message ID, address, status and reason with the owner.
-Do not retry at a corrected address.
+**Keep sending off.** Leave the original bounce in the mailbox or service
+that received it, with its time, message ID, exact recipient address,
+status and reason.
+An `accepted` receipt only says the provider took the message. A bounce
+reports a delivery failure. It cannot establish that the person asked to stop.
+Do not upload returned mail, retry at a corrected address or change channels.
 
-For existing `orbit.outreach.record_returned` results, a status starting
-with 5 means a permanent failure and can mark the person **Do not contact**.
-A status starting with 4 adds no such stop. Preserve all earlier holds.
+`orbit.outreach.record_returned` concerns one Orbit message and its recipient.
+In existing reports, a `5.x.x` failure is permanent and can mark a linked
+contact **Do not contact**. A `4.x.x` failure is temporary and adds no such
+stop. If the message was already marked bounced, `stopped: true` with
+`changed: false` does not prove a new stop took effect.
+[Report gaps to the owner](#carry-stops-between-the-companys-tools).
 
 ## Carry stops between the company's tools
 
-**[Keep sending off and preserve every stop](../RELEASE.md).** Do not upload,
-preview or replay a stop list, load logs or start automatic exchanges. A stop in one
-tool may never have reached another.
+**[Keep sending off and preserve every stop](../RELEASE.md).** Honor an
+individual refusal in every channel even if Orbit has no matching person.
+Keep the original request private at its source, including the person’s
+words, address, time and channel. `orbit.contacts.record_refusal` takes
+one address and source. It uses the time of recording, which can be later.
+
+Neither the refusal nor the bounce authorizes a write. Do not upload,
+preview or replay a stop list, load logs or start automatic exchanges.
+Do not use `orbit.stops.take` to fill gaps, even one row at a time.
 
 **A stop counted as `taken` can match nobody.** For example, an extra
 address in **Other email addresses in Pipedrive** is text. It does not link
@@ -1961,18 +1975,23 @@ the main address remains contactable.
    with one updated writer on the current store. Keep old writers stopped
    and agents, timers, **Process due runs**, approvals, imports and retries
    paused. Review duplicate deals and missing tasks separately.
-2. With the owner, check the original refusal, its time and source against
-   the surviving contact and each current, former and extra address in
-   every sender and the relay. Check waiting and scheduled mail separately.
-3. Under controlled access, mark confirmed missing stops on surviving people
-   **Do not contact**. Keep uncertain recipients blocked. Never recreate an
-   erased contact, merge records to test a match or clear an earlier hold.
+2. Report missing, conflicting or unverified evidence to the owner. Before
+   any later decision, have the owner reconcile the original bounce or
+   refusal against the surviving contact and each current, former and extra
+   address in Orbit, every sender and any relay. Include waiting, scheduled
+   and in-flight mail. A stop in one tool may never have reached another.
+3. The [owner’s controlled review](../MIGRATION-RECOVERY.md#check-stops-and-erased-people)
+   covers confirmed missing **Do not contact** marks on surviving people.
+   Keep uncertain recipients blocked. Never recreate an erased contact,
+   merge records to test a match or clear an earlier hold. Reconciliation
+   does not lift the intake or sending hold.
 
 Read existing results this way.
 
 - `orbit.stops.take` (`stops:write`) reports accepted stops as `taken`.
-  `already` counts earlier holds. Check `unreadable` rows and any later
-  agreement listed in `newer_yes` independently. None proves it is safe to send.
+  `already` counts earlier holds. A `newer_yes` entry can reflect later
+  consent or an operator lifting a stop. Check these entries and `unreadable`
+  rows independently. None proves it is safe to send.
 - `orbit.stops.read` (`stops:read`) lists personal refusals in the order
   Orbit learned of them. `mark` indicates the place reached and `more`
   means the result is incomplete. `address_unknown` counts stops Orbit

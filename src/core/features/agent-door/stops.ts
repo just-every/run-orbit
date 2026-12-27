@@ -6,16 +6,22 @@ import {readHeard,takeStops} from '../outreach/stops';
 import {AgentAccess,agentDatabase} from './native-access';
 import {standard} from './records';
 
+export const stopReview = 'Report gaps or conflicts to the owner. Before any later decision, have them reconcile each current, former and extra address in Orbit, every sender and any relay. This review cannot authorize a write or lift the hold.';
+export const outsideStop = `For a new bounce or individual refusal elsewhere, keep the original private at its source with the address and time. Suspend contact in every channel. Matching counts can hide a stop Orbit missed. ${stopReview}`;
+
 /** The two calls that carry a stop between the company's tools. Orbit's own are written down where they are heard; see features/outreach/stops.ts. */
 export function stopTools(bindings:PlatformBindings) {
   const operator=async(ctx:ConstructorParameters<typeof AgentAccess>[1])=>{const access=new AgentAccess(bindings,ctx);return {access,actor:await access.fullOperator()};};
   const {read,take}=STOP_CALLS,clauses=['RECORD-012','OUT-033'];
   return [
-    defineTool({name:'orbit.stops.read',title:read.title,description:read.description,scope:STOP_SCOPES.read,readOnly:true,classes:['standard'],clauses,untrusted:true,
+    defineTool({name:'orbit.stops.read',title:read.title,description:`${read.description} ${stopReview}`,
+      scope:STOP_SCOPES.read,readOnly:true,classes:['standard'],clauses,untrusted:true,
       inputSchema:read.input as ToolDefinition['inputSchema'],outputSchema:read.output,
       classify:async(_args,ctx)=>{await operator(ctx);return standard();},
       run:async(args,ctx)=>{await operator(ctx);return {result:await readHeard(bindings.DB,args.since as string|undefined)};}}),
-    defineTool({name:'orbit.stops.take',title:take.title,description:take.description,scope:STOP_SCOPES.take,readOnly:false,classes:['standard'],clauses,untrusted:true,
+    defineTool({name:'orbit.stops.take',title:take.title,
+      description:`${take.description} Do not use this exchange to fill gaps, even one row at a time. Keep the original refusal at its source and alert the owner.`,
+      scope:STOP_SCOPES.take,readOnly:false,classes:['standard'],clauses,untrusted:true,
       inputSchema:take.input as ToolDefinition['inputSchema'],outputSchema:take.output,
       classify:async(_args,ctx)=>{await operator(ctx);return standard();},
       summary:args=>({target:{name:`${(args.stops as Stop[]).length} stops`},items:['No more email to these people','Their own sign-in emails still go']}),

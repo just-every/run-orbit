@@ -10,6 +10,7 @@ import {contactStopStatements} from '../records/suppression-effects';
 import {contactSchema} from '../records/schema';
 import {AgentAccess,agentDatabase} from './native-access';
 import {objectSchema,resultSchema,standard} from './records';
+import {stopReview} from './stops';
 
 /** Someone asked to be left alone. Orbit keeps a keyed proof of the address, never the address
  * itself, so a person who is not in the CRM does not enter it by refusing. */
@@ -22,7 +23,9 @@ export function refusalTools(bindings:PlatformBindings) {
   };
   return [defineTool({
     name:'orbit.contacts.record_refusal',title:'Record that an address asked to be left alone',
-    description:'Records an individual request to stop contact. Preserve every stop and keep sending off. Do not upload an unsubscribe list. Check current, former and extra addresses in each sender and the relay with the owner.',
+    description:'Orbit 0.4.70 hold. Keep sending off and preserve every stop. Honor an individual refusal in every channel even without a matching contact. Keep the original request private at its source with the exact words, address and time. '
+      +'This write takes one address and source and uses the time of recording. Do not upload an unsubscribe list or use orbit.stops.take to fill gaps. '
+      +stopReview,
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['RECORD-012'],
     outputSchema:resultSchema({refused:{type:'boolean'},changed:{type:'boolean'},contact:{type:['object','null'],additionalProperties:true},next:{type:'string'}}),
     inputSchema:objectSchema({email:{type:'string',minLength:3,maxLength:320},source:{type:'string',minLength:1,maxLength:100,description:'Where they said it: the tool or channel, never their name or address.'}}),

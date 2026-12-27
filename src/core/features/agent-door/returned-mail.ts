@@ -5,6 +5,7 @@ import {audit,timeline} from '../records/shared';
 import {contactStopStatements} from '../records/suppression-effects';
 import {AgentAccess,agentDatabase} from './native-access';
 import {objectSchema,resultSchema,standard} from './records';
+import {stopReview} from './stops';
 
 const anotherAddress='Preserve the stop. Check the original address and receipt with the owner. Do not retry at a corrected address or switch channels.';
 
@@ -24,7 +25,9 @@ export function returnedMailTools(bindings:PlatformBindings) {
   }
   return [defineTool({
     name:'orbit.outreach.record_returned',title:'Returned email report',
-    description:'Orbit 0.4.70 hold. Do not upload returned mail or retry at a corrected address. A permanent failure can mark a person Do not contact. Preserve every stop and keep sending off. Check existing receipts with orbit.drafts.read.',
+    description:'Orbit 0.4.70 hold. Keep sending off and preserve every stop. Leave the original bounce at its source with the time, message ID, recipient address, status and exact reason. '
+      +'Do not upload returned mail, retry at a corrected address or change channels. This write concerns one Orbit message. A permanent failure can mark a linked contact Do not contact without proving a personal refusal. '
+      +'Compare existing receipts in orbit.drafts.read. '+stopReview,
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['RECORD-012','OUT-009'],
     outputSchema:resultSchema({message_id:{type:'string'},state:{type:'string'},changed:{type:'boolean'},stopped:{type:'boolean'},contact_id:{type:['string','null']},opportunity_id:{type:['string','null']},next:{type:'string'}},['next']),
     inputSchema:objectSchema({
