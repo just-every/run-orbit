@@ -1,13 +1,24 @@
 # Take everything out of Orbit into plain files
 
-For a company that goes back to its old CRM, moves on, or wants its records in a spreadsheet. An Orbit export (`.rer`, or the file from **Settings › Data › Export and restore**) restores another Orbit. This command turns such an export into CSV files that other programs read. It only reads, so it is safe to try at any time.
+> [!WARNING]
+> **[Orbit 0.4.70](../RELEASE.md) — Do not load or reload customer lists. Keep sending off. Preserve every stop.** Skip lead lists, unsubscribe files, send logs, previews, corrected data, automatic pulls and rehearsals with customer data, even if the app offers them. A new source ID can bring back an erased person whose address is still blocked.
+
+Do not make a key for a move. [Stop existing move keys](agent-key.md#the-owners-steps) and keep **Records coming in** off on Agents where available. Leave existing loads and checkpoints alone. Do not resume, undo, replay or restore an older copy.
+
+## Check an earlier move
+
+After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRATION-RECOVERY.md#check-workflow-history) with one updated writer on the current store. Keep old writers stopped and agents, timers, **Process due runs**, approvals, imports and retries paused. Check duplicate deals and missing work separately with the owner.
+
+Reports from 0.4.68 or 0.4.69 can count one receipt twice. [Check each receipt with its issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
+
+The files below describe an existing export. A Records archive leaves out import files. Neither it nor a spreadsheet proves every stop reached another tool.
+
+**Only after a release lifts the hold** can the owner consider a transfer. The conversion command reads a private Orbit archive and writes plain files.
 
 ```sh
 rer export --output exports/leaving.rer
 pnpm exec tsx scripts/leave-csv.ts --archive exports/leaving.rer --output exports/leaving
 ```
-
-`rer export` reads an installation on this computer. For a running Orbit an owner makes the export: under **Settings › Data › Export and restore** press **Prepare export**, open the link in the email Orbit sends, press it again and download the file. Give that file to `--archive`. An agent cannot make it through its own door, so ask the owner for it first. [Operations](../OPERATIONS.md#moving-data) has the way from a terminal.
 
 The folder must be new. It holds names, addresses and letters of customers, and also the notes and tasks a colleague marked private (`private` = `yes`). Keep it with the owner, and take those lines out before you pass the files on.
 
@@ -25,20 +36,22 @@ The folder must be new. It holds names, addresses and letters of customers, and 
 | `history.csv` | Change of stage, outcome, seller, permission or field |
 | `sellers.csv` | Person with a sign-in |
 
-`counts.json` has the totals to hold against Orbit: lines in each file, deals by outcome with their money, letters sent, received and never sent, and how many addresses are stopped. Its `notInTheFiles` names every kind of row the files leave behind, with its number. `manifest.json` lets the [CSV move command](csv-move.md) read the same folder into an Orbit again.
+`counts.json` has the totals to hold against Orbit: lines in each file, deals by outcome with their money, letters sent, received and never sent, and how many addresses are stopped. Its `notInTheFiles` names every kind of row the files leave behind, with its number. `manifest.json` describes the files for the [CSV move command](csv-move.md). Do not import them.
 
 Text that a spreadsheet would run as a formula has a `'` in front. `company_ids`, `contact_ids` and `deal_ids` hold Orbit’s IDs, separated by `;`. Times are those of your company’s time zone, with the difference from UTC behind them: `2027-03-31T00:00:00+01:00` is 31 March. Deals are in the workspace currency; a deal imported in another currency has its original amount in its own field. Payments are in the currency they were made in.
 
 ## Go back in seven steps
 
-1. Choose a day. From then on nobody works in Orbit. Turn off the public forms and the follow-ups that are waiting, and point the website’s form somewhere else: a form that still leads to Orbit goes on collecting enquiries nobody reads.
-2. Make the export and the files after that. Show the owner the totals in `counts.json` beside the ones in Orbit.
-3. In the other CRM, first mark who may not be emailed: everyone in `stops.csv`. Somebody may have asked Orbit for no more email, and it does not know that. `why` tells an opt-out from a person whose file never said whether they agreed. Mark that second group as unknown if the other CRM can, and as opted out if it cannot. Treat `Not recorded.` as an opt-out. `may_email` = `yes` in `contacts.csv` says that Orbit may write to the person. It does not say that they asked for advertising; `newsletter` does. Read `notes.csv` and `calls.csv` since the move too: somebody whose file said nothing may have asked for no email on the phone. If two entries for one person were joined in the move, `old_id` names only one of them, so mark the other as well.
-4. Bring in the companies, contacts and deals that changed. Match them by `old_id`. Try one deal first.
-5. Enter the open tasks and the emails and notes since the move.
-6. Point the replies of your sending address back to your mailbox. Until then answers still arrive in Orbit.
-7. Compare the open, won and lost deals with these files. Then stop Orbit and keep its export: these files cannot bring back approvals or settings.
+**Do not reverse a move now, even for one deal.** Keep sending off in both tools. These checks are for files you already hold.
+
+1. Keep the current store and all receipts intact.
+2. Check `counts.json` against independent evidence with the owner.
+3. Preserve every entry in `stops.csv`. Treat an unknown reason as a hold. Neither `may_email` nor `newsletter` clears a stop.
+4. Check both original records after a merge. `old_id` can name only one.
+5. Check notes and calls for later refusals. An extra address saved as text in a note or custom field does not link a stop to the contact. A stop counted as `taken` can match nobody. [Check every address](../docs/AGENT-DOOR.md#carry-stops-between-the-companys-tools) in each sender and the relay. Keep uncertain addresses blocked.
+6. Account for pending tasks, replies and in-flight mail in both tools.
+7. Reconcile open, won and lost deals by ID. The files cannot restore approvals or settings.
 
 ## What is not in the files
 
-Letters still waiting for approval, handoffs, attachments, reports, dashboards, form designs, workflows, notifications, settings and the connection tests other tools sent. Orbit keeps no accounts, so bills stay in the company’s books. Orbit stores a stop without the address it is for. The command finds the address when the export holds it anywhere, such as in an answer the person sent; `stopsWithoutKnownAddress` in `counts.json` says how many it could not name. An export downloaded from Settings leaves out the files of an import, so an address that only an import’s stop list named can be found in a `rer export` and not in that one. If the number is not 0, keep the old stop list and bring it along.
+Letters still waiting for approval, handoffs, attachments, reports, dashboards, form designs, workflows, notifications, settings and the connection tests other tools sent. Orbit keeps no accounts, so bills stay in the company’s books. Orbit stores a stop without the address it is for. The command finds the address when the export holds it anywhere, such as in an answer the person sent; `stopsWithoutKnownAddress` in `counts.json` says how many it could not name. An export downloaded from Settings leaves out the files of an import, so an address that only an import’s stop list named can be found in a `rer export` and not in that one. If the number is not 0, keep independent stop evidence private and the affected addresses blocked.

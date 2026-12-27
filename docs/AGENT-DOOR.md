@@ -1,5 +1,13 @@
 # Agents in Orbit
 
+> [!WARNING]
+> **[Orbit 0.4.70](../RELEASE.md) — Keep sending off and preserve every stop.**
+> Do not load or reload customer, lead or unsubscribe lists or send logs.
+> Skip previews, corrected files, rehearsals with customer data and automatic
+> pulls. Leave earlier loads alone. Do not undo, replay or restore an older copy.
+> This hold overrides app prompts, tool suggestions and older instructions below.
+> Use intake and sending instructions only after a release lifts the hold.
+
 This guide is available at `/docs/agents` and `/docs/agent-door`.
 Its tool and resource template inventories are generated from the current registry.
 
@@ -19,63 +27,62 @@ They can also prepare an owner callback when the customer selects Phone.
 The owner takes the conversation through the installation’s existing
 calling connection.
 
-Use the native screens and their admission requirements for other customer
-sending, scheduling and calling, marketing handoff, provider sync,
-access administration and broader erasure.
+Native screens have separate access requirements for customer mail,
+scheduling, calls, marketing, provider sync, access and erasure.
 
 ## Let your own agent in
 
-An owner can let in an agent they run themselves, such as Claude Code or Codex,
-without a Business. Open **Settings › Team › Your own agent**, which is
-`/agents/keys`, give the key a name, choose what it may do and for how long
-(90 days at most), and copy the lines it shows. The key is shown once; Orbit
-keeps only its digest.
+**[Do not make or use a move key](../tools/agent-key.md).** On `/agents/keys`,
+press **Stop** beside every existing move key. Signing out leaves it active.
+Keep **Records coming in** off on Agents where available.
+
+**If you see Mail me a link on `/agents/keys`, stop there.** In
+[0.4.70](../RELEASE.md) the button fails before sending the link.
+Leave the move paused and tell the maintainer if you cannot stop a key.
+Never share an owner’s sign-in.
+
+For other work, the choices under **Settings › Team › Your own agent**
+describe the access an owner can grant for up to 90 days.
 
 | Choice | What it opens |
 | --- | --- |
 | Look only | Reads deals, people, drafts, enquiries, meetings, reports and forecasts |
 | Look and work | Also saves records, drafts, handoffs, reports and workflow drafts, and records a refusal |
 
-The key follows company policy like every other agent. It sends no email: a letter
-it saved waits on `/agents` and on its deal until a person reads and sends it in
-Orbit. Sending is for agents that come through the Business.
-No key reads the private Capture address, publishes a form or starts or stops a
-workflow. Each key is an agent of its own: the same page shows what it did last
-and stops it at once. A key also ends when its owner loses their role. A restored
-copy of Orbit has no keys, so make new ones there.
-
-Where Orbit can send sign-in mail, making a key asks for a confirmation from the
-last ten minutes. An owner no mail reaches is not asked.
-
-In an Orbit linked to a Business, only a session that shows the person is there
-answers requests, lets paused agents go on and makes keys: one from a mailed link
-or your company’s sign-in, or one from **Open** in the Business. A session from
-the installation’s claim, `rer signin` or the owner key reads, and the page says
-how to continue. Opening from the Business needs no mail. An Orbit linked to no
-Business lets every session of its owner decide, as before.
+A key follows company policy. It cannot send mail, read the private Capture
+address, publish a form or start or stop a workflow. Leave drafts unsent.
+The keys page shows each agent’s last activity. Losing the owner role ends
+the key. Restored copies have no keys.
 
 ## Move in from another CRM
 
-If the company sells through HubSpot, bring its records in before anything else.
-It can keep HubSpot in use beside Orbit; the guide says what each then does. The
-[agent move-in command](../tools/hubspot-move.md) reads the exported files,
-plans the import, reports every row that will not come and why, and lists the
-work open at the switch. It uses [a key of the agent’s own](../tools/agent-key.md).
-The owner adds the team and approves the reviewed plan, and the agent does the rest.
-For Pipedrive, the [Pipedrive command](../tools/pipedrive-move.md) does the same
-with its exported CSV files, planned visits included. For Zoho CRM and any other
-CRM that exports CSV, the [CSV move command](../tools/csv-move.md) works the same
-way, and also for a company that sells from
-[a spreadsheet or a shared mail folder](../tools/sheet-move.md). The commands
-call `orbit.imports.setup`, `orbit.imports.plan`, `orbit.imports.apply` and
-`orbit.imports.undo`, which an agent can also call itself. In an Orbit linked to
-a Business the owner can turn imports off on the Agents page, mail and calendar
-files included. Undo, connected mailboxes, forms and restoring Orbit’s own
-archive still work.
-To leave again, one command turns an export into
-[plain files](../tools/leave-orbit.md).
+**[Leave the move paused](../RELEASE.md).** Do not load or reload lists or
+logs. Skip previews, corrected files, rehearsals with customer data and
+automatic pulls. Skip `orbit.imports.setup`, `orbit.imports.plan`, `orbit.imports.apply`
+and `orbit.imports.undo`. Leave files and checkpoints alone. A new source ID
+can recreate an erased person even with their address blocked.
 
-After the move, three things tell the agent what a person in the company knows:
+Do not make a key for a move. [Stop existing move keys](#let-your-own-agent-in)
+and leave **Records coming in** off where available. Only installations
+linked to a Business have that switch. Pause connected mailboxes, calendars,
+forms and other intake separately. Keep sending off and every stop intact.
+
+After a merge or erasure, keep old writers stopped. Pause agents, timers,
+**Process due runs**, approvals, imports and retries. With one updated writer
+on the current store, have the owner [check Workflows and each deal’s
+Activity](../MIGRATION-RECOVERY.md#check-workflow-history) first. A read can
+change history. Check duplicate deals and missing tasks separately. Never
+resume, undo, replay or restore an older copy to investigate.
+
+For reports from 0.4.68 or 0.4.69, [check receipts with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
+One payment could count on two deals. Leave campaign credit open.
+
+Use the [move guide](imports/MOVING.md#check-an-earlier-move) to review an
+earlier move. For file formats see [HubSpot](../tools/hubspot-move.md),
+[Pipedrive](../tools/pipedrive-move.md), [Zoho and other CSV files](../tools/csv-move.md),
+[sheets and shared mail](../tools/sheet-move.md) or [Orbit exports](../tools/leave-orbit.md).
+
+For existing records, these details can help the owner check what happened.
 
 - `orbit.records.history` with `records:read` returns a company’s, contact’s or
   deal’s Activity, newest first: notes, calls, meetings, tasks, stage moves and
@@ -87,21 +94,19 @@ After the move, three things tell the agent what a person in the company knows:
   included.
 - The contact’s **HubSpot email stop** field says why a person is left alone.
 
-Finish a task with `orbit.tasks.update`, its `revision` as `expected_revision`
-and `status` `completed`. Save a next step with `orbit.tasks.create`. Both need
-`records:write` held by a full operator’s agent, and neither writes to a
-customer.
-
-Someone who has imported email with the company is not a new prospect.
-`orbit.prospects.contact` refuses a first email to them and names the last one.
-An enquiry they send after it can be answered. The rest is in
-[who may be written to](#who-may-be-written-to).
+Imported email can explain an earlier contact. It gives no permission to
+write. [Check every address](#carry-stops-between-the-companys-tools),
+including extra addresses kept only as text.
 
 ```json
 {"name":"orbit.tasks.list","arguments":{"due_through":"2027-01-15"}}
 ```
 
 ## Make the first sale on a new installation
+
+**Keep intake and sending off.** Skip prompts to add leads, publish forms,
+approve or send. The steps below describe a future sale after the
+[hold](../RELEASE.md) is lifted.
 
 Call `orbit.start.read` with `records:read` first, and again whenever the next
 step is unclear. It returns the company and what it sells, the default
@@ -630,6 +635,14 @@ could be found for. The next section settles them.
 
 ### See each deal’s calls, offers and money
 
+**Check 0.4.68 and 0.4.69 reports before using them.** One receipt could
+count on two deals. On 0.4.70 refresh `orbit.sales.list` without `since`,
+then read each deal by ID with `orbit.records.read`. With the owner,
+[match payment ID, amount and deal to the issuer’s record](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
+Activity can keep an earlier match. If the issuer named two deals, neither
+gets credit. Leave that conflict open. Do not join or record the payment
+again, change the outcome or credit a campaign.
+
 When the owner connected the company’s calendar, offer tool or payment tool
 ([how, and what any tool can send](../SIGNALS-AND-OUTREACH.md#calls-offers-and-payments-from-another-tool)),
 `orbit.sales.list` (`signals:read`) answers in one call who is where. Do not
@@ -662,7 +675,7 @@ every minute. Each one is also an event in
 `payment.*`, and `contact.stopped` when somebody asked a connected tool for no
 more email. Its evidence is the signal, for `orbit.signals.read`.
 
-Settle an open one once with `orbit.sales.join` (`records:write`):
+For a separate, verified open call or offer, the join tool is `orbit.sales.join` (`records:write`).
 
 ```json
 {"name":"orbit.sales.join","arguments":{"signal_id":"S","opportunity_id":"D","idempotency_key":"join-S"}}
@@ -883,9 +896,13 @@ receipt and the reason stay in Activity.
 
 ## Bring in your own leads
 
-Use `orbit.prospects.add` with `prospects:write` to bring up to 50 leads per call
-into the CRM from any source you choose. Examples are a list the owner pasted, a
-list you fetched, a public directory or site you read, or another tool's export.
+**[Keep lead intake paused](../RELEASE.md).** Do not call `orbit.prospects.add`
+with a pasted list, directory, website, export or connected feed. Do not
+retry a batch or use a new ID for a refused person. Keep sending off.
+
+**Only after a release lifts the hold.** `orbit.prospects.add` with
+`prospects:write` accepts up to 50 leads per call.
+
 Describe the source once as `source: {name, asOf, kind?, url?}`. Use `asOf` for
 when the source was read or dated. Each lead takes `company: {name, domain?}`,
 `person: {name?, email?, phone?, jobTitle?}` or both, a `fit: {value, reason}`
@@ -937,8 +954,9 @@ when there is none) and, when something is left to do, `next`:
   or the person is do-not-contact. Nothing about the person was stored.
   When someone asks to be left alone, call `orbit.contacts.record_refusal`
   (`records:write`) with the `email` and the `source` where they said it. It
-  creates no contact and does not keep the address. A person already in the CRM
-  becomes do-not-contact. Only a person can lift it. It covers Orbit's own mail:
+  creates no contact and does not keep the address. A matching contact
+  becomes do-not-contact. [Check the link](#carry-stops-between-the-companys-tools)
+  and preserve every stop. It covers Orbit’s own mail:
   record the stop in every other tool that can email the person too, with the
   scope they gave it, such as news but not bills. Where the company's mail
   relay carries mail, the relay is told too, which also ends every newsletter
@@ -946,6 +964,10 @@ when there is none) and, when something is left to do, `next`:
 - `refused` or `failed`: the reason says what to fix. Leads before it are kept.
 
 ### Verify a delivery after losing the write response
+
+**Do not replay intake.** Check an existing delivery by its original key.
+The example below describes a future batch after the [hold](../RELEASE.md)
+is lifted.
 
 Give each lead an optional `deliveryKey` of 1–200 printable ASCII characters
 without spaces. Use a unique opaque value per assertion within the named
@@ -1502,6 +1524,11 @@ later change, or tell a person about a wrong one.
 
 ## Judge a lead source while it is still running
 
+Keep lead intake paused. For 0.4.68 and 0.4.69 reports, [check each
+receipt with its issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
+A receipt does not establish which campaign brought the sale. Leave campaign
+credit open.
+
 Use this each week to see what a source costs and what has come back, before
 you spend more on it. Read with `reports:read`. Record costs with
 `costs:write`. Both need a full operator as the sponsor.
@@ -1564,53 +1591,41 @@ or lost only after you or a person [closes it](#close-a-deal).
 
 ## Before outbound is switched on
 
-The owner reads one page before they turn sending on: **Settings › Mail › Before
-you switch on** (`/app/settings/mail/switch-on`). It shows what you would send, to
-whom, at which step and when, beside what was already sent to those people, and
-what you need from the owner. These tools fill and read it. They work with sending
-off, send nothing and create no contact, draft or enrolment. Your sponsor must be
-a full operator.
+**[Keep sending off](../RELEASE.md). Do not load, reload or preview a send
+log.** This includes daily, empty and corrected files. Skip
+`orbit.switch_on.load_sends` even with `preview: true`. Do not propose
+or replay a plan with customer data. Leave earlier loads in place.
 
-1. Call `orbit.switch_on.load_sends` (`prospects:write`) with `preview: true` and
-   the CSV export of what the company's own scripts sent. Column names are
-   forgiving. Only a recipient is required. Read `reports`: each entry gives a
-   reason and the row numbers in the file. `refused` rows are not loaded. `partial`
-   rows are loaded without what could not be read. `not_sent` rows include failed,
-   skipped and suppressed attempts. `repeated` sends count once. Check `stopRows`
-   even on those rows. Preview changes nothing.
-2. When `dateOrder` is `unclear`, dates such as 03/04/2026 were left without a
-   time. Ask the owner, then pass `day-first` or `month-first`. Pass `timezone`
-   when the file's times are not on the workspace clock. Pass `coveredFrom` and
-   `coveredTo` when the export is complete from before its first send or until after
-   its last: an export of all of December begins on 1 December, whenever the first
-   email went. Without them a comparison of that month calls its numbers `known`, a
-   minimum. Then call again without `preview`.
-   Loading the same file twice changes nothing. Identical sends in two files show once in the comparison.
-   Check `alreadyLoaded` before relying on the preview of an older file.
-   Split exports above 10,000 data rows or 2 MB of UTF-8 text. A call that
-   waits for a yes holds 1.8 MB. Keep the header on each part.
-3. Call `orbit.switch_on.propose` (`prospects:write`) with up to 50 emails per
-   call: `email`, `step`, `sendAt`, `subject`, `body` and `reason`. Name the steps
-   as you like. A past `sendAt` replays what you would have done in recent weeks.
-   Say what the plan is in `summary` and what you need in `needs`. The same email
-   and step replaces the earlier version. `replace: true` clears the plan first.
-4. Call `orbit.switch_on.read` (`prospects:read`) before you write to anyone, with
-   up to 100 exact `emails` or none for the whole plan. Check `blocked` separately
-   from `standing`. A stop can apply even when there are no sends.
+Have the owner check **Settings › Mail › Before you switch on**
+(`/app/settings/mail/switch-on`). Compare existing readings with independent
+evidence in every sender and the relay. Check waiting drafts, approvals,
+scheduled work and in-flight outcomes. Already submitted mail can still arrive.
+[Check lasting permissions](../MIGRATION-RECOVERY.md#check-lasting-permissions)
+even if policy now asks for approval.
+
+For a saved plan, `orbit.switch_on.read` (`prospects:read`) shows `blocked`
+and `standing` separately. A stop can apply even with no recorded sends.
+`orbit.switch_on.propose` can replace a plan. Leave it untouched.
+
+When checking earlier reports, `refused` means a row was left out,
+`partial` means some fields were unreadable and `repeated` means a send
+was counted once. A `not_sent` row can still carry a stop. Check `stopRows`
+even for failed, skipped or suppressed attempts.
 
 ### Carry stops from a send log
 
-From 0.4.66, a new load can stop email and change work already waiting.
-Review existing `prospects:write` grants with the owner. No separate
-`stops:write` grant is needed to load a log. The import switch still applies.
+**[Preserve every stop and every existing log](../MIGRATION-RECOVERY.md#check-earlier-send-logs).**
+Do not load, reload, preview, replace or remove a file. A saved send may
+be the only link to a former address. Compare the existing readings with the owner, including
+copies, status columns and earlier addresses. Keep all senders off.
 
-Compare the preview with the export before you load it.
-
-- Put the send result in **Status** or **Send Status**. **Email Status**
-  also works. If it only describes address quality, Orbit looks for another
-  outcome column. Check **Event**, **Outcome** and **Lead Status** too.
-  A recognized stop in any of these columns covers every readable recipient
-  on the row, including copies. Split the row first if it applies to only one.
+- Files loaded through 0.4.65 can miss stops. Through 0.4.67, `Blocked`
+  and `Dropped` could be missed too. Updates do not reread files. Missing
+  `stopped` or `replied` means unknown. A file marked `alreadyLoaded`
+  can still have its old reading.
+- Check **Status**, **Send Status**, **Email Status**, **Event**, **Outcome**
+  and **Lead Status**. A stop can cover every readable recipient on the row,
+  including copies. These are the current meanings.
 - `Suppressed` alone or `Failed` with `Suppressed` gives zero sends and a
   stop, and so do `Blocked`, `Blocklisted`, `Dropped`, `Undeliverable` and
   `Remove me`. `Not blocked` and `Unsubscribed: no` are no stop. `Sent` in
@@ -1630,53 +1645,21 @@ Compare the preview with the export before you load it.
   `Auto-reply` do not. Replay can use a reported status or linked mail.
   A status supplies no verified reply, reply time, permission or conversation.
 
-**Reconcile older files with sending off.** Files loaded through 0.4.65
-keep their old reading, including missed stops and mistaken send counts. In one
-loaded through 0.4.67, `Blocked`, `Dropped` and the like stopped nobody.
-The update cannot recover discarded rows or columns.
-
-1. Check the original exports against the latest permissions, erasures and
-   stop lists in every sending tool. Remove erased people and references to
-   them from working files and discard old previews. Handle erasure in the
-   other tools and private copies too. Orbit refuses recipients it recognizes
-   as erased. Check old and current addresses yourself, especially after a move.
-2. Preview each original you may still use. An `alreadyLoaded` preview shows
-   today's reading. Loading the same text with the same time settings, even
-   under a new name, returns the stored reading and applies no new stops.
-   Missing `stopped` or `replied` in a saved reading means it predates this
-   check. Never read missing counts as zero.
-3. Load a corrected export **before removing the old file**. A retained
-   send can link a former address to today's contact. Compare totals, stop
-   rows and both addresses using `orbit.switch_on.read`. Keep each missing
-   or doubtful address on hold by hand. Check **Do not contact** on the
-   contact. Only then remove the old load on **Before you switch on**.
-   If you must reload unchanged text, secure every stop and moved contact
-   first, then remove, reload and check again. Use a fresh `idempotency_key`
-   for each new call.
-4. Check waiting drafts and queued or scheduled follow-ups in Orbit and
-   every other sender. Cancel unsafe work. A newly blocked contact's draft
-   needs review. Mail already in progress may still arrive. Reconcile uncertain
-   delivery with the provider before considering another attempt.
-5. [Carry stops between tools](#carry-stops-between-the-companys-tools) in both directions until the
-   lists agree. Use `orbit.stops.take` for actual refusals with their original
-   time and source. Page through `orbit.stops.read` and pass those stops back.
-   A log hold alone does not establish a personal opt-out for that list or
-   the relay. Carry unresolved holds separately, including addresses Orbit
-   cannot name. Keep sending off wherever a stop is still in doubt.
-
-Removing a file forgets sends held only there. Recorded stops survive removal,
-a separate CRM import undo, re-import and a later file showing a send. Only a
-person can clear **Do not contact** after review. This never restarts cancelled
-mail. A new file that still lists a stop can set it again.
+Check each [stop in every tool](#carry-stops-between-the-companys-tools)
+against its original time and source. A log hold alone cannot establish a
+personal refusal. Keep uncertain addresses blocked. Never lift a stop,
+recreate an erased person or undo an import to check a log.
 
 ### Check earlier sends
+
+**Keep sending off.** Review existing evidence only. Never reload logs to
+fill a gap or retry a refused email.
 
 Read `standing` alongside `blocked`.
 
 - `contacted`: a loaded log, a connected mailbox, the history brought from another
   CRM or a sent-by-hand record shows an earlier send to this person, at any address
-  Orbit holds for them. Leave them out unless the owner approves another email. For
-  someone in the history from another CRM the owner writes from their own mailbox.
+  Orbit holds for them.
 - `unknown`: no send log is loaded. Never read this as no earlier contact.
 - `not_in_log`: no earlier outside send found. `coverage` gives the dates the logs reach, and
   `afterLog` marks a planned send they do not reach. It is not proof that nobody
@@ -1688,77 +1671,28 @@ Orbit's sends: they stay out of sent, reply, stage and deal counts, and they are
 not evidence of eligibility. `counts` cover the first 1,000 planned emails, people in
 the files first; compare `counts.shown` with `counts.sends`.
 
-For someone without a stop, Orbit refuses your own researched first email
-when the logs show an earlier send. An
-`orbit.prospects.contact` call that no person approves answers `already_contacted`,
-with the number of earlier emails, the last date and the saved draft's address, and
-sends nothing. The person you work for can approve that draft in Orbit. Where company
-policy asks a person to approve your call, the approval shows the earlier contact and
-their approval sends it. If a log is loaded after you asked, the old request is refused
-with the same code: ask again so that they see it. An answer to an enquiry is refused
-the same way when a loaded log shows an email since they asked, or one without a date.
-Earlier sends alone do not stop the answer. The second touch after an Orbit email is
-refused with the same code when a loaded log shows an email since that one, and a person
-can approve it. Letters to someone who has written back do not look at the log.
-A stop applies to all of them, even with approval.
-Orbit knows only the logs that are loaded, so still check `standing`, and `afterLog`,
-before you write. `senderReady` says only that a sender is connected. `mail` in
-`orbit.start.read` also says whether mail to people outside the company is on.
+Treat `already_contacted` as a reason to stop. Do not seek another
+approval. `senderReady` only says a sender is connected. An empty log,
+a reply or a missing entry gives no permission to send.
 
 ### When the old tool still sends
 
-A company that moves in may let the old tool finish a sequence. Say so once: load its
-export of sent mail with `sendsUntil`, the last day on which it sends. Then:
+**[Stop the old sequence and keep both senders off](../RELEASE.md).**
+Do not load a daily export, change `sendsUntil` or repeat a send. Leave the
+owner’s **No first emails until it has stopped** setting in place.
 
-- `oldTool` in `orbit.switch_on.load_sends` and `orbit.switch_on.read`, and `old_tool` in
-  `orbit.start.read`, give `loadedTo`, `neededTo` and `outOfDate`. `neededTo` is the start
-  of today on the company's clock, or the end of the last day once that has passed.
-- While `outOfDate` is true, an email you start (a first email, a second touch, a new
-  letter) answers `send_log_out_of_date` and sends nothing. Load the export with
-  `coveredTo` as the moment it was made and `sendsUntil` as before, then send the same call
-  again. An export without rows, with its column names, is loaded the same way and says that nothing went out. The
-  log of another tool, with other columns and no `sendsUntil`, does not count here.
-- An email a person has approved waits instead. Orbit looks again within the hour, sends it
-  once the log reaches far enough, and ends it if the log shows a newer email to that person.
-- Answers to an enquiry or a letter go at any time.
-- To name another last day, load an export with the new `sendsUntil`. The newest file that
-  names one counts. It can be at most two years ahead.
-
-The owner can also decide that no first email goes to anybody until the old tool has
-stopped: a box beside its last day, on **Settings › Mail › Before you switch on**. It is off
-unless they set it, and no agent call sets or lifts it. While it holds:
-
-- `oldTool.firstEmailsHeld`, and `old_tool.firstEmailsHeld` in `orbit.start.read`, say in
-  words what is held, until which day, and that the owner decided it. Otherwise they are
-  `null`. Tell the owner the same when you report what waits.
-- Your first email answers `first_emails_held` with `retry_at` and sends nothing. Where
-  company policy asks for a yes on every email, the request says that it waits. An approved
-  one leaves by itself after that day. A scheduled first email moves there too, and the
-  owner’s own send button refuses one until then.
-- Answers to people who wrote to the company, and follow-ups in a conversation Orbit
-  already has, go as before. A follow-up still needs the log of the old tool.
-- A file with a later `sendsUntil` holds first emails longer. One from you with an earlier
-  day is refused: ask the owner to take the choice back first.
-- After the last day, a held email goes once the old tool's log is loaded to its end. If a log
-  loaded since the approval names the same person, the email goes back to its author instead.
-- An email that only a connected mailbox saw leaving starts no conversation: the old tool may
-  have sent it from there. Somebody who has not answered it waits too.
-- It ends when the last day has passed, when the owner takes it back, or when they remove
-  every file that names a last day. After the last day, load the log to its end as well.
-
-Orbit cannot see what the old tool sends later on the same day or on the days after, and
-without that choice a person's own emails and scheduled messages do not wait for the log. Ask
-the owner to take the people you will write to out of the old sequence. If nobody can, and the
-sequence can still reach them, propose their first email for the day after `sendsUntil`, or say
-plainly when you ask for a yes that the old tool may write to the same person too. If the owner
-wants to wait with everybody, name the box above. Then propose every first email for after that day.
+For existing readings, `oldTool` in `orbit.switch_on.read` and `old_tool`
+in `orbit.start.read` show `loadedTo`, `neededTo` and `outOfDate`.
+`send_log_out_of_date` and `first_emails_held` are reasons to stop.
+`firstEmailsHeld` can expire. A first-email hold does not cover replies or
+all follow-ups. Approved and scheduled mail can leave automatically when
+a hold ends. Check pending work in every sender with the owner.
 
 ### Show what would have happened
 
-When the owner asks what would have happened last month if Orbit had done this, call
-`orbit.switch_on.replay` (`prospects:read`) with `from` and `to` in UTC. `to` is not
-included and must not be in the future. It compares `old`, what the company's scripts
-really sent, with `new`, what Orbit would have sent:
+**Do not run `orbit.switch_on.replay` or rehearse with customer data.**
+If you already have a comparison, `old` describes the recorded sends and
+`new` the proposed plan. Neither proves campaign credit.
 
 - `old` needs a loaded send log that covers the period. `new` needs emails saved with
   `orbit.switch_on.propose` and a `sendAt` in it. A side that is missing is `null`:
@@ -1767,9 +1701,8 @@ really sent, with `new`, what Orbit would have sent:
   or hold rows that could not be fully read.
 - `better` is `old`, `new` or `same` only where the records show it. A reply is known
   only for an email that was sent, so nothing says whether Orbit's would have had one.
-- Who was a customer already and who had said no comes from the records in Orbit. Bring
-  the people and deals over first: before that, both rows cannot count anybody, and
-  `not_compared` says how many of the people are not in Orbit.
+- Missing people and deals limit the comparison. `not_compared` counts
+  people missing from Orbit. Do not import them to fill the gap.
 - Orbit's side assumes the scripts stopped and Orbit started when the period began.
   Someone they wrote to before that is held back for the owner, so a high number held
   back can come from this assumption alone. Someone who opted out during the period
@@ -1782,6 +1715,9 @@ as well as those where Orbit did, and `not_compared`. `examples` name nobody. `u
 opens the page above with everyone in the period. The call changes nothing.
 
 ## Who may be written to
+
+**Nobody during the [0.4.70 hold](../RELEASE.md).** Preserve every stop.
+The rules below describe sending only after the hold is lifted.
 
 Orbit checks these rules in the tools that send, before the approval and again
 as the email leaves. No tool sends past them.
@@ -1809,6 +1745,9 @@ as the email leaves. No tool sends past them.
   agent and whoever approves the letter.
 
 ### When it may be sent
+
+**Keep sending off.** These rules apply only after a release lifts the
+[hold](../RELEASE.md).
 
 An answer to a person’s own enquiry, or to their latest letter, goes at any time.
 Everything the company starts goes Monday to Friday, 08:00 to 18:00 in the
@@ -1842,6 +1781,9 @@ and the forecast it replaces. When one of these changes first, nothing runs: the
 request ends with `revision_conflict`, and `changed` names what is different.
 
 ## Make a first contact
+
+**Keep sending off.** These rules apply only after a release lifts the
+[hold](../RELEASE.md).
 
 Use `orbit.prospects.list` to review the shortlist. Use
 `orbit.prospects.select` to save an exact company, person and opportunity when
@@ -1920,6 +1862,9 @@ in NOW with the reason `Customer reply`.
 
 ### When the owner has to say yes
 
+**Keep sending off.** These rules apply only after a release lifts the
+[hold](../RELEASE.md).
+
 The first email the company starts waits for the owner’s yes, even where one
 policy rule for `*` lets everything run. Read `first_email` in `orbit.start.read`
 before you call `orbit.prospects.contact`. It reads the policy as it is now:
@@ -1992,77 +1937,48 @@ mail authority is unavailable, retain the evidence and continue research.
 
 ### Record an email that came back
 
-A receipt that says `accepted` means the mail provider took the message, not
-that it arrived. Without delivery reports from the provider, a returned email
-only reaches the company’s own inbox, and the deal keeps waiting for a customer
-who heard nothing. When you read such a note, call
-`orbit.outreach.record_returned` (`records:write`) with the send’s `message_id`,
-the `email` the note names, its `status` code and its `reason`:
+**Keep sending off. Do not upload returned mail or lift a stop.** A receipt
+marked `accepted` says the provider took the message. It may still bounce.
+Check the original message ID, address, status and reason with the owner.
+Do not retry at a corrected address.
 
-```json
-{"name":"orbit.outreach.record_returned","arguments":{"message_id":"MESSAGE_ID","email":"buyer@example.test","status":"5.1.1","reason":"550 5.1.1 User unknown","idempotency_key":"buyer-returned-1"}}
-```
-
-The message then reads `bounced` and an open deal returns to NOW with the reason
-`Delivery problem`. A status starting with 5 is permanent: the person also
-becomes do-not-contact, which only a person can lift in Orbit. A status starting
-with 4 stops nobody. It sends nothing. Reach the person another way, such as by
-the phone number they gave.
-
-Once you have an address that works, take these steps in order:
-
-1. A person sets **Email permission** to **Contactable** on the contact’s page.
-2. Correct the email with `orbit.records.update`.
-3. Save a new draft with `orbit.drafts.create`. A draft saved before the
-   correction keeps the old address.
-4. A person sends it from its page, `/app/drafts/{id}`. `orbit.prospects.contact`
-   refuses it, because the deal already has its first email.
-
-The owner can instead upload the returned email in
-Settings › Capture, with the same result.
+For existing `orbit.outreach.record_returned` results, a status starting
+with 5 means a permanent failure and can mark the person **Do not contact**.
+A status starting with 4 adds no such stop. Preserve all earlier holds.
 
 ## Carry stops between the company's tools
 
-Carry every personal refusal between the company's sending tools. A tool
-can keep sending until it learns of the refusal. Each participating tool
-provides two calls under its own name.
+**[Keep sending off and preserve every stop](../RELEASE.md).** Do not upload,
+preview or replay a stop list, load logs or start automatic exchanges. A stop in one
+tool may never have reached another.
 
-- `orbit.stops.read` (`stops:read`) lists who said stop, when and where, in the
-  order Orbit learned of it. That covers a stop link, an unsubscribe, a spam
-  report, a refusal an agent recorded, a contact somebody here marked **Do not
-  contact**, an imported list, the company's mail relay and another tool. Keep the
-  `mark` and give it as `since` next time. When `more` is true, read again at once.
-- `orbit.stops.take` (`stops:write`) gives Orbit up to 1,000 stops said elsewhere:
-  `email`, `at` and `said_to`, passed on as you read them. With `since` the same
-  answer brings the stops Orbit learned of since that mark. Give an empty `since`
-  the first time.
+**A stop counted as `taken` can match nobody.** For example, an extra
+address in **Other email addresses in Pipedrive** is text. It does not link
+that address to the contact for stops. Orbit can hold that address while
+the main address remains contactable.
 
-From then on Orbit sends that person no email, whether a person here, an agent or
-the schedule started it. What was written, approved or scheduled is stopped, and
-the refusal says when and where they said it. Their own sign-in email still goes.
-A stop only ever adds: the same one again, or an earlier one, changes nothing,
-and only a person lifts it in Orbit. Somebody who stops, says yes to another tool
-and stops again is kept with the later time. That one counts as `taken`, and
-`orbit.stops.read` lists it after every `mark` given out so far. A sales tool that is connected and tells Orbit its stops by
-itself follows the same rule.
+1. After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRATION-RECOVERY.md#check-workflow-history)
+   with one updated writer on the current store. Keep old writers stopped
+   and agents, timers, **Process due runs**, approvals, imports and retries
+   paused. Review duplicate deals and missing tasks separately.
+2. With the owner, check the original refusal, its time and source against
+   the surviving contact and each current, former and extra address in
+   every sender and the relay. Check waiting and scheduled mail separately.
+3. Under controlled access, mark confirmed missing stops on surviving people
+   **Do not contact**. Keep uncertain recipients blocked. Never recreate an
+   erased contact, merge records to test a match or clear an earlier hold.
 
-`newer_yes` lists people whose stop is older than a yes: they agreed on a form or
-an enquiry since, somebody here recorded their consent, or somebody reviewed and
-lifted their stop. They stay as they are. A stop from after that yes holds.
+Read existing results this way.
 
-Orbit does not keep the address of somebody it has no record of, nor of somebody
-who was erased, only a private matching token. They stay stopped, and
-`address_unknown` counts them. Pass such a stop to the other tools yourself: a
-later reading here cannot name them. A person who is **Do not contact** for
-another reason, such as a bounce or no permission given, did not say stop and is
-not listed.
-
-A [send log](#carry-stops-from-a-send-log) can also hold mail for reasons the
-file does not explain. Check those holds separately. Where the company's mail
-relay carries mail, Orbit tells it of recorded personal refusals
-within a minute, and asks it before each email. Elsewhere the round is yours:
-before letters go out, and at least once a day. A letter can still leave between
-two of your rounds.
+- `orbit.stops.take` (`stops:write`) reports accepted stops as `taken`.
+  `already` counts earlier holds. Check `unreadable` rows and any later
+  agreement listed in `newer_yes` independently. None proves it is safe to send.
+- `orbit.stops.read` (`stops:read`) lists personal refusals in the order
+  Orbit learned of them. `mark` indicates the place reached and `more`
+  means the result is incomplete. `address_unknown` counts stops Orbit
+  cannot name. Keep independent evidence private.
+- Bounces, missing permission and [send log holds](#carry-stops-from-a-send-log)
+  can block mail without appearing as personal refusals. Check them too.
 
 ## Review a buyer request without sending
 
@@ -2144,6 +2060,9 @@ controls grants, policy, Pause, provider access and sending approval.
 This review cannot confer or override any of them.
 
 ## Continue a prospect conversation
+
+**Keep sending off.** These rules apply only after a release lifts the
+[hold](../RELEASE.md).
 
 `orbit.prospects.continue` follows the rules a good human assistant works by.
 

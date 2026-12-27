@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "ae85b26d916c28a5a5365d611b3af3495a6452d1f1521fdb424a15702db79e47",
+      "sha256": "8640877529a89b2725c180447c98449b4c4617871ca1e75c208437c4b28584ad",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -815,7 +815,7 @@
       "executable": false
     },
     "docs/imports/MOVING.md": {
-      "sha256": "7cc0dd3ae86d5cfb6e8660a716f1700b6f62a3736e73ef062f0686fd2c2f6f96",
+      "sha256": "e28fc30d60e5d2468f488480833234060ae247b473bc54cab449d5964dd0e96e",
       "executable": false
     },
     "docs/managed-mail-relay.md": {
@@ -12863,23 +12863,23 @@
       "executable": false
     },
     "tools/agent-key.md": {
-      "sha256": "c56923b96497f301276006ee8804221a484353016fe2137dbea63a2004e3545b",
+      "sha256": "e255008fececd0cce8257e9f3083501c1bb2ddcf1de27cb9322453727120ab22",
       "executable": false
     },
     "tools/csv-move.md": {
-      "sha256": "ebba5451b5b7f2ce993b685c6350343029dae8ba2d0ec42386b4574711b2f0ab",
+      "sha256": "1e3b3d01747c991413cb6781c8dc9aa0a7c9a33b471a4b1dc9b942ec08abe6a3",
       "executable": false
     },
     "tools/hubspot-move.md": {
-      "sha256": "e311b455197321cc0f6d304ba7834f88f88513123a4b198352ff486659dbfb4b",
+      "sha256": "d7be95aec43be2e46d1ff4b5d8a67295075078ecad5cce558183d0ba08b9a2c1",
       "executable": false
     },
     "tools/leave-orbit.md": {
-      "sha256": "b8c482d05df698bb751baeb97c394988a779299b230ed0fdc00233b120193bbc",
+      "sha256": "33c717f3445abb252f513b2406d21d21a868a651f2b024d8c9aaf553b6581dc2",
       "executable": false
     },
     "tools/pipedrive-move.md": {
-      "sha256": "db608af2b489dd7f33a6012fc3a7a7490078ff4f12eab64bbc01400993e6afdb",
+      "sha256": "d14e131b1852d93057040ebdc9bc1f02c2bfa85e167e80bac5121a7e15cb3801",
       "executable": false
     },
     "tools/seed-schema/business-field-inputs.mjs": {
@@ -12911,7 +12911,7 @@
       "executable": false
     },
     "tools/sheet-move.md": {
-      "sha256": "8ff16fccc449415df12903391d2ea5a0b490555fd30eb796fa9efbbc0362560a",
+      "sha256": "66097980cb2ee06094317a77be1191ca506b3bac4e16d212c14273d2ab0973b9",
       "executable": false
     },
     "tsconfig.json": {

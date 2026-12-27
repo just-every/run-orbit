@@ -1,15 +1,21 @@
 # Move a Pipedrive export into Orbit
 
-This command takes the files Pipedrive exports, however many rows they have, and brings them in through Orbit’s own reviewed import: organizations, people, deals with their outcome and dates, leads, notes, work already done as history, and **work still planned as tasks for the same person at the same hour**. It reads local files and talks to Orbit only. It never signs in to Pipedrive.
+> [!WARNING]
+> **[Orbit 0.4.70](../RELEASE.md) — Do not load or reload customer lists. Keep sending off. Preserve every stop.** Skip lead lists, unsubscribe files, send logs, previews, corrected data, automatic pulls and rehearsals with customer data, even if the app offers them. A new source ID can bring back an erased person whose address is still blocked.
 
-An agent can prepare everything. Two things belong to the owner: adding colleagues in **Settings › Team**, and saying yes to the plan before `apply`.
+Do not make a key for a move. [Stop existing move keys](agent-key.md#the-owners-steps) and keep **Records coming in** off on Agents where available. Leave existing loads and checkpoints alone. Do not resume, undo, replay or restore an older copy.
 
-1. Finish Orbit setup with the business name, the time zone Pipedrive shows its times in, and the currency most deals are in. Make a private restore point first if the installation already holds records. Rehearse on a scratch installation. A hosted Orbit needs Cloudflare’s paid Workers plan for a move of this kind: the free plan allows 100,000 written database rows a day, and 1,200 people with their history take more.
-2. Add everyone who sells or visits in **Settings › Team**, and the same pipelines and stages as in Pipedrive under **Settings › Pipelines**. Setup asks for the stages of one pipeline and calls it “Sales pipeline”: give it its own name there, and add the others.
-3. In Pipedrive open **Tools and apps › Export data** and export organizations, people, deals, activities, notes and leads, one at a time, as CSV. Add the **ID** column of each record, and of the person, organization, deal and lead it belongs to. For deals include Pipeline, Stage, Status, Value, Currency, Owner, Deal created, Won time and Lost time. For activities include Type, Subject, Due date, Due time, Duration, Done, Marked as done time and Assigned to user. For people include every email column and Marketing status. Leave the files as they are.
-4. Write a manifest beside the files. Run `plan` until nothing in it surprises anybody: it changes nothing in Orbit.
-5. Show the owner one page: `counts`, the money in `open`, `won` and `lost`, `plannedWork`, everything in `staysBehind`, and the `warnings`. Compare the numbers with Pipedrive’s own lists.
-6. After the owner’s yes, run `apply` with the same manifest and receipt. If it stops, run the same command again: it goes on where it was and repeats nothing.
+## Check an earlier move
+
+After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRATION-RECOVERY.md#check-workflow-history) with one updated writer on the current store. Keep old writers stopped and agents, timers, **Process due runs**, approvals, imports and retries paused. Check duplicate deals and missing work separately with the owner.
+
+Reports from 0.4.68 or 0.4.69 can count one receipt twice. [Check each receipt with its issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
+
+Do not run `plan` or `apply`. If you have a receipt, keep it private. Compare `counts`, the value of open, won and lost deals, `plannedWork`, `staysBehind` and `warnings` with the owner.
+
+## File formats for a future move
+
+**Only after a release lifts the hold.** [The Pipedrive command](../scripts/move-pipedrive.ts) expects CSVs with record IDs and linked IDs. Deal columns include Pipeline, Stage, Status, Value, Currency, Owner, Deal created, Won time and Lost time. Activity columns include Type, Subject, Due date, Due time, Duration, Done, Marked as done time and Assigned to user. People need every email column and Marketing status.
 
 ```json
 {
@@ -23,18 +29,11 @@ An agent can prepare everything. Two things belong to the owner: adding colleagu
 }
 ```
 
-```sh
-pnpm exec tsx scripts/move-pipedrive.ts plan \
-  --origin http://127.0.0.1:8787 --dev-key-file .rer/local/dev-key.env \
-  --manifest /path/to/manifest.json --receipt-file /private/path/pipedrive-plan.json
-pnpm exec tsx scripts/move-pipedrive.ts apply \
-  --origin http://127.0.0.1:8787 --dev-key-file .rer/local/dev-key.env \
-  --manifest /path/to/manifest.json --receipt-file /private/path/pipedrive-plan.json
-```
-
-For an Orbit that is online, give its address as `--origin` and `--key-file /private/path/orbit-key` in place of `--dev-key-file`. [Let an agent bring your records in](agent-key.md) says how the owner makes that key, what it allows, and how it ends. Where the company’s rules ask for a yes, the command stops and says where the owner gives it; then run the same command again. The rehearsal installation has a sign-in of its own. The development key works only on this computer. The receipt names customers, so keep it private.
+The command reads local CSV files for organizations, people, deals, activities, notes and leads. Finished work becomes history and planned visits become tasks. Large hosted moves can exceed the free Workers plan’s daily write limit.
 
 ## Choices the export cannot make
+
+**For a future move only, after the hold is lifted.**
 
 | `plan` says | Add to the manifest |
 | --- | --- |
@@ -46,23 +45,25 @@ For an Orbit that is online, give its address as `--origin` and `--key-file /pri
 | Leads | `"leads": {"pipeline": "Sales", "stage": "New"}` brings them as open deals, with the notes written on them. They come at 0; a lead’s amount stands in the custom field **Value in Pipedrive**. |
 | A column nobody needs | `"leaveOut": ["Column name"]`. Every other filled column becomes a custom field. |
 
-`stopColumns` are the company’s own promises, such as a “Do not call” box: any filled value stops the person, except `false`, `no`, `0` and `none`. **Do not contact** stops everything Orbit sends and the calls made from it. It does not stop a colleague who takes the phone; the box stays readable on the person’s page, and planned calls to them come in as they are. People Pipedrive marks **Unsubscribed** or **Bounced** are stopped without it, on every address they have. Only **Subscribed** carries permission to write; nothing else does. When one copy of a person says **Subscribed** and the other **No consent**, the one you keep decides, so keep the one with **No consent** unless the owner knows better.
+`stopColumns` are the company’s own promises, such as a “Do not call” box: any filled value stops the person, except `false`, `no`, `0` and `none`. **Do not contact** blocks customer mail and calls from Orbit. A colleague can still see a planned call, so check those tasks separately. Keep every unsubscribe, bounce and **No consent** hold. Check the primary address and each additional address separately. Combining copies can hide conflicting permissions.
+
+The command saves extra addresses as text in **Other email addresses in Pipedrive**. That text does not link a later stop to the contact. The main address can still look contactable. A stop counted as `taken` can match nobody. [Check every address](../docs/AGENT-DOOR.md#carry-stops-between-the-companys-tools) in each sender and the relay. Keep uncertain addresses blocked.
 
 `visits` names the activity types that are meetings with a customer. Calls and visits with a length become calls and meetings in the history. Everything else done becomes a note that starts with its type.
 
 ## What does not come along
 
-- An activity or note on no person, organization or deal. `staysBehind` lists each one with its day and its owner, so put it on a record in Pipedrive before you export, or in a calendar.
+- An activity or note on no person, organization or deal. `staysBehind` lists each one with its day and its owner.
 - Emails synced into Pipedrive, files, products, automations, web forms, calendar links and reports. The export has none of them. Keep Pipedrive readable for as long as you may need them.
 - A time for an activity that had none. Its task stands at 09:00 and says so.
 
 ## The moment of the switch
 
-Agree on one hour. Before it, rehearse. At it, switch off Pipedrive’s automations and web forms, export, `plan`, and `apply`. From then on everybody works in Orbit, and only looks things up in Pipedrive. If the company keeps Pipedrive in use beside Orbit, switch off only what writes to the people Orbit writes to. Pipedrive writes to the others, nobody is written to by both, and [every stop is carried](../docs/AGENT-DOOR.md#carry-stops-between-the-companys-tools) from each to the other. Ask each seller to compare their next two weeks in both in the first days.
+**Do not switch now.** Keep sending, automations, forms and pulls paused in both tools. Compare existing tasks with each seller’s calendar. A planned call can still appear for someone who asked to be left alone.
 
 ## What the owner sees afterwards
 
-- **NOW** is empty at first. Within about an hour Orbit’s own timer puts the open deals there whose expected close date has passed, and later those nobody has touched for a while.
+- **NOW** is empty at first. When running, Orbit’s timer puts the open deals there whose expected close date has passed, and later those nobody has touched for a while.
 - **Tasks** shows your own. Choose **Everyone** under **Filter** for the others.
 - A won or lost deal keeps its planned work in **Tasks** until somebody ticks it off.
 - The forecast page needs US dollars. Reports add up deals in the workspace’s own currency.
@@ -72,25 +73,10 @@ Agree on one hour. Before it, rehearse. At it, switch off Pipedrive’s automati
 
 ## A newer export
 
-If people went on working in Pipedrive after the move, export everything again into a folder of its own. Copy the manifest, keep `account` as it is and name the new files. Then run `plan` and `apply` with a receipt file of its own. Orbit compares every row with what it holds now, so the earlier files are not needed. A manifest from an earlier version may still have an `after` line. Remove it, or `plan` stops and says so.
+**Do not reload.** Orbit refuses a manifest with an `after` line. Leave the move paused. Do not change the manifest, account or IDs to get past a refusal.
 
-- **Only what is new comes**: people, deals, notes and work Orbit does not have. `alreadyInOrbit` counts the rows that are there and say the same.
-- **A record that is in Orbit stays as the people who work there have it**, also when Pipedrive says something else by now. `differentInOrbit` names each one with the field, what Orbit holds and what the file says. Somebody goes through that list, and where the file is right, changes the record in Orbit. A deal won or lost in the meantime is closed with `orbit.opp.lifecycle`, its closing day as `closed_on`.
-- **A new no always counts.** `stoppedInOrbit` names who is marked **Do not contact** by this move, also when their address in Orbit is another by now. A no that is gone from the export lifts nothing.
-- **Work that was planned and is done now** comes as history. Its task in Orbit stays open until somebody ticks it off, and is counted under `goneFromTheFiles` as long as the export still has other planned work.
-- **A row that is gone from the export** is counted there too, and its record stays in Orbit. A kind of which the export has no row left is not told, and an export with more records of one kind than one review takes does not say this for that kind.
-- **A deal that lost its value in Pipedrive**, or has one in a currency without a rate, stays in Orbit as it is and is listed under `staysBehind`. Give it a value or a rate, or set `dealsWithoutValue`, and plan again before you apply: until then a new note or activity on it comes without the deal.
-- **A lead that became a deal in Pipedrive** comes as a new deal. If the first move brought the lead, close its own record, named under `goneFromTheFiles`, or the totals count both.
-- **Another `account` name brings everything a second time.** The plan warns under `otherImport`.
-
-To go back, `undo` the newer move first. **The stops it brought stay**: everybody in `stoppedInOrbit` is still **Do not contact**, because a no does not end when a file is taken back. They and their company also stay in Orbit when the first move is undone, because their record changed since.
+On an existing receipt, compare `differentInOrbit`, `goneFromTheFiles`, `staysBehind` and `stoppedInOrbit` with independent records. Missing rows leave records in place. A deal can keep an old value after Pipedrive drops it. A converted lead can also appear as a separate deal. Check both IDs and the original order before counting the sale.
 
 ## Going back
 
-`undo` with the same receipt takes the whole move out again, the last part first. The owner can do the same part by part under **Settings › Data**. Records somebody has worked on since stay and are listed, with the people and companies on them. Try it in the rehearsal, before anybody works in Orbit.
-
-- Its stops stay in Orbit. Whoever said no is stopped again when they come back with a later move.
-- Orbit keeps the imported files and its log of the import. To remove those as well, delete the rehearsal installation.
-- Bring a whole move into the real Orbit once. After a move of several hundred deals has gone in, out and in again in the same installation, Orbit stops with an error when somebody asks to be deleted for good. If a move has to be repeated from the start, use a fresh installation.
-
-**Back to Pipedrive after people have worked in Orbit.** Leave the move in. Pipedrive still holds everything from before, and `undo` writes nothing back to it. Follow [Take everything out of Orbit into plain files](leave-orbit.md): it gives the six steps, with the people who said no first.
+Leave the move in place. **Do not use Undo, repeat the move or restore an old copy.** Undo writes nothing back to Pipedrive and can leave edited records and their links behind. Repeated large moves have also caused erasure to fail. Keep receipts private and [review existing records](../docs/imports/MOVING.md#check-an-earlier-move) with the owner.

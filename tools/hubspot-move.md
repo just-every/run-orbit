@@ -1,31 +1,21 @@
 # Move a HubSpot export into Orbit
 
-Use the agent’s own key and a stable HubSpot account label. This command uses Orbit’s saved CRM review and the separate Settings › Team action. Confirm team access and record import separately. The agent reads local files and calls Orbit only.
+> [!WARNING]
+> **[Orbit 0.4.70](../RELEASE.md) — Do not load or reload customer lists. Keep sending off. Preserve every stop.** Skip lead lists, unsubscribe files, send logs, previews, corrected data, automatic pulls and rehearsals with customer data, even if the app offers them. A new source ID can bring back an erased person whose address is still blocked.
 
-An agent can do everything here except three things that belong to a person: pausing and switching off work inside HubSpot, approving who gets Orbit access (`plan --confirm-team`), and approving the reviewed plan (`apply`). Bring the owner one page for the last two: the counts, what did not come, and the choices you made in the manifest.
+Do not make a key for a move. [Stop existing move keys](agent-key.md#the-owners-steps) and keep **Records coming in** off on Agents where available. Leave existing loads and checkpoints alone. Do not resume, undo, replay or restore an older copy.
 
-1. Finish Orbit setup with the business name, time zone, currency and pipeline stages. Match the workspace time zone to the time zone used for dates in the export. Create a private Orbit restore point before loading an existing installation. Use a scratch installation to review first.
-2. In HubSpot export Companies, Contacts and Deals as English UTF-8 CSVs with **all properties on records** and all associations. Leave the files as they are: columns nobody filled in stay behind on their own. Export the Active user view separately from the inactive or pending views. Save any activity API list responses as individual JSON files, including the last page. Leave the original files in place.
-3. Make an Orbit manifest using the [synthetic example](../tests/fixtures/hubspot-meridian/manifest.json). Map each deal stage to an existing Orbit pipeline and stage. In `members.operatorIds` list only users approved by the owner for full Orbit operator access. In `members.owners` map each owner value found in the CSV or activity JSON to a HubSpot User ID, or use `null` to leave it unassigned. Kept historical authors need no account.
-4. Run `plan` without `--confirm-team` to check inputs, counts, reasons and missing roles. The command prints each reason once with a few record IDs; the receipt file lists every row. Settle what it reports with [the choices below](#choices-the-export-cannot-make), using a new receipt path each time. Once the owner approves the listed roles, run `plan --confirm-team` with a new private receipt path. The settings action creates active operators without delivering an invitation or requiring activation. Existing active full operators are reused by mailbox. Review the saved CRM plan in Settings › Data › Move in or use the JSON receipt. Apply only after accepting its exclusions.
-5. Run `apply` against the same manifest and saved receipt. If Orbit stops mid-apply, retry the same review after inspecting the checkpoint in Orbit. The command checks that every step moves forward and gives each one two minutes. Re-run with the same manifest and receipt path for a read-only replay of a completed review. Use a fresh receipt path when the input changes or an older receipt lacks the Orbit origin. A receipt is bound to the installation origin before sign-in. The native importer reports changed source identities and protects native edits.
+## Check an earlier move
 
-```sh
-pnpm exec tsx scripts/move-hubspot.ts plan --confirm-team \
-  --origin http://127.0.0.1:8787 --dev-key-file .rer/local/dev-key.env \
-  --manifest /path/to/manifest.json --receipt-file /private/path/hubspot-review.json
-pnpm exec tsx scripts/move-hubspot.ts apply \
-  --origin http://127.0.0.1:8787 --dev-key-file .rer/local/dev-key.env \
-  --manifest /path/to/manifest.json --receipt-file /private/path/hubspot-review.json
-```
+After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRATION-RECOVERY.md#check-workflow-history) with one updated writer on the current store. Keep old writers stopped and agents, timers, **Process due runs**, approvals, imports and retries paused. Check duplicate deals and missing work separately with the owner.
 
-For an Orbit that is online, give its address as `--origin` and `--key-file /private/path/orbit-key` in place of `--dev-key-file`. A key adds nobody to Orbit: the owner adds the sellers in **Settings › Team** and you plan without `--confirm-team`. [Let an agent bring your records in](agent-key.md) says how the owner makes that key, what it allows, and how it ends. Where the company’s rules ask for a yes, the command stops and says where the owner gives it; then run the same command again. The development key is accepted only on loopback. Keep the receipt private. Each command prints the review ID, counts and reasons, with source IDs and locations for exclusions. The apply receipt reports final contact permission after Orbit’s own mail stops take effect.
+Reports from 0.4.68 or 0.4.69 can count one receipt twice. [Check each receipt with its issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
 
-A few hundred contacts with their history take a few minutes to apply; several thousand logged emails take about a quarter of an hour. If it stops partway, run the same `apply` again: it continues from the saved checkpoint and repeats nothing. `undo` with the same manifest and receipt takes the import back; what somebody changed since stays and is listed.
+Do not run `plan`, `plan --confirm-team` or `apply`. Confirming a team can give people full access without an invitation. If a move already started, keep its receipt private. Check the listed roles, exclusions, `inCharge`, deals by outcome and **Do not contact** with the owner.
 
 ## Choices the export cannot make
 
-Each of these is a line in the manifest. `plan` says when one is needed.
+**Only after a release lifts the hold.** The [example manifest](../tests/fixtures/hubspot-meridian/manifest.json) uses invented data. The [HubSpot command](../scripts/move-hubspot.ts) expects English UTF-8 CSVs with all properties and associations. A stable account label and the original record IDs identify the source. Dates use the workspace time zone. The owner decides team access separately from any import review.
 
 | `plan` says | Add to the manifest |
 | --- | --- |
@@ -37,32 +27,21 @@ Each of these is a line in the manifest. `plan` says when one is needed.
 
 **People who must be left alone.** Look through the contact properties for the company’s own promises, such as a “Do not contact” box, and name those columns in `subscriptions.stopColumns`. Add an “Opted out of email: …” column there if refusing that kind of mail should stop all mail. Any filled value stops the person, except `false`, `no`, `0` and `none`. The contact’s **HubSpot email stop** field says which column stopped them, or that no opt-in was recorded.
 
+An extra address saved as text in a note or custom field does not link a stop to the contact. A stop counted as `taken` can match nobody. [Check every address](../docs/AGENT-DOOR.md#carry-stops-between-the-companys-tools) in each sender and the relay. Keep uncertain addresses blocked.
+
 ## The moment of the switch
 
-Agree one time with the owner, such as Friday at 18:00. From then on nothing goes out of HubSpot to the people Orbit writes to, and everything new from them comes into Orbit. If the company keeps HubSpot in use beside Orbit, do the steps below for those people only. HubSpot writes to the others, nobody is written to by both, and [every stop is carried](../docs/AGENT-DOOR.md#carry-stops-between-the-companys-tools) from each to the other.
+**Do not switch now.** Keep HubSpot sequences, scheduled emails and workflows that contact customers paused. Check the sellers’ own mailboxes too. Do not publish a replacement form or send follow-ups.
 
-1. **Before it.** Finish Orbit’s setup, publish the replacement form with `orbit.forms.publish`, and rehearse the move on a scratch installation. Someone who uses the new form before you apply is matched by email and not added twice.
-2. **At it, in HubSpot, by a person.** Select the people in each sequence and **pause** them. Do not unenroll them yet: HubSpot’s “Currently in sequence” is how the export says who they are. Cancel scheduled emails. Turn off workflows that write to customers, and meeting links. Replace the form on the site, then switch the old form off.
-3. **Then export.** Export after step 2, or whatever happens in between is in neither product. Compare the number of people in `atTheSwitch.midSequence` with the sequence page, then have the paused people unenrolled so that nobody can resume them.
-4. **Apply**, and compare the counts, the deals and money of each outcome (`deals` in the receipt) and the people marked do-not-contact with HubSpot’s own numbers. `inCharge` says who has the records of each HubSpot owner; null is nobody.
-5. **Hand over the open work.** The receipt’s `atTheSwitch` says who was halfway through a sequence and what each already received (`emailsSent`, `lastSentAt`, `lastSubject`; a bounced email does not count), which customers wrote in the last 30 days and got no answer (`unanswered`), and who filled in a HubSpot form in the last 30 days with no email to or from them since (`unansweredForms`, from the contact’s Recent Conversion and Recent Conversion Date; if somebody was telephoned instead, their logged call says so). `orbitContact` and `orbitDeals` are the records to open, or null when one did not come. **Skip everyone with a `leaveAlone` reason**: Orbit does not see what leaves a seller’s own mailbox. HubSpot’s export does not say which step a person is at, so this is counted from the logged emails. Save each next step with `orbit.tasks.create` for the seller who began it. Skip anyone who `replied`; the seller answers them instead.
-6. **Afterwards.** Keep HubSpot readable for at least a month. Compare its form submissions once more after a week: anything newer than the switch was sent to the old form.
-
-Orbit has no automatic follow-on for someone halfway through a HubSpot sequence. It refuses to treat them as new: `orbit.prospects.contact` answers that this is not a first email when imported history shows one (so include the email files), unless the person has sent a new enquiry since. A seller writes the next message from their own mailbox.
+If you already moved, compare the private receipt with HubSpot. In `atTheSwitch`, check `midSequence` and the last logged email, `unanswered` and `unansweredForms` from the last 30 days, and every `leaveAlone` reason. A count of logged emails cannot tell you the exact step in a sequence. Verify outstanding tasks separately.
 
 ## Load a newer export
 
-If people went on working in HubSpot after the move, export everything again, keep the same `account` in the manifest, and run `plan` and `apply` with a new receipt path. Orbit compares every row with what it holds now, so the earlier files are not needed.
-
-- **New rows come in**, and a row that says the same changes nothing: `warnings` lists it as already in Orbit.
-- **A row that changed, or whose record somebody changed in Orbit, is never taken over.** `differentInOrbit` names it with the field, what Orbit holds and what the file says, and `counts` has it as `different`. The other rows still come. Where the file is right, change the record in Orbit; a deal won or lost in the meantime is closed with `orbit.opp.lifecycle`, its closing day as `closed_on`.
-- **A new opt-out always counts.** `stoppedInOrbit` names who is marked **Do not contact** by this import. An opt-out that is gone from the export lifts nothing.
-- **A row that is gone from the export** is counted under `goneFromTheFiles`, and its record stays in Orbit.
-- **Another `account` name brings everything a second time.** The plan warns under `otherImport`.
-
-`undo` with the second receipt takes back only what the second import added. **The stops it brought stay**: everybody in `stoppedInOrbit` is still **Do not contact**, because a no does not end when a file is taken back.
+**Do not reload or start another plan.** On an earlier receipt, `differentInOrbit` lists changed rows, `goneFromTheFiles` lists missing ones and `otherImport` warns of IDs under another account. A new account name can duplicate records. Check `stoppedInOrbit` independently. Keep every stop even if it disappeared from HubSpot.
 
 ## Field mapping
+
+**For a future move only, after the hold is lifted.** Keep exports and provider pulls paused.
 
 | Source export | Destination |
 | --- | --- |
@@ -78,6 +57,6 @@ If people went on working in HubSpot after the move, export everything again, ke
 | Archived activity and attachment IDs | These are itemized with source IDs and reasons. The importer does not reactivate archived records or synthesize attachment bytes. |
 | Optional suppression CSV | Supply an Email column from an authorized suppression export. The native importer publishes suppression before customer records and refuses a malformed suppression file. |
 
-One review takes up to 20 files of up to 1,000 rows and 2 MB each, with 100,000 characters per cell. The command splits a longer list by itself and keeps it in the same review, so give it the whole export. Time and memory grow faster than the list. Measured on one busy computer with a local Orbit: 400 emails took half a minute and 0.75 GB, 2,000 took five minutes and 2.2 GB, 5,000 took 25 minutes and 3.6 GB. Keep 4 GB free for 5,000 emails. An undo of the 400 took half a minute; an undo of the 2,000 was stopped after 18 minutes, unfinished and without an error. Try a long history on a copy first, with its undo. A hosted Orbit has less memory and was not measured. Unmapped record or activity properties are listed in the receipt. It makes no claim about records missing from the supplied exports, including other HubSpot objects, workflows, automation or any pages the source did not export.
+One review takes up to 20 files of up to 1,000 rows and 2 MB each, with 100,000 characters per cell. The command splits a longer list by itself and keeps it in the same review, subject to those limits. Time and memory grow faster than the list. Measured on one busy computer with a local Orbit: 400 emails took half a minute and 0.75 GB, 2,000 took five minutes and 2.2 GB, 5,000 took 25 minutes and 3.6 GB. Keep 4 GB free for 5,000 emails. An undo of the 400 took half a minute; an undo of the 2,000 was stopped after 18 minutes, unfinished and without an error. Do not try Undo or rehearse with customer history. A hosted Orbit has less memory and was not measured. Unmapped record or activity properties are listed in the receipt. It makes no claim about records missing from the supplied exports, including other HubSpot objects, workflows, automation or any pages the source did not export.
 
 Sources: [HubSpot record exports](https://knowledge.hubspot.com/import-and-export/export-records), [user exports](https://knowledge.hubspot.com/user-management/export-users), [deal properties](https://knowledge.hubspot.com/properties/hubspots-default-deal-properties), [email subscription filtering](https://knowledge.hubspot.com/records/manage-your-subscription-preferences-and-types), [activity export choices](https://knowledge.hubspot.com/account-management/export-your-content-and-data), [CRM notes list response](https://developers.hubspot.com/docs/api-reference/legacy/crm/activities/notes/get-notes).
