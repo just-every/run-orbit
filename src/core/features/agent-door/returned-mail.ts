@@ -6,8 +6,7 @@ import {contactStopStatements} from '../records/suppression-effects';
 import {AgentAccess,agentDatabase} from './native-access';
 import {objectSchema,resultSchema,standard} from './records';
 
-const anotherAddress='Reach the person another way. With an address that works: a person sets Email permission to Contactable on the contact’s page, then correct the email with orbit.records.update, '
-  +'then save a new draft with orbit.drafts.create. A person sends that draft from its page, /app/drafts/{id}, because the deal already has its first email.';
+const anotherAddress='Preserve the stop. Check the original address and receipt with the owner. Do not retry at a corrected address or switch channels.';
 
 /** Mail comes back to the company's own inbox when no provider reports deliveries to Orbit. The agent that reads the
  * returned mail says so here, so nobody keeps waiting for an answer to a letter that never arrived. */
@@ -24,10 +23,8 @@ export function returnedMailTools(bindings:PlatformBindings) {
     return {access,actor,message};
   }
   return [defineTool({
-    name:'orbit.outreach.record_returned',title:'Record that an email came back undelivered',
-    description:'Use this when the mail system returned an email Orbit sent, for example a “could not be delivered” note in the company’s inbox. Give the id of the message, the address, the status code and the reason in the note. '
-      +'The message then reads bounced and an open deal returns to NOW as a delivery problem, because the person has heard nothing. A status starting with 5 is permanent: it also marks the person do-not-contact and cancels their scheduled email. '
-      +'Only a person can lift that, in Orbit, once there is an address that works. Find another way to reach them, such as the phone number they gave. Sending it again changes nothing. It sends no email.',
+    name:'orbit.outreach.record_returned',title:'Returned email report',
+    description:'Orbit 0.4.70 hold. Do not upload returned mail or retry at a corrected address. A permanent failure can mark a person Do not contact. Preserve every stop and keep sending off. Check existing receipts with orbit.drafts.read.',
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['RECORD-012','OUT-009'],
     outputSchema:resultSchema({message_id:{type:'string'},state:{type:'string'},changed:{type:'boolean'},stopped:{type:'boolean'},contact_id:{type:['string','null']},opportunity_id:{type:['string','null']},next:{type:'string'}},['next']),
     inputSchema:objectSchema({

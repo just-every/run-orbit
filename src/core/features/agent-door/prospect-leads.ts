@@ -15,18 +15,8 @@ const inputSchema = objectSchema({
 
 export function prospectLeadTools(bindings: PlatformBindings) {
   return [defineTool({
-    name: 'orbit.prospects.add', title: 'Add leads from a source',
-    description: 'Bring up to 50 leads into the CRM from a source you chose (a pasted or fetched list, a directory or site you read, another tool). '
-      + 'Give the source a name, its as-of time and its address when it has one. Each lead needs a company, a person, or both, and a fit: fit or not_fit with your reason, or unknown when you cannot tell. '
-      + 'Add an email_eligibility claim (supports, with its basis, such as a published business address or an opt-in) when you have one. '
-      + 'A new lead creates the company (linked when Orbit already has it), the person, an open deal you own and the prospect selection, with the source kept as a signal. '
-      + 'Name the company when you know it: a name decides before a shared mail domain, and one company under two spellings stays one. When Orbit is unsure it keeps companies apart, and maybeSameCompany names what each might be. '
-      + 'notSaved and claimsNotRecorded list anything you gave that no record or claim holds. '
-      + 'No deal is opened for a lead without a person, for a second person at a company that already has a selected one, or for not_fit: opportunityId is then null and next says what to do. '
-      + 'A person already in the CRM answers existing: the new source and reason are kept as a signal, and opportunityId and openDeals name their open deals. '
-      + 'Give every enquiry its own opaque deliveryKey. Without one, a second enquiry from the same person and source answers duplicate and is not kept. '
-      + 'orbit.prospects.read_delivery finds each kept lead by that key. Suppressed addresses are refused without storing them. '
-      + 'firstEmailEvidenceId is the evidence_id orbit.prospects.contact takes. orbit.prospects.list returns the supply numbers by source.',
+    name: 'orbit.prospects.add', title: 'Lead intake',
+    description: 'Orbit 0.4.70 hold. Do not add or reload leads from lists, directories, websites, exports or feeds. Skip previews, pulls and retries. Never change IDs to bypass a refusal. Check past intake with orbit.prospects.list or orbit.prospects.read_delivery. Keep sending off and preserve every stop.',
     scope: prospectEvidenceScopes.write, readOnly: false, imports: true, classes: ['standard'], untrusted: true,
     clauses: ['PROSPECT-001', 'PROSPECT-002'], inputSchema, outputSchema,
     classify: standard,

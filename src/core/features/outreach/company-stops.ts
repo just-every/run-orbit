@@ -58,13 +58,13 @@ const heard = {
 export const STOP_CALLS = {
   read: {
     title: 'Read who said stop',
-    description: 'List the people who said not to write to them, as this tool knows them, since a mark: when and where they said it, to this tool or elsewhere. In the order this tool learned of them, so one that comes late is not missed. address_unknown counts stops kept only as a one-way mark, whose address this tool cannot tell. Read again with the returned mark next time; when more is true, at once.',
+    description: 'Read personal refusals in the order received. Pass mark as since for the next page when more is true. address_unknown counts stops with no readable address. Bounces and send-log holds can be absent. Preserve every stop and keep sending off.',
     input: closed({ since: mark }, []),
     output: closed(heard),
   },
   take: {
-    title: 'Take stops said elsewhere',
-    description: 'Give this tool the people who told the company, or another tool, not to write to them. From then on it sends them no letter, also none that is already prepared, approved or queued. Their own bills, receipts, sign-in codes, orders and appointments still go. It only ever adds a stop. The same stop again changes nothing, and a yes the person gave to this tool after the stop stays and is listed in newer_yes. Works for addresses this tool has never seen. An empty list is fine. Give since as well to get, in the same answer, the stops this tool learned of since that mark, without those you just gave: then one call to each tool is the whole round. When an answer brings a stop that an earlier tool does not have, call that tool once more. If a tool does not answer, keep its mark and repeat later: nothing is lost and nothing counts twice.',
+    title: 'Stops reported elsewhere',
+    description: 'Orbit 0.4.70 hold. Do not load, reload, preview or replay unsubscribe or stop lists. Leave automatic exchanges off. Preserve every stop and keep sending off. Review existing refusals separately. A count of stops taken cannot prove every address is covered.',
     input: closed({ stops: { type: 'array', maxItems: STOPS_AT_ONCE, items: stopRow }, since: mark }, ['stops']),
     output: closed({ taken: count, already: count, newer_yes: { type: 'array', items: closed({ email: text, yes_at: text }) },
       unreadable: { type: 'array', items: closed({ row: count, why: { enum: ['address', 'day', 'said_to'] } }) }, ...heard }, ['taken', 'already', 'newer_yes', 'unreadable']),
@@ -72,8 +72,8 @@ export const STOP_CALLS = {
 } as const
 /** For the door's own instructions, where an agent reads it before it writes to anybody. */
 export const STOP_ROUND = (tool: string, relay: boolean) => relay
-  ? `A person who tells any tool of this company to stop gets no more letters from any of them: ${tool} tells the company’s mail relay, and the relay refuses the letter. When somebody says stop to you or to the owner, record it here with ${tool}.stops.take.`
-  : `This installation does not send through the company’s mail relay, so stops travel with you. Before letters go out, and at least once each day, call stops.take on every tool of the company that writes to people, ${tool}.stops.take here, with the stops you have and since. When somebody says stop to you or to the owner, take it to all of them at once.`
+  ? `Check stops in ${tool}.stops.read against every sender and the company’s mail relay. Do not assume a stop reached them all.`
+  : `This installation does not use the company’s mail relay. Check ${tool}.stops.read against each sender separately. Leave automatic exchanges off.`
 
 /** What the relay answers a letter to somebody who said stop. A bill, code or order sent with its kind still goes, except after `did_not_ask`. */
 export const RELAY_STOPS: readonly string[] = ['business_mail_recipient_opted_out', 'business_mail_recipient_did_not_ask']

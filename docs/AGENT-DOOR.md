@@ -2894,8 +2894,8 @@ by this registry. These declarations grant no authority or provider effect.
 | `MOBILE-001` | device | Only native device, offline and push behavior is device-only. Server-side sales jobs remain eligible for tools. |
 | `OPS-001` | installation | Installation and provider setup facts are not actions. Person-only provider consent remains a gated handoff; provider jobs remain eligible for tools. |
 | `BOUNDARY-001` | installation | Product boundaries and the cross-product qualification journey describe the installation; sales and integration actions remain eligible for tools. |
-| `MIGRATE-001`, `MIGRATE-002` | import-door | The owner connects a HubSpot or Pipedrive account and reads it in Settings. Files exported from either come in with the import tools. |
-| `MIGRATE-003` | import-door | Salesforce migration uses the guided migration and import door with authorization and saved review. |
+| `MIGRATE-001`, `MIGRATE-002` | import-door | HubSpot and Pipedrive connections in Settings belong to the owner. Keep pulls and file imports paused on 0.4.70. |
+| `MIGRATE-003` | import-door | Salesforce migration belongs to the guided import door. Leave the move paused and existing reviews in place on 0.4.70. |
 
 ## Records and retained outcomes
 

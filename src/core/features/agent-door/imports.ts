@@ -51,9 +51,9 @@ export function importTools(bindings:PlatformBindings) {
     catch(error) {
       if(error instanceof ToolRefusal)throw error;
       if(error instanceof RecordError&&error.status===403)throw new ToolRefusal('import_authority_ended','This import was started for somebody who is no longer a full user here, or its agent was stopped or paused.',{next:'The owner can check the agent and the person on the Agents page.'});
-      if(error instanceof RecordError)throw error.status===404?refused('resource_unavailable'):new ToolRefusal('import_stopped',error.message,{next:'Read the review with orbit.imports.read, or plan again.'});
+      if(error instanceof RecordError)throw error.status===404?refused('resource_unavailable'):new ToolRefusal('import_stopped',error.message,{next:'Leave the review paused. Check existing evidence with orbit.imports.read. Do not retry.'});
       logUnexpected('imports',error);
-      throw new ToolRefusal('import_stopped',importFailureWords(error as Error),{next:'Read the review with orbit.imports.read, or plan again.'});
+      throw new ToolRefusal('import_stopped',importFailureWords(error as Error),{next:'Leave the review paused. Check existing evidence with orbit.imports.read. Do not retry.'});
     }
   }
   /** What a person decides on: the source, how many records of each kind come in or stay out, what the deals are worth and how many people may not be emailed. */
@@ -69,8 +69,8 @@ export function importTools(bindings:PlatformBindings) {
   }
   const read=(ctx:ToolContext)=>fullSeller(bindings,ctx).then(standard);
   return [defineTool({
-    name:'orbit.imports.setup',title:'Read what an import is mapped to',
-    description:'The stages with their pipeline, the active sellers who can own records, the workspace currency and time zone. Use the ids in owners and stages of orbit.imports.plan.',
+    name:'orbit.imports.setup',title:'Import mapping settings',
+    description:'Orbit 0.4.70 hold. Skip this mapping lookup and leave planning paused. Do not make or use a move key. For earlier reviews use orbit.imports.read. Keep sending off and preserve every stop.',
     scope:'imports:read',readOnly:true,classes:['standard'],clauses:['RECORD-008'],untrusted:true,inputSchema:objectSchema({}),outputSchema,classify:(_args,ctx)=>read(ctx),
     run:async(_args,ctx)=>{
       await (await repository(ctx)).authorized();
@@ -79,9 +79,8 @@ export function importTools(bindings:PlatformBindings) {
         stages:stages.map(({id,name,pipeline_id})=>({id,name,pipeline_id,pipeline_name:names.get(pipeline_id)}))}};
     },
   }),defineTool({
-    name:'orbit.imports.plan',title:'Check an import before anything changes',
-    description:'Dry-run files exported from another CRM or a spreadsheet: vendor, account name, up to 20 CSV files each with its kind and column mapping, and the owners and stages to use. No customer record changes. '
-      +'The answer is the saved review: its id and fingerprint, counts, owners, deal totals and every row with ready, linked or rejected and the reason. For a newer export under the same account name, secondLoading says once what is different in Orbit and stays as it is, who gets stopped and what is gone from the files. When next_offset is set, read the rest with orbit.imports.read. Show the person the counts and what stays out, then call orbit.imports.apply.',
+    name:'orbit.imports.plan',title:'Import plan and saved review',
+    description:'Orbit 0.4.70 hold. Do not load, reload, preview or dry-run customer, lead or unsubscribe files, including corrections. Planning saves a review. Leave existing reviews in place. Keep sending off and preserve every stop.',
     scope:'imports:write',readOnly:false,imports:true,classes:['standard'],clauses:['RECORD-008','MIGRATE-001','MIGRATE-002'],untrusted:true,
     inputSchema:planInput,outputSchema,classify:(_args,ctx)=>read(ctx),
     summary:args=>({target:{name:`Check ${vendors[args.vendor as string]}, account ${args.account}`},items:['Nothing comes in yet.',
@@ -93,15 +92,15 @@ export function importTools(bindings:PlatformBindings) {
     },
   }),defineTool({
     name:'orbit.imports.read',title:'Read imports and how far they are',
-    description:'Without id, the last 50 imports of the person you work for with their state. With id, one review with its rows, its job (state, checkpoint of total) and what an undo kept or took back. Long reviews come in parts: pass next_offset as offset until it is null.',
+    description:'Read existing history only. Without id, see the last 50 imports for the person you work for. With id, see rows, job checkpoints and any earlier undo results. Pass next_offset as offset until null. Leave files and reviews in place. Do not resume, retry or undo. Keep sending off and preserve every stop.',
     scope:'imports:read',readOnly:true,classes:['standard'],clauses:['RECORD-008'],untrusted:true,inputSchema:objectSchema({id,offset},[]),outputSchema,classify:(_args,ctx)=>read(ctx),
     run:async(args,ctx)=>{
       const repo=await repository(ctx);
       return {result:await step(async()=>args.id===undefined?{imports:await repo.list()}:part(await repo.status(args.id as string),args.offset as number|undefined))};
     },
   }),defineTool({
-    name:'orbit.imports.apply',title:'Bring in the next part of a checked import',
-    description:'Bring in the next part of a review from orbit.imports.plan, by its id and exact fingerprint. Repeat with a new idempotency_key until job.state is completed. A part that stopped changed nothing and can be repeated. orbit.imports.undo takes the whole import back.',
+    name:'orbit.imports.apply',title:'Import application',
+    description:'Orbit 0.4.70 hold. This writes part of a saved plan. Do not apply, resume or retry it. A new source ID can recreate an erased person. Leave checkpoints in place and check history with orbit.imports.read. Keep sending off and preserve every stop.',
     scope:'imports:write',readOnly:false,imports:true,classes:['standard'],clauses:['RECORD-008','MIGRATE-001','MIGRATE-002'],untrusted:true,
     inputSchema:objectSchema({id,fingerprint:{type:'string',pattern:'^[a-f0-9]{64}$'}}),outputSchema,classify:(_args,ctx)=>read(ctx),
     summary:(args,ctx)=>step(async()=>{
@@ -113,15 +112,15 @@ export function importTools(bindings:PlatformBindings) {
       return step(async()=>{
         await repo.review(reviewId);
         // The live source is asked again before such an import goes on, with the connection the owner made.
-        if(await db.prepare('SELECT 1 FROM crm_import_hubspot_reviews WHERE review_id=?').bind(reviewId).first())throw new ToolRefusal('import_stopped','This import reads from the connected HubSpot account.',{next:'The owner goes on with it in Settings › Data.'});
+        if(await db.prepare('SELECT 1 FROM crm_import_hubspot_reviews WHERE review_id=?').bind(reviewId).first())throw new ToolRefusal('import_stopped','This import reads from the connected HubSpot account.',{next:'Keep the HubSpot pull paused. Do not resume or retry.'});
         const result=await repo.apply(reviewId,args.fingerprint as string),{state,checkpoint,total}=result.job;
-        if(['undoing','rolling_back','undone','rolled_back'].includes(state))throw new ToolRefusal('import_stopped','This import was taken back, so nothing came in.',{next:'Check the files again with orbit.imports.plan to bring them in anew.'});
+        if(['undoing','rolling_back','undone','rolled_back'].includes(state))throw new ToolRefusal('import_stopped','This import was taken back, so nothing came in.',{next:'Leave the files in place. Do not reload or replay them.'});
         return {result,did:state==='completed'?'The whole import is in Orbit.':`${checkpoint} of ${total} parts of the plan are in Orbit.`};
       });
     },
   }),defineTool({
-    name:'orbit.imports.undo',title:'Take an import back',
-    description:'Take the next part of an import back out of Orbit, by its review id. Repeat with a new idempotency_key until job.state is undone or rolled_back. What somebody changed since, and what hangs on it, stays and is named in undo. Every stop it brought stays too; only a hold for a missing permission ends, for people who leave with it. A review that was never applied is deleted, and job is null. This also works while the owner has imports turned off.',
+    name:'orbit.imports.undo',title:'Import undo',
+    description:'Orbit 0.4.70 hold. Do not undo, replay or restore an older copy. Undo can remove records or a saved review. Check earlier outcomes with orbit.imports.read. Keep sending off and preserve every stop.',
     scope:'imports:write',readOnly:false,classes:['standard','destructive'],clauses:['RECORD-008','MIGRATE-001','MIGRATE-002'],untrusted:true,
     inputSchema:objectSchema({id}),outputSchema,
     // The first step is the decision. The rest carries it out, and a review that brought nothing in destroys nothing.

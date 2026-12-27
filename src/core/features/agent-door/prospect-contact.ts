@@ -591,8 +591,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   const reviews = new WeakMap<Record<string,unknown>,string>();
   return {tool:defineTool({
     ...(continuing ? conversationTool : {
-      name,scope:'outreach:send',title:'Send a first email, or answer an enquiry',
-      description:'Submit the exact saved email on an open opportunity you own. evidence_id is either the current one-to-one enquiry signal from that person, or your recorded email_eligibility claim (value supports) on the saved prospect selection naming this contact and opportunity, with one current fit claim, for a first email. Each enquiry permits one answer, also when earlier mail exists or its form has since changed or been taken down; any mail with the person since it arrived closes it. An answer to an enquiry goes at any time and waits for no first yes. The first email the company starts waits for the owner’s yes, as first_email in orbit.start.read says before you call. A first email the company starts goes Monday to Friday, 08:00 to 18:00 the recipient’s time. You can ask for a yes at any hour: state scheduled means the email is approved and leaves once by itself at leaves_at. Someone who asked a question and has not agreed to marketing gets only the answer. Someone with email brought from the old CRM gets no first email. already_contacted means a loaded send log shows an earlier email. first_emails_held means the owner lets no first email go until the old tool has stopped. Use the installation sender and company policy. Read the outreach receipt afterwards.',
+      name,scope:'outreach:send',title:'First email or enquiry answer',
+      description:'Orbit 0.4.70 hold. Keep sending off and preserve every stop. Do not submit, schedule or retry first emails or enquiry answers. This tool can send a saved draft. Policy and approval notices below do not lift the hold. Check existing receipts with orbit.drafts.read.',
       clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
       inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
     }),

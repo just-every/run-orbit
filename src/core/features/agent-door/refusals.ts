@@ -22,10 +22,7 @@ export function refusalTools(bindings:PlatformBindings) {
   };
   return [defineTool({
     name:'orbit.contacts.record_refusal',title:'Record that an address asked to be left alone',
-    description:'Use this when a person asked, in any tool or conversation, not to be contacted. Orbit then refuses email to the address and refuses it as a lead. '
-      +'No contact is created and the address itself is not kept. A person already in the CRM becomes do-not-contact, and their scheduled email is cancelled. '
-      +'Where the company’s mail relay carries mail, that also ends every newsletter and list the company sends them, from any tool. '
-      +'Sending it again is a new request, with its own time for the company’s other tools: send it once each time they ask. Only a person can lift a refusal, in Orbit.',
+    description:'Records an individual request to stop contact. Preserve every stop and keep sending off. Do not upload an unsubscribe list. Check current, former and extra addresses in each sender and the relay with the owner.',
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['RECORD-012'],
     outputSchema:resultSchema({refused:{type:'boolean'},changed:{type:'boolean'},contact:{type:['object','null'],additionalProperties:true},next:{type:'string'}}),
     inputSchema:objectSchema({email:{type:'string',minLength:3,maxLength:320},source:{type:'string',minLength:1,maxLength:100,description:'Where they said it: the tool or channel, never their name or address.'}}),
@@ -55,8 +52,7 @@ export function refusalTools(bindings:PlatformBindings) {
         ...known||changed?[audit(db,ctx.person.id,'contact.refusal_recorded',known?'contact':'mailbox',known?.id??'not-in-crm',{source:args.source},at)]:[],
       ]);
       return {result:{refused:true,changed,contact:known?{id:known.id,contactability:'do_not_contact'}:null,
-        next:'The refusal is recorded, and Orbit writes to this address no more. It covers Orbit’s own mail, and the company’s mail relay where Orbit sends through one. '
-          +'Record the stop in every other tool that can email this person too, with the scope they gave it, such as news but not bills.'},did:changed?'Recorded the refusal. Orbit writes to this address no more.':'This refusal was already recorded. Orbit writes to this address no more.'};
+        next:'Keep sending off. Check all addresses in each sender and the relay with the owner. A stop here may be missing elsewhere.'},did:changed?'Recorded the refusal.':'This refusal was already recorded.'};
     },
   })];
 }

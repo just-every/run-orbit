@@ -1225,14 +1225,14 @@
         "MIGRATE-002"
       ],
       "reason": "import-door",
-      "description": "The owner connects a HubSpot or Pipedrive account and reads it in Settings. Files exported from either come in with the import tools."
+      "description": "HubSpot and Pipedrive connections in Settings belong to the owner. Keep pulls and file imports paused on 0.4.70."
     },
     {
       "clauses": [
         "MIGRATE-003"
       ],
       "reason": "import-door",
-      "description": "Salesforce migration uses the guided migration and import door with authorization and saved review."
+      "description": "Salesforce migration belongs to the guided import door. Leave the move paused and existing reviews in place on 0.4.70."
     }
   ],
   "witness": {

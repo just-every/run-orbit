@@ -84,10 +84,10 @@ async function replies(db:D1Database,ids:string[],person:string,scopes:readonly 
   const deals=JSON.parse(row.deals) as Deal[],deal=deals.find(deal=>deal.owner_id===person),last=row.last?JSON.parse(row.last) as {id:string;by:string}:null;
   const why_not=await askedToStop(db,row.contact_id)?askedToLeave
    :row.unread?'Another letter from this person is not linked to them yet. A person links it under Review, Unlinked replies.'
-   :!last?'Orbit holds no email to this person that this answers. A person writes this one.'
-   :last.by!==person?'Another seller wrote the last email to this person, so that seller answers.'
-   :!deal?'None of this person’s deals is yours. Its owner answers, or a person assigns the deal to you.'
-   :missing?`Your access does not include ${missing}, which an answer needs. Ask the person who connected you to grant it.`:null;
+   :!last?'Orbit holds no email to this person that this answers. Leave it unsent.'
+   :last.by!==person?'Another seller wrote the last email to this person. Keep sending off.'
+   :!deal?'None of this person’s deals is yours. Keep sending off.'
+   :missing?`Your access does not include ${missing}, which an answer needs. Keep sending off.`:null;
   return [row.id,{opportunity_ids:deals.map(deal=>deal.id),answer:why_not?{why_not}:{answer_with:{tool:'orbit.prospects.continue',reply_signal_id:row.id,message_id:last!.id,opportunity_id:deal!.id,contact_id:row.contact_id}}}] as [string,Detail];
  }));
 }
@@ -105,11 +105,9 @@ export function waitingTools(bindings:PlatformBindings){
  const db=bindings.DB;
  return [defineTool({
   name:'orbit.waiting.list',title:'See who is waiting for an answer',
-  description:'Call this at the start of every turn. Lists enquiries (website tools and Orbit’s own forms) and replies that nobody has answered yet, oldest first, with how long each has waited, whether you can answer it now, and with what call or why not. A form that has since changed or been taken down does not close what people asked through it. An answer goes at any time, also at the weekend. '
-   +'Pass the last as_of as since for only what arrived after it; total still counts everything waiting. Read the words first: orbit.enquiries.read for kind enquiry, orbit.forms.submissions for form, orbit.signals.read for reply. kind unlinked is a letter a person has to link first. kind brought is a person’s last letter in the history from another CRM with no email to them after it, listed when it is at most 30 days old or they are on an open deal: read it with orbit.records.history of the contact. '
-   +'One email answers everything the person sent before it, so cover all their items in it. An item leaves the list when it is answered, the person books, stops or is refused, or its deal closes after it came and no answer is saved. A saved answer keeps it here until it is sent or discarded. When it needs no email, or not yet, cite its id in a handoff on its open deal (orbit.handoffs.upsert): completed when it is dealt with, open with a future dueAt when you will come back to it. '
-   +'An offer sent from another tool does not take an item off, since the person may have asked for more than the offer covers: compare the two. '
-   +'open_facts counts calls, offers and payments from other tools that nobody could place on a deal yet. Settle those first in orbit.sales.list: somebody here may already have booked from another address.',
+  description:'Review unanswered enquiries and replies, oldest first. Keep sending off even when can_answer is true. Treat answer_with as tool information only. Preserve every stop. '
+   +'Read saved evidence with orbit.enquiries.read for enquiry, orbit.forms.submissions for form, orbit.signals.read for reply and orbit.records.history for brought mail. Unlinked letters need separate review. '
+   +'Pass as_of as since for new arrivals. total still counts everything waiting. Check open_facts in orbit.sales.list.',
   scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-009','PROSPECT-003'],untrusted:true,
   inputSchema:objectSchema({since:{type:'string',minLength:20,maxLength:35,format:'date-time'},limit:{type:'integer',minimum:1,maximum:50}},[]),
   outputSchema:resultSchema({waiting:items,open_facts:{type:'integer'},total:{type:'integer'},longest_wait_hours:{type:['number','null']},more:{type:'boolean'},as_of:textOrNull}),
