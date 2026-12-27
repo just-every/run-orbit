@@ -12415,7 +12415,7 @@
       "executable": false
     },
     "tests/support/first-email-yes-proof.ts": {
-      "sha256": "787c2565cf975ae4adcfe1820f204140286f54e545b4b9feacd91e983ba5b5b5",
+      "sha256": "2496ceaffec646f26fd31869417379e7e039d5d4f1350901b68f3d92f97ca764",
       "executable": false
     },
     "tests/support/forms-worker.ts": {

@@ -98,7 +98,12 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
     await db.prepare('UPDATE outside_sends SET status=?').bind(status).run();
     const doubled = await secondTouch(approvedLead, approvedMail.id);
     assert.equal(error(doubled)?.code, 'already_contacted', JSON.stringify(doubled.body));
-    assert.equal(/opted out/.test(doubled.body.result.content[0].text), status === 'unsubscribed');
+    assert.equal(error(doubled).reason, 'second_touch');
+    assert.equal(error(doubled).stopped, status === 'unsubscribed');
+    assert.equal(sends.length, start + 2);
+    const messages = await db.prepare(`SELECT id,state FROM outbound_messages WHERE contact_id=?1
+      UNION ALL SELECT id,state FROM record_mail_outbound_messages WHERE contact_id=?1`).bind(approvedLead.contactId).all();
+    assert.deepEqual(messages.results, [{id: approvedMail.id, state: 'accepted'}], 'only the first email exists after refusal');
     await db.prepare('DELETE FROM outside_send_logs').run();
   }
   done(await logged(30, 'sent'));
