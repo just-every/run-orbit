@@ -17,6 +17,7 @@ const aboutThing="s.source_id=?1 AND s.type IN(SELECT value FROM json_each(?2)) 
 const thingBindings=(source:string,kind:SalesFact['kind'],id:string)=>[source,withLate(things[kind].types),things[kind].path,id] as const;
 
 const explicitRecord='Explicit Orbit record ID';
+export const paymentAssignment=(basis:string|null)=>basis===explicitRecord||basis==='Joined by a person'||basis==='Operator reviewed record link';
 // readFact trims the id but the stored evidence is the original JSON. SQLite's default
 // trim removes only spaces. Match the whitespace and line terminators of String.trim().
 export const paymentIdSql=`trim(json_extract(s.payload_json,'$.data.payment.id'),
@@ -29,7 +30,7 @@ export function paymentDeals(links:readonly {deal_id:string|null;linking_basis:s
  for(const {deal_id,linking_basis} of links){
   if(!deal_id)continue;
   linked.add(deal_id);
-  if(linking_basis===explicitRecord||linking_basis==='Joined by a person'||linking_basis==='Operator reviewed record link')named.add(deal_id);
+  if(paymentAssignment(linking_basis))named.add(deal_id);
  }
  return [...(named.size?named:linked)];
 }

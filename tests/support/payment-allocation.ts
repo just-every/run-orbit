@@ -85,11 +85,11 @@ export async function exercisePaymentAllocation(context:TestContext,security:Sou
   const payment={id:'P-591',offerId:'Q-410',kind:'payment',...price};
   const settlement={eventId:'settlement-591',type:'payment.received',occurredAt:at(12),email,data:{payment}};
   const allocation={...settlement,eventId:'allocation-591',occurredAt:at(13),record:record(south)};
-  const history=async()=>(await f.db.prepare(`SELECT s.id,s.source_event_id,s.occurred_at,s.received_at,s.payload_json,s.payload_hash,s.linking_basis,
+  const history=async(issuer='counterfoil')=>(await f.db.prepare(`SELECT s.id,s.source_event_id,s.occurred_at,s.received_at,s.payload_json,s.payload_hash,s.linking_basis,
    l.record_id,l.linking_basis AS basis,t.payload_json AS activity,r.record_id AS timeline
    FROM signals s JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity'
    JOIN timeline_entries t ON t.id=s.id JOIN timeline_entry_records r ON r.timeline_entry_id=t.id AND r.record_type='opportunity'
-   WHERE s.source_id='counterfoil' AND s.type='payment.received' ORDER BY s.occurred_at`).all()).results;
+   WHERE s.source_id=? AND s.type IN('payment.received','payment.refunded') ORDER BY s.occurred_at`).bind(issuer).all()).results;
   clock.setTime(Date.parse(at(12)));
   const first=await counterfoil(settlement);
   await check([],[first.id]);
@@ -176,6 +176,105 @@ export async function exercisePaymentAllocation(context:TestContext,security:Sou
   await counterfoil({...update,eventId:'disputed-593',occurredAt:at(15),record:record(north),data:{payment:{id:'P-593'}}});
   assert.deepEqual((await dealMoney(f.db,north)).payments,bank.payments,'A dispute in counterfoil leaves the bank receipt alone');
   assert.equal((await sales()).came_in.find(total=>total.currency==='USD')!.received_minor,238000);
+
+  // Six independent tills use the same display name, receipt number and event IDs.
+  // P = payment by address, A = explicit assignment without a price, R = partial refund by address.
+  const orders=['PAR','PRA','APR','ARP','RPA','RAP'];
+  const cases=[];
+  for(const order of orders){
+   clock.setTime(Date.parse(at(16)));
+   const issuer='till-'+order.toLowerCase(),till=await source(issuer,'Till');
+   const address=issuer+'@synthetic.test',buyer=await person('Buyer',address);
+   const sale=async()=>(await f.records.save('opportunity',{title:'Same title',company_id,stage_id:f.stage,value_cents:42537,
+    primary_contact_id:buyer,contact_ids:[buyer]},f.actor)).id;
+   const q1=await sale();
+   await f.records.lifecycle(q1,'won','Signed',f.actor);
+   clock.setTime(Date.parse(at(17)));
+   const q2=await sale();
+   await till({eventId:'stop',type:'email.unsubscribed',subject:'Stop',email:address,occurredAt:at(17)});
+   await till({eventId:'offer',type:'proposal.sent',record:record(q2),occurredAt:at(17),data:{offer:{id:'Q2'}}});
+   const P={eventId:'paid',type:'payment.received',email:address,occurredAt:at(18),data:{payment:{id:'R1',amountMinor:42537,currency:'USD'}}};
+   const A={...P,eventId:'assigned',record:record(q1),occurredAt:at(19),data:{payment:{id:'R1'}}};
+   const R={...P,eventId:'returned',type:'payment.refunded',occurredAt:at(20),data:{payment:{id:'R1',amountMinor:10634,currency:'USD'}}};
+   const events:Record<string,object>={P,A,R},ids:Record<string,string>={};
+   for(const [i,step] of [...order].entries()){
+    clock.setTime(Date.parse(at(21+i)));
+    const seen=await till(events[step]!);
+    assert.equal(seen.linked,true);
+    ids[step]=seen.id;
+   }
+   const saved=await history(issuer),original=saved.find(row=>row.id===ids.R)!;
+   const inferred=order.indexOf('R')<order.indexOf('A');
+   assert.equal(saved.length,3);
+   assert.deepEqual([original.record_id,original.timeline],inferred?[q2,q2]:[q1,q1]);
+   cases.push({order,issuer,till,q1,q2,ids,saved,A,R,inferred});
+  }
+  await f.restart();
+  const receipts=await salesNow(f.db,{since:at(15),limit:20},at(23));
+  const cash=(n:number)=>[{currency:'USD',received_minor:n*42537,returned_minor:n*10634,payments:n,amount_unknown:0}];
+  assert.deepEqual(receipts.came_in,cash(orders.length));
+  for(const {order,issuer,till,q1,q2,ids,saved,R,inferred} of cases){
+   for(const id of [q1,q2]){
+    const current=receipts.deals.find(deal=>deal.id===id)!;
+    assert.equal(current.lifecycle,id===q1?'won':'open');
+    assert.equal(current.contacts[0]!.no_email,true);
+    assert.deepEqual(current.payments.map(p=>[p.signal_id,p.direction,p.amount_minor]),id===q1?[[ids.A,'in',42537],[ids.R,'returned',10634]]:[],order);
+    const filtered=await sales(id);
+    assert.deepEqual(filtered.deals,[current],order);
+    assert.deepEqual(filtered.came_in,id===q1?cash(1):[],order);
+    assert.deepEqual(await dealPayments(f.db,id),current.payments,order);
+   }
+   const kept=await dealMoney(f.db,q1);
+   assert.equal(kept.paid![0]!.amount_minor-kept.refunded![0]!.amount_minor,31903,order);
+   assert.deepEqual(await dealMoney(f.db,q2),{},order);
+   if(inferred)assert.deepEqual((await sales(q2,at(20+order.indexOf('A')))).deals.map(deal=>deal.payments),[[]],order);
+   assert.deepEqual(await till(R),{id:ids.R,replayed:true});
+   assert.deepEqual(await history(issuer),saved);
+  }
+  // A second partial return counts once. A missing amount cannot borrow the receipt's price.
+  const {till,q1,q2,A,R,ids}=cases.find(item=>item.order==='PRA')!;
+  clock.setTime(Date.parse(at(25)));
+  const partial={...R,eventId:'partial',occurredAt:at(24)};
+  const another=await till(partial);
+  assert.deepEqual(await till(partial),{id:another.id,replayed:true});
+  const unknown=await till({...R,eventId:'unknown',occurredAt:at(25),data:{payment:{id:'R1'}}});
+  await f.restart();
+  const returns=await sales(q1,at(23));
+  assert.deepEqual(returns.came_in,[{currency:'USD',received_minor:0,returned_minor:10634,payments:0,amount_unknown:0},
+   {currency:null,received_minor:null,returned_minor:null,payments:0,amount_unknown:1}]);
+  assert.deepEqual(returns.deals[0]!.payments.map(p=>[p.signal_id,p.amount_minor]),[[ids.A,42537],[ids.R,10634],[another.id,10634],[unknown.id,null]]);
+  assert.deepEqual((await dealMoney(f.db,q1)).refunded,[{currency:'USD',amount_minor:21268}]);
+  assert.deepEqual((await sales(q2,at(23))).deals,[],'Later returns on Q1 do not change Q2 again');
+  // An explicit dispute removes the credit and the returns, without losing any cash or affecting another till.
+  clock.setTime(Date.parse(at(26)));
+  await till({...A,eventId:'disputed',occurredAt:at(26),record:record(q2)});
+  await f.restart();
+  for(const id of [q1,q2]){
+   assert.deepEqual(await dealPayments(f.db,id),[]);
+   const disputed=await sales(id);
+   assert.deepEqual(disputed.came_in,[]);
+   assert.ok(disputed.deals[0]!.todo.some(line=>line.includes('Refund')&&line.includes('R1')&&line.includes('no deal')));
+  }
+  const all=await sales(undefined,at(15));
+  assert.deepEqual(all.came_in,[{...cash(6)[0],returned_minor:7*10634},{currency:null,received_minor:null,returned_minor:null,payments:0,amount_unknown:1}]);
+  assert.deepEqual((await sales(cases[0]!.q1)).came_in,cash(1));
+
+  // The same till reuses a number for a deposit and a payment. A return without
+  // a kind cannot choose between them, and a held return is still open.
+  clock.setTime(Date.parse(at(30)));
+  const shared={id:'R2',currency:'USD',amountMinor:42537},back={...shared,amountMinor:10634};
+  const pending=await till({...R,eventId:'held',email:undefined,occurredAt:at(27),data:{payment:{...back,kind:'payment'}}});
+  assert.equal(pending.linked,false);
+  const deposit=await till({...A,eventId:'deposit',record:undefined,occurredAt:at(28),data:{payment:{...shared,kind:'deposit'}}});
+  await till({...R,eventId:'unspecified',occurredAt:at(29),data:{payment:back}});
+  const balance=await till({...A,eventId:'balance',occurredAt:at(30),data:{payment:{...shared,kind:'payment'}}});
+  const separate=await sales(undefined,at(26));
+  assert.deepEqual(separate.came_in,cash(2));
+  assert.ok(separate.open.some(row=>row.signal_id===pending.id));
+  for(const [id,expected] of [[q1,balance.id],[q2,deposit.id]] as const){
+   assert.deepEqual((await dealPayments(f.db,id)).map(p=>p.signal_id),[expected]);
+   assert.ok(separate.deals.find(deal=>deal.id===id)!.todo.some(line=>line.includes('R2')&&line.includes('no deal')));
+  }
   assert.equal(await f.db.prepare('SELECT count(*) AS n FROM outbound_messages').first('n'),0);
  }finally{context.mock.timers.reset();await f.dispose();}
 }

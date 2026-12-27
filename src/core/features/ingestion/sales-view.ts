@@ -3,7 +3,7 @@ import {customerSignalSql} from '../signals/test-events';
 import {stoppedAmong} from '../outreach/company-stop-list';
 import {callTypes,companyDay,companyTime,factOf,offerTypes,paymentTypes,type CallFact,type OfferFact,type PaymentFact} from './sales-facts';
 import {companyZone} from './sales-ingest';
-import {paymentDeals,paymentIdSql} from './sales-targets';
+import {paymentAssignment,paymentDeals,paymentIdSql} from './sales-targets';
 import type {SignalEvent} from './contracts';
 import {quoted} from '../../shared/quoted';
 
@@ -55,7 +55,7 @@ function recordedMoney(row:Row,zone:string):Payment {
 export const sourceKey=(name:string)=>name.trim().normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
 
 type PaymentReport=Row & {payment:PaymentFact};
-interface Allocation {payment:Payment;dealId:string|null;history:Row[];conflict:boolean}
+interface Allocation {payment:Payment;dealId:string|null;history:Row[];links:Row[];conflict:boolean}
 function paymentReports(rows:Row[]):PaymentReport[]{
  return rows.flatMap(row=>{
   const fact=factOf(eventOf(row));
@@ -86,18 +86,34 @@ function receipts(rows:PaymentReport[]){
  });
 }
 
-/** Resolve each receipt once. Which deal it belongs to follows the evidence of allocation,
- * independently of which update supplied its latest amount. */
+/** Keep each movement's amount, dates and signal separate from the links that decide its deal.
+ * An assignment can change what a deal kept without reporting a new refund in that period. */
+function toolAllocations(rows:PaymentReport[],zone:string):Allocation[]{
+ const movements=receipts(rows).map(history=>({history,payment:paymentNow(history,zone)}));
+ const receipt=({history,payment}:typeof movements[number])=>JSON.stringify([history[0]!.source_id,payment.id]);
+ const received=grouped(movements.filter(item=>item.payment.direction==='in').map(item=>({
+  ...item,assignments:item.history.filter(row=>paymentAssignment(row.linking_basis)),
+ })),receipt);
+ return movements.map(item=>{
+  const {payment,history}=item;
+  // Share only assignments. Inferred links would make a new return look like a
+  // change on the displaced deal. A held return stays open until it is linked.
+  const matches=payment.direction==='returned'&&history.some(row=>row.deal_id)
+   ?(received.get(receipt(item))??[]).filter(one=>!payment.kind||!one.payment.kind||one.payment.kind===payment.kind):[];
+  // Without a kind, a deposit and a payment with the same number can lead to different deals.
+  const possible=matches.length>1?[...new Set(matches.flatMap(one=>paymentDeals(one.history)))]:[];
+  const links=matches.length?history.concat(...matches.map(one=>possible.length>1?one.history:one.assignments)):history;
+  const deals=possible.length>1?possible:paymentDeals(links);
+  return {payment,history,links,dealId:deals.length===1?deals[0]!:null,conflict:deals.length>1};
+ });
+}
+
 async function moneyNow(db:D1Database,rows:Row[],zone:string,partial:boolean):Promise<Allocation[]> {
  const money=rows.filter(row=>moneyTypes.includes(row.type));
  if(!money.length)return [];
- const copies=money.filter(byAgent).map(row=>({payment:recordedMoney(row,zone),dealId:row.deal_id,history:[row],conflict:false}));
+ const copies=money.filter(byAgent).map(row=>({payment:recordedMoney(row,zone),dealId:row.deal_id,history:[row],links:[row],conflict:false}));
  const reports=paymentReports(money.filter(row=>!byAgent(row))),visible=new Set(reports.map(row=>row.id));
- const tools=partial?await paymentHistory(db,reports,copies):reports;
- const told=receipts(tools).map(history=>{
-  const deals=paymentDeals(history);
-  return {payment:paymentNow(history,zone),dealId:deals.length===1?deals[0]!:null,history,conflict:deals.length>1};
- });
+ const told=toolAllocations(partial?await paymentHistory(db,reports,copies):reports,zone);
  // The tool replaces a copy made on the same deal or from the same named source, or an open receipt for the same amount.
  const reference=({payment}:Allocation)=>`${payment.direction}|${payment.id}`;
  const sameId=grouped(told,reference);
@@ -107,7 +123,8 @@ async function moneyNow(db:D1Database,rows:Row[],zone:string,partial:boolean):Pr
   if(dealId)return dealId===copy.dealId;
   return !conflict&&payment.amount_minor===copy.payment.amount_minor&&payment.currency===copy.payment.currency;
  });
- return [...told.filter(({history})=>history.some(row=>visible.has(row.id))),...copies.filter(copy=>!copied(copy))]
+ // A single-deal selection may see only the assignment, with the return still in another deal's Activity.
+ return [...told.filter(({links})=>links.some(row=>visible.has(row.id))),...copies.filter(copy=>!copied(copy))]
   .sort(({payment:a},{payment:b})=>a.happened_at.localeCompare(b.happened_at)||a.signal_id.localeCompare(b.signal_id));
 }
 
@@ -177,16 +194,16 @@ export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
  const touched=({received_at,occurred_at}:Row)=>!filter.since||received_at>filter.since||occurred_at>filter.since;
  const money=await moneyNow(db,all,zone,incomplete||!!filter.opportunityId),paymentsByDeal=grouped(money,item=>item.dealId);
  const changed=new Set<string>(),conflicts=new Map<string,string[]>();
- for(const {history,payment,conflict} of money){
+ for(const {links,payment,conflict} of money){
   // A new allocation changes the earlier deal too, even though its Activity stays where it was recorded.
-  const recent=history.some(touched);
-  for(const id of new Set(history.map(row=>row.deal_id))){
+  const recent=links.some(touched);
+  for(const id of new Set(links.map(row=>row.deal_id))){
    if(!id||filter.opportunityId&&filter.opportunityId!==id)continue;
    // The named deal may have no other event in the most recent 5,000.
-   if(!byDeal.has(id))byDeal.set(id,history.filter(row=>row.deal_id===id));
+   if(!byDeal.has(id))byDeal.set(id,links.filter(row=>row.deal_id===id));
    if(recent)changed.add(id);
    if(conflict){
-    const notes=conflicts.get(id)??[],sourceId=history[0]!.source_id;
+    const notes=conflicts.get(id)??[],sourceId=links[0]!.source_id;
     const source=payment.source===sourceId?`source ID ${quoted(sourceId)}`:`${quoted(payment.source)} (source ID ${quoted(sourceId)})`;
     notes.push(`${payment.direction==='in'?'Payment':'Refund'} ${quoted(payment.id)} from ${source} has conflicting deal links. It counts once overall and on no deal. Check the receipt and Activity with the owner. Do not record it again.`);
     conflicts.set(id,notes);
