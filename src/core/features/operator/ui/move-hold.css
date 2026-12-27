@@ -1,0 +1,14 @@
+.move-hold {
+  display: grid;
+  gap: 8px;
+  max-width: 76ch;
+  padding: 14px 18px;
+  border-left: 4px solid var(--ob-tangerine-deep);
+  background: var(--ob-tangerine-soft);
+  color: var(--ob-ink);
+  font-size: 15.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.move-hold p { margin: 0; }
+.move-hold a { text-decoration: underline; text-underline-offset: .15em; }

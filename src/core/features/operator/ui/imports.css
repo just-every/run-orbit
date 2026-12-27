@@ -1,7 +1,7 @@
 /* Content layout converted by 12ui from import-wizard/candidates/A.png, drawn in Orbit's brand (tokens.css): ink steps,
    a card panel, pill controls and the ink primary. Native OperatorShell supplies navigation. */
 .crm-import .crm-workspace{margin:36px 0 0}
-.crm-import .crm-steps{display:flex;align-items:center;margin:0;padding:0;list-style:none;width:520px;max-width:100%;color:var(--ob-muted)}
+.crm-import .crm-steps{display:flex;align-items:center;margin:24px 0 0;padding:0;list-style:none;width:520px;max-width:100%;color:var(--ob-muted)}
 .crm-import .crm-steps li{display:flex;align-items:center;gap:10px;flex:1;position:relative;font-size:15px;font-weight:500}
 .crm-import .crm-steps li:not(:last-child)::after{content:'';height:1.5px;background:var(--ob-line-strong);flex:1;margin-right:10px}
 .crm-import .crm-steps li:last-child{flex:0 0 auto}
@@ -9,7 +9,7 @@
 .crm-import .current{color:var(--ob-ink);font-weight:650}
 .crm-import .current .number{background:var(--ob-ink);border-color:var(--ob-ink);color:var(--ob-paper)}
 .crm-import .crm-intro{color:var(--ob-body);font-size:15.5px;line-height:1.55;margin:30px 0 22px;max-width:600px}
-.crm-import .crm-intro strong{font-weight:650;color:var(--ob-ink)}
+.crm-import #import-history{scroll-margin-top:80px}
 .crm-import .crm-panel{padding:26px 28px 28px;border:1.5px solid var(--ob-ink);border-radius:var(--ob-radius);background:var(--ob-card);box-shadow:var(--app-shadow)}
 .crm-import fieldset{border:0;padding:0;margin:0;min-width:0}
 .crm-import legend,.crm-import .section-label{font-size:16px;line-height:1.3;font-weight:700;color:var(--ob-ink);padding:0;margin:0 0 12px}

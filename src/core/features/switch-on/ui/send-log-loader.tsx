@@ -48,16 +48,17 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
   }
 
   return <form className="switch-on-loader" onSubmit={event=>void load(event)}>
+    <p id={id+'-warning'}><strong>Do not choose a file.</strong> Selection starts a preview. Skip daily, empty and corrected exports.</p>
     <label htmlFor={id}>Export from your old tool (CSV)</label>
-    <input id={id} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" disabled={busy} onChange={event=>void choose(event.target.files?.[0])}/>
-    <p className="switch-on-quiet">Include a recipient and check the status of each send. Use one recipient per row if a stop applies to only one person. Preview changes nothing. Loading creates no contacts and sends nothing.</p>
+    <input id={id} aria-describedby={id+'-warning'} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" disabled={busy} onChange={event=>void choose(event.target.files?.[0])}/>
     {busy && !preview && <OperatorState>Reading the file…</OperatorState>}
     {error && <OperatorState kind="error">{error}</OperatorState>}
     {notice && <OperatorState>{notice}</OperatorState>}
     {file && preview && <section className="switch-on-preview" aria-label="How the file was read">
       <h3>{count(preview.sends,'send')} to {count(preview.people,'person','people')}, from {count(preview.rows,'row')}</h3>
-      {preview.alreadyLoaded && <p>This file is already loaded. This preview shows how Orbit reads it today. Loading it again, even under a new name, changes nothing. Check for missed stops.</p>}
-      {!!preview.stopped && <p>{count(preview.stopped,'address','addresses')} marked to stop. A new file sets <strong>Do not contact</strong> even on unsent rows. Check waiting drafts and queued follow-ups. Mail already in progress may still arrive. Removing the file keeps these stops.</p>}
+      <p><strong>Stop here.</strong> Do not load or repeat this preview. Changing the date order runs it again.</p>
+      {preview.alreadyLoaded && <p>This file is already loaded. Earlier counts can differ. Check for missed stops without reloading it.</p>}
+      {!!preview.stopped && <p>{count(preview.stopped,'address','addresses')} marked to stop. Even unsent rows can carry stops. Keep <strong>Do not contact</strong> in force. Check waiting drafts and queued follow-ups. Mail already in progress may still arrive.</p>}
       <StopRows reading={preview}/>
       <p>The file reports replies from {count(preview.replied ?? 0,'address','addresses')}. A reported reply gives no permission to email.</p>
       <p>Read {Object.entries(preview.columns).map(([field,column])=>`${fieldWords[field]} from “${column}”${preview.guessed.includes(field) ? ' (guessed from its contents)' : ''}`).join(', ')}.
@@ -70,6 +71,7 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
       <RowReports reports={preview.reports}/>
       {preview.sample.length>0 && <div className="switch-on-sample" tabIndex={0} role="region" aria-label="First sends in the file"><table><thead><tr><th>Row</th><th>Recipient</th><th>Sent</th><th>Subject</th></tr></thead>
         <tbody>{preview.sample.map((send,index)=><tr key={index}><td>{send.row}</td><td>{send.email}</td><td>{when({at:send.sentAt,dayOnly:send.dayOnly})}</td><td>{send.subject ?? '—'}</td></tr>)}</tbody></table></div>}
+      <p>Keep sending off. Do not load this file.</p>
       <button type="submit" className="operator-primary-button" disabled={busy || preview.alreadyLoaded || (!preview.sends && !preview.stopped)}>{busy ? 'Loading…' : preview.alreadyLoaded ? 'Already loaded' : `Load ${summary(preview)}`}</button>
     </section>}
   </form>;

@@ -1,4 +1,5 @@
 import {useCallback,useState} from 'react';
+import {MoveHold} from '../../operator/ui/move-hold';
 import {OperatorShell,OperatorState} from '../../operator/ui/operator-shell';
 import {recordsRequest} from '../../operator/ui/records-api';
 import {useOperatorResource} from '../../operator/ui/use-operator-resource';
@@ -19,21 +20,23 @@ export function SwitchOnPage() {
   const resource = useOperatorResource(`switch-on${search}`,useCallback(()=>recordsRequest<SwitchOnPlan>(`switch-on${search}`),[search])), plan = resource.data;
   return <OperatorShell eyebrow={<a href="/app/settings/mail">Mail</a>} title="Before you switch on">
     <div className="switch-on">
+      <MoveHold/>
       {resource.loading && <OperatorState>Loading the plan…</OperatorState>}
       {resource.error && <OperatorState kind="error">{resource.error.message}</OperatorState>}
       {plan && <>
-        {from && to && <p>Everyone your old tool wrote to, or the plan would have, from {day(from)} to {day(to)}. <a href="/app/settings/mail/switch-on">Show the whole plan</a></p>}
+        {from && to && <p>Recorded sends and planned mail from {day(from)} to {day(to)}. <a href="/app/settings/mail/switch-on">Show the whole plan</a></p>}
         <Summary plan={plan}/>
         <Needs plan={plan}/>
         {plan.oldTool && plan.asOf<plan.oldTool.stoppedFrom && <OldToolChoice sendsUntil={plan.oldTool.sendsUntil} waits={Boolean(plan.oldTool.firstEmailsHeld)} onChanged={resource.reload}/>}
         <section id="send-logs" className="operator-surface settings-card" aria-labelledby="send-logs-title">
           <h2 id="send-logs-title">What your old tool already sent</h2>
+          <p><strong>Do not replace or remove any send log.</strong> A saved send may be the only link to a former address. Check stops in every sender and the relay, including failed sends and extra addresses.</p>
           {plan.logs.length>0 && <ul className="switch-on-logs">{plan.logs.map(log=><Log key={log.id} log={log} onRemoved={resource.reload}/>)}</ul>}
           <SendLogLoader onLoaded={resource.reload}/>
         </section>
         <section className="switch-on-people" aria-labelledby="switch-on-people-title">
           <h2 id="switch-on-people-title">What would be sent, person by person</h2>
-          {!plan.people.length && <p>No proposals, drafts or scheduled messages yet. Ask your sales manager to show you what it would send, or save a draft on a deal.</p>}
+          {!plan.people.length && <p>No proposals, drafts or scheduled messages here. Leave the plan as it is.</p>}
           {groups.map(([standing,title])=>{
             const people = plan.people.filter(person=>person.standing===standing);
             return people.length ? <section key={standing} className="switch-on-group" aria-label={title}><h3 className="switch-on-group__title">{title} <span>{people.length}</span></h3>
@@ -59,22 +62,22 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
       : coverage?.from && coverage.to ? <>Your loaded files run from {day(coverage.from)} to {day(coverage.to)}. Sends outside those dates{logs.length>1 && ', or in a gap between files,'} are unknown.</> : 'Your loaded files have no readable times, so their dates are unknown.'}
       {counts.logOnly>0 && ` ${count(counts.logOnly,'other person','other people')} in your files ${counts.logOnly===1 ? 'is' : 'are'} not in this plan.`}</p>
     {notes?.summary && <p className="switch-on-note">{notes.by ?? 'Your manager'}: {notes.summary}</p>}
-    <p className="settings-card__line">This page sends nothing and enrols nobody.</p>
+    <p className="settings-card__line">Check saved drafts, approvals, scheduled mail and in-flight outcomes with the owner. Mail already submitted can still arrive.</p>
   </section>;
 }
 
 function Needs({plan}:{plan:SwitchOnPlan}) {
   const {logs,counts,coverage,oldTool,senderReady,notes} = plan, untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
   const needs = [
-    !logs.length && <><a href="#send-logs">Load an export</a> of what your old tool has sent.</>,
-    counts.contacted>0 && <>Decide what happens to the {count(counts.contacted,'person','people')} already contacted. An agent needs your approval for another first email. It can still answer later enquiries and replies unless a stop applies.</>,
-    oldTool?.outOfDate && <>Your old tool still sends until {day(oldTool.sendsUntil)}. Export what it sent and load the file: until Orbit knows its sends up to today, no agent starts an email.</>,
-    logs.length>0 && !oldTool && <>Stop your old tool, then load one last export before switching on.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
-    untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. Load and check a corrected file before removing the old one.</>,
-    !senderReady && <>Set up the <a href="/app/settings/mail#mail-sender">mail sender</a>. Orbit cannot send yet.</>,
-    ...(notes?.needs ?? []).map(need=><>{notes?.by ?? 'Your manager'} asks: {need}</>),
+    !logs.length && <>Check the old tool’s own history with the owner. Do not load an export.</>,
+    counts.contacted>0 && <>Check prior sends for {count(counts.contacted,'person','people')} already contacted. Leave approvals paused.</>,
+    oldTool?.outOfDate && <>The log is out of date. Stop sequences in the old tool now, even if its last day is {day(oldTool.sendsUntil)}. Skip daily updates.</>,
+    logs.length>0 && !oldTool && <>Keep the old tool off. Do not load a final export.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
+    untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. Check independently. Leave the file unchanged.</>,
+    !senderReady && <>Leave the <a href="/app/settings/mail#mail-sender">mail sender</a> off.</>,
+    ...(notes?.needs ?? []).map(need=><>Saved request from {notes?.by ?? 'your manager'} (on hold): {need}</>),
   ].filter(Boolean);
-  return needs.length ? <section className="operator-surface settings-card" aria-labelledby="switch-on-needs"><h2 id="switch-on-needs">What is needed from you</h2>
+  return needs.length ? <section className="operator-surface settings-card" aria-labelledby="switch-on-needs"><h2 id="switch-on-needs">What to check while sending is off</h2>
     <ul className="switch-on-needs">{needs.map((need,index)=><li key={index}>{need}</li>)}</ul></section> : null;
 }
 
@@ -88,10 +91,10 @@ function OldToolChoice({sendsUntil,waits,onChanged}:{sendsUntil:string;waits:boo
     finally { setBusy(false); }
   }
   return <section className="operator-surface settings-card" aria-labelledby="old-tool-title">
-    <h2 id="old-tool-title">Your old tool sends until {day(sendsUntil)}</h2>
-    <p className="settings-card__line">Orbit learns whom it wrote to only when you load its next file. Until then both can write to the same person on the same day.</p>
+    <h2 id="old-tool-title">Last day on file for the old tool · {day(sendsUntil)}</h2>
+    <p className="settings-card__line">Stop scheduled mail in the old tool itself. Removing a seller’s access can leave it running. Do not lift a hold here.</p>
     <label><input type="checkbox" checked={waits} disabled={busy} onChange={event=>void choose(event.target.checked)}/> No first emails until it has stopped</label>
-    <p className="switch-on-quiet">Orbit then sends nobody a first email until that day has passed, whether you, a schedule or an agent sends it. Answers to people who wrote to you and follow-ups in a conversation still go.</p>
+    <p className="switch-on-quiet">This first-email hold can expire. It does not cover replies or all follow-ups. Keep every sender off.</p>
     {error && <OperatorState kind="error">{error}</OperatorState>}
   </section>;
 }
@@ -106,13 +109,13 @@ function Log({log,onRemoved}:{log:LoadedLog;onRemoved:()=>void}) {
   return <li>
     <div><strong>{log.name}</strong>
       <p>{count(log.sends,'send')} to {count(log.people,'person','people')}{log.coveredFrom && log.coveredTo ? `, ${day(log.coveredFrom)} to ${day(log.coveredTo)}` : ''}. Loaded {day(log.loadedAt)}{log.loadedBy ? ` by ${log.loadedBy}` : ''}.</p>
-      {log.reading.stopped===undefined && <p>Loaded before Orbit checked for stops. This file still has its old counts. Keep sending off. Preview the original, check old and current addresses, then load and check a corrected file before removing this one.</p>}
+      {log.reading.stopped===undefined && <p>Loaded before Orbit checked for stops. Missing counts mean unknown. Compare old and current addresses with the owner. Do not preview, correct or remove this file.</p>}
       {log.reading.stopped!==undefined && <p>At load time, {count(log.reading.stopped,'address','addresses')} marked to stop and {count(log.reading.replied ?? 0,'address','addresses')} with a reported reply.</p>}
       <StopRows reading={log.reading}/>
       {log.reading.reports.length>0 && <details><summary>{count(new Set(log.reading.reports.flatMap(item=>item.rows)).size,'row')} to check</summary><RowReports reports={log.reading.reports}/></details>}
       {error && <OperatorState kind="error">{error}</OperatorState>}
     </div>
-    {confirming ? <div className="switch-on-confirm"><p>Remove it? Orbit forgets sends held only here. Check missing stops and moved contacts first. Recorded stops stay in place.{log.reading.firstEmailsWait && ' If no other file names your old tool’s last day, first emails no longer wait for it.'}</p><button type="button" disabled={busy} onClick={()=>void remove()}>Remove file</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setConfirming(false)}>Keep it</button></div>
+    {confirming ? <div className="switch-on-confirm"><p>Choose <strong>Keep it</strong>. Removing this log loses sends held only here and can hide a former address. Preserve every stop.{log.reading.firstEmailsWait && ' If no other file names your old tool’s last day, first emails no longer wait for it.'}</p><button type="button" disabled={busy} onClick={()=>void remove()}>Remove file</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setConfirming(false)}>Keep it</button></div>
       : <button type="button" className="operator-text-button" aria-label={`Remove ${log.name}`} onClick={()=>setConfirming(true)}>Remove</button>}
   </li>;
 }

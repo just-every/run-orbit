@@ -21,10 +21,10 @@ const icons = {
   files: <svg viewBox="0 0 24 24" aria-hidden="true"><path {...stroke} d="M8 7V3h8l4 4v11h-4M16 3v4h4M4 7h8l4 4v10H4zM12 7v4h4" /></svg>,
 };
 const ways = [
-  { href: '/app/settings/capture/connect/calendar', icon: icons.calendar, title: 'Calendar link', text: 'Paste your calendar’s private iCal address. Works with Google, Outlook and Apple calendars.' },
-  { href: '/app/settings/capture/connect/google', icon: icons.google, title: 'Google account', text: 'Read the Gmail labels and calendars you choose. About 10 minutes in Google Cloud.' },
-  { href: '/app/settings/capture/connect/microsoft', icon: icons.microsoft, title: 'Microsoft account', text: 'Read the Outlook folders and calendars you choose. About 10 minutes in Microsoft Entra.' },
-  { href: '/app/settings/capture/connect/files', icon: icons.files, title: 'Mail and calendar files', text: 'Upload .eml, mbox or .ics files.' },
+  { href: '/app/settings/capture/connect/calendar', icon: icons.calendar, title: 'Calendar link', text: 'Private iCal feeds from Google, Outlook and Apple calendars.' },
+  { href: '/app/settings/capture/connect/google', icon: icons.google, title: 'Google account', text: 'Gmail labels and Google calendars.' },
+  { href: '/app/settings/capture/connect/microsoft', icon: icons.microsoft, title: 'Microsoft account', text: 'Outlook folders and Microsoft calendars.' },
+  { href: '/app/settings/capture/connect/files', icon: icons.files, title: 'Mail and calendar files', text: 'File formats include .eml, mbox and .ics.' },
 ];
 
 function OtherWays({ title, skip }: { title: string; skip?: string }) {
@@ -41,23 +41,22 @@ function OtherWays({ title, skip }: { title: string; skip?: string }) {
 function Start({ forward }: { forward: Overview['forward'] }) {
   const ready = forward.configured && forward.available;
   return <>
-    <p className="settings-card__line">Orbit reads customer mail and meetings to stop outreach on a reply and to suggest updates you approve.</p>
     <section className="capture-start" aria-labelledby="capture-start-heading">
       <span className="capture-start__icon">{icons.mail}</span>
       <div className="capture-start__main">
         <h3 id="capture-start-heading">Your {publicProductConfig.name} address</h3>
-        <p>Send customer mail to a private address and Orbit files it against the right contact.</p>
+        <p>Leave forwarding off. A captured message gives no permission to send.</p>
         {ready ? <form method="post" action="/api/v1/capture/forward"><button className="orbit-button orbit-button--primary capture-start__button" type="submit">Create my {publicProductConfig.name} address</button></form>
           : <a className="orbit-button orbit-button--primary capture-start__button" href="/app/settings/capture/connect/address">Get my {publicProductConfig.name} address</a>}
-        {ready ? null : <p className="capture-note">A one-time step first: the address needs Orbit hosted on Cloudflare with a domain of your own. Without one, use the calendar link, a file upload, or Google or Microsoft below.</p>}
+        {ready ? null : <p className="capture-note">Receiving mail requires Orbit hosted on Cloudflare with a domain of your own.</p>}
       </div>
       <ol className="capture-start__hints">
-        <li><span aria-hidden="true">1</span>Copy your address</li>
-        <li><span aria-hidden="true">2</span>Bcc it when you write to a customer, or forward a thread</li>
-        <li><span aria-hidden="true">3</span>Orbit files it. You approve any changes.</li>
+        <li><span aria-hidden="true">1</span>Keep intake paused</li>
+        <li><span aria-hidden="true">2</span>Check earlier replies and stops</li>
+        <li><span aria-hidden="true">3</span>Leave approvals paused</li>
       </ol>
     </section>
-    <OtherWays title="Other ways to connect" />
+    <OtherWays title="For a future connection only" />
   </>;
 }
 
@@ -75,9 +74,9 @@ function Daily({ data, onChanged, focus }: { data: Overview; onChanged: () => vo
       {data.sources.map((source) => <CaptureSource key={source.id} source={source} onChanged={onChanged} receivesMail={data.forward.configured && data.forward.available} />)}
     </section>
     {!hasAddress ? <section className="capture-ways-list" aria-labelledby="capture-address-way"><h3 id="capture-address-way">Add your {publicProductConfig.name} address</h3><ul><li>
-      <span className="capture-ways-list__icon">{icons.mail}</span><h3>{publicProductConfig.name} address</h3><p>Bcc or forward customer mail to a private address. No setup in Google or Microsoft.</p>
+      <span className="capture-ways-list__icon">{icons.mail}</span><h3>{publicProductConfig.name} address</h3><p>Do not Bcc or forward customer mail to this address.</p>
       <a href="/app/settings/capture/connect/address" aria-label={`Set up your ${publicProductConfig.name} address`}>Set up <span aria-hidden="true">→</span></a></li></ul></section> : null}
-    <OtherWays title="Connect another" />
+    <OtherWays title="For a future connection only" />
   </>;
 }
 
@@ -110,6 +109,7 @@ export function CaptureSettings() {
   return <>
     <section className="operator-surface settings-card capture-card" aria-labelledby="capture-mail-meetings">
       <h2 id="capture-mail-meetings">Mail and meetings</h2>
+      <p className="settings-card__line"><strong>Pause automatic pulls, mail forwarding and calendar sync.</strong> Skip connections, uploads and rehearsals with customer data. Keep sending off and preserve every stop. Check existing history only. <a href="/moving-guide.html">Moving guide</a></p>
       {notice ? <OperatorState>{notice}</OperatorState> : null}
       {error ? <OperatorState kind="error">{error}</OperatorState> : null}
       {overview.loading ? <OperatorState>Loading Capture…</OperatorState> : null}

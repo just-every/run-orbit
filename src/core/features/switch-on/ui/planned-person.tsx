@@ -42,7 +42,7 @@ export function PlannedPersonCard({person,logged,logEnds}:{person:PlannedPerson;
     <section><h4>Would be sent</h4>{person.planned.length ? <ol>{person.planned.map(send=><Planned key={send.kind+send.id} person={person} send={send} logEnds={logEnds}/>)}</ol> : <p>Nothing planned.</p>}</section>
     <section><h4>Already sent</h4>
       {person.actual.length ? <ol>{person.actual.map(send=><Actual key={send.source+send.id} send={send}/>)}</ol>
-        : <p>{logged ? 'No send in the files you loaded.' : 'Unknown until you load a send log.'}</p>}
+        : <p>{logged ? 'No send in the files you loaded.' : 'Unknown. Check the original sender’s history.'}</p>}
       {person.replies.length>0 && <p>Reply received {person.replies.map(at=>day(at)).join(', ')}.</p>}
     </section>
   </article>;

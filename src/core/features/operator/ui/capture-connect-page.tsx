@@ -15,11 +15,11 @@ import { CaptureScope } from './capture-scope';
 import type { CaptureProviderDirectory, CaptureSource } from './capture-types';
 
 const titles: Record<string, { title: string; lead: string }> = {
-  address: { title: `Send mail to ${publicProductConfig.name}`, lead: 'The quickest way to start: no setup in Google or Microsoft.' },
-  calendar: { title: 'Add your calendar', lead: 'Paste the private link your calendar already offers. No setup in Google or Microsoft.' },
-  google: { title: 'Connect your Google account', lead: 'Google asks every app that reads Gmail to have its own sign-in key. You make one in Google Cloud once. It takes about 10 minutes and costs nothing.' },
-  microsoft: { title: 'Connect your Microsoft account', lead: 'Microsoft asks every app that reads Outlook to be registered. You register Orbit once in Microsoft Entra. It takes about 10 minutes and costs nothing.' },
-  files: { title: 'Upload mail and calendar files', lead: 'Bring in history you exported from any mail or calendar app.' },
+  address: { title: `Send mail to ${publicProductConfig.name}`, lead: 'Do not create an address, forward customer mail or test with a customer file.' },
+  calendar: { title: 'Add your calendar', lead: 'Do not add a calendar link. Pause existing calendar pulls.' },
+  google: { title: 'Connect your Google account', lead: 'Do not connect or resume Gmail or Google Calendar. Leave automatic pulls paused.' },
+  microsoft: { title: 'Connect your Microsoft account', lead: 'Do not connect or resume Outlook or Microsoft calendars. Leave automatic pulls paused.' },
+  files: { title: 'Upload mail and calendar files', lead: 'Do not upload, reload or preview mail or calendar files, even for a rehearsal.' },
 };
 
 function useSources() {
@@ -35,11 +35,11 @@ function useSources() {
 function ChooseScope({ sourceId }: { sourceId: string | null }) {
   const sources = useSources();
   const source = sources.data?.find((item) => item.id === sourceId);
-  if (!sourceId) return <p className="capture-guide__lead">Finish step 5 first. After you approve Orbit, you come back here to choose exactly which mail and calendars Orbit reads. Until you save a choice, Orbit reads nothing.</p>;
+  if (!sourceId) return <p className="capture-guide__lead">Do not finish step 5 or start a pull while intake is on hold.</p>;
   if (sources.error) return <OperatorState kind="error">{sources.error.message}</OperatorState>;
   if (!source) return <OperatorState>Loading your connection…</OperatorState>;
   return <>
-    <p className="capture-guide__lead">Connected. Choose at least one label, folder or calendar; Orbit reads only what you tick.</p>
+    <p className="capture-guide__lead">Connected. Do not start a pull or expand the selection.</p>
     <CaptureScope source={source} busy={false} onBusyChange={() => {}} onScopeChanged={() => {}} onChanged={() => window.location.assign(`/app/settings/capture?scopeSaved=${encodeURIComponent(source.id)}`)} />
   </>;
 }
@@ -80,7 +80,7 @@ export function CaptureConnectPage() {
   if (!page) return <OperatorShell eyebrow="Capture" title="Not found"><OperatorState kind="error">There is no such way to connect. <a href="/app/settings/capture">Back to Capture</a></OperatorState></OperatorShell>;
   const error = search.get('error') ?? undefined;
   return <OperatorShell eyebrow={<nav className="capture-breadcrumb" aria-label="Breadcrumb"><a href="/app/settings/capture">Capture</a> <span aria-hidden="true">/</span> <span aria-current="page">{page.title}</span></nav>} title={page.title}>
-    <p className="capture-lead">{page.lead}</p>
+    <p className="capture-lead"><strong>{page.lead}</strong> Keep sending off and preserve every stop. Use the steps below only after a release lifts the <a href="/moving-guide.html">hold</a>.</p>
     {method === 'google' || method === 'microsoft' ? <ProviderGuide key={method} method={method} search={search} />
       : method === 'address' ? <CaptureAddressSetup error={error} />
       : method === 'calendar' ? <CaptureCalendarSetup error={error} />

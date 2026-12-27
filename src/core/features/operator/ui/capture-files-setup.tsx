@@ -40,7 +40,7 @@ export function CaptureFilesSetup({ error: initialError }: { error?: string }) {
   ] : [];
   return <div className="capture-panel capture-panel--primary capture-upload">
     <h2>Upload mail and calendar files</h2>
-    <p>Export messages as .eml files or a whole mailbox as mbox (Gmail: Google Takeout; Apple Mail: Export Mailbox; Thunderbird: Save As), and calendars as .ics. Orbit keeps messages and meetings with your contacts; nothing is sent.</p>
+    <p>Leave the file picker empty. Check earlier messages and meetings on the linked records.</p>
     <form className="capture-upload__form" method="post" action="/api/v1/capture/imports" encType="multipart/form-data" onSubmit={add}>
       <label>Mail (.eml or mbox) and calendar (.ics) files<input type="file" name="files" multiple required accept=".eml,.mbox,.ics,message/rfc822,application/mbox,text/calendar" /></label>
       <label className="capture-checkbox"><input type="checkbox" name="includeUnknown" /> Also keep messages with no known contact or company, for this upload only. They wait in the unlinked queue.</label>
