@@ -263,7 +263,7 @@ jobs:
         run: node scripts/verification-ci.mjs --light
   full-push-proof:
     needs: [plan, verify]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && needs.plan.outputs.tier == 'push' && needs.plan.outputs.coverage == 'full' && needs.verify.result == 'success'
+    if: always() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && needs.plan.outputs.tier == 'push' && needs.plan.outputs.coverage == 'full' && needs.verify.result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - run: test '${{ needs.verify.result }}' = success
