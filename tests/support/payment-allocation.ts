@@ -9,7 +9,7 @@ import {dealMoney} from '../../src/core/features/refunds/ledger';
 import type {SourceSecurity} from '../../src/core/platform/source-security';
 import {launchFixture} from './launch-fixture';
 
-const at=(day:number)=>`2026-12-${String(day).padStart(2,'0')}T12:00:00.000Z`;
+const at=(day:number)=>new Date(Date.UTC(2026,11,day,12)).toISOString();
 const record=(id:string)=>({type:'opportunity',id});
 const price={currency:'USD',amountMinor:68000};
 const totals=(payments:number)=>payments?[{currency:'USD',received_minor:payments*68000,returned_minor:0,payments,amount_unknown:0}]:[];
@@ -92,7 +92,10 @@ export async function exercisePaymentAllocation(context:TestContext,security:Sou
    WHERE s.source_id=? AND s.type IN('payment.received','payment.refunded') ORDER BY s.occurred_at`).bind(issuer).all()).results;
   clock.setTime(Date.parse(at(12)));
   const first=await counterfoil(settlement);
-  await check([],[first.id]);
+  const unresolved=await check([],[],1);
+  assert.deepEqual(unresolved.unassigned.map(p=>[p.signal_id,p.source_id,p.id,p.offer_id,p.amount_minor]),
+   [[first.id,'counterfoil','P-591','Q-410',68000]]);
+  assert.ok(unresolved.deals.find(deal=>deal.id===north)!.todo.includes(unresolved.unassigned[0]!.next));
   const [inferred]=await history();
   assert.equal(inferred!.basis,'Exact address and the only open deal');
   assert.equal(inferred!.record_id,north);
@@ -100,6 +103,7 @@ export async function exercisePaymentAllocation(context:TestContext,security:Sou
   clock.setTime(Date.parse(at(13)));
   const explicit=await counterfoil(allocation);
   const corrected=await check([explicit.id],[]);
+  assert.deepEqual(corrected.unassigned,[]);
   assert.deepEqual(corrected.open,[]);
   assert.equal(corrected.deals.find(deal=>deal.id===south)!.payments[0]!.offer_id,'Q-410');
   assert.deepEqual((await sales(undefined,at(12))).deals,corrected.deals,'A returning reader sees both the credit and its removal');
@@ -219,6 +223,7 @@ export async function exercisePaymentAllocation(context:TestContext,security:Sou
     assert.equal(current.lifecycle,id===q1?'won':'open');
     assert.equal(current.contacts[0]!.no_email,true);
     assert.deepEqual(current.payments.map(p=>[p.signal_id,p.direction,p.amount_minor]),id===q1?[[ids.A,'in',42537],[ids.R,'returned',10634]]:[],order);
+   assert.deepEqual(current.retained,id===q1?[{currency:'USD',amount_minor:31903}]:[],order);
     const filtered=await sales(id);
     assert.deepEqual(filtered.deals,[current],order);
     assert.deepEqual(filtered.came_in,id===q1?cash(1):[],order);
@@ -244,6 +249,7 @@ export async function exercisePaymentAllocation(context:TestContext,security:Sou
    {currency:null,received_minor:null,returned_minor:null,payments:0,amount_unknown:1}]);
   assert.deepEqual(returns.deals[0]!.payments.map(p=>[p.signal_id,p.amount_minor]),[[ids.A,42537],[ids.R,10634],[another.id,10634],[unknown.id,null]]);
   assert.deepEqual((await dealMoney(f.db,q1)).refunded,[{currency:'USD',amount_minor:21268}]);
+  assert.deepEqual(returns.deals[0]!.retained,[{currency:'USD',amount_minor:null},{currency:null,amount_minor:null}]);
   assert.deepEqual((await sales(q2,at(23))).deals,[],'Later returns on Q1 do not change Q2 again');
   // An explicit dispute removes the credit and the returns, without losing any cash or affecting another till.
   clock.setTime(Date.parse(at(26)));
@@ -268,13 +274,118 @@ export async function exercisePaymentAllocation(context:TestContext,security:Sou
   const deposit=await till({...A,eventId:'deposit',record:undefined,occurredAt:at(28),data:{payment:{...shared,kind:'deposit'}}});
   await till({...R,eventId:'unspecified',occurredAt:at(29),data:{payment:back}});
   const balance=await till({...A,eventId:'balance',occurredAt:at(30),data:{payment:{...shared,kind:'payment'}}});
+  assert.deepEqual(await dealPayments(f.db,q2),[],'An address alone cannot assign a deposit');
+  assert.deepEqual((await dealPayments(f.db,q1)).map(p=>p.signal_id),[balance.id],'A kindless return may still belong to the deposit');
+  assert.ok((await sales(q2)).unassigned.some(p=>p.signal_id===deposit.id));
+  const assignedDeposit=await till({...A,eventId:'deposit-allocation',record:record(q2),occurredAt:at(30),data:{payment:{id:'R2',kind:'deposit'}}});
   const separate=await sales(undefined,at(26));
   assert.deepEqual(separate.came_in,cash(2));
   assert.ok(separate.open.some(row=>row.signal_id===pending.id));
-  for(const [id,expected] of [[q1,balance.id],[q2,deposit.id]] as const){
+  for(const [id,expected] of [[q1,balance.id],[q2,assignedDeposit.id]] as const){
    assert.deepEqual((await dealPayments(f.db,id)).map(p=>p.signal_id),[expected]);
    assert.ok(separate.deals.find(deal=>deal.id===id)!.todo.some(line=>line.includes('R2')&&line.includes('no deal')));
   }
+
+  // S is a signature naming Q1. Only A assigns the receipt. Cover all six
+  // orders of S/P/A and of P/R/A, pausing after SP and PS to check each book.
+  const full=()=>salesNow(f.db,{limit:100},at(39));
+  const beforeBooks=await full();
+  const books=[];
+  for(const order of ['SPRA','PSRA','PARS','APSR','ASRP','RPSA','RSAP']){
+   const issuer='desk-'+order.toLowerCase(),post=await source(issuer,'Till');
+   const address=issuer+'@synthetic.test',buyer=await person('Buyer',address);
+   const amount=order.endsWith('RA')?68003:71489,returned=15423;
+   const sale=async()=>(await f.records.save('opportunity',{title:'Same price',company_id,stage_id:f.stage,value_cents:amount,
+    primary_contact_id:buyer,contact_ids:[buyer]},f.actor)).id;
+   clock.setTime(Date.parse(at(31)));
+   const earlier=await sale();
+   await f.records.lifecycle(earlier,'won','Signed',f.actor);
+   clock.setTime(Date.parse(at(32)));
+   const later=await sale(),assignedTo=order==='SPRA'?later:earlier;
+   await post({eventId:'stop',type:'email.unsubscribed',subject:'Stop',email:address,occurredAt:at(32)});
+   const price={currency:'USD',amountMinor:amount};
+   await post({eventId:'sent',type:'proposal.sent',record:record(later),occurredAt:at(32),data:{offer:{id:'Q2',...price}}});
+   const events:Record<string,object>={
+    S:{eventId:'signed',type:'proposal.signed',record:record(earlier),occurredAt:at(31),data:{offer:{id:'Q1',...price}}},
+    P:{eventId:'paid',type:'payment.received',email:address,occurredAt:at(33),data:{payment:{id:'R1',offerId:'Q1',...price}}},
+    A:{eventId:'assigned',type:'payment.received',record:record(assignedTo),occurredAt:at(34),data:{payment:{id:'R1'}}},
+    R:{eventId:'returned',type:'payment.refunded',email:address,occurredAt:at(35),data:{payment:{id:'R1',amountMinor:returned,currency:'USD'}}},
+   };
+   const ids:Record<string,string>={};
+   const deliver=async(step:string)=>{
+    clock.setTime(Date.parse(at(36+order.indexOf(step))));
+    const seen=await post(events[step]!);
+    assert.equal(seen.linked,true,order);
+    ids[step]=seen.id;
+   };
+   for(const step of order.endsWith('RA')?order.slice(0,2):order)await deliver(step);
+   books.push({order,issuer,earlier,later,assignedTo,amount,returned,ids,deliver,events,post,saved:await history(issuer)});
+  }
+  const readBooks=async()=>{
+   const all=await full(),recent=await salesNow(f.db,{since:at(30),limit:20},at(39));
+   assert.equal(all.more,false);
+   assert.deepEqual(all.open,beforeBooks.open,'Earlier holds stay open. No linked receipt needs a second join.');
+   assert.deepEqual(all.unassigned,[...beforeBooks.unassigned,...recent.unassigned]);
+   assert.deepEqual(all.deals,[...recent.deals,...beforeBooks.deals]);
+   const usd=(list:typeof all.came_in)=>list.find(t=>t.currency==='USD')!;
+   for(const key of ['payments','received_minor','returned_minor'] as const)
+    assert.equal(usd(all.came_in)[key],usd(beforeBooks.came_in)[key]!+usd(recent.came_in)[key]!);
+   return recent;
+  };
+  const expectedCash=(returns:number)=>[{currency:'USD',received_minor:books.reduce((sum,b)=>sum+b.amount,0),returned_minor:returns*15423,payments:books.length,amount_unknown:0}];
+  const pendingBooks=books.filter(b=>b.order.endsWith('RA'));
+  for(const refunded of [false,true]){
+   await f.restart();
+   const all=await readBooks();
+   assert.deepEqual(all.came_in,expectedCash(refunded?7:5));
+   assert.deepEqual(all.open,separate.open);
+   assert.equal(all.unassigned.length,refunded?4:2);
+   for(const {order,issuer,earlier,later,amount,returned,ids,saved,deliver} of pendingBooks){
+    const activity=order.startsWith('S')?earlier:later;
+    assert.deepEqual([saved[0]!.record_id,saved[0]!.timeline],[activity,activity]);
+    const lines=all.unassigned.filter(p=>p.source_id===issuer);
+    assert.deepEqual(lines.map(p=>[p.id,p.signal_id,p.offer_id,p.direction,p.amount_minor]),[
+     ['R1',ids.P,'Q1','in',amount],...refunded?[['R1',ids.R,null,'returned',returned]]:[],
+    ]);
+    assert.match(lines[0]!.next,/R1.*Q1.*no explicit deal assignment.*no deal.*issuer.*payment ID.*Do not record it again.*campaign/);
+    for(const id of [earlier,later]){
+     const current=all.deals.find(d=>d.id===id)!,filtered=await sales(id);
+     assert.deepEqual(filtered.deals,[current]);
+     assert.deepEqual(filtered.unassigned,id===activity?lines:[]);
+     assert.deepEqual([filtered.came_in,current.payments,current.retained,await dealMoney(f.db,id)],[[],[],[],{}]);
+     if(id===activity)for(const line of lines)assert.ok(current.todo.includes(line.next)&&line.next.includes(issuer));
+    }
+    await deliver(refunded?'A':'R');
+   }
+  }
+  await f.restart();
+  const settled=await readBooks();
+  assert.deepEqual(settled.came_in,expectedCash(7));
+  assert.deepEqual(settled.unassigned,[]);
+  for(const {order,issuer,earlier,later,assignedTo,amount,returned,ids,saved,post,events} of books){
+   for(const id of [earlier,later]){
+    const current=settled.deals.find(d=>d.id===id)!,filtered=await sales(id),credited=id===assignedTo;
+    assert.deepEqual(filtered.deals,[current],order);
+    assert.deepEqual(filtered.came_in,credited?[{currency:'USD',received_minor:amount,returned_minor:returned,payments:1,amount_unknown:0}]:[],order);
+    assert.deepEqual(current.payments.map(p=>[p.source_id,p.signal_id,p.offer_id,p.amount_minor]),credited?[[issuer,ids.A,'Q1',amount],[issuer,ids.R,null,returned]]:[],order);
+    assert.deepEqual(current.retained,credited?[{currency:'USD',amount_minor:amount-returned}]:[],order);
+    assert.deepEqual(await dealPayments(f.db,id),current.payments,order);
+    assert.deepEqual(current.offers.map(o=>[o.id,o.state]),id===earlier?[['Q1','signed']]:[['Q2','sent']]);
+    assert.equal(current.lifecycle,id===earlier?'won':'open');
+    assert.equal(current.contacts[0]!.no_email,true);
+    assert.ok(!current.todo.some(line=>line.includes('R1')));
+    if(order.endsWith('RA')){
+     const changed=await sales(id,at(38));
+     assert.deepEqual(changed.deals,[current],'Explicit allocation updates both the credited and displaced deals');
+     assert.ok(changed.came_in.every(total=>total.returned_minor===0),'An assignment does not report a new return');
+    }
+   }
+   for(const step of order)assert.deepEqual(await post(events[step]!),{id:ids[step],replayed:true});
+   const original=await history(issuer);
+   assert.equal(original.length,3);
+   for(const row of saved)assert.deepEqual(original.find(r=>r.id===row.id),row,order);
+  }
+  assert.deepEqual(await readBooks(),settled);
   assert.equal(await f.db.prepare('SELECT count(*) AS n FROM outbound_messages').first('n'),0);
  }finally{context.mock.timers.reset();await f.dispose();}
 }

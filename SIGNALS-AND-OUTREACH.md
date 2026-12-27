@@ -188,7 +188,7 @@ Types: `meeting.booked`, `meeting.rescheduled`, `meeting.cancelled`, `meeting.co
 
 ### Which deal it lands on
 
-Orbit never guesses. It takes the deal in `record`; otherwise the deal this same call or offer is already on, also after the deal closed; a payment follows its offer; otherwise the only open deal of the contact with exactly this address, or their only deal when none is open. In every other case the fact stays open with its reason: nobody has the address, the person has several open deals, or none.
+For Activity, Orbit takes the deal in `record`, then looks for the same call, offer or payment from that source, even on a closed deal. A payment can follow its offer. An exact address can place the event on the contact’s only open deal or their only deal when none is open. Otherwise the fact stays open with its reason. **An Activity match alone gives no deal credit.**
 
 One join settles it, under Review or by an agent with `orbit.sales.join`. Everything else about the same call or offer comes along, and an address that was unknown is kept with that contact, so the next one finds its deal by itself. Orbit looks again each minute, so an open fact also lands by itself once the rules above name one deal.
 
@@ -198,7 +198,13 @@ A closed deal takes the fact and stays closed. A late fact is kept in its place 
 
 Reports from 0.4.68 and 0.4.69 can count one receipt on two deals. Match each payment ID, amount and deal with the issuer. Leave campaign credit open.
 
-Refresh `orbit.sales.list` and read each deal by ID with `orbit.records.read`, especially when the titles match. For the same source and payment ID, a deal named in `record` takes precedence over an email match. Only the named deal gets credit. The earlier match stays in Activity. This also applies to saved history without replaying any events.
+Read `orbit.sales.list` without filters. `came_in` counts each receipt and each return once per currency, including the lines under `unassigned`. Check each deal by ID with `opportunity_id` and `orbit.records.read`. A deal’s `retained` is its assigned money less returns. An unknown amount makes that balance unknown. The earlier match stays in Activity even when the credit goes elsewhere.
+
+For an unassigned payment, compare `source_id`, payment `id`, currency, amount and each return with the issuer’s original record. Keep the offer ID as evidence. Even a signed offer, a matching price and the buyer’s only open deal cannot settle the receipt. Look for the same issuer’s explicit allocation of that payment ID to an opportunity ID in `record`. A reviewed join of the receipt itself can also name the deal. A linked refund follows the receipt’s assignment, including when it arrived first. Leave held facts on hold and keep sending and intake off.
+
+Check older reviews with the owner too. Earlier versions could mark every receipt attached during an offer review as `Joined by a person`. Orbit still honors that saved link. If the history cannot show which item the person chose, verify the allocation with the issuer before relying on the balance.
+
+For example, if the issuer reports 68,003 cents for offer Q1 and returns 15,423 cents, both amounts count for the business. Neither deal gets credit until the receipt is assigned. If the issuer names the second deal, that deal retains 52,580 cents. Q1’s signature stays on the first deal.
 
 If the source explicitly names two deals for one receipt, `came_in` counts it once overall and neither deal gets credit. Each deal’s `todo` flags the conflict. Ask the owner to compare both Activity histories with the original receipt and allocation in the payment tool. These events are already linked, so `orbit.sales.join` cannot settle the conflict. Leave the credit unresolved. Do not add another payment, change a deal’s outcome or lift a stop.
 

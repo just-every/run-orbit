@@ -124,8 +124,23 @@ try {
   assert.match((await dealOf('anna')).todo[0], /deposit is not known/, 'A part of the deposit is not the deposit');
   // The tool says more about the same payment, twice in one moment and under new event ids: it stays one payment, and its last amount stands.
   await Promise.all(['again', 'twice'].map(name => offers({...pay('p1', 130, {amountMinor: 36300, currency: 'EUR'}), eventId: 'p1:' + name})));
+  const pending = await sales({opportunity_id: deals.anna});
+  assert.deepEqual([pending.came_in, pending.deals[0].payments, pending.deals[0].retained], [[], [], []]);
+  assert.match(pending.deals[0].todo[0], /deposit is not known/);
+  assert.deepEqual(pending.unassigned.map(p => [p.id, p.offer_id, p.amount_minor]), [['p1', 'o1', 36300]]);
+  assert.ok(pending.deals[0].todo.includes(pending.unassigned[0].next));
+  assert.match(pending.unassigned[0].next, /issuer.*payment ID/);
+  assert.deepEqual((await sales()).came_in, [{currency: 'EUR', received_minor: 36300, returned_minor: 0, payments: 1, amount_unknown: 0}]);
+  assert.deepEqual((await call('orbit.records.read', {kind: 'opportunity', id: deals.anna})).payments, undefined);
+  const assign = (id, minutes) => offers({eventId: id + ':assignment', type: 'payment.received', occurredAt: at(minutes),
+    record: {type: 'opportunity', id: deals.anna}, data: {payment: {id}}});
+  await assign('p1', 131);
   assert.ok(!(await dealOf('anna')).todo.some(line => /deposit is not known/.test(line)));
+  assert.deepEqual((await dealOf('anna')).retained, [{currency: 'EUR', amount_minor: 36300}]);
   await offers(pay('p2', 131, {}));
+  assert.deepEqual((await sales()).unassigned.map(p => [p.id, p.amount_minor]), [['p2', null]]);
+  await assign('p2', 132);
+  assert.deepEqual((await sales()).unassigned, []);
   assert.equal((await offers(pay('p3', 132, {amountMinor: 1}), {status: 400})).field, 'data.payment.currency');
   anna = await dealOf('anna');
   assert.deepEqual([anna.offers[0].state, anna.offers[0].opened_at, anna.offers[0].amount_minor, anna.offers[0].tax_minor, anna.offers[0].currency], ['signed', at(110), 121000, 21000, 'EUR']);
@@ -149,6 +164,36 @@ try {
   assert.equal((await calendar(callEvent('c1', 'cancelled', 140, 'anna'))).linked, true);
   assert.equal((await call('orbit.records.read', {kind: 'opportunity', id: deals.anna})).fields.lifecycle, 'won');
   assert.match((await call('orbit.records.history', {kind: 'opportunity', id: deals.anna})).entries.find(item => /^Call cancelled/.test(item.subject ?? '')).text, /already won\. It stays closed/);
+
+  // Joining an offer places related Activity. The person did not pick its receipt.
+  const proposal = await offers({...offerEvent('o4', 'signed', 141, 'bram'), email: undefined});
+  const receipt = await offers({...pay('p4', 142, {}), data: {payment: {id: 'p4', offerId: 'o4', amountMinor: 57213, currency: 'EUR'}}});
+  assert.deepEqual([proposal.linked, receipt.linked], [false, false]);
+  const joined = await write('orbit.sales.join', {signal_id: proposal.id, opportunity_id: deals.bram});
+  assert.deepEqual(joined.joined, [proposal.id, receipt.id]);
+  const reviewed = await sales({opportunity_id: deals.bram});
+  assert.deepEqual([reviewed.deals[0].payments, reviewed.came_in], [[], []]);
+  assert.deepEqual(reviewed.unassigned.map(p => [p.signal_id, p.offer_id]), [[receipt.id, 'o4']]);
+  assert.equal((await sales()).came_in.find(item => item.currency === 'EUR').received_minor, 94013);
+  // An independent bank can use the same reference and amount on that deal.
+  const bank = await write('orbit.payments.record', {opportunity_id: deals.bram, source: 'Bank', reference: 'p4',
+    amount_minor: 57213, currency: 'EUR', paid_at: at(142)});
+  assert.deepEqual(bank.paid, [{currency: 'EUR', amount_minor: 57213}]);
+  assert.equal((await sales()).came_in.find(item => item.currency === 'EUR').received_minor, 151226);
+  assert.deepEqual((await dealOf('bram')).payments.map(p => [p.id, p.source]), [['p4', 'Bank']]);
+
+  // A person choosing the receipt itself supplies an explicit assignment.
+  const separate = await offers({eventId: 'p5', type: 'payment.received', occurredAt: at(143),
+    data: {payment: {id: 'p5', amountMinor: 41321, currency: 'EUR'}}});
+  assert.equal(separate.linked, false);
+  assert.deepEqual((await write('orbit.sales.join', {signal_id: separate.id, opportunity_id: deals.dina})).joined, [separate.id]);
+  assert.deepEqual((await dealOf('dina')).payments.map(p => p.id), ['p1', 'p5']);
+  const contactOnly = await offers({eventId: 'p6', type: 'payment.received', occurredAt: at(144),
+    data: {payment: {id: 'p6', amountMinor: 41321, currency: 'EUR'}}});
+  await request(`/api/v1/sources/unlinked/${contactOnly.id}/link`, {headers: owner, body: {type: 'contact', id: people.dina}});
+  const byContact = await sales({opportunity_id: deals.dina});
+  assert.deepEqual(byContact.deals[0].payments.map(p => p.id), ['p1', 'p5']);
+  assert.deepEqual(byContact.unassigned.map(p => p.id), ['p6']);
 
   // A person known by another address, and one with two open deals, are never guessed. One join each settles them and what follows.
   const unknown = {...callEvent('c3', 'booked', 150, 'cleo', {start: day(1)}), email: 'cleo.private@example.test'};

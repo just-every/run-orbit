@@ -3,7 +3,7 @@ import {customerSignalSql} from '../signals/test-events';
 import {stoppedAmong} from '../outreach/company-stop-list';
 import {callTypes,companyDay,companyTime,factOf,offerTypes,paymentTypes,type CallFact,type OfferFact,type PaymentFact} from './sales-facts';
 import {companyZone} from './sales-ingest';
-import {paymentAssignment,paymentDeals,paymentIdSql} from './sales-targets';
+import {paymentAssignment,paymentIdSql} from './sales-targets';
 import type {SignalEvent} from './contracts';
 import {quoted} from '../../shared/quoted';
 
@@ -21,8 +21,8 @@ const from=(row:Row,agent=false):From=>({source:row.source,by:agent?'agent':'too
 
 export interface Call extends From {id:string;title:string|null;state:string;starts_at:string|null;starts_local:string|null;ends_at:string|null;reason:string|null;url:string|null}
 export interface Offer extends From {id:string;title:string|null;state:string;opened_at:string|null;revision:number|null;amount_minor:number|null;tax_minor:number|null;deposit_minor:number|null;currency:string|null;reason:string|null;url:string|null}
-export interface Payment extends From {id:string;direction:'in'|'returned';kind:string|null;offer_id:string|null;amount_minor:number|null;tax_minor:number|null;currency:string|null;bill:string|null;day:string}
-export interface SalesDeal {id:string;title:string;lifecycle:string;contacts:{id:string;name:string|null;no_email:boolean}[];calls:Call[];offers:Offer[];payments:Payment[];todo:string[];last_at:string}
+export interface Payment extends From {id:string;source_id:string|null;direction:'in'|'returned';kind:string|null;offer_id:string|null;amount_minor:number|null;tax_minor:number|null;currency:string|null;bill:string|null;day:string}
+export interface SalesDeal {id:string;title:string;lifecycle:string;contacts:{id:string;name:string|null;no_email:boolean}[];calls:Call[];offers:Offer[];payments:Payment[];retained:{currency:string|null;amount_minor:number|null}[];todo:string[];last_at:string}
 export interface OpenLine extends From {what:string;email:string|null;name:string|null;reason:string;deals:{id:string;title:string;lifecycle:string}[]}
 
 const states:Record<string,string>={'meeting.booked':'booked','meeting.rescheduled':'booked','meeting.cancelled':'cancelled','meeting.completed':'held','meeting.no_show':'missed',
@@ -49,7 +49,7 @@ function offerNow(rows:Row[]):Offer {
 /** What an agent read in a bank statement or payment tool: orbit.payments.record and orbit.refunds.record. */
 function recordedMoney(row:Row,zone:string):Payment {
  const saved=JSON.parse(row.payload_json) as Record<'payment'|'refund',{source:string;reference:string;amount_minor:number;currency:string;bill?:string}|undefined>,said=(saved.payment??saved.refund)!;
- return {id:said.reference,direction:saved.refund?'returned':'in',kind:null,offer_id:null,amount_minor:said.amount_minor,tax_minor:null,currency:said.currency,bill:said.bill??null,day:companyDay(row.occurred_at,zone),...from({...row,source:said.source},true)};
+ return {id:said.reference,source_id:null,direction:saved.refund?'returned':'in',kind:null,offer_id:null,amount_minor:said.amount_minor,tax_minor:null,currency:said.currency,bill:said.bill??null,day:companyDay(row.occurred_at,zone),...from({...row,source:said.source},true)};
 }
 /** One spelling of the name an agent gives a source. */
 export const sourceKey=(name:string)=>name.trim().normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
@@ -89,22 +89,24 @@ function receipts(rows:PaymentReport[]){
 /** Keep each movement's amount, dates and signal separate from the links that decide its deal.
  * An assignment can change what a deal kept without reporting a new refund in that period. */
 function toolAllocations(rows:PaymentReport[],zone:string):Allocation[]{
- const movements=receipts(rows).map(history=>({history,payment:paymentNow(history,zone)}));
+ const movements=receipts(rows).map(history=>({
+  history,payment:paymentNow(history,zone),assignments:history.filter(row=>row.deal_id&&paymentAssignment(row.linking_basis)),
+ }));
  const receipt=({history,payment}:typeof movements[number])=>JSON.stringify([history[0]!.source_id,payment.id]);
- const received=grouped(movements.filter(item=>item.payment.direction==='in').map(item=>({
-  ...item,assignments:item.history.filter(row=>paymentAssignment(row.linking_basis)),
- })),receipt);
+ const received=grouped(movements.filter(item=>item.payment.direction==='in'),receipt);
  return movements.map(item=>{
   const {payment,history}=item;
   // Share only assignments. Inferred links would make a new return look like a
   // change on the displaced deal. A held return stays open until it is linked.
   const matches=payment.direction==='returned'&&history.some(row=>row.deal_id)
    ?(received.get(receipt(item))??[]).filter(one=>!payment.kind||!one.payment.kind||one.payment.kind===payment.kind):[];
-  // Without a kind, a deposit and a payment with the same number can lead to different deals.
-  const possible=matches.length>1?[...new Set(matches.flatMap(one=>paymentDeals(one.history)))]:[];
-  const links=matches.length?history.concat(...matches.map(one=>possible.length>1?one.history:one.assignments)):history;
-  const deals=possible.length>1?possible:paymentDeals(links);
-  return {payment,history,links,dealId:deals.length===1?deals[0]!:null,conflict:deals.length>1};
+  // An offer or address can explain Activity, but cannot assign the money.
+  // A return without a kind needs agreement across every possible receipt.
+  const ambiguous=matches.length>1&&matches.some(one=>!one.assignments.length);
+  const inherited=matches.flatMap(one=>one.assignments);
+  const links=history.concat(ambiguous?matches.flatMap(one=>one.history):inherited);
+  const deals=[...new Set([...item.assignments,...inherited].map(row=>row.deal_id))];
+  return {payment,history,links,dealId:!ambiguous&&deals.length===1?deals[0]!:null,conflict:deals.length>1};
  });
 }
 
@@ -114,17 +116,11 @@ async function moneyNow(db:D1Database,rows:Row[],zone:string,partial:boolean):Pr
  const copies=money.filter(byAgent).map(row=>({payment:recordedMoney(row,zone),dealId:row.deal_id,history:[row],links:[row],conflict:false}));
  const reports=paymentReports(money.filter(row=>!byAgent(row))),visible=new Set(reports.map(row=>row.id));
  const told=toolAllocations(partial?await paymentHistory(db,reports,copies):reports,zone);
- // The tool replaces a copy made on the same deal or from the same named source, or an open receipt for the same amount.
- const reference=({payment}:Allocation)=>`${payment.direction}|${payment.id}`;
- const sameId=grouped(told,reference);
- const copied=(copy:Allocation)=>(sameId.get(reference(copy))??[]).some(({dealId,payment,conflict})=>{
-  if(sourceKey(payment.source)===sourceKey(copy.payment.source))return true;
-  // Neither a displaced match nor a disputed link can hide a different source's receipt.
-  if(dealId)return dealId===copy.dealId;
-  return !conflict&&payment.amount_minor===copy.payment.amount_minor&&payment.currency===copy.payment.currency;
- });
+ // Only the same named issuer and reference can supersede an agent's copy.
+ const reference=({payment}:Allocation)=>JSON.stringify([sourceKey(payment.source),payment.direction,payment.id]);
+ const originals=new Set(told.map(reference));
  // A single-deal selection may see only the assignment, with the return still in another deal's Activity.
- return [...told.filter(({links})=>links.some(row=>visible.has(row.id))),...copies.filter(copy=>!copied(copy))]
+ return [...told.filter(({links})=>links.some(row=>visible.has(row.id))),...copies.filter(copy=>!originals.has(reference(copy)))]
   .sort(({payment:a},{payment:b})=>a.happened_at.localeCompare(b.happened_at)||a.signal_id.localeCompare(b.signal_id));
 }
 
@@ -142,7 +138,7 @@ function paymentNow(rows:PaymentReport[],zone:string):Payment {
   if(payment.currency&&payment.currency!==value.currency){delete value.amountMinor;delete value.taxMinor;}
   Object.assign(value,known(payment));
  }
- return {id:value.id,direction:row.type==='payment.refunded'?'returned':'in',kind:value.kind??null,offer_id:value.offerId??null,amount_minor:value.amountMinor??null,tax_minor:value.taxMinor??null,currency:value.currency??null,bill:null,day:companyDay(row.occurred_at,zone),...from(row)};
+ return {id:value.id,source_id:row.source_id,direction:row.type==='payment.refunded'?'returned':'in',kind:value.kind??null,offer_id:value.offerId??null,amount_minor:value.amountMinor??null,tax_minor:value.taxMinor??null,currency:value.currency??null,bill:null,day:companyDay(row.occurred_at,zone),...from(row)};
 }
 /** What an agent read in another tool and recorded itself: orbit.proposals.record. */
 function recorded(row:Row):Offer {
@@ -183,6 +179,16 @@ function todo(deal:SalesDeal,now:string):string[] {
  ];
 }
 
+function unassignedPayment({payment,conflict,history}:Allocation){
+ const sourceId=history[0]!.source_id;
+ const source=payment.source===sourceId?`source ID ${quoted(sourceId)}`:`${quoted(payment.source)} (source ID ${quoted(sourceId)})`;
+ const offer=payment.offer_id?` for offer ${quoted(payment.offer_id)}`:'';
+ const reason=conflict?'conflicting deal links':history.some(row=>row.deal_id)?'no explicit deal assignment':'an open review';
+ const next=`${payment.direction==='in'?'Payment':'Refund'} ${quoted(payment.id)}${offer} from ${source} has ${reason}. It counts once overall and on no deal. `
+  +'Check the original receipt and Activity with the owner. Confirm which deal ID the issuer assigned to this payment ID. Do not record it again or credit a campaign.';
+ return {...payment,reason,next};
+}
+
 export interface SalesFilter {opportunityId?:string;since?:string;limit:number}
 export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
  const zone=await companyZone(db);
@@ -193,20 +199,21 @@ export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
  const byDeal=grouped(all.filter(row=>row.deal_id),row=>row.deal_id!);
  const touched=({received_at,occurred_at}:Row)=>!filter.since||received_at>filter.since||occurred_at>filter.since;
  const money=await moneyNow(db,all,zone,incomplete||!!filter.opportunityId),paymentsByDeal=grouped(money,item=>item.dealId);
- const changed=new Set<string>(),conflicts=new Map<string,string[]>();
- for(const {links,payment,conflict} of money){
+ const changed=new Set<string>(),notes=new Map<string,string[]>(),unassigned=[];
+ for(const item of money){
   // A new allocation changes the earlier deal too, even though its Activity stays where it was recorded.
-  const recent=links.some(touched);
+  const {links}=item,recent=links.some(touched);
+  const issue=item.dealId?null:unassignedPayment(item);
+  if(issue&&recent)unassigned.push(issue);
   for(const id of new Set(links.map(row=>row.deal_id))){
    if(!id||filter.opportunityId&&filter.opportunityId!==id)continue;
    // The named deal may have no other event in the most recent 5,000.
    if(!byDeal.has(id))byDeal.set(id,links.filter(row=>row.deal_id===id));
    if(recent)changed.add(id);
-   if(conflict){
-    const notes=conflicts.get(id)??[],sourceId=links[0]!.source_id;
-    const source=payment.source===sourceId?`source ID ${quoted(sourceId)}`:`${quoted(payment.source)} (source ID ${quoted(sourceId)})`;
-    notes.push(`${payment.direction==='in'?'Payment':'Refund'} ${quoted(payment.id)} from ${source} has conflicting deal links. It counts once overall and on no deal. Check the receipt and Activity with the owner. Do not record it again.`);
-    conflicts.set(id,notes);
+   if(issue){
+    const todo=notes.get(id)??[];
+    todo.push(issue.next);
+    notes.set(id,todo);
    }
   }
  }
@@ -218,17 +225,25 @@ export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
   const things=(names:readonly string[])=>[...grouped(facts.filter(row=>!byAgent(row)&&names.includes(row.type)),row=>`${row.source_id}|${factOf(eventOf(row))!.value.id}`).values()];
   const offers=things(offerTypes).map(offerNow),agent=[...grouped(facts.filter(row=>row.source_id===proposalSourceId).map(recorded),offer=>`${offer.source}|${offer.id}`).values()].map(said=>said.at(-1)!);
   const calls=things(callTypes).map(group=>callNow(group,zone)),copied=[...grouped(facts.filter(row=>row.source_id===meetingSourceId),bookingOf).values()].map(group=>recordedCall(group,zone));
+  const payments=(paymentsByDeal.get(id)??[]).map(item=>item.payment);
   const deal:SalesDeal={id,title:record.title,lifecycle:record.lifecycle,contacts:record.contacts.map(({id,name,email})=>({id,name,no_email:email!==null&&stopped.has(email)})),
    // The tool's own word replaces what an agent copied from it.
    calls:[...calls,...copied.filter(call=>!calls.some(own=>own.id===call.id||own.starts_at===call.starts_at))].sort((one,other)=>(one.starts_at??'').localeCompare(other.starts_at??'')),
    offers:[...offers,...agent.filter(offer=>!offers.some(own=>own.id===offer.id))].sort((one,other)=>one.happened_at.localeCompare(other.happened_at)),
-   payments:(paymentsByDeal.get(id)??[]).map(item=>item.payment),todo:[],last_at:facts.at(-1)!.occurred_at};
-  deal.todo=todo(deal,now).concat(conflicts.get(id)??[]);
+   payments,retained:retained(payments),todo:[],last_at:facts.at(-1)!.occurred_at};
+  deal.todo=todo(deal,now).concat(notes.get(id)??[]);
   return [deal];
  }).sort((one,other)=>other.last_at.localeCompare(one.last_at));
  const payments=money.filter(item=>(!filter.opportunityId||item.dealId===filter.opportunityId)&&item.history.some(touched)).map(item=>item.payment);
  const open=filter.opportunityId?[]:await openLines(db,all.filter(row=>!row.deal_id&&row.reason!==null));
- return {deals:deals.slice(0,filter.limit),more:deals.length>filter.limit||incomplete,came_in:totals(payments),open,time_zone:zone,today:companyDay(now,zone)};
+ return {deals:deals.slice(0,filter.limit),more:deals.length>filter.limit||incomplete,came_in:totals(payments),unassigned,open,time_zone:zone,today:companyDay(now,zone)};
+}
+/** An unknown currency could change any balance. Never present a partial sum as the net. */
+function retained(payments:Payment[]){
+ const unknownCurrency=payments.some(payment=>payment.currency===null);
+ return totals(payments).map(({currency,received_minor,returned_minor,amount_unknown})=>({
+  currency,amount_minor:unknownCurrency||amount_unknown||received_minor===null||returned_minor===null?null:received_minor-returned_minor,
+ }));
 }
 /** Per currency. A payment whose amount the tool did not say is counted and never added as zero. */
 function totals(payments:Payment[]){

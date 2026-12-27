@@ -16,13 +16,13 @@ export function salesTools(bindings:PlatformBindings) {
   return [
     defineTool({
       name:'orbit.sales.list',title:'See each deal’s calls, offers and money',
-      description:'What connected calendars, offer tools and payment tools say, already on the right deal: every call (booked, moved, held, missed, cancelled), offer (sent, opened, signed, declined, withdrawn, expired) and payment as it stands now, with its source, when it happened there and when Orbit got it. Nobody has to copy any of it. A deal nothing was said about is not here. '
-        +'todo says what is left for the company on that deal. came_in adds up the payments per currency; a null amount or time means the tool did not say it, never zero. Amounts are in the currency’s smallest unit and include the tax in tax_minor. '
-        +'open lists facts that could belong to more than one deal, or to nobody known here, with the reason: settle each with one orbit.sales.join. still_waiting counts enquiries and replies to answer; orbit.waiting.list names them. '
-        +'Pass the last as_of as since for only the deals that changed after it, or opportunity_id for one deal. A connected tool sends each change by itself, so its own lists add nothing to this. tools says when each was last heard: look in the tool itself only when it was used after that and nothing came, because then its connection needs the owner.',
+      description:'Read current calls, offers and payments with their source, event time and arrival time. todo says what needs attention on each deal. retained gives its assigned payments less returns per currency. Unknown amounts stay null. Amounts use the currency’s smallest unit and include tax_minor. '
+        +'Without a deal filter, came_in includes unassigned money once. Check unassigned and its next steps with the owner. An offer or Activity match cannot assign a receipt. Confirm the issuer, payment ID and explicit deal ID. Do not record it again or credit a campaign. '
+        +'open lists facts still awaiting a link. Only a verified open fact can be joined with orbit.sales.join. still_waiting counts enquiries and replies to answer. orbit.waiting.list names them. '
+        +'Pass the last as_of as since for changed deals or opportunity_id for one deal. Omit both to reconcile receipts against the issuer’s records. tools says when each source was last heard from. Report missing updates to the owner.',
       scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-004','SIGNAL-005'],untrusted:true,
       inputSchema:objectSchema({opportunity_id:string,since:{type:'string',minLength:20,maxLength:35,format:'date-time'},limit:{type:'integer',minimum:1,maximum:100}},[]),
-      outputSchema:resultSchema({deals:items,came_in:items,open:items,still_waiting:{type:'object',additionalProperties:true},tools:items,time_zone:{type:'string'},today:{type:'string'},more:{type:'boolean'},as_of:textOrNull}),
+      outputSchema:resultSchema({deals:items,came_in:items,unassigned:items,open:items,still_waiting:{type:'object',additionalProperties:true},tools:items,time_zone:{type:'string'},today:{type:'string'},more:{type:'boolean'},as_of:textOrNull}),
       classify:async(_args,ctx)=>{await fullSeller(bindings,ctx);return standard();},
       run:async(args,ctx)=>{
         await fullSeller(bindings,ctx);

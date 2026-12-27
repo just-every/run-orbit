@@ -675,8 +675,18 @@ copy a call, an offer or a payment into a deal by hand.
   `orbit.meetings.record` or `orbit.payments.record`. Once the tool itself says
   the same one, its own word takes the place of yours. A contact with `no_email: true`
   asked for no more email, here or in a connected tool: do not write to them.
-- `came_in`: received and returned money per currency, over everything asked
-  for. Amounts are in the currency’s smallest unit; `tax_minor` is inside them.
+- Each deal’s `retained` shows assigned payments less returns per currency.
+  A missing amount leaves that balance null. A missing currency leaves all
+  balances on that deal uncertain. Use a full read to reconcile the books.
+- `came_in` counts receipts and returns in the requested period per currency.
+  With `opportunity_id`, only assigned money counts. Amounts use the currency’s
+  smallest unit and include `tax_minor`.
+- `unassigned` lists receipts and returns counted once for the business and
+  on no deal. Check `reason` and `next` with the owner. The issuer’s record
+  must connect the same `source_id` and payment `id` to a specific deal ID.
+  An `offer_id`, address or matching amount cannot establish that link.
+  A deal filter shows the issues linked to that deal’s Activity. Never
+  re-record the money, replay events or give a campaign credit.
 - `open`: facts that belong to nobody known here, or to more than one deal, with
   the reason. They are on no deal until somebody joins them.
 - `still_waiting`: how many enquiries and replies wait for an answer.

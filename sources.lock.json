@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "1366e9550c6be58bd8e2e17aff25d8b9df387070a854517f5e77bec1dc6bae76",
+      "sha256": "9389ec30ea4458b4cee36dd106781cfbd75986ef7f23ebf83fdec72905248a6b",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -3455,7 +3455,7 @@
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
-      "sha256": "47697535a37dbc97aaff5a0da678d8c82625fe2201cd77949326286e401378fe",
+      "sha256": "f964853a74a115ef21db0c2d6fbd6434835df5f102654ef5264e1f4fa876094c",
       "executable": false
     },
     "src/assets/design/assistance-cutout-24-607cce6690f6.png": {
@@ -4959,7 +4959,7 @@
       "executable": false
     },
     "src/core/features/agent-door/sales.ts": {
-      "sha256": "82ddd7af09ac59d736328989854e470e6c1c8b92be4dcfa14ac7df92c69af975",
+      "sha256": "9ad57271a767867c99237f6f67c806386a654e605b327789a8306e6ea9231474",
       "executable": false
     },
     "src/core/features/agent-door/signal-evidence.ts": {
@@ -6239,15 +6239,15 @@
       "executable": false
     },
     "src/core/features/ingestion/sales-join.ts": {
-      "sha256": "093e958d93dfbfd2b591c2938c93d1a956433ad3a67a5a1bb17cdaa25a29b01a",
+      "sha256": "1ae2f59811cfc28e5f35f5de155b545750c31422bb302b54bdbdda77484522cd",
       "executable": false
     },
     "src/core/features/ingestion/sales-targets.ts": {
-      "sha256": "afaf8f9d14435d08c6f60d8e7c4b65d2e08cc0c9a8255a78a765e0dc7e0ad98c",
+      "sha256": "3a312fb4669edacf1fa9813526b33867bfd9ded22419d817ec471ebce358d9c6",
       "executable": false
     },
     "src/core/features/ingestion/sales-view.ts": {
-      "sha256": "d64e1675605581ec09c5e21d46c30fdf1c0d9c4ed87b6f1fbde7b3fa8ea6c5be",
+      "sha256": "075bb0cf770abbfc4407e8ab13499d765f498a28edf66a03783ff15207620cbd",
       "executable": false
     },
     "src/core/features/ingestion/source-authority.ts": {
@@ -10935,7 +10935,7 @@
       "executable": false
     },
     "tests/agent-door/sales-facts.mjs": {
-      "sha256": "35c895804a9e4ced251360188123abb5b1a6a97c258c8496703a70df2f7b4902",
+      "sha256": "b51e18529621ee00392668abbdac0f5b21fba533a0f722fbec5a62ae65256fbf",
       "executable": false
     },
     "tests/agent-door/sales-week.mjs": {
@@ -12583,7 +12583,7 @@
       "executable": false
     },
     "tests/support/payment-allocation.ts": {
-      "sha256": "53abdb78d7387b8d8dabec3a3e14d516fe09de075b258b6c6c3475e8055f4bd3",
+      "sha256": "659f1cfd45d0c26f87b04923577ab20d743bd0b392d6716c93f4e09d3f9aed26",
       "executable": false
     },
     "tests/support/personal-slack-proof.ts": {

@@ -23,18 +23,8 @@ export const paymentAssignment=(basis:string|null)=>basis===explicitRecord||basi
 export const paymentIdSql=`trim(json_extract(s.payload_json,'$.data.payment.id'),
  char(9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279))`;
 
-/** Use the basis Orbit saved on the opportunity link. The signal itself can still say
- * "Unlinked" after a person joined it. Two choices at the same level need review. */
-export function paymentDeals(links:readonly {deal_id:string|null;linking_basis:string|null}[]){
- const linked=new Set<string>(),named=new Set<string>();
- for(const {deal_id,linking_basis} of links){
-  if(!deal_id)continue;
-  linked.add(deal_id);
-  if(paymentAssignment(linking_basis))named.add(deal_id);
- }
- return [...(named.size?named:linked)];
-}
-
+/** A previous match can place the next Activity entry. Only an assignment
+ * on the opportunity link can also give a deal credit in the sales view. */
 async function priorPaymentDeals(db:D1Database,source:string,payment:PaymentFact){
  const {results}=await db.prepare(`SELECT DISTINCT o.id AS deal_id,l.linking_basis,s.type,json_extract(s.payload_json,'$.data.payment.kind') AS kind
   FROM signals s JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity' JOIN opportunities o ON o.id=l.record_id
@@ -42,7 +32,9 @@ async function priorPaymentDeals(db:D1Database,source:string,payment:PaymentFact
   .bind(source,payment.id).all<{deal_id:string;linking_basis:string;type:string;kind:string|null}>();
  const received=results.filter(row=>row.type==='payment.received');
  const known=received.length?received:results;
- return paymentDeals(known.filter(row=>!payment.kind||!row.kind||row.kind===payment.kind));
+ const linked=known.filter(row=>!payment.kind||!row.kind||row.kind===payment.kind);
+ const assigned=linked.filter(row=>paymentAssignment(row.linking_basis));
+ return [...new Set((assigned.length?assigned:linked).map(row=>row.deal_id))];
 }
 
 async function dealsOfThing(db:D1Database,source:string,kind:'call'|'offer',id:string){

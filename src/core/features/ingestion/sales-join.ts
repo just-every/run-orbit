@@ -62,14 +62,14 @@ export async function settleOpenFacts(db:D1Database,by?:By,where?:string,binding
 /** The same join for a person on Review. Null: this event is not a fact about one call, offer or payment, so it links as it always did. */
 export async function joinReviewed(db:D1Database,signalId:string,target:{type:'contact'|'company'|'opportunity';id:string}|null,person:string):Promise<Joined|null>{
  if(!(await openFacts(db,'s.id=?',[signalId])).length)return null;
- if(!target)return joinFact(db,signalId,{},person);
+ if(!target)return joinFact(db,signalId,{contactOnly:true},person);
  if(target.type==='opportunity')return joinFact(db,signalId,{opportunityId:target.id},person);
  const deals=target.type==='contact'?(await db.prepare("SELECT o.id FROM opportunity_contacts oc JOIN opportunities o ON o.id=oc.opportunity_id WHERE oc.contact_id=? AND o.lifecycle='open'").bind(target.id).all<{id:string}>()).results:[];
  if(deals.length!==1)throw new IngestionError(409,'Choose the deal this belongs to. A call, an offer or a payment is kept on one deal.');
- return joinFact(db,signalId,{opportunityId:deals[0]!.id,contactId:target.id},person);
+ return joinFact(db,signalId,{opportunityId:deals[0]!.id,contactId:target.id,contactOnly:true},person);
 }
 
-export interface JoinInput {opportunityId?:string;contactId?:string;title?:string;name?:string}
+export interface JoinInput {opportunityId?:string;contactId?:string;title?:string;name?:string;contactOnly?:boolean}
 export interface Joined {opportunity_id:string;contact_id:string|null;joined:string[];created:string[];address_added:boolean;stopped:boolean}
 
 /** SIGNAL-004: a person, or the agent for them, says once whose call or offer this is. The other open facts about the same call or offer come along, and the
@@ -107,7 +107,8 @@ export async function joinFact(db:D1Database,signalId:string,input:JoinInput,per
    throw error;
   }
  }
- const basis='Joined by a person',targets:SignalTarget[]=[...(contactId?[{type:'contact' as const,id:contactId,basis}]:[]),{type:'opportunity',id:dealId!,basis}];
+ const basis=item.fact.kind==='payment'&&input.contactOnly?'Only the contact was reviewed':'Joined by a person';
+ const targets:SignalTarget[]=[...(contactId?[{type:'contact' as const,id:contactId,basis}]:[]),{type:'opportunity',id:dealId!,basis}];
  let stopped=false;
  if(addressAdded){
   statements.push(db.prepare('INSERT INTO record_aliases(record_type,identity_key,survivor_id,retired_id,created_at) VALUES(\'contact\',?,?,?,?)').bind(key,contactId,contactId,at));
@@ -120,7 +121,13 @@ export async function joinFact(db:D1Database,signalId:string,input:JoinInput,per
   }
  }
  const group=(await openFacts(db)).filter(other=>other.id===item.id||sameThing(item,other));
- for(const one of group)statements.push(...await joinStatements(db,one,targets,{id:person,type:'operator'},at));
+ for(const one of group){
+  // A person chose one fact. Other receipts can follow its offer into
+  // Activity without acquiring a reviewed assignment of their own.
+  const links=one.id!==item.id&&one.fact.kind==='payment'
+   ?targets.map(target=>({...target,basis:'Linked through a related payment or offer'})):targets;
+  statements.push(...await joinStatements(db,one,links,{id:person,type:'operator'},at));
+ }
  try{await db.batch(statements);}
  catch(error){if(/runtime_controls.value|UNIQUE|RECORD_IDENTITY_CONFLICT/.test(String(error)))throw new IngestionError(409,'The deal, the contact or this fact changed meanwhile. Read it again before joining.');throw error;}
  const rest=key?await settleOpenFacts(db,{id:person,type:'operator'},"lower(trim(json_extract(s.payload_json,'$.email')))=?",[key]):[];
