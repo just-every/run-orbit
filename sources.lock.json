@@ -11127,7 +11127,7 @@
       "executable": false
     },
     "tests/core/crm-second-loading.test.ts": {
-      "sha256": "c2352dadf606fa205bb400e97be29dec4dcfd07ab1be17ec26f127bce93b955f",
+      "sha256": "846db7abf90541a2b27e203f1275375768761f7cccfff606231f84ed19381c26",
       "executable": false
     },
     "tests/core/identity.test.ts": {

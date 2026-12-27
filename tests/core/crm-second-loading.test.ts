@@ -262,15 +262,8 @@ async function laterFileCleared(){
  }finally{await kit.done();await f.dispose();}
 }
 
-test('RECORD-008 a newer export brings its new rows at their own cost, lists what differs, stops whoever said no since and can be taken back without lifting a stop',async t=>{
- for(const proof of [newRowsAndDifferences,unreadableRow,oneNewStop,stopAtAnotherAddress,stopAtEarlierAddress])await proof();
- await costAndUndo(t);
-});
-test('RECORD-008 DATA-002 a newer export that still has an erased person brings nothing of them back and everything else',async()=>{
- for(const proof of [erasedRecord,historyAfterErasure,erasedInOtherRows,laterFileCleared])await proof();
-});
-
-test('RECORD-008 DATA-002 first read after legacy contact deletion retires retained deal links and source material',async()=>{
+/** The first read after legacy contact deletion retires retained deal links and source material. */
+async function firstReadAfterLegacyDeletion(){
  const f=await launchFixture(),kit=await secondLoading(f);try{
   const files=export1();
   files['Tasks.csv']=files['Tasks.csv'].slice(0,2);
@@ -294,4 +287,12 @@ test('RECORD-008 DATA-002 first read after legacy contact deletion retires retai
   assert.doesNotMatch(await importCopies(f.db),/“p3”|Cleo|Dunn|cleo@/);
   assert.deepEqual(await kit.rows("SELECT name FROM contacts WHERE contactability='do_not_contact'"),['Jonas Voss']);
  }finally{await kit.done();await f.dispose();}
+}
+
+test('RECORD-008 a newer export brings its new rows at their own cost, lists what differs, stops whoever said no since and can be taken back without lifting a stop',async t=>{
+ for(const proof of [newRowsAndDifferences,unreadableRow,oneNewStop,stopAtAnotherAddress,stopAtEarlierAddress])await proof();
+ await costAndUndo(t);
+});
+test('RECORD-008 DATA-002 a newer export that still has an erased person brings nothing of them back and everything else',async()=>{
+ for(const proof of [erasedRecord,historyAfterErasure,erasedInOtherRows,laterFileCleared,firstReadAfterLegacyDeletion])await proof();
 });
