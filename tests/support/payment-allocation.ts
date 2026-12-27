@@ -100,9 +100,14 @@ export async function exercisePaymentAllocation(context:TestContext,security:Sou
   assert.equal(inferred!.basis,'Exact address and the only open deal');
   assert.equal(inferred!.record_id,north);
   assert.equal(inferred!.timeline,north);
+  const reported=await report(f.db,f.actor,north,'Card statement','P-591',68000);
+  assert.deepEqual([reported.payments,reported.paid],[[],[]]);
   clock.setTime(Date.parse(at(13)));
   const explicit=await counterfoil(allocation);
   const corrected=await check([explicit.id],[]);
+  const [review]=corrected.possible_copies;
+  assert.deepEqual([review!.opportunity_id,review!.matches[0]!.opportunity_id],[north,south]);
+  for(const id of [north,south])assert.deepEqual((await sales(id,at(12))).possible_copies,[review]);
   assert.deepEqual(corrected.unassigned,[]);
   assert.deepEqual(corrected.open,[]);
   assert.equal(corrected.deals.find(deal=>deal.id===south)!.payments[0]!.offer_id,'Q-410');
@@ -285,6 +290,10 @@ export async function exercisePaymentAllocation(context:TestContext,security:Sou
    assert.deepEqual((await dealPayments(f.db,id)).map(p=>p.signal_id),[expected]);
    assert.ok(separate.deals.find(deal=>deal.id===id)!.todo.some(line=>line.includes('R2')&&line.includes('no deal')));
   }
+  const unnamed=await till({...A,eventId:'without-kind',occurredAt:at(30),data:{payment:{id:'R2'}}});
+  const checked=await sales(undefined,at(26));
+  assert.deepEqual(checked.came_in,separate.came_in);
+  assert.deepEqual(checked.balance_issues.find(line=>line.assignments)?.assignments,[{signal_id:unnamed.id,opportunity_id:q1}]);
 
   // S is a signature naming Q1. Only A assigns the receipt. Cover all six
   // orders of S/P/A and of P/R/A, pausing after SP and PS to check each book.

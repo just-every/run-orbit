@@ -671,6 +671,13 @@ returned. The journey also checks independent banks, a correction, a
 deposit awaiting assignment and the difference between reviewing a held
 receipt and reviewing its return.
 
+Compare the business, both deal filters and the deal records after a
+receipt is assigned elsewhere. The assignment adds no money. Each deal
+shows the excluded report and its issuer evidence. Two returns of 10,634
+leave 21,269 even when the agent reports their total first or last. The
+Worker also checks that a lone return, a split across deals and a possible
+fee leave the movements visible and the affected balance unknown.
+
 ## Leads from other tools
 
 `tests/agent-door/lead-continuity.mjs` plays an agent that brings enquiries

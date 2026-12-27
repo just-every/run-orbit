@@ -17,12 +17,12 @@ export function salesTools(bindings:PlatformBindings) {
     defineTool({
       name:'orbit.sales.list',title:'See each deal’s calls, offers and money',
       description:'Read current calls, offers and payments with their source, event time and arrival time. todo flags issues. retained gives assigned receipts less returns by currency, null for incomplete balances. Amounts use the currency’s smallest unit and include tax_minor. '
-        +'Reconcile without filters. came_in includes unassigned money once. possible_copies shows excluded agent entries and matching issuer evidence. Check for a second bank or a correction with the owner. Confirm issuer, payment ID and explicit deal ID. Activity, an offer or a refund alone cannot assign a receipt. '
+        +'Reconcile without filters. came_in reports movements including unassigned money once. possible_copies shows excluded agent reports and issuer evidence across deals. balance_issues explains unknown balances, including missing receipts and amounts that may overlap but still count. Check partial refunds, fees, corrections and separate banks with the owner. Confirm issuer, payment ID and explicit deal ID. Activity, an offer or a refund alone cannot assign a receipt. '
         +'Use opportunity_id for one deal. Omit it to see open facts awaiting a link. Pass the last as_of as since to find recent events. A review linking an old event can be missing. Never add successive totals. When more is true, deals or evidence can be missing. Report gaps. During the hold leave reviews open. Do not join, re-record, chase payment or credit a campaign. '
         +'still_waiting counts enquiries and replies to answer. orbit.waiting.list names them. tools says when each source was last heard from.',
       scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-004','SIGNAL-005'],untrusted:true,
       inputSchema:objectSchema({opportunity_id:string,since:{type:'string',minLength:20,maxLength:35,format:'date-time'},limit:{type:'integer',minimum:1,maximum:100}},[]),
-      outputSchema:resultSchema({deals:items,came_in:items,unassigned:items,possible_copies:items,open:items,still_waiting:{type:'object',additionalProperties:true},tools:items,time_zone:{type:'string'},today:{type:'string'},more:{type:'boolean'},as_of:textOrNull}),
+      outputSchema:resultSchema({deals:items,came_in:items,unassigned:items,possible_copies:items,balance_issues:items,open:items,still_waiting:{type:'object',additionalProperties:true},tools:items,time_zone:{type:'string'},today:{type:'string'},more:{type:'boolean'},as_of:textOrNull}),
       classify:async(_args,ctx)=>{await fullSeller(bindings,ctx);return standard();},
       run:async(args,ctx)=>{
         await fullSeller(bindings,ctx);

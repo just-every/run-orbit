@@ -371,6 +371,94 @@ try {
     }
   }
 
+  // Assign the address-only receipt to another deal for the same buyer. Then
+  // reverse the order for a deposit and its return, including a price change.
+  const other = (await write('orbit.records.create', {kind: 'opportunity', record: {title: 'Other job', stage_id: signedDeal.fields.stage_id,
+    contact_ids: [people.cleo], primary_contact_id: people.cleo}})).id;
+  const before = await sales();
+  const allocation = await till({eventId: 'assign-R3', type: 'payment.received', occurredAt: at(226),
+    record: {type: 'opportunity', id: other}, data: {payment: {id: 'R3'}}});
+  assert.deepEqual((await sales()).came_in, before.came_in);
+  const report = (opportunity_id, reference, amount_minor, refund = false) => write(refund ? 'orbit.refunds.record' : 'orbit.payments.record',
+    {opportunity_id, source: 'Till card payments', reference, currency, amount_minor, [refund ? 'refunded_at' : 'paid_at']: at(refund ? 222 : 221)});
+  const deposit = await till({...pay('R4', 221, {currency, amountMinor: 42537}), record: {type: 'opportunity', id: other}});
+  const priceChange = await post('R4', 'received', other, 43537, 227);
+  const refund = await post('R4', 'refunded', other);
+  assert.deepEqual((await report(deals.cleo, 'R4', 42537)).paid, []);
+  assert.deepEqual((await report(deals.cleo, 'R4', 10634, true)).refunded, []);
+
+  const partials = [];
+  for (const reference of ['total-first', 'total-last']) {
+    const id = await sale(), total = () => report(id, reference, 21268, true);
+    const first = reference === 'total-first' && await total();
+    await post(reference, 'received', id);
+    const parts = [await post(reference, 'refunded', id), await post(reference, 'refunded', id, 10634, 223)];
+    partials.push({id, parts, agent: (first || await total()).refund.signal_id});
+  }
+  const lone = await sale(), debit = await sale(), credit = await sale(), fees = await sale();
+  await post('lone', 'refunded', lone);
+  await report(debit, 'split', 10634, true);
+  await post('split', 'received', credit);
+  await post('fees', 'received', fees);
+  await report(fees, 'fees', 42000);
+  // An excess deposit refund cannot use the payment. Two independent
+  // issuers' returns cannot each use the entire agent-reported receipt.
+  const shared = await sale(), excess = await sale();
+  for (const [kind, amount] of [['deposit', 10634], ['payment', 42537]]) {
+    for (const [type, amountMinor] of [['received', amount], ['refunded', 12000]]) {
+      await till({eventId: `shared-${kind}-${type}`, type: 'payment.' + type, occurredAt: at(type === 'received' ? 221 : 222),
+        record: {type: 'opportunity', id: shared}, data: {payment: {id: 'shared', kind, currency, amountMinor}}});
+    }
+  }
+  await report(excess, 'excess', 42537);
+  for (const send of [till, bank]) await send({eventId: 'excess', type: 'payment.refunded', occurredAt: at(222),
+    record: {type: 'opportunity', id: excess}, data: {payment: {id: 'excess', amountMinor: 28000, currency}}});
+  const simultaneous = await sale(), reports = [];
+  await post('same-time', 'received', simultaneous);
+  for (const eventId of ['one', 'two']) reports.push((await till({eventId, type: 'payment.refunded', occurredAt: at(222),
+    record: {type: 'opportunity', id: simultaneous}, data: {payment: {id: 'same-time', amountMinor: 10634, currency}}})).id);
+  const checkReconciliation = async () => {
+    const all = await sales();
+    const read = async id => {
+      const view = await sales({opportunity_id: id});
+      assert.deepEqual(view.deals, [all.deals.find(d => d.id === id)]);
+      return view;
+    };
+    for (const id of [deals.cleo, other]) {
+      const view = await read(id), [deal] = view.deals;
+      assert.deepEqual(view.possible_copies.flatMap(p => p.matches.map(m => [p.opportunity_id, m.opportunity_id, m.signal_id, m.price_signal_id])),
+        [[deals.cleo, other, allocation.id, addressOnly.id], [deals.cleo, other, priceChange.id, deposit.id], [deals.cleo, other, refund.id, refund.id]]);
+      assert.ok(view.possible_copies.every(p => p.deal_conflict && deal.todo.includes(p.next)));
+      assert.deepEqual(deal.retained, id === other ? [{currency, amount_minor: 42537 + 43537 - 10634}] : []);
+      assert.equal((await call('orbit.records.read', {kind: 'opportunity', id})).paid?.[0].amount_minor, id === other ? 42537 + 43537 : undefined);
+    }
+    for (const {id, parts, agent} of partials) {
+      const view = await read(id), [copy] = view.possible_copies;
+      assert.deepEqual(view.came_in, [{...cash(1), returned_minor: 21268}]);
+      assert.deepEqual([copy.signal_id, copy.matches.map(m => m.signal_id)], [agent, parts.map(p => p.id)]);
+      assert.deepEqual(view.deals[0].retained, [{currency, amount_minor: 21269}]);
+      assert.equal((await call('orbit.records.read', {kind: 'opportunity', id})).refunded[0].amount_minor, 21268);
+    }
+    for (const [id, received_minor, returned_minor, payments] of [
+      [lone, 0, 10634, 0], [debit, 0, 10634, 0], [credit, 42537, 0, 1], [fees, 84537, 0, 2],
+      [shared, 53171, 24000, 2], [excess, 42537, 56000, 1], [simultaneous, 42537, 10634, 1],
+    ]) {
+      const view = await read(id), [deal] = view.deals, [issue] = view.balance_issues;
+      assert.deepEqual(deal.retained, [{currency, amount_minor: null}]);
+      assert.deepEqual(view.came_in, [{currency, received_minor, returned_minor, payments, amount_unknown: 0}]);
+      assert.ok(deal.todo.includes(issue.next));
+      assert.deepEqual(issue, all.balance_issues.find(item => item.id === issue.id));
+      if (id === debit || id === credit) assert.deepEqual(issue.movements.map(m => m.opportunity_id), [debit, credit]);
+      if (id === simultaneous) assert.deepEqual(issue.reports.map(r => r.signal_id), reports);
+    }
+    assert.equal((await dealOf('cleo')).contacts[0].no_email, true);
+  };
+  await checkReconciliation();
+  await runtime.teardown();
+  runtime = new unstable_DevEnv();
+  await startWorker();
+  await checkReconciliation();
+
   // The agent hears of each fact; taking the connection back ends it at once.
   const heard = [];
   for (let after; ;) {

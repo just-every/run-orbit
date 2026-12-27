@@ -256,7 +256,9 @@ is your report, not proof of payment.
 For either write, `recorded: true` means Orbit saved the evidence. A connected
 issuer’s report can take precedence in the totals. Never enter money already
 reported by a connected tool. Another reference can count it twice. Check
-`possible_copies` and `unassigned` in `orbit.sales.list` without filters.
+`possible_copies`, `balance_issues` and `unassigned` in `orbit.sales.list`
+without filters. The record’s `paid` and `refunded` are movement subtotals.
+Do not subtract them to fill in an unknown balance.
 
 `orbit.records.list` then shows `closed_at` and `close_reason`,
 `orbit.prospects.list` counts supplied deals won and lost by source, and
@@ -706,28 +708,41 @@ copy a call, an offer or a payment into a deal by hand.
   `orbit.meetings.record`, `orbit.payments.record` or `orbit.refunds.record`.
   A contact with `no_email: true`
   asked for no more email, here or in a connected tool: do not write to them.
-- `possible_copies` shows the agent reports excluded from totals. Each has
-  the original `signal_id`, source, deal, reference (`id`), amount, direction
-  and issuer `matches`. The agent report has `source_id: null`. For the same
-  reference and direction the named issuer takes precedence. With a different
-  name, a matching amount and currency on that deal or an unassigned movement
-  also count only through the issuer. Check both originals for a second bank
-  or an [issuer correction](../SIGNALS-AND-OUTREACH.md#check-which-deal-a-receipt-paid).
-  In each match, `signal_id` names the latest issuer event. `price_signal_id`
-  names the event with the matching amount and currency. It may precede a
-  correction or be null when only the source name matched for that reference
-  and direction. Two connected issuer IDs stay separate even when their names
-  and amounts match. A different amount from an independent bank can count
-  again where 0.4.70 hid it.
-- Each deal’s `retained` shows assigned payments less returns per currency.
-  A missing amount, an unresolved receipt for an assigned return or a held
-  return against an assigned receipt leaves that balance null. A missing
-  currency or a truncated history leaves all balances on that deal uncertain.
+- `possible_copies` shows excluded agent reports and issuer `matches` from
+  either deal. With `deal_conflict: true`, at least one match is assigned to
+  another deal. Compare the report’s `opportunity_id` with each match. The
+  agent has no issuer ID. A source name cannot identify a copy. Orbit checks
+  the reference (`id`), direction, currency and amount across deals and
+  against unassigned money. Connected issuers stay separate even when every
+  detail matches. An agent report cannot assign the issuer’s receipt.
+  With `basis: "amount"`, `price_signal_id` identifies the matching price.
+  It may precede the latest issuer `signal_id` after an assignment or
+  [correction](../SIGNALS-AND-OUTREACH.md#check-which-deal-a-receipt-paid).
+  With `basis: "refund_total"`, check each component of the running total
+  for that issuer and kind. Two returns of 10,634 at different times still
+  count separately when an agent also reports their total of 21,268.
+- `balance_issues` lists the `reason`, `movements` and `next` step for an
+  uncertain balance. Check the original signal IDs on both deals. With
+  `reason: "overlap"`, differing amounts still count. They could be separate
+  bank entries or a payment reported before and after fees. An identical
+  amount from a second bank can be excluded as a possible copy. A different
+  reference can count the same money twice without a warning.
+  With `reason: "missing_kind"`, check `assignments` against the deposit
+  and payment sharing that ID. An assignment alone adds no third receipt.
+  With `reason: "same_time"`, compare the signal IDs and amounts under
+  `reports`. Only the latest price counts for that instant. The issuer
+  may have corrected one return or reported separate partials.
+- Each deal’s `retained` shows assigned receipts less returns per currency.
+  A return alone still counts as money given back. Its balance is null
+  when the receipt is missing, held or on a different deal. Check held
+  returns, conflicting currencies, excess refunds and missing amounts too.
+  A missing currency or a truncated history leaves all balances on the
+  affected deal uncertain. An empty list gives no evidence of a zero balance.
 - `came_in` counts receipts and returns by currency, including unassigned money
   once when reading the business.
   With `opportunity_id`, only assigned money counts. Amounts use the currency’s
   smallest unit and include `tax_minor`. Check `amount_unknown` and the
-  original lines. Known subtotals alone can understate what moved.
+  original lines. Known subtotals alone can overstate or understate what moved.
 - `unassigned` lists receipts and returns counted once for the business and
   on no deal. Check `reason` and `next` with the owner. The issuer’s record
   must connect the same `source_id` and payment `id` to a specific deal ID.

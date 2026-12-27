@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "182b9ed168d16e86020851aeb79dcba98acd4db5166ee19ea324ab4fb0294e57",
+      "sha256": "ff7d887f56728e0e004623d3938b93fd54be7638d5a94c05f762dc441819196b",
       "executable": false
     },
     "CLAUDE.md": {
@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "c97a2198bdb824c291fe1b664cf827e91adca10c4e704554762773cc6aa4d682",
+      "sha256": "bd3d0bd9a28ecf843b7c7f0b6369668b713c83a34da7eeba0d24217cda4b5c80",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -867,7 +867,7 @@
       "executable": false
     },
     "MIGRATION-RECOVERY.md": {
-      "sha256": "9c73cc1c49f60f09926ce7234026821bef518b833e81c1f519c0cecca3f5ef2b",
+      "sha256": "84d43f794137b9fabf3416be153fc1eea28b399147be82d0b6a20e65ea6a4886",
       "executable": false
     },
     "migrations/core/0001_orbit_sample_spine.sql": {
@@ -2975,11 +2975,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "73df193d951b7d9e09c90af46710aaaa926ad48972836ae711d5e915c10769ad",
+      "sha256": "f72c85ad29e998e2d4c84336fb45cf0ea3426b7fd00f46c3d634ceebca0b914c",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "8a3ec662da9ed110c35c8ee0aa44636916e705c4c8d4d09b96a549e6ebbbbbe7",
+      "sha256": "6bc666834de3af8259bf107bed2a6a98a91210f1d04dd54c361a76bcd4673940",
       "executable": false
     },
     "rer-project.json": {
@@ -3455,7 +3455,7 @@
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
-      "sha256": "76218c8b14f4eb6df71f1dd398f5e3696d0a88126dc600a2251bcc3ae07a93d1",
+      "sha256": "282bb3ed9ff6c2ed305e82712b472bfd93105831f7cc5b4414398929db6bbe13",
       "executable": false
     },
     "src/assets/design/assistance-cutout-24-607cce6690f6.png": {
@@ -4931,11 +4931,11 @@
       "executable": false
     },
     "src/core/features/agent-door/records.ts": {
-      "sha256": "67569e6e4bf522f1a2f490edb15ad56125c823c2ae910e636c24fdcf5e3912e8",
+      "sha256": "a852a9079172a2662c02eabdd5f815b56f0bb84fb7639804641eafb28c503837",
       "executable": false
     },
     "src/core/features/agent-door/refunds.ts": {
-      "sha256": "e31ae18d7341392981a4dc127ed08d99b9e26cf92b7d2dc17517ca1bf39c7940",
+      "sha256": "1e87a9e9be8fefa6816348277f467e7ad2ce67f16b46da900197e87b67765c20",
       "executable": false
     },
     "src/core/features/agent-door/refusals.ts": {
@@ -4959,7 +4959,7 @@
       "executable": false
     },
     "src/core/features/agent-door/sales.ts": {
-      "sha256": "49a78d545e9f7e5b0506d6d436bd7878e063a25b234c470a44e956ae4b2cd2c8",
+      "sha256": "fd6a759cd23e42333e769115f362e38dcddf6f7553a9bc9660653903531e66ae",
       "executable": false
     },
     "src/core/features/agent-door/signal-evidence.ts": {
@@ -6247,7 +6247,7 @@
       "executable": false
     },
     "src/core/features/ingestion/sales-view.ts": {
-      "sha256": "abb1098407ad132d20acb512e143f6222e37b331bbd585265c6054ae2497d751",
+      "sha256": "070491979722fd985baf4ac266c1efa48feb57aee7d6daf36484751c33c2c771",
       "executable": false
     },
     "src/core/features/ingestion/source-authority.ts": {
@@ -10687,7 +10687,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "d7317f08d143c40ca461a43adf17efc2c8c0a25447154cf0b99b92262657afb6",
+      "sha256": "59cfe052e9752a0fc46ff0c936add723c85b77813547c4297f04b063d74cfad3",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
@@ -10935,7 +10935,7 @@
       "executable": false
     },
     "tests/agent-door/sales-facts.mjs": {
-      "sha256": "7f5e848917624111e18b2c6ccf85879f18b3a87952f81b45759c6c006c7a3c96",
+      "sha256": "22e25dfb71694b3c707ab98e17c13dcf9f1e0f244cada9137f17624d7c2b8d65",
       "executable": false
     },
     "tests/agent-door/sales-week.mjs": {
@@ -12583,7 +12583,7 @@
       "executable": false
     },
     "tests/support/payment-allocation.ts": {
-      "sha256": "659f1cfd45d0c26f87b04923577ab20d743bd0b392d6716c93f4e09d3f9aed26",
+      "sha256": "c4f24ee79958f948dbaa55e222cc2ba64a8b8d8909a64bb6b593bf714a41c2be",
       "executable": false
     },
     "tests/support/personal-slack-proof.ts": {
