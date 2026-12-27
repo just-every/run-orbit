@@ -136,15 +136,28 @@ try {
   // A stranger's refusal creates nobody and stops the address. A known person is stopped too.
   const people = async () => (await call('records.list', {kind: 'contact', limit: 50}, 'records:read')).items;
   const before = (await people()).length;
-  const refuse = email => call('contacts.record_refusal', {email, source: 'Phone call'}, 'records:write');
-  // The answer says that this stop is Orbit's own, so the agent carries it to the company's other tools.
-  const {next, ...stopped} = await refuse('Zoe@Elsewhere.example.test');
-  assert.deepEqual(stopped, {refused: true, changed: true, contact: null});
-  assert.match(next, /every other tool that can email this person/);
-  assert.equal((await refuse('zoe@elsewhere.example.test')).changed, false);
+  // Check the hold at discovery, before exercising the write on these invented addresses.
+  const refusal = (await worker.discover('records:write')).find(tool => tool.name === 'orbit.contacts.record_refusal');
+  assert.match(refusal.description, /\b(?:original|evidence)\b[^.]*\bsource\b/i);
+  assert.match(refusal.description, /\b(?:never|do not|don’t|don't)\b[^.]*\bexchange\b[^.]*\bstops?\b/i);
+  const refuse = async (email, changed, contact) => {
+    const {next, ...result} = await call('contacts.record_refusal', {email, source: 'Phone call'}, 'records:write');
+    assert.deepEqual(result, {refused: true, changed, contact});
+    // A local stop calls for owner review across senders. It cannot authorize a send or stop exchange.
+    assert.match(next, /\bsending\b[^.]*\b(?:off|paused|disabled)\b|\b(?:never|do not|don’t|don't)\s+send\b/i);
+    assert.match(next, /\b(?:check|review|verify|reconcile)\b/i);
+    assert.match(next, /\bowner\b/i);
+    assert.match(next, /\b(?:addresses|mailboxes)\b/i);
+    assert.match(next, /\b(?:each|every|all)\s+(?:sender|mailbox|tool)s?\b/i);
+    assert.match(next, /\brelay\b/i);
+    assert.match(next, /\b(?:missing|gaps?|missed|incomplete)\b/i);
+    assert.doesNotMatch(next, /orbit\.stops\.take\b|(?:^|[.!?]\s+)(?:retry|exchange|copy|carry|forward|sync|resume)\b/i);
+  };
+  await refuse('Zoe@Elsewhere.example.test', true, null);
+  await refuse('zoe@elsewhere.example.test', false, null);
   assert.equal((await people()).length, before);
   assert.equal((await add('Dialler', {company: {name: 'Elsewhere'}, person: {email: 'zoe@elsewhere.example.test'}, fit})).outcome, 'suppressed');
-  assert.equal((await refuse(boAddress)).contact.id, bo.contactId);
+  await refuse(boAddress, true, {id: bo.contactId, contactability: 'do_not_contact'});
   assert.equal((await people()).find(row => row.ref.id === bo.contactId).fields.contactability, 'do_not_contact');
   console.log('PASS leads from other tools are kept, unknown stays unknown, and answered replies wait for their date');
 } finally {

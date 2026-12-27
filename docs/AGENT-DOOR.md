@@ -85,8 +85,11 @@ Activity](../MIGRATION-RECOVERY.md#check-workflow-history) first. A read can
 change history. Check duplicate deals and missing tasks separately. Never
 resume, undo, replay or restore an older copy to investigate.
 
-For reports from 0.4.68 or 0.4.69, [check receipts with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
-One payment could count on two deals. Leave campaign credit open.
+[Check receipts and returns with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid)
+for reports through 0.4.70. Activity alone gives no deal or campaign credit.
+A [paused return](../MIGRATION-RECOVERY.md#going-back) to original signed
+0.4.70 with its own lock on the same isolated current store brings back
+misplaced credit, misplaced refunds and conflicting instructions. Keep every hold.
 
 Use the [move guide](imports/MOVING.md#check-an-earlier-move) to review an
 earlier move. For file formats see [HubSpot](../tools/hubspot-move.md),
@@ -231,6 +234,10 @@ sales result, never a payment or a signed contract. Closing a deal again the sam
 `changed: false` with the reason first saved. A deal closed the other way is
 refused. Only a person reopens a deal, on the deal’s page. Email that closing
 cancelled stays cancelled.
+
+**Keep payments and returns unchanged during the hold.** For reconciliation,
+[check assigned and unassigned money](#see-each-deals-calls-offers-and-money).
+The recording instructions below are for use only after the hold.
 
 When the customer pays, record it with `orbit.payments.record`
 (`records:write`): the deal, where you read it, the payment’s own `reference`
@@ -647,17 +654,35 @@ not email or text anybody about a new enquiry, so an agent that does not look
 does not know.
 
 `open_facts` counts calls, offers and payments from other tools that no deal
-could be found for. The next section settles them.
+could be found for. Leave them held. Even a receipt already in Activity can
+remain unassigned, so this count alone cannot reconcile receipts.
 
 ### See each deal’s calls, offers and money
 
-**Check 0.4.68 and 0.4.69 reports before using them.** One receipt could
-count on two deals. On 0.4.70 and 0.4.71 refresh `orbit.sales.list` without `since`,
-then read each deal by ID with `orbit.records.read`. With the owner,
-[match payment ID, amount and deal to the issuer’s record](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
-Activity can keep an earlier match. If the issuer named two deals, neither
-gets credit. Leave that conflict open. Do not join or record the payment
-again, change the outcome or credit a campaign.
+**Recheck reports through 0.4.70 with the owner.** On 0.4.68 and 0.4.69,
+one receipt could count on two deals. Version 0.4.70 fixed that double
+credit but could still assign money by inference and separate a refund from
+its receipt. Include 0.4.70 even if startup mentions only the two earlier
+versions. Earlier reports and decisions stay unchanged.
+
+On 0.4.71, after isolation and the history check, read `orbit.sales.list`
+without `since` or `opportunity_id`. If `more` is true, check the remaining
+deals by ID too. Compare `orbit.records.read` and Activity with the
+[issuer’s originals](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
+Check each receipt’s source, ID, kind, currency, amount and returns. Different
+issuers can use the same number. An explicit assignment names the deal for
+that receipt. A reviewer who chose that receipt and deal can also supply one.
+A contact or offer review alone can put money in Activity without assigning it.
+
+**Verify older grouped reviews even if the receipt appears assigned.**
+Earlier versions could mark all receipts grouped with an offer as
+`Joined by a person`. Orbit honors those links. Confirm each with the issuer.
+A linked refund follows the same issuer’s assigned receipt, even when the
+return arrived first. Earlier Activity stays on the original deal.
+Conflicting assignments leave the disputed amount on neither deal. Check
+`todo` on both. `orbit.sales.join` cannot settle an already linked conflict.
+Leave open reviews held. Do not join, re-enter or replay payments or refunds.
+Keep deal outcomes and stops intact. Give no campaign credit.
 
 When the owner connected the company’s calendar, offer tool or payment tool
 ([how, and what any tool can send](../SIGNALS-AND-OUTREACH.md#calls-offers-and-payments-from-another-tool)),
@@ -665,22 +690,26 @@ When the owner connected the company’s calendar, offer tool or payment tool
 copy a call, an offer or a payment into a deal by hand.
 
 ```json
-{"name":"orbit.sales.list","arguments":{"since":"2026-12-19T09:00:00Z"}}
+{"name":"orbit.sales.list","arguments":{}}
 ```
 
 - `deals`: each deal with its `calls`, `offers` and `payments` as they stand
   now, each with its `source`, when it happened there and when Orbit got it.
   `todo` is what is left for the company. `by: "agent"` marks an offer, a call
   or a payment that an agent wrote down with `orbit.proposals.record`,
-  `orbit.meetings.record` or `orbit.payments.record`. Once the tool itself says
-  the same one, its own word takes the place of yours. A contact with `no_email: true`
+  `orbit.meetings.record` or `orbit.payments.record`. For money, an agent’s
+  copy lacks a source ID. A tool’s report replaces it when the source name,
+  reference and direction match. Check similar names and different spellings.
+  A separate bank entry hidden on 0.4.70 can now reappear.
+  A contact with `no_email: true`
   asked for no more email, here or in a connected tool: do not write to them.
 - Each deal’s `retained` shows assigned payments less returns per currency.
   A missing amount leaves that balance null. A missing currency leaves all
   balances on that deal uncertain. Use a full read to reconcile the books.
 - `came_in` counts receipts and returns in the requested period per currency.
   With `opportunity_id`, only assigned money counts. Amounts use the currency’s
-  smallest unit and include `tax_minor`.
+  smallest unit and include `tax_minor`. Check `amount_unknown` and the
+  original lines. Known subtotals alone can understate what moved.
 - `unassigned` lists receipts and returns counted once for the business and
   on no deal. Check `reason` and `next` with the owner. The issuer’s record
   must connect the same `source_id` and payment `id` to a specific deal ID.
@@ -701,7 +730,7 @@ every minute. Each one is also an event in
 `payment.*`, and `contact.stopped` when somebody asked a connected tool for no
 more email. Its evidence is the signal, for `orbit.signals.read`.
 
-For a separate, verified open call or offer, the join tool is `orbit.sales.join` (`records:write`).
+After the hold, for a separate, verified open call or offer, the join tool is `orbit.sales.join` (`records:write`).
 
 ```json
 {"name":"orbit.sales.join","arguments":{"signal_id":"S","opportunity_id":"D","idempotency_key":"join-S"}}
@@ -1558,8 +1587,8 @@ later change, or tell a person about a wrong one.
 
 ## Judge a lead source while it is still running
 
-Keep lead intake paused. For 0.4.68 and 0.4.69 reports, [check each
-receipt with its issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
+Keep lead intake paused. For reports through 0.4.70, [check each
+receipt and return with its issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
 A receipt does not establish which campaign brought the sale. Leave campaign
 credit open.
 

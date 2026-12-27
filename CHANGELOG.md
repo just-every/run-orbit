@@ -2,14 +2,23 @@
 
 ## 0.4.71 — 2026-12-27
 
-**Do not load or reload customer lists. Keep sending off. Preserve every stop.** The hold on 0.4.70 continues. This update changes guidance only. The controls can still run.
+**Do not load or reload customer lists. Keep sending off. Preserve every stop.** The hold on 0.4.70 continues. The controls can still run.
+
+**Recheck reports through 0.4.70.** On 0.4.68 and 0.4.69 one receipt could count on two deals. Version 0.4.70 fixed that double credit but could still credit an inferred match and leave a refund on the wrong deal. Orbit now recalculates from saved history. Earlier exports and decisions stay unchanged.
+
+- In `orbit.sales.list` without filters, `came_in` includes each receipt and return once. Money without a clear assignment appears in `unassigned` and counts on no deal. Activity, an address, an offer or a contact review alone cannot assign money.
+- Match the issuer and payment ID to the explicit deal ID. A review of that receipt and deal can also assign it. A linked return follows the receipt even if it arrived first. Each deal’s `retained` shows assigned money less returns per currency. An unknown amount leaves that balance null. An unknown currency affects every balance on the deal.
+- A receipt from a connected tool replaces an agent’s copy only when the source name, reference and direction match. Check for independent receipts that 0.4.70 could hide on the same deal.
+- [Verify older grouped reviews with the issuer](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) even if they look assigned. Leave conflicts unresolved. Do not join or record money again, change outcomes or credit a campaign.
+
+**Keep intake and sending off, including forms, mail and calendar pulls.**
 
 - The installer, move guides and import screens now warn before list and send-log previews. Skip lead and unsubscribe files, corrected exports, dry runs and automatic pulls. Leave earlier loads in place.
 - Agent discovery, startup and refusal prompts point to existing evidence. Keep original refusals, replies and bounces private at their source. A bounce alone cannot prove a personal refusal. Suspend contact across channels. Leave ambiguous replies for the owner even if `can_answer` is true. Do not retry or exchange stops.
 - For a refused second touch, check the saved stop flag separately from the send count. A recent send can block a follow-up without a stop. An older unsubscribe still matters.
 - On `/agents/keys`, **Mail me a link** still fails before sending. Stop there and tell the maintainer if you cannot stop a move key.
 
-No new migration, permission or dependency. [Check history under isolation](MIGRATION-RECOVERY.md#check-workflow-history). Reads can change it. Keep old writers stopped and timers, Process, decisions and imports paused. Reconcile 0.4.68 and 0.4.69 reports with each receipt’s issuer. Leave campaign credit open. [Returning to original signed 0.4.70](MIGRATION-RECOVERY.md#going-back) brings back conflicting instructions. Keep the same current store isolated and paused. Every hold still applies. Never replay or restore an older copy.
+No new migration, permission or dependency. [Check history under isolation](MIGRATION-RECOVERY.md#check-workflow-history). Reads can change it. Keep old writers stopped and timers, Process, decisions and imports paused. [Returning to original signed 0.4.70 with its own lock](MIGRATION-RECOVERY.md#going-back) brings back attribution errors and conflicting instructions. Keep the same current store isolated and paused. Every hold still applies. Never replay or restore an older copy.
 
 ## 0.4.70 — 2026-12-27
 

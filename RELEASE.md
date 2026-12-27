@@ -7,7 +7,9 @@ Previous version: 0.4.70
 > [!WARNING]
 > **Do not load or reload customer lists. Keep sending off. Preserve every stop.** The hold applies to 0.4.70 and 0.4.71. Skip lead and unsubscribe lists, send logs, corrected or empty files, previews, dry runs and automatic pulls. Keep agents, forms, mailboxes and calendars paused. Leave earlier loads and checkpoints alone.
 
-**The guidance changed. The controls can still run.** The installer, move guides, import screens, agent discovery, startup and refusal prompts now explain the hold. Ignore conflicting prompts, including a ready sender, an approval, a retry time or a tool named in `next`. For example, `approval_expired` can still suggest asking again with a new key. Leave the decision expired. This update gives no clearance to resume or roll out.
+**Check deal balances again, even if you already checked them on 0.4.70.** Orbit now separates a receipt’s place in Activity from the deal that gets the money. It also deducts linked returns from the assigned deal. [See what to compare](#check-the-receipts).
+
+**Keep the hold in force. The controls can still run.** The installer, move guides, import screens, agent discovery, startup and refusal prompts now explain the hold. Ignore conflicting prompts, including a ready sender, an approval, a retry time or a tool named in `next`. For example, `approval_expired` can still suggest asking again with a new key. Leave the decision expired. This update gives no clearance to resume or roll out.
 
 ## Returning to an existing installation
 
@@ -17,17 +19,22 @@ Previous version: 0.4.70
 
 ## Check the receipts
 
-**Known issue in 0.4.68 and 0.4.69.** A payment matched by email could stay on one deal after the payment tool named another. A single $680 receipt could show on both. Since 0.4.70, only the named deal gets credit in either order, including for saved history. **Earlier reports, exports and decisions can still reflect the double credit.**
+**What changed since 0.4.70.** On 0.4.68 and 0.4.69 one receipt could count on two deals. Version 0.4.70 fixed that double credit, but an email or offer match could still give the wrong deal credit. A refund could stay on one deal while the payment counted on another. Version 0.4.71 recalculates both from saved evidence. Earlier reports, exports and decisions stay as they were.
 
-Refresh `orbit.sales.list` without `since` and read each deal by ID with `orbit.records.read`, especially when titles match.
+Under isolation, [compare the books with the owner](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Read `orbit.sales.list` without `since` or `opportunity_id`. Match the issuer’s `source_id`, payment `id`, amount, currency and returns to the original receipt and explicit deal ID. Two issuers can use the same receipt number. Check each deal by ID with `orbit.records.read`.
 
-| What the payment tool said | What Orbit shows |
+| What you find | How to read it on 0.4.71 |
 | --- | --- |
-| It named one deal | That deal gets the credit. A deal matched earlier by email gets none. Its Activity keeps the earlier entry. |
-| It named two deals for one receipt | One receipt overall, no credit on either deal, and a request on both to check with the owner. |
-| Another tool sent the same number | Two receipts, each on its own deal. |
+| An address, signed offer, matching price, contact review or only open deal | Activity can show the match. Without a specific assignment the money appears in `unassigned`. It counts once in `came_in` for the business and on no deal. |
+| The issuer named a deal for that payment ID, or a reviewer selected that receipt and deal | That deal gets the credit. A linked refund for the same issuer and receipt follows it, even if the refund arrived first. Earlier Activity stays in place. |
+| Conflicting assignments | The disputed payment or refund counts once overall and on neither deal. Check `unassigned` and each deal’s `todo`. Leave open reviews held. `orbit.sales.join` cannot fix an already linked conflict. |
+| Missing amounts | Each deal’s `retained` is its assigned receipts less returns per currency. An unknown amount makes that balance `null`. An unknown currency makes all balances on the deal uncertain. Never assume zero. |
 
-[Match each receipt to the issuer’s own record](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) with the owner. Leave a conflict unresolved. Do not record the payment again, change a deal’s outcome or lift a stop. Leave campaign credit open. A receipt shows that money arrived, not which campaign brought it.
+For example, a $680.03 receipt and a $154.23 return can both be unassigned. If the issuer assigned that receipt to the second deal, it retains $525.80. A signature on the first deal stays there.
+
+**A total can also rise.** On 0.4.70 a connected tool’s receipt could hide an agent’s entry from another bank with the same reference on the same deal. Orbit now compares the recorded source name, reference and direction. Agent copies lack a source ID. Check similar names and different spellings against the originals.
+
+**Verify older grouped reviews even when nothing appears in `unassigned`.** Earlier versions could mark every receipt brought along with an offer as `Joined by a person`. Orbit honors those saved links. Check each one with the issuer before relying on the balance. Leave gaps unresolved. Do not join, re-enter or replay payments or refunds, change outcomes or lift stops. Give no campaign credit.
 
 The history checks from 0.4.69 still apply. After a merge and erasure you can see which deals lost work, check which workflow versions were withdrawn and use Activity to identify a repeated deal creation. **Already posted duplicates remain. Missing work stays missing.** The checks depend on surviving evidence. They cannot guarantee historical cleanup.
 
@@ -81,8 +88,8 @@ Also review earlier opt-outs, returned contacts, unlinked or misattributed repli
 
 ## Limits and known faults
 
-- **A receipt whose tool named two deals stays open.** Orbit has no control that settles it yet. `orbit.sales.join` cannot, because both messages are already linked. An allocation the tool never sent cannot be recognised, and an email match can still be wrong.
-- **Earlier use of a double credit is not undone.** This includes exports, reports, commissions and decisions made from the old figures.
+- **A receipt whose tool named two deals stays open.** Orbit has no control that settles it yet. `orbit.sales.join` cannot, because both messages are already linked. An inferred Activity link can still be wrong. A missing assignment can leave money unassigned even when the deal looks obvious.
+- **Earlier figures need a separate review.** Check exports, reports, commissions and decisions that used duplicate credit or assigned payments and refunds to the wrong deal.
 - Existing files keep their original readings. A stop missed or lifted by an earlier undo does not return automatically. An unknown former address may escape matching. A sender or relay may have different evidence. Keep uncertain addresses blocked.
 - A stored permission from before 0.4.67 can survive until its issuer withdraws it. **Ask first** cannot stop already approved mail. **Take back** only stops pending mail covered by that permission. Check in-flight outcomes independently. Mail already submitted may still arrive.
 - For a blocked follow-up, `already_contacted` with `reason: second_touch` can reflect a recent send or an earlier unsubscribe. Check `stopped` separately. Preserve the old log. Neither a count nor an absent flag clears an address.
@@ -137,7 +144,7 @@ A code change cannot restore erased evidence or removed tasks, reopen approvals 
 
 If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.70 with its own lock on the same current store**, paused for isolated checks only. Never re-sign 0.4.70. Reads can write. Stay stopped if writes cannot be excluded.
 
-**0.4.70 keeps the receipt correction but brings back conflicting instructions.** Ignore prompts to load, preview, send or retry. Every hold remains in force. Keep old writers stopped and timers, agents, Process, imports and decisions paused. Do not merge, erase, record or join payments, approve or exchange stops. Do not go back to 0.4.69, which double-counts receipts across deals, or 0.4.68, which can also lose merge evidence and tasks. Return forward paused and account for every intervening effect by ID. If an old writer ran even briefly, repeat the receipt, history, task, import and stop checks.
+**0.4.70 brings back attribution errors and conflicting instructions.** It can credit a deal by inference and put a linked refund on a different deal. Do not rely on its balances. Ignore prompts to load, preview, send or retry. Every hold remains in force. Keep old writers stopped and timers, agents, Process, imports and decisions paused. Do not merge, erase, record or join payments, approve or exchange stops. Do not go back to 0.4.69, which double-counts receipts across deals, or 0.4.68, which can also lose merge evidence and tasks. Return forward paused and account for every intervening effect by ID. If an old writer ran even briefly, repeat the receipt, history, task, import and stop checks.
 
 ## Recovery
 

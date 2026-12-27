@@ -9,7 +9,7 @@ Do not make a key for a move. [Stop existing move keys](agent-key.md#the-owners-
 
 After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRATION-RECOVERY.md#check-workflow-history) with one updated writer on the isolated current store. A read can change history. Keep old writers stopped and agents, timers, **Process due runs**, approvals, imports and retries paused. Check duplicate deals and missing work separately with the owner.
 
-Reports from 0.4.68 or 0.4.69 can count one receipt twice. [Check each receipt with its issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
+Reports from 0.4.68 or 0.4.69 can count one receipt twice. On 0.4.70, a receipt or refund could count on the wrong deal. [Verify each receipt, return and older grouped review with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
 
 Do not run `plan` or `apply`. If you have a receipt, keep it private. Compare `counts`, the value of open, won and lost deals, `plannedWork`, `staysBehind` and `warnings` with the owner.
 

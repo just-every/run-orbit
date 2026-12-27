@@ -170,9 +170,18 @@ launching anything. Local dev also runs a timer.
 - Keep old writers stopped and agents, timers, **Process due runs**, imports
   and decisions paused. Reads can change history. Under isolation have the
   owner [check Workflows first](MIGRATION-RECOVERY.md#check-workflow-history)
-  with one updated writer on the current store. Reconcile 0.4.68 and 0.4.69
-  reports with each receipt’s issuer. Leave campaign credit open.
-  Never replay work or restore an older copy. Review gives no clearance.
+  with one updated writer on the current store. Review gives no clearance.
+- [Reconcile reports through 0.4.70](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
+  Include 0.4.70 even if startup mentions only 0.4.68 and 0.4.69.
+  Read `orbit.sales.list` without filters. Check each issuer, payment ID,
+  explicit deal ID and linked refund. Verify older grouped reviews with the
+  issuer. Activity alone gives no credit. `came_in` includes `unassigned` once.
+  Check each deal’s `retained` after returns by currency. Leave unknown amounts
+  and conflicts unresolved. Do not join, record again or credit a campaign.
+- [Return only to original signed 0.4.70](MIGRATION-RECOVERY.md#going-back)
+  with its own lock, paused on the same isolated current store. Inferred credit,
+  misplaced refunds and conflicting instructions return. Keep every hold.
+  Never replay work or restore an older copy.
 
 Use Node 22.20.0 and pnpm 10.12.4. Read `README.md`, `OPERATIONS.md`,
 `DIVERGENCE.md` and any recorded owner intent before changing behavior.

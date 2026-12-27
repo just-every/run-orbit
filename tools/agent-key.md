@@ -19,7 +19,7 @@ Stop the key now. Do not wait for it to expire. The agent acts in your name unde
 
 ## At the end
 
-Leave files, private receipts and checkpoints in place. Do not resume, undo, replay or restore an older copy. After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRATION-RECOVERY.md#check-workflow-history) with one updated writer on the isolated current store. Reads can change history. Keep old writers stopped and timers, Process, agents, imports and decisions paused. For 0.4.68 and 0.4.69 reports, [check each receipt with its issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
+Leave files, private receipts and checkpoints in place. Do not resume, undo, replay or restore an older copy. After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRATION-RECOVERY.md#check-workflow-history) with one updated writer on the isolated current store. Reads can change history. Keep old writers stopped and timers, Process, agents, imports and decisions paused. For reports through 0.4.70, [check each receipt and return with its issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
 
 ## With the owner’s sign-in instead?
 

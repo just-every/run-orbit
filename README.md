@@ -1,13 +1,13 @@
 > [!WARNING]
 > **[Orbit 0.4.68](https://github.com/just-every/run-orbit/releases/tag/v0.4.68): Do not load or reload customer lists until a fix is released. Keep sending off.**
 >
-> **Keep this hold in place on 0.4.69, 0.4.70 and 0.4.71. Preserve every stop.** A new source ID can recreate an erased person even when their address stays blocked. Skip previews, corrected exports, lead and unsubscribe lists, send logs and automatic pulls. Do not make or use move keys. If **Mail me a link** appears on `/agents/keys`, [stop there](tools/agent-key.md). It fails before sending. The controls can still run. Ignore conflicting prompts, even after approval.
+> **Keep sending and intake off on 0.4.69, 0.4.70 and 0.4.71. Preserve every stop.** A new source ID can recreate an erased person even when their address stays blocked. Skip previews, corrected exports, lead and unsubscribe lists, send logs and automatic pulls. Do not make or use move keys. If **Mail me a link** appears on `/agents/keys`, [stop there](tools/agent-key.md). It fails before sending. The controls can still run. Ignore conflicting prompts, even after approval.
 >
 > Keep original refusals, replies and bounces private at their source. Suspend contact across channels. Leave ambiguous replies for the owner even if `can_answer` is true. [Report gaps](MIGRATION-RECOVERY.md#check-stops-and-erased-people) without retries or stop exchanges.
 >
 > After a merge or erasure, [check Workflows and each deal’s Activity](MIGRATION-RECOVERY.md#check-workflow-history) on the isolated current store with one updated writer. Reads can change history. Keep old writers stopped and timers, **Process due runs**, decisions and imports paused. Reconcile existing duplicate deals and missing work separately with the owner. [Read the recovery instructions](RELEASE.md) before updating.
 >
-> **Known issue in 0.4.68 and 0.4.69: one receipt can count toward two deals.** Since 0.4.70, Orbit credits only the deal the payment tool names. Totals read, copied or reported before the update can still be too high. [Check each receipt with its issuer](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) and leave campaign credit open.
+> **Recheck deal totals through 0.4.70.** On 0.4.68 and 0.4.69 one receipt could count on two deals. Version 0.4.70 fixed that double credit but could still credit an inferred match or put a refund on another deal. On 0.4.71, Activity alone gives no credit. Unassigned money counts once overall. A linked return follows the assigned receipt. [Verify each payment ID and explicit deal ID with its issuer](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid), including older grouped reviews. Earlier reports stay unchanged. Leave conflicts open and give no campaign credit.
 
 <p align="center">
   <a href="https://run-orbit.com">
