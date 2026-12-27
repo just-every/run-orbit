@@ -7,7 +7,7 @@ Previous version: 0.4.70
 > [!WARNING]
 > **Do not load or reload customer lists. Keep sending off. Preserve every stop.** The hold applies to 0.4.70 and 0.4.71. Skip lead and unsubscribe lists, send logs, corrected or empty files, previews, dry runs and automatic pulls. Keep agents, forms, mailboxes and calendars paused. Leave earlier loads and checkpoints alone.
 
-**Check deal balances again, even if you already checked them on 0.4.70.** Orbit now separates a receipt’s place in Activity from the deal that gets the money. It also deducts linked returns from the assigned deal. [See what to compare](#check-the-receipts).
+**Check deal balances again, even if you already checked them on 0.4.70.** Orbit separates a receipt’s place in Activity from the deal that gets the money. It deducts linked returns from the assigned deal and flags agent entries that may repeat issuer reports. [See what to compare](#check-the-receipts).
 
 **Keep the hold in force. The controls can still run.** The installer, move guides, import screens, agent discovery, startup and refusal prompts now explain the hold. Ignore conflicting prompts, including a ready sender, an approval, a retry time or a tool named in `next`. For example, `approval_expired` can still suggest asking again with a new key. Leave the decision expired. This update gives no clearance to resume or roll out.
 
@@ -23,18 +23,23 @@ Previous version: 0.4.70
 
 Under isolation, [compare the books with the owner](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Read `orbit.sales.list` without `since` or `opportunity_id`. Match the issuer’s `source_id`, payment `id`, amount, currency and returns to the original receipt and explicit deal ID. Two issuers can use the same receipt number. Check each deal by ID with `orbit.records.read`.
 
+With `more: true`, deals or older evidence can be missing. Check the full issuer records. Use `since` only to find recent events. Never add successive totals. A correction or assignment can show the same receipt at its full amount again. A review linking an older event can be missing.
+
 | What you find | How to read it on 0.4.71 |
 | --- | --- |
 | An address, signed offer, matching price, contact review or only open deal | Activity can show the match. Without a specific assignment the money appears in `unassigned`. It counts once in `came_in` for the business and on no deal. |
 | The issuer named a deal for that payment ID, or a reviewer selected that receipt and deal | That deal gets the credit. A linked refund for the same issuer and receipt follows it, even if the refund arrived first. Earlier Activity stays in place. |
+| Only the return names a deal, including a review of the return | The receipt stays unassigned. Check it under `unassigned` even on the return’s deal. The balance stays null while one side remains unresolved. A linked receipt needs explicit issuer evidence. |
 | Conflicting assignments | The disputed payment or refund counts once overall and on neither deal. Check `unassigned` and each deal’s `todo`. Leave open reviews held. `orbit.sales.join` cannot fix an already linked conflict. |
 | Missing amounts | Each deal’s `retained` is its assigned receipts less returns per currency. An unknown amount makes that balance `null`. An unknown currency makes all balances on the deal uncertain. Never assume zero. |
 
-For example, a $680.03 receipt and a $154.23 return can both be unassigned. If the issuer assigned that receipt to the second deal, it retains $525.80. A signature on the first deal stays there.
+**Check `possible_copies` for a second bank.** An agent may have recorded $425.37 under “Till card payments” before Till reported the same receipt. The same can happen with a $106.34 return. With a verified assignment and linked return, the deal retains **$319.03**. With only an address or offer, the money stays unassigned. Check a reported deposit with the owner before assuming the buyer still owes it. Do not chase payment.
 
-**A total can also rise.** On 0.4.70 a connected tool’s receipt could hide an agent’s entry from another bank with the same reference on the same deal. Orbit now compares the recorded source name, reference and direction. Agent copies lack a source ID. Check similar names and different spellings against the originals.
+The agent’s report stays as evidence. For the same reference and direction, the named issuer takes precedence. Even with a different name, an entry matching the amount and currency on that deal or against unassigned money counts only through the issuer. An [issuer correction](SIGNALS-AND-OUTREACH.md#check-which-deal-a-receipt-paid) can change the amount while the copy of the earlier price stays excluded. Compare each excluded report with its `matches` by signal ID. A different reference can still double count one payment. A second bank can use identical details. Leave uncertainty unresolved for the owner.
 
-**Verify older grouped reviews even when nothing appears in `unassigned`.** Earlier versions could mark every receipt brought along with an offer as `Joined by a person`. Orbit honors those saved links. Check each one with the issuer before relying on the balance. Leave gaps unresolved. Do not join, re-enter or replay payments or refunds, change outcomes or lift stops. Give no campaign credit.
+**A total can also rise.** A different amount from another bank can count separately where 0.4.70 hid it. Different connected issuer IDs always count separately, even under identical names.
+
+**Verify older grouped reviews even when nothing appears in `unassigned`.** Earlier versions could mark every receipt brought along with an offer or a return as `Joined by a person`. Orbit honors those saved links. Check each one with the issuer before relying on the balance. Leave gaps unresolved. Do not join, re-enter or replay payments or refunds, change outcomes or lift stops. Give no campaign credit.
 
 The history checks from 0.4.69 still apply. After a merge and erasure you can see which deals lost work, check which workflow versions were withdrawn and use Activity to identify a repeated deal creation. **Already posted duplicates remain. Missing work stays missing.** The checks depend on surviving evidence. They cannot guarantee historical cleanup.
 
@@ -144,7 +149,7 @@ A code change cannot restore erased evidence or removed tasks, reopen approvals 
 
 If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.70 with its own lock on the same current store**, paused for isolated checks only. Never re-sign 0.4.70. Reads can write. Stay stopped if writes cannot be excluded.
 
-**0.4.70 brings back attribution errors and conflicting instructions.** It can credit a deal by inference and put a linked refund on a different deal. Do not rely on its balances. Ignore prompts to load, preview, send or retry. Every hold remains in force. Keep old writers stopped and timers, agents, Process, imports and decisions paused. Do not merge, erase, record or join payments, approve or exchange stops. Do not go back to 0.4.69, which double-counts receipts across deals, or 0.4.68, which can also lose merge evidence and tasks. Return forward paused and account for every intervening effect by ID. If an old writer ran even briefly, repeat the receipt, history, task, import and stop checks.
+**0.4.70 brings back attribution errors and conflicting instructions.** It can credit a deal by inference, hide a bank entry or put a linked refund on a different deal. The new balance and copy warnings disappear. Do not rely on its balances. Ignore prompts to load, preview, send or retry. Every hold remains in force. Keep old writers stopped and timers, agents, Process, imports and decisions paused. Do not merge, erase, record or join payments, approve or exchange stops. Do not go back to 0.4.69, which double-counts receipts across deals, or 0.4.68, which can also lose merge evidence and tasks. Return forward paused and account for every intervening effect by ID. If an old writer ran even briefly, repeat the receipt, history, task, import and stop checks.
 
 ## Recovery
 

@@ -15,8 +15,8 @@ const values = {
   ORBIT_ENCRYPTION_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex'),
   RER_BUSINESS_TRUST: JSON.stringify({v: 1, issuer, audience: origin, subject: installationId, keys}),
 };
-const fixture = await isolatedDatabase(), runtime = new unstable_DevEnv();
-let worker, outbound = 0, sequence = 0;
+const fixture = await isolatedDatabase();
+let runtime = new unstable_DevEnv(), worker, outbound = 0, sequence = 0;
 async function request(path, {method = 'POST', body, headers = {}, status = 200} = {}) {
   const response = await worker.fetch(origin + path, {method, headers: {Origin: origin, 'Content-Type': 'application/json', ...headers},
     body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual'});
@@ -36,14 +36,17 @@ async function call(name, args = {}, scope = 'records:read records:write prospec
 }
 const write = (name, args) => call(name, {...args, idempotency_key: crypto.randomUUID()});
 const policy = async extra => request('/api/rer/agent-policy', {body: {policy: (await policyEnvelope({origin, business, seq: sequence, revision: sequence++, signer}, autonomousPolicy(), extra)).policy}});
-try {
-  await fixture.close();
+async function startWorker() {
   worker = await runtime.startWorker({
     config: 'dist/server/wrangler.json', bindings: Object.fromEntries(Object.entries(values).map(([name, value]) => [name, {type: 'secret_text', value}])),
     dev: {remote: false, persist: fixture.directory, watch: false, inspector: false, origin: {secure: true}, server: {hostname: '127.0.0.1', port},
       outboundService: async () => {outbound++; throw Error('unexpected outbound');}},
   });
   await worker.ready;
+}
+try {
+  await fixture.close();
+  await startWorker();
   const now = Math.floor(Date.now() / 1000), claims = {v: 1, iss: issuer, aud: origin, email, iat: now, exp: now + 300};
   const claimed = await request('/auth/owner-claim', {status: 303, body: {displayName: 'Seller', returnTo: '/setup',
     token: await signJws(privateKey, 'test', 'rer-owner-claim+jwt', {...claims, installationId, jti: crypto.randomUUID()})}});
@@ -126,7 +129,7 @@ try {
   await Promise.all(['again', 'twice'].map(name => offers({...pay('p1', 130, {amountMinor: 36300, currency: 'EUR'}), eventId: 'p1:' + name})));
   const pending = await sales({opportunity_id: deals.anna});
   assert.deepEqual([pending.came_in, pending.deals[0].payments, pending.deals[0].retained], [[], [], []]);
-  assert.match(pending.deals[0].todo[0], /deposit is not known/);
+  assert.ok(!pending.deals[0].todo.some(line => /deposit is not known/.test(line)), 'Check the reported deposit before asking for money');
   assert.deepEqual(pending.unassigned.map(p => [p.id, p.offer_id, p.amount_minor]), [['p1', 'o1', 36300]]);
   assert.ok(pending.deals[0].todo.includes(pending.unassigned[0].next));
   assert.match(pending.unassigned[0].next, /issuer.*payment ID/);
@@ -143,6 +146,7 @@ try {
   assert.deepEqual((await sales()).unassigned, []);
   assert.equal((await offers(pay('p3', 132, {amountMinor: 1}), {status: 400})).field, 'data.payment.currency');
   anna = await dealOf('anna');
+  assert.deepEqual(anna.retained, [{currency: 'EUR', amount_minor: null}, {currency: null, amount_minor: null}]);
   assert.deepEqual([anna.offers[0].state, anna.offers[0].opened_at, anna.offers[0].amount_minor, anna.offers[0].tax_minor, anna.offers[0].currency], ['signed', at(110), 121000, 21000, 'EUR']);
   assert.deepEqual(anna.payments.map(item => item.amount_minor), [36300, null]);
   const money = (await sales()).came_in;
@@ -175,12 +179,25 @@ try {
   assert.deepEqual([reviewed.deals[0].payments, reviewed.came_in], [[], []]);
   assert.deepEqual(reviewed.unassigned.map(p => [p.signal_id, p.offer_id]), [[receipt.id, 'o4']]);
   assert.equal((await sales()).came_in.find(item => item.currency === 'EUR').received_minor, 94013);
-  // An independent bank can use the same reference and amount on that deal.
-  const bank = await write('orbit.payments.record', {opportunity_id: deals.bram, source: 'Bank', reference: 'p4',
-    amount_minor: 57213, currency: 'EUR', paid_at: at(142)});
-  assert.deepEqual(bank.paid, [{currency: 'EUR', amount_minor: 57213}]);
+  // A report with the same price might be another bank. Keep the evidence while counting the issuer once.
+  const line = {opportunity_id: deals.bram, source: 'Bank', reference: 'p4', amount_minor: 57213, currency: 'EUR', paid_at: at(142)};
+  const copy = await write('orbit.payments.record', line);
+  assert.deepEqual([copy.recorded, copy.payments, copy.paid], [true, [], []]);
+  const uncertain = await sales({opportunity_id: deals.bram});
+  assert.deepEqual(uncertain.possible_copies.map(p => [p.source, p.signal_id, p.matches.map(m => m.signal_id)]), [['Bank', copy.payment.signal_id, [receipt.id]]]);
+  assert.ok(uncertain.deals[0].todo.includes(uncertain.possible_copies[0].next));
+  assert.deepEqual([uncertain.came_in, uncertain.deals[0].retained], [[], []]);
+  assert.equal((await sales()).came_in.find(item => item.currency === 'EUR').received_minor, 94013);
+  // An independent connected bank can indeed use the same reference and amount.
+  const bank = await connect('Bank');
+  await bank(pay('p4', 142, {amountMinor: 57213, currency: 'EUR'}, {record: {type: 'opportunity', id: deals.bram}}));
   assert.equal((await sales()).came_in.find(item => item.currency === 'EUR').received_minor, 151226);
   assert.deepEqual((await dealOf('bram')).payments.map(p => [p.id, p.source]), [['p4', 'Bank']]);
+  assert.deepEqual((await call('orbit.records.read', {kind: 'opportunity', id: deals.bram})).paid, [{currency: 'EUR', amount_minor: 57213}]);
+  const independent = await write('orbit.payments.record', {...line, source: 'Other bank', amount_minor: 57214});
+  assert.deepEqual(independent.paid, [{currency: 'EUR', amount_minor: 114427}]);
+  const foreign = await write('orbit.payments.record', {...line, source: 'Sterling account', currency: 'GBP'});
+  assert.deepEqual(foreign.paid.find(p => p.currency === 'GBP'), {currency: 'GBP', amount_minor: 57213});
 
   // A person choosing the receipt itself supplies an explicit assignment.
   const separate = await offers({eventId: 'p5', type: 'payment.received', occurredAt: at(143),
@@ -263,6 +280,96 @@ try {
   assert.equal((await calendar(plain)).linked, true);
   assert.match((await calendar({...plain, eventId: 'plain-2', data: {call: {}}})).unread, /^data\.call\.id/);
   await calendar({eventId: 'x', type: 'proposal.sent', occurredAt: at(1), email: mail('dina')}, {status: 400});
+
+  // Two reports of one receipt and one return, in either order, before and after reopening the books.
+  const till = await connect('Till'), currency = 'USD';
+  const sale = async () => (await write('orbit.records.create', {kind: 'opportunity', record: {title: 'Counter sale', stage_id: signedDeal.fields.stage_id}})).id;
+  const post = (id, type, deal, amountMinor = type === 'received' ? 42537 : 10634, minutes = type === 'received' ? 221 : 222) =>
+    till({eventId: `${id}-${type}-${minutes}`, type: 'payment.' + type, occurredAt: at(minutes),
+      ...(deal && {record: {type: 'opportunity', id: deal}}), data: {payment: {id, currency, amountMinor}}});
+  const cash = n => ({currency, received_minor: 42537 * n, returned_minor: 10634 * n, payments: n, amount_unknown: 0});
+  const books = [];
+  for (const reference of ['R1', 'R2']) {
+    const opportunity_id = await sale(), report = {opportunity_id, source: 'Till card payments', reference, currency};
+    const agent = async () => {
+      const receipt = await write('orbit.payments.record', {...report, amount_minor: 42537, paid_at: at(220)});
+      const refund = await write('orbit.refunds.record', {...report, amount_minor: 10634, refunded_at: at(223)});
+      assert.deepEqual([receipt.paid, refund.refunded], [[{currency, amount_minor: 42537}], [{currency, amount_minor: 10634}]]);
+      return [receipt.payment.signal_id, refund.refund.signal_id];
+    };
+    const early = reference === 'R1' && await agent();
+    const originals = [(await post(reference, 'received', opportunity_id)).id, (await post(reference, 'refunded', opportunity_id)).id];
+    books.push({opportunity_id, copies: early || await agent(), originals});
+  }
+  const checkBooks = async () => {
+    const all = await sales();
+    assert.deepEqual(all.came_in.find(p => p.currency === currency), cash(2));
+    for (const {opportunity_id, copies, originals} of books) {
+      const book = await sales({opportunity_id}), [deal] = book.deals;
+      assert.deepEqual(deal, all.deals.find(d => d.id === opportunity_id));
+      assert.deepEqual([book.came_in, book.unassigned, deal.retained], [[cash(1)], [], [{currency, amount_minor: 31903}]]);
+      assert.deepEqual(deal.payments.map(p => p.signal_id), originals);
+      assert.deepEqual(book.possible_copies.map(p => p.signal_id), copies);
+      const record = await call('orbit.records.read', {kind: 'opportunity', id: opportunity_id});
+      assert.deepEqual([record.paid, record.refunded], [[{currency, amount_minor: 42537}], [{currency, amount_minor: 10634}]]);
+      const activity = await call('orbit.records.history', {kind: 'opportunity', id: opportunity_id});
+      assert.deepEqual(activity.entries.filter(e => e.kind === 'signal.recorded').map(e => e.id).sort(), [...originals, ...copies].sort());
+    }
+  };
+  await checkBooks();
+  await runtime.teardown();
+  runtime = new unstable_DevEnv();
+  await startWorker();
+  await checkBooks();
+
+  // A correction replaces the price without resurrecting the agent's original or repeating the return.
+  const snapshot = await sales({limit: 1}), firstSale = books[0].opportunity_id;
+  assert.equal(snapshot.more, true);
+  const correction = await post('R1', 'received', firstSale, 43537, 224);
+  const updated = await sales({opportunity_id: firstSale, since: snapshot.as_of});
+  assert.deepEqual(updated.came_in, [{...cash(1), received_minor: 43537, returned_minor: 0}]);
+  assert.deepEqual(updated.deals[0].retained, [{currency, amount_minor: 32903}]);
+  const match = updated.possible_copies.find(p => p.direction === 'in').matches[0];
+  assert.deepEqual([match.signal_id, match.price_signal_id], [correction.id, books[0].originals[0]]);
+
+  // An address link cannot convert the agent's report into an issuer assignment.
+  await write('orbit.payments.record', {opportunity_id: deals.cleo, source: 'Till card payments', reference: 'R3', amount_minor: 42537, currency, paid_at: at(220)});
+  const addressOnly = await till({eventId: 'by-address', type: 'payment.received', email: mail('cleo'), occurredAt: at(221), data: {payment: {id: 'R3', currency, amountMinor: 42537}}});
+  const unresolved = await sales({opportunity_id: deals.cleo});
+  assert.deepEqual([unresolved.came_in, unresolved.deals[0].payments, unresolved.unassigned.map(p => p.signal_id)], [[], [], [addressOnly.id]]);
+  assert.equal((await call('orbit.records.read', {kind: 'opportunity', id: deals.cleo})).paid, undefined);
+  assert.deepEqual((await sales()).came_in.find(p => p.currency === currency), {...cash(2), payments: 3, received_minor: 3 * 42537 + 1000});
+
+  // A deposit reported before the offer stays held and still prevents a collection prompt.
+  const early = await till({eventId: 'early', type: 'payment.received', occurredAt: at(224),
+    data: {payment: {id: 'early', offerId: 'later', kind: 'deposit', currency, amountMinor: 42537}}});
+  const later = await sale();
+  await till({...offerEvent('later', 'signed', 225, 'cleo', {currency, depositMinor: 42537}), email: undefined, record: {type: 'opportunity', id: later}});
+  const due = await sales({opportunity_id: later});
+  assert.deepEqual([due.unassigned.map(p => p.signal_id), due.came_in, due.deals[0].payments], [[early.id], [], []]);
+  assert.ok(!due.deals[0].todo.some(line => /deposit is not known/.test(line)));
+  assert.ok((await sales()).open.some(row => row.signal_id === early.id));
+
+  // Only a receipt assignment can settle both sides. Even a held receipt must be visible from its assigned return.
+  for (const choice of ['issuer return', 'review return', 'review receipt']) {
+    const opportunity_id = await sale(), incoming = await post(choice, 'received'), returned = await post(choice, 'refunded', choice === 'issuer return' && opportunity_id);
+    const receiptChosen = choice === 'review receipt';
+    if (choice !== 'issuer return') {
+      const result = await write('orbit.sales.join', {signal_id: receiptChosen ? incoming.id : returned.id, opportunity_id});
+      assert.deepEqual(result.joined, [incoming.id, returned.id]);
+    }
+    const book = await sales({opportunity_id}), [deal] = book.deals;
+    assert.deepEqual(deal.payments.map(p => p.signal_id), receiptChosen ? [incoming.id, returned.id] : [returned.id]);
+    assert.deepEqual(deal.retained, [{currency, amount_minor: receiptChosen ? 31903 : null}]);
+    assert.deepEqual(book.unassigned.map(p => p.signal_id), receiptChosen ? [] : [incoming.id]);
+    if (!receiptChosen) {
+      assert.deepEqual(book.came_in, [{...cash(1), received_minor: 0, payments: 0}]);
+      assert.ok(deal.todo.includes(book.unassigned[0].next));
+      await post(choice, 'received', opportunity_id, 42537, 225);
+      const settled = await sales({opportunity_id});
+      assert.deepEqual([settled.unassigned, settled.deals[0].retained], [[], [{currency, amount_minor: 31903}]]);
+    }
+  }
 
   // The agent hears of each fact; taking the connection back ends it at once.
   const heard = [];

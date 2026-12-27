@@ -172,12 +172,14 @@ launching anything. Local dev also runs a timer.
   owner [check Workflows first](MIGRATION-RECOVERY.md#check-workflow-history)
   with one updated writer on the current store. Review gives no clearance.
 - [Reconcile reports through 0.4.70](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
-  Include 0.4.70 even if startup mentions only 0.4.68 and 0.4.69.
   Read `orbit.sales.list` without filters. Check each issuer, payment ID,
   explicit deal ID and linked refund. Verify older grouped reviews with the
   issuer. Activity alone gives no credit. `came_in` includes `unassigned` once.
-  Check each deal’s `retained` after returns by currency. Leave unknown amounts
-  and conflicts unresolved. Do not join, record again or credit a campaign.
+  Compare `possible_copies` with the originals for corrections or another bank.
+  With `more: true`, evidence can be missing. Never add successive `since` totals.
+  Check each deal’s `retained` after returns by currency. A return alone cannot
+  assign its receipt. Leave unknowns and conflicts unresolved. Do not join,
+  record again, chase payment or credit a campaign.
 - [Return only to original signed 0.4.70](MIGRATION-RECOVERY.md#going-back)
   with its own lock, paused on the same isolated current store. Inferred credit,
   misplaced refunds and conflicting instructions return. Keep every hold.

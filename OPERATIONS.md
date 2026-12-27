@@ -5,7 +5,7 @@
 >
 > Returning operators should [isolate before starting](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Local dev runs a timer. Reads can change history. Keep old writers stopped and timers, Process, imports and decisions paused. Only use the launch below for a fresh isolated trial with invented data. Have the owner check Workflows first.
 >
-> [Reconcile receipts and returns](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) even from 0.4.70. Check each issuer’s payment ID and explicit deal assignment, including older grouped reviews. Activity alone gives no credit. Compare unassigned money and each deal’s balance after returns. Leave conflicts and unknown amounts unresolved. Give no campaign credit.
+> [Reconcile receipts and returns](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) even from 0.4.70. Check each issuer’s payment ID and explicit deal assignment, including corrections and older grouped reviews. Activity or a return alone cannot assign a receipt. Compare `possible_copies` with the original bank entries, then check unassigned money and each deal’s balance after returns. Leave conflicts and unknowns unresolved. Give no campaign credit.
 >
 > The [only paused source return](MIGRATION-RECOVERY.md#going-back) uses original signed 0.4.70 and its lock on the same isolated current store. Misplaced credit, misplaced returns and conflicting instructions come back. Never replay or restore an older copy.
 

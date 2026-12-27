@@ -20,8 +20,9 @@ const explicitRecord='Explicit Orbit record ID';
 export const paymentAssignment=(basis:string|null)=>basis===explicitRecord||basis==='Joined by a person'||basis==='Operator reviewed record link';
 // readFact trims the id but the stored evidence is the original JSON. SQLite's default
 // trim removes only spaces. Match the whitespace and line terminators of String.trim().
-export const paymentIdSql=`trim(json_extract(s.payload_json,'$.data.payment.id'),
+const paymentFieldSql=(field:'id'|'offerId')=>`trim(json_extract(s.payload_json,'$.data.payment.${field}'),
  char(9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279))`;
+export const paymentIdSql=paymentFieldSql('id'),paymentOfferIdSql=paymentFieldSql('offerId');
 
 /** A previous match can place the next Activity entry. Only an assignment
  * on the opportunity link can also give a deal credit in the sales view. */

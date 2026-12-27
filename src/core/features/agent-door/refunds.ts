@@ -22,19 +22,17 @@ export function moneyTools(bindings:PlatformBindings) {
       const {ref}=await deal(ctx,args.opportunity_id),result=await definition.save(bindings,ctx,args);
       // A saved report can be a copy of a receipt allocated elsewhere. The write result still requires both lists.
       const money=Object.entries({payments:[],paid:[],refunds:[],refunded:[],...await dealMoney(bindings.DB,ref.id)}).filter(([key])=>key in definition.output);
-      return {result:{...result,...Object.fromEntries(money)},did:result.recorded?`Recorded the ${definition.label.toLowerCase()} on the deal. Orbit moved no money.`:'This was already on the deal. Nothing changed.',resources:[{uri:recordUri('opportunity',ref.id),name:'CRM record'}]};
+      return {result:{...result,...Object.fromEntries(money)},did:result.recorded?`Saved the ${definition.label.toLowerCase()} report. Check orbit.sales.list for possible copies and unassigned money. This tool moved no money.`:'This report was already saved. Nothing changed.',resources:[{uri:recordUri('opportunity',ref.id),name:'CRM record'}]};
     },
   });
+  const guidance='Keep payments and refunds unchanged during the hold. Do not copy a connected tool’s report. Check orbit.sales.list without filters for unassigned money and possible_copies. A different reference can double count the same money. '
+    +'After the hold, a saved report is evidence only. Each source and reference pair is saved once. A matching repeat returns the first record (recorded: false). A different amount, currency or deal for that pair is refused. Issuer evidence takes precedence over apparent copies in totals. This tool moves no money. ';
   return [tool({
     name:'orbit.payments.record',title:'Record a payment on a deal',label:'Payment',input:paymentInput,output:{payment:saved,payments:items,paid:items},save:recordPayment,
-    description:'Save on a deal what a bank statement or payment tool says the customer paid: its reference, amount, currency, time and the bill it pays. Save the amount that arrived, also when it differs from the bill. The deal keeps its value, its won or lost outcome and its reason; '
-      +'orbit.records.read returns payments and their sum as paid. No payments there means none is recorded, not that nothing was paid. The same source and reference is saved once: sending it again returns the first record (recorded: false). '
-      +'Do not record a payment a connected tool already sent, which orbit.sales.list shows: its line in the bank statement has another reference and would count twice. '
-      +'It moves no money, makes no bill and is your report, not proof of payment.',
+    description:guidance+'Save what arrived according to the bank statement or payment tool, even when it differs from the bill. Include the reference, amount, currency, time and any bill number. Recording a payment creates no bill and leaves the deal’s value, outcome and reason unchanged. '
+      +'orbit.records.read returns assigned payments and their known sum as paid. An empty list cannot establish that the customer still owes money.',
   }),tool({
     name:'orbit.refunds.record',title:'Record a refund on a deal',label:'Refund',input:refundInput,output:{refund:saved,refunds:items,refunded:items},save:recordRefund,
-    description:'Save on a deal what a payment tool says was given back: its reference, amount, currency and time. The deal keeps its value, its won or lost outcome and its reason; '
-      +'orbit.records.read returns refunds and their sum as refunded. The same source and reference is saved once: sending it again returns the first record (recorded: false). '
-      +'It moves no money and is your report, not proof of payment.',
+    description:guidance+'Save what the payment tool says was given back with its reference, amount, currency and time. The deal keeps its value, outcome and reason. orbit.records.read returns assigned refunds and their known sum as refunded. A refund alone cannot assign a receipt.',
   })];
 }

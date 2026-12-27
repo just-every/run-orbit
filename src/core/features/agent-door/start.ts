@@ -66,7 +66,7 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
       {who:'agent' as const,do:`Read who replied and what is due. ${outsideStop}`,tool:'orbit.briefs.read',scope:'briefs:read'},
       {who:'agent' as const,do:'Leave deal decisions paused. A reply alone cannot establish a sale.',tool:'orbit.opp.lifecycle',scope:'records:write'},
     ]:[]),
-    ...(counts.won+counts.lost?[{who:'agent' as const,do:'Review results and won and lost reasons. Reconcile 0.4.68 and 0.4.69 reports with the issuer. Give no campaign credit.',tool:'orbit.reports.list',scope:'reports:read'}]:[]),
+    ...(counts.won+counts.lost?[{who:'agent' as const,do:'Review results and won and lost reasons. Reconcile reports through 0.4.70 with each issuer. Check unassigned receipts, returns and possible_copies in orbit.sales.list without filters. Give no campaign credit.',tool:'orbit.reports.list',scope:'reports:read'}]:[]),
   ];
   return {
     company:{name:setup.workspace?.name??null,timezone:setup.workspace?.timezone??null,currency:setup.workspace?.currency??null,about:companyProfile?.about??null,offers},

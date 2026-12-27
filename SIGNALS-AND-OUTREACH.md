@@ -161,7 +161,7 @@ Any calendar, offer tool or payment tool can keep Orbit's deals up to date. When
 Types: `meeting.booked`, `meeting.rescheduled`, `meeting.cancelled`, `meeting.completed` (held), `meeting.no_show` (missed); `proposal.sent`, `proposal.opened`, `proposal.changed` (a new revision nobody has been sent yet), `proposal.signed`, `proposal.declined`, `proposal.withdrawn`, `proposal.expired`; `payment.received`, `payment.refunded`.
 
 - Amounts are whole numbers in the currency's smallest unit and need their `currency`. `amountMinor` is what the buyer pays, tax included; `taxMinor` is the tax within it. Leave out what you do not know. Orbit shows it as unknown and never as zero.
-- One payment has one `id`. Orbit counts it once, however many events name it, and the last amount stands. A second payment has its own `id`, also when it pays the same offer or bill.
+- One payment has one `id` in its source. A second payment has its own `id`, even on the same bill. Keep `kind` consistent. Orbit distinguishes a deposit and a payment when the issuer uses both kinds for one number. A linked return can use the receipt’s `id`. Returns at different times count separately. [Check corrections and assignments](#check-which-deal-a-receipt-paid).
 - Name the `revision` with every offer event once an offer has more than one. An amount counts for the revision it was sent with.
 - Send `proposal.opened` only when your tool knows it was the buyer, not a mail scanner or a colleague.
 - `url` is where a teammate opens it. Never send a buyer's private signing link.
@@ -176,8 +176,8 @@ Types: `meeting.booked`, `meeting.rescheduled`, `meeting.cancelled`, `meeting.co
 
 | Answer | What it means | What to do |
 | --- | --- | --- |
-| 201 `{"id","linked":true}` | It is on its deal | Go on with the next event |
-| 201 `{"id","linked":false,"held":"…"}` | Orbit keeps it open and says why | Go on. A person or the agent joins it once |
+| 201 `{"id","linked":true}` | The fact is in Activity. A receipt still needs an explicit assignment for credit | Check the assignment separately |
+| 201 `{"id","linked":false,"held":"…"}` | Orbit keeps it open and says why | Leave it held for review |
 | 201 `{"id":null,"erased":true}` | The person was erased in Orbit after this happened, so nothing was kept | Go on |
 | 201 with `"replayed":true` | It was already received | Go on |
 | 400 | The body needs a repair; `field` names it | Do not retry this body |
@@ -198,15 +198,21 @@ A closed deal takes the fact and stays closed. A late fact is kept in its place 
 
 Reports from 0.4.68 and 0.4.69 can count one receipt on two deals. Also [recheck reports from 0.4.70](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). That version could credit an inferred match or put a return on a different deal. Earlier reports stay unchanged. Give no campaign credit.
 
-Under isolation, after the owner checks Workflows, read `orbit.sales.list` without filters. `came_in` counts each receipt and each return once per currency, including the lines under `unassigned`. Check each deal by ID with `opportunity_id` and `orbit.records.read`. A deal’s `retained` is its assigned money less returns. An unknown amount makes that balance null. A missing currency makes all balances on the deal uncertain. Check `amount_unknown` before relying on any subtotal. The earlier match stays in Activity even when the credit goes elsewhere.
+Under isolation, after the owner checks Workflows, read `orbit.sales.list` without filters. `came_in` counts receipts and returns by currency, including `unassigned` once. Check `amount_unknown` before relying on a subtotal. With `more: true`, deals or older events can be missing. Check the issuer’s originals and each deal by ID with `opportunity_id` and `orbit.records.read`. Use `since` to find changes only. An updated receipt can appear at its full amount again.
 
 For an unassigned payment, compare `source_id`, payment `id`, currency, amount and each return with the issuer’s original record. Keep the offer ID as evidence. Even a signed offer, a matching price and the buyer’s only open deal cannot settle the receipt. Look for the same issuer’s explicit allocation of that payment ID to an opportunity ID in `record`. A reviewed join of the receipt itself can also name the deal. A linked refund follows the receipt’s assignment, including when it arrived first. Check the same issuer and payment ID. Another issuer can reuse the number. A deposit and payment can share a number, so check `kind` too. A return without a kind needs agreement across the possible receipts. Keep separate returns at different times distinct. Leave held facts on hold and keep sending and intake off.
 
-For `by: "agent"` entries, `source_id` is null. Orbit compares the recorded source name, reference and direction with the tool’s report. It ignores case and normalizes whitespace in the name. A separate bank entry hidden on 0.4.70 can now count again. Verify ambiguous names with the issuer.
+**Compare possible copies.** An agent’s report has `by: "agent"` and `source_id: null`. For the same reference and direction, Orbit gives precedence to the named issuer, ignoring case and normalizing whitespace in the name. Even under a different name, a report matching the amount and currency on that deal or on an unassigned movement counts only through the issuer. An agent report cannot assign the issuer’s receipt. Connected issuer IDs always stay separate.
 
-Check older reviews with the owner too. Earlier versions could mark every receipt attached during an offer review as `Joined by a person`. Orbit still honors that saved link. Verify each allocation with the issuer before relying on the balance, especially when the history cannot show which item the person chose.
+Check `possible_copies` for each excluded report, its deal, signal ID and issuer `matches`. Compare both originals with the owner. Two banks can use the same number and amount. Different references can leave the same money counted twice. A different amount from another bank can count separately even on the same deal. Leave any difference unresolved. Do not change a reference or enter another report.
 
-For example, if the issuer reports 68,003 cents for offer Q1 and returns 15,423 cents, both amounts count for the business. Neither deal gets credit until the receipt is assigned. If the issuer names the second deal, that deal retains 52,580 cents. Q1’s signature stays on the first deal.
+**Read corrections in event order.** A later `payment.received` from the same issuer for the same payment ID can supply the deal or correct the amount. A new event has its own `eventId`. Reusing one with changed content is refused. An omitted amount keeps the earlier price unless the currency changes. A copy matching an earlier price stays excluded on that deal. Returns for the same ID at different times count separately. Check the times carefully when the issuer describes one as a correction. Keep intake paused and never replay a report.
+
+Check older reviews with the owner too. Earlier versions could mark every receipt attached during an offer or return review as `Joined by a person`. Orbit still honors that saved link. Verify each allocation with the issuer before relying on the balance, especially when the history cannot show which item the person chose.
+
+**Read the balance.** A deal’s `retained` is its assigned money less returns. A missing amount leaves that currency’s balance null. A missing currency makes all balances on the deal uncertain. When only the return names the deal, the related unassigned receipt still needs its own assignment. Reviewing the return has the same limit. Check `unassigned` and `todo` even on a filtered read. The balance stays null while one side is unresolved. Do not ask for a deposit that an unassigned receipt could cover.
+
+Suppose an agent recorded 42,537 US cents from “Till card payments” and Till reports that same receipt. Both reports stay in the history. Till also reports a return of 10,634 cents. With a specific assignment and a linked return the deal retains 31,903 cents, even if the agent also recorded the return. With only an address or an offer, both movements count once for the business and neither gives the deal credit.
 
 If the source explicitly names two deals for one receipt, `came_in` counts it once overall and neither deal gets credit. Each deal’s `todo` flags the conflict. Ask the owner to compare both Activity histories with the original receipt and allocation in the payment tool. These events are already linked, so `orbit.sales.join` cannot settle the conflict. Leave the credit unresolved. Do not join, add another payment or refund, change a deal’s outcome or lift a stop.
 

@@ -654,12 +654,31 @@ resuming. On .55 require independent evidence as described in the
 [manager guide](docs/AGENT-DOOR.md#review-a-buyer-request-without-sending).
 No migration, link reconstruction, replay or resend is needed.
 
+## Receipts and returns by deal
+
+Use only invented books in the isolated fixtures. After the pinned build,
+run the allocation cases and the emitted Worker journey.
+
+```sh
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx --test --no-test-only --test-concurrency=1 tests/core/signals-outreach.test.ts
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/sales-facts.mjs
+```
+
+The Worker receives a receipt and a return from the agent and the issuer
+in both orders. Before and after restart all four reports stay in Activity.
+The assigned deal retains 31,903 US cents from 42,537 received and 10,634
+returned. The journey also checks independent banks, a correction, a
+deposit awaiting assignment and the difference between reviewing a held
+receipt and reviewing its return.
+
 ## Leads from other tools
 
 `tests/agent-door/lead-continuity.mjs` plays an agent that brings enquiries
 from other tools into the emitted Worker: people at public mail providers, a
 known person asking again, unknown prices and fits, corrected meetings, an
-answered reply, a refund and a refusal.
+answered reply, a refund and a refusal. Read access alone cannot record
+the refusal. After restart a new source claiming eligibility still cannot
+revive either a stopped contact or a refused address with no contact.
 
 ```sh
 "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/lead-continuity.mjs

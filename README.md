@@ -7,7 +7,7 @@
 >
 > After a merge or erasure, [check Workflows and each deal’s Activity](MIGRATION-RECOVERY.md#check-workflow-history) on the isolated current store with one updated writer. Reads can change history. Keep old writers stopped and timers, **Process due runs**, decisions and imports paused. Reconcile existing duplicate deals and missing work separately with the owner. [Read the recovery instructions](RELEASE.md) before updating.
 >
-> **Recheck deal totals through 0.4.70.** On 0.4.68 and 0.4.69 one receipt could count on two deals. Version 0.4.70 fixed that double credit but could still credit an inferred match or put a refund on another deal. On 0.4.71, Activity alone gives no credit. Unassigned money counts once overall. A linked return follows the assigned receipt. [Verify each payment ID and explicit deal ID with its issuer](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid), including older grouped reviews. Earlier reports stay unchanged. Leave conflicts open and give no campaign credit.
+> **Recheck deal totals through 0.4.70.** On 0.4.68 and 0.4.69 one receipt could count on two deals. Version 0.4.70 fixed that double credit but could still credit an inferred match or put a refund on another deal. On 0.4.71, Activity alone gives no credit. Unassigned money counts once overall. A linked return follows the assigned receipt. Check `possible_copies` for excluded agent reports that could belong to another bank. [Verify each payment ID and explicit deal ID with its issuer](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid), including corrections and older grouped reviews. Earlier reports stay unchanged. Leave incomplete balances and conflicts open. Give no campaign credit.
 
 <p align="center">
   <a href="https://run-orbit.com">

@@ -8,7 +8,9 @@
 
 - In `orbit.sales.list` without filters, `came_in` includes each receipt and return once. Money without a clear assignment appears in `unassigned` and counts on no deal. Activity, an address, an offer or a contact review alone cannot assign money.
 - Match the issuer and payment ID to the explicit deal ID. A review of that receipt and deal can also assign it. A linked return follows the receipt even if it arrived first. Each deal’s `retained` shows assigned money less returns per currency. An unknown amount leaves that balance null. An unknown currency affects every balance on the deal.
-- A receipt from a connected tool replaces an agent’s copy only when the source name, reference and direction match. Check for independent receipts that 0.4.70 could hide on the same deal.
+- A connected issuer’s receipt or return counts once even if the agent used a different name for the tool. Check `possible_copies` for reports excluded by reference, direction, amount and currency on the same deal or against unassigned money. A second bank can use the same details. Connected issuer IDs stay separate. Verify corrections and earlier prices with the owner.
+- Reviewing a return alone leaves the receipt unassigned. A deal read shows the missing side and leaves the balance null. A reported deposit awaiting assignment calls for review with the owner. Do not ask the buyer to pay again.
+- With `more: true`, deals or evidence can be missing. Never add successive `since` totals. A correction can report the full amount again.
 - [Verify older grouped reviews with the issuer](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) even if they look assigned. Leave conflicts unresolved. Do not join or record money again, change outcomes or credit a campaign.
 
 **Keep intake and sending off, including forms, mail and calendar pulls.**

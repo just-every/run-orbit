@@ -242,19 +242,21 @@ The recording instructions below are for use only after the hold.
 When the customer pays, record it with `orbit.payments.record`
 (`records:write`): the deal, where you read it, the payment’s own `reference`
 there, `amount_minor`, `currency`, `paid_at` and the `bill` it pays. Save what
-arrived, tax included, also when it differs from the bill. `orbit.records.read`
-then returns `payments` and their sum as `paid`, together with what a connected
-payment tool sent by itself. Do not record one that came by itself: its line in
-the bank statement has another reference and would count twice. Neither there
-means no payment is recorded, not that nothing was paid. Orbit makes no bills: keep those in the
-billing tool and compare.
+arrived, tax included, even when it differs from the bill. `orbit.records.read`
+returns assigned `payments` and their known sum as `paid`. An empty list cannot
+establish that the buyer owes money. Check the billing tool separately.
 
 When a payment tool gives money back, record it with `orbit.refunds.record`
 (`records:write`): the deal, the tool’s name, the refund’s own `reference`,
 `amount_minor`, `currency` and `refunded_at`. `orbit.records.read` then returns
-`refunds` and their sum as `refunded`. The deal keeps its value, outcome and
+`refunds` and their known sum as `refunded`. The deal keeps its value, outcome and
 reason. A saved refund cannot be changed. Orbit moves no money, and the record
 is your report, not proof of payment.
+
+For either write, `recorded: true` means Orbit saved the evidence. A connected
+issuer’s report can take precedence in the totals. Never enter money already
+reported by a connected tool. Another reference can count it twice. Check
+`possible_copies` and `unassigned` in `orbit.sales.list` without filters.
 
 `orbit.records.list` then shows `closed_at` and `close_reason`,
 `orbit.prospects.list` counts supplied deals won and lost by source, and
@@ -662,21 +664,25 @@ remain unassigned, so this count alone cannot reconcile receipts.
 **Recheck reports through 0.4.70 with the owner.** On 0.4.68 and 0.4.69,
 one receipt could count on two deals. Version 0.4.70 fixed that double
 credit but could still assign money by inference and separate a refund from
-its receipt. Include 0.4.70 even if startup mentions only the two earlier
-versions. Earlier reports and decisions stay unchanged.
+its receipt. Earlier reports and decisions stay unchanged.
 
 On 0.4.71, after isolation and the history check, read `orbit.sales.list`
-without `since` or `opportunity_id`. If `more` is true, check the remaining
-deals by ID too. Compare `orbit.records.read` and Activity with the
+without `since` or `opportunity_id`. With `more: true`, deals or older events
+can be missing. Raising `limit` to 100 only expands the deal list. Orbit starts
+with at most 5,000 recent facts and offers no next page. Check deals by ID
+and report any gap. Compare `orbit.records.read` and Activity with the
 [issuer’s originals](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
 Check each receipt’s source, ID, kind, currency, amount and returns. Different
 issuers can use the same number. An explicit assignment names the deal for
 that receipt. A reviewer who chose that receipt and deal can also supply one.
-A contact or offer review alone can put money in Activity without assigning it.
+A contact, offer or refund review can put a receipt in Activity without
+assigning it. Even a linked deposit may need the issuer’s explicit assignment.
+Check it with the owner and leave the buyer alone.
 
 **Verify older grouped reviews even if the receipt appears assigned.**
-Earlier versions could mark all receipts grouped with an offer as
-`Joined by a person`. Orbit honors those links. Confirm each with the issuer.
+Earlier versions could mark all receipts grouped with an offer or return as
+`Joined by a person`. Orbit honors those links. The history may no longer
+show which item the reviewer chose. Confirm each with the issuer.
 A linked refund follows the same issuer’s assigned receipt, even when the
 return arrived first. Earlier Activity stays on the original deal.
 Conflicting assignments leave the disputed amount on neither deal. Check
@@ -697,16 +703,28 @@ copy a call, an offer or a payment into a deal by hand.
   now, each with its `source`, when it happened there and when Orbit got it.
   `todo` is what is left for the company. `by: "agent"` marks an offer, a call
   or a payment that an agent wrote down with `orbit.proposals.record`,
-  `orbit.meetings.record` or `orbit.payments.record`. For money, an agent’s
-  copy lacks a source ID. A tool’s report replaces it when the source name,
-  reference and direction match. Check similar names and different spellings.
-  A separate bank entry hidden on 0.4.70 can now reappear.
+  `orbit.meetings.record`, `orbit.payments.record` or `orbit.refunds.record`.
   A contact with `no_email: true`
   asked for no more email, here or in a connected tool: do not write to them.
+- `possible_copies` shows the agent reports excluded from totals. Each has
+  the original `signal_id`, source, deal, reference (`id`), amount, direction
+  and issuer `matches`. The agent report has `source_id: null`. For the same
+  reference and direction the named issuer takes precedence. With a different
+  name, a matching amount and currency on that deal or an unassigned movement
+  also count only through the issuer. Check both originals for a second bank
+  or an [issuer correction](../SIGNALS-AND-OUTREACH.md#check-which-deal-a-receipt-paid).
+  In each match, `signal_id` names the latest issuer event. `price_signal_id`
+  names the event with the matching amount and currency. It may precede a
+  correction or be null when only the source name matched for that reference
+  and direction. Two connected issuer IDs stay separate even when their names
+  and amounts match. A different amount from an independent bank can count
+  again where 0.4.70 hid it.
 - Each deal’s `retained` shows assigned payments less returns per currency.
-  A missing amount leaves that balance null. A missing currency leaves all
-  balances on that deal uncertain. Use a full read to reconcile the books.
-- `came_in` counts receipts and returns in the requested period per currency.
+  A missing amount, an unresolved receipt for an assigned return or a held
+  return against an assigned receipt leaves that balance null. A missing
+  currency or a truncated history leaves all balances on that deal uncertain.
+- `came_in` counts receipts and returns by currency, including unassigned money
+  once when reading the business.
   With `opportunity_id`, only assigned money counts. Amounts use the currency’s
   smallest unit and include `tax_minor`. Check `amount_unknown` and the
   original lines. Known subtotals alone can understate what moved.
@@ -714,16 +732,22 @@ copy a call, an offer or a payment into a deal by hand.
   on no deal. Check `reason` and `next` with the owner. The issuer’s record
   must connect the same `source_id` and payment `id` to a specific deal ID.
   An `offer_id`, address or matching amount cannot establish that link.
-  A deal filter shows the issues linked to that deal’s Activity. Never
-  re-record the money, replay events or give a campaign credit.
-- `open`: facts that belong to nobody known here, or to more than one deal, with
-  the reason. They are on no deal until somebody joins them.
+  A deal filter can show the unresolved other side of an assigned payment
+  or refund, even if it is missing from that deal’s Activity. A receipt for
+  the same issuer’s signed offer may also appear here even if it arrived
+  first. Do not chase a deposit it might cover. Never re-record the money,
+  replay events or give a campaign credit.
+- `open` shows facts awaiting a link and the reason. Omit `opportunity_id`
+  to see them. A payment can already be linked and still be unassigned.
 - `still_waiting`: how many enquiries and replies wait for an answer.
   `orbit.waiting.list` names them.
 - `tools`: when each connected tool was last heard.
-- `null` means the tool did not say it. It is never zero.
+- `null` marks an unknown value or an incomplete balance. Never assume zero.
 
-Pass the last `as_of` as `since` for only the deals that changed after it. A
+Pass the last `as_of` as `since` to spot recent events. Never add successive
+totals. An assignment can show the full receipt again without repeating an
+earlier return in `came_in`. A review that only linked an older event can be
+missing from this read. Read without filters to reconcile the books. A
 fact arrives within about two minutes of the change with the tools that check
 every minute. Each one is also an event in
 [`orbit.events.list`](#identity-and-policy): `meeting.*`, `proposal.*`,
