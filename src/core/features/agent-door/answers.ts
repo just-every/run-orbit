@@ -1,5 +1,10 @@
 import {answerFor,ToolRefusal,type AnswerEntry,type doorAnswers} from '../../../base/modules/agent-door/index.ts';
 
+export const stopHold = 'Keep sending off and preserve every stop. Suspend contact in every channel. '
+  +'Keep the original evidence private at its source with the exact words, address, time and channel. '
+  +'Flag gaps or conflicts for the owner to reconcile across all addresses, senders and any relay. '
+  +'Do not retry, change records or exchange stops. Review cannot lift the 0.4.70 hold.';
+
 /** Orbit's own refusal codes, added to the door's table: what happened, and what the agent can do next. */
 export const orbitAnswers = {
   native_unavailable: {message:'Orbit cannot do this here yet: the connection or setting it needs is not in place. Nothing ran.',
@@ -22,9 +27,9 @@ export const orbitAnswers = {
     next:`Keep sending off even after ${f.retry_at}, including replies and follow-ups. Do not load logs or retry.`}),
   send_log_out_of_date: f=>({message:`The company's old tool still sends until ${f.sends_until}, and its sends are loaded only up to ${f.loaded_to??'no known time'}. It may have written to this person since, so nothing was sent.`,
     next:`Keep sending off. Check existing evidence in orbit.switch_on.read. Do not preview, load or reload logs to fill the gap. Do not retry.`}),
-  already_contacted: f=>({message:`Orbit did not send this ${f.reason==='answer'?'answer':f.reason==='second_touch'?'second email':'first email'}, because the company's own scripts already wrote to ${f.recipient??'this person'}${f.reason==='answer'?' since they asked':''}: ${f.sends??'one or more'} email${f.sends===1?'':'s'} in the loaded send log${typeof f.last_sent_at==='string'?`, the last on ${f.last_sent_at.slice(0,10)}`:', time unknown'}.${f.stopped?' The log says that this person opted out, complained or could not be reached. If they want no more mail, record it with orbit.contacts.record_refusal.':''}${f.late?' That log was loaded after you asked for approval, so the person approving had not been told.':''}`,
-    next:f.late?'Leave the log in place and report the earlier contact to the owner. Preserve every stop. Keep sending off and do not retry.'
-      :`Leave the draft at ${f.draft_url} unsent and keep the log at ${f.log_url} in place. Check existing evidence with orbit.switch_on.read. Preserve every stop and do not retry.`}),
+  already_contacted: f=>({message:`Orbit did not send this ${f.reason==='answer'?'answer':f.reason==='second_touch'?'second email':'first email'}, because the company's own scripts already wrote to ${f.recipient??'this person'}${f.reason==='answer'?' since they asked':''}: ${f.sends??'one or more'} email${f.sends===1?'':'s'} in the loaded send log${typeof f.last_sent_at==='string'?`, the last on ${f.last_sent_at.slice(0,10)}`:', time unknown'}.${f.stopped?' The log flags a stop. It could reflect an opt-out, a complaint or a delivery failure. Failed delivery alone does not prove a personal refusal.':''}${f.late?' That log was loaded after you asked for approval, so the person approving had not been told.':''}`,
+    next:f.late?`Leave the log in place and report the earlier contact to the owner. ${f.stopped?stopHold:'Preserve every stop. Keep sending off and do not retry.'}`
+      :`Leave the draft at ${f.draft_url} unsent and keep the log at ${f.log_url} in place. Check existing evidence with orbit.switch_on.read. ${f.stopped?stopHold:'Preserve every stop and do not retry.'}`}),
   operation_not_found: {message:'No handoff operation matches what this call named.',
     next:'Read the deal\'s handoffs with orbit.handoffs.read for current ids, then resend with one of them.'},
   unsupported_operation: {message:'Handoff writes target only opportunities/<deal id>/handoffs/<handoff id>. Nothing was written.',

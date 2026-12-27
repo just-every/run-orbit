@@ -4,7 +4,7 @@ import {enquiryOutcomes} from '../ingestion/enquiry-outcome';
 import {websiteEnquiryBasis,websiteEnquirySource} from '../ingestion/source-authority';
 import {websiteMarketingSql,websiteReplySql} from '../ingestion/website-consent';
 import {usableEmail} from '../ingestion/website-enquiry';
-import {refused} from './answers';
+import {refused,stopHold} from './answers';
 import {broughtMail} from './contact-refusal';
 import {askedToStop} from './correspondence';
 import {fullSeller} from './evidence';
@@ -43,15 +43,15 @@ function blocked(row:Row,deals:Deal[],answer:string,person:string){
  if(!row.agreed)return 'The enquiry carries no record of the words the person agreed to and when, so it permits no email. A person decides how to respond.';
  if(!row.allows_reply)return 'The words the person agreed to do not ask for a reply to this enquiry, so it permits no answer from you. A person reads them and decides how to respond.';
  if(['accepted','delivered','recorded'].includes(answer))return 'It has been answered. Keep sending off, including later replies.';
- if(answer!=='none')return 'An answer was already attempted; read its message with orbit.drafts.read. A person decides what happens next.';
+ if(answer!=='none')return `An answer was already attempted. Check the receipt with orbit.drafts.read. Failed delivery alone does not prove a personal refusal. ${stopHold}`;
  return personBlocked(row,deals,person);
 }
 
 /** The same for an enquiry through a website tool or through Orbit's own form. */
 export function personBlocked(row:PersonRow,deals:Deal[],person:string){
- if(row.contactability!=='contactable')return 'This person is marked Do not contact in Orbit, and an enquiry does not change that. Leave it to a person.';
+ if(row.contactability!=='contactable')return `This person is marked Do not contact in Orbit, and an enquiry does not change that. ${stopHold}`;
  if(!row.same_address)return 'The contact now has a different email address than the enquiry. A person checks which is right.';
- if(row.stopped)return 'The person replied, booked a meeting or asked to stop after sending it. Read the deal before anything else.';
+ if(row.stopped)return `The person replied, booked a meeting or asked to stop after sending it. Review the deal without assuming which. ${stopHold}`;
  const open=deals.filter(deal=>deal.lifecycle==='open');
  if(!open.length)return 'No open deal is linked to it, so you cannot send the answer. Leave any saved answer unsent.';
  const mine=open.filter(deal=>deal.owner_id===person);
@@ -63,7 +63,7 @@ export function personBlocked(row:PersonRow,deals:Deal[],person:string){
  return null;
 }
 
-export const askedToLeave='This person asked not to be written to. Record it with orbit.contacts.record_refusal; only a person can lift it.';
+export const askedToLeave=`This person asked not to be written to. ${stopHold}`;
 async function project(db:D1Database,rows:Row[],ctx:ToolContext){
  const outcomes=await enquiryOutcomes(db,rows.map(row=>row.id));
  return Promise.all(rows.map(async row=>{

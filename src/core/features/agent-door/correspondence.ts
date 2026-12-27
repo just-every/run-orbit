@@ -3,7 +3,7 @@ import {payloadHash} from '../../platform/source-security';
 import {websiteEnquiryBasis} from '../ingestion/source-authority';
 import {marketingWithdrawnSql} from '../prospecting/inquiry-authority';
 import {customerSignalSql} from '../signals/test-events';
-import {refused} from './answers';
+import {refused,stopHold} from './answers';
 import {conversationMail,safeMessageId,unavailable} from './conversation-history';
 import {mayRefuse,plainStop} from './reply-reading';
 
@@ -62,8 +62,7 @@ export async function askedToStop(db:D1Database,contactId:string) {
 /** The one stop no reading can lift. Every email an agent sends passes it. */
 export async function refuseStopped(db:D1Database,contactId:string) {
   const stop = await askedToStop(db,contactId);
-  if (stop) throw refusal('This person asked not to be written to.',
-    'Record it with orbit.contacts.record_refusal, then leave them alone in every channel. Only a person can lift a refusal, in Orbit.',
+  if (stop) throw refusal('This person asked not to be written to.',stopHold,
     {field:'contact_id',...(stop.id ? {signal_ids:[stop.id]} : {})});
 }
 
@@ -71,7 +70,7 @@ export async function refuseStopped(db:D1Database,contactId:string) {
 export async function refuseUnlinked(db:D1Database,contactId:string) {
   if (await db.prepare('SELECT 1 FROM unlinked_replies u JOIN contacts c ON c.id=? AND lower(trim(c.email))=lower(trim(u.sender)) WHERE u.opportunity_id IS NULL')
     .bind(contactId).first()) throw refusal('A letter from this person has not been linked to them yet, so nobody has read it here.',
-    'Ask a person to link it in Orbit (Review, Unlinked replies). Then read it with orbit.signals.list and answer it.');
+    `Leave it for the owner to review under Unlinked replies. ${stopHold}`);
 }
 
 /** Letters that could be a refusal and that no earlier letter of ours says how it read. */
@@ -115,7 +114,7 @@ export async function letterThread(db:D1Database,contact:string) {
       AND NOT (state='cancelled' AND first_attempt_at IS NULL) LIMIT 1`).bind(contact).first<{id:string;state:string}>(),
   ]);
   if (unsettled) throw refusal(`An earlier email to this person is still ${unsettled.state}.`,
-    `Read orbit://outreach/${unsettled.id} (drafts:read). Write again once it is settled, or leave a bounced address to the deal’s owner.`,{message_id:unsettled.id});
+    `Check the receipt at orbit://outreach/${unsettled.id} (drafts:read). A bounce alone does not prove a personal refusal. Keep any bounce notice with its message ID, status and exact reason. ${stopHold}`,{message_id:unsettled.id});
 
   const latest = rows[0], last = messages[0];
   return {rows,messages,latest,last,waiting:Boolean(latest && last && latest.received_at>last.recorded_at),
@@ -139,7 +138,7 @@ export function readLetters(rows:readonly Reply[]) {
     if (!safeMessageId(row.source_event_id) || !linked && (refs.length!==1 || !safeMessageId(refs[0]!))
       || event.eventId!==row.source_event_id || event.subject!==row.subject || event.type!=='email.replied'
       || typeof data?.body!=='string' || !data.body.trim())
-      unavailable('A letter from this person is incomplete or was only reported, so Orbit cannot show what it says. A person has to write this one.');
+      unavailable(`A letter from this person is incomplete or was only reported, so Orbit cannot show what it says. ${stopHold}`);
     return {text:[row.id,row.source_event_id,row.subject,data.body as string] as const,
       evidence:{id:row.id,event:row.source_event_id,linked,receipt:'reply:'+await payloadHash(row.source_event_id),
         reference:linked ? null : refs[0],payload:row.payload_json,hash:row.payload_hash,received:row.received_at,occurred:row.occurred_at}};
@@ -160,33 +159,33 @@ export const clearRequest = (ids:{contact_id:unknown;opportunity_id:unknown;evid
 export async function correspondence(db:D1Database,args:Record<string,unknown>,now:number) {
   const contact = String(args.contact_id), {rows,messages,latest,last,waiting,unclear} = await letterThread(db,contact);
   if (latest && args.reply_signal_id!==null && latest.id!==args.reply_signal_id) throw refusal(`This person has written since: ${latest.id} is their latest letter.`,
-    `${readAll}. If your answer still fits every letter, pass the answer fields it gives.`,{field:'reply_signal_id',signal_ids:[latest.id]});
+    `${readAll} for review only. ${stopHold}`,{field:'reply_signal_id',signal_ids:[latest.id]});
   if (args.reply_signal_id!==null && !latest || unclear) unavailable(selectLatest);
-  if (!last) throw refusal('Orbit holds no accepted email to this person.','A first email goes through orbit.prospects.contact.',{field:'message_id'});
+  if (!last) throw refusal('Orbit holds no accepted email to this person.',`Leave the draft unsent. ${stopHold}`,{field:'message_id'});
   // A letter written after a deal is won or lost names no deal, so mail read by deal misses it.
   if (last.id!==args.message_id) throw refusal('message_id is not the latest accepted email to this person.',
-    `The latest is ${last.id}, approved ${last.approved_at}. ${readAll}: it shows every letter, also one that names no deal, and what this call needs.`,{field:'message_id',message_id:last.id});
+    `The latest is ${last.id}, approved ${last.approved_at}. ${readAll} to review earlier letters, including those with no deal. ${stopHold}`,{field:'message_id',message_id:last.id});
   if (messages.some(message=>!safeMessageId(message.message_id))) unavailable('An earlier email to this person has no usable thread identity.');
 
   const letters = await readLetters(rows), replies = letters.map(letter=>letter.evidence);
-  if (args.reply_signal_id!==null && !waiting) unavailable('That letter was already answered. To write again pass reply_signal_id null.');
+  if (args.reply_signal_id!==null && !waiting) unavailable(`That letter was already answered. ${stopHold}`);
   if (args.reply_signal_id===null) {
     if (args.clear_request_sha256!==undefined) unavailable('A request review requires a verified reply.');
-    if (await db.prepare(`SELECT 1 WHERE ${marketingWithdrawnSql('?1')}`).bind(contact).first()) throw refusal('This person withdrew their agreement to marketing, so you may answer their letters and not start one.',
-      'Leave them until they write. Then answer that letter.',{field:'reply_signal_id'});
-    if (waiting) throw refusal('Their latest letter is still unanswered.',`${readAll}, then answer it with the answer fields that read gives.`,{field:'reply_signal_id',signal_ids:[latest!.id]});
+    if (await db.prepare(`SELECT 1 WHERE ${marketingWithdrawnSql('?1')}`).bind(contact).first()) throw refusal('This person withdrew their agreement to marketing.',
+      `Leave replies unsent too. ${stopHold}`,{field:'reply_signal_id'});
+    if (waiting) throw refusal('Their latest letter is still unanswered.',`${readAll} for review only. ${stopHold}`,{field:'reply_signal_id',signal_ids:[latest!.id]});
     const chased = messages.filter(message=>!latest || message.recorded_at>latest.received_at).length;
     const next = Date.parse(last.recorded_at)+thenEveryDays*day;
     if (chased>=unansweredInARow && now<next) throw refused('sending_limit',{retry_at:new Date(next).toISOString(),
-      reason:`they have not answered the last ${chased} letters. After ${unansweredInARow} in a row write at most every ${thenEveryDays} days`});
+      reason:`they have not answered the last ${chased} letters. After ${unansweredInARow} in a row the limit is one every ${thenEveryDays} days`});
   }
   const since = waiting ? latest!.received_at : last.recorded_at;
   if (await db.prepare(`SELECT 1 WHERE ${wroteElsewhere('?1','?2')}`).bind(contact,since).first()) throw refusal('A newer letter from this person came with the history from another CRM.',
-    'Read it with orbit.records.history on the person. A person answers it from the mailbox it reached: save that as a task for the deal’s owner with orbit.tasks.create.');
+    `Review the existing letter with orbit.records.history on the contact. ${stopHold}`);
   const open = await unread(db,contact);
   const reading = typeof args.reading==='string' ? args.reading.trim() : '';
-  if (open.length && !reading) throw refusal('A letter from this person could be a refusal, so say how you read it.',
-    'Read the letters in signal_ids with orbit.signals.read, or on the person with orbit.records.history when they came from another CRM. If they do not want to hear from us, record it with orbit.contacts.record_refusal and do not write. Otherwise resend with reading: what they said and why this letter is welcome. It is kept on their record.',
+  if (open.length && !reading) throw refusal('A letter from this person could be a refusal.',
+    `Leave this unresolved for the owner. Check only existing evidence for signal_ids in orbit.signals.read or, for mail from another CRM, orbit.records.history. ${stopHold}`,
     {field:'reading',signal_ids:open});
   return {replies,messages,inbound:letters.map(letter=>letter.text),reading:open.length ? {text:reading,signalIds:open} : null,since};
 }
