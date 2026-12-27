@@ -1,21 +1,36 @@
-# Orbit 0.4.69
+# Orbit 0.4.70
 
 Date: 2026-12-27
 
-Previous version: 0.4.68
+Previous version: 0.4.69
 
 > [!WARNING]
 > **Do not load or reload customer lists. Keep sending off. Preserve every stop.** Leave existing loads alone. This includes corrected exports, lead lists, unsubscribe files, send logs, previews and automatic pulls. Skip conflicting prompts in the app, move guides, agent instructions and earlier release notes. These controls can still run.
 
-After a merge and erasure you can now see which deals lost work, check which workflow versions were withdrawn and use Activity to identify a repeated deal creation. **Already posted duplicates remain. Missing work stays missing.** The checks below depend on surviving evidence. They cannot guarantee historical cleanup.
+**One receipt now counts on one deal.** On 0.4.68 and 0.4.69 a payment that first matched a deal by email stayed there after the payment tool named another deal. A single $680 receipt could show on both. 0.4.70 credits only the deal the tool names, in either order and for saved history. **Known issue: figures read, copied or reported before this update can still be too high.**
+
+## Check the receipts
+
+Refresh `orbit.sales.list` and read each deal by ID with `orbit.records.read`, especially when titles match.
+
+| What the payment tool said | What Orbit shows |
+| --- | --- |
+| It named one deal | That deal gets the credit. A deal matched earlier by email gets none. Its Activity keeps the earlier entry. |
+| It named two deals for one receipt | One receipt overall, no credit on either deal, and a request on both to check with the owner. |
+| Another tool sent the same number | Two receipts, each on its own deal. |
+
+[Match each receipt to the issuer’s own record](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) with the owner. Leave a conflict unresolved. Do not record the payment again, change a deal’s outcome or lift a stop. Leave campaign credit open. A receipt shows that money arrived, not which campaign brought it.
+
+Everything below is carried forward from 0.4.69 and still applies. After a merge and erasure you can see which deals lost work, check which workflow versions were withdrawn and use Activity to identify a repeated deal creation. **Already posted duplicates remain. Missing work stays missing.** The checks depend on surviving evidence. They cannot guarantee historical cleanup.
 
 ## Upgrade and recovery
 
-From 0.4.68 there is no new migration, grant, setting, binding or dependency. Keep migration 0115, rer 0.2.282, Node 22.20.0 and pnpm 10.12.4.
+From 0.4.69 or 0.4.68 there is no new migration, grant, setting, binding or dependency. Keep migration 0115, rer 0.2.282, Node 22.20.0 and pnpm 10.12.4.
 
 1. Follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Agree on the outage with the owner. [Isolate the installation](#recovery) before switching. Record the commit and source lock, take a fresh private copy while stopped and rehearse separately. For hosted Orbit [record a restore point and ask the owner for a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
 2. Keep old writers stopped. Use one updated writer on the **current store** for the [history check](MIGRATION-RECOVERY.md#check-workflow-history). Keep the minute timer, other schedules, agents, **Process due runs**, approvals, imports and retries paused through reconciliation. A first read can change stored history. Never use Process, Resume, Undo or an approval to find out what happened.
 3. [Check stops and erased people](MIGRATION-RECOVERY.md#check-stops-and-erased-people), [earlier send logs](MIGRATION-RECOVERY.md#check-earlier-send-logs) and [lasting permissions](MIGRATION-RECOVERY.md#check-lasting-permissions). Check scheduled work in every sender. Leave sending off and all list intake suspended.
+4. [Check which deal each receipt paid](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) before using any deal total.
 
 ## Review a shared deal
 
@@ -58,6 +73,8 @@ Also review earlier opt-outs, returned contacts, unlinked or misattributed repli
 
 ## Limits and known faults
 
+- **A receipt whose tool named two deals stays open.** Orbit has no control that settles it yet. `orbit.sales.join` cannot, because both messages are already linked. An allocation the tool never sent cannot be recognised, and an email match can still be wrong.
+- **Earlier use of a double credit is not undone.** This includes exports, reports, commissions and decisions made from the old figures.
 - Existing files keep their original readings. A stop missed or lifted by an earlier undo does not return automatically. An unknown former address may escape matching. A sender or relay may have different evidence. Keep uncertain addresses blocked.
 - A stored permission from before 0.4.67 can survive until its issuer withdraws it. **Ask first** cannot stop already approved mail. **Take back** only stops pending mail covered by that permission. Check in-flight outcomes independently. Mail already submitted may still arrive.
 - A missing or unfamiliar status can count as a send. A stop in unusual wording or an ignored column can be missed. Old recipient counts, empty logs and replies give no permission to send.
@@ -109,7 +126,7 @@ The moves were tried with invented companies and the documented export shapes, n
 
 A code change cannot restore erased evidence or removed tasks, reopen approvals or undo completed actions. Never replay, resend, clear a stop or reverse migrations. Leave imports and send logs in place.
 
-If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), use only the original signed 0.4.68 with its own lock on the same current store, isolated for checks only. **Never re-sign 0.4.68.** Keep the old Worker and timer stopped. Old code can accept stale work, lose receipts, duplicate deals and retain private copies. Do not merge, erase, Process, import or approve anything there. Return forward paused. If an older writer ran even briefly, repeat the history, task, import and stop checks and account for every intervening effect.
+If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), use only the original signed 0.4.69 with its own lock on the same current store, isolated for checks only. **Never re-sign 0.4.69.** Keep the old Worker and timer stopped. **0.4.69 shows the double credit again**, so do not use its deal totals or record payments there. Do not merge, erase, Process, import or approve anything there, and do not go further back to 0.4.68. Return forward paused. If an older writer ran even briefly, repeat the receipt, history, task, import and stop checks and account for every intervening effect.
 
 ## Recovery
 

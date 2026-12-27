@@ -1,9 +1,11 @@
 > [!WARNING]
 > **[Orbit 0.4.68](https://github.com/just-every/run-orbit/releases/tag/v0.4.68): Do not load or reload customer lists until a fix is released. Keep sending off.**
 >
-> **Keep this hold in place on 0.4.69. Preserve every stop.** A new source ID can recreate an erased person even when their address stays blocked. Skip list previews, corrected exports, send logs and automatic pulls, including any suggested in the app or linked guides.
+> **Keep this hold in place on 0.4.69 and 0.4.70. Preserve every stop.** A new source ID can recreate an erased person even when their address stays blocked. Skip list previews, corrected exports, send logs and automatic pulls, including any suggested in the app or linked guides.
 >
 > After a merge or erasure, [check Workflows and each deal’s Activity](MIGRATION-RECOVERY.md#check-workflow-history) on the current store with one updated writer. Keep old writers stopped and timers, **Process due runs**, decisions and imports paused. Reconcile existing duplicate deals and missing work separately with the owner. [Read the recovery instructions](RELEASE.md) before updating.
+>
+> **Known issue in 0.4.68 and 0.4.69: one receipt can count toward two deals.** 0.4.70 credits only the deal the payment tool names. Totals read, copied or reported before the update can still be too high. [Check each receipt with its issuer](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) and leave campaign credit open.
 
 <p align="center">
   <a href="https://run-orbit.com">

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.70 — 2026-12-27
+
+**Do not load or reload customer lists. Keep sending off. Preserve every stop.** Every hold from 0.4.69 stays in force.
+
+**Known issue in 0.4.68 and 0.4.69.** One receipt can count toward two deals. If a payment first matched a deal by email and the payment tool then named another deal, both deals showed the money. The overall total counted it once.
+
+- Only the deal the payment tool names now gets the credit, whichever message arrived first. This also corrects saved history when you read it. Nothing is replayed, and the earlier match stays in Activity.
+- If the tool names two deals for one receipt, the receipt counts once overall and on neither deal. Both deals ask for a check with the owner. Orbit does not choose.
+- The same number from another payment tool is still a separate receipt. Repeated messages add nothing.
+- Stops, deal outcomes and Activity do not change. No campaign gets credit from this.
+
+Figures copied, reported or used before the update are not corrected. [Check each receipt with its issuer](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). There is no new migration, dependency or permission. Going back to 0.4.69 brings the double credit back. See [Going back](MIGRATION-RECOVERY.md#going-back).
+
 ## 0.4.69 — 2026-12-27
 
 **Do not load or reload customer lists. Keep sending off. Preserve every stop.** This hold overrides earlier notes, prompts and move guides. Even a new ID for a blocked address can recreate an erased person.

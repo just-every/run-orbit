@@ -5,7 +5,7 @@
 
 ## From the version you have to the newest
 
-One update goes from your version straight to the newest. Do not install the versions in between. `package.json` says which version you have. This way was tried from 0.4.50 to 0.4.62 and back on a local installation with a month of invented data, and from 0.4.63 to 0.4.65 and back with one record of each new kind. The local 0.4.65 to 0.4.66 rehearsal used a populated database and a separate copy for the return. 0.4.67 changes no stored format and no migration, and its step from 0.4.66 was not rehearsed on its own. The step from 0.4.67 to 0.4.68, back and forward again was tried on one local store that 0.4.67 made, with a planned first email, a stop from an import, an erased person and a former address. These checks did not cover hosting.
+One update goes from your version straight to the newest. Do not install the versions in between. `package.json` says which version you have. This way was tried from 0.4.50 to 0.4.62 and back on a local installation with a month of invented data, and from 0.4.63 to 0.4.65 and back with one record of each new kind. The local 0.4.65 to 0.4.66 rehearsal used a populated database and a separate copy for the return. 0.4.67 changes no stored format and no migration, and its step from 0.4.66 was not rehearsed on its own. The step from 0.4.67 to 0.4.68, back and forward again was tried on one local store that 0.4.67 made, with a planned first email, a stop from an import, an erased person and a former address. The step from 0.4.69 to 0.4.70, back and forward again was tried on local stores that 0.4.69 made, with two deals, one receipt and two stops. These checks did not cover hosting.
 
 1. Read [the release notes](RELEASE.md) and every applicable row below with the owner. Agree on the outage, review pending work and check the grants below. Never approve an old request to get through an update.
 2. **Isolate before switching.** Stop the old Worker and every other writer. Block normal traffic, calls, forms, callbacks, agents, source pulls, workflows, timers, queues, schedules, retries, decisions, imports and delivery outside Orbit, even under Pause or Stop. Include local dev timers and other senders. Drain in-flight work, then match original receipts by ID and revision. If you cannot maintain isolation, stay stopped.
@@ -18,6 +18,7 @@ Since 0.4.65, in an Orbit linked to a Business, a person signed in through the c
 
 | If you come from a version before | This changes for a company that is already working |
 |---|---|
+| 0.4.70 | No new migration or grant. Deals can show less money than before, because one receipt no longer counts on two deals. [Check which deal each receipt paid](#check-which-deal-each-receipt-paid). Leave delivery and customer list intake off. |
 | 0.4.69 | No new migration or grant. [Check workflow history](#check-workflow-history), deals already created, missing tasks and withdrawn imports even if you ran 0.4.68 only briefly. Leave delivery and customer list intake off. |
 | 0.4.68 | One migration, 0115, and nothing to grant. It clears search index remnants of deleted records. A private value copied into a surviving record can still be found. Keep unfinished imports isolated for review. [Check stops and erased people](#check-stops-and-erased-people). The update does not reread lists or bring back a stop that an undo lifted. **The number of open deals can be lower**, because somebody you only approached no longer counts as a deal. A Pipedrive manifest with an `after` line is refused. Leave the move paused. |
 | 0.4.67 | No migration and nothing to grant. Taking back a lasting yes now holds also when an earlier yes finishes late. A permission that came back before the update is still there: [check lasting permissions](#check-lasting-permissions) with agents paused. |
@@ -64,6 +65,16 @@ A missing or lifted stop can predate the update. An earlier erasure may have los
 1. Compare Orbit’s existing readings with permitted independent evidence of unsubscribes, bounces, replies, erasures and earlier import undos. Include earlier addresses and every sender. Do this without uploading, previewing or replacing any file.
 2. Preserve every hold. With the owner, record confirmed missing stops on surviving people as **Do not contact** under controlled access. Keep doubtful recipients blocked. Never recreate an erased contact to record a stop.
 3. If a person returned, isolate the record and source. Have the owner confirm identity and review the tasks, approvals and copies below before any further erasure. Exclude erased people and links from working material. Never restore a pre-erasure copy to investigate.
+
+### Check which deal each receipt paid
+
+On 0.4.68 and 0.4.69 one receipt could count toward two deals. A payment that first matched one deal by email stayed on it after the payment tool named another. 0.4.70 corrects what you read and leaves the saved history alone.
+
+1. Read `orbit.sales.list` without `since`, then each affected deal by ID with `orbit.records.read`. Deals can have the same title. If the answer says `more`, read the remaining deals by ID too.
+2. With the owner, match each receipt to the issuer’s own record by payment ID, amount and deal. Look for earlier totals, reports, commissions or campaign figures that used the double credit. Orbit does not correct those. Leave campaign credit open.
+3. If a deal’s `todo` says a payment has conflicting deal links, the tool named two deals. The receipt counts once overall and on neither deal. Leave it unresolved until the issuer confirms the allocation. Orbit has no control that settles it yet. Do not record the payment again, replay a message, change a deal’s outcome or lift a stop.
+
+The same number from two payment tools is two receipts. Ask the issuer before treating them as one. The earlier match stays in Activity on its deal, so an Activity entry alone does not show who was credited. [How Orbit decides](SIGNALS-AND-OUTREACH.md#check-which-deal-a-receipt-paid)
 
 ### Check workflow history
 
@@ -113,10 +124,12 @@ From 0.4.61 to 0.4.66 a lasting yes the owner took back could return when an ear
 
 **Prefer a signed forward fix on the current store.** If validation fails or the version or outcome is uncertain, stay isolated. Preserve the installation for the maintainer. Do not swap Workers manually, undo migrations, reset live data, replay decisions or restore a pre-erasure copy.
 
-If the owner needs to return the source to 0.4.68, first isolate the installation as above, drain and account for in-flight work, and take another private copy. Use only the **original signed 0.4.68 with its own source lock**, paused on the **same current store** for checks only. Never re-sign 0.4.68. Keep migration 0115 and the complete history. Leave the old Worker and its timer stopped. If you cannot exclude writes, do not go back.
+If the owner needs to return the source to 0.4.69, first isolate the installation as above, drain and account for in-flight work, and take another private copy. Use only the **original signed 0.4.69 with its own source lock**, paused on the **same current store** for checks only. Never re-sign 0.4.69. Keep migration 0115 and the complete history. Leave the old Worker and its timer stopped. If you cannot exclude writes, do not go back.
 
-- The old code can miss withdrawn versions, accept stale work, drop receipts on merge, duplicate a deal, leave private copies and refused links, or remove another buyer’s tasks. Do not merge, erase, edit, approve, Process, import, undo or send there. Changing source cannot restore removed tasks, reopen lost history or recall any effect.
-- If an old writer ran even briefly, stop it. Return forward with one verified updated writer, still isolated, and repeat [the history check](#check-workflow-history) and [stop review](#check-stops-and-erased-people). Account for every intervening edit, approval, task, deal, import and delivery by ID. Hold unresolved items for the owner. Keep sending and list intake off.
+- **0.4.69 shows the double credit again.** One receipt can count on both deals, and it does not flag a receipt whose tool named two deals. Do not use its deal totals, record a payment or join a payment there. The saved history is the same, so 0.4.70 shows the corrected figures when you return.
+- Do not go further back to 0.4.68. It can miss withdrawn versions, accept stale work, drop receipts on merge, duplicate a deal, leave private copies and refused links, or remove another buyer’s tasks. Changing source cannot restore removed tasks, reopen lost history or recall any effect.
+- On any older code, do not merge, erase, edit, approve, Process, import, undo or send.
+- If an old writer ran even briefly, stop it. Return forward with one verified updated writer, still isolated, and repeat [the history check](#check-workflow-history), [receipt check](#check-which-deal-each-receipt-paid) and [stop review](#check-stops-and-erased-people). Account for every intervening edit, approval, task, deal, import and delivery by ID. Hold unresolved items for the owner. Keep sending and list intake off.
 - Earlier rollback recipes do not apply. 0.4.67 and 0.4.66 can release held first emails and undo can lift stops. Earlier versions can also restore revoked permissions or ignore newer holds. Across 0097, 0098 and 0099, recovery is forward-only. The old 0.4.35 advice to return to 0.4.34 or restore D1 in place is withdrawn.
 
 ## Before a hosted update
