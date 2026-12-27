@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2fac540398a5149dea86f6e19a75f79564f98a5677b6bcfb74c036ee78b804a5",
+      "sha256": "806ba7931563843235532c87e24e903d70f30206d564f6a86e74a1c716a2ee78",
       "executable": false
     },
     "CLAUDE.md": {
@@ -867,7 +867,7 @@
       "executable": false
     },
     "MIGRATION-RECOVERY.md": {
-      "sha256": "a00f78e09f4e0421290cfda66eff972b1034a5c4fc6adde9459af4f357f1a311",
+      "sha256": "1603d5297a7da75c480bd80331002a443cf2af5642b923503a9fa4d9044e9622",
       "executable": false
     },
     "migrations/core/0001_orbit_sample_spine.sql": {
@@ -2847,7 +2847,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "b62830b62f7637b6ca7dac0303e926fd5f4f5f40fa4498a2822fb62a90a5423f",
+      "sha256": "b1dfb15b3a0b54533534616e4412b776574dfb7b4eae2c94e67b43f8bffa432f",
       "executable": false
     },
     "patches/miniflare-5.20260907.0-alpha.patch": {
@@ -2939,7 +2939,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "e87d59d714731b997f985796d3e6e42b179c2d8c9b57d013f7d6b14d1c5875ac",
+      "sha256": "1696ee15bdda83943b1889934b8618ba0645397c8ec82b8239a6918dbdf17980",
       "executable": false
     },
     "RECORD-POLICIES.md": {
@@ -2975,11 +2975,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "31a50d06ab7eefda0c47c822bf2ae6a2f6fabaf01dad3a229b7347f734bb80f9",
+      "sha256": "823f3374c51d3652f3e56572f7d6f1e250e826bf99a1e4e0571f83040ded55e1",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "fcfa28fa575fcee47f8170765802aae7ef2ec81f00eee53fac63bae1b092ef2a",
+      "sha256": "837766bd41ed831600a101d0ae1298b0b29eb2c88275696a49e41199c54d3855",
       "executable": false
     },
     "rer-project.json": {
@@ -3451,7 +3451,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "aa92458c7024bdd4d92b55056a0bd3258ffd3a64630842a5c2d6772f1ee4960c",
+      "sha256": "83a8a7fbe05b8ddadc69399fc8fa68c4d63d37d025b1fbb2be2e4034a919d42e",
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {

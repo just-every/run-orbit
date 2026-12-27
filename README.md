@@ -1,5 +1,9 @@
 > [!WARNING]
 > **[Orbit 0.4.68](https://github.com/just-every/run-orbit/releases/tag/v0.4.68): Do not load or reload customer lists until a fix is released. Keep sending off.**
+>
+> **Keep this hold in place on 0.4.69. Preserve every stop.** A new source ID can recreate an erased person even when their address stays blocked. Skip list previews, corrected exports, send logs and automatic pulls, including any suggested in the app or linked guides.
+>
+> After a merge or erasure, [check Workflows and each deal’s Activity](MIGRATION-RECOVERY.md#check-workflow-history) on the current store with one updated writer. Keep old writers stopped and timers, **Process due runs**, decisions and imports paused. Reconcile existing duplicate deals and missing work separately with the owner. [Read the recovery instructions](RELEASE.md) before updating.
 
 <p align="center">
   <a href="https://run-orbit.com">
@@ -43,7 +47,9 @@ Orbit is the Sales edition for account selling guided by customer evidence. Its 
 
 This repository is the complete source for Orbit. Public source: [just-every/run-orbit](https://github.com/just-every/run-orbit), licensed under the [MIT License](LICENSE). These instructions describe the current `main` branch. The older `v0.1.0` tag has different setup commands and predates Capture and the current local sign-in flow. Current local sign-in uses the private `RER_OPEN` link described below. Use the README included with the tag if you check it out. Read [ACCEPTANCE.md](ACCEPTANCE.md) for the product's acceptance obligations, [CONTRACT.md](CONTRACT.md) for its clauses and [OPERATIONS.md](OPERATIONS.md) for hosted configuration, mail, data transfer and recovery.
 
-Already working with an older Orbit? [From the version you have to the newest](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest) takes you there in one step, and back.
+Already working with an older Orbit? Follow [the update and recovery procedure](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Never roll back to a pre-erasure backup or replay work.
+
+Use the local launch below only for a fresh, isolated trial with invented records. Leave senders, agents and live sources disconnected. The hold above takes precedence over setup examples and earlier release notes.
 
 ## Run it on your computer
 
@@ -81,44 +87,34 @@ No owner JSON file is needed: the owner email flag and first-run form supply the
 
 With manual setup, your first sign-in opens **first-run setup at `/setup`**. Confirm the business name, time zone, currency and pipeline stages, then finish. Until you do, every app page returns you to `/setup`. Afterward Settings holds later changes.
 
-For agent-led installation, pass a private answers file (mode 0600), kept outside the checkout, to `rer setup --answers /private/path/setup-answers.json --non-interactive`. Include `OWNER_EMAIL` and a `company` object. Its name, time zone and currency initialize the sales workspace so staff can open it directly, with the standard pipeline ready. Signed-out customers see the company name, introduction, offer names and contact details supplied in the answers. Email, phone and website links let them contact the company. Company copy lives in `src/first-run.json` and workspace settings are editable in the app. Publish an exact enquiry page in Settings › Forms or through a [delegated Business agent](docs/AGENT-DOOR.md#publish-and-renew-an-enquiry-form) under company policy. Choose a new-contact limit and expiry independently. Either can stay open.
+For agent-led installation, pass a private answers file (mode 0600), kept outside the checkout, to `rer setup --answers /private/path/setup-answers.json --non-interactive`. Include `OWNER_EMAIL` and a `company` object. Its name, time zone and currency initialize the sales workspace so staff can open it directly, with the standard pipeline ready. Signed-out customers see the company name, introduction, offer names and contact details supplied in the answers. Email, phone and website links let them contact the company. Company copy lives in `src/first-run.json` and workspace settings are editable in the app. Leave form publication and customer intake paused.
 
 If an unfinished workspace already has saved deals, forecasts or report snapshots, its owner reviews the workspace settings at `/setup` before opening the app. Forecasts require a USD workspace.
 
 
 ### Get your first signal
 
-Open NOW and follow the checklist. Add a company and contact with **Add your first customer**, then open Sources and connect a source. Orbit generates its signing secret and shows it once; copy it into the connected tool's private settings. Each recipe includes the installation's endpoint and an executable example. The website recipe embeds Orbit's reviewed, published contact form. **Send test event** selects your latest contact by default and records a clearly marked test through the signed ingestion path.
-
-Open the opportunity from NOW, choose **Write follow-up**, save the exact message and review **Approve and send**. Sending needs a configured customer mail sender; source setup and manual drafts work without one. **See an example** opens a separate read-only workspace and never adds sample customers to yours.
+Open NOW and choose **See an example** for a separate read-only workspace. In a fresh local trial you can use **Add your first customer** with invented details, open the opportunity and save a draft under **Write follow-up**. Stop before approval or sending.
 
 ### Follow up on a website enquiry
 
-In **Settings › Forms**, leave **Optional consent wording** blank to use the one-to-one enquiry notice. Enable opportunity creation, pick its owner, then review and publish the form. When a customer requests a reply, open the resulting opportunity from **NOW** and check its form evidence. A connected company agent can use that evidence to prepare the exact first email and submit it through your configured sender under company policy and Pause. Check Activity for the reply and the outreach receipt for acceptance. A verified reply stops queued follow-ups for that person, including those on other opportunities.
-
-For a local trial, sign in with `RER_OPEN`, then open the enquiry in NOW and save a draft from its opportunity. The agent path requires a paired Business installation and an `app.access` bearer with the current prospect and outreach scopes. Run `rer run verify:app` to exercise the signed path with synthetic enquiries and an isolated mail provider edge. [Orbit agent guide](docs/AGENT-DOOR.md#make-a-first-contact)
+For an existing enquiry, open its opportunity in **NOW**. Check the form evidence, Activity and any outreach receipt. A verified reply stops queued follow-ups for that person, including those on other opportunities. Keep intake and sending paused.
 
 ### Reach out to a researched prospect
 
-Without an enquiry, a connected agent can make the first email to a person already in your CRM. It saves the company, person and your open opportunity as a prospect, records a dated fit claim and an email eligibility claim with their sources, and submits the exact saved draft under company policy. Orbit refuses the touch if that research is missing, contested, withdrawn or expired, if the selection changed, or if the person already has a stop, reply, earlier or scheduled email or open reserved step. The reply lands on the same opportunity in NOW with **Customer reply**. [Orbit agent guide](docs/AGENT-DOOR.md#make-a-first-contact)
+Review the dated fit claim, email eligibility, source, earlier outreach and stops on the opportunity. Leave the draft unsent. Evidence alone gives no permission to resume.
 
 ### Bring in leads
 
-A connected agent can also supply its own prospects from a source it chooses: a list the owner pasted, a list it fetched, a directory or site it read, or another tool's export. It names the source and its as-of time and gives each lead's company, the person when known, a dated fit reason and the email eligibility basis. Orbit links an existing company by domain, skips people already in the CRM or already added from that source, and refuses suppressed addresses without storing them. When Orbit selects a new person for a company, it creates an open opportunity for the agent's sponsor. First email still requires eligible evidence. The source stays on the lead's timeline. The agent reads the numbers per source: leads added, eligible for a first email, suppressed, contacted, replied and qualified. It also sees how many supplied opportunities are currently won, lost or open. After a customer replies, the agent can read the linked email, move the deal to the appropriate stage and save a dated internal handoff citing the reply. [Orbit agent guide](docs/AGENT-DOOR.md#bring-in-your-own-leads)
-
-To offer callbacks, add a `phone` field and a visible `preferred_channel` picklist with `Phone` and `Email`, and assign the form’s opportunities to the installation owner. If the customer selects `Phone` and the installation owner has connected Twilio under **Settings › Integrations**, the agent can prepare the number and opener for the owner’s configured line. The owner opens the handoff and records the outcome. The agent reads it and can check any matching signed call receipt. See [the Orbit agent guide](docs/AGENT-DOOR.md#make-a-first-contact).
+Keep agent intake paused too. Do not supply leads from a pasted list, directory, website, file or connected tool. Check earlier records and stops with the owner using independent evidence.
 
 ### Move in from another sales tool
 
-[Moving customer records](docs/imports/MOVING.md) covers every way in. An agent can bring a whole export for you: [Pipedrive](tools/pipedrive-move.md), [Zoho CRM and other CSV files](tools/csv-move.md) or [HubSpot](tools/hubspot-move.md). For an Orbit that is online, [let it in with a key](tools/agent-key.md) and stop that afterwards.
+The [move guides](docs/imports/MOVING.md) describe the file formats. Skip their upload, preview, Apply, reload and Undo steps. Leave existing files and checkpoints alone. [Check earlier imports without loading files](MIGRATION-RECOVERY.md#check-workflow-history).
 
 ### Capture mail and calendars
 
-Open **Capture** to import mail/calendar files or connect Gmail and Google Calendar, or Outlook mail and calendars. Each connection uses your own OAuth client and read-only permissions. Choose labels or folders and calendars before intake starts; calendar capture also has a fixed date window. Capture shows evidence and proposals for review, with the existing reply, bounce and stop-condition safeguards.
-
-Contacts created from captured evidence start **Do not contact**: a message is not permission to email its sender. A new contact using a previously erased email address also starts **Do not contact**, whether added by hand, imported or created from capture. Orbit explains the starting state without showing the erased record. To permit future reviewed messages, open the contact, set **Email permission** to **Contactable** and confirm the change; the contact's timeline records it. Existing contactable contacts keep their current permission.
-
-Follow [Google setup](docs/CONNECT-GMAIL.md) or [Microsoft setup](docs/CONNECT-OUTLOOK.md). [OWNER-STEPS.md](OWNER-STEPS.md) contains the remaining live-account proof. Copy each provider's exact callback URI from Capture; a successful `rer deploy` also prints them. `rer dev` does not print callback URIs. Disconnect stops intake and deletes the saved provider credentials.
+Keep file intake and connected mail and calendar pulls paused. Review existing evidence in **Capture**. A message gives no permission to email its sender. Contacts created from captured evidence and new contacts with a recognised erased mailbox start **Do not contact**. Keep every stop in force.
 
 ### Read scoped deals from an integration
 
@@ -126,20 +122,13 @@ The installation owner can create a named, expiring API credential for selected 
 
 ### Verify, reset and move data
 
-Stop `dev` and `preview` before CLI export, import, reset, build or verification (`rer dev --stop` and `rer preview --stop`).
+Stop `dev` and `preview` before CLI export, import, reset, build or verification (`rer dev --stop` and `rer preview --stop`). See [TESTING.md](TESTING.md) for local verification.
 
-```sh
-rer run verify:app
-rer reset --yes
-rer export --output exports/orbit.rer
-rer import --input exports/orbit.rer
-```
-
-- `rer run verify:app` runs Orbit's retained flows and signed agent conformance within the 200-test budget using isolated temporary state. It replaces generated `verification/` outputs. The Run Edit Run CLI's `rer verify` also performs its own development, browser and served-build checks. See [TESTING.md](TESTING.md) for the full-capacity qualification.
-- `reset` lists exactly what it removes (`.wrangler/state`, `.rer/local`, `.seed/installer`, `.dev.vars`) and needs `--yes`. It refuses while `dev` or another local operation owns the state, and keeps source, dependencies, `exports/` and deployment receipts in `.rer/deploy/`. Run `setup` again afterwards for a fresh, empty installation.
-- `export` writes a new owner-only archive of every Orbit table with a content hash, row counts and the exclusions it lists. `import` restores an archive into an empty local installation (after `reset --yes`), then rebuilds search; run `setup` with the archive's owner email to sign in again. Restore the latest backup alone: an older one brings back people erased since and loses later stops. Published contact forms are withdrawn because capture authorization stays with the original installation. In Settings › Forms, choose **Reopen latest publication**, confirm fresh capture terms (leave either the new-contact limit or expiry blank to keep it open), then **Approve reviewed page** and **Publish approved page**. Archives contain private customer data.
+Keep the live installation intact. A records export omits installation-bound state. For separate disaster recovery, use only a [verified current archive in an empty compatible installation](MIGRATION-RECOVERY.md#recover-into-an-empty-installation). Even the newest backup can predate a stop or erasure.
 
 ### Deploy to your Cloudflare account
+
+These are setup requirements for a new installation. Leave customer delivery and intake off. For an existing installation, [isolate traffic and stop timers before updating](MIGRATION-RECOVERY.md#before-a-hosted-update).
 
 Orbit runs on your own Cloudflare account; the free Workers plan is enough to start. Bringing in thousands of records from another CRM needs the paid Workers plan, because the free one limits how much is written to the database in a day. You need five values. Collect them once, keep them in one private file, and pass that file to `rer deploy`.
 

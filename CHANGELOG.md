@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.69 — 2026-12-27
+
+**Do not load or reload customer lists. Keep sending off. Preserve every stop.** This hold overrides earlier notes, prompts and move guides. Even a new ID for a blocked address can recreate an erased person.
+
+- After a contact merge, erasing the survivor follows retained links into imports, tasks, agent decisions and workflow history. On return to Contacts, open the linked deals. Activity counts removed tasks separately from pending deal-only task requests withdrawn. Shared deals can lose work meant for a surviving buyer.
+- Open **Settings › Pipeline › Workflows** with the owner. Review withdrawn versions, the active version, Execution history and Approvals. Losing a trigger’s original buyer can stop a run even when a different buyer remains. A stopped run may have completed steps.
+- If a merge lost the write receipt, matching Activity can stop another run from creating the same deal for the same event. A separate edit can still create a deal. Orbit leaves posted duplicates in place. Confirm missing work independently, including tasks missed or lost on 0.4.68.
+- The first checks also address traceable workflow copies, retired IDs in redacted events and confirmed refused buyer links in saved reviews and job originals. Gaps in old source history can leave private copies in search or snapshots. There is no general historical cleanup.
+
+From 0.4.68 there is no new migration, dependency or permission. Follow [the history checks](MIGRATION-RECOVERY.md#check-workflow-history) with one updated writer on the current store. Keep old writers stopped and timers, Process, decisions and imports paused through reconciliation. Never replay work or restore a pre-erasure copy. See [recovery and the limits of a paused return](MIGRATION-RECOVERY.md#going-back).
+
 ## 0.4.68 — 2026-12-25
 
 For a company that comes from Zoho, HubSpot or Pipedrive: somebody who said no, or was erased, stays that way through every file it loads.
