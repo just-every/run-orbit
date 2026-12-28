@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.72 — 2026-12-28
+
+**Keep sending and intake off. Preserve every stop.** The hold continues, including where a prompt or guide names only 0.4.70 and 0.4.71. Do not load or reload customer lists. Skip lead and unsubscribe lists, send logs, previews, corrections, forms and automatic pulls. Leave reviews, decisions and retries paused. Keep refusals, replies and bounces private at their source. Suspend contact across channels and leave ambiguous replies for the owner. No rollout or campaign credit.
+
+**Did the payments cover the spend?** In Reports → Lead sources, choose **Compare payments**. Booked net uses won value. Payment net starts with assigned receipts after returns and deducts the same recorded job costs and spend. Expand a source to check its weeks and deals. Back keeps the comparison on.
+
+For example, three $99 wins, $180 spent and $0 entered for each job give **$117 booked net**. Refunds of $19 and $99 leave $179 retained and **−$1 payment net**. Refresh after a later $7.25 refund to see **−$8.25**, still in the week the leads arrived. The source alone cannot show why a deal closed.
+
+- The default `orbit.sources.results` read still needs only `reports:read`. To compare, add `includeRetained: true` with `signals:read` as well. Read again after later events. An open report can be stale.
+- A missing job cost on a win leaves net unknown, even with a known receipt. Missing receipts, unproved assignments, suspected copies, currency conflicts or partial sales evidence can leave both retained and payment net unknown. Keep gaps open.
+- Check the original issuer, receipt ID, explicit deal assignment, earlier grouped reviews and each refund. Read `orbit.sales.list` without filters. Check `unassigned`, `possible_copies` and `balance_issues`, including `possible_payout`, against the originals. Never add successive `since` totals.
+- Activity can show a repeat. A refund under its own ID can leave retained unknown. A resend with a new time can count twice without warning. Separate banks can share a reference. A real payment can be excluded or separate reports can count together.
+
+No new migration, grant or dependency. [Isolate before opening](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Reads can write. Keep old writers stopped and timers, agents, Process and imports paused. If the owner requires a [source return](MIGRATION-RECOVERY.md#going-back), use only original signed 0.4.71 with its own lock, paused on the same isolated current store for checks only. The payment comparison disappears from Lead sources. Every hold stays. Never replay or restore an older copy.
+
 ## 0.4.71 — 2026-12-27
 
 **Do not load or reload customer lists. Keep sending off. Preserve every stop.** The hold on 0.4.70 continues. The controls can still run.

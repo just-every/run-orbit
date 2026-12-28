@@ -2,6 +2,7 @@ import type {ActorContext} from '../../shared/expansion-contracts';
 import {payloadHash} from '../../platform/source-security';
 import {AccessError,check} from '../access/errors';
 import {ScopedMutations} from '../access/mutations';
+import {retainedByDeal} from '../ingestion/sales-view';
 import {noDealYetMeaning} from '../opportunities/no-deal-yet';
 import {admitFullOperator,workspaceMoney} from './costs';
 import {readEvidence,type Evidence,type Intake,type SourceBasis,type SourcedDeal} from './evidence';
@@ -33,13 +34,15 @@ export interface SourceDeal {
 export const resultsMeaning = {
   source:'The source recorded when the lead arrived. It says where a lead was recorded as coming from. It does not say what caused the sale.',
   week:'Weeks run Monday to Sunday on the workspace clock. Each lead and its deal count once, in the week the lead arrived, whenever the deal is won or lost. Spend counts in the week of its own date. A week with nothing recorded is left out.',
-  unknown:'null means nobody recorded it. It is never zero. Spend is 0 only when someone recorded 0. When some deals lack a figure, the sum covers the rest and the count beside it says how many are missing.',
+  unknown:'null means unknown. A recorded zero is different. Spend is 0 only when someone recorded 0. Value and job cost subtotals can cover only some deals. Check the missing counts.',
   open:'Deals still being worked. A young source has most of its leads here or in leadsWithoutDeal, so read both beside won before judging it.',
   leadsWithoutDeal:`Leads with no deal, or none yet. ${noDealYetMeaning}`,
   qualified:'Deals recorded in the Qualified stage at any time. null means the pipeline has no such stage. Pass qualifiedStageId to use another.',
   wonValue:'The value saved on won deals. It is not proof of payment. A saved value of 0 counts as not recorded.',
   contribution:'Won value less recorded job cost, over the won deals that have both (contributionDeals).',
-  netSoFar:'Contribution, less job costs on deals not won, less spend. null while spend is not recorded, a won deal lacks its value or job cost, or some spend is in another currency. Open deals are not in it.',
+  netSoFar:'Booked net uses won value less recorded job costs on all deals and spend. Payments and refunds never change it. Missing spend, won value or won job cost, or spend in another currency leaves it unknown.',
+  retained:'Before repeating spend, request includeRetained:true with signals:read. For the same wins, amountCents is current assigned receipts less returns, including later reports. netCents deducts the same costs and spend. No wins, missing receipts, unresolved reviews, incompatible currencies or incomplete sales evidence (more) leave both amounts unknown.',
+  paymentCheck:'Page orbit.sources.deals with the same source, from, through and state won. Match each id to retained in orbit.sales.list without filters (signals:read, limit 100). Check issuer, payment ID, explicit deal, returns, balance_issues, possible_copies and unassigned with the owner. Never use business-wide came_in or add successive reads. Leave gaps open.',
   noRecordedSource:'Deals nobody recorded a source for, by the week they were created. No source is credited with them.',
 };
 
@@ -72,8 +75,10 @@ class Group {
 export class SourceResultsReader extends ScopedMutations {
   async results(actor:ActorContext, raw:unknown, now=Date.now()):Promise<SourceResults> {
     const input = parse(readResults,raw), setting = await this.setting(actor,input,now), {evidence,weeks,currency} = setting;
-    const tally = () => new Tally(currency,setting.stages.length>0), place = weekOf(weeks), totals = tally();
-    const groups = new Map<string,Group>(), none = new Group(tally), noneCount = new Map<string,number>();
+    const payments = input.includeRetained ? {...await retainedByDeal(this.db,setting.asOf),
+      inCents:new Intl.NumberFormat('en-US',{style:'currency',currency}).resolvedOptions().maximumFractionDigits===2} : undefined;
+    const tally = () => new Tally(currency,setting.stages.length>0,payments), place = weekOf(weeks), totals = tally();
+    const groups = new Map<string,Group>(), none = new Group(() => new Tally(currency,setting.stages.length>0)), noneCount = new Map<string,number>();
     const group = (key:string) => {const found = groups.get(key)??new Group(tally);groups.set(key,found);return found;};
     for (const intake of evidence.intakes) this.addIntake(group(intake.key),intake,place.at(intake.at),totals);
     for (const deal of evidence.deals) {
@@ -87,10 +92,10 @@ export class SourceResultsReader extends ScopedMutations {
     }
     const rows = [...groups].map(([,row]) => sourceRow(row)).sort((a,b) => Number(b.spendEntries>0||b.otherSpend.length>0)-Number(a.spendEntries>0||a.otherSpend.length>0)
       || (b.spendCents??0)-(a.spendCents??0) || b.leads-a.leads || (a.source<b.source ? -1 : 1));
-    const withoutSpend = rows.filter(row => row.spendEntries===0 && !row.otherSpend.length).length, sum = totals.figures();
+    const withoutSpend = rows.filter(row => row.spendEntries===0 && !row.otherSpend.length).length;
     const whole = {
       from:weeks[0]!.start,through:weeks.at(-1)!.end,timezone:setting.timezone,currency,qualifiedStages:setting.stages,
-      totals:{...sum,netSoFarCents:withoutSpend ? null : sum.netSoFarCents,otherSpend:totals.otherSpend(),sourcesWithoutSpend:withoutSpend},
+      totals:{...totals.figures(withoutSpend>0),otherSpend:totals.otherSpend(),sourcesWithoutSpend:withoutSpend},
       noRecordedSource:{...dealOnly(none.all.figures()),deals:[...noneCount.values()].reduce((a,b) => a+b,0),
         weeks:byWeek(none).map(([week,row]) => ({week,deals:noneCount.get(week)!,...dealOnly(row.figures())}))},
     };

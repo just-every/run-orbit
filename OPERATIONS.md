@@ -1,13 +1,13 @@
 # Orbit operations
 
 > [!WARNING]
-> **Orbit 0.4.70 and 0.4.71. Keep sending and intake off. Preserve every stop.** Skip list loads, reloads, send logs, previews, forms, automatic pulls and live setup or tests below. Keep original refusals, replies and bounces private at source. Hold ambiguous replies for the owner even if `can_answer` is true. Do not retry or exchange stops. If **Mail me a link** appears on `/agents/keys`, stop there. It fails before sending.
+> **Orbit 0.4.70 through 0.4.72. Keep sending and intake off. Preserve every stop.** Skip list loads, reloads, send logs, previews, forms, automatic pulls and live setup or tests below. Keep original refusals, replies and bounces private at source. Hold ambiguous replies for the owner even if `can_answer` is true. Do not retry or exchange stops. If **Mail me a link** appears on `/agents/keys`, stop there. It fails before sending.
 >
 > Returning operators should [isolate before starting](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Local dev runs a timer. Reads can change history. Keep old writers stopped and timers, Process, imports and decisions paused. Only use the launch below for a fresh isolated trial with invented data. Have the owner check Workflows first.
 >
 > [Reconcile receipts and returns](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) even from 0.4.70. Check each issuer’s payment ID and explicit deal assignment, including corrections and older grouped reviews. Activity or a return alone cannot assign a receipt. Compare `possible_copies` with the original bank entries, then check unassigned money and each deal’s balance after returns. Leave conflicts and unknowns unresolved. Give no campaign credit.
 >
-> The [only paused source return](MIGRATION-RECOVERY.md#going-back) uses original signed 0.4.70 and its lock on the same isolated current store. Misplaced credit, misplaced returns and conflicting instructions come back. Never replay or restore an older copy.
+> The [only paused source return](MIGRATION-RECOVERY.md#going-back) uses original signed 0.4.71 and its own lock on the same isolated current store for checks only. Lead sources loses the payment comparison. Every hold remains. Never replay or restore an older copy.
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-orbit

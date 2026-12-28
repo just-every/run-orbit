@@ -10,7 +10,7 @@ import {SourceResultsReader} from './results';
 export function createSourceRoutes(db:D1Database) {
   const app = new Hono<AppEnvironment>(), access = new AccessService(db);
   const results = new SourceResultsReader(db,access,domainEventStatements), costs = new CostLedger(db,access,domainEventStatements);
-  const flags = ['unattributed','missingJobCost','includeRemoved'];
+  const flags = ['unattributed','missingJobCost','includeRemoved','includeRetained'];
   // Query values arrive as text. The shared input schemas still decide what is valid.
   const query = (values:Record<string,string>) => Object.fromEntries(Object.entries(values).map(([key,value]) =>
     [key,key==='limit' ? Number(value) : flags.includes(key) ? value==='true' : value]));

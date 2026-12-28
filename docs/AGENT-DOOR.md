@@ -1,7 +1,7 @@
 # Agents in Orbit
 
 > [!WARNING]
-> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Keep sending off and preserve every stop.**
+> **[Orbit 0.4.70 through 0.4.72](../RELEASE.md) — Keep sending off and preserve every stop.**
 > Do not load or reload customer, lead or unsubscribe lists or send logs.
 > Skip previews, corrected files, rehearsals with customer data and automatic
 > pulls. Leave earlier loads alone. Do not undo, replay or restore an older copy.
@@ -10,7 +10,8 @@
 > source and suspend contact in every channel.
 > Hold ambiguous replies for the owner even if `can_answer` is true.
 > Do not retry, submit a reading, change channels or exchange stops.
-> This hold overrides app prompts, tool suggestions and older instructions below.
+> The hold continues even where a tool names only 0.4.70 and 0.4.71.
+> It overrides app prompts, tool suggestions and older instructions below.
 > Even if `approval_expired` asks for a fresh key, leave the decision expired.
 > Use intake and sending instructions only after a release lifts the hold.
 
@@ -48,7 +49,7 @@ press **Stop** beside every existing move key. Signing out leaves it active.
 Keep **Records coming in** off on Agents where available.
 
 **If you see Mail me a link on `/agents/keys`, stop there.** In
-[0.4.70 and 0.4.71](../RELEASE.md) the button fails before sending the link.
+[0.4.70 through 0.4.72](../RELEASE.md) the button fails before sending the link.
 Leave the move paused and tell the maintainer if you cannot stop a key.
 Never share an owner’s sign-in.
 
@@ -88,8 +89,8 @@ resume, undo, replay or restore an older copy to investigate.
 [Check receipts and returns with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid)
 for reports through 0.4.70. Activity alone gives no deal or campaign credit.
 A [paused return](../MIGRATION-RECOVERY.md#going-back) to original signed
-0.4.70 with its own lock on the same isolated current store brings back
-misplaced credit, misplaced refunds and conflicting instructions. Keep every hold.
+0.4.71 with its own lock on the same isolated current store removes the
+payment comparison from Lead sources. Keep every hold.
 
 Use the [move guide](imports/MOVING.md#check-an-earlier-move) to review an
 earlier move. For file formats see [HubSpot](../tools/hubspot-move.md),
@@ -668,7 +669,7 @@ one receipt could count on two deals. Version 0.4.70 fixed that double
 credit but could still assign money by inference and separate a refund from
 its receipt. Earlier reports and decisions stay unchanged.
 
-On 0.4.71, after isolation and the history check, read `orbit.sales.list`
+Since 0.4.71, after isolation and the history check, read `orbit.sales.list`
 without `since` or `opportunity_id`. With `more: true`, deals or older events
 can be missing. Raising `limit` to 100 only expands the deal list. Orbit starts
 with at most 5,000 recent facts and offers no next page. Check deals by ID
@@ -1637,8 +1638,8 @@ receipt and return with its issuer](../MIGRATION-RECOVERY.md#check-which-deal-ea
 A receipt does not establish which campaign brought the sale. Leave campaign
 credit open.
 
-Use this each week to see what a source costs and what has come back, before
-you spend more on it. Read with `reports:read`. Record costs with
+Compare weekly spend with booked wins, then check what the business kept
+before spending again. Read with `reports:read`. Record costs with
 `costs:write`. Both need a full operator as the sponsor.
 
 1. **Give leads a source when they arrive.** `orbit.prospects.add` keeps the
@@ -1668,7 +1669,7 @@ you spend more on it. Read with `reports:read`. Record costs with
 
 Read each row this way:
 
-- **`null` is not zero.** Nobody has recorded the figure. Spend is 0 only when
+- **`null` means unknown.** Spend is 0 only when
   someone recorded 0. A deal value of 0 counts as not recorded.
 - **Look at `open` and `leadsWithoutDeal` before you judge.** A new source has
   most of its leads there. `leadsWithoutDeal` includes
@@ -1684,6 +1685,36 @@ Read each row this way:
   someone already in Orbit. No source is credited with them.
 - **A source is where the lead was recorded as coming from.** It does not show
   that the source caused the sale, and a win does not show payment.
+
+**Before repeating spend**, check payments. `netSoFarCents` uses booked value.
+A refund leaves it unchanged. With both `reports:read` and `signals:read`, ask
+`orbit.sources.results` for `{"includeRetained":true}` with the same dates.
+People can choose **Compare payments** under Reports → Lead sources.
+
+- On each source, week and total, `retained.amountCents` counts current
+  assigned receipts after returns for those wins, including later reports.
+  `retained.netCents` deducts the same recorded job costs and spend. A full
+  refund can leave zero. Missing costs can leave net unknown even when
+  receipts are known. Refresh the report or read again after
+  later events. An open report can still show the previous amounts. Back
+  from a deal keeps the comparison on.
+- Check `missingReceipt`, `needsReview` and `incompatibleCurrency` for counts
+  of wins left unresolved. Any gap, no wins or `more: true` leaves both
+  amounts unknown. Orbit checks up to 100 deals and 5,000 recent sales facts
+  across the business. The comparison requires a workspace currency with
+  two decimal places and never converts another currency.
+- Page `orbit.sources.deals` with the source, the same dates and `state: "won"`.
+  For one week set both dates to its Monday. Match each deal ID to
+  [`orbit.sales.list` without filters](#see-each-deals-calls-offers-and-money).
+  Check each issuer, payment ID, deal assignment, currency and linked return
+  with the owner. Review `balance_issues`, `possible_copies` and `unassigned`.
+  For `possible_payout`, check fees, conversions and the bank statement.
+  Confirm older grouped reviews against the original assignments.
+  Never substitute company-wide `came_in` or add successive `since` totals.
+- Activity can show a repeated event. A refund with its own ID can leave
+  retained unknown. A resend with a new time can count twice without warning.
+  Separate banks can share a reference. Verify each movement from the
+  originals. Leave gaps unresolved and decisions paused during the hold.
 
 Pass `next` as `cursor` for more sources. The totals cover every page. If the
 figures change between pages, the call answers `revision_conflict`. Start again
@@ -1827,7 +1858,7 @@ opens the page above with everyone in the period. Leave replay paused.
 
 ## Who may be written to
 
-**Nobody during the [0.4.70 and 0.4.71 hold](../RELEASE.md).** Preserve every stop.
+**Nobody during the [0.4.70 through 0.4.72 hold](../RELEASE.md).** Preserve every stop.
 The rules below describe sending only after the hold is lifted.
 
 Orbit checks these rules in the tools that send, before the approval and again

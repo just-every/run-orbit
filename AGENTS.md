@@ -149,7 +149,8 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 ## Work on Orbit
 
-**Orbit 0.4.70 and 0.4.71 hold for installers and agents.** This takes
+**The 0.4.70 and 0.4.71 hold continues on 0.4.72**, even where a tool or
+guide names only the earlier versions. This takes
 precedence over generic setup, update, restore and scheduled work instructions,
 including the examples below. Keep sending and intake off. Preserve every stop.
 Use only invented records in a fresh isolated trial. Keep `RER_OPEN` private.
@@ -180,9 +181,12 @@ launching anything. Local dev also runs a timer.
   Check each deal’s `retained` after returns by currency. A return alone cannot
   assign its receipt. Leave unknowns and conflicts unresolved. Do not join,
   record again, chase payment or credit a campaign.
-- [Return only to original signed 0.4.70](MIGRATION-RECOVERY.md#going-back)
-  with its own lock, paused on the same isolated current store. Inferred credit,
-  misplaced refunds and conflicting instructions return. Keep every hold.
+- Refresh Lead sources after later payments or refunds. Compare payments uses
+  the same wins and costs as booked net. Check originals for repeated Activity,
+  missing links, possible copies and payout conflicts. Leave gaps open.
+- [Return only to original signed 0.4.71](MIGRATION-RECOVERY.md#going-back)
+  with its own lock, paused on the same isolated current store for checks only.
+  The payment comparison disappears. Keep every hold.
   Never replay work or restore an older copy.
 
 Use Node 22.20.0 and pnpm 10.12.4. Read `README.md`, `OPERATIONS.md`,

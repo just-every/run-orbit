@@ -8,10 +8,28 @@ export const money = (cents:number, currency:string) => new Intl.NumberFormat('e
   minimumFractionDigits:cents%100===0 ? 0 : 2,maximumFractionDigits:2}).format(cents/100);
 export const count = (n:number, one:string, many=one+'s') => `${n} ${n===1 ? one : many}`;
 const NOT_RECORDED = 'Not recorded';
-type Shown = {text:string;note?:string;unknown?:boolean};
+type Shown = {text:string;note?:string;unknown?:boolean;loss?:boolean};
 const known = (cents:number|null, currency:string, note?:string):Shown =>
   cents===null ? {text:NOT_RECORDED,unknown:true} : {text:money(cents,currency),...(note ? {note} : {})};
 const missing = (n:number, what:string) => n ? `${count(n,'deal')} ${what}` : undefined;
+
+const net = (cents:number|null|undefined,currency:string):Shown =>
+  cents==null ? {text:'Unknown',unknown:true} : {text:money(cents,currency),loss:cents<0};
+
+function paymentNet({retained,currency,won,wonWithoutJobCost,wonWithoutValue}:RowFigures):Shown {
+  if (!retained) return {text:'—'};
+  const {amountCents,netCents,missingReceipt,needsReview,incompatibleCurrency,more} = retained;
+  const shown = net(netCents,currency);
+  if (!won) return {...shown,note:'No wins'};
+  if (more) return {...shown,note:'Payment evidence incomplete'};
+  if (amountCents===null) {
+    const gaps = [missing(missingReceipt,'without a receipt'),missing(needsReview,'for review'),
+      missing(incompatibleCurrency,'in incompatible currency')].filter(Boolean);
+    return {...shown,note:['Retained unknown',...gaps].join(' · ')};
+  }
+  const reason = wonWithoutJobCost ? 'Job cost missing' : wonWithoutValue ? 'Won value missing' : 'Check spend';
+  return {...shown,note:`Retained ${money(amountCents,currency)}`+(netCents===null ? ' · '+reason : '')};
+}
 
 /** One row's cells in reading order: what it cost, what came back, what is still open. An unknown says so in words. */
 export function cells(row:RowFigures, other:CurrencySpend[] = []) {
@@ -26,7 +44,8 @@ export function cells(row:RowFigures, other:CurrencySpend[] = []) {
       : [money(row.openValueCents,currency),missing(row.openWithoutValue,'without a value')].filter(Boolean).join(', ')} : {})},
     contribution:row.contributionCents===null ? {text:NOT_RECORDED,note:missing(row.wonWithoutJobCost,'without a job cost'),unknown:true}
       : {text:money(row.contributionCents,currency),note:row.contributionDeals<row.won ? `${row.contributionDeals} of ${count(row.won,'won deal')}` : undefined},
-    net:row.netSoFarCents===null || row.netSoFarCents===undefined ? {text:'Not known yet',unknown:true} : {text:money(row.netSoFarCents,currency)},
+    net:net(row.netSoFarCents,currency),
+    payment:paymentNet(row),
   } satisfies Record<string,Shown>;
 }
 export type {Shown};

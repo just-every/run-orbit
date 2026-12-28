@@ -50,6 +50,7 @@ export const listCosts = z.strictObject({
 
 const stage = recordId.optional();
 export const readResults = z.strictObject({
+  includeRetained:z.boolean().optional().describe('Compare booked net with current payments after returns on the same wins. Also requires signals:read.'),
   from:calendarDay.optional(),
   through:calendarDay.optional(),
   qualifiedStageId:stage,

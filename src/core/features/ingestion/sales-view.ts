@@ -378,6 +378,17 @@ function unassignedPayment({payment,conflict,history}:Allocation){
 
 export interface SalesFilter {opportunityId?:string;since?:string;limit:number}
 export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
+ return (await readSales(db,filter,now)).view;
+}
+
+/** Use the same unfiltered reconciliation as orbit.sales.list. An excluded copy or
+ * pending assignment can need review even when the assigned balance is numeric. */
+export async function retainedByDeal(db:D1Database,now:string){
+ const {view,checks,issues}=await readSales(db,{limit:100},now);
+ return {more:view.more,deals:new Map(view.deals.map(({id,retained})=>[id,{retained,review:checks.has(id)||issues.has(id)}]))};
+}
+
+async function readSales(db:D1Database,filter:SalesFilter,now:string){
  const zone=await companyZone(db);
  const {results:rows}=await db.prepare(`${salesRows}
    AND (json_extract(s.payload_json,'$.data.call.id') IS NOT NULL OR s.source_id='${meetingSourceId}' OR s.type NOT LIKE 'meeting.%') AND (?2 IS NULL OR l.record_id=?2)
@@ -448,8 +459,8 @@ export async function salesNow(db:D1Database,filter:SalesFilter,now:string){
  }).sort((one,other)=>other.last_at.localeCompare(one.last_at));
  const payments=money.filter(item=>(!filter.opportunityId||item.dealId===filter.opportunityId)&&item.history.some(touched)).map(item=>item.payment);
  const open=filter.opportunityId?[]:await openLines(db,all.filter(row=>!row.deal_id&&row.reason!==null));
- return {deals:deals.slice(0,filter.limit),more:deals.length>filter.limit||incomplete,came_in:totals(payments),unassigned,
-  possible_copies:copies,balance_issues,open,time_zone:zone,today:companyDay(now,zone)};
+ return {checks,issues,view:{deals:deals.slice(0,filter.limit),more:deals.length>filter.limit||incomplete,came_in:totals(payments),unassigned,
+  possible_copies:copies,balance_issues,open,time_zone:zone,today:companyDay(now,zone)}};
 }
 /** An unknown currency could change any balance. Never present a partial sum as the net. */
 function retained(assigned:Allocation[],incomplete:boolean,unresolved=new Set<string|null>()){

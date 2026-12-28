@@ -6,7 +6,8 @@ import {domainEventStatements} from '../effects/event-statements';
 import {CostLedger} from '../sources/costs';
 import {correctCost,listCosts,readDeals,readResults,recordCost} from '../sources/model';
 import {SourceResultsReader} from '../sources/results';
-import {reread} from './answers';
+import {refused,reread} from './answers';
+import {fullSeller} from './evidence';
 import {AgentAccess,agentDatabase} from './native-access';
 import {items,objectSchema,resultSchema,standard,textOrNull} from './records';
 
@@ -37,18 +38,28 @@ async function explained<T>(work:() => Promise<T>):Promise<T> {
 
 export function sourceResultTools(bindings:PlatformBindings) {
   const risk = async (_args:unknown, ctx:ToolContext) => {await admitted(bindings,ctx);return standard();};
+  const paymentAccess = async (args:Record<string,unknown>,ctx:ToolContext) => {
+    if (!args.includeRetained) return;
+    if (!ctx.scopes.includes('signals:read')) throw refused('insufficient_scope',{scope:'signals:read'});
+    await fullSeller(bindings,ctx);
+  };
   const lines = (args:Record<string,unknown>) => Object.entries(args).filter(([key]) => !['idempotency_key','expected_revision','id'].includes(key))
     .map(([key,value]) => `${key}: ${JSON.stringify(value)}`);
   return [
     defineTool({name:'orbit.sources.results',title:'Compare lead sources by week',
-      description:'What each recorded lead source cost and what came back, for each week the leads arrived: spend, leads, qualified, won, lost, still open, open value, won value, job cost and contribution. '
-        +'Defaults to the last 8 weeks. null means not recorded, never zero. Read open beside won before you judge a young source. A source is where the lead was recorded as coming from, not what caused the sale. '
+      description:'Weekly spend, leads, qualified, won, lost, open, deal values, job cost and contribution by lead arrival. netSoFarCents uses booked wins and ignores payments and refunds. '
+        +'Before repeating spend, add includeRetained:true with signals:read to compare retained.amountCents and retained.netCents after costs. Check won IDs in orbit.sources.deals against orbit.sales.list without filters. '
+        +'Defaults to the last 8 weeks. null means unknown. Read open beside won before you judge a young source. A source records where the lead came from. It cannot establish what caused a sale. '
         +'Deals nobody recorded a source for are in noRecordedSource. Amounts are in cents, each row in one currency. Pass next as cursor for more sources.',
       scope:'reports:read',readOnly:true,inputSchema:input(readResults),outputSchema:resultSchema({...span,currentWeek:text,qualifiedStages:items,sources:items,sourceCount:whole,totals:part,noRecordedSource:part}),classes:['standard'],clauses:['REPORT-001'],untrusted:true,
-      classify:risk,
-      run:async (args,ctx) => explained(async () => {const {results,actor} = await admitted(bindings,ctx);return {result:await results.results(actor,args)};})}),
+      classify:async (args,ctx) => {await paymentAccess(args,ctx);return risk(args,ctx);},
+      run:async (args,ctx) => explained(async () => {
+        await paymentAccess(args,ctx);
+        const {results,actor} = await admitted(bindings,ctx);
+        return {result:await results.results(actor,args)};
+      })}),
     defineTool({name:'orbit.sources.deals',title:'List the deals behind source results',
-      description:'The deals orbit.sources.results counts, with each one’s recorded source, week, state, value, job cost and contribution. Filter by source, unattributed, state, or missingJobCost for won deals whose job cost is still to be recorded. Pass next as after for more.',
+      description:'The deals orbit.sources.results counts, with each one’s recorded source, week, state, value, job cost and booked contribution. For payments match won deal IDs to retained in orbit.sales.list without filters (signals:read). Filter by source, unattributed, state, or missingJobCost for won deals whose job cost is still to be recorded. Pass next as after for more.',
       scope:'reports:read',readOnly:true,inputSchema:input(readDeals),outputSchema:resultSchema({...span,dealCount:whole,deals:items}),classes:['standard'],clauses:['REPORT-001'],untrusted:true,
       classify:risk,
       run:async (args,ctx) => explained(async () => {const {results,actor} = await admitted(bindings,ctx);return {result:await results.deals(actor,args)};})}),
