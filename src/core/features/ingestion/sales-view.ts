@@ -139,17 +139,29 @@ function toolAllocations(rows:PaymentReport[],zone:string){
  return {movements,ambiguities};
 }
 
-interface CopyReview {copy:Allocation;matches:{issuer:IssuerMovement;priceSignalId:string;basis:'amount'|'refund_total'}[]}
+interface CopyReview {copy:Allocation;matches:{issuer:IssuerMovement;priceSignalId:string;basis:'amount'|'refund_total'|'deal_reference'}[]}
 
-/** A deal assignment, source label or date cannot establish or break a copy.
- * Check the original prices too, including ones the issuer later corrected. */
-function copyMatches(said:Payment,originals:IssuerMovement[]){
+/** Check prices across deals, including ones the issuer later corrected.
+ * A source label or date cannot establish or break a copy. */
+function copyMatches({payment:said,dealId}:Allocation,originals:IssuerMovement[]){
  const matches:CopyReview['matches']=[];
  for(const issuer of originals){
   const price=issuer.history.findLast(row=>row.payment.amountMinor===said.amount_minor&&row.payment.currency===said.currency);
   if(price)matches.push({issuer,priceSignalId:price.id,basis:'amount'});
  }
- if(said.direction!=='returned')return matches;
+ if(said.direction==='in'){
+  if(matches.length||!dealId)return matches;
+  // A payout can differ from the receipt in both amount and currency.
+  // Require one assigned, priced receipt. If the reference is reused on
+  // this deal (even in unresolved Activity), keep independent reports.
+  const [issuer,other]=originals.filter(item=>item.dealId===dealId||
+   (!item.dealId&&item.history.some(row=>row.deal_id===dealId)));
+  if(issuer&&!other&&issuer.dealId===dealId&&issuer.payment.amount_minor!==null){
+   const price=issuer.history.findLast(row=>row.payment.amountMinor!==undefined)!;
+   matches.push({issuer,priceSignalId:price.id,basis:'deal_reference'});
+  }
+  return matches;
+ }
  // One report may be a running total. Keep every component and never
  // combine different issuers, currencies, or deposit and payment books.
  const parts=originals.filter(({payment})=>payment.currency===said.currency&&payment.amount_minor);
@@ -171,6 +183,7 @@ function copyMatches(said:Payment,originals:IssuerMovement[]){
 }
 
 const balanceReasons={
+ possible_payout:'Only the issuer receipt counts. Check the excluded agent report for a fee, currency conversion or separate bank entry.',
  overlap:'The subtotals include reports that may overlap. Check fees, partial returns and independent bank entries.',
  missing_receipt:'There is no corresponding receipt. The return still counts.',
  missing_kind:'The issuer used one ID for a deposit and a payment. An assignment omitted the kind. Check each receipt separately.',
@@ -230,10 +243,13 @@ async function moneyNow(db:D1Database,rows:Row[],zone:string,partial:boolean,dep
  const originals=grouped(told,reference);
  for(const row of history.filter(byAgent)){
   const copy={payment:recordedMoney(row,zone),dealId:row.deal_id,history:[row],links:[row],conflict:false};
-  const candidates=originals.get(reference(copy))??[],matches=copyMatches(copy.payment,candidates);
+  const candidates=originals.get(reference(copy))??[],matches=copyMatches(copy,candidates);
   if(matches.length){
    reviews.push({copy,matches});
-   for(const {issuer} of matches)if(!issuer.dealId)issuer.links.push(row);
+   for(const {issuer,basis} of matches){
+    if(!issuer.dealId)issuer.links.push(row);
+    if(basis==='deal_reference')ambiguities.push({reason:'possible_payout',entries:[issuer,copy]});
+   }
    continue;
   }
   reports.push(copy);
@@ -243,7 +259,9 @@ async function moneyNow(db:D1Database,rows:Row[],zone:string,partial:boolean,dep
  // withhold a balance until their possible overlap has been checked.
  for(const group of grouped(reports,item=>JSON.stringify([item.payment.direction,item.payment.id,item.payment.currency])).values()){
   const report=group[0]!;
-  const overlap=(originals.get(reference(report))??[]).filter(({payment})=>!payment.currency||payment.currency===report.payment.currency);
+  const overlap=(originals.get(reference(report))??[]).filter(({payment,dealId})=>
+   !payment.currency||payment.currency===report.payment.currency||
+   (payment.direction==='in'&&dealId&&group.some(item=>item.dealId===dealId)));
   if(overlap.length||group.length>1)problems.push({reason:'overlap',entries:[...group,...overlap]});
  }
  // Make the held side visible from its counterpart, without assigning it
@@ -329,7 +347,9 @@ function todo(deal:SalesDeal,now:string,pending:Payment[],review:boolean):string
 function possibleCopy({copy,matches}:CopyReview){
  const {payment}=copy;
  const conflict=matches.some(({issuer})=>issuer.dealId&&issuer.dealId!==copy.dealId);
- const check=matches.some(({basis})=>basis==='refund_total')?'Check the total against each partial return.':'Check for a separate bank entry or issuer correction.';
+ const receipt=matches.find(({basis})=>basis==='deal_reference')?.issuer.payment;
+ const check=receipt?`For this deal and reference, the issuer reported ${receipt.currency} ${receipt.amount_minor} and the agent reported ${payment.currency} ${payment.amount_minor} (minor units).`
+  :matches.some(({basis})=>basis==='refund_total')?'Check the total against each partial return.':'Check for a separate bank entry or issuer correction.';
  const next=`The agent’s ${payment.direction==='in'?'payment':'refund'} ${quoted(payment.id)} from ${quoted(payment.source)} may be a copy. It is excluded from totals. `
   +(conflict?'The report names a different deal. ':'')+`${check} Review possible_copies without filters with the owner. Do not record it again.`;
  return {...payment,opportunity_id:copy.dealId,deal_conflict:conflict,next,matches:matches.map(({issuer:{payment,dealId},priceSignalId,basis})=>({

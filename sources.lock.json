@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "ff7d887f56728e0e004623d3938b93fd54be7638d5a94c05f762dc441819196b",
+      "sha256": "49f6a4b194e8c3e9206be2490e5875ee89e3cba98d6ed34ed6c4e19916fca866",
       "executable": false
     },
     "CLAUDE.md": {
@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "bd3d0bd9a28ecf843b7c7f0b6369668b713c83a34da7eeba0d24217cda4b5c80",
+      "sha256": "6b3e82bb30b94dede8c6f9dce274f74b94d153d098232aff915242af4472acf2",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -867,7 +867,7 @@
       "executable": false
     },
     "MIGRATION-RECOVERY.md": {
-      "sha256": "84d43f794137b9fabf3416be153fc1eea28b399147be82d0b6a20e65ea6a4886",
+      "sha256": "fc659e7c462477fa068279e3840b48ef0a556a03bdfe33b821dd9fe0b6761e03",
       "executable": false
     },
     "migrations/core/0001_orbit_sample_spine.sql": {
@@ -2975,11 +2975,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f72c85ad29e998e2d4c84336fb45cf0ea3426b7fd00f46c3d634ceebca0b914c",
+      "sha256": "ec85606347cfb7796a71d90a83c2a38fc2fb9f08452505635ad6ed8a9906941d",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "6bc666834de3af8259bf107bed2a6a98a91210f1d04dd54c361a76bcd4673940",
+      "sha256": "5985a4c017237539a00565b1c415a70cbedf05394e55e1f100c8525b76692756",
       "executable": false
     },
     "rer-project.json": {
@@ -3455,7 +3455,7 @@
       "executable": false
     },
     "SIGNALS-AND-OUTREACH.md": {
-      "sha256": "282bb3ed9ff6c2ed305e82712b472bfd93105831f7cc5b4414398929db6bbe13",
+      "sha256": "cb28c245bb2d571428bc045a5a7cf65240d1f62d4509f0a1efd358706b0ff614",
       "executable": false
     },
     "src/assets/design/assistance-cutout-24-607cce6690f6.png": {
@@ -4959,7 +4959,7 @@
       "executable": false
     },
     "src/core/features/agent-door/sales.ts": {
-      "sha256": "fd6a759cd23e42333e769115f362e38dcddf6f7553a9bc9660653903531e66ae",
+      "sha256": "efbf29c6164b52080a06eade0dbb8bba597e83ff27bfe45d7110153720010992",
       "executable": false
     },
     "src/core/features/agent-door/signal-evidence.ts": {
@@ -6247,7 +6247,7 @@
       "executable": false
     },
     "src/core/features/ingestion/sales-view.ts": {
-      "sha256": "070491979722fd985baf4ac266c1efa48feb57aee7d6daf36484751c33c2c771",
+      "sha256": "960104ee31bdcc8c1970d1d8be3238c4c10f129b9938defd08aae63edb664411",
       "executable": false
     },
     "src/core/features/ingestion/source-authority.ts": {
@@ -10687,7 +10687,7 @@
       "executable": false
     },
     "TESTING.md": {
-      "sha256": "59cfe052e9752a0fc46ff0c936add723c85b77813547c4297f04b063d74cfad3",
+      "sha256": "3431ce85f3c321414a0d28411ec1a0ffa110df9ec1569cfff2128fcce221f220",
       "executable": false
     },
     "tests/acceptance/edition-source.mjs": {
@@ -10935,7 +10935,7 @@
       "executable": false
     },
     "tests/agent-door/sales-facts.mjs": {
-      "sha256": "22e25dfb71694b3c707ab98e17c13dcf9f1e0f244cada9137f17624d7c2b8d65",
+      "sha256": "151d13336ce98bb2b3e77d20f82c3337fcb5451cbf2c09613f8873f6658171e9",
       "executable": false
     },
     "tests/agent-door/sales-week.mjs": {

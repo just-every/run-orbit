@@ -721,11 +721,17 @@ copy a call, an offer or a payment into a deal by hand.
   With `basis: "refund_total"`, check each component of the running total
   for that issuer and kind. Two returns of 10,634 at different times still
   count separately when an agent also reports their total of 21,268.
+  With `basis: "deal_reference"`, the agent reported a different amount
+  or currency for the only receipt with that reference on the deal. Only
+  the assigned issuer receipt counts in `came_in` and `paid`. Compare both
+  amounts in `todo` with the original statements. Check for a fee, currency
+  conversion or separate bank entry. Orbit calculates no conversion.
 - `balance_issues` lists the `reason`, `movements` and `next` step for an
-  uncertain balance. Check the original signal IDs on both deals. With
-  `reason: "overlap"`, differing amounts still count. They could be separate
-  bank entries or a payment reported before and after fees. An identical
-  amount from a second bank can be excluded as a possible copy. A different
+  uncertain balance. With `reason: "possible_payout"`, the movements show
+  the issuer receipt and the excluded report. Leave `retained` unknown.
+  With `reason: "overlap"`, differing amounts still count, for example when
+  several receipts share the reference on the deal. Check the original
+  signal IDs on both deals. A second bank entry can look like a copy. A different
   reference can count the same money twice without a warning.
   With `reason: "missing_kind"`, check `assignments` against the deposit
   and payment sharing that ID. An assignment alone adds no third receipt.

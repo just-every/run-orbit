@@ -199,6 +199,9 @@ try {
   const foreign = await write('orbit.payments.record', {...line, source: 'Sterling account', currency: 'GBP'});
   assert.deepEqual(foreign.paid.find(p => p.currency === 'GBP'), {currency: 'GBP', amount_minor: 57213});
 
+  const reused = await sales({opportunity_id: deals.bram});
+  assert.ok(reused.balance_issues.some(issue => issue.reason === 'overlap' && issue.movements.some(p => p.signal_id === foreign.payment.signal_id)));
+
   // A person choosing the receipt itself supplies an explicit assignment.
   const separate = await offers({eventId: 'p5', type: 'payment.received', occurredAt: at(143),
     data: {payment: {id: 'p5', amountMinor: 41321, currency: 'EUR'}}});
@@ -399,8 +402,13 @@ try {
   await post('lone', 'refunded', lone);
   await report(debit, 'split', 10634, true);
   await post('split', 'received', credit);
-  await post('fees', 'received', fees);
-  await report(fees, 'fees', 42000);
+  // A payout can arrive after the receipt or before it, with a different price or currency.
+  const gross = await post('fees', 'received', fees);
+  const net = await report(fees, 'fees', 42000);
+  assert.deepEqual(net.paid, [{currency, amount_minor: 42537}]);
+  const fx = await sale();
+  const sterling = await write('orbit.payments.record', {opportunity_id: fx, source: 'Till', reference: 'fx', currency: 'GBP', amount_minor: 33000, paid_at: at(221)});
+  const receiptUSD = await post('fx', 'received', fx);
   // An excess deposit refund cannot use the payment. Two independent
   // issuers' returns cannot each use the entire agent-reported receipt.
   const shared = await sale(), excess = await sale();
@@ -440,7 +448,7 @@ try {
       assert.equal((await call('orbit.records.read', {kind: 'opportunity', id})).refunded[0].amount_minor, 21268);
     }
     for (const [id, received_minor, returned_minor, payments] of [
-      [lone, 0, 10634, 0], [debit, 0, 10634, 0], [credit, 42537, 0, 1], [fees, 84537, 0, 2],
+      [lone, 0, 10634, 0], [debit, 0, 10634, 0], [credit, 42537, 0, 1], [fees, 42537, 0, 1], [fx, 42537, 0, 1],
       [shared, 53171, 24000, 2], [excess, 42537, 56000, 1], [simultaneous, 42537, 10634, 1],
     ]) {
       const view = await read(id), [deal] = view.deals, [issue] = view.balance_issues;
@@ -449,6 +457,19 @@ try {
       assert.ok(deal.todo.includes(issue.next));
       assert.deepEqual(issue, all.balance_issues.find(item => item.id === issue.id));
       if (id === debit || id === credit) assert.deepEqual(issue.movements.map(m => m.opportunity_id), [debit, credit]);
+      if (id === fees || id === fx) {
+        const [issuer, payout] = id === fees ? [gross, net.payment] : [receiptUSD, sterling.payment];
+        const [copy] = view.possible_copies;
+        assert.deepEqual(view.possible_copies, all.possible_copies.filter(p => p.opportunity_id === id));
+        assert.deepEqual([copy.signal_id, copy.currency, copy.amount_minor], [payout.signal_id, payout.currency, payout.amount_minor]);
+        assert.deepEqual(copy.matches.map(m => [m.basis, m.signal_id, m.price_signal_id]), [['deal_reference', issuer.id, issuer.id]]);
+        assert.equal(issue.reason, 'possible_payout');
+        assert.deepEqual(issue.movements.map(m => m.signal_id), [issuer.id, payout.signal_id]);
+        assert.ok(deal.todo.includes(copy.next) && copy.next.includes('USD 42537') && copy.next.includes(payout.currency + ' ' + payout.amount_minor));
+        const record = await call('orbit.records.read', {kind: 'opportunity', id});
+        assert.deepEqual(record.paid, [{currency, amount_minor: 42537}]);
+        assert.deepEqual(record.payments.map(p => p.signal_id), [issuer.id]);
+      }
       if (id === simultaneous) assert.deepEqual(issue.reports.map(r => r.signal_id), reports);
     }
     assert.equal((await dealOf('cleo')).contacts[0].no_email, true);

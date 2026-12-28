@@ -675,8 +675,10 @@ Compare the business, both deal filters and the deal records after a
 receipt is assigned elsewhere. The assignment adds no money. Each deal
 shows the excluded report and its issuer evidence. Two returns of 10,634
 leave 21,269 even when the agent reports their total first or last. The
-Worker also checks that a lone return, a split across deals and a possible
-fee leave the movements visible and the affected balance unknown.
+Worker also checks that a lone return and a split across deals leave the
+movements visible and the affected balance unknown. For a possible fee or
+currency conversion, only the issuer receipt counts. Check both original
+amounts, the excluded report, the unknown balance and the record after restart.
 
 ## Leads from other tools
 
