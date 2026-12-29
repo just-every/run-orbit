@@ -1,3 +1,4 @@
+import {refusedPage} from '../connected-privacy';
 import {sourceFields} from './bundle';
 import {createId} from '../../../shared/ids';
 import type {AuthenticatedOperator} from '../../identity';
@@ -26,6 +27,8 @@ export async function nextPage(db:D1Database,config:HubSpotConfig,actor:Authenti
  const pull=await readPull(db,actor,id);retryReady(pull);const queue=JSON.parse(pull.queue_json) as PageJob[];if(!queue.length)return pullView(pull);
  const job=queue.shift()!,data=await checkedRead(db,config,actor,pull,job.path);
  if(!Array.isArray(data.results))throw new HubSpotError(502,'HubSpot returned an incomplete inventory. Nothing was skipped; export the refused object with its associations.');
+ const refusal=await refusedPage(db,`orbit:hubspot:HubSpot ${pull.portal_id}`,job.kind==='objects'?job.object:undefined,data.results);
+ if(refusal)throw new HubSpotError(409,refusal);
  const allPages=await pages(db,id);
  if(job.kind==='objects'&&data.results.length+allPages.filter(page=>{const p=JSON.parse(page.page_json);return p.job.kind==='objects'&&p.job.object===job.object;}).reduce((n,page)=>n+JSON.parse(page.page_json).data.results.length,0)>1000)throw new HubSpotError(409,`HubSpot ${job.object} exceeds 1,000 rows in this reviewed bundle. Export smaller CSV batches with stable IDs; no rows were discarded.`);
  if(job.kind==='properties'){

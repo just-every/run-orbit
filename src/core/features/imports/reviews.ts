@@ -17,17 +17,29 @@ export async function reviewPlan(db:D1Database,id:string,manifest:string){
 /** A dry run from before address screening may have been made *after*
  * the erasure, so the withdrawal at deletion time could not reach it.
  * Keep job custody intact for reversal. Never publish that review again. */
-export async function screenedReview(db:D1Database,id:string,manifest:string){
+export async function screenedReview(db:D1Database,id:string,manifest:string,authority:D1Sql){
  const body=await reviewPlan(db,id,manifest);
  if(body==='null'||JSON.parse(manifest).screened)return body;
  const privacy=await intakePrivacy(db);
  if(!privacy.marked)return body;
+ async function withdraw(){
+  // Only an unstarted review can discard the upload here. An applied
+  // job or pending safety step must keep its reversal and stop evidence.
+  await db.batch([
+   db.prepare(`UPDATE crm_import_reviews SET plan_json='null',fingerprint=''
+    WHERE id=? AND plan_json=? AND job_id IS NULL AND safety_pending=0 AND (${authority.sql})`)
+    .bind(id,manifest,...authority.params??[]),
+   db.prepare(`DELETE FROM crm_import_review_chunks WHERE review_id=?
+    AND EXISTS(SELECT 1 FROM crm_import_reviews WHERE id=? AND plan_json='null' AND job_id IS NULL AND safety_pending=0)`).bind(id,id),
+  ]);
+  return 'null';
+ }
  const plan=JSON.parse(body) as ImportPlan;
- if((await privacy.matches(inputMailboxes(plan.entries))).size)return 'null';
+ if((await privacy.matches(inputMailboxes(plan.entries))).size)return withdraw();
  for(const artifact of plan.source.artifacts){
   if(artifact.original?.status!=='available')continue;
   const bytes=Buffer.from(artifact.original.base64,'base64').toString('utf8');
-  if((await privacy.matches(textMailboxes(bytes))).size)return 'null';
+  if((await privacy.matches(textMailboxes(bytes))).size)return withdraw();
  }
  return body;
 }

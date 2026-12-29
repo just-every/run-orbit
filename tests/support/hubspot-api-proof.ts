@@ -108,6 +108,21 @@ export async function hubspotRegressionFlow(f:any,sequence:'before-undo'|'edited
  assert.equal((await request(`records/contact/${person}`)).status,404);
  const tasks=await json(await request('tasks?view=all&owner=all'));assert.ok(!tasks.tasks.some((entry:any)=>entry.recordId===person));
  assert.ok(!(await importCopies(f.db)).toLowerCase().includes(address),`${sequence}: no decoded import copy retains the erased mailbox`);
+ if(sequence==='before-undo'){
+  // Page custody starts before a mapped review. Even a new ID on a fresh
+  // pull cannot put this person's raw provider page back in D1.
+  edge.objects.contacts=[{id:'changed-id',properties:{firstname:'Private',email:address.toUpperCase()}}];
+  let next=await json(await request('imports/hubspot/pulls','POST')),refused=false;
+  for(let i=0;i<100&&next.state==='pulling';i++){
+   const response=await request(`imports/hubspot/pulls/${next.id}/next`,'POST');
+   if(response.status===409){
+    assert.match(await response.text(),/1 source row.*prior erasure/);
+    refused=true;break;
+   }
+   next=await json(response);
+  }
+  assert.equal(refused,true);
+ }
  const tables=(await f.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*'").all<{name:string}>()).results;
  for(const {name} of tables){assert.match(name,/^[a-zA-Z_][a-zA-Z0-9_]*$/);assert.ok(!JSON.stringify((await f.db.prepare(`SELECT * FROM "${name}"`).all()).results).toLowerCase().includes(address),`${sequence}: ${name} retains the erased mailbox`);}
  await finish({request},dry,'undo');assert.equal((await request(`records/contact/${person}`)).status,404,'Undo after erasure cannot resurrect the contact');
