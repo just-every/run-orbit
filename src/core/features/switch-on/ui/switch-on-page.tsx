@@ -13,6 +13,12 @@ import './switch-on.css';
 
 const groups:[PlannedPerson['standing'],string][] = [['contacted','Already contacted'],['unknown','Collision unknown'],['not_in_log','No send in your log']];
 
+function recipients(entries:PlannedPerson[]) {
+  const contacts = entries.filter(entry=>entry.contactId).length, mailboxes = entries.length-contacts;
+  if (!contacts) return count(mailboxes,'mailbox','mailboxes');
+  return count(contacts,'contact')+(mailboxes ? ` and ${count(mailboxes,'mailbox','mailboxes')}` : '');
+}
+
 /** What would go out if outbound were on, beside what already went out. This page has no way to send. */
 export function SwitchOnPage() {
   // A link from an agent's comparison names a period and shows everyone in it.
@@ -35,7 +41,8 @@ export function SwitchOnPage() {
           <SendLogLoader onLoaded={resource.reload}/>
         </section>
         <section className="switch-on-people" aria-labelledby="switch-on-people-title">
-          <h2 id="switch-on-people-title">What would be sent, person by person</h2>
+          <h2 id="switch-on-people-title">Plans and history by mailbox</h2>
+          <p>Proposals are for review only. Saving one does not schedule mail. A send log cannot confirm delivery or tell you who read an email.</p>
           {!plan.people.length && <p>No proposals, drafts or scheduled messages here.</p>}
           {groups.map(([standing,title])=>{
             const people = plan.people.filter(person=>person.standing===standing);
@@ -51,8 +58,8 @@ export function SwitchOnPage() {
 function Summary({plan}:{plan:SwitchOnPlan}) {
   const {counts,coverage,logs,notes} = plan;
   return <section className="operator-surface settings-card" aria-labelledby="switch-on-summary">
-    <h2 id="switch-on-summary">{count(counts.sends,'email')} planned{counts.shown<counts.sends ? '' : ` for ${count(plan.people.filter(person=>person.planned.length).length,'person','people')}`}</h2>
-    {counts.shown<counts.sends && <p className="settings-card__line">This page and its counts cover {count(counts.shown,'email')} to {count(counts.people,'person','people')}, those in your files first. The other {count(counts.sends-counts.shown,'email')} {counts.sends-counts.shown===1 ? 'is' : 'are'} not checked here.</p>}
+    <h2 id="switch-on-summary">{count(counts.sends,'email')} planned{counts.shown<counts.sends ? '' : ` for ${recipients(plan.people.filter(person=>person.planned.length))}`}</h2>
+    {counts.shown<counts.sends && <p className="settings-card__line">This page and its counts cover {count(counts.shown,'email')} to {recipients(plan.people)}, those in your files first. The other {count(counts.sends-counts.shown,'email')} {counts.sends-counts.shown===1 ? 'is' : 'are'} not checked here.</p>}
     <dl className="switch-on-counts">
       <div className={counts.contacted ? 'is-hit' : undefined}><dt>Already contacted</dt><dd>{logs.length ? counts.contacted : counts.contacted ? `${counts.contacted} known` : 'Unknown'}</dd></div>
       <div><dt>No send in your log</dt><dd>{logs.length ? counts.notInLog : 'Unknown'}</dd></div>
@@ -60,7 +67,7 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
     </dl>
     <p className="settings-card__line">{!logs.length ? 'No send log is loaded, so Orbit cannot tell who your old tool has already written to.'
       : coverage?.from && coverage.to ? <>Your loaded files run from {day(coverage.from)} to {day(coverage.to)}. Sends outside those dates{logs.length>1 && ', or in a gap between files,'} are unknown.</> : 'Your loaded files have no readable times, so their dates are unknown.'}
-      {counts.logOnly>0 && ` ${count(counts.logOnly,'other person','other people')} in your files ${counts.logOnly===1 ? 'is' : 'are'} not in this plan.`}</p>
+      {counts.logOnly>0 && ` ${count(counts.logOnly,'other address','other addresses')} in your files ${counts.logOnly===1 ? 'is' : 'are'} not in this plan.`}</p>
     {notes?.summary && <p className="switch-on-note">{notes.by ?? 'Your manager'}: {notes.summary}</p>}
     <p className="settings-card__line">Check saved drafts, approvals, scheduled mail and in-flight outcomes with the owner. Mail already submitted can still arrive.</p>
   </section>;
@@ -70,10 +77,10 @@ function Needs({plan}:{plan:SwitchOnPlan}) {
   const {logs,counts,coverage,oldTool,senderReady,notes} = plan, untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
   const needs = [
     !logs.length && <>Check the old tool’s own history with the owner. Preview a screened export below.</>,
-    counts.contacted>0 && <>Check prior sends for {count(counts.contacted,'person','people')} already contacted. Avoid duplicate mail.</>,
+    counts.contacted>0 && <>Check prior sends for {recipients(plan.people.filter(person=>person.standing==='contacted'))} already contacted. Avoid duplicate mail.</>,
     oldTool?.outOfDate && <>The log is out of date. Check coverage through the old tool’s last day, {day(oldTool.sendsUntil)}. Keep affected mail paused.</>,
     logs.length>0 && !oldTool && <>Check the old tool’s final export.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
-    untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. Check independently.</>,
+    untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That address counts' : 'Those addresses count'} as contacted. Check independently.</>,
     !senderReady && <>Check the <a href="/app/settings/mail#mail-sender">mail sender</a> with the owner.</>,
     ...(notes?.needs ?? []).map(need=><>Saved request from {notes?.by ?? 'your manager'}: {need}</>),
   ].filter(Boolean);
@@ -108,7 +115,7 @@ function Log({log,onRemoved}:{log:LoadedLog;onRemoved:()=>void}) {
   }
   return <li>
     <div><strong>{log.name}</strong>
-      <p>{count(log.sends,'send')} to {count(log.people,'person','people')}{log.coveredFrom && log.coveredTo ? `, ${day(log.coveredFrom)} to ${day(log.coveredTo)}` : ''}. Loaded {day(log.loadedAt)}{log.loadedBy ? ` by ${log.loadedBy}` : ''}.</p>
+      <p>{count(log.sends,'send')} to {count(log.people,'address','addresses')}{log.coveredFrom && log.coveredTo ? `, ${day(log.coveredFrom)} to ${day(log.coveredTo)}` : ''}. Loaded {day(log.loadedAt)}{log.loadedBy ? ` by ${log.loadedBy}` : ''}.</p>
       {log.reading.stopped===undefined && <p>Loaded before Orbit checked for stops. Missing counts mean unknown. Compare old and current addresses with the owner.</p>}
       {log.reading.stopped!==undefined && <p>At load time, {count(log.reading.stopped,'address','addresses')} marked to stop and {count(log.reading.replied ?? 0,'address','addresses')} with a reported reply.</p>}
       <StopRows reading={log.reading}/>
