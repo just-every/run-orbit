@@ -2,9 +2,11 @@
 
 Orbit is the Sales edition for account selling guided by customer evidence. Its interface keeps stage, owner, score, queue and message state separate. Customer outreach follows the company’s policy and the permission for that customer and channel.
 
-## Start with Orbit 0.4.77
+## Start with Orbit 0.4.78
 
 **No estimate on a won deal?** In Reports → Lead sources, choose **Compare payments**. [Payment net](RELEASE.md#payment-net-without-a-booked-estimate) now shows what is left from known receipts, job costs and spend.
+
+**Did somebody ask you to stop, in your own notes?** Open Settings › Mail › Before you switch on. Orbit now names the columns it did not keep and warns when one may hold a request to stop. [Read the original row](RELEASE.md#requests-to-stop-in-columns-orbit-did-not-keep) before anyone writes. No warning is no clearance to send.
 
 **A reply that fits two sends?** Open Settings › Mail › Before you switch on. It stays unassigned with a warning, even when a file gives only the date. Replies that 0.4.76 or earlier showed for a person can change. [Settle it against the original files](RELEASE.md#reported-replies-and-names-in-send-logs) and every outside queue before anyone writes. A clean history is no clearance to send.
 

@@ -1,6 +1,6 @@
 # Agents in Orbit
 
-## Before loading or sending on Orbit 0.4.77
+## Before loading or sending on Orbit 0.4.78
 
 These checks replace earlier blanket warnings. They grant no access or approval.
 
@@ -131,9 +131,9 @@ resume, undo, replay or restore an older copy to investigate.
 [Check receipts and returns with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid)
 for reports through 0.4.70. Activity alone gives no deal or campaign credit.
 A [paused return](../MIGRATION-RECOVERY.md#going-back) to original signed
-0.4.76 with its own lock is for inspection on the same isolated current store
-under enforced read-only access. It can credit a reported reply to a person
-the file does not name. Check original logs. Keep 0108, 0116, all
+0.4.77 with its own lock is for inspection on the same isolated current store
+under enforced read-only access. It shows no warning for a request to stop in
+a column Orbit did not keep. Write down the marked rows first. Keep 0108, 0116, all
 history, decisions, erasures, stops and every hold. No old writers, setup,
 replay or further downgrade.
 

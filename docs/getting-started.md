@@ -1,6 +1,6 @@
 # Getting started
 
-> **Orbit 0.4.77.** On a new installation without prior erasures, you can [load lists](imports/MOVING.md). Preserve every stop. The business decides when to send for each recipient under its permissions, policy and required approvals.
+> **Orbit 0.4.78.** On a new installation without prior erasures, you can [load lists](imports/MOVING.md). Preserve every stop. The business decides when to send for each recipient under its permissions, policy and required approvals.
 >
 > **Before preview or load**, exclude anyone erased at source, including earlier and alternate addresses, linked rows and new IDs. Pause forms, pulls and other intake you cannot screen.
 >

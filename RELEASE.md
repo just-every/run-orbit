@@ -1,6 +1,20 @@
-# Orbit 0.4.77
+# Orbit 0.4.78
 
-29 December 2026 · Previous version 0.4.76
+29 December 2026 · Previous version 0.4.77
+
+## Requests to stop in columns Orbit did not keep
+
+**Did somebody ask you to stop, in your own notes?** Open Settings › Mail › Before you switch on. Say your send log has a Notes column and Juno’s row says “rang: please stop emailing me”. Orbit does not keep that column, and 0.4.77 stopped mentioning it once the file was loaded. Now the page says **Not kept: Notes** beside the file for as long as it is loaded. If a dropped column may hold a request to stop, the preview gives the row, the address and the column, and Juno’s entry says **May ask us to stop, in Notes**. The same line appears where you approve an email to Juno. A row your old tool skipped or could not send is checked too.
+
+**It is a warning, not a stop.** Orbit blocks nobody for it, counts no opt-out and never keeps or shows the note. Read that row in the original file before anyone writes. If the person did ask, mark them **Do not contact**. The warning follows them to a new address or a merged contact, and goes when they are erased or the file is removed.
+
+**No warning is no clearance to send.** Orbit recognises plain requests in English and some in German and Spanish. It misses hints such as “not interested”, misspellings and other languages, and it can warn about an innocent note. Read every column it did not keep yourself.
+
+**Files loaded before 0.4.78** show their dropped columns at once but carry no warning, because Orbit never kept the words. Read the original file. You can also choose the same file again and press **Add the warnings**. That doubles no send and changes no stop.
+
+**A sequence your old tool began stays there.** Orbit does not continue it. Finish it in the old tool and start Orbit with people that tool never wrote to. This was already so, and the page and the agent guide now say it.
+
+**For agents**, `orbit.switch_on.load_sends` and `orbit.switch_on.read` return `mayAskToStop` with the row and column, and `orbit.switch_on.propose` returns it for the people you propose. Hold those people and ask the owner to read the original row. A reading without the field was never checked. A request for approval that was made before the warning arrived has to be asked again, so that the owner sees it. An email already approved and waiting for sending hours still goes. Discard its draft if it should not.
 
 ## Reported replies and names in send logs
 
@@ -99,7 +113,7 @@ Under isolation, [compare the books with the owner](MIGRATION-RECOVERY.md#check-
 
 With `more: true`, deals or older evidence can be missing. Check the full issuer records. Use `since` only to find recent events. Never add successive totals. A correction or assignment can show the same receipt at its full amount again. A review linking an older event can be missing.
 
-| What you find | How to read it on 0.4.77 |
+| What you find | How to read it on 0.4.78 |
 | --- | --- |
 | An address, signed offer, matching price, contact review or only open deal | Activity can show the match. Without a specific assignment the money appears in `unassigned`. It counts once in `came_in` for the business and on no deal. |
 | The issuer named a deal for that payment ID, or a reviewer selected that receipt and deal | That deal gets the credit. A linked refund for the same issuer and receipt follows it, even if the refund arrived first. Earlier Activity stays in place. |
@@ -122,7 +136,7 @@ The history checks from 0.4.69 still apply. After a merge and erasure you can se
 
 ## Upgrade and recovery
 
-There is no new migration since 0.4.76. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` from 0.4.73 after 0115 and before any updated request or cleanup. No new grant, setting, binding or dependency. Keep rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. The agent door comes from [Base 2b469d4b](https://github.com/runeditrun/base/commit/2b469d4bf9e96730eee0e341d27b7e33b9e53608), an untagged source revision with Orbit’s recorded adaptations.
+There is no new migration since 0.4.77. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` from 0.4.73 after 0115 and before any updated request or cleanup. No new grant, setting, binding or dependency. Keep rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. The agent door comes from [Base 2b469d4b](https://github.com/runeditrun/base/commit/2b469d4bf9e96730eee0e341d27b7e33b9e53608), an untagged source revision with Orbit’s recorded adaptations.
 
 1. Follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Agree on the outage with the owner. [Isolate the installation](#recovery) before switching. Record the commit and source lock, take a fresh private copy while stopped and rehearse separately. For hosted Orbit [record a restore point and ask the owner for a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
 2. Keep old writers stopped. Verify 0116, waiting requests, refusals and erasures. Use one updated writer on the **current store** for the [history check](MIGRATION-RECOVERY.md#check-workflow-history). Keep the minute timer, other schedules, agents, **Process due runs**, approvals, imports and retries paused through reconciliation. A first read can change stored history. Never use Process, Resume, Undo or an approval to find out what happened.
@@ -224,11 +238,13 @@ The moves were tried with invented companies and the documented export shapes, n
 
 A code change cannot restore erased evidence or removed tasks, reopen approvals or undo completed actions. Never replay, resend, clear a stop or reverse migrations. Leave imports and send logs in place.
 
-If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.76 with its own source lock on the same isolated current store** under enforced read-only access for inspection only. Preserve the 0108 bindings, 0116, all history, decisions, erasures, stops and every hold. Never re-sign 0.4.76. Reads can write. Stay stopped if writes cannot be excluded.
+If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.77 with its own source lock on the same isolated current store** under enforced read-only access for inspection only. Preserve the 0108 bindings, 0116, all history, decisions, erasures, stops and every hold. Never re-sign 0.4.77. Reads can write. Stay stopped if writes cannot be excluded.
 
-In 0.4.76 a reply, stop or bounce that gives a date and no time can be credited to a person the file does not name, without a warning. A stop still holds the address. Read the original logs instead and keep those addresses on hold.
+In 0.4.77 nothing on the owner’s page names the columns a loaded file dropped or warns of a request to stop in them. Write down the marked rows first, keep those people on hold and read the original files.
 
-Do not step back to 0.4.75. In 0.4.75 payment net is unknown on any win without a booked value, and the order in which files were loaded can give a reported reply to the wrong send without a warning. Read the original receipts, costs, spend and logs instead. A send kept under two names can show there as two entries.
+Do not step back to 0.4.76. In 0.4.76 a reply, stop or bounce that gives a date and no time can be credited to a person the file does not name, without a warning. A stop still holds the address. Read the original logs instead and keep those addresses on hold.
+
+In 0.4.75 payment net is unknown on any win without a booked value, and the order in which files were loaded can give a reported reply to the wrong send without a warning. Read the original receipts, costs, spend and logs instead. A send kept under two names can show there as two entries.
 
 In 0.4.74 the plan can report a replaced proposal as saved and a shared mailbox can show one name or omit a send. Compare the original intentions and revisions with the logs and outside queues. Keep uncertain destinations paused.
 
