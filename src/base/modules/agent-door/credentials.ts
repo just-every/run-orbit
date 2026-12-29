@@ -42,6 +42,7 @@ export async function verifyJws(
   token: string,
   typ: string,
   publicKeys: Record<string, JsonWebKey>,
+  signedBy?: { kid?: string },
 ): Promise<Record<string, unknown> | null> {
   try {
     const parts = token.split('.')
@@ -62,7 +63,9 @@ export async function verifyJws(
     )
     if (!verified) return null
     const claims = json(encodedPayload)
-    return record(claims) ? claims : null
+    if (!record(claims)) return null
+    if (signedBy) signedBy.kid = header.kid
+    return claims
   } catch {
     return null
   }

@@ -1,19 +1,19 @@
 # Orbit operations
 
 > [!WARNING]
-> **Orbit 0.4.72.** On a new installation without prior erasures, you can [load lists](docs/imports/MOVING.md). Preserve every stop. The business decides when to send for each recipient under its permissions, policy and required approvals.
+> **Orbit 0.4.73.** On a new installation without prior erasures, you can [load lists](docs/imports/MOVING.md). Preserve every stop. The business decides when to send for each recipient under its permissions, policy and required approvals.
 >
 > **Before preview or load**, exclude anyone erased at source, including earlier and alternate addresses, linked rows and new IDs. Pause forms, pulls and other intake you cannot screen.
 >
-> **Before sending**, [check stops once against originals](MIGRATION-RECOVERY.md#check-stops-and-erased-people) after an update from 0.4.68 or earlier. Include import undo, earlier send logs, former and alternate addresses, every sender and relay. Even without erasures, after a temporary then permanent return on the same message, check the contact’s actual **Do not contact** status and every sender. `stopped: true` can be wrong. Keep affected or uncertain recipients paused. Never retry, switch channels, recreate people, reset stops or assume consent.
+> **Before sending**, [check stops once against originals](MIGRATION-RECOVERY.md#check-stops-and-erased-people) after an update from 0.4.68 or earlier. Include import undo, earlier send logs, former and alternate addresses, every sender and relay. Even without erasures, after a temporary then permanent return on the same message, check the contact’s actual **Do not contact** status and every sender. Earlier `stopped: true` reports can be wrong. Reconcile every address and relay without replay. Keep affected or uncertain recipients paused. Never retry, switch channels, recreate people, reset stops or assume consent.
 >
 > Keep original evidence private. Hold ambiguous replies for the owner even if `can_answer` is true. If **Mail me a link** appears on `/agents/keys`, [stop there](tools/agent-key.md). It fails before sending.
 >
-> [Isolate before updating](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Local dev runs a timer. Reads can change history. Have the owner check Workflows and deal Activity first with one updated writer on the current store. Keep old writers stopped and timers, Process, imports and decisions paused during reconciliation.
+> [Isolate before updating](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Local dev runs a timer. [Apply 0116 before cleanup](MIGRATION-RECOVERY.md#preserve-mail-decisions). Keep automatic contact off wherever a refusal is uncertain. Reads can change history. Have the owner check Workflows and deal Activity first with one updated writer on the current store. Keep old writers stopped and timers, Process, imports and decisions paused during reconciliation.
 >
 > [Reconcile receipts and returns](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) even from 0.4.70. Check each issuer’s payment ID and explicit deal assignment, including corrections and older grouped reviews. Activity or a return alone cannot assign a receipt. Compare `possible_copies` with the original bank entries, then check unassigned money and each deal’s balance after returns. Leave conflicts and unknowns unresolved. Give no campaign credit.
 >
-> The [only paused source return](MIGRATION-RECOVERY.md#going-back) uses original signed 0.4.71 and its own lock on the same isolated current store for checks only. Lead sources loses the payment comparison. Every hold remains. Never replay or restore an older copy.
+> The [only paused source return](MIGRATION-RECOVERY.md#going-back) uses original signed 0.4.72 and its own lock on the same isolated current store for checks only. Preserve 0116, decisions, stops and erasures. Keep old writers stopped. Do not run old setup or client commands. Every hold remains. Never replay or restore an older copy.
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-orbit
@@ -123,6 +123,8 @@ Deleting a contact erases the person's data and makes every prepared or staged R
 ## Verification
 
 `rer verify` runs retained user flows within the 200-test seed budget and blocks failed or skipped checks; [TESTING.md](TESTING.md) lists its gates. Read [ACCEPTANCE.md](ACCEPTANCE.md) for the provider, capacity, deployment and owner-change requirements that local verification does not establish.
+
+The minute timer also expires overdue agent requests and retires replay data in batches. Earlier requests with missing details can require individual reconciliation. A closed view does not prove that old labels are gone from storage. Expiry gives no permission to retry.
 
 Hosted scheduling is available immediately. Cloudflare can take several minutes to activate a new Cron trigger. Until then, due sends and follow-ups are processed when a signed-in operator next opens Orbit or reads its API. A shared D1 lease bounds request work to one mail dispatch and reconciliation item per pass, with five seconds between completed passes and a thirty-second lease for interrupted work. Cron continues processing due work independently. Both paths use the same atomic message claim and current permission/content checks, so a request racing Cron cannot send the same attempt twice. The opportunity page shows the approved time and actual Cron health, and explains that due sends wait for the next use while the timer is starting.
 

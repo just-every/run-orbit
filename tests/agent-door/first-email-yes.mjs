@@ -4,6 +4,7 @@
 // policy that keeps deciding. Then the numbers: the people written to are told apart from the deals.
 import assert from 'node:assert/strict';
 import {autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {heldCallErasure} from '../../src/base/modules/agent-door/index.ts';
 import {inbound} from './form-reply.mjs';
 import {lab,key} from './conversation-lab.mjs';
 
@@ -42,6 +43,8 @@ try {
   assert.equal((await no.again()).code,'approval_rejected');
   assert.equal(sends.length,0);
   said('owner says No',(await no.again()).code);
+  // An unrelated erasure can remove every closed request's display items.
+  await worker.restart(async db=>{await db.batch(heldCallErasure(db,['elsewhere@example.test']));});
   // The start page counts it as refused and does not ask for it again.
   const {drafts,next} = await start();
   assert.deepEqual([drafts.saved,drafts.refused.map(row => [row.draft_id,row.by,row.reason])],[0,[[no.id,'Test Owner','I know them.']]]);
@@ -49,10 +52,10 @@ try {
 
   const yes = await submit(await lead());
   assert.ok(yes.request);
-  const shown = await page('/agents/approvals/'+yes.request);
-  assert.match(shown,/First emails to people who have not written to your company, and one follow-up to each\./);
-  assert.match(shown,/Yes, to this and later ones .* Yes to this one only/);
+  const shown = await (await native('/agents/approvals/'+yes.request)).text();
   const approve = await owner(yes.request,'approve','standing');
+  assert.ok(approve.approval.standing.words && shown.includes(approve.approval.standing.words));
+  assert.deepEqual([...shown.matchAll(/<button [^>]*name="yes" value="([^"]+)"/g)].map(match=>match[1]).sort(),['once','standing']);
   await Promise.all([approve.answer(),approve.answer()]);
   assert.equal((await yes.again()).data?.state,'accepted');
   assert.equal(sends.length,1);

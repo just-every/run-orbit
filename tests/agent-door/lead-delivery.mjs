@@ -1,5 +1,6 @@
 // After the Orbit build, run pnpm exec tsx tests/agent-door/lead-delivery.mjs.
 import assert from 'node:assert/strict';
+import {OUTSIDE_WORDS} from '../../src/base/modules/agent-door/arguments.ts';
 import {unstable_DevEnv} from 'wrangler';
 import {isolatedDatabase} from '../support/isolated-database.ts';
 import {signJws, policyEnvelope, autonomousPolicy, accessToken} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
@@ -132,7 +133,7 @@ try {
   const read = (deliveryKey, sourceName = source.name) =>
     call('orbit.prospects.read_delivery', {sourceName, deliveryKey}, 'prospects:read');
   const list = () => call('orbit.prospects.list', {}, 'prospects:read');
-  const unavailable = {status: 'unavailable'};
+  const unavailable = {status: 'unavailable', _notice: OUTSIDE_WORDS};
 
   // Lose the add response. Only the external source name and delivery keys survive.
   const batch = await call(
@@ -213,7 +214,7 @@ try {
   const extra = {...lead, person: {email: 'b@oak.example.test'}, deliveryKey: 'C93'};
   const conflict = {...companyOnly, company: {name: 'Oak', domain: 'third.example.test'}};
   await add([extra, conflict], 'batch-006');
-  assert.deepEqual(await read('B93'), {status: 'ambiguous'});
+  assert.deepEqual(await read('B93'), {status: 'ambiguous', _notice: OUTSIDE_WORDS});
   const c = await read('C93');
   assert.equal(c.companyId, a.companyId);
   assert.ok(c.contactId && c.contactId !== a.contactId);
@@ -244,6 +245,10 @@ try {
     body: JSON.stringify({confirmed: true}),
   });
   assert.equal(erased.status, 200);
+  const changed = await add([{...person, deliveryKey: 'A94'}], 'changed-delivery');
+  assert.equal(changed.erasedRows, 1);
+  assert.equal(changed.results[0].outcome, 'suppressed');
+  assert.deepEqual(await read('A94'), unavailable);
   assert.deepEqual(await read('A93'), unavailable);
   assert.deepEqual(await read('C93'), c);
   // A legacy unkeyed lead still contributes to supply. Its URL cannot

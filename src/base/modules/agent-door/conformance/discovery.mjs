@@ -5,6 +5,7 @@ import { narrowingContract } from './narrowing.mjs';
 import { validateAgentSurface, validDiscoveryRoles } from './surface.mjs';
 import { scopedSurface } from './subset.mjs';
 import { VERSION } from './protocol.mjs';
+import { withdrawName } from './tool-name.mjs';
 
 async function protocolCompatibility(c) {
  const token = await accessToken(c);
@@ -60,8 +61,14 @@ export async function discoverDoor(c) {
 const sameValues = (actual, expected) => Array.isArray(actual) && actual.every(item => typeof item === 'string') &&
  isDeepStrictEqual([...actual].sort(), [...expected].sort());
 
-function checkListing(declarations, first, second, add) {
+function checkListing(surface, declarations, first, second, add) {
  const tools = Array.isArray(first?.tools) ? first.tools : [];
+ // A refreshed door can add its own withdrawal tool beside a visible write.
+ // Validate it with the rest of the listing. An app declaration always wins.
+ const name = withdrawName(surface.seed);
+ const builtIn = !surface.tools.some(tool => tool.name === name) &&
+  declarations.some(tool => tool.readOnly === false) && tools.some(tool => tool?.name === name);
+ if (builtIn) declarations = [...declarations, { name, classes: [], clauses: ['BASE-AGENT-008'], scope: '', readOnly: false }];
  const expected = new Set(declarations.map(tool => tool.name));
  const listed = new Map(), duplicates = [];
  for (const tool of tools) {
@@ -89,6 +96,8 @@ function checkListing(declarations, first, second, add) {
   add(`BASE-AGENT-002.3.${declared.name}`, tool?.annotations?.readOnlyHint === declared.readOnly && tool?.annotations?.destructiveHint === declared.classes.includes('destructive') && tool?.annotations?.openWorldHint === declared.classes.includes('external'), `${declared.name} annotations differ from its declared behavior.`);
   add(`BASE-AGENT-006.1.${declared.name}`, sameValues(tool?._meta?.['com.runeditrun/classes'], declared.classes) && tool?._meta?.['com.runeditrun/scope'] === declared.scope && sameValues(tool?._meta?.['com.runeditrun/clauses'], declared.clauses), `${declared.name} classes, scope or clauses differ from the Agent surface.`);
  }
+ // Only app tools participate in the union of declared roles and native journeys.
+ if (builtIn) listed.delete(name);
  return listed;
 }
 
@@ -125,7 +134,7 @@ export async function checkToolDiscovery(surface, sessions) {
    record('BASE-AGENT-002.1.registry', false, 'Could not list tools through this session.');
    continue;
   }
-  const listed = checkListing(expected, first, second, record);
+  const listed = checkListing(surface, expected, first, second, record);
   mergeListing(listed, union, record);
  }
  const missing = [...declared].filter(name => !union.has(name));
@@ -145,9 +154,9 @@ export async function listedDoor(c, roles, union, step) {
  const add = roles ? (id, ok, detail) => c.add(`${id}.session.${c.person.label}.${step}`, ok, detail) : c.add;
  const declarations = roles ? c.surface.tools.filter(tool => tool.visibleTo.some(role => roles.includes(role))) : c.surface.tools;
  const first = await c.mcp('tools/list'), second = await c.mcp('tools/list');
- c.listed = checkListing(declarations, first.result, second.result, add);
+ c.listed = checkListing(c.surface, declarations, first.result, second.result, add);
  if (union) mergeListing(c.listed, union, add);
- const names = [...c.listed.keys()];
+ const names = Array.isArray(first.result?.tools) ? first.result.tools.map(tool => tool?.name) : [];
  for (const version of [VERSION, '2025-11-25', '2025-06-18']) {
   const initialized = await c.mcp('initialize', { protocolVersion: version, capabilities: {}, clientInfo: { name: 'rer-agent-conformance', version: '1' } }, { version });
   const listed = await c.mcp('tools/list', {}, { version });

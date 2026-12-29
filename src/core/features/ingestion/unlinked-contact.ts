@@ -1,3 +1,4 @@
+import {intakePrivacy} from '../records/intake-privacy';
 import {RecordsRepository} from '../records/repository';
 import {RecordError,timeline} from '../records/shared';
 import {eventSchema,IngestionError,type SignalEvent} from './contracts';
@@ -14,11 +15,13 @@ export async function createContactFromSignal(db:D1Database,signalId:string,acto
  if(['page.viewed','chat.started','content.downloaded'].includes(event.type)&&!event.identityBasis)throw new IngestionError(409,'A source-held visitor identity basis is required.');
  const checked=eventSchema.safeParse(event);
  if(!checked.success||!checked.data.email)throw new IngestionError(400,'This event needs a valid sender email to create a contact.');
+ const privacy=await intakePrivacy(db);
+ if((await privacy.matches([checked.data.email])).size)throw new IngestionError(409,'This event was left out after erasure.');
  const name=typeof event.data?.name==='string'?event.data.name:checked.data.email;
  try{
   const prepared=await new RecordsRepository(db).prepareSave('contact',{name,email:checked.data.email,contactability:'do_not_contact'},actor,undefined,{ordinaryEdit:true});
   const at=new Date().toISOString(),id=prepared.id;
-  await db.batch([
+  await db.batch([privacy.fence,
    db.prepare("INSERT INTO runtime_controls(name,value) SELECT 'unlinked_contact_current',NULL WHERE NOT EXISTS(SELECT 1 FROM unlinked_signals WHERE signal_id=? AND resolved_at IS NULL)").bind(signalId),
    ...prepared.statements,
    ...timeline(db,actor,'contact',id,'contactability.started',{contactability:'do_not_contact',reason:'captured_evidence',signalId,text:'Created as Do not contact. Captured evidence is not permission to email.'}),

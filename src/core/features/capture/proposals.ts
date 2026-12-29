@@ -1,3 +1,4 @@
+import {intakePrivacy} from '../records/intake-privacy';
 import {createId} from '../../shared/ids';
 import {reviewedFormField} from '../forms/field-review';
 import {calendarIdentity,existingCalendarProposals,personProposal,proposalKey,type CalendarIdentity} from './proposal-identity';
@@ -83,6 +84,9 @@ export async function acceptProposal(db:D1Database,id:string,actor:string,edit?:
  }else if(proposal.kind==='create_contact'){
   const email=proposal.proposed_value!,key=contactEmailKey(email),name=(edit??details.name??'').trim()||null;
   if(name&&name.length>200)throw new CaptureError(400,'Enter a name of at most 200 characters.');
+  const privacy=await intakePrivacy(db);
+  if((await privacy.matches([email])).size)throw new CaptureError(409,'This proposal cannot be accepted after erasure.');
+  statements.push(privacy.fence);
   const holder=await db.prepare("SELECT id FROM contacts WHERE email_key=? UNION SELECT survivor_id AS id FROM record_aliases WHERE record_type='contact' AND identity_key=?").bind(key,key).first<{id:string}>();
   if(holder)throw new CaptureError(409,`Another contact already holds ${email}.`);
   const company=await db.prepare('SELECT id FROM companies WHERE id=?').bind(proposal.record_id).first<{id:string}>();

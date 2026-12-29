@@ -35,7 +35,7 @@ function checkSource(source: string) {
         const key: string = JSON.parse(name)
         const field = path ? path + '.' + key : key === 'document' ? '$' : ''
         if (keys.has(key)) {
-          if (field) throw new DocumentInvalid(field)
+          if (field) throw new DocumentInvalid(field, 'twice')
           throw new SyntaxError()
         }
         keys.add(key)

@@ -1,3 +1,4 @@
+import {checkIntake} from './intake-check';
 import {defineTool, ToolRefusal, type ToolContext, type ResourceContext, type ClassAndFacts, type ResourceDefinition, type JsonSchema} from '../../../base/modules/agent-door/index.ts';
 import {refused,reread} from './answers';
 import {GraphRecords} from '../graph/repository';
@@ -138,7 +139,7 @@ export function recordTools(bindings:PlatformBindings) {
       }}),
     defineTool({name:'orbit.records.create',title:'Create a CRM record',description:'Create a native company, contact or opportunity. A deal needs a title and a stage_id; orbit.pipelines.list gives the stage ids and the fields a stage requires. Leave value_cents out while no price is known. Deal value is a CRM estimate, never a payment or legal acceptance.',scope:'records:write',readOnly:false,
       inputSchema:objectSchema({kind:kindSchema,record:fieldSchema}),outputSchema,classes:['standard'],clauses:['RECORD-001','RECORD-003','RECORD-007'],classify:async(_args,ctx)=>{await nativeAuthority(bindings.DB,ctx.person.id);return standard();},
-      summary:args=>({target:{name:String((args.record as Record<string,unknown>).name??(args.record as Record<string,unknown>).title??'New CRM record')},items:fieldLines(args.record)}),
+      summary:async args=>{await checkIntake(bindings.DB,args.record);return {target:{name:String((args.record as Record<string,unknown>).name??(args.record as Record<string,unknown>).title??'New CRM record')},items:fieldLines(args.record)};},
       run:async(args,ctx)=>{
         await nativeAuthority(bindings.DB,ctx.person.id);
         const {access,actor}=await nativeRecords(bindings,ctx),db=agentDatabase(bindings.DB,access,actor,ctx),kind=args.kind as RecordKind;
@@ -150,8 +151,9 @@ export function recordTools(bindings:PlatformBindings) {
           const policy=await stagePolicy(bindings.DB,String(given.stage_id));
           if((JSON.parse(policy.required_fields_json) as string[]).includes('value_cents'))throw new ToolRefusal('invalid_arguments',`${policy.stage_name} needs a value.`,{field:'value_cents',reason:'missing',next:'Give value_cents, or choose a stage that does not require it from orbit.pipelines.list.'});
         }
+        const privacy=await checkIntake(db,record);
         const plan=await new RecordsRepository(db).prepareSave(kind,record,ctx.person.id,undefined,{ordinaryEdit:true});
-        await db.batch(plan.statements);
+        await db.batch([privacy.fence,...plan.statements]);
         const uri=recordUri(kind,plan.id);
         return {result:{id:plan.id,changed:plan.changed},did:`Created the ${kindName[kind]}.`,resources:[{uri,name:'Created CRM record'}]};
       }}),
@@ -164,7 +166,7 @@ export function recordTools(bindings:PlatformBindings) {
         return {kind:record.kind,id:record.ref.id};
       },
       revision:async(args,ctx)=>(await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id))).ref.revision,
-      classify:async(args,ctx)=>{await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),Object.keys(args.fields as object));return standard();},
+      classify:async(args,ctx)=>{await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id),Object.keys(args.fields as object));await checkIntake(bindings.DB,args.fields);return standard();},
       summary:async(args,ctx)=>{const record=await readRecord(bindings,ctx,args.kind as RecordKind,String(args.id));return {target:{id:String(args.id),name:String(record.fields.title??record.fields.name??args.id)},items:fieldLines(args.fields)};},
       run:async(args,ctx)=>{
         const stage=(args.fields as {stage_id?:string}).stage_id;

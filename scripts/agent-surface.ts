@@ -1,6 +1,7 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {orbitTools,orbitResources} from '../src/core/features/agent-door';
 import {orbitNotTools} from '../src/core/features/agent-door/not-tools';
+import {withdrawName} from '../src/base/modules/agent-door/conformance/tool-name.mjs';
 import type {PlatformBindings} from '../src/core/platform/assets';
 const bindings={AUTH_ORIGIN:'https://orbit.example.invalid'} as PlatformBindings;
 const resources=orbitResources(bindings).sort((a,b)=>a.uriTemplate.localeCompare(b.uriTemplate));
@@ -239,7 +240,10 @@ else await writeFile('agent-surface.json',encoded);
 console.log(`Agent surface: ${tools.length} tools, ${surface.resources.length} resources, ${journey.length} native journey steps`);
 
 const docPath='docs/AGENT-DOOR.md', doc=await readFile(docPath,'utf8');
-const table=['| Tool | Scope | Possible classes |','| --- | --- | --- |',...tools.map(tool=>`| \`${tool.name}\` | \`${tool.scope}\` | ${tool.classes.join(', ')} |`)].join('\n');
+// The door adds withdrawal beside visible writes. It has no independent grant or native journey.
+const inventory=[...tools,{name:withdrawName(surface.seed),scope:'',classes:[]}].sort((a,b)=>a.name.localeCompare(b.name));
+const table=['| Tool | Scope | Possible classes |','| --- | --- | --- |',...inventory.map(tool=>
+ `| \`${tool.name}\` | ${tool.scope ? `\`${tool.scope}\`` : '—'} | ${tool.classes.join(', ') || '—'} |`)].join('\n');
 const resourceTable=['| Resource template | Name | Scope |','| --- | --- | --- |',...resources.map(resource=>`| \`${resource.uriTemplate}\` | ${resource.name} | \`${resource.scope??'none'}\` |`)].join('\n');
 const docStart=doc.indexOf('## Current tool inventory'),docEnd=doc.indexOf('## Records and retained outcomes');
 if(docStart<0||docEnd<=docStart)throw new Error('Agent docs inventory boundaries are missing');

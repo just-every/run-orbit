@@ -1,3 +1,4 @@
+import {inputMailboxes,intakePrivacy} from '../records/intake-privacy';
 import {obligationReplyStatements} from '../obligations/effects';
 import {recordMailReplyStatements} from './record-mail-replies';
 import {createId} from '../../shared/ids';
@@ -18,6 +19,11 @@ export async function recordProviderReply(db:D1Database,received:ProviderReply,h
  const receipt=returnReceipt(db,receiptId,hash,input.id);
  const previous=await receipt.replay();
  if(previous)return previous;
+ // A new provider ID must not put the sender back in the review queue.
+ // Retain only the usual anonymous unlinked receipt for exact replays.
+ const privacy=await intakePrivacy(db);
+ if(privacy.marked&&(await privacy.matches([input.sender,...inputMailboxes(input)])).size)
+  return receipt.commit([receipt.insert(new Date().toISOString(),'unlinked')],'unlinked');
  const legacy=await db.prepare('SELECT * FROM unlinked_replies WHERE provider_event_id=?').bind(input.id).first<{sender:string;subject:string;body:string;message_id:string;reference_ids:string;occurred_at:string}>();
  if(legacy){
   const original={id:input.id,sender:legacy.sender,subject:legacy.subject,body:legacy.body,messageId:legacy.message_id,references:legacy.reference_ids,occurredAt:legacy.occurred_at};
@@ -37,7 +43,7 @@ export async function recordProviderReply(db:D1Database,received:ProviderReply,h
  const message=typeof match==='string'?undefined:match.row;
  const opportunityId=message?.opportunity_id??null,source='sendgrid-replies',at=new Date().toISOString();
  const statements=[
-  receipt.insert(at,held),
+  privacy.fence,receipt.insert(at,held),
   ...(typeof match==='string'?[]:[match.guard]),
   db.prepare("INSERT OR IGNORE INTO signal_sources(id,name,type,enabled,created_at,updated_at) VALUES(?,'SendGrid authenticated replies','mail_provider',1,?,?)").bind(source,at,at)
  ];

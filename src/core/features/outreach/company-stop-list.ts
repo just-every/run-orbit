@@ -58,7 +58,7 @@ const stopRecords=[
 const linkedEntry=(test:string)=>`EXISTS(SELECT 1 FROM timeline_entry_records r JOIN timeline_entries t ON t.id=r.timeline_entry_id WHERE r.record_type='contact' AND r.record_id=c.id AND (${test}))`;
 const reason=`CASE WHEN ${linkedEntry("t.kind='workflow.record_changed' AND json_extract(t.payload_json,'$.field')='contactability'")} THEN 'workflow'
  WHEN ${linkedEntry("t.kind='record.updated' AND json_extract(t.payload_json,'$.text') LIKE '%Contactability%'")} THEN 'marked'
- WHEN ${linkedEntry("t.kind='provider.bounce'")} OR EXISTS(SELECT 1 FROM signal_links l JOIN signals s ON s.id=l.signal_id WHERE l.record_type='contact' AND l.record_id=c.id AND s.type='email.bounced') THEN 'bounced'
+ WHEN ${linkedEntry("t.kind='provider.bounce' OR (t.kind='message.returned' AND json_extract(t.payload_json,'$.status') LIKE '5.%')")} OR EXISTS(SELECT 1 FROM signal_links l JOIN signals s ON s.id=l.signal_id WHERE l.record_type='contact' AND l.record_id=c.id AND s.type='email.bounced') THEN 'bounced'
  WHEN EXISTS(SELECT 1 FROM marketing_form_submissions f WHERE f.contact_id=c.id) OR EXISTS(SELECT 1 FROM signal_links l JOIN signals s ON s.id=l.signal_id
   WHERE l.record_type='contact' AND l.record_id=c.id AND s.linking_basis='${websiteEnquiryBasis}') THEN 'form'
  WHEN ${linkedEntry("t.kind IN('contactability.started','capture.contact_created')")} THEN 'event' ELSE 'unknown' END`;

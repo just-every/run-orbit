@@ -17,7 +17,8 @@ export const scopeFields=['seed','specialist','agent','counterparty','direction'
 export class DocumentInvalid extends Error {
  readonly code='policy_document_invalid'
  readonly path:string
- constructor(path:string){super(`Invalid policy document at ${path}`);this.path=path}
+ readonly reason?:'twice'
+ constructor(path:string,reason?:'twice'){super(`Invalid policy document at ${path}`);this.path=path;this.reason=reason}
 }
 const invalid=(path:string):never=>{throw new DocumentInvalid(path)}
 export function object(value:unknown,path:string):Record<string,unknown> {

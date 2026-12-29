@@ -9,35 +9,67 @@ export const ownKeyScript = `
     person_proof_required: 'To make a key, open this app from your Business first. That shows it is you.',
     step_up_required: 'To make a key, confirm it is you first. Reload this page and ask for the link.',
     unauthenticated: 'You are signed out. Sign in and try again.',
+    key_unavailable: 'No key was issued. Reload Keys and check your access.',
     name: 'Give the agent a name of at most ' + form.elements.name.maxLength + ' characters.'
   };
-  form.addEventListener('submit', async event => {
+  const forms = [form, ...document.querySelectorAll('[data-own-key-replace]')];
+  const buttons = forms.map(item => item.querySelector('button[type="submit"]'));
+  for (const item of forms) item.addEventListener('submit', async event => {
     event.preventDefault();
-    const button = form.querySelector('button[type="submit"]');
-    button.disabled = true;
-    status.textContent = 'Making the key…';
+    if (buttons.some(button => button.disabled)) return;
+    buttons.forEach(button => button.disabled = true);
+    const days = Number(item.elements.days.value), old = item.dataset.ownKeyReplace;
+    const body = old ? {replace: old, days} : {name: form.elements.name.value, access: form.elements.access.value, days};
+    status.textContent = old ? 'Replacing the key…' : 'Making the key…';
     try {
-      const response = await fetch(form.action, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: JSON.stringify({name: form.elements.name.value, access: form.elements.access.value, days: Number(form.elements.days.value)})});
-      let answer;
-      try { answer = await response.json(); } catch { throw new Error('The server returned an unreadable response. Reload to see whether a key was made, and stop it if so.'); }
-      if (!response.ok) throw new Error(refusals[answer.field] || refusals[answer.code] || 'Could not make a key (' + (answer.code || response.status) + ').');
+      const response = await fetch(item.action, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}, body: JSON.stringify(body)});
+      const answer = await response.json();
+      if (!response.ok) {
+        if (old && answer.code === 'key_unavailable') return checkKeys('This replacement could not be made.', old);
+        const message = refusals[answer.field] || refusals[answer.code];
+        if (!message) throw new Error();
+        status.textContent = message;
+        status.focus();
+        buttons.forEach(button => button.disabled = false);
+        return;
+      }
       put('key-address', answer.connect.address);
       put('key-token', answer.key.token);
       put('key-claude-code', answer.connect.claude_code);
       put('key-codex', answer.connect.codex);
+      put('key-connection', answer.connect.name);
+      put('key-id', answer.key.id);
+      if (old) {
+        put('replaced-id', old);
+        made.querySelector('[data-replaced]').hidden = false;
+      }
       const ends = new Date(answer.key.ends_at);
-      made.querySelector('[data-key-ends]').textContent = answer.key.name + ' can call until ' + new Intl.DateTimeFormat(undefined, {day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit'}).format(ends) + '.';
+      made.querySelector('[data-key-ends]').textContent = 'The key of ' + answer.key.name + ' ends on ' + new Intl.DateTimeFormat(undefined, {day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit'}).format(ends) + '.';
       status.textContent = '';
       document.querySelector('[data-own-key-make]').hidden = true;
+      document.querySelector('[data-own-key-list]').hidden = true;
       made.hidden = false;
       document.getElementById('made-title').focus();
-    } catch (error) {
-      status.textContent = error instanceof Error ? error.message : 'Could not make a key.';
-      status.focus();
-      button.disabled = false;
+    } catch {
+      checkKeys('The result is unknown.', old);
     }
   });
+  function checkKeys(message, old) {
+    // Stop on a stale list would stop the successor too.
+    document.querySelector('[data-own-key-list]').hidden = true;
+    document.querySelector('[data-own-key-make]').hidden = true;
+    status.textContent = message + (old
+      ? ' Note key ID ' + old + ' and reload. If it is still active, replace it there. If you lost the new key, find the active key that replaced this ID and replace it again. Never guess from a name. '
+      : ' Reload and check whether a new agent was added. Stop it only if you can identify it and did not save its key. ');
+    const reload = document.createElement('a');
+    reload.href = location.pathname;
+    reload.textContent = 'Reload Keys';
+    status.append(reload);
+    status.focus();
+  }
+  // A trip back through browser history must not reveal a one-time answer again.
+  window.addEventListener('pagehide', () => { put('key-token', ''); put('key-codex', ''); });
+  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   made.addEventListener('click', async event => {
     const button = event.target.closest('button');
     if (!button) return;

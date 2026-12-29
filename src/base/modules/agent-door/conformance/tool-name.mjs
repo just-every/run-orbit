@@ -1,3 +1,5 @@
+/** The door's own tool for taking back a waiting request. It comes with the door, so an Agent surface does not declare it. */
+export const withdrawName = seed => `${seed}.approvals.withdraw`;
 // One grammar for declaration validation, runtime registration and MCP exposure.
 // MCP tool names are limited to 128 ASCII letters, digits, underscores, dots or
 // hyphens. The seed prefix retains the existing seed-id grammar.

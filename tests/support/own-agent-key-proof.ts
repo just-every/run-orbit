@@ -37,7 +37,7 @@ function doorFor(bindings: PlatformBindings) {
  */
 export async function ownAgentKeyProof({bindings, sign, claimCookie}: {bindings: PlatformBindings; sign: Sign; claimCookie: string}) {
   const {DB: db} = bindings, {page, agent, decide} = doorFor(bindings), make = {name: 'My helper', access: 'work', days: 30};
-  const company = (name: string) => ({name: 'orbit.records.create', arguments: {kind: 'company', record: {name}, idempotency_key: 'own-' + name}});
+  const company = (name: string) => ({name: 'orbit.records.create', arguments: {kind: 'company', record: {name}, idempotency_key: crypto.randomUUID()}});
   assert.deepEqual([(await page(claimCookie, '/agents/api/keys', make)).status, (await page(claimCookie, '/agents/api/keys', make)).body.code], [403, 'person_proof_required']);
 
   // Only the Business's own signature about this Open, posted by the browser that got its first answer, opens as the owner.
@@ -58,9 +58,16 @@ export async function ownAgentKeyProof({bindings, sign, claimCookie}: {bindings:
   assert.equal(await moves(cookie), null);
   assert.match((await page(cookie, '/agents/keys')).text, /Look and work/);
   const made = await page(cookie, '/agents/api/keys', make);
-  assert.equal(made.status, 201, made.text);
+  assert.equal(made.status, 201);
+  const {key, connect} = made.body;
+  assert.equal(connect.address, bindings.AUTH_ORIGIN + '/mcp');
+  assert.ok(!connect.claude_code.includes(key.token) && connect.claude_code.includes(connect.address));
+  const name = /claude mcp add-json --scope user (\S+) -/.exec(connect.claude_code)?.[1];
+  assert.ok(name && (await page(cookie, '/agents/keys')).text.includes(name));
+  assert.ok(connect.codex.includes(`[mcp_servers.${name}]`) && connect.codex.includes(connect.address) && connect.codex.includes(key.token));
   const call = agent(made.body.key.token), tools = (await call('tools/list', {})).body.result.tools.map((tool: {name: string}) => tool.name) as string[];
-  for (const name of ['orbit.records.create', 'orbit.drafts.create', 'orbit.contacts.record_refusal']) assert.ok(tools.includes(name), name);
+  const withdraw = 'orbit.approvals.withdraw';
+  for (const name of ['orbit.records.create', 'orbit.drafts.create', 'orbit.contacts.record_refusal', withdraw]) assert.ok(tools.includes(name), name);
   for (const name of tools) assert.doesNotMatch(name, /capture|workflows\.(activate|pause)|forms\.publish|prospects\.(contact|continue)/);
   // The first call waits, the claim cannot answer it, and the Open can: no mail was sent for any of it.
   const held = await call('tools/call', company('Own Key Company')), id = held.body.result._meta['com.runeditrun/approval'].id as string;
@@ -71,7 +78,19 @@ export async function ownAgentKeyProof({bindings, sign, claimCookie}: {bindings:
 
   // "Look only" writes nothing, a stopped key opens nothing, and signing out ends what the Open showed.
   const look = (await page(cookie, '/agents/api/keys', {...make, access: 'look'})).body.key, looks = agent(look.token);
-  assert.equal((await looks('tools/list', {})).body.result.tools.some((tool: {name: string}) => tool.name === 'orbit.records.create'), false);
+  assert.equal((await looks('tools/list', {})).body.result.tools.some((tool: {name: string}) => [withdraw, 'orbit.records.create'].includes(tool.name)), false);
+  // A second agent for the same owner cannot take back the first agent's request.
+  const pending = company('Withdrawn Company');
+  const request = (await call('tools/call', pending)).body.result._meta['com.runeditrun/approval'];
+  const takeBack = {name: withdraw, arguments: {request: request.url}};
+  const peer = agent((await page(cookie, '/agents/api/keys', {...make, name: 'Another helper'})).body.key.token);
+  const error = (reply: Json) => reply.body.result._meta['com.runeditrun/error'].code;
+  assert.equal(error(await peer('tools/call', takeBack)), 'request_unknown');
+  assert.deepEqual((await call('tools/call', takeBack)).body.result.structuredContent, {request: request.id, state: 'taken_back'});
+  assert.equal(error(await call('tools/call', pending)), 'taken_back');
+  assert.equal(error(await call('tools/call', {name: withdraw, arguments: {request: id}})), 'request_not_waiting');
+  assert.equal((await page(cookie, '/agents/api/approvals/' + request.id)).body.approval.state, 'refused');
+  assert.equal(await db.prepare("SELECT count(*) n FROM companies WHERE name='Withdrawn Company'").first('n'), 0);
   assert.equal((await page(cookie, `/agents/api/agents/${encodeURIComponent(look.agent)}/revoke`, {})).status, 200);
   assert.equal((await looks('tools/list', {})).status, 401);
   assert.equal((await db.prepare('SELECT count(*) n FROM agent_door_installer_grants WHERE token_hash LIKE ?').bind('rerk_%').first('n')), 0, 'only the digest is kept');

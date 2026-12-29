@@ -9,7 +9,7 @@ export async function invocationPhase(c, invoke) {
  if (!step) throw new Error('Durable invocation conformance requires a mutating journey step.');
  await c.adopt(autonomousPolicy());
  await c.prepare('invocation');
- const who = { person: { id: c.sponsor.id }, agent: { id: c.agentId, name: 'Agent door conformance', specialist: c.surface.specialist }, consent: randomUUID(), scopes: [c.surface.tools.find(tool => tool.name === step.tool).scope] };
+ const who = { person: { id: c.sponsor.id }, agent: { id: c.agentId, name: 'Automatic check of this app', specialist: c.surface.specialist }, consent: randomUUID(), scopes: [c.surface.tools.find(tool => tool.name === step.tool).scope] };
  const schedule = () => JSON.stringify({ name: step.tool, args: c.args(step, new Map(), { unresolved: true }), who });
  const run = async saved => {
   const job = JSON.parse(saved), result = await invoke(job.name, job.args, job.who);

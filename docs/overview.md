@@ -1,12 +1,12 @@
 # Orbit
 
-> **Orbit 0.4.72.** On a new installation without prior erasures, you can [load lists](imports/MOVING.md). Preserve every stop. The business decides when to send for each recipient under its permissions, policy and required approvals.
+> **Orbit 0.4.73.** On a new installation without prior erasures, you can [load lists](imports/MOVING.md). Preserve every stop. The business decides when to send for each recipient under its permissions, policy and required approvals.
 >
 > **Before preview or load**, exclude anyone erased at source, including earlier and alternate addresses, linked rows and new IDs. Pause forms, pulls and other intake you cannot screen.
 >
-> **Before sending**, [check stops once against originals](../MIGRATION-RECOVERY.md#check-stops-and-erased-people) after an update from 0.4.68 or earlier. Include import undo, earlier send logs, former and alternate addresses, every sender and relay. Even without erasures, after a temporary then permanent return on the same message, check the contact’s actual **Do not contact** status and every sender. `stopped: true` can be wrong. Keep affected or uncertain recipients paused. Never retry, switch channels, recreate people, reset stops or assume consent.
+> **Before sending**, [check stops once against originals](../MIGRATION-RECOVERY.md#check-stops-and-erased-people) after an update from 0.4.68 or earlier. Include import undo, earlier send logs, former and alternate addresses, every sender and relay. Even without erasures, after a temporary then permanent return on the same message, check the contact’s actual **Do not contact** status and every sender. Earlier reports could say `stopped: true` without a stop. Check every address without replaying reports. Keep affected or uncertain recipients paused. Never retry, switch channels, recreate people, reset stops or assume consent.
 >
-> Updating an installation? [Isolate it before starting](../MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest).
+> Updating an installation? [Isolate it before starting](../MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). [Preserve decisions with 0116](../MIGRATION-RECOVERY.md#preserve-mail-decisions) before cleanup. Keep automatic contact off wherever refusal history is uncertain.
 
 Orbit is a CRM that keeps every deal moving. When a customer replies, Orbit puts that deal in your NOW queue and tells you why, so you always know who to follow up with next. It is free and open source under the MIT licence, and you run it yourself.
 

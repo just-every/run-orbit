@@ -1,4 +1,5 @@
-import type { ResourceContext, ResourceDefinition, Runtime, ToolContext, ToolDefinition } from './types.ts'
+import { offers } from './capabilities.mjs'
+import type { Principal, ResourceContext, ResourceDefinition, Runtime, ToolContext, ToolDefinition } from './types.ts'
 import { templateMatches } from './registry.ts'
 import { refused } from './answers.ts'
 import { ToolRefusal } from './errors.ts'
@@ -11,6 +12,11 @@ const projection = (record: NonNullable<Awaited<ReturnType<ResourceDefinition['r
   const text = record.text ?? JSON.stringify(record.json)
   return { text, untrusted: !!record.untrusted }
 }
+
+/** The kinds of record address this connection can read. */
+export const readable = (rt: Runtime, principal: Principal) => (offers(rt.options.capabilities, 'resources') ? rt.options.resources ?? [] : [])
+  .filter(({ scope, localDiscoveryScope }) => (!scope || principal.scopes.includes(scope)) &&
+    (principal.source !== 'local' || !localDiscoveryScope || principal.scopes.includes(localDiscoveryScope)))
 
 /** A resource read uses the same admission, decision and execution as a tool. Its classification reads the record,
  * and its execution serves that same read: the record classified is the record served, and it is read once. A call

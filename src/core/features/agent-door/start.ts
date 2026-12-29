@@ -61,7 +61,7 @@ async function readStart(bindings:PlatformBindings,who:Pick<ToolContext,'agent'|
     ...(missing?[{who:'agent' as const,do:`No first email is saved for ${dealCount(missing)}. Check eligibility before drafting.`,tool:'orbit.drafts.create',scope:'drafts:write'}]:[]),
     ...(oldTool?.firstEmailsHeld?[{who:'agent' as const,do:`Respect the owner’s first-email setting. ${oldTool.firstEmailsHeld}`,tool:'orbit.switch_on.propose',scope:'prospects:write'}]:[]),
     ...(saved&&connected&&!oldTool?.firstEmailsHeld?[{who:'agent' as const,do:`Check permission, stops and saved first emails for ${dealCount(saved)}. ${firstEmail.explanation}${mail.ready===false?' The mail service also reports a problem.':''}`,tool:'orbit.prospects.contact',scope:'outreach:send'}]:[]),
-    ...(refused.total?[{who:'agent' as const,do:`A person refused the first email for ${dealCount(refused.total)}: drafts.refused says when and why. Respect each refusal. Do not retry.`,tool:'orbit.drafts.read',scope:'drafts:read'}]:[]),
+    ...(refused.total?[{who:'agent' as const,do:`A person refused the first email for ${dealCount(refused.total)}. Read the details still available in drafts.refused. If the revision is unknown, keep automatic contact paused and ask the owner to check the original refusal. Do not retry.`,tool:'orbit.drafts.read',scope:'drafts:read'}]:[]),
     ...(worked?[
       {who:'agent' as const,do:`Read who replied and what is due. ${outsideStop}`,tool:'orbit.briefs.read',scope:'briefs:read'},
       {who:'agent' as const,do:'Record only verified outcomes. A reply alone cannot establish a sale.',tool:'orbit.opp.lifecycle',scope:'records:write'},

@@ -30,6 +30,8 @@ export interface NowOpportunityFacets {
 
 export interface OpportunityDetail extends NowOpportunity {
   nextActionSignalId: string | null;
+  /** Scheduled start reported by the cited meeting change, when known. */
+  nextActionMeetingStart?: string;
   stageId: string;
   ownerId: string | null;
   companyId: string | null;

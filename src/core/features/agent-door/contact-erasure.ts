@@ -50,8 +50,16 @@ export async function contactAgentErasureStatements(db: D1Database, secret: stri
     ];
   });
   const mailboxes = [...new Set(emails.map(email => email.trim().toLowerCase()).filter(Boolean))].map(email => ({email}));
+  // Some older decisions only named the draft. The migration can identify
+  // the recipient from the exact version. Erase the decision with it even
+  // if the draft has since been discarded. Prefer the approval's own ID.
+  const {results: requests} = await db.prepare(`SELECT DISTINCT
+    CASE WHEN json_extract(a.saved,'$.result.approval.id')=a.id THEN a.id ELSE r.draft_id END AS id
+    FROM orbit_draft_requests r JOIN agent_door_approvals a ON a.id=r.approval_id
+    WHERE r.contact_id IN (SELECT value FROM json_each(?)) AND r.draft_id IS NOT NULL
+      AND json_extract(a.saved,'$.summary.nativeTarget.id') IS NULL`).bind(ids).all<{id:string}>();
   const statements = await agentErasureStatements({
-    db, map: contactAgentArtifacts, secret: secret ?? '', subject: { values: JSON.stringify([...contacts, ...linkedIds, ...mailboxes]) },
+    db, map: contactAgentArtifacts, secret: secret ?? '', subject: { values: JSON.stringify([...contacts, ...linkedIds, ...requests.map(row=>row.id), ...mailboxes]) },
     tombstone, checkpoint: () => redactionStatements(db),
   });
   // Base keeps a redacted event's row id, but Orbit's own timeline trigger builds that id from the contact's id

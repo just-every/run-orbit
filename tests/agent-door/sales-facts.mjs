@@ -480,6 +480,47 @@ try {
   await startWorker();
   await checkReconciliation();
 
+  // The signed calendar and the seller must agree on the same change, including
+  // when the original booking is reported last or another appointment moves.
+  const appointment = await sale();
+  const change = (id, status, minutes, start) => calendar({
+    eventId: `appointment-${id}-${minutes}`, type: 'meeting.' + status, occurredAt: at(minutes),
+    record: {type: 'opportunity', id: appointment}, data: {call: {id, start}},
+  });
+  const card = async () => (await (await request('/api/v1/opportunities/' + appointment,
+    {method: 'GET', headers: owner})).json()).opportunity;
+  const firstVisit = await change('visit', 'cancelled', 250, day(2));
+  const secondVisit = await change('other', 'cancelled', 251, day(2));
+  assert.equal((await card()).nextActionSignalId, secondVisit.id);
+  const secondMove = await change('other', 'rescheduled', 252, day(3));
+  assert.equal((await card()).nextActionSignalId, firstVisit.id, 'The first booking still needs attention');
+  const changed = await change('visit', 'rescheduled', 256, day(4));
+  assert.equal((await change('visit', 'rescheduled', 256, day(4))).replayed, true);
+  const older = await change('visit', 'cancelled', 253, day(2));
+  const originalVisit = await change('visit', 'booked', 245, day(2));
+  const currentVisit = await card();
+  assert.deepEqual([currentVisit.queueState, currentVisit.queueReason, currentVisit.nextActionSignalId],
+    ['now', 'Meeting rescheduled', changed.id]);
+  assert.equal(currentVisit.nextActionMeetingStart, day(4));
+  for (const report of [firstVisit, secondVisit, secondMove, changed, older, originalVisit]) {
+    assert.equal(currentVisit.signals.filter(signal => signal.id === report.id).length, 1);
+  }
+  const visits = (await sales({opportunity_id: appointment})).deals[0].calls;
+  assert.equal(visits.length, 2);
+  assert.equal(visits.find(visit => visit.id === 'visit').starts_at, day(4));
+  assert.equal(visits.find(visit => visit.id === 'other').starts_at, day(3));
+  const planVisit = async signal => {
+    const target = 'opportunities/' + appointment + '/handoffs/confirm';
+    const saved = await call('orbit.handoffs.read', {target}, 'handoffs:read');
+    return call('orbit.handoffs.upsert', {target, source_revision: saved.revision, audience_revision: saved.audienceRevision,
+      idempotency_key: crypto.randomUUID(), content: {title: 'Confirm new date', description: '', assigneeId: null,
+        dueAt: day(1), status: 'open', evidence: [signal]}}, 'handoffs:write');
+  };
+  assert.equal((await planVisit(originalVisit.id)).queue.state, 'now', 'An older booking cannot answer the move');
+  assert.equal((await planVisit(changed.id)).queue.state, 'next');
+  await change('visit', 'cancelled', 254, day(2));
+  assert.equal((await card()).queueState, 'next', 'A late cancellation cannot undo the dated handoff');
+
   // The agent hears of each fact; taking the connection back ends it at once.
   const heard = [];
   for (let after; ;) {

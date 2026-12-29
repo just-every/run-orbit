@@ -23,7 +23,7 @@ const identities=`SELECT lower(trim(email)) AS email FROM contacts WHERE id IN($
 const explicitContacts="SELECT id FROM contacts WHERE id=? UNION SELECT survivor_id AS id FROM record_merge_claims WHERE record_type='contact' AND retired_id=?";
 
 /** All private proofs and current-recipient effects join the signal's D1 batch. */
-export async function mailboxStopStatements(db:D1Database,event:SignalEvent,at:string){
+export async function mailboxStopStatements(db:D1Database,event:SignalEvent,at:string,anonymous=false){
   if(!stopsMailbox(event)||event.email===undefined)return [];
   if(!eventSchema.shape.email.safeParse(event.email).success)throw new IngestionError(400,'Invalid stop mailbox.');
   const key=contactEmailKey(event.email);
@@ -49,7 +49,7 @@ export async function mailboxStopStatements(db:D1Database,event:SignalEvent,at:s
     WHERE EXISTS(SELECT 1 FROM (${explicitContacts}) WHERE id NOT IN(${reached}))`).bind(contactId,contactId,...everybody));
   // A merge introducing an unhashed identity fails atomically and is retryable;
   // deletion/recreation at the same mailbox resolves the replacement at commit.
-  statements.push(...tokens.map(token=>suppressionProof(db,token)),...companyStopStatements(db,mailboxes,event.type==='email.unsubscribed'?'asked':undefined,at),
+  statements.push(...tokens.map(token=>suppressionProof(db,token)),...companyStopStatements(db,mailboxes,!anonymous&&event.type==='email.unsubscribed'?'asked':undefined,at),
     ...stopContactFollowUps(db,reached,everybody,at,doNotContactReason),
     db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id IN(${reached})`).bind(at,...everybody));
   return statements;

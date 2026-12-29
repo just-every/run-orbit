@@ -62,7 +62,7 @@ function continuationRows(c, rows, differs, report = () => {}) {
  for (const row of rows) {
   const call = recorded.get(row.id);
   if (call) {
-   const principal = call.principal ?? { agent: { id: c.agentId, name: 'Agent door conformance', specialist: c.surface.specialist }, consent: c.consent, sponsor: c.sponsor.id, clientId: call.kind === 'embedded' ? null : 'rer-agent-conformance' };
+   const principal = call.principal ?? { agent: { id: c.agentId, name: 'Automatic check of this app', specialist: c.surface.specialist }, consent: c.consent, sponsor: c.sponsor.id, clientId: call.kind === 'embedded' ? null : 'rer-agent-conformance' };
    if (row.tool === call.name && row.agent?.id === principal.agent.id && row.agent?.name === principal.agent.name && row.agent?.specialist === principal.agent.specialist && row.sponsor?.id === principal.sponsor && row.consent === principal.consent && row.client_id === principal.clientId && typeof row.operation_id === 'string' && row.operation_id) {
     if (!origins.has(row.operation_id)) origins.set(row.operation_id, []);
     origins.get(row.operation_id).push(row);

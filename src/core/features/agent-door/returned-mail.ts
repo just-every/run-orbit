@@ -1,7 +1,7 @@
 import {defineTool,ToolRefusal,type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
 import {returnedStatements,sentMessage} from '../outreach/returned-mail';
-import {audit,timeline} from '../records/shared';
+import {timeline} from '../records/shared';
 import {contactStopStatements} from '../records/suppression-effects';
 import {AgentAccess,agentDatabase} from './native-access';
 import {objectSchema,resultSchema,standard} from './records';
@@ -12,7 +12,7 @@ const anotherAddress='Preserve the stop. Check the original address and receipt 
 /** Mail comes back to the company's own inbox when no provider reports deliveries to Orbit. The agent that reads the
  * returned mail says so here, so nobody keeps waiting for an answer to a letter that never arrived. */
 export function returnedMailTools(bindings:PlatformBindings) {
-  const report=(args:Record<string,unknown>)=>({status:String(args.status),diagnostic:String(args.reason).trim()});
+  const report=(args:Record<string,unknown>)=>({status:String(args.status),diagnostic:String(args.reason).trim(),permanent:String(args.status).startsWith('5.')});
   async function returned(args:Record<string,unknown>,ctx:ToolContext) {
     const access=new AgentAccess(bindings,ctx),actor=await access.fullOperator(),message=await sentMessage(bindings.DB,String(args.message_id));
     if(!message)throw new ToolRefusal('resource_unavailable','Orbit sent no message with this id. Nothing changed.',{field:'message_id',
@@ -25,9 +25,9 @@ export function returnedMailTools(bindings:PlatformBindings) {
   }
   return [defineTool({
     name:'orbit.outreach.record_returned',title:'Returned email report',
-    description:'Orbit 0.4.70 and 0.4.71 hold. Keep sending off and preserve every stop. Leave the original bounce at its source with the time, message ID, recipient address, status and exact reason. '
+    description:'Keep affected recipients paused and preserve every stop. Leave the original bounce at its source with the time, message ID, recipient address, status and exact reason. '
       +'Do not upload returned mail, retry at a corrected address or change channels. This write concerns one Orbit message. A permanent failure can mark a linked contact Do not contact without proving a personal refusal. '
-      +'Compare existing receipts in orbit.drafts.read. '+stopReview,
+      +'Compare original receipts in orbit.drafts.read. Check the actual contact and all addresses and senders, including earlier temporary then permanent returns. Never replay reports. '+stopReview,
     scope:'records:write',readOnly:false,classes:['standard'],clauses:['RECORD-012','OUT-009'],
     outputSchema:resultSchema({message_id:{type:'string'},state:{type:'string'},changed:{type:'boolean'},stopped:{type:'boolean'},contact_id:{type:['string','null']},opportunity_id:{type:['string','null']},next:{type:'string'}},['next']),
     inputSchema:objectSchema({
@@ -39,19 +39,20 @@ export function returnedMailTools(bindings:PlatformBindings) {
     classify:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return standard();},
     summary:async(args,ctx)=>({target:{id:String(args.message_id),name:String((await returned(args,ctx)).message.recipient_email)},items:['Record this email as returned undelivered',`${args.status} ${args.reason}`]}),
     run:async(args,ctx)=>{
-      const {access,actor,message}=await returned(args,ctx),said=report(args),at=new Date().toISOString(),permanent=said.status.startsWith('5'),changed=message.state!=='bounced';
-      const {contact_id,opportunity_id}=message,stopped=permanent&&Boolean(contact_id);
+      const {access,actor,message}=await returned(args,ctx),said=report(args),at=new Date().toISOString();
+      const {contact_id,opportunity_id}=message,db=agentDatabase(bindings.DB,access,actor,ctx);
+      const statements=await returnedStatements(db,message,said,at,ctx.person.id),changed=statements.length>0;
       if(changed){
-        const db=agentDatabase(bindings.DB,access,actor,ctx),history={messageId:message.id,...said};
+        const history={messageId:message.id,...said};
         await db.batch([
-          ...await returnedStatements(db,message,said,at),
-          ...stopped?await contactStopStatements(db,contact_id!,[message.recipient_email]):[],
+          ...statements,
+          ...said.permanent&&contact_id?await contactStopStatements(db,contact_id,[message.recipient_email]):[],
           ...opportunity_id?[db.prepare("UPDATE opportunities SET queue_state='now',queue_reason='Delivery problem',next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'").bind(at,opportunity_id),
-            ...timeline(db,ctx.person.id,'opportunity',opportunity_id,'message.returned',history)]:[],
-          ...contact_id?timeline(db,ctx.person.id,'contact',contact_id,'message.returned',history):[],
-          audit(db,ctx.person.id,'message.returned','message',message.id,{status:said.status}),
+            ...timeline(db,ctx.person.id,'opportunity',opportunity_id,'message.returned',history,at)]:[],
+          ...contact_id?timeline(db,ctx.person.id,'contact',contact_id,'message.returned',history,at):[],
         ]);
       }
+      const stopped=!!contact_id&&await db.prepare("SELECT contactability FROM contacts WHERE id=?").bind(contact_id).first('contactability')==='do_not_contact';
       return {result:{message_id:message.id,state:'bounced',changed,stopped,contact_id,opportunity_id,...stopped?{next:anotherAddress}:{}},
         did:changed?`Recorded that the email came back.${stopped?' The person is now Do not contact.':''}`:'This was already recorded. Nothing changed.'};
     },

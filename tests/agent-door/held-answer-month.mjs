@@ -8,7 +8,11 @@ import {autonomousPolicy, heldPolicy} from '../../src/base/modules/agent-door/co
 import {formsWorker} from '../support/forms-worker.ts';
 import {weekClock} from './week-clock.mjs';
 
-const day = 86_400_000, saturday = '2026-12-26T10:00:00.000Z';
+// The policy has to be current on D1's own clock, too.
+const day = 86_400_000, nextSaturday = new Date();
+nextSaturday.setUTCDate(nextSaturday.getUTCDate() + 6 - nextSaturday.getUTCDay() + 7);
+nextSaturday.setUTCHours(10, 0, 0, 0);
+const saturday = nextSaturday.toISOString();
 const later = ms => new Date(Date.parse(saturday) + ms).toISOString();
 
 // The company's relay: outside mail is on, a list of people who left, and no message key accepted twice.
@@ -84,10 +88,10 @@ try {
     assert.equal(item.can_answer, true, item.why_not);
     const person = people[item.name];
     const {id} = await done('drafts.create', {kind: 'opportunity', id: item.answer_with.opportunity_id, contact_id: item.answer_with.contact_id,
-      subject: 'Your question', body: 'Yes, we do.', idempotency_key: 'draft-' + item.name});
+      subject: 'Your question', body: 'Yes, we do.', idempotency_key: crypto.randomUUID()});
     const {draft} = await done('drafts.read', {id});
     person.contactId = item.answer_with.contact_id;
-    person.args = {id, revision: draft.revision, evidence_id: item.id, idempotency_key: 'send-' + item.name};
+    person.args = {id, revision: draft.revision, evidence_id: item.id, idempotency_key: crypto.randomUUID()};
   }
   assert.equal(waiting.length, names.length);
 
@@ -113,6 +117,19 @@ try {
   }
   assert.equal(posts.length, 0);
   const {Yes, Lost, Marked, Left, Declined, Retired, Late} = people;
+  // Read storage before anyone revisits the request. A door read also sweeps old calls.
+  const idle = waiting => worker.restart(async db => {
+    const {saved} = await db.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(Late.approval).first();
+    const {args,reads,summary} = JSON.parse(saved);
+    if (waiting) {
+      assert.equal(args.id, Late.args.id);
+      assert.ok(reads && summary.text.includes('Yes, we do.') && summary.recipients.includes(Late.email));
+    } else {
+      assert.equal(args, undefined);
+      assert.equal(reads, undefined);
+      assert.ok(!saved.includes(Late.email) && !saved.includes('Yes, we do.'));
+    }
+  });
   const report = (name, value) => console.log(name + ': ' + JSON.stringify(value));
 
   // No ends it at once.
@@ -134,6 +151,7 @@ try {
 
   // 29 days later, a Sunday: the yes sends once, however often it is given.
   await at(29 * day);
+  await idle(true);
   assert.equal(new Date().getUTCDay(), 0);
   const together = await Promise.all([Yes.yes(), Yes.yes()]);
   assert.ok(together.some(answer => answer.status === 200), JSON.stringify(together));
@@ -167,6 +185,7 @@ try {
 
   // After the 30 days a yes does nothing.
   await at(31 * day);
+  await idle(false);
   const tooLate = await Late.yes();
   assert.equal(tooLate.code, 'approval_expired', JSON.stringify(tooLate));
   assert.equal(delivered(Late.email), 0);

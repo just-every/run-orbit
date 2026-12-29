@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Move customer records · Orbit 0.4.72</title>
+  <title>Move customer records · Orbit 0.4.73</title>
   <style>
     body { max-width: 44rem; margin: 2rem auto 4rem; padding: 0 1.2rem; background: #faf8f1; color: #1b2723; font: 1rem/1.55 system-ui; overflow-wrap: anywhere }
     h1, h2 { font-family: Georgia, serif; line-height: 1.2; margin-bottom: .5rem }
@@ -18,16 +18,17 @@
 </head>
 <body>
 <main>
-  <strong>Orbit 0.4.72 · Moving guide</strong>
+  <strong>Orbit 0.4.73 · Moving guide</strong>
   <h1>Move customer records</h1>
   <p>New installation with no prior erasures? You can load lists. In <a href="/app/settings/data/import">Move in</a>, choose the source and check the mapping. Review the dry run, rejected rows, totals and stops before applying.</p>
   <div class="hold">
     <p><strong>If anyone was erased, screen at source before preview or load.</strong> Remove them, earlier and alternate addresses, new IDs and linked history, even from corrections, unsubscribe files and send logs. A dry run can retain a file. A blocked address can return under a new ID.</p>
     <p>Pause forms, pulls and other intake you cannot screen, including mail and calendar sync. <strong>Records coming in</strong> on Agents is available only with a Business link and cannot stop all intake.</p>
   </div>
+  <p><strong>Resuming a saved HubSpot or Pipedrive pull?</strong> An erasure match on a secondary address can withdraw the whole pull. Check earlier applied copies separately. An address missing from the original or from erasure history can go undetected. Check every address and prior stop with the owner.</p>
   <h2>Before sending</h2>
   <p>After updating from 0.4.68 or earlier, check stops once against originals, including import undo, earlier send logs, former and alternate addresses, every sender and relay.</p>
-  <p>After a temporary then permanent return on the same message, even without erasures, check the actual contact’s <strong>Do not contact</strong> status and every sender. Orbit 0.4.72 can report <code>stopped: true</code> without stopping the contact.</p>
+  <p>After a temporary then permanent return on the same message, check the contact’s <strong>Do not contact</strong> status and every sender. Orbit now stops the linked contact on the permanent return. Earlier reports could say <code>stopped: true</code> without stopping the contact. Reconcile those reports against the originals without replaying them.</p>
   <p>Keep affected or uncertain recipients paused. Never retry, switch channels, recreate a person, reset stops or assume consent. The business decides when to send to each eligible person under its permissions, policy and approvals.</p>
   <p>For an agent move, stop the key when finished on <code>/agents/keys</code>. Signing out leaves it active. If you see <strong>Mail me a link</strong>, stop there. It fails before sending. Tell the maintainer if you cannot stop a key.</p>
 

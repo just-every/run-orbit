@@ -119,7 +119,7 @@ export function createProtocol(context) {
   if (options.client !== undefined && !client) throw new Error('A required native client fixture is unavailable');
   const { token = client?.token ?? await accessToken(context), version = VERSION, headers = {}, track = true } = options;
   const principal = client && options.token === undefined ? { agent: client.agent, clientId: client.clientId, consent: null, sponsor: context.sponsor.id }
-   : options.consent ? { agent: { id: context.agentId, name: 'Agent door conformance', specialist: context.surface.specialist },
+   : options.consent ? { agent: { id: context.agentId, name: 'Automatic check of this app', specialist: context.surface.specialist },
     clientId: 'rer-agent-conformance', consent: options.consent, sponsor: context.sponsor.id } : context.principal;
   const id = ++requestId, name = method === 'resources/read' ? params.uri : params.name;
   const before = method === 'tools/call' ? await beforeDestruction(context, name) : undefined;

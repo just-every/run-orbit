@@ -18,6 +18,8 @@ export const orbitAnswers = {
     next:'Do not send it again and do not ask again; carry on with other work. orbit://outreach/<message_id> says when it has gone, or why it did not.'}),
   draft_declined: {message:'A person said no to this exact email. Their yes to others does not cover it, so nothing was sent.',
     next:'Respect the refusal. Leave the draft unsent and do not retry.'},
+  draft_refusal_unknown: {message:'An earlier refusal is missing details. Orbit cannot tell whether this is the same email. Nothing was sent.',
+    next:'Leave automatic contact paused. Ask the owner to check the original refusal and the current draft in Orbit. Only a person can approve a different, verified email. If unsure, leave it unsent. Do not retry.'},
   approval_expired: {message:'It ran out unanswered and nothing was sent.',
     next:'Leave the decision expired. Do not retry or change keys.'},
   first_emails_held: f=>({message:`${f.reason} Nothing was sent.`,

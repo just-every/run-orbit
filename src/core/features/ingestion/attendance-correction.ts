@@ -1,5 +1,6 @@
 import {evaluationStatements} from '../workbench/evaluation-repository';
 import {IngestionError,type SignalEvent} from './contracts';
+import {attention,factOf} from './sales-facts';
 
 const marks = ['meeting.completed','meeting.no_show'];
 const corrections = [...marks,'meeting.rescheduled','meeting.cancelled'];
@@ -9,8 +10,21 @@ const label = (type:string) => type==='meeting.no_show' ? 'Meeting no-show' : ty
 export const attentionStatements = (db:D1Database, opportunityId:string, at:string, reason:string) => db.prepare(`UPDATE opportunities SET queue_state='now',
   queue_reason=CASE WHEN queue_state='now' AND queue_reason IN('Customer reply','Delivery problem') THEN queue_reason ELSE ? END,
   next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'`).bind(reason,at,opportunityId);
-/** A missed meeting needs a new time. */
-export const noShowStatements = (db:D1Database, opportunityId:string, at:string) => attentionStatements(db,opportunityId,at,'Meeting no-show');
+
+/** A cancellation or no-show needs attention even though it adds no points.
+ * Named call facts already apply cancellation attention after checking event order. */
+export function meetingAttention(db:D1Database, opportunityId:string, at:string, event:Pick<SignalEvent,'type'|'data'>) {
+  if(event.type==='meeting.no_show')return [attentionStatements(db,opportunityId,at,label(event.type))];
+  if(event.type==='meeting.cancelled'&&!factOf(event))return [attentionStatements(db,opportunityId,at,attention[event.type]!)];
+  return [];
+}
+
+// A cancellation that arrived after a newer change to the same booking stays on its
+// timeline. Neither the action card nor a handoff should treat it as new work.
+// linkStatements uses the signal ID for the timeline entry.
+export const currentCancellationSql = `(s.type<>'meeting.cancelled' OR NOT EXISTS(
+  SELECT 1 FROM timeline_entries t WHERE t.id=s.id AND json_extract(t.payload_json,'$.lateCancellation')=1
+))`;
 
 /** Takes back the attendance mark `corrects` names. The earlier signal keeps its id, source event id and
  * original payload; its type gains `.withdrawn`, so no score, promise or meeting count rests on it, and

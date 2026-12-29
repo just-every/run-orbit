@@ -1,4 +1,5 @@
-import { OpportunitiesRepository } from "./repository";
+import { z } from "zod";
+import { OpportunitiesRepository, queueSignalType } from "./repository";
 import type { NowOpportunityFacets, OpportunityDetail, NowOpportunity, NowOpportunityFilters } from "./contracts";
 import type { RecordsService } from "../records";
 import type { RecommendationsService } from "../recommendations";
@@ -38,21 +39,26 @@ export class OpportunitiesService {
     if (!opportunity) return null;
 
     const evaluation = await this.repository.findCurrentEvaluation(id);
-    const replyInNow = opportunity.queueState === "now" && opportunity.queueReason === "Customer reply";
-    const [contacts, signals, recommendation, timeline, contributions, queueSignalId] = await Promise.all([
+    const queueType = opportunity.queueState === "now" ? queueSignalType(opportunity.queueReason) : null;
+    const [contacts, signals, recommendation, timeline, contributions, queueSignal] = await Promise.all([
       this.records.listOpportunityContacts(id),
       this.signals.listOpportunitySignals(id),
       this.recommendations.findCurrent(id),
       this.timeline.listOpportunityEntries(id),
       evaluation ? this.repository.listEvaluationContributions(evaluation.id) : [],
-      replyInNow ? this.repository.findQueueReplyId(id) : null
+      queueType ? this.repository.findQueueSignal(id, queueType) : null
     ]);
 
-    const citedSignalId = replyInNow ? queueSignalId
+    const citedSignalId = queueType ? queueSignal?.signal_id
+      : !recommendation && opportunity.queueState === "none" ? null
       : [...contributions].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0]?.signalId;
+    const nextActionSignalId = signals.find(signal => signal.id === citedSignalId)?.id ?? null;
+    const start = nextActionSignalId && queueSignal?.starts_at != null
+      ? z.iso.datetime({offset: true}).safeParse(queueSignal.starts_at) : null;
     return {
       ...opportunity,
-      nextActionSignalId: signals.find(signal => signal.id === citedSignalId)?.id ?? null,
+      nextActionSignalId,
+      ...(start?.success ? { nextActionMeetingStart: start.data } : {}),
       contacts,
       signals,
       evaluation: evaluation

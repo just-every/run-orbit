@@ -11,18 +11,28 @@ function subject(item: Approval): string | null {
 }
 
 /** Waiting requests that the same agent followed with a later one for the same action on the same item, each with that
- * later request. `items` are newest first. Both can still be decided: only a person knows whether the later one replaces
- * the earlier. */
+ * later request, or with the one that ran where one did. `items` are newest first. Both can still be decided: only a
+ * person knows whether the later one replaces the earlier. */
 export function overtaken(items: readonly Approval[]): Map<string, Approval> {
-  const later = new Map<string, Approval>(), found = new Map<string, Approval>()
+  const later = new Map<string, Approval>(), ran = new Map<string, Approval>(), found = new Map<string, Approval>()
   for (const item of items) {
     const about = subject(item)
     if (about === null || !['pending', 'executing', 'executed', 'uncertain'].includes(item.state)) continue
-    const key = JSON.stringify([agentOf(item), item.tool, about]), newer = later.get(key)
+    const key = JSON.stringify([agentOf(item), item.tool, about]), newer = ran.get(key) ?? later.get(key)
     if (newer && item.state === 'pending') found.set(item.id, newer)
-    if (!newer) later.set(key, item)
+    if (!later.has(key)) later.set(key, item)
+    if (item.state === 'executed' && !ran.has(key)) ran.set(key, item)
   }
   return found
+}
+
+/** The latest earlier request of the same agent for the same action whose outcome nobody knows, given a yes since `since`: on the same item
+ * or to the same people, or one that no longer says which, because a finished request drops names and addresses. */
+export function unclearBefore(items: readonly Approval[], current: Approval, since: number): Approval | undefined {
+  const to = (item: Approval) => subject(item) ?? (item.summary && 'recipients' in item.summary && item.summary.recipients?.length ? JSON.stringify(item.summary.recipients) : null)
+  const about = to(current), from = items.findIndex(item => item.id === current.id)
+  return from < 0 ? undefined : items.slice(from + 1).find(item => item.state === 'uncertain' && item.tool === current.tool && agentOf(item) === agentOf(current)
+    && [about, null].includes(to(item)) && Date.parse((item.approvals as Array<{ at: string }>).at(-1)?.at ?? '') > since)
 }
 
 /** Other requests of the same kind from the same agent that wait beside `current`, oldest first. */

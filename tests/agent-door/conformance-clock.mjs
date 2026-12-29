@@ -1,6 +1,17 @@
 import {readFile,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {checkAgentDoor} from './verification-kit/node_modules/@runeditrun/rer/cli/agent-door.mjs';
+import {registerHooks} from 'node:module';
+
+// Keep the pinned CLI's hosted worker and fixtures. Use the verifier shipped with
+// the copied door, which also checks its built-in withdrawal tool.
+const driver=import.meta.resolve('./verification-kit/node_modules/@runeditrun/rer/cli/agent-door.mjs');
+const verifier=new URL('../../src/base/modules/agent-door/conformance/index.mjs',import.meta.url);
+const hooks=registerHooks({resolve(specifier,context,next) {
+ if(context.parentURL===driver && specifier==='../modules/agent-door/conformance/index.mjs')
+  return next(verifier.href,context);
+ return next(specifier,context);
+}});
+const {checkAgentDoor}=await import(driver).finally(()=>hooks.deregister());
 
 function installTrialClock(offset) {
  const RealDate = globalThis.Date;

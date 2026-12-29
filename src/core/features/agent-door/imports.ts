@@ -1,3 +1,5 @@
+import {readWithoutErased} from '../imports/erased-rows';
+import {intakePrivacy} from '../records/intake-privacy';
 import {z} from 'zod';
 import {defineTool,ToolRefusal,type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
@@ -61,11 +63,11 @@ export function importTools(bindings:PlatformBindings) {
     const review=await repo.review(reviewId);
     if(review.plan_json==='null')throw new RecordError(409,'Source review or connection authority was withdrawn. Leave the move paused. Do not start a new import.');
     const counts=new Map<string,number>();
-    const plan=JSON.parse(review.plan_json),{rows}=summary(plan),{heldPeople,dealTotals}=planTotals(plan);
+    const plan=JSON.parse(review.plan_json),{rows}=summary(plan),{erasedRows,heldPeople,dealTotals}=planTotals(plan);
     const currency=await db.prepare("SELECT currency FROM workspace_settings WHERE id='workspace'").first<string>('currency');
     const worth=Object.entries(dealTotals).map(([outcome,{deals,valueCents}])=>`${outcome} deals: ${deals}, worth ${(valueCents/100).toFixed(2)} ${currency}`).sort();
     for(const {kind,status} of rows){const key=`${kind}: ${{ready:'new',linked:'already in Orbit',rejected:'stays out'}[status as 'ready']}`;counts.set(key,(counts.get(key)??0)+1);}
-    return {from:from(review.namespace),counts:[...[...counts].map(([key,count])=>`${key}, ${count}`).sort(),...worth,...(heldPeople?[`New people who may not be emailed: ${heldPeople}`]:[])]};
+    return {from:from(review.namespace),counts:[...[...counts].map(([key,count])=>`${key}, ${count}`).sort(),...worth,...(erasedRows?[`Rows left out because of erasure: ${erasedRows}`]:[]),...(heldPeople?[`New people who may not be emailed: ${heldPeople}`]:[])]};
   }
   const read=(ctx:ToolContext)=>fullSeller(bindings,ctx).then(standard);
   return [defineTool({
@@ -83,6 +85,15 @@ export function importTools(bindings:PlatformBindings) {
     description:'Save a dry run for mapped CSV files. Before preview, exclude erased people at source, including earlier addresses, new IDs and linked rows. Preserve stops. Check all pages with orbit.imports.read.',
     scope:'imports:write',readOnly:false,imports:true,classes:['standard'],clauses:['RECORD-008','MIGRATE-001','MIGRATE-002'],untrusted:true,
     inputSchema:planInput,outputSchema,classify:(_args,ctx)=>read(ctx),
+    reads:async(args,ctx)=>{
+      await fullSeller(bindings,ctx);
+      const {idempotency_key:_,...sent}=args,parsed=importInput.safeParse(sent);
+      if(!parsed.success)throw new ToolRefusal('invalid_arguments','Check the source files and mapping before requesting review.');
+      const privacy=await intakePrivacy(db);
+      const {erased,removedCells}=await step(()=>readWithoutErased(db,parsed.data,[],privacy));
+      if(erased.size||removedCells)throw new ToolRefusal('subject_erased',`${erased.size} rows left out after erasure. Remove erased addresses and linked rows at source before requesting approval. Nothing was saved.`);
+      return {'Intake records':args};
+    },
     summary:args=>({target:{name:`Check ${vendors[args.vendor as string]}, account ${args.account}`},items:['Nothing comes in yet.',
       ...(args.files as {kind:string;name:string}[]).map(file=>`${file.kind}: ${file.name}`)]}),
     run:async(args,ctx)=>{

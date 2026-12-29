@@ -22,6 +22,8 @@ export interface AuditRow {
   resources?: string[]; resource_count?: number
   classification_refusal?: string
   standing_approval?: string
+  /** False when the door failed before the tool began. */ started?: false
+  /** The effect may have landed, although the call did not say so. */ uncertain?: true
 }
 export interface Evidence {
   company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown
@@ -67,6 +69,8 @@ export function outcomeRow(row: AuditRow, result: import('./types.ts').CallResul
     row.resource_count = row.resources.length
   }
   row.code = result.code ?? null
+  if (result.fields?.started === false) row.started = false
+  if (result.fields?.uncertain === true) row.uncertain = true
   row.approval = result.approval ? { id: result.approval.id, by: (result.receipt?.approved_by as string[]) ?? [] } : null
   row.review = result.review ? { id: result.review.id, by: null } : null
 }
@@ -86,6 +90,13 @@ export function countsTowardDailyLimit(rt: Runtime, document: PolicyDocument, pr
     && (typeof rule.max_per_day !== 'object' || item.facts.currency === rule.max_per_day.currency)))
 }
 
+/** The part of a policy whose daily sums a decision reads. */
+export const cappedRules = (document: PolicyDocument): PolicyDocument => ({ ...document, rules: document.rules.filter(rule => rule.max_per_day !== undefined) })
+/** The part of a policy that can decide a call of these classes: `decide` reads no other rule, so it answers the same from it. The
+ * audit row of a read or of admitted work that ran without a person keeps this part instead of a copy of the whole policy. */
+export const rulesFor = (document: PolicyDocument, classes: ClassAndFacts[]): PolicyDocument =>
+  ({ ...document, rules: document.rules.filter(rule => rule.class === '*' || classes.some(item => item.class === rule.class)) })
+
 interface MutationReplay { request: AuditRow; original: AuditRow; result: CallResult }
 
 /** The pipeline has matched the claim and obtained a completed mutation result.
@@ -94,12 +105,12 @@ interface MutationReplay { request: AuditRow; original: AuditRow; result: CallRe
 async function receiptCharge(rt: Runtime, principal: Principal, { request, original, result }: MutationReplay) {
   const decision = result.decision
   const approval = original.approval?.id
-  // A person can approve under a later policy and the answer can be collected by a later bearer, with a consent of its own.
+  // A person can approve under a later policy and the answer can be collected by a later bearer, with a client and a consent of its own.
   if (result.outcome !== 'done' || !request.idempotency_key || original.tombstone || decision?.id !== original.id ||
-      !approval && (decision.revision !== original.revision || original.revision !== request.revision || original.consent !== request.consent) ||
+      !approval && (decision.revision !== original.revision || original.revision !== request.revision || original.consent !== request.consent || original.client_id !== request.client_id) ||
       original.tool !== request.tool || original.door !== request.door || original.idempotency_key !== request.idempotency_key ||
       original.agent.id !== principal.agent.id || original.agent.specialist !== request.agent.specialist ||
-      original.sponsor.id !== principal.person.id || original.client_id !== request.client_id ||
+      original.sponsor.id !== principal.person.id ||
       !original.scopes?.every(scope => principal.scopes.includes(scope))) return null
 
   if (approval) {
@@ -114,7 +125,8 @@ async function receiptCharge(rt: Runtime, principal: Principal, { request, origi
     .bind(id, rt.options.seed, principal.agent.id, principal.agent.specialist ?? null).first<{ row: string; classes: string }>()
   if (!charge) return null
   const execution: AuditRow = JSON.parse(charge.row)
-  const facts = canonical(original.classes)
+  // An approved call ran on the facts of that moment. They can differ a little from those it was asked on (request-reads.ts).
+  const facts = canonical(approval ? execution.classes : original.classes)
   if (execution.tombstone || execution.id !== id || execution.operation_id !== original.operation_id ||
       execution.decision_id !== (approval ? original.id : null) || execution.approval?.id !== approval ||
       execution.revision !== decision.revision || execution.tool !== original.tool ||
@@ -125,10 +137,10 @@ async function receiptCharge(rt: Runtime, principal: Principal, { request, origi
   return id
 }
 
-/** Audit records the day's usage for every rule and declared class, even when the
- * current decision needs no daily cap. Return sums from D1, independent of the
+/** The day's use for every rule given and declared class, which the audit row records. A read and
+ * admitted work give only the rules with a daily limit (`cappedRules`). Return sums from D1, independent of the
  * number of reservations made today. Scope is matched against each counted call. */
-export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal, replay?: MutationReplay | { fixedRead: string }) {
+export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal, replay?: MutationReplay | { fixedRead: string } | { counted: string }) {
   const day = Math.floor(rt.now() / 86400000) * 86400000
   const classes = new Set([...rt.tools.flatMap(tool => tool.classes), ...rt.options.resources?.flatMap(resource => resource.classes) ?? []])
   const sums: Record<string, number> = {}
@@ -136,7 +148,8 @@ export async function usage(rt: Runtime, document: PolicyDocument, principal: Pr
   if (!classes.size || !document.rules.length) return sums
   // decide adds the full effect facts to these sums. Count a matching charge
   // once, preserving every other reservation and the ledger itself.
-  const charged = replay && 'fixedRead' in replay ? replay.fixedRead
+  const charged = replay && 'counted' in replay ? replay.counted
+    : replay && 'fixedRead' in replay ? replay.fixedRead
     : replay && document.rules.some(rule => rule.max_per_day !== undefined) ? await receiptCharge(rt, principal, replay) : null
   const totals = await rt.options.db.prepare(`WITH rules AS MATERIALIZED (
       SELECT json_extract(value,'$.id') AS id, json_extract(value,'$.seed') AS seed,

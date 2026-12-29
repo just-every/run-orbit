@@ -6,9 +6,31 @@ import { rosterRetirementStatements } from '../business-settings/retire.ts'
 // The fixed replay window also bounds installation-private erasure aliases.
 export const REPLAY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
 
-/** Call deletion and its alias-delete trigger execute in the same transaction. */
-export async function expireReplayCalls(rt: { options: { db: D1Database }; now(): number }) {
-  await rt.options.db.prepare('DELETE FROM agent_door_calls WHERE expires_at<=?').bind(rt.now()).run()
+type Store = { options: { db: D1Database }; now(): number }
+/** The most rows one clean-up statement deletes. A store that fell behind catches up over many short steps,
+ * so no single DELETE holds the database while other work waits. */
+export const EXPIRE_ROWS = 500
+
+/** Call deletion and its alias-delete trigger execute in the same transaction. Oldest first; `callTool` itself
+ * treats a call past its horizon that still waits here as gone. */
+export async function expireReplayCalls(rt: Store) {
+  await rt.options.db.prepare('DELETE FROM agent_door_calls WHERE rowid IN (SELECT rowid FROM agent_door_calls WHERE expires_at<=? ORDER BY expires_at LIMIT ?)')
+    .bind(rt.now(), EXPIRE_ROWS).run()
+}
+
+/** What the window above has no use for any more, for the scheduled cleanup alone. A claim without a horizon belongs
+ * to an execution that never came back, or to a request nobody decided or settled: a request waits at most 30 days, so after
+ * two windows its yes is a window old too. A usage row counts towards its own day's limits, and proves a charge to a
+ * replay inside the window: it goes a day after that window. The audit row of each stays, and with it what a look at an
+ * interrupted yes goes by (interrupted.ts). */
+export async function expireUnansweredCalls(rt: Store) {
+  const { db } = rt.options
+  await db.batch([
+    db.prepare('DELETE FROM agent_door_calls WHERE rowid IN (SELECT rowid FROM agent_door_calls WHERE expires_at IS NULL AND created_at<=? LIMIT ?)')
+      .bind(rt.now() - 2 * REPLAY_WINDOW_MS, EXPIRE_ROWS),
+    db.prepare('DELETE FROM agent_door_usage WHERE rowid IN (SELECT rowid FROM agent_door_usage WHERE at<=? ORDER BY at LIMIT ?)')
+      .bind(rt.now() - REPLAY_WINDOW_MS - 24 * 60 * 60 * 1000, EXPIRE_ROWS),
+  ])
 }
 
 export interface Tombstone { erasure_id: string; at: string }
@@ -34,7 +56,7 @@ const quote = (name: string) => {
   if (!/^[a-z_][a-z0-9_]*$/i.test(name)) throw new Error('agent_erasure_identifier')
   return '"' + name + '"'
 }
-const parse = (value: Cell | undefined): any => typeof value === 'string' ? JSON.parse(value) : null
+const parse = (value: unknown): any => typeof value === 'string' ? JSON.parse(value) : value ?? null
 export const erasedResult = (tombstone: Tombstone): CallResult => ({ outcome: 'refused', code: 'subject_erased', decision: null, fields: { tombstone } })
 export async function replayAlias(secret: string, key: string) {
   if (secret.length < 32) throw new Error('agent_erasure_secret_required')
@@ -106,15 +128,35 @@ function replacements(table: string, row: Row, tombstone: Tombstone): Row {
   if (table === 'agent_door_agents') return { name: '', specialist: null, sponsor: '', sponsor_name: '', revoked: 1, window: 0, requests: 0, tombstone: marker }
   throw new Error('agent_erasure_unsupported_table:' + table)
 }
-// Bind cells directly: no JSON round trip for the snapshot or retained text.
+/** The fields of one stored JSON text that a redaction still reads. */
+interface Fields { [key: string]: Fields | true }
+const AGENT: Fields = { agent: { id: true } }
+const RETAINED: Fields = { tool: true, classes: true, outcome: true, state: true, code: true, role: true, organisation_id: true,
+  principal: { person: { role: true, organisationId: true }, ...AGENT }, ...AGENT, actor: AGENT, tombstone: true }
+/** What `replacements` reads of a row. A stored answer can fill a whole row, so its words never leave the database:
+ * only these small parts are read and compared. */
+const READS: Record<string, Fields> = {
+  agent_door_calls: { agent: true, key: true, decision_id: true, state: true, expires_at: true, outcome: { fields: { tombstone: true } } },
+  agent_door_audit: { id: true, at: true, classes: true, row: { ...RETAINED, decision: true } },
+  agent_door_approvals: { state: true, approvals: true, saved: { ...RETAINED, expires_at: true } },
+  agent_door_reviews: { state: true, saved: RETAINED },
+  agent_door_events: { id: true, event: { ...RETAINED, at: true } },
+  agent_door_usage: { classes: true },
+  agent_door_agents: { tombstone: true },
+}
+const pick = (text: string, fields: Fields, path = '$'): string => 'json_object(' + Object.entries(fields).map(([key, inner]) =>
+  `'${key}',` + (inner === true ? `json_extract(${text},'${path}.${key}')` : pick(text, inner, `${path}.${key}`))).join(',') + ')'
+/** One JSON text of those parts, the same for the read and for the check inside the batch. */
+const parts = (table: string) => 'json_object(' + Object.entries(READS[table] ?? {}).map(([column, fields]) =>
+  `'${column}',` + (fields === true ? quote(column) : pick(quote(column), fields))).join(',') + ')'
+
 // Group only whole rows, within D1's parameter and aggregate value budgets.
 function* bindingGroups(rows: Cell[][]) {
   const encoder = new TextEncoder()
   let group: Cell[][] = [], count = 0, bytes = 0
   for (const row of rows) {
     const size = row.reduce<number>((sum, cell) => sum + (typeof cell === 'string' ? encoder.encode(cell).length : 8), 0)
-    if (row.length > 100 || size > 2_000_000) throw new Error('agent_erasure_row_too_large')
-    if (count + row.length > 100 || bytes + size > 2_000_000) {
+    if (group.length && (count + row.length > 100 || bytes + size > 2_000_000)) {
       yield group
       group = []
       count = bytes = 0
@@ -184,19 +226,17 @@ export async function agentErasureStatements(input: {
       if (!(key in subject)) throw new Error('agent_erasure_subject_value:' + key)
       return subject[key]!
     })
-    const rows = (await db.prepare('SELECT rowid AS _rowid,* FROM ' + quote(item.table) + ' WHERE ' + item.match!.sql).bind(...params).all<Row>()).results
-    return { item, params, rows }
+    const found = (await db.prepare('SELECT rowid AS _rowid,' + parts(item.table) + ' AS _parts FROM ' + quote(item.table) + ' WHERE ' + item.match!.sql).bind(...params).all<{ _rowid: number; _parts: string }>()).results
+    return { item, params, found, rows: found.map((row): Row => ({ ...JSON.parse(row._parts), _rowid: row._rowid })) }
   }))
   // No new guard table: use SQLite's malformed-JSON assertion inside the native batch.
-  for (const { item, params, rows } of selections) {
+  for (const { item, params, found, rows } of selections) {
     out.push(db.prepare('SELECT CASE WHEN (SELECT json_group_array(rowid) FROM (SELECT rowid FROM ' + quote(item.table) + ' WHERE ' + item.match!.sql + ' ORDER BY rowid))=? THEN 1 ELSE json_extract(\'[]\', \'$[agent_erasure_scope_changed\') END')
       .bind(...params, JSON.stringify(rows.map(row => row._rowid).sort((a, b) => Number(a) - Number(b)))))
-    const equal = item.columns.map(column => quote(column) + ' IS ?').join(' AND ')
-    const unchanged = 'EXISTS(SELECT 1 FROM ' + quote(item.table) + ' WHERE rowid=? AND ' + equal + ')'
-    for (const group of bindingGroups(rows.map(row => [row._rowid!, ...item.columns.map(column => row[column]!)]))) {
-      const checks = group.map(() => unchanged).join(' AND ')
-      out.push(db.prepare(`SELECT CASE WHEN ${checks} THEN 1 ELSE json_extract('[]', '$[agent_erasure_scope_changed') END`)
-        .bind(...group.flat()))
+    for (const group of bindingGroups(found.map(row => [row._rowid, row._parts]))) {
+      out.push(db.prepare(`WITH seen(rid,parts) AS (VALUES ${group.map(() => '(?,?)').join(',')})
+        SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM seen LEFT JOIN ${quote(item.table)} now ON now.rowid=seen.rid WHERE ${parts(item.table)} IS NOT seen.parts)
+        THEN 1 ELSE json_extract('[]', '$[agent_erasure_scope_changed') END`).bind(...group.flat()))
     }
   }
   if (refs.length || selections.some(selection => selection.rows.length)) out.push(...await input.checkpoint())

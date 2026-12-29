@@ -12,10 +12,18 @@ The agent makes an empty file that only its own user account can read (mode 0600
 
 ## The owner’s steps
 
-1. Open `/agents/keys` as the owner. **If you see Mail me a link, stop there.** On 0.4.72 it fails before sending. Do not retry or share a sign-in. If you cannot stop a key, tell the maintainer. Continue only if your own verified session already offers key creation.
+1. Open `/agents/keys` as the owner. **If you see Mail me a link, stop there.** It can fail before sending. Do not retry or share a sign-in. If you cannot stop a key, tell the maintainer. Continue only if your own verified session already offers key creation.
 2. Give the key a name, such as “Move from Pipedrive”, choose **Look and work** and the shortest time that covers the move.
 3. Copy the key, open the agent’s file, paste, save. Nothing else may stand in the file. Orbit shows the key only once.
 4. Copy something else, so that the key is no longer what you paste next.
+
+## Replace an existing key
+
+On **Agents → Keys**, match the owner, agent and full key ID. Check the actual client profile privately. An older entry may be called `orbit` or have a custom name. A suggested name alone cannot identify it. **Replace** retires that key and keeps the same agent and its current access limits. Making a key with the same name creates a separate agent. **Stop** ends access for that agent, including its replacement.
+
+If the answer is lost or another view already replaced the key, reload Keys. Check the full ID and which key replaced it. Only replace the confirmed active one. Stop the confirmed agent if exposed. A key appears once. Leave unrelated or uncertain client entries untouched. Removing an entry alone does not stop access.
+
+For Claude Code, use only the current setup block in an interactive Bash or zsh terminal. Wait for the hidden prompt, then paste **Key** separately. Do not use an old command. Protect the clipboard, private client files, history and backups. The Codex configuration contains the key.
 
 ## While it is in use
 
@@ -25,7 +33,7 @@ On a Business-linked installation the owner can pause imports under **Records co
 
 ## At the end
 
-1. Press **Stop** beside the key on `/agents/keys`.
+1. Press **Stop** for the confirmed agent on `/agents/keys`.
 2. Confirm revocation on the page and remove the private file. Signing out or deleting the file alone leaves the key active.
 3. Decide how long the agent keeps the receipt. It names customers, and `undo` needs it.
 

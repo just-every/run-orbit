@@ -1,15 +1,14 @@
 # Agents in Orbit
 
-## Before loading or sending on Orbit 0.4.72
+## Before loading or sending on Orbit 0.4.73
 
-These checks replace earlier blanket warnings, including the one in
-`orbit.outreach.record_returned`. They grant no access or approval.
+These checks replace earlier blanket warnings. They grant no access or approval.
 
 - **No prior erasures on a fresh installation?** You can load lists.
   Preserve stops. The business decides when to send for each eligible
   person under current permissions, policy and required review.
 - **Anyone erased?** Before preview or load, exclude them at source,
-  including earlier addresses, new IDs and linked records. Pause forms,
+  including former and alternate addresses, new IDs and linked records. Pause forms,
   mail and calendar pulls and any other intake you cannot screen.
 - **Updated from 0.4.68 or earlier?** Before sending, [check stops once
   against originals](../MIGRATION-RECOVERY.md#check-stops-and-erased-people).
@@ -17,13 +16,14 @@ These checks replace earlier blanket warnings, including the one in
   every sender and relay.
 - **Temporary then permanent return on the same message?** Even without
   erasures, [check the actual contact and every sender](#record-an-email-that-came-back).
-  `stopped: true` can appear without a contact stop.
+  Earlier reports can say `stopped: true` without a contact stop.
 
 Keep affected or uncertain recipients paused. Respect refusals and leave
 ambiguous replies to the owner even if `can_answer` is true. Never retry,
 switch channels, recreate a person, reset stops or assume consent.
 
 Updating an installation? [Isolate before starting](../MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest).
+[Apply 0116 before cleanup](../MIGRATION-RECOVERY.md#preserve-mail-decisions).
 Keep old writers stopped and agents, timers, **Process due runs**, imports
 and decisions paused through reconciliation. Reads can change history. Have the owner check
 Workflows and deal Activity first with one updated writer on the current store.
@@ -55,8 +55,8 @@ scheduling, calls, marketing, provider sync, access and erasure.
 For a [move key](../tools/agent-key.md), use the shortest approved term.
 On `/agents/keys`, press **Stop** when finished. Signing out leaves it active.
 
-**If you see Mail me a link on `/agents/keys`, stop there.** In
-0.4.72 the button fails before sending the link.
+**If you see Mail me a link on `/agents/keys`, stop there.**
+The button can fail before sending the link.
 Leave the move paused and tell the maintainer if you cannot stop a key.
 Never share an owner’s sign-in.
 
@@ -72,6 +72,35 @@ A key follows company policy. It cannot send mail, read the private Capture
 address, publish a form or start or stop a workflow. Leave drafts unsent.
 The keys page shows each agent’s last activity. Losing the owner role ends
 the key. Restored copies have no keys.
+
+[Replace a key](../tools/agent-key.md#replace-an-existing-key) for the same
+agent by its full ID. Stop ends that agent’s access. A new key with the same
+name belongs to a different agent. Wait for the hidden prompt in the current
+Claude Code setup. Never reuse earlier commands.
+
+### Follow a request through an interruption
+
+Keep a random, opaque idempotency key with each intent across restarts.
+Names, addresses and wording do not belong in keys. The key can survive
+closure in history. A different intent needs its own key even for a name
+you have seen before. Check the original destination and receipt when an
+effect is uncertain. Do not repeat the write or mint a new key to find out.
+
+While your own request waits, use `orbit.approvals.withdraw` with its ID or
+URL to take it back. This cannot recall an action already admitted. Open
+the waiting request to see the proposed content. Closed views omit preview
+text. Reasons, results and older stored labels can still identify people.
+A late answer cannot turn expiry into permission to try again.
+
+Respect `draft_declined` even for the same addressed words on another draft.
+For `draft_refusal_unknown`, keep automatic contact off for the person, or
+throughout the installation if the recipient cannot be identified. An archive
+does not transfer private decisions. Reconcile the original history first.
+
+On return, check the completion and seller in `orbit.records.history`.
+An edit or reassignment alone does not reopen a completed reply. Match
+new replies by signal ID. For a move, check the source, booking ID and
+new start in `orbit.sales.list`. A previous cancellation stays in Activity.
 
 ## Move in from another CRM
 
@@ -102,8 +131,8 @@ resume, undo, replay or restore an older copy to investigate.
 [Check receipts and returns with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid)
 for reports through 0.4.70. Activity alone gives no deal or campaign credit.
 A [paused return](../MIGRATION-RECOVERY.md#going-back) to original signed
-0.4.71 with its own lock on the same isolated current store removes the
-payment comparison from Lead sources. Keep every hold.
+0.4.72 with its own lock is for inspection on the same isolated current store
+only. Keep 0116, erasures and every hold. No old writers or setup.
 
 Use the [move guide](imports/MOVING.md#check-an-earlier-move) to review an
 earlier move. For file formats see [HubSpot](../tools/hubspot-move.md),
@@ -317,12 +346,13 @@ send messages, change someone's contact preference or set up a provider.
    - `name`, `email`, `phone` and `job_title` go to the contact by their ID.
    - `{"id":"message","label":"What do you need?","required":true}`: only the ID
      `message` shows the person’s own words in Activity.
-   - `{"id":"firm","label":"Your firm","required":false,"mapping":{"recordType":"company","field":"name"}}`
-     names the company. Without it a new company is named after its email domain.
+   - To name the company, use `id` of `firm`, label it `Your firm`, set
+     `required` to `false` and map it to `recordType` of `company` and
+     `field` of `name`. Without it a new company is named after its email domain.
      An address at a public mail service, such as Gmail, never creates a company;
      the firm then stays in the submission, and somebody adds the company by hand.
-   - `{"recordType":"opportunity","field":"custom.service"}` as the `mapping` of a
-     picklist keeps the choice on the deal. A new deal has no amount until
+   - To keep a picklist choice on the deal, set its `mapping` to
+     `recordType` of `opportunity` and `field` of `custom.service`. A new deal has no amount until
      somebody enters one.
 
 3. Call `orbit.forms.compile` with `forms:write`, a fresh key, `formId`,
@@ -2074,7 +2104,8 @@ A bounce alone cannot establish a personal refusal.
 (`4.x.x`) return can mark it bounced without stopping the person. If a
 permanent (`5.x.x`) return follows for **that same message**, 0.4.72 can
 say `changed: false` and `stopped: true` without writing the contact stop.
-Even without erasures, check **Do not contact** on the actual contact and
+Orbit 0.4.73 applies the later stop to the linked contact and reports the
+actual status. It does not replay older returns. Check **Do not contact** and
 verify every sender and relay. Keep affected or uncertain recipients paused.
 Never retry the report or send, change addresses or switch channels.
 [Report gaps to the owner](#carry-stops-between-the-companys-tools).
@@ -2898,6 +2929,7 @@ operation is added by these tools; broader SURFACE-007 remains unqualified.
 
 | Tool | Scope | Possible classes |
 | --- | --- | --- |
+| `orbit.approvals.withdraw` | — | — |
 | `orbit.assistance.generate` | `drafts:write` | external, sensitive |
 | `orbit.assistance.preview` | `drafts:read` | standard, sensitive |
 | `orbit.briefs.read` | `briefs:read` | standard |

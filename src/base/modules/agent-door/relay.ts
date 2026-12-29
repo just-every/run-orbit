@@ -11,7 +11,7 @@ const claims = ['v', 'iss', 'aud', 'sub', 'business', 'after', 'limit', 'iat', '
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 interface FeedRow {
   business: string | null; head: number; sequence: number | null; row: string | null
-  approval_state: string | null; expires_at: string | null; review_state: string | null
+  approval_state: string | null; expires_at: string | null; yes_at: string | null; review_state: string | null
 }
 
 export async function pullBody(request: Request): Promise<string | null> {
@@ -23,7 +23,7 @@ export async function pullBody(request: Request): Promise<string | null> {
   } catch { return null }
 }
 
-function project(record: FeedRow, now: number) {
+function project(record: FeedRow, now: number, asks: boolean) {
   const row = JSON.parse(record.row!) as AuditRow
   const common = { id: row.id, seq: record.sequence!, at: row.at, tool: row.tool,
     classes: row.classes.map(item => item.class), disposition: row.decision, agent: row.agent.id }
@@ -33,14 +33,17 @@ function project(record: FeedRow, now: number) {
   return { ...common, outcome: row.outcome, code: row.code && /^[a-z][a-z0-9_]{0,63}$/.test(row.code) ? row.code : null,
     revision: row.revision, consent: row.consent, execution_of: row.decision_id, replay_of: row.replay_of,
     approval: record.approval_state === null ? null : {
-      state: approvalState(record.approval_state!, record.expires_at!, now),
+      // A Business that may only ask has no other way to link to the request it counts.
+      ...(asks && row.approval ? { id: row.approval.id } : {}),
+      state: approvalState(record.approval_state!, record.expires_at!, now, record.yes_at),
       expires_at: record.expires_at,
     }, review: record.review_state === null ? null : { state: record.review_state },
     resources, resource_count: Math.max(resources.length, row.tool === 'resources/read' ? links.length : row.resource_count ?? links.length) }
 }
 
-/** A signed Business pull; no credential, person session or outbound request. */
-export async function relayDecisions(rt: Runtime, request: Request): Promise<Response> {
+/** A signed Business pull; no credential, person session or outbound request. `bound`: the Business of a tool that holds no policy of
+ * it, because it lets it ask and not enter (modules/business-access). */
+export async function relayDecisions(rt: Runtime, request: Request, bound: string | null = null): Promise<Response> {
   if (request.method !== 'POST') return error('method_not_allowed', 405)
   const pull = await pullBody(request)
   if (pull === null) return error('relay_invalid')
@@ -58,16 +61,15 @@ export async function relayDecisions(rt: Runtime, request: Request): Promise<Res
   // One snapshot and one indexed feed range read, including empty pages and the
   // current pairing. Join only public state from approvals and reviews.
   const records = (await db.prepare(`SELECT context.business,head.head,feed.sequence,a.row,
-      p.state AS approval_state,json_extract(p.saved,'$.expires_at') AS expires_at,v.state AS review_state
-    FROM (SELECT json_extract(envelope,'$.business') AS business,envelope FROM agent_door_state WHERE id=1) context
-    CROSS JOIN (SELECT COALESCE(MAX(sequence),0) AS head FROM agent_door_relay WHERE business=?) head
-    LEFT JOIN (SELECT sequence,decision_id FROM agent_door_relay WHERE business=? AND sequence>? ORDER BY sequence LIMIT ?) feed ON 1=1
+      p.state AS approval_state,json_extract(p.saved,'$.expires_at') AS expires_at,json_extract(p.approvals,'$[#-1].at') AS yes_at,v.state AS review_state
+    FROM (SELECT COALESCE(?1,(SELECT json_extract(envelope,'$.business') FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.iss')=?5
+      AND json_extract(envelope,'$.aud')=?6 AND json_extract(envelope,'$.sub')=?7)) AS business) context
+    CROSS JOIN (SELECT COALESCE(MAX(sequence),0) AS head FROM agent_door_relay WHERE business=?2) head
+    LEFT JOIN (SELECT sequence,decision_id FROM agent_door_relay WHERE business=?2 AND sequence>?3 ORDER BY sequence LIMIT ?4) feed ON 1=1
     LEFT JOIN agent_door_audit a ON a.id=feed.decision_id
     LEFT JOIN agent_door_approvals p ON p.id=json_extract(a.row,'$.approval.id')
     LEFT JOIN agent_door_reviews v ON v.id=json_extract(a.row,'$.review.id')
-    WHERE json_extract(context.envelope,'$.iss')=? AND json_extract(context.envelope,'$.aud')=?
-      AND json_extract(context.envelope,'$.sub')=?
-    ORDER BY feed.sequence`).bind(value.business, value.business, value.after, value.limit,
+    ORDER BY feed.sequence`).bind(bound, value.business, value.after, value.limit,
       value.iss, value.aud, value.sub).all<FeedRow>()).results
   if (records[0]?.business !== value.business || !await businessRunning(rt.options.people)) return new Response(null, { status: 404 })
   const head = records[0]!.head, decisions: ReturnType<typeof project>[] = []
@@ -77,7 +79,7 @@ export async function relayDecisions(rt: Runtime, request: Request): Promise<Res
     // A relay row whose audit row is gone (a restore that archived the audit) has nothing to serve but was
     // scanned: pass it, or a page of them leaves the cursor still and `more` true forever.
     if (record.row === null) { cursor = record.sequence; continue }
-    const decision = project(record, now)
+    const decision = project(record, now, bound !== null)
     const bytes = encoder.encode(JSON.stringify(decision)).byteLength
     // An empty envelope includes the brackets; each preceding decision adds one
     // comma. Measure cursor/more for this candidate so page edges stay identical.

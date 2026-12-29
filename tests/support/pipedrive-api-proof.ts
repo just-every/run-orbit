@@ -66,8 +66,29 @@ export async function pipedriveApiProof(f:Fixture,progress:(phase:string)=>void=
  progress('Erasure withdrew source snapshots, saved reviews and replay authority.');
  const archive=await publicArchive({...f,request});assert.ok(!JSON.stringify(archive).includes(token));assert.ok(!JSON.stringify(archive).includes(credential!.ciphertext));assert.ok(!JSON.stringify(archive).includes('crm_import_pipedrive'));
  await restoredPipedriveAuthority(archive,security,again.id,fresh.id);progress('The actual exported archive restored with no provider credential, pull or saved-review authority.');
- // A known provider revocation invalidates earlier ready pulls and their saved Apply authority.
- await connect();let authorized=await json(api('/pulls','POST'));for(let page=0;page<20&&authorized.state!=='ready';page++)authorized=await json(api(`/pulls/${authorized.id}/advance`,'POST'));
+ // Reconnecting cannot import the erased person from a fresh page either.
+ await connect();
+ let mixed=await json(api('/pulls','POST'));
+ for(let page=0;page<20&&mixed.state==='pulling';page++)mixed=await json(api(`/pulls/${mixed.id}/advance`,'POST'));
+ assert.equal(mixed.state,'failed');assert.match(mixed.error,/1 source row.*prior erasure/);
+ assert.equal(mixed.counts.persons,undefined);
+ assert.equal((await api(`/pulls/${mixed.id}/preview`,'POST',mapping)).status,409);
+ assert.ok(!JSON.stringify((await f.db.prepare('SELECT snapshot_json FROM crm_import_pipedrive_pulls').all()).results).includes(network.address(23)));
+ // Removing the person alone leaves a deal with an explicit buyer ID.
+ // Even a deal rejected earlier for its currency must stay out of custody.
+ network.snapshot.persons=network.snapshot.persons.filter(person=>person.id!==23);
+ let linked=await json(api('/pulls','POST'));
+ for(let page=0;page<20&&linked.state==='pulling';page++)linked=await json(api(`/pulls/${linked.id}/advance`,'POST'));
+ assert.equal(linked.state,'failed');assert.equal(linked.resource,'deals');
+ assert.equal(linked.counts.persons,2);assert.equal(linked.counts.deals,undefined);
+ assert.match(linked.error,/1 source row.*prior erasure/);
+ // Exclude the deal and both notes at source. Revocation must still
+ // invalidate the remaining customers' saved Apply authority.
+ network.snapshot.deals=network.snapshot.deals.filter(deal=>deal.person_id!==23);
+ network.snapshot.notes=network.snapshot.notes.filter(note=>note.person_id!==23&&note.deal_id!==33);
+ let authorized=await json(api('/pulls','POST'));for(let page=0;page<20&&authorized.state!=='ready';page++)authorized=await json(api(`/pulls/${authorized.id}/advance`,'POST'));
+ assert.equal(authorized.state,'ready',authorized.error);
+ assert.equal(authorized.counts.persons,2);assert.equal(authorized.counts.deals,2);assert.equal(authorized.counts.notes,2);
  const reviewed=await json(api(`/pulls/${authorized.id}/preview`,'POST',mapping));
  network.setRevoked(true);let revoked=await json(api('/pulls','POST'));revoked=await json(api(`/pulls/${revoked.id}/advance`,'POST'));assert.equal(revoked.state,'permission_refused');assert.match(revoked.error,/read permission/);
  assert.equal((await api('/pulls','POST')).status,409);assert.equal((await request(`imports/${reviewed.id}/apply`,'POST',{fingerprint:reviewed.fingerprint,confirmed:true})).status,409);assert.equal((await json(await request(`imports/${reviewed.id}`))).rows,undefined);assert.equal(await f.db.prepare('SELECT count(*) n FROM crm_import_pipedrive_connections').first('n'),0);

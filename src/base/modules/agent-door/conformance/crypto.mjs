@@ -23,7 +23,7 @@ export async function accessToken(context, overrides = {}) {
   : [...context.surface.tools.map(tool => tool.scope), ...(context.resourceScopes ?? []), 'events:read'];
  return signJws(context.signer.privateKey, context.signer.kid, 'at+jwt', {
   iss: context.signer.issuer, aud: `${context.origin}/mcp`, sub: context.person.sub, email: context.person.email.toLowerCase(),
-  act: { sub: context.agentId, name: 'Agent door conformance', specialist: context.surface.specialist }, client_id: 'rer-agent-conformance',
+  act: { sub: context.agentId, name: 'Automatic check of this app', specialist: context.surface.specialist }, client_id: 'rer-agent-conformance',
   scope: [...new Set(scopes)].join(' '), business: context.business,
   consent: context.consent, jti: randomUUID(), iat, exp: iat + 300, ...overrides,
  });

@@ -42,10 +42,14 @@ const says: Record<ImportState, string> = {
   ended: 'The link to your Business ended, so no records come in. You can turn this on again for this app’s own agents.',
   deployment: 'Turned off where this app is deployed.',
 }
-/** The switch on the owner's Agents page. An app without a Business link shows none. */
+/** Whether records can come in here at all: the app passes `imports`, marks a call with it or has an import-kit door. */
+const takesImports = async (rt: Runtime): Promise<boolean> => rt.options.imports !== undefined || rt.tools.some(tool => tool.imports)
+  || await rt.options.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ik_door_settings'").first() !== null
+/** The switch on the owner's Agents page. An app without a Business link shows none, nor does one that takes no records in. An
+ * owner who turned it off still finds the way back. */
 export async function importSection(rt: Runtime): Promise<string> {
   const now = await state(rt)
-  if (now === null) return ''
+  if (now === null || now !== 'off' && !await takesImports(rt)) return ''
   const to = now === 'off' || now === 'ended' ? 'on' : 'off'
   const button = now === 'deployment' ? '' : `<form action="/agents/api/imports/${to}" method="post" data-json-action><button type="submit" class="secondary" data-imports-action="${to}">Turn ${to}</button></form>`
   return `<section aria-labelledby="imports-title" data-imports="${now}"><h2 id="imports-title">Records coming in</h2><p>${says[now]}</p>${button}</section>`

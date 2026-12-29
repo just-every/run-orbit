@@ -7,6 +7,7 @@ import { eventsTool, appendEvents } from './events.ts'
 import { guardImports } from './import-switch.ts'
 import { personDoor } from './person-doors.ts'
 import { agentPage } from './pages.ts'
+import { approvalWaits } from './approvals.ts'
 import { agentDecision } from './wire.ts'
 import { mcp } from './transport.ts'
 import { adoptPolicy, policyState } from './policy-store.ts'
@@ -15,12 +16,15 @@ import { callTool } from './pipeline.ts'
 import { revoked } from './execution.ts'
 import { json } from './errors.ts'
 import { relayDecisions } from './relay.ts'
+import { PRESS_PATH } from './native-press-wire.ts'
+import { relayNativePress } from './native-press.ts'
 import { NATIVE_APPROVAL_READ_PATH, relayNativeApproval } from './native-approval-read.ts'
 import { STANDING_READ_PATH, relayStanding } from './standing-wire.ts'
 import { INSTALLER_GRANT_PATH, issueInstallerGrant, validateInstaller } from './installer-grants.ts'
-import { expireReplayCalls as expireCalls } from './erasure.ts'
+import { expireReplayCalls as expireCalls, expireUnansweredCalls } from './erasure.ts'
 import { dropFinishedPayloads } from './held-payload.ts'
 import { BEARER_MAX_LIFETIME_SECONDS } from './bearer-lifetime.ts'
+import { ACTIVITY_PAGE } from './activity-page.ts'
 import { OWN_KEYS_PAGE, validateOwnKeys, withOwnKeys } from './own-keys.ts'
 
 export { REPLAY_WINDOW_MS, agentErasureStatements, checkAgentArtifacts, relatedDecisions } from './erasure.ts'
@@ -32,12 +36,13 @@ export { defineTool } from './registry.ts'
 export { approvalStages } from './approval-stages.ts'
 export { prepareBearerWrite } from './native-write.ts'
 export { preparedRead } from './prepared-read.ts'
-export { outsideTool, type OutsideEvent, type OutsideRead } from './outside.ts'
+export { outsideTool, type OutsideClosed, type OutsideEvent, type OutsideRead } from './outside.ts'
 export { reviewedSnapshot, reviewGuard, type ReviewSnapshot } from './reviews.ts'
 export { INSTALLER_GRANT_PATH, INSTALLER_GRANT_TYPE } from './installer-grants.ts'
 export { ToolRefusal } from './errors.ts'
 export { answerFor, doorAnswers, type AnswerEntry, type DoorAnswer } from './answers.ts'
 export { operatorAuthPeople, operatorPolicyRefs } from './operator-people.ts'
+export { ownAiHeld, ownAiHeldSql, letOwnAiGoOn, type OwnAiHeld, type OwnAiLink } from './own-ai.ts'
 export type * from './types.ts'
 export type { DiscoveryPrincipal } from './tool-list.ts'
 export type { OwnKeyOptions } from './own-keys.ts'
@@ -45,11 +50,13 @@ export type { ClassId, ClassFacts } from './policy/catalogue.ts'
 
 /** Whether this door answers a path. Route on it, and a later door needs no new route. An app that serves more `paths` adds its own. */
 export const isAgentDoorPath = (path: string) => path === '/mcp' || path === '/agents' || path.startsWith('/agents/') || path.startsWith('/.well-known/oauth-protected-resource') ||
-  ['/api/rer/agent-decisions', '/api/rer/agent-policy', ACCESS_REVOCATION_PATH, INSTALLER_GRANT_PATH, NATIVE_APPROVAL_READ_PATH, STANDING_READ_PATH].includes(path)
+  ['/api/rer/agent-decisions', '/api/rer/agent-policy', ACCESS_REVOCATION_PATH, INSTALLER_GRANT_PATH, NATIVE_APPROVAL_READ_PATH, PRESS_PATH, STANDING_READ_PATH].includes(path)
 
-/** For the app's scheduled cleanup: forget answers past the replay window and the contents of held calls that can no longer run. */
+/** For the app's scheduled cleanup: forget answers past the replay window, with the claims and usage that ended long before it, and
+ * the contents of held calls that can no longer run. */
 export async function expireReplayCalls(rt: Parameters<typeof dropFinishedPayloads>[0]) {
   await expireCalls(rt)
+  await expireUnansweredCalls(rt)
   await dropFinishedPayloads(rt)
 }
 
@@ -72,16 +79,17 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
   return {
     async handle(request) {
       const path = new URL(request.url).pathname
-      if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'], ...(options.trust ? { bearer_max_lifetime_seconds: BEARER_MAX_LIFETIME_SECONDS } : {}) })
+      if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], ...(options.businessAccess && (options.trust || options.businessAccess !== 'enter') ? { rer_business_access: options.businessAccess, ...(options.businessAccessEnds ? { rer_business_access_ends: options.businessAccessEnds } : {}) } : {}), scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'], ...(options.trust ? { bearer_max_lifetime_seconds: BEARER_MAX_LIFETIME_SECONDS } : {}) })
       if (path === '/api/rer/agent-decisions') return relayDecisions(rt, request)
       if (path === NATIVE_APPROVAL_READ_PATH) return relayNativeApproval(rt, request)
+      if (path === PRESS_PATH) return relayNativePress(rt, request)
       if (path === STANDING_READ_PATH) return relayStanding(rt, request)
       if (path === ACCESS_REVOCATION_PATH) return revokeAccess(rt, request)
       if (path === INSTALLER_GRANT_PATH) return issueInstallerGrant(rt, request)
       if (path === '/api/rer/agent-policy') return adoptPolicy(rt, request)
       if (path === '/mcp' || options.paths?.includes(path)) return mcp(rt, request)
       if (path.startsWith('/agents/api/')) return personDoor(rt, request)
-      if (path === '/agents' || path === OWN_KEYS_PAGE && options.ownKeys || /^\/agents\/(?:approvals|standing)\/[^/]+$/.test(path)) {
+      if (path === '/agents' || path === ACTIVITY_PAGE || path === OWN_KEYS_PAGE && options.ownKeys || /^\/agents\/(?:approvals|standing)\/[^/]+$/.test(path)) {
         if (request.method !== 'GET') return new Response(null, { status: 405 })
         const person = request.headers.has('authorization') ? null : await options.people.session(request)
         return agentPage(rt, request, person?.active ? person : null)
@@ -92,10 +100,11 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       const answered = async (result: CallResult): Promise<CallResult> => {
         if (result.outcome === 'done') return result
         const { receipt, ...answer } = result
-        const words = await explain(rt, result)
+        const words = await explain(rt, result, who.agent.id)
         return { ...answer, decision: agentDecision(result),
           ...(words?.message === undefined ? {} : { message: words.message }),
-          ...(words?.next === undefined ? {} : { next: words.next }) }
+          ...(words?.next === undefined ? {} : { next: words.next }),
+          ...(words?.owner_reads === undefined ? {} : { owner_reads: words.owner_reads }) }
       }
       const person = await options.people.person(who.person.id)
       if (!person?.active || person.id !== who.person.id) return answered({ outcome: 'refused', code: 'unauthenticated', decision: null })
@@ -109,5 +118,6 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
     async emit(event) {
       await appendEvents(rt, [{ type: event.type, uri: event.uri, actor: { kind: 'person', person: { id: event.person.id, name: event.person.name } }, data: event.data }])
     },
+    approvalWaits: ask => approvalWaits(rt, ask),
   }
 }

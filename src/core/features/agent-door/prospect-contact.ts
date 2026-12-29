@@ -36,7 +36,7 @@ import {broughtMail,contactRefusal} from './contact-refusal';
 import {mailReads} from './mail-reads';
 import {mailSince} from './mail-since';
 import {fullSeller} from './evidence';
-import {draftDeclined} from './first-drafts';
+import {addressedEmail,checkRefusals} from './draft-requests';
 import {draftRefusal} from './draft-refusal';
 import {customerSender, senderMissing} from './mail-sender';
 import {loggedContact, loggedContactFence, type LoggedContact, type LoggedReason} from '../switch-on/logged-contact';
@@ -335,7 +335,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       : research ? {reason:'first',since:null}
       : {reason:'answer',since:await root.prepare('SELECT occurred_at FROM signals WHERE id=?').bind(candidate.evidence_id).first<string>('occurred_at')};
     const logged = log && await loggedContact(root,candidate.contact_id,log.since,log.reason);
-    return {logged,log,id,revision,db,sql,input,known,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut,company,heldId};
+    const words = await digest(addressedEmail(rendered.review));
+    return {logged,log,id,revision,db,sql,input,known,history,thread,candidate,research,tokens,mail,optOutTransport,rendered,optOut,company,heldId,words};
   }
 
   type Prepared = Awaited<ReturnType<typeof prepare>>;
@@ -359,8 +360,6 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
    * timestamps, which move while an approved email waits. */
   const exact = async (prepared:Prepared) => digest({recipient:prepared.candidate.recipient,evidence:prepared.candidate.evidence_id,
     subject:prepared.rendered.review.subject,body:prepared.rendered.review.body,...outgoing(prepared)});
-  /** A request keeps no words of the email. This mark says later whether a person was asked about the same ones for the same address. */
-  const wordsLine = async ({rendered:{review}}:Prepared) => 'Words: '+await digest([review.recipientEmail,review.subject,review.body].map(text=>text.replace(/\s+/g,' ').trim().toLowerCase()));
   async function summary(prepared:Prepared) {
     const {logged,id,revision,candidate,research,known,rendered:{review},optOut,thread,company} = prepared;
     const sender = bindings.MAIL_FROM!, held = continuing || answers(prepared) ? null : (await readOldTool(root,new Date()))?.firstEmailsHeld;
@@ -392,7 +391,8 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         company ? 'Sender: the company’s name at its own domain' : `Installation sender: ${sender}`,
         ...(bindings.MAIL_REPLY_TO?[`Reply-to: ${bindings.MAIL_REPLY_TO}`]:company?['Reply-to: the company’s support email or its owner. Orbit does not see replies.']:[]),
         company ? 'Opt-out: the mail relay adds the company’s footer and a one-click unsubscribe link' : `Opt-out: ${optOut.carries?'Included':'Off under the saved one-to-one settings'}`,
-        await wordsLine(prepared),`Review fingerprint: ${fingerprint}`
+        // Keep the existing preview hash valid for people deciding across an upgrade.
+        `Words: ${prepared.words}`,`Review fingerprint: ${fingerprint}`
       ]
     };
   }
@@ -438,11 +438,13 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const write = agentDatabase(root,access,nativeActor,ctx);
     const mailWrite = isRecordMailDatabase(db) ? recordMailDatabase(write) : write;
     const approval = new ApprovalRepository(mailWrite);
+    const refusals = kept || !ctx.approvers.length ? checkRefusals(prepared,kept?.wait.at) : null;
+    const refusalGuards = () => refusals ? [refusals.guard(write)] : [];
     const immediateReview = {answers:answers(prepared),renderHash:review.reviewHash,optOut,thread:prepared.thread,guards:[
         ...(prepared.history?.guards(write,ctx.now())??[]),
         ...suppressionContextFence(write,tokens),
         ...(unlogged ? [loggedContactFence(write,candidate.contact_id,unlogged.since)] : []),
-        fence(write,prepared,ctx,prepared.heldId,ctx.now(),kept?.policy),...standingFence(write,ctx),
+        fence(write,prepared,ctx,prepared.heldId,ctx.now(),kept?.policy),...standingFence(write,ctx),...refusalGuards(),
         ...(prepared.history?.record(write,actor)??[])
       ]};
     /** A person's yes counts for this email until it may leave. */
@@ -466,7 +468,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         // The person's own page of the request links to the email that waits.
         resources:[{uri,name:'Native delivery receipt'},...(waits?[{uri:new URL(`/app/drafts/${id}`,bindings.AUTH_ORIGIN).href,name:'The email that waits'}]:[])]}};
     };
-    const checked = <T>(work:Promise<T>) => work.catch(async error=>{await assertStanding(root,ctx);throw error;});
+    const checked = <T>(work:Promise<T>) => work.catch(async error=>{await assertStanding(root,ctx);await refusals?.assert(root);throw error;});
     const approval_ = {now,messageIdDomain:mail.messageIdDomain,optOutTransport,optOutOrigin:mail.optOutOrigin};
     if (later) {
       const waiting = {...immediateReview,wait:{later,approved:await yes()}};
@@ -501,7 +503,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
         const committed = await mailWrite.batch([
           ...guards,optOutGuard!,...suppressionContextFence(write,tokens),
           ...(prepared.history?.guards(write,at)??[]),...(unlogged ? [loggedContactFence(write,candidate.contact_id,unlogged.since)] : []),
-          fence(write,prepared,ctx,message.id,at,kept?.policy),...standingFence(write,ctx),native,
+          fence(write,prepared,ctx,message.id,at,kept?.policy),...standingFence(write,ctx),...refusalGuards(),native,
           ...(route?[returnRouteStatement(mailWrite,message.id,route,new Date(at).toISOString())]:[])
         ]);
         return Boolean(committed.at(route?-2:-1)?.meta.changes);
@@ -528,6 +530,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const logged = unlogged && await loggedContact(root,candidate.contact_id,unlogged.since,unlogged.reason);
       if (logged) throw alreadyContacted({...prepared,logged},ctx.approvers.length>0);
       await assertStanding(root,ctx);
+      await refusals?.assert(root);
     }
     // The company's mail relay turned it back for a while. A person has said yes to it, so it waits for that too.
     if (submitted.state==='draft' && ctx.approvers.length) {
@@ -569,6 +572,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       now:Date.now,emit:(type,uri,data)=>{events.push({type,uri,...(data?{data}:{})});}};
     const prepared = await prepare(wait.args,ctx,message.id);
     if ((prepared.logged ? loggedLine(prepared.logged) : null)!==wait.logged) throw alreadyContacted(prepared,true);
+    await checkRefusals(prepared,wait.at).assert(root);
     if (await exact(prepared)!==wait.exact) return endWait(db,message.id,'The email or how it is sent changed after the yes.');
     const again = async () => {
       const later = await sendingWindow(prepared,wait.person,new Date());
@@ -588,7 +592,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
 
   // The shared door rechecks the display summary on approval. Keep the same
   // exact review through run() for immediate and review dispositions too.
-  const reviews = new WeakMap<Record<string,unknown>,string>();
+  const reviews = new WeakMap<Record<string,unknown>,{fingerprint:string;addressed:string[]}>();
   return {tool:defineTool({
     ...(continuing ? conversationTool : {
       name,scope:'outreach:send',title:'First email or enquiry answer',
@@ -605,7 +609,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     },
     reads:async(args,ctx)=>{
       await admit(ctx);
-      return mailReads(root,args);
+      return mailReads(root,args,ctx,reviews.get(args)?.addressed);
     },
     classify:async(args,ctx,completed)=>{
       if (completed) {
@@ -622,18 +626,18 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
       const prepared = await prepare(args,ctx);
       await approvedKnowing(prepared,ctx);
       const display = await summary(prepared);
-      if (continuing) reviews.set(args,display.items.at(-1)!);
+      reviews.set(args,{fingerprint:display.items.at(-1)!,addressed:addressedEmail(prepared.rendered.review)});
       return display;
     },
     run:async(args,ctx)=>{
       const prepared = await prepare(args,ctx);
       if (prepared.logged && !ctx.approvers.length) throw alreadyContacted(prepared);
-      if (!ctx.approvers.length && await draftDeclined(root,prepared.id,prepared.revision,await wordsLine(prepared))) throw refused('draft_declined');
+      if (!ctx.approvers.length) await checkRefusals(prepared).assert(root);
       await approvedKnowing(prepared,ctx);
       const later = await sendingWindow(prepared,ctx.person.id,new Date(ctx.now()));
       // Nobody said yes to this one, so nothing is kept. The agent sends it when the time comes.
       if (later && !ctx.approvers.length) throw refused(later.code,later.details ?? {reason:later.reason,retry_at:later.retryAt});
-      if (continuing && reviews.get(args)!==(await summary(prepared)).items.at(-1)) throw refused('approval_evidence_changed');
+      if (continuing && reviews.get(args)?.fingerprint!==(await summary(prepared)).items.at(-1)) throw refused('approval_evidence_changed');
       if (ctx.approvers.length) {
         const expected = (await summary(prepared)).items.at(-1);
         const exact = await root.prepare(`SELECT 1 FROM agent_door_approvals a,json_each(a.saved,'$.summary.items') item

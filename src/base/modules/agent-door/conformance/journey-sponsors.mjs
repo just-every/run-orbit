@@ -50,7 +50,7 @@ export async function journeySponsors(c, sponsors, initializeAgent) {
   if (agent?.revoked || typeof id !== 'string' || !id || ids.has(id)) throw new Error(`No distinct native sponsor binding for ${label}.`);
   ids.add(id);
   actor.sponsor.id = id;
-  actor.principal = { agent: { id: actor.agentId, name: 'Agent door conformance', specialist: c.surface.specialist },
+  actor.principal = { agent: { id: actor.agentId, name: 'Automatic check of this app', specialist: c.surface.specialist },
    clientId: 'rer-agent-conformance', consent: actor.consent, sponsor: id };
  }
  c.actors = actors;

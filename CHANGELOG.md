@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.73 — 2026-12-29
+
+**Picking up a deal?** Check NOW and the deal’s Activity. A completed reply stays with the seller who handled it through reassignment and a month away. A new reply has its own signal ID and can still need an answer. When a cancelled meeting moves, the deal shows the new start when known and labels the time of the change. Check the booking ID in the calendar. The earlier cancellation stays in Activity. Check separate bookings separately.
+
+**Who may be contacted?** A permanent return after a temporary one on the same message now stops the linked contact. Older reports can say `stopped: true` without a stop. Reconcile the originals, actual contacts, prior stops, current, former and alternate addresses, all senders and any relay. A bounce alone proves no personal refusal. Keep affected or uncertain recipients paused across channels. Never replay reports, lift a stop or infer permission from a list.
+
+- Exclude erased people, related history and changed IDs at source before preview or load. Pause unscreened intake, including forms and connected pulls. File and pasted lists omit recognised erasures. A manually typed new opportunity can still create a fresh **Do not contact** record. If an addition or contact status is uncertain, check Records before doing anything else.
+- Opening a saved HubSpot or Pipedrive pull or review can withdraw it, including a match only in a secondary address. Check partial and complete pulls. Reconcile previously applied copies and retained originals privately. Missing source fields, lost alternate addresses and erased decisions cannot be recovered automatically.
+- On Agents → Keys, replace the confirmed key to keep the same agent. Check the sponsor, scope and full IDs after interruption. Stop ends that agent’s access. Never reuse an old setup command. Paste the key only at the current hidden prompt for Claude Code. If **Mail me a link** appears on Keys, stop there. It can fail before sending.
+- A waiting request shows the proposed work. Closed views omit preview text. Earlier labels, outcomes and reasons can remain in storage. An agent can withdraw its own waiting request. Leave expired requests expired. Keep one opaque key per intent and check an uncertain effect at its destination without replay.
+- A prior No still applies to the same addressed email on another draft. Keep automatic contact off when refusal history is unclear, across the installation if the recipient is unknown. Private decisions stay with the installation. Reconcile them separately after any transfer.
+
+**Upgrade under isolation.** Stop old writers, agents, imports, decisions, schedules, Process and sending. Drain and reconcile in-flight effects. Preserve the current store, lock and private history. For hosted D1, record the restore point, serving Worker and bindings and arrange a lasting copy with the owner. Apply `0116_orbit_draft_requests.sql` after 0115 **before the first request or cleanup**. Check decisions and erasures before starting one updated writer. Reads can write. Check Workflows first, then Activity, saved pulls, stops, pending mail and payment assignments. No new grant or dependency. A fresh installation without erasures can load screened lists. The business decides when to send under policy, permission and required approvals. No rollout or campaign credit.
+
+**Return only for paused inspection** if the owner requires it. Use original signed 0.4.72 and its own lock on the same isolated current store. Keep 0116, erasures, decisions and every hold. No old writers, setup or key commands. If writes cannot be excluded, stay stopped for a forward fix. Never restore an older copy or replay work. See RELEASE.md and MIGRATION-RECOVERY.md at this tag.
+
 ## 0.4.72 — 2026-12-28
 
 **Keep sending and intake off. Preserve every stop.** The hold continues, including where a prompt or guide names only 0.4.70 and 0.4.71. Do not load or reload customer lists. Skip lead and unsubscribe lists, send logs, previews, corrections, forms and automatic pulls. Leave reviews, decisions and retries paused. Keep refusals, replies and bounces private at their source. Suspend contact across channels and leave ambiguous replies for the owner. No rollout or campaign credit.

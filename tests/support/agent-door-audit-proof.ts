@@ -112,7 +112,14 @@ export async function agentAuditRetentionProof(input: {
     const originalIds = new Set(before.rows.map(row => row.id));
     assert.deepEqual(retained.rows.filter(row => originalIds.has(row.id)), before.rows,
       'revocation and a fresh sign-in retain every original audit identity, field and attribution');
-    assert.equal(retained.rows.length, before.rows.length + 1, 'the refused call adds its own audit without replacing history');
+    const added = retained.rows.filter(row => !originalIds.has(row.id));
+    assert.equal(added.length, 2, 'the owner Stop and the refused call each have their own audit');
+    const stop = added.find(row => row.tool === 'agent-door.agent.stopped');
+    assert.ok(stop);
+    assert.equal(stop.decision, 'owner');
+    assert.equal(stop.outcome, 'done');
+    assert.deepEqual(stop.sponsor, sponsor);
+    assert.deepEqual(stop.resource, {kind: 'agent', id: agent.id});
     const refusalAudit = retained.rows.find(row => row.idempotency_key === agent.id + '-revoked');
     assert.ok(refusalAudit);
     assert.equal(refusalAudit.outcome, 'refused');

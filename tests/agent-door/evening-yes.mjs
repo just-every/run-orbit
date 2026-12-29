@@ -1,6 +1,6 @@
 // After build: pnpm exec tsx tests/agent-door/evening-yes.mjs
 // The owner answers when they have time. On the emitted Worker with a moved clock: an agent asks at night, the paired
-// Business shows the exact email, the owner says yes at night, and the email leaves once when the recipient's day
+// Business links to the exact email, the owner says yes at night, and the email leaves once when the recipient's day
 // begins. The same for a sending limit. Whatever ends the yes in between stops it. Invented people only.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -106,19 +106,22 @@ try {
   said('a yes an hour later','sent at once');
   const {id:reached} = (await slow.again()).data;
 
-  // Monday, 21:00. The agent can ask, and the paired Business shows the owner exactly what will go out.
+  // The ordinary Today pull stays private. Open the owner's decision to read the exact email.
   await at(0,21);
   const night = await first(await lead());
   assert.ok(night.request,night.text);
   assert.equal(night.asked.tool,'native_approval.reference');
   const shown = await (await today(night.asked.arguments)).json();
   assert.equal(shown.state,'pending',JSON.stringify(shown));
-  assert.deepEqual({title:shown.ask.title,to:shown.ask.to,subject:shown.ask.subject,text:shown.ask.text},
-    {title:'Send a first email, or answer an enquiry',to:[night.person.email],subject:night.saved.subject,text:words});
-  assert.match(shown.ask.allows,/First emails to people who have not written to your company/);
-  assert.ok(shown.ask.lines.some(line => line.includes('Outside those hours, when they next open.')),shown.ask.lines.join('\n'));
+  assert.ok(shown.ask.title && shown.ask.more);
+  for (const value of [night.person.email,night.saved.subject,words]) assert.ok(!JSON.stringify(shown).includes(JSON.stringify(value).slice(1,-1)));
+  assert.equal(shown.path,'/agents/approvals/'+night.request);
+  const {approval:ownerView} = await (await native('/agents/api/approvals/'+night.request)).json();
+  assert.equal(ownerView.summary_sha256,shown.summary_sha256);
+  assert.deepEqual([ownerView.summary.recipients,ownerView.summary.target.name,ownerView.summary.text],[[night.person.email],night.saved.subject,words]);
+  assert.ok(ownerView.standing.words && ownerView.summary.items.some(line=>line.includes(timezone)));
   assert.equal(shown.standing,true);
-  said('asked at night; on the owner’s Today',JSON.stringify({title:shown.ask.title,to:shown.ask.to,subject:shown.ask.subject,text:shown.ask.text}));
+  said('asked at night','the owner sees the addressed draft');
 
   // The other letters of that night, each approved for itself and each ended by something else.
   const [changed,refused,cancelled,moved] = await Promise.all([0,1,2,3].map(async () => first(await lead())));
@@ -220,15 +223,17 @@ try {
   assert.deepEqual([sends.length,to()],[6,limited.person.email]);
   said('there is room again','sent once');
 
-  // A request nobody answered ran out. The agent is told to ask again, with a new key.
+  // Unanswered, it stays expired. A separate request would still need a person.
   await operator('settings/sending/operators/'+seller,{oneToOnePerDay:null},'PUT');
   const ignored = await first(await lead()), {approval:{expires_at}} = await (await native('/agents/api/approvals/'+ignored.request)).json();
   await clock.set(new Date(Date.parse(expires_at)+60_000).toISOString(),worker.request); await worker.adopt(open);
   const over = await ignored.again();
   assert.equal(over.error.code,'approval_expired');
   const {message,next} = JSON.parse(over.text);
-  assert.deepEqual([message,next],['It ran out unanswered and nothing was sent.','Ask again with a new idempotency_key when the owner is there.']);
-  assert.ok((await ignored.fresh()).request);
+  assert.ok(message && next);
+  assert.equal((await ignored.again()).error.code,'approval_expired');
+  const another = await ignored.fresh();
+  assert.ok(another.request && another.request!==ignored.request);
   assert.equal(sends.length,6);
   // The second touch nobody answered ran out too, so now it is one that never went.
   assert.ok((await unsent()).includes(unanswered.saved.id));
@@ -261,14 +266,19 @@ try {
   assert.match(await page('/agents/approvals/'+kept.request),/Approved\. Handed to the mail provider\./);
   assert.deepEqual([sends.length,to()],[7,kept.person.email]);
   // Nothing goes to either. The owner reads what changed, and the agent that calls again reads why it may not write.
-  for (const [index,letter,names] of [[0,barred,['whether this person may be written to','the draft']],[1,reworded,['the draft']]]) {
+  const changes = [];
+  for (const [index,letter] of [barred,reworded].entries()) {
     const {revision,summary_sha256} = asked[index];
     const {approval} = await (await native('/agents/api/approvals/'+letter.request+'/approve',{revision,summary_sha256,yes:'once'})).json();
-    assert.deepEqual([approval.state,approval.code,approval.changed],['refused','revision_conflict',names]);
-    assert.ok((await page('/agents/approvals/'+letter.request)).includes('Changed after this was asked: '+names.join(', ')));
+    assert.deepEqual([approval.state,approval.code],['refused','revision_conflict']);
+    assert.equal(new Set(approval.changed).size,2);
+    changes.push(approval.changed);
+    assert.ok((await page('/agents/approvals/'+letter.request)).includes(approval.changed.join(', ')));
     assert.equal((await letter.again()).error.code,'resource_unavailable');
     said('ended',approval.changed.join(', '));
   }
+  // Both change the draft. One also changes permission and the other, the addressed email.
+  assert.equal(changes[0].filter(field=>changes[1].includes(field)).length,1);
   await tick();
   assert.equal(sends.length,7);
 

@@ -19,6 +19,7 @@ const nowOpportunitySchema = z.object({
 
 const opportunityDetailSchema = nowOpportunitySchema.extend({
   nextActionSignalId: z.string().nullable(),
+  nextActionMeetingStart: z.string().optional(),
   companyId: z.string().nullable(),
   valueCents: z.number(),
   expectedCloseAt: z.string().nullable(),

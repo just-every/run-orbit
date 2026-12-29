@@ -3,7 +3,7 @@ import {sha256,type ImportPlan,type D1Sql} from '../../../modules/import-kit/d1/
 export function reviewStatements(db:D1Database,id:string,actor:string,plan:ImportPlan,authority:D1Sql){
  const json=JSON.stringify(plan),chunks:string[]=[];
  for(let start=0;start<json.length;){let end=Math.min(start+300_000,json.length);if(end<json.length&&/[\uD800-\uDBFF]/.test(json[end-1]))end--;chunks.push(json.slice(start,end));start=end;}
- const manifest=JSON.stringify({chunks:chunks.length,sha256:sha256(json)}),fence=()=>db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'crm_review_authority',NULL WHERE NOT (${authority.sql})`).bind(...authority.params??[]);
+ const manifest=JSON.stringify({chunks:chunks.length,sha256:sha256(json),screened:true}),fence=()=>db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'crm_review_authority',NULL WHERE NOT (${authority.sql})`).bind(...authority.params??[]);
  return [fence(),db.prepare('INSERT INTO crm_import_reviews(id,actor_id,namespace,fingerprint,plan_json,created_at) VALUES(?,?,?,?,?,?)').bind(id,actor,plan.namespace,plan.fingerprint,manifest,new Date().toISOString()),...chunks.map((body,ordinal)=>db.prepare('INSERT INTO crm_import_review_chunks VALUES(?,?,?)').bind(id,ordinal,body)),fence()];
 }
 export async function reviewPlan(db:D1Database,id:string,manifest:string){

@@ -8,8 +8,16 @@ export type PolicyHead = Pick<PolicyState, 'document' | 'paused' | 'revision'> &
   v: number; iss: string; aud: string; sub: string; business: string; catalogue: string
   seq: number; iat: number; exp: number; revoked?: PolicyState['revoked']; revision_signature: string | null
 }
-// Receiver metadata is never accepted on the wire. Legacy rows have only claims.
-type Stored = PolicyHead & { receipt_sha256?: string }
+// The stored policy is the signed claims and nothing else, so an earlier door compares it unchanged. What this door
+// notes about receiving it stays with its `policy.adopted` event (`receipt`, never delivered: events.ts). Doors from
+// rer 0.2.262 to 0.2.282 wrote `receipt_sha256` into the policy itself, and some the time they took it in: read there,
+// and gone with the next policy.
+type Stored = PolicyHead & { receipt_sha256?: string; adopted_at?: number }
+/** What the Business signed, without what a receiver wrote beside it. */
+const signed = ({ receipt_sha256, adopted_at, ...claims }: Stored): PolicyHead => claims
+const received = async (db: D1Database, h: PolicyHead) => await db.prepare(`SELECT json_extract(event,'$.receipt.sha256') AS digest FROM agent_door_events
+  WHERE uri=? AND json_extract(event,'$.receipt.iat')=? ORDER BY sequence DESC LIMIT 1`).bind(policyUri(h.aud, h.seq), h.iat).first<string>('digest')
+const policyUri = (origin: string, seq: number) => `${origin}/agents/policy/${seq}`
 
 async function sha256(text: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
@@ -19,8 +27,8 @@ const binding = (h: PolicyHead) => [h.iss, h.aud, h.sub, h.business]
 // A tool can move to its own domain. adoptPolicy() has matched the incoming
 // audience to this tool's address, so order and identity decide here.
 const installation = (h: PolicyHead) => canonical([h.iss, h.sub, h.business])
-const authority = ({ iat, exp, aud, receipt_sha256, ...claims }: Stored) => canonical(claims)
-// The issuer sends the policy again before each envelope expires. Only its sequence and times are new then.
+const authority = (h: Stored) => { const { iat, exp, aud, ...claims } = signed(h); return canonical(claims) }
+// Orbit keeps a receipt for each signed envelope, but a refresh alone is not a change for subscribers.
 const renews = (previous: Stored, next: PolicyHead) => authority({ ...previous, seq: next.seq }) === authority(next)
 function follows(previous: Stored, next: PolicyHead) {
   if (next.seq < previous.seq || installation(previous) !== installation(next)) return false
@@ -46,7 +54,7 @@ export async function installHead(rt: Runtime, next: PolicyHead, compact: string
   const digest = await sha256(compact)
   const event: AgentEvent = {
     ...await policyAdoptedData(next), id: crypto.randomUUID(), at: new Date(rt.now()).toISOString(),
-    type: 'policy.adopted', uri: `${origin}/agents/policy/${next.seq}`, actor: { kind: 'business' },
+    type: 'policy.adopted', uri: policyUri(origin, next.seq), actor: { kind: 'business' },
   }
   const ready = `(SELECT count(*) FROM sqlite_schema WHERE type='trigger'
     AND name IN ('agent_door_approval_policy','agent_door_approval_withdrawn','agent_door_approval_forget'))=3`
@@ -55,12 +63,12 @@ export async function installHead(rt: Runtime, next: PolicyHead, compact: string
     SELECT 1,? WHERE (SELECT envelope FROM agent_door_state WHERE id=1) IS ?
       AND ? > max(?,unixepoch('subsec')*1000) AND ${ready} ${pairing.sql}
     ON CONFLICT(id) DO UPDATE SET envelope=excluded.envelope`)
-    .bind(JSON.stringify({ ...next, receipt_sha256: digest }), previous, next.exp * 1000, rt.now(), ...pairing.bindings)
+    .bind(JSON.stringify(next), previous, next.exp * 1000, rt.now(), ...pairing.bindings)
   // Each following statement is conditional on the preceding write. The
   // installed triggers handle bound pending, executing and retryable reads.
-  const statements = [write], renewal = previous !== null && renews(JSON.parse(previous), next)
-  if (!renewal) statements.push(db.prepare(`INSERT INTO agent_door_events(id,uri,event)
-    SELECT ?,?,? WHERE changes()=1`).bind(event.id, event.uri, JSON.stringify(event)))
+  const renewal = previous !== null && renews(JSON.parse(previous), next)
+  const statements = [write, db.prepare(`INSERT INTO agent_door_events(id,uri,event)
+    SELECT ?,?,? WHERE changes()=1`).bind(event.id, event.uri, JSON.stringify({ ...event, receipt: { iat: next.iat, sha256: digest, ...(renewal ? { renewal: true } : {}) } }))]
   if (next.revoked) statements.push(db.prepare(`UPDATE agent_door_approvals SET state='expired'
     WHERE changes()=1 AND state='pending' AND json_extract(saved,'$.businessAuthority') IS NULL
       AND (json_extract(saved,'$.principal.agent.id') IN (SELECT value FROM json_each(?1,'$.agents'))
@@ -85,12 +93,12 @@ export async function ownerHead(rt: Runtime, request: Request) {
     (request.headers.has('origin') && request.headers.get('origin') !== rt.options.origin)) return error('origin_refused', 403)
   const raw = await read(rt.options.db)
   if (raw === null) return json({ head: null })
-  const { receipt_sha256, ...h }: Stored = JSON.parse(raw)
+  const stored: Stored = JSON.parse(raw), h = signed(stored)
   const fingerprints = (kind: 'agents' | 'consents') =>
     Promise.all((h.revoked?.[kind] ?? []).map(id => sha256(canonical([...binding(h), kind, id]))))
   return json({ head: {
     v: h.v, seq: h.seq, revision: h.revision, paused: h.paused, catalogue: h.catalogue, iat: h.iat, exp: h.exp,
-    policy_sha256: receipt_sha256 ?? null, claims_sha256: await sha256(canonical(h)),
+    policy_sha256: stored.receipt_sha256 ?? await received(rt.options.db, h), claims_sha256: await sha256(canonical(h)),
     binding_sha256: await sha256(canonical(binding(h))),
     document_sha256: h.document && await document_sha256(h.document),
     revision_signature_sha256: h.revision_signature && await sha256(h.revision_signature),

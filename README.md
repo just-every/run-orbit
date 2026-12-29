@@ -2,14 +2,18 @@
 
 Orbit is the Sales edition for account selling guided by customer evidence. Its interface keeps stage, owner, score, queue and message state separate. Customer outreach follows the company’s policy and the permission for that customer and channel.
 
-## Start with Orbit 0.4.72
+## Start with Orbit 0.4.73
+
+**Returning to a deal?** Check NOW and Activity together. A handoff leaves the original seller’s completed reply in history. A new reply can need an answer of its own. After a cancellation and a later move, open the deal to check the new meeting time and the event behind it. [Check the handoff](MIGRATION-RECOVERY.md#check-the-handoff).
+
+**Updating?** Stop writers first. [Preserve earlier refusals with migration 0116](MIGRATION-RECOVERY.md#preserve-mail-decisions) before cleanup. Keep automatic contact off if a decision is unclear. [Check saved HubSpot and Pipedrive pulls](MIGRATION-RECOVERY.md#check-saved-crm-pulls), including copies already applied.
 
 - **New installation, nobody erased?** You can [load your lists](docs/imports/MOVING.md). Bring over stops first. Your business decides when to send to each eligible person under its policy, permissions and required approvals. A list entry or a ready sender gives no consent.
 - **Anyone erased?** Before even a preview, remove them and their related records at the source, including former and alternate addresses and new IDs. A blocked address can still come back as a record. Pause any form, pull or other intake you cannot screen.
 - **Updating from 0.4.68 or earlier?** [Isolate the update](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Before sending, [check stops once against the originals](MIGRATION-RECOVERY.md#check-stops-and-erased-people), including import undo, earlier send logs, former and alternate addresses, every sender and relay.
-- **Temporary then permanent return on the same message?** Even without erasures, check the actual contact’s **Do not contact** status and every sender. On 0.4.72, `stopped: true` can appear without the contact being stopped.
+- **Temporary then permanent return on the same message?** Even without erasures, check the actual contact’s **Do not contact** status and every sender. Orbit now applies the later stop to a linked contact. Earlier reports can say `stopped: true` without a stop. Reconcile them with the originals without replaying them.
 
-Keep affected or uncertain recipients paused. Respect refusals and leave ambiguous replies to the owner. Never retry, switch channels, recreate someone or reset a stop. These checks replace earlier blanket warnings for 0.4.72. They change no company settings.
+Keep affected or uncertain recipients paused. Respect refusals and leave ambiguous replies to the owner. Never retry, switch channels, recreate someone or reset a stop. These checks replace earlier blanket warnings. They change no company settings.
 
 <p align="center">
   <a href="https://run-orbit.com">

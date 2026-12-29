@@ -33,15 +33,21 @@ export const EFFECT_CHANGED = 'approval_effect_changed'
 export const STANDING_WITHDRAWN = 'standing_approval_withdrawn'
 
 const SENDS = 'external'
-type StandingCall = Pick<PolicyCall, 'seed'> & Partial<Pick<PolicyCall, 'specialist' | 'agent'>>
+/** `classes` with the facts of one call. Without them the question is about every call of the kind. */
+type StandingCall = Pick<PolicyCall, 'seed'> & Partial<PolicyCall>
 const callOf = (rt: Runtime, agent: Principal['agent']) => ({ seed: rt.options.seed, specialist: agent.specialist ?? null, agent: agent.id })
 /** The call runs without anybody's yes: now, or with a review afterwards. */
 const goes = (action: Disposition | 'unset') => action === 'autonomous' || action === 'review'
 
 /** The owner already answered for customer sends: a rule that names their class, and not only `*`, lets them go. A rule
- * for one seed, specialist or agent answers for that one alone. */
-export const answersSends = (document: PolicyDocument, call: StandingCall) => document.rules.some(rule => rule.class === SENDS && goes(rule.do) &&
-  (['seed', 'specialist', 'agent'] as const).every(key => rule[key] === undefined || rule[key] === call[key]))
+ * for one seed, specialist or agent answers for that one alone, and a rule for one counterparty or direction for sends
+ * to that one alone. */
+export function answersSends(document: PolicyDocument, call: StandingCall): boolean {
+  const facts = call.classes?.find(item => item.class === SENDS)?.facts
+  return document.rules.some(rule => rule.class === SENDS && goes(rule.do) &&
+    (['seed', 'specialist', 'agent'] as const).every(key => rule[key] === undefined || rule[key] === call[key]) &&
+    (['counterparty', 'direction'] as const).every(key => rule[key] === undefined || rule[key] === facts?.[key]))
+}
 
 /** Whether the first yes decides this call: policy lets it run, the owner said nothing that names customer sends, and no
  * company rule holds it. A `*` rule names none, whatever limits it carries. */
@@ -95,15 +101,19 @@ const unrevoked = (rt: Runtime, state: Pick<PolicyState, 'business'>, surface: s
   return rt.options.db.prepare('SELECT * FROM agent_door_standing_approvals WHERE business=? AND installation=? AND surface=? AND revoked_at IS NULL')
     .bind(business, installation, surface).first<StandingRow>()
 }
-/** The active row of a kind, while the person who said yes is still the owner. */
+/** The active row of a kind, while the person who said yes has been the owner ever since. */
 export async function activeStanding(rt: Runtime, state: Pick<PolicyState, 'business'>, surface: string): Promise<StandingRow | null> {
   const row = await unrevoked(rt, state, surface)
   return row && await rowStands(rt, row, state) ? row : null
 }
 async function rowStands(rt: Runtime, row: StandingRow, state: Pick<PolicyState, 'business'>) {
-  const { business, installation } = place(rt, state)
-  return row.business === business && row.installation === installation && (!rt.options.trust || await businessRunning(rt.options.people))
-    && await ownerId(rt, await rt.options.people.person(row.native_owner)) === row.owner
+  const { business, installation } = place(rt, state), { people, trust, db } = rt.options
+  if (row.business !== business || row.installation !== installation || trust && !await businessRunning(people)) return false
+  // Access given back is new access. A yes from before the door kept the version, or from an app without one, has none to compare.
+  const given = people.accessVersion && await db.prepare(`SELECT json_extract(mark.value,'$.access') AS access FROM agent_door_approvals a,json_each(a.approvals) mark
+    WHERE a.id=? AND json_extract(mark.value,'$.person')=? AND json_extract(mark.value,'$.access') IS NOT NULL LIMIT 1`).bind(row.granted_by_approval, row.native_owner).first<string>('access')
+  if (given && await people.accessVersion!(row.native_owner) !== given) return false
+  return await ownerId(rt, await people.person(row.native_owner)) === row.owner
 }
 
 /** Asserted when the send starts, and offered to the tool's own write: a take-back or a Stop that lands first refuses it. */
@@ -149,23 +159,25 @@ export async function grantStatements(rt: Runtime, state: PolicyState, execution
 }
 
 /** A yes is given with the start of one send. Where that send then certainly did not go out, its lasting yes goes too:
- * the next one asks again. One already taken back stays on record: the take-back still answers what was said before it. */
+ * the next one asks again. While a run holds the request, the lasting yes is that run's. One already taken back stays
+ * on record: the take-back still answers what was said before it. */
 export const dropGrant = (rt: Runtime, approval: string) =>
-  rt.options.db.prepare('DELETE FROM agent_door_standing_approvals WHERE granted_by_approval=? AND revoked_at IS NULL').bind(approval)
+  rt.options.db.prepare(`DELETE FROM agent_door_standing_approvals WHERE granted_by_approval=?1 AND revoked_at IS NULL
+    AND EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=?1 AND state IN ('pending','refused'))`).bind(approval)
 
 /** A yes that carried nothing out is not used up: the request waits as before, unless a Stop, an erasure or its own committed write ended
  * it. `returned` is kept with it for the owner and the agent, where the reason ends by itself. */
-export async function giveBack(rt: Runtime, id: string, approvals: ApprovalMark[], returned?: Returned, granted = false): Promise<boolean> {
+export async function giveBack(rt: Runtime, id: string, version: number, approvals: ApprovalMark[], returned?: Returned, granted = false): Promise<boolean> {
   const { db } = rt.options, [marks, why] = await Promise.all([retire(db, approvals), returned && retire(db, returned)])
   // A yes is given with the start of one send. That send did not go out, so its lasting yes goes too, in the same write.
   const [changed] = await db.batch([db.prepare(`UPDATE agent_door_approvals SET state='pending',approvals=${marks.sql},version=version+1${why ? `,saved=json_set(saved,'$.returned',json(${why.sql}))` : ''}
-    WHERE id=? AND state='executing' AND result IS NULL AND json_extract(saved,'$.withdrawn') IS NULL
+    WHERE id=? AND state='executing' AND version=? AND result IS NULL AND json_extract(saved,'$.withdrawn') IS NULL
       AND json_extract(saved,'$.nativeCommitted') IS NULL AND json_extract(saved,'$.tombstone') IS NULL`)
-    .bind(marks.value, ...(why ? [why.value] : []), id), ...(granted ? [dropGrant(rt, id)] : [])])
+    .bind(marks.value, ...(why ? [why.value] : []), id, version), ...(granted ? [dropGrant(rt, id)] : [])])
   return changed!.meta.changes > 0
 }
-/** Why the last yes carried nothing out, and the time from which another can, where that is known. */
-export interface Returned { code: string; message: string; fields?: Record<string, unknown>; again_from: string | null; at: string; name: string }
+/** Why the last yes carried nothing out, and the time from which another can, where that is known. `untrusted`: the words can come from outside. */
+export interface Returned { code: string; message: string; fields?: Record<string, unknown>; untrusted?: boolean; again_from: string | null; at: string; name: string }
 export const NOT_USED_UP = [EFFECT_CHANGED, 'decision_busy', 'policy_unavailable', 'company_policy_unavailable']
 
 /** What policy says now about a waiting request, today's use and the company's own rules included. The send, the approval page and the
@@ -174,13 +186,15 @@ export const NOT_USED_UP = [EFFECT_CHANGED, 'decision_busy', 'policy_unavailable
  * request was made, where less is counted now, and to none. */
 export async function weigh(rt: Runtime, saved: SavedApproval, state: PolicyState, principal: Principal, classes: ClassAndFacts[], target: NativeTarget | null, ctx: ToolContext) {
   const call = { ...callOf(rt, principal.agent), classes }, sums = await usage(rt, state.document!, principal)
-  const under = (used: Record<string, number>) => decide({ document: state.document, revision: state.revision, call, usageToday: usageToday(used) })
-  const policy = under(sums), tool = rt.tools.find(tool => tool.name === saved.tool)
-  const company = policy.result === 'blocked' || policy.result === 'unset' ? undefined : await companyDecision(rt, saved.tool, saved.args!, classes, target, policy, ctx)
-  const decision = restrictDecision(policy, company)
+  const under = (used: Record<string, number>, on = classes) => decide({ document: state.document, revision: state.revision, call: { ...call, classes: on }, usageToday: usageToday(used) })
+  const companyOn = async (on: ClassAndFacts[], policy = under(sums, on)) => policy.result === 'blocked' || policy.result === 'unset' ? undefined : companyDecision(rt, saved.tool, saved.args!, on, target, policy, ctx)
   const then = saved.revision === state.revision ? Object.fromEntries(Object.entries(sums).map(([rule, used]) => [rule, Math.max(used, saved.evidence.usage[rule] ?? 0)])) : sums
-  return { sums, policy, company, decision, asked: restrictDecision(under(then), company), unspent: restrictDecision(under({}), company), spent: policy.result === 'blocked' && under({}).result !== 'blocked',
-    stands: !!saved.standing && standingApplies(tool, saved.standing.surface, state.document, decision, call, company) }
+  const judged = (on: ClassAndFacts[], company?: CompanyPolicyDecision) => ({ decision: restrictDecision(under(sums, on), company), asked: restrictDecision(under(then, on), company), unspent: restrictDecision(under({}, on), company) })
+  const policy = under(sums), tool = rt.tools.find(tool => tool.name === saved.tool), company = await companyOn(classes, policy), now = judged(classes, company)
+  return { sums, company, ...now, spent: policy.result === 'blocked' && under({}).result !== 'blocked',
+    stands: !!saved.standing && standingApplies(tool, saved.standing.surface, state.document, now.decision, call, company),
+    /** The same decision on facts read later, before this call's own use counts. */
+    async again(on: ClassAndFacts[]) { const company = await companyOn(on); return { company, ...judged(on, company) } } }
 }
 
 /** Whether the yes of these people is the one policy asks for. The use a limit counts moves on with other work and says nothing about
@@ -222,7 +236,7 @@ export async function inForce(rt: Runtime, row: StandingRow, state: PolicyState)
   return standingApplies(kindTool(rt, row.surface), row.surface, state.document, expected(rt, state, JSON.parse(row.classes)), { seed: rt.options.seed })
 }
 /** The policy's answer for these classes before their facts are known. */
-const expected = (rt: Runtime, state: PolicyState, classes: ClassId[], agent: Principal['agent'] = { id: '', name: '' }) =>
+export const expected = (rt: Runtime, state: PolicyState, classes: ClassId[], agent: Principal['agent'] = { id: '', name: '' }) =>
   decide({ document: state.document, revision: state.revision, call: { ...callOf(rt, agent), classes: classes.map(cls => ({ class: cls, facts: { measure: 1 } })) }, usageToday: usageToday({}) })
 
 export const offersStanding = (rt: Runtime) => rt.tools.some(tool => tool.standing)
@@ -256,8 +270,8 @@ const notices = {
 }
 
 export async function takeBack(rt: Runtime, id: string, person: Person): Promise<boolean> {
-  const changed = await rt.options.db.prepare('UPDATE agent_door_standing_approvals SET revoked_at=?,revoked_by=? WHERE id=? AND native_owner=? AND revoked_at IS NULL')
-    .bind(new Date(rt.now()).toISOString(), person.id, id, person.id).run()
-  return changed.meta.changes > 0
+  const [changed] = await rt.options.db.batch([rt.options.db.prepare('UPDATE agent_door_standing_approvals SET revoked_at=?,revoked_by=? WHERE id=? AND native_owner=? AND revoked_at IS NULL')
+    .bind(new Date(rt.now()).toISOString(), person.id, id, person.id), ...await rt.options.checkpoint?.() ?? []])
+  return changed!.meta.changes > 0
 }
 export const asGuard = (guard: StandingGuard): SqlGuard => ({ sql: guard.sql, bindings: [...guard.values] })

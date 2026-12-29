@@ -2,9 +2,12 @@ import { retire } from './retired-refs.ts'
 import type { AgentEvent, EventActor, Principal, Runtime, ToolDefinition } from './types.ts'
 import { templateMatches } from './registry.ts'
 import { businessRole, matchingRefs } from './people.ts'
+import { canReadApproval } from './approvals.ts'
 
 // Project at delivery so retained approval events have the same visibility.
 function agentEvent(event: AgentEvent): AgentEvent {
+  // What this door noted about receiving the policy is for its owner (policy-head.ts).
+  if (event.type === 'policy.adopted') { const { receipt, ...shown } = event; return shown as AgentEvent }
   if (!['approval.pending', 'approval.decided'].includes(event.type) || !Array.isArray(event.classes)) return event
   return { ...event, classes: event.classes.map(item => ({ class: item.class })) }
 }
@@ -25,6 +28,7 @@ export async function appendEvents<T = unknown>(rt: Runtime, drafts: Array<{ typ
   return marked
 }
 export async function eventVisible(rt: Runtime, principal: Principal, event: AgentEvent): Promise<boolean> {
+  // An erasure can leave the event and empty the record it points at. That record is not there for anybody.
   if (event.tombstone) return false
   const { person } = principal
   const resource = rt.options.resources?.find(resource => templateMatches(resource.uriTemplate, event.uri))
@@ -34,18 +38,16 @@ export async function eventVisible(rt: Runtime, principal: Principal, event: Age
   }
   if (event.uri.startsWith(`${rt.options.origin}/agents/approvals/`)) {
     const row = await rt.options.db.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(event.uri.split('/').pop()).first<{ saved: string }>()
-    if (!row) return false
-    const saved = JSON.parse(row.saved)
-    return person.id === saved.principal.person.id || (await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)).length > 0
+    const saved = row && JSON.parse(row.saved)
+    return !!saved && !saved.tombstone && canReadApproval(rt, person, saved)
   }
   if (event.uri.startsWith(`${rt.options.origin}/agents/reviews/`)) {
     const row = await rt.options.db.prepare('SELECT saved FROM agent_door_reviews WHERE id=?').bind(event.uri.split('/').pop()).first<{ saved: string }>()
-    if (!row) return false
-    const saved = JSON.parse(row.saved)
-    return (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length > 0
+    const saved = row && JSON.parse(row.saved)
+    return !!saved && !saved.tombstone && (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length > 0
   }
   if (event.uri.startsWith(`${rt.options.origin}/agents/standing/`))
-    return !!await rt.options.db.prepare('SELECT 1 FROM agent_door_standing_approvals WHERE id=? AND native_owner=?').bind(event.uri.split('/').pop(), person.id).first()
+    return !!await rt.options.db.prepare('SELECT 1 FROM agent_door_standing_approvals WHERE id=? AND (native_owner=? OR ?)').bind(event.uri.split('/').pop(), person.id, businessRole(rt.options.people, person) === 'owner' ? 1 : 0).first()
   if (event.uri.startsWith(`${rt.options.origin}/agents/policy/`)) return !!businessRole(rt.options.people, person)
   return false
 }
@@ -75,7 +77,8 @@ export async function listEvents(rt: Runtime, principal: Principal, after: strin
   const events: AgentEvent[] = [], decided = new Map<string, boolean>()
   let sequence = position?.sequence ?? 0, cursor = after ?? null, spent = 0, scanned = 0
   for (;;) {
-    const rows = (await rt.options.db.prepare(`SELECT sequence,id,event FROM agent_door_events WHERE sequence>?1 AND (?2 IS NULL OR json_extract(event,'$.type')=?2) ORDER BY sequence LIMIT ${PAGE_ROWS}`).bind(sequence, type ?? null).all<{ sequence: number; id: string; event: string }>()).results
+    const rows = (await rt.options.db.prepare(`SELECT sequence,id,event FROM agent_door_events WHERE sequence>?1
+      AND json_extract(event,'$.receipt.renewal') IS NOT 1 AND (?2 IS NULL OR json_extract(event,'$.type')=?2) ORDER BY sequence LIMIT ${PAGE_ROWS}`).bind(sequence, type ?? null).all<{ sequence: number; id: string; event: string }>()).results
     for (const row of rows) {
       const event: AgentEvent = JSON.parse(row.event)
       let visible = event.tombstone ? false : decided.get(event.uri)

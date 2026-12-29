@@ -25,6 +25,14 @@ export function signalContacts(opportunity:OpportunityDetail){
 export function nextActionCitation(opportunity:OpportunityDetail,presentation:WorkspacePresentation,contacts:Map<string,string>){
  const signal=opportunity.signals.find(item=>item.id===opportunity.nextActionSignalId);
  const subject=signal&&(signal.subject||`${signalKind(signal.type)} · from ${sourceLabel(signal.source)}`);
+ // A change can arrive long before the meeting. Keep the change time distinct even when the start is unknown.
+ if(signal&&(signal.type==='meeting.cancelled'||signal.type==='meeting.rescheduled'||signal.type==='meeting.no_show')){
+  const start=opportunity.nextActionMeetingStart;
+  const label=signal.type==='meeting.rescheduled'?'New start':'Was scheduled for';
+  const changed=signal.type==='meeting.cancelled'?'Cancelled':signal.type==='meeting.rescheduled'?'Moved':'No-show reported';
+  const when=[start?`${label} ${formatDateTime(start,presentation)}`:signal.type==='meeting.rescheduled'?'New start unknown':null,`${changed} ${formatDateTime(signal.occurredAt,presentation)}`,contacts.get(signal.id)].filter(Boolean).join(' · ');
+  return {line:subject,when};
+ }
  const explanation=opportunity.recommendation?.explanation;
  const citeReply=opportunity.queueState==='now'&&opportunity.queueReason==='Customer reply';
  const when=signal&&(!explanation||citeReply)

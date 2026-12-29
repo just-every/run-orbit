@@ -1,10 +1,12 @@
 import {attention,newFromTool} from '../ingestion/sales-facts';
+import {currentBookingChangeSql} from '../meetings/queue';
+import {OpportunitiesRepository,queueSignalType} from '../opportunities/repository';
 import {customerSignalSql} from '../signals/test-events';
 import {weights} from '../workbench/policies';
 
 /** Queue reasons that rest on something the customer did, so a planned next step can answer them. */
-const customerReasons = ['Customer reply','Email replied','Form submitted','Meeting booked','Meeting completed','Meeting no-show','Priority band rose',...Object.values(attention),newFromTool];
-const customerTypes = [...Object.entries(weights).filter(([,weight])=>weight>0).map(([type])=>type),'meeting.no_show',...Object.keys(attention)];
+const customerReasons = ['Customer reply','Email replied','Form submitted','Meeting booked','Meeting rescheduled','Meeting completed','Meeting no-show','Priority band rose',...Object.values(attention),newFromTool];
+const customerTypes = [...Object.entries(weights).filter(([,weight])=>weight>0).map(([type])=>type),'meeting.no_show','meeting.rescheduled',...Object.keys(attention)];
 const waiting = (title:string) => `Waiting for: ${title.slice(0,160)}`;
 
 export interface HandoffQueue {
@@ -31,9 +33,13 @@ export async function handoffQueue(db:D1Database, deal:Record<string,unknown>, h
   if (state!=='now') return keep();
   if (!customerReasons.includes(reason??'')) return keep('This handoff does not answer why the deal is in NOW.');
   if (!dated) return keep('The deal stays in NOW because this handoff has no future dueAt. Save it with the date you will come back to the deal, and the deal waits until then.');
-  const newest = await db.prepare(`SELECT s.id FROM signals s JOIN signal_links l ON l.signal_id=s.id WHERE l.record_type='opportunity' AND l.record_id=?
-    AND s.type IN(SELECT value FROM json_each(?)) AND ${customerSignalSql()} ORDER BY s.received_at DESC,s.id DESC LIMIT 1`)
+  // Use the evidence on the action card. For example, a later calendar
+  // cancellation cannot answer a customer reply that is still in NOW.
+  const type=queueSignalType(reason);
+  const newest = type ? (await new OpportunitiesRepository(db).findQueueSignal(String(deal.id),type))?.signal_id : await db.prepare(`SELECT s.id FROM signals s JOIN signal_links l ON l.signal_id=s.id WHERE l.record_type='opportunity' AND l.record_id=?1
+    AND s.type IN(SELECT value FROM json_each(?2)) AND ${customerSignalSql()} AND ${currentBookingChangeSql} ORDER BY s.received_at DESC,s.id DESC LIMIT 1`)
     .bind(deal.id,JSON.stringify(customerTypes)).first<string>('id');
-  if (newest && !evidence.includes(newest)) return keep(`The deal stays in NOW because this handoff does not cite the customer’s newest signal, ${newest}. Read it, then save the handoff with that id in evidence, and the deal waits until dueAt.`);
+  if (type && !newest) return keep('The signal behind this action is unavailable. Check Activity with the owner.');
+  if (newest && !evidence.includes(newest)) return keep(`The deal stays in NOW because this handoff does not cite the customer signal behind this action, ${newest}. Read it, then save the handoff with that id in evidence, and the deal waits until dueAt.`);
   return change('next',waiting(handoff.title),dated);
 }

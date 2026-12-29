@@ -3,7 +3,7 @@ import { businessHold, checkApproval, checkRead, type ApprovalExecution } from '
 import { businessRunning } from './business-state.ts'
 import { retire } from './retired-refs.ts'
 import { REPLAY_WINDOW_MS, captureFence } from './erasure.ts'
-import type { ClassAndFacts, CallResult, FixedRead, NativeTarget, Principal, Runtime, StandingGuard, ToolContext, ToolDefinition, UndoContext, ApprovalDisplaySummary } from './types.ts'
+import type { ClassAndFacts, CallResult, FixedRead, NativeTarget, Planned, Principal, Recorded, Runtime, StandingGuard, ToolContext, ToolDefinition, UndoContext, ApprovalDisplaySummary } from './types.ts'
 import { validateSchema } from './json-schema.ts'
 import { ToolRefusal } from './errors.ts'
 import { refused } from './answers.ts'
@@ -38,7 +38,13 @@ export async function classify(tool: ToolDefinition, args: Record<string, unknow
   return classes
 }
 export const digest = async (value: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(value)))), byte => byte.toString(16).padStart(2, '0')).join('')
-export const sameFacts = (a: ClassAndFacts[], b: ClassAndFacts[]) => canonical([...a].sort((x, y) => x.class.localeCompare(y.class))) === canonical([...b].sort((x, y) => x.class.localeCompare(y.class)))
+/** Does a saved call hold this very request? Earlier versions also put the id of the credential that asked into the
+ * digest. The call's own audit row still names that credential, so their calls are recognised after an update too. */
+export async function sameRequest(rt: Runtime, saved: { digest: string; decision_id: string }, request: { name: string; arguments: Record<string, unknown> }) {
+  if (saved.digest === await digest(request)) return true
+  const asked = await rt.options.db.prepare("SELECT json_extract(row,'$.client_id') AS client_id FROM agent_door_audit WHERE id=?").bind(saved.decision_id).first<{ client_id: string | null }>()
+  return !!asked?.client_id && saved.digest === await digest({ ...request, client_id: asked.client_id })
+}
 
 /** Bind seed evidence to the effective reader. A poll may have a wider
  * credential, but the read still uses only the original scopes. */
@@ -64,7 +70,18 @@ const oneSentence = (said: unknown) => {
   const line = typeof said === 'string' ? said.replace(/\s+/g, ' ').trim() : ''
   return line.length > 300 ? [...line].slice(0, 299).join('') + '…' : line
 }
-export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, execution?: ApprovalExecution, standing?: StandingGuard): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown; confirmRead?: () => Promise<void> }> {
+/** The later time a tool named. It is left out, and never refused, where it is no time. */
+const plannedFor = (said: Planned | undefined): Planned | undefined => {
+  const at = Date.parse(said?.at ?? '')
+  return Number.isNaN(at) ? undefined : { at: new Date(at).toISOString(), ...(typeof said!.stop === 'string' ? { stop: said!.stop } : {}) }
+}
+/** The finished result of what a tool returned, or null where that is not the tool's declared answer. */
+export function completed(tool: ToolDefinition, result: CallResult, value: Exclude<Recorded, 'nothing' | null>, approved: boolean): CallResult | null {
+  if (!validateSchema(tool.outputSchema, value.result)) return null
+  const did = approved && oneSentence(value.did), planned = approved && plannedFor(value.planned)
+  return { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted, ...(did ? { did } : {}), ...(planned ? { planned } : {}) }
+}
+export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, execution?: ApprovalExecution, standing?: StandingGuard): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown; confirmRead?: () => Promise<void>; uncertain?: boolean; repeatable?: boolean }> {
   const effects: Effect[] = []
   try {
     if (await businessEnded(rt, principal)) throw refused('sponsor_unavailable')
@@ -95,11 +112,16 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
       ? await runApprovedMutation(rt, execution, ctx, run)
       : await run(fixed ? Object.freeze({ ...ctx, approvedReadId }) : ctx).finally(confirmRead)
     if (fixed && await readBinding(tool, ctx, fixed.saved.summary.nativeTarget, value.fixedRead) !== fixed.saved.evidence.fixedRead) throw refused('approval_evidence_changed')
-    if (!validateSchema(tool.outputSchema, value.result)) return { result: { ...result, outcome: 'refused', code: 'output_invalid' }, effects, undo: value.undo }
-    const did = execution && oneSentence(value.did)
-    return { result: { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted, ...(did ? { did } : {}) }, effects, undo: value.undo, confirmRead }
+    const done = completed(tool, result, value, !!execution)
+    if (!done) return { result: { ...result, outcome: 'refused', code: 'output_invalid' }, effects, undo: value.undo }
+    return { result: done, effects, undo: value.undo, confirmRead }
   } catch (cause) {
-    if (cause instanceof ToolRefusal && !execution?.committed) { await removeUsage(rt, usageId); return { result: { ...result, outcome: 'refused', code: cause.code, fields: cause.details, message: cause.message, untrusted: cause.untrusted ?? tool.untrusted }, effects: [] } }
+    if (cause instanceof ToolRefusal && !execution?.committed) {
+      // What the tool cannot rule out may have left. It stays counted.
+      const { uncertain, repeatable } = cause
+      if (!uncertain) await removeUsage(rt, usageId)
+      return { result: { ...result, outcome: 'refused', code: cause.code, fields: uncertain ? { ...cause.details, uncertain } : cause.details, message: cause.message, untrusted: cause.untrusted ?? tool.untrusted }, effects: [], uncertain, repeatable }
+    }
     throw cause
   }
 }
@@ -108,6 +130,13 @@ export async function saveCall(rt: Runtime, principal: Principal, key: string | 
   const stored = await retire(rt.options.db, result)
   await rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=?${result.outcome === 'pending' ? " AND state='running'" : ''}`)
     .bind(result.outcome, stored.value, result.outcome === 'pending' ? null : rt.now() + REPLAY_WINDOW_MS, principal.agent.id, key).run()
+}
+
+/** A call whose effect may have landed keeps its key and its place in the day's limits, under the decision that counted it. The same call
+ * with the same key can run again to find out, and is counted once with it. */
+export async function leaveOpen(rt: Runtime, principal: Principal, key: string, counted: string) {
+  await rt.options.db.prepare("UPDATE agent_door_calls SET state='uncertain',decision_id=?,expires_at=? WHERE agent=? AND key=? AND outcome IS NULL")
+    .bind(counted, rt.now() + REPLAY_WINDOW_MS, principal.agent.id, key).run()
 }
 
 export const revoked = (state: Awaited<ReturnType<typeof policyState>>, principal: Pick<Principal, 'agent' | 'consent'>) => state.revoked.agents.includes(principal.agent.id) || !!principal.consent && state.revoked.consents.includes(principal.consent)

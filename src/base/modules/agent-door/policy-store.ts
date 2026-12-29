@@ -3,9 +3,12 @@ import { installHead, type PolicyHead } from './policy-head.ts'
 import { BodyTooLarge } from './body.ts'
 import { policyBody, verifiedPolicy } from './policy-input.ts'
 import { offers } from './capabilities.mjs'
+import { unnamedAllowed } from './policy-form.ts'
 import { SCHEMA, type PolicyDocument, answered, completeness, document_sha256, validateDocument, DocumentInvalid } from './policy/document.ts'
 import { CATALOGUE, classIds } from './policy/catalogue.ts'
 import { error, json } from './errors.ts'
+import { documentMistake, openQuestions } from './policy-words.ts'
+import { unproven } from './person-proof.ts'
 import type { PolicyState, Runtime } from './types.ts'
 
 // Local credentials already carry the sponsor and scopes. A paired Business
@@ -14,7 +17,7 @@ const localDefault: PolicyDocument = {
   schema: SCHEMA, catalogue: CATALOGUE, rules: [
     { id: 'provider-step', class: 'gated', do: 'approval', approver: ['role:owner'], wait: 'P30D' },
     { id: 'payment', class: 'money', do: 'approval', approver: ['role:owner'], wait: 'P30D' },
-    { id: 'approved-tools', class: '*', do: 'autonomous' },
+    unnamedAllowed,
   ], spend: { none: true },
 }
 
@@ -104,12 +107,18 @@ export async function localPolicy(rt: Runtime, request: Request): Promise<Respon
     return json({ document: state.document, revision: state.revision, complete: !!state.document && !completeness(state.document, declaredClasses(rt)).length })
   }
   if (request.method !== 'PUT') return error('method_not_allowed', 405)
-  let document
-  try { document = validateDocument((await policyBody(request)).document) }
-  catch (cause) { return cause instanceof BodyTooLarge ? cause.response : error('policy_document_invalid', 400, { path: cause instanceof DocumentInvalid ? cause.path : '$' }) }
+  const refused = await unproven(rt, request)
+  if (refused) return refused
+  let document, written: unknown
+  try { document = validateDocument(written = (await policyBody(request)).document) }
+  catch (cause) {
+    if (cause instanceof BodyTooLarge) return cause.response
+    const mistake = cause instanceof DocumentInvalid ? cause : new DocumentInvalid('$')
+    return error('policy_document_invalid', 400, { path: mistake.path, message: documentMistake(mistake, written) })
+  }
   if (document.spend && 'caps' in document.spend) return error('spend_caps_not_enforced', 409)
   const problems = completeness(document, declaredClasses(rt))
-  if (problems.length) return error('policy_incomplete', 409, { problems })
+  if (problems.length) return error('policy_incomplete', 409, { problems, message: openQuestions(problems) })
   const { db } = rt.options
   const stored = await retire(db, document)
   // Compare after retirement, in the write itself. Each path occurs once per

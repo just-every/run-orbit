@@ -149,7 +149,7 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 ## Work on Orbit
 
-Orbit 0.4.72 uses the checks below in place of earlier blanket warnings.
+Orbit 0.4.73 uses the checks below in place of earlier blanket warnings.
 These take precedence over generic setup, scheduled work and restore examples.
 Keep `RER_OPEN` private. Local dev also runs a timer.
 
@@ -164,7 +164,18 @@ Keep `RER_OPEN` private. Local dev also runs a timer.
   before sending. Include import undo, earlier send logs, former and alternate
   addresses, every sender and relay. Even without erasures, after a temporary
   then permanent return on one message, verify the actual contact and every
-  sender. `stopped: true` can appear without a contact stop.
+  sender and relay. Earlier reports could say `stopped: true` without a stop.
+  Reconcile earlier stops for every address. Never resubmit the reports.
+- [Preserve mail decisions](MIGRATION-RECOVERY.md#preserve-mail-decisions).
+  Apply 0116 before cleanup or the first updated request. Keep automatic
+  contact off when history is uncertain, across the installation if the
+  recipient is unknown. Check saved pulls and previously applied records.
+  Missing alternate addresses and erased details cannot be inferred.
+- Check the reply ID and completion in Activity after a handoff. A new
+  reply can still need an answer. Match the source and booking ID before
+  relying on the latest meeting change. Keep earlier cancellations.
+- Use one opaque request key per intent. After interruption, inspect the
+  destination. Never retry an uncertain write or use a new key to resolve it.
 - Keep affected or uncertain recipients paused. Preserve every refusal and
   original evidence privately. Leave ambiguous replies to the owner even with
   `can_answer: true`. Never retry, change channels, recreate a person, reset a
@@ -186,9 +197,9 @@ Keep `RER_OPEN` private. Local dev also runs a timer.
 - Refresh Lead sources after later payments or refunds. Compare payments uses
   the same wins and costs as booked net. Check originals for repeated Activity,
   missing links, possible copies and payout conflicts. Leave gaps open.
-- [Return only to original signed 0.4.71](MIGRATION-RECOVERY.md#going-back)
+- [Return only to original signed 0.4.72](MIGRATION-RECOVERY.md#going-back)
   with its own lock, paused on the same isolated current store for checks only.
-  The payment comparison disappears. Keep every hold.
+  Keep 0116, erasures and every hold. No old setup, key commands or writers.
   Never replay work or restore an older copy.
 
 Use Node 22.20.0 and pnpm 10.12.4. Read `README.md`, `OPERATIONS.md`,

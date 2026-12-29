@@ -7,6 +7,7 @@ import { cache, challenge, rpcError, rpcResult, type Rpc } from './wire.ts'
 import { checkRead } from './saved-authority.ts'
 import { said } from './explain.ts'
 import { standingNotice } from './standing.ts'
+import { withdrawName, withdrawTool } from './withdraw.ts'
 
 export type DiscoveryPrincipal = Pick<ToolContext, 'person' | 'agent' | 'scopes' | 'consent' | 'clientId'> & Readonly<Pick<Principal, 'source'>>
 
@@ -48,8 +49,15 @@ export async function listedTools(rt: Runtime, state: PolicyState, principal: Pr
   return visibleTools(rt, state, principal)
 }
 
-/** Only the seed can narrow this principal's view further. Never use it for calls. */
+/** Whoever can ask for something can take it back. The app's own filter does not know this tool, and an app can have one of that name. */
 async function visibleTools(rt: Runtime, state: PolicyState, principal: Principal): Promise<ToolDefinition[] | null> {
+  const tools = await ownTools(rt, state, principal), name = withdrawName(rt)
+  if (!tools?.some(tool => !tool.readOnly) || rt.tools.some(tool => tool.name === name)) return tools
+  return [...tools, withdrawTool(rt)].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Only the seed can narrow this principal's view further. Never use it for calls. */
+async function ownTools(rt: Runtime, state: PolicyState, principal: Principal): Promise<ToolDefinition[] | null> {
   const candidates = rt.tools.filter(tool => tool.exposure !== 'invoke' && hasToolScope(principal, tool) && tool.classes.every(cls => answered(state.document, cls)))
   if (rt.options.filterTools === undefined || !candidates.length) return candidates
 

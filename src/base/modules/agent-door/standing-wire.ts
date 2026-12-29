@@ -3,6 +3,7 @@ import { businessRunning } from './business-state.ts'
 import { kindLine } from './business-today.ts'
 import { error, json } from './errors.ts'
 import { appendEvents } from './events.ts'
+import { businessRole } from './people.ts'
 import { policyState } from './policy-store.ts'
 import { answersSends, inForce, kindTool, kindWords, offersStanding, ownerId, takeBack, type StandingRow } from './standing.ts'
 import type { Person, Runtime } from './types.ts'
@@ -27,20 +28,22 @@ export async function relayStanding(rt: Runtime, request: Request): Promise<Resp
 
 const load = (rt: Runtime, id: string) => rt.options.db.prepare('SELECT * FROM agent_door_standing_approvals WHERE id=?').bind(id).first<StandingRow>()
 
-/** The owner's own lasting yeses: list, read and take back. Nobody else can see or end them. */
+/** The lasting yeses. Every owner reads all of them, and a person who gave one reads it as before. Only its giver takes one back. */
 export async function standingDoor(rt: Runtime, request: Request, person: Person, id?: string, action?: string): Promise<Response> {
   if (!offersStanding(rt)) return error('not_found', 404)
+  const owner = businessRole(rt.options.people, person) === 'owner'
   if (!id) {
     if (request.method !== 'GET') return error('method_not_allowed', 405)
     // What still stands comes first, so a long history cannot hide it.
-    const rows = (await rt.options.db.prepare('SELECT * FROM agent_door_standing_approvals WHERE native_owner=? ORDER BY revoked_at IS NOT NULL,granted_at DESC LIMIT 50')
-      .bind(person.id).all<StandingRow>()).results
+    const rows = (await rt.options.db.prepare('SELECT * FROM agent_door_standing_approvals WHERE native_owner=? OR ? ORDER BY revoked_at IS NOT NULL,granted_at DESC LIMIT 50')
+      .bind(person.id, owner ? 1 : 0).all<StandingRow>()).results
     return json({ standing: await Promise.all(rows.map(row => standingView(rt, row))) })
   }
   const row = await load(rt, id)
-  if (!row || row.native_owner !== person.id) return error('not_found', 404)
+  if (!row || row.native_owner !== person.id && !owner) return error('not_found', 404)
   if (request.method === 'GET' && !action) return json({ standing: await standingView(rt, row) })
   if (request.method !== 'POST' || action !== 'take-back') return error('method_not_allowed', 405)
+  if (row.native_owner !== person.id) return error('forbidden', 403)
   if (row.revoked_at === null) {
     if (!await takeBack(rt, id, person)) return error('standing_conflict', 409)
     await appendEvents(rt, [{ type: 'approval.standing.revoked', uri: `${rt.options.origin}/agents/standing/${id}`,
@@ -51,5 +54,5 @@ export async function standingDoor(rt: Runtime, request: Request, person: Person
 
 export async function standingView(rt: Runtime, row: StandingRow) {
   return { id: row.id, surface: row.surface, tool: kindTool(rt, row.surface)?.name ?? null, words: kindWords(rt, row.surface),
-    granted_at: row.granted_at, granted_by_approval: row.granted_by_approval, revoked_at: row.revoked_at, in_force: await inForce(rt, row, await policyState(rt)) }
+    given_by: { id: row.native_owner, name: (await rt.options.people.person(row.native_owner))?.name ?? null }, granted_at: row.granted_at, granted_by_approval: row.granted_by_approval, revoked_at: row.revoked_at, in_force: await inForce(rt, row, await policyState(rt)) }
 }

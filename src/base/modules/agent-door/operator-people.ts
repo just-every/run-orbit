@@ -4,16 +4,16 @@ import { isActiveOperator, type Operator as NativeOperator } from '@runeditrun/r
 
 interface Operator { id: string; email: string; displayName: string; role: string; status: string }
 /** Business subjects bind through settings; native ids survive changes of address. */
-export function operatorAuthPeople(options: { db: D1Database; allowList?: string[]; session(request: Request): Promise<{ operator: Operator } | null>; /** operator-auth's own `provesPerson`. */ provesPerson?: PeopleAdapter['provesPerson']; /** operator-auth's own `provenWhereMailReaches`. */ provenNow?: PeopleAdapter['provenNow'] }): PeopleAdapter {
+export function operatorAuthPeople(options: { db: D1Database; allowList?: string[]; session(request: Request): Promise<{ operator: Operator } | null>; /** operator-auth's own `provesPerson`. */ provesPerson?: PeopleAdapter['provesPerson']; /** operator-auth's own `provenWhereMailReaches`. */ provenNow?: PeopleAdapter['provenNow']; /** operator-auth's own `provenWithoutMail`. */ provenWithoutMail?: PeopleAdapter['provenWithoutMail'] }): PeopleAdapter {
   const person = (operator: Operator): Person => ({ id: operator.id, email: operator.email, name: operator.displayName, role: operator.role, active: isActiveOperator(operator as NativeOperator, options.allowList) })
   const read = async (id: string) => {
     const operator = await options.db.prepare('SELECT id,email,display_name AS displayName,role,status FROM oa_operators WHERE id=?').bind(id).first<Operator>()
     return operator ? person(operator) : null
   }
-  // The operator who claimed the installation is found by key. Only without one does this look through the operators.
+  // The operator who claimed the installation is found by key. Only when that one is not an active owner does this look through the operators.
   const owner = () => options.db.prepare(`SELECT id FROM oa_operators WHERE id=coalesce(
-    (SELECT o.id FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id WHERE o.role='owner'),
-    (SELECT id FROM oa_operators WHERE role='owner' ORDER BY created_at,id LIMIT 1))`).first<{ id: string }>()
+    (SELECT o.id FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id WHERE o.role='owner' AND o.status='active'),
+    (SELECT id FROM oa_operators WHERE role='owner' AND status='active' ORDER BY created_at,id LIMIT 1))`).first<{ id: string }>()
   const ownerId = async () => (await options.db.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1').first<{ owner_id: string | null }>())?.owner_id ?? null
   const stopped = async () => await options.db.prepare(`SELECT ${runningPair} AS running`).first('running') !== 1
   return {
@@ -22,6 +22,15 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
     async accessVersion(id) {
       const version = await options.db.prepare('SELECT version FROM oa_operators WHERE id=?').bind(id).first<number>('version')
       return version === null ? null : String(version)
+    },
+    // The signed owner path needs the actual installation claim, just as a signed Business Open does.
+    ownerGuard(owner, person, access) {
+      return { sql: `EXISTS(SELECT 1 FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id
+        JOIN bs_settings s ON s.singleton=1 JOIN agent_door_state d ON d.id=1
+        WHERE b.singleton=1 AND s.owner_id=? AND s.stopped=0 AND o.id=? AND o.email=? AND o.version=?
+        AND o.role='owner' AND o.status='active' AND json_extract(s.document,'$.aud')=json_extract(d.envelope,'$.aud')
+        AND json_extract(s.document,'$.email')=o.email COLLATE NOCASE)`,
+        bindings: [owner, person.id, person.email, access] }
     },
     businessStopped: stopped,
     businessRunningSql: runningPair,
@@ -35,6 +44,12 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
       // The Business removed an inactive member. An account switched on again in the tool is not its member until it lists them.
       const row = await options.db.prepare("SELECT operator_id FROM bs_team WHERE business_id=? AND state NOT IN ('conflict','inactive')").bind(sub).first<{ operator_id: string | null }>()
       return row?.operator_id ? read(row.operator_id) : null
+    },
+    // Somebody invited can still answer once they join. In a paired tool either list may name an editor, so both have to be empty of them.
+    async holds() {
+      return !!await options.db.prepare(`SELECT 1 FROM oa_operators WHERE role='admin' AND status<>'inactive'
+        UNION ALL SELECT 1 FROM bs_team t WHERE t.business_role='admin' AND t.state NOT IN ('conflict','inactive')
+          AND NOT EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=t.operator_id AND o.status='inactive') LIMIT 1`).first()
     },
     async businessMember(person) {
       if (await stopped()) return null
@@ -52,6 +67,7 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
     },
     ...(options.provesPerson ? { provesPerson: options.provesPerson } : {}),
     ...(options.provenNow ? { provenNow: options.provenNow } : {}),
+    ...(options.provenWithoutMail ? { provenWithoutMail: options.provenWithoutMail } : {}),
   }
 }
 

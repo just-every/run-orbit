@@ -4,7 +4,7 @@
 
 **If anyone was erased**, remove them at source before choosing a file, previewing or loading anything, including corrected lists, unsubscribe files and send logs. Exclude former and alternate addresses, new IDs, links and related history. Even a dry run can save a file and a blocked mailbox can return under a new ID. Pause forms, pulls and all intake you cannot screen. **Records coming in** alone cannot stop connected mailboxes, forms or individual entries.
 
-**Before sending**, [check stops once against originals](../../MIGRATION-RECOVERY.md#check-stops-and-erased-people) after an update from 0.4.68 or earlier. Include import undo, earlier send logs, former and alternate addresses, every sender and relay. After a temporary then permanent return on the same message, even without erasures, check the actual contact and every sender. On 0.4.72, `stopped: true` can appear without a contact stop. Keep affected or uncertain recipients paused. Never retry, switch channels, recreate people, reset stops or assume consent.
+**Before sending**, [check stops once against originals](../../MIGRATION-RECOVERY.md#check-stops-and-erased-people) after an update from 0.4.68 or earlier. Include import undo, earlier send logs, former and alternate addresses, every sender and relay. After a temporary then permanent return on the same message, even without erasures, check the actual contact and every sender. Earlier reports could say `stopped: true` without a contact stop. Check each address and every sender and relay. Never replay those reports. Keep affected or uncertain recipients paused. Never retry, switch channels, recreate people, reset stops or assume consent.
 
 For agent moves, [check key access](../../tools/agent-key.md). If **Mail me a link** appears on `/agents/keys`, stop there. It fails before sending.
 
@@ -40,6 +40,12 @@ Without a recorded permission or an explicit attestation, new contacts start as 
 ## Zoho CRM and other CRMs
 
 **Generic CSV** covers module exports. The [CSV guide](../../tools/csv-move.md) also describes calls, meetings, email, tasks, currency rates, duplicate companies and notes that name only their parent.
+
+## Saved HubSpot and Pipedrive pulls
+
+After an update, [check earlier pulls and copies](../../MIGRATION-RECOVERY.md#check-saved-crm-pulls) with the owner before continuing. A saved page can contain additional addresses that never appeared in the mapped rows. Orbit checks returned values against available erasure marks. A new HubSpot contact request asks for `hs_additional_emails` when advertised. If the provider omitted an address or an older erasure lost its only mark, Orbit cannot reliably recognise the person. Screen the entire source separately.
+
+**Pull withdrawn?** No part of that saved pull can continue. Check for earlier applied work first. For customers still to move, remove erased people and their links at source. In **Move in**, use **Pull HubSpot records** or **Pull supported data** only for an entirely screened account. Otherwise use screened CSVs with stable IDs and the original account label. Compare people, associations, notes and stops against independent totals before applying a new dry run. Review rejected rows and gaps individually. Keep all existing stops.
 
 ## HubSpot
 

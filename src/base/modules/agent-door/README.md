@@ -16,7 +16,59 @@ A fresh or reset installation has no policy row before one of these operations.
 
 An approved local agent can use its granted tool scopes immediately. The default local policy requires owner approval for payments and personal provider steps. A company can configure approval, review or denial for its other tools through the local policy endpoint. A paired installation uses the Business’s signed policy and honors its revocation, pause and expiry.
 
-With `ownKeys`, the owner of a tool lets their own agent in without a Business. On `/agents/keys` they make a key with a name, "Look only" or "Look and work", and an end date at most 90 days ahead, and get the address, the key and the lines that add it to Claude Code and Codex. The key is shown once and kept as a digest. Its calls take the same path as any other agent's: policy, approvals, Pause and audit. It carries no owner's right, so it cannot approve a request or make another key. The owner sees when each key was last used and what it did last, and stops it at once. A key also ends when its maker's role or status changes. [How a seed takes it](ADOPTING.md#let-the-owners-own-agent-in).
+With `ownKeys`, the owner of a tool lets their own agent in without a Business. On `/agents/keys` they make a key with a name, "Look only" or "Look and work", and an end date at most 90 days ahead, and get the address, the key and the lines that add it to Claude Code and Codex. The key is shown once and kept as a digest. Its calls take the same path as any other agent's: policy, approvals, Pause and audit. It carries no owner's right, so it cannot approve a request or make another key. The owner sees when the agent was last active and what it did last with each key. A key also ends when its maker's role or status changes. [How a seed takes it](ADOPTING.md#let-the-owners-own-agent-in).
+
+Run setup in private. Keep the one-time response, clipboard, settings, shell history and backups out of
+chats, screenshots and shared files. In a separate private note, record the **key ID**, app address,
+client, profile or project, scope and actual server name. Leave out the key and headers.
+
+- **Claude Code** — Use the whole block in interactive Bash or zsh with `stty`. Wait for the hidden
+  **Paste key (hidden)** prompt before copying **Key**. Paste it only there and press Enter.
+  Press Ctrl+C to cancel. If the key shows as you paste, stop it in the app.
+  Never run a command containing the key.
+  The block disables echo before the prompt and passes the settings to `claude mcp add-json` on
+  standard input. Update Claude Code if `claude mcp add-json --help` lacks `-` for stdin.
+  This user entry works across projects. Claude Code stores the key in plain text and can keep backups.
+- **Codex** — The block contains the key. Add it privately to `~/.codex/config.toml` and restart Codex.
+  Check the new entry in the profile you use.
+
+## Replace a key for the same agent
+
+Open **Agents → Your own agent → Keys** before expiry. Match two things separately.
+
+1. **The key in this app.** Check the ID against your notes. For older setups, check who made the
+   key, when, its access and the last action with that key. Several agents can have the same label.
+   If you cannot tell which agent it is, leave it alone until you can confirm it.
+2. **The saved entry in each client.** Check the profile, project or scope you used. Compare only
+   non-secret names and the app address with your setup record. An older entry might be just the
+   seed name, a custom name or a previous suggestion. Even the same address and suggested name can
+   belong to another key. Never print a key, headers, a settings file or history to compare them.
+
+Choose **Replace key** on the confirmed row, select the new term and press **Replace key now**.
+The old key stops immediately everywhere. The agent keeps its rules, limits and pending requests.
+Save the new key while it is visible. Check the suggested name is unused before adding the new setup
+in each client. Leave existing entries intact if a name is taken. Check the new connection before
+switching any jobs that use the old name.
+
+**To end access**, choose **Stop** on the confirmed agent in Keys, even if you cannot find the
+local entry. This also closes the agent’s waiting requests. Use it only to end that agent’s access,
+since it stops the current key too. Signing out or removing a client entry leaves a live key usable.
+A stopped or expired key cannot be replaced.
+
+**Local cleanup is optional.** Leave uncertain entries alone. Once the old key has ended, remove
+only a confirmed old entry by its actual name in its original scope. For a Claude Code user entry,
+substitute that name for `NAME` in `claude mcp remove --scope user NAME`. In Codex remove only
+the confirmed old `[mcp_servers.NAME]` section from the correct private file and restart. Check
+each client separately, including any older profiles. This app never edits them.
+
+**If interrupted**, reload Keys. If the original ID is still active, replace it there. If it ended,
+follow **Replaces key ID** to the active key, checking **Ended keys** for intervening replacements.
+If the new key was lost, replace that active key again. A replacement may never have been installed.
+The history shows what happened here and cannot tell you which names a client saved.
+
+**Make a key for a new agent** always creates a separate agent, even with the same name. On tools
+without **Replace key**, making another key leaves the old agent active and does not transfer its
+rules. Stop unwanted access in the app and check the new agent’s rules before letting it work.
 
 ## Routes
 
@@ -25,19 +77,21 @@ With `ownKeys`, the owner of a tool lets their own agent in without a Business. 
 | `POST /mcp` | Discovery, tools, resources, prompts and subscription streams. `paths` can add aliases; the token audience remains the canonical `/mcp` URI. |
 | `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp` | Canonical MCP resource, trusted authorization server and scopes. |
 | `POST /api/rer/agent-decisions` | Signed Business pull of public decision projections; see the relay wire below. |
-| `POST /api/rer/native-approval-read`, `POST /api/rer/standing-approvals-read` | Signed Business pulls of one waiting request and of the owner's lasting yeses, [for their Today](ADOPTING.md#show-waiting-requests-in-the-business). |
+| `POST /api/rer/native-approval-read`, `POST /api/rer/standing-approvals-read` | Signed Business reads of a request and the owner's lasting yeses [for Today](ADOPTING.md#show-waiting-requests-in-the-business). Only a signed owner opt-in reads a private preview. |
+| `POST /api/rer/native-approval-press` | [One signed owner answer](ADOPTING.md#let-the-owner-answer-on-today) to the exact act shown on Today. |
 | `POST /api/rer/agent-policy` | Signed Business policy envelope; body `{"policy":"<JWS>"}`. |
 | `POST /api/rer/agent-grants` | Installer-issued agent grant; body `{"request":"<JWS>"}` signed by the deployer-set `installer` key ring. Dark without one. |
 | `GET /agents` and `GET /agents/approvals/:id` | Signed-in Agents page and exact pending action. |
-| `GET /agents/keys`, `GET` / `POST /agents/api/keys` | With `ownKeys`: the owner lists the keys of agents they run themselves, and makes one with `{"name","access":"look" or "work","days":1..90}`. The 201 answer is the only one that carries the key. 404 without `ownKeys`, 403 for anyone but an owner, and `person_proof_required` to make one from a session that [only reads](ADOPTING.md#let-the-owner-answer-without-mail). |
+| `GET /agents/activity[?before=:sequence]` | Owner or editor: every call, the newest first, the agents' own reading included. |
+| `GET /agents/keys`, `GET` / `POST /agents/api/keys` | With `ownKeys`, an owner lists keys, starts a new agent with `{name, access, days}` or replaces their own active key with `{replace: keyId, days}`. Choose 1–90 days. The 201 answer alone contains the key. 404 without `ownKeys`, 403 for a non-owner or missing proof, 409 for an unavailable replacement. [Adoption and access choices](ADOPTING.md#let-the-owners-own-agent-in). |
 | `GET /agents/api/state`, `/agents/api/audit`, `/agents/api/agents` | Private person-session state, audit and agent inventory reads. |
-| `POST /agents/api/agents/:id/revoke` | Owner revocation of a recorded agent. |
-| `GET` / `PUT /agents/api/policy` | Standalone owner policy read and complete-document confirmation; PUT body `{"document":{...}}`. Paired policy is managed by Business. |
+| `POST /agents/api/agents/:id/revoke` | Owner revocation of a recorded agent. Stop counts only requests it closes with `agent_revoked`. Unanswered requests already at their deadline keep `approval_expired`. The history names who stopped the agent. |
+| `GET` / `PUT /agents/api/policy` | Standalone owner policy read and complete-document confirmation; PUT body `{"document":{...}}`. The Agents page keeps its form while the saved document holds one plain answer for each kind of action. It starts from the answers in force, so a save, the first one too, changes only what the owner changed. A kind of action that no rule names stays unnamed: the first of each kind of customer send still waits, and so does what the app's [own rule](ADOPTING.md#declare-a-native-company-policy-decision) holds. Any other document is edited as JSON. Paired policy is managed by Business. |
 | `GET /agents/api/policy/head` | Paired installation owner only. Compare the committed signed policy and exclusions using [head fingerprints](ADOPTING.md#confirming-a-business-withdrawal). |
-| `POST /agents/api/pause` | Owner local Pause; body `{"paused":true}` or `false`. |
+| `POST /agents/api/pause` | Owner local Pause; body `{"paused":true}` or `false`. Each change is a row in the history. |
 | `POST /agents/api/imports/off` or `/on` | Owner only: closes [imports in an app linked to a Business](ADOPTING.md#imports-in-an-app-linked-to-a-business), or opens them again. 404 without a link. |
-| `GET /agents/api/approvals[?after=:cursor]`, `GET /agents/api/approvals/:id`, `POST /agents/api/approvals/:id/approve` or `/reject` | Approval history and named-person decisions. The POST body includes the exact saved `revision` and `summary_sha256`. `/reject` also takes an optional `reason` of up to 1,000 characters, which the agent reads with the refusal. A decided approval can carry `declined` (`name`, `at`, `reason`) and an executed one `links` to its results. |
-| `GET /agents/standing/:id`, `GET /agents/api/standing[/:id]`, `POST /agents/api/standing/:id/take-back` | The signed-in owner's own [lasting yeses](ADOPTING.md#ask-before-the-first-customer-send) and how to end one. 404 when no tool declares a kind. For a waiting first send, `/approve` also takes `"yes":"once"` or `"standing"`; without it the approval covers that one request. |
+| `GET /agents/api/approvals[?after=:cursor]`, `GET /agents/api/approvals/:id`, `POST /agents/api/approvals/:id/approve` or `/reject` | Approval history and named-person decisions. The approvers read a request, and so does its sponsor while their role is no smaller than when it was made. The POST body includes the exact saved `revision` and `summary_sha256`. `/reject` also takes an optional `reason` of up to 1,000 characters, which the agent reads with the refusal. A decided approval can carry `declined` (`name`, `at`, `reason`) and an executed one `links` to its results. |
+| `GET /agents/standing/:id`, `GET /agents/api/standing[/:id]`, `POST /agents/api/standing/:id/take-back` | The [lasting yeses](ADOPTING.md#ask-before-the-first-customer-send) and how to end one. Every owner reads them, with `given_by`; only the giver takes one back (403 `forbidden` for another owner). 404 when no tool declares a kind. For a waiting first send, `/approve` also takes `"yes":"once"` or `"standing"`; without it the approval covers that one request. |
 | `GET /agents/api/reviews[?after=:cursor]`, `POST /agents/api/reviews/:id/reviewed`, `/flag` or `/undo` | Review list, person marks and native reversal where supported. |
 
 These doors read a body before its signature can be checked, so each counts the bytes as they arrive and stops at its limit,
@@ -131,13 +185,16 @@ and a new token cannot revive a closed request.
 
 Renewing the policy envelope changes nothing. If the policy itself changed, the
 door decides the request again at the time of the yes. What is now blocked does
-not run and answers `policy_blocked`. If other people must now approve, or the
-target or facts changed, it answers `approval_evidence_changed` and the agent
-asks again. If the current envelope is missing or late, the yes answers 409
+not run and answers `policy_blocked`. If other people must now approve, or
+something the person was shown changed, it answers `approval_evidence_changed`
+and the agent asks again. Facts that only [moved a
+little](ADOPTING.md#when-only-the-facts-move) end nothing by themselves. If the current envelope is missing or late, the yes answers 409
 `policy_unavailable` and the request keeps waiting. A pending decision past its
 deadline returns 409 `approval_expired`. The original expired bearer receives
 401. The same call with the same key and any live bearer of that agent returns
-the pending request, and later its receipt. It never runs twice. A completed
+the pending request, and later its receipt. It never runs twice. A bearer that
+lacks a scope the finished call was made with gets `insufficient_scope` in place
+of the saved answer, and is told that the work is done. A completed
 read needs live original authority to read again.
 The door checks Business reads before and after native execution and again
 after bookkeeping, before returning the answer. On a reread the polling
@@ -147,17 +204,42 @@ expire without cancelling the original approval.
 
 An approval of a read names the records of the answer it was given for. Asking
 again with the same `requestState` reads them anew: a removed record stays away
-and a field of a named record shows its present value. A record that was added
-later is left out, and the answer says so in its notice; the agent sees it by
-making the call without `requestState`, which asks again under the current
-policy. Records are told apart by `id`, `uri` or `email`, else by their whole
-value. If the answer cannot be held to those records, it is refused with
-`approval_evidence_changed`. A `fixedRead` tool keeps its own exact comparison,
-so the pages of one approved report do not ask again.
+and a field of a named record shows its present value, also a plain field that
+is new. A later record of its own, such as a new customer in a list, is left
+out, and the notice says how many were and why (for a resource in
+`_meta["com.runeditrun/notice"]`).
+
+What was added later and can change what the answer means ends the approval, so
+that an agent never acts on a consent that was taken back. That is anything else
+added inside a named record, a new field beside the records, and a later record
+that names somebody or something the answer names. The call is refused with
+`approval_evidence_changed`, without any of the old answer, and tells the agent
+to make it again without `requestState`. That asks again under the current
+policy. A one-word field beside the records that the output schema names, such as
+the cursor of a next page, is shown instead.
+
+Records are told apart by `id`, `uri` or `email`. A row that has none of them,
+such as a line of figures, is told apart by its words: its texts, and a number
+under a name such as `order_id`, `number` or `year`. While those words are the
+same and no other row has them, then or now, the row comes back with its present
+figures. Any other changed row could be a new one. It ends the approval when it
+shares a word with the rows beside it, and is left out and counted when it shares
+none. A later record names somebody when it holds an id, address or name from the
+answer. An answer that cannot be held to its records ends the approval too. A
+`fixedRead` tool keeps its own exact comparison, so the pages of one approved
+report do not ask again. A tool that saves only an acknowledgement at the yes
+declares `acknowledges`: its repeated call reads anew, for as long as what the
+person was shown and its facts are the same.
+A read that sets `presentAnswer: true` answers with the company's own figures and
+settings, never with records about people: its approval covers the whole answer as
+it stands at each call, changed and added rows included, and there is no notice.
 
 Only `pending` accepts a decision. During `executing`, a retry reports
-`approval_executing` without another prompt. An unconfirmed execution reports
-`approval_uncertain` and needs native reconciliation. A withdrawal can close
+`approval_executing` without another prompt. A minute after a yes that has not
+reported back, the door [looks again](ADOPTING.md#settle-an-interrupted-yes): a run
+that never began gives the yes back, the tool's `reconcile` can say what came of
+one that did, and what nobody knows reports `approval_uncertain` and runs nothing.
+A withdrawal can close
 a hold with `approval_authority_lost`. Older unbound Business holds close with
 `approval_unbound`. No retry substitutes a new grant. See the
 [required migration and native batch guard](ADOPTING.md#saved-business-approvals)
@@ -201,7 +283,7 @@ never gave a local credential one), so these holds also receive the safe upgrade
 stays, so a validly signed envelope that names Business people is still adopted and its Pause and revoked lists apply.
 `PeopleAdapter.provesPerson(request)` is optional. When an edition supplies it, a session for which it does not answer
 `true` still reads, pauses agents and withdraws access, and gets 403 `person_proof_required` for approve, reject, reviewed, flag, undo,
-letting paused agents go on, letting records come in again and making a key for an own agent. The pages show where to open the tool in place of those buttons. A held call whose Business has stopped can
+letting paused agents go on, saving the app's own policy, letting records come in again and making a key for an own agent. The pages show where to open the tool in place of those buttons. A held call whose Business has stopped can
 still be answered, because the answer only closes it. A yes that would leave it waiting for other approvers is refused as well. See [ADOPTING.md](ADOPTING.md#let-the-owner-answer-without-mail).
 
 `PeopleAdapter.provenNow(request)` is optional. When an edition supplies it, making a key for an own agent also needs it to answer
@@ -262,8 +344,11 @@ native batch; see ADOPTING.md for selectors and retention reporting.
 distinct retired approver/reviewer references still in force. The Agents page
 shows a replacement notice with the Business policy link or local editor. Paired approver and
 reviewer refs use Business member ids and roles, independent of native roles. Invalid input leaves the last valid state intact.
-Expired adopted policy refuses agent work; unpairing uses the retained local
-document, or leaves policy unset. Adoption delivery and the paired computer's
+Expired adopted policy refuses agent work. Without a Business the retained local
+document applies, or the standard starting policy when none was saved. `rer deploy
+--unpair` also clears the former Business's envelope, and run again it clears one
+that a tool unpaired without it still holds. A seed's own code may use
+`agent_door_state.envelope` only while the installation has a Business's trust. Adoption delivery and the paired computer's
 self-host transport are outside this module.
 
 ## Business decision relay (W-R1–W-R5)
@@ -300,7 +385,8 @@ Local credentials and embedded calls stay in the seed's own audit.
 Live projections have exactly `id`, `seq`, `at`, `tool`, `disposition`,
 `outcome`, `code`, `revision`, `classes`, `agent`, `consent`, `execution_of`,
 `replay_of`, `approval`, `review`, `resources`, `resource_count`. Classes are
-ids only; approval holds only `{state,expires_at}` and review only `{state}`.
+ids only; approval holds only `{state,expires_at}` and review only `{state}`. Where the Business
+may only ask (`modules/business-access`), approval holds the request's `id` too.
 Resources are up to eight URIs of at most 512 characters; `resource_count`
 keeps the full link count. Completed writes retain only their result link URIs
 in the audit, never link names or record bodies. No arguments, sponsor identity,
@@ -336,15 +422,20 @@ SHA-256 identify exactly what the person decides. Missing or stale hashes get
 An approved call passes through `executing` to `executed`, `refused` (with its
 code) or `uncertain`. Completion has its own audit row linked by `decision_id`. Approved runs expose `ctx.approvers`.
 
-A waiting call keeps its arguments, because it runs from them. Once it has run,
-been refused, been rejected or expired, the record drops them. It keeps the
-tool, agent, sponsor, approvers and their marks, times, the argument digest, the
-summary hash, the outcome and a summary without personal details;
-`summary.withheld` names what was removed. The digest still tells a repeated
-call from a changed one, and a repeat returns its saved answer. A call that
-expires undecided drops its arguments when the next call is held, decided or
-polled, or in the scheduled `expireReplayCalls`. `heldCallErasure` removes one
-person from held calls and saved answers; see ADOPTING.md.
+A waiting call keeps its arguments and shows the full preview. After it stops
+waiting, the request page omits names, addresses, text and item details from
+the summary. `summary.withheld` names the omissions. The tool, agent, sponsor,
+approvers and their marks, times, argument digest, original summary hash and
+outcome remain. Earlier records and other copies can still contain private details.
+[Preserve decisions before updating a copied door](ADOPTING.md#before-changing-how-requests-close).
+
+When the tool returns `resources` that a person can open, `links` points to them.
+Otherwise the page says it does not know where to read the result. The digest still tells a repeated
+call from a changed one, and a repeat returns its saved answer. A poll or late
+answer clears the expired request's arguments. Scheduled `expireReplayCalls`
+also clears finished payloads in batches, so cleanup may lag behind the page.
+`heldCallErasure` removes one
+person from held calls, saved answers and reviews; see ADOPTING.md.
 The review of a read never keeps what was looked for: it says who read, when,
 with which tool and on which native record, and `summary.withheld` names the
 arguments, text and contact details left out.
@@ -359,8 +450,14 @@ extended by replay or erasure. A call with a recorded horizon keeps that horizon
 Incomplete erased calls complete as tombstones at erasure time. Upgraded legacy
 completed calls use their recorded start because no completion time was stored.
 Expired calls are purged on the next door call (or `expireReplayCalls` from the
-native scheduled cleanup); the database trigger deletes their private aliases
-in the same transaction. Expiry is enforced even before physical cleanup.
+native scheduled cleanup), oldest first and at most 500 at a time, so a store
+that fell behind catches up without one long DELETE; the database trigger
+deletes their private aliases in the same transaction. Expiry is enforced even
+before physical cleanup: a call past its horizon answers as if it were gone.
+The scheduled cleanup also removes a claim that never got a horizon after two
+windows, and a usage row one day after the window. Their audit rows stay. The
+audit row of a read, or of queued work already admitted, that ran without a
+person keeps only the policy rules that could decide it.
 After expiry an old key is a new request under current authorization, and can
 never recover the erased value. Within the window it returns only the value-free
 `subject_erased` tombstone, with no effect. Aliases and their secret never enter
@@ -384,8 +481,8 @@ Admission reservations prevent concurrent calls from exceeding daily policy sums
 | 200 JSON-RPC error `-32000` on `tools/list`, `data.code = policy_unavailable` | Expired Business policy hides otherwise visible tools. Retry after signed renewal if the grant remains valid. A filtered empty list still succeeds. |
 | 400 `HeaderMismatch` (`-32020`) | Required transport header is missing or disagrees with the body. |
 | 400 `UnsupportedProtocolVersion` (`-32022`) | Error data lists `supported` and `requested` versions. |
-| 401 with Bearer `resource_metadata` challenge | Missing, invalid, expired or revoked agent authority. |
-| 403 `insufficient_scope` | Challenge identifies the needed scope. |
+| 401 with Bearer `resource_metadata` challenge | Missing, invalid, expired or revoked agent authority. For an owner's own key, `next` asks the owner for a new key on `/agents/keys`. |
+| 403 `insufficient_scope` | Challenge identifies the needed scope. For an owner's own key, `next` names the choice for a new key that opens it, or says that no key does. |
 | 403 for foreign Origin | Request cannot cross the application's Origin boundary. |
 | 413 | MCP body exceeds the configured byte capacity. `body_too_large` carries `max_bytes` and, when the request declared its length, `sent_bytes`. The credential is checked before the body is read. |
 | 429 `rate_limited`, with `Retry-After` | Per-agent request capacity exceeded. |
@@ -402,9 +499,10 @@ the agent carries on with the rest. Embedded `invoke` returns the same `message`
 
 The words come from one table, `doorAnswers` in `answers.ts`, keyed by code. A seed adds its own codes, or replaces
 the door's words for one, with `createAgentDoor({ answers: { code: { message, next } } })`; an entry can also be a
-function of the refusal's fields. `new ToolRefusal(code, message, details)` requires its message, which names the
+function of the refusal's fields. Its own `execution_failed` is used only for a call that had begun and that can change something. `new ToolRefusal(code, message, details)` requires its message, which names the
 record and replaces the table's; `details.next` replaces the table's `next` for that one refusal,
-and `details.again_from` says that [the reason ends by itself](ADOPTING.md#say-when-a-refusal-ends-by-itself). Generic seed codes
+and `details.again_from` says that [the reason ends by itself](ADOPTING.md#say-when-a-refusal-ends-by-itself). `details.uncertain: true`
+says that [the effect may have landed](ADOPTING.md#say-when-the-effect-may-have-landed) and closes the key. Generic seed codes
 `not_found`, `forbidden`, `conflict` and the `invalid_*` family have door entries already.
 
 ### Arguments
@@ -437,8 +535,9 @@ The tool error metadata keeps the bare code and fields:
 {"_meta":{"com.runeditrun/error":{"code":"policy_unset"}}}
 ```
 
-Stable tool refusal codes are `policy_unset` (with `unanswered` and `setup_url`), `policy_unavailable`, `policy_blocked` (class, rule and revision), `approval_required` (legacy clients), `approval_rejected`, `approval_expired` (after the deadline with `url` and `expires_at`, and how to ask anew), `approval_executing`, `approval_uncertain`, `approval_unbound`, `approval_authority_lost`, `approval_evidence_changed`, `self_escalation`, `agents_paused`, `idempotency_key_required`, `idempotency_conflict`, `revision_conflict` (with `current_revision`, and for a request that waited `changed`, the names of the records, or `asked_revision`), `invalid_arguments`, `undeclared_arguments`, `summary_invalid` (nothing ran) and `output_invalid`. Native `ToolRefusal` codes pass through unchanged, with their message. `agents_paused` carries `paused_by` (`business` or `local`) and `resume_url`; tool refusals for `policy_unavailable` carry `expired_at`; `policy_blocked` also carries `setup_url`; `rate_limited` carries `retry_after` and `limit`. Person, local policy and adoption JSON refusals use `{ "code": "..." }`.
-Local policy returns `policy_document_invalid` with `path`, `policy_incomplete` with `problems`, or `policy_managed_by_business`.
+Stable tool refusal codes are `policy_unset` (with `unanswered` and `setup_url`), `policy_unavailable`, `policy_blocked` (class, rule and revision, and for a request that waited `changed`, what moved in words), `approval_required` (legacy clients), `approval_rejected`, `approval_expired` (after the deadline with `url` and `expires_at`, and how to ask anew), `approval_executing`, `approval_uncertain`, `approval_unbound`, `approval_authority_lost`, `approval_evidence_changed`, `standing_approval_withdrawn`, `taken_back`, `request_unknown`, `request_not_waiting`, `self_escalation`, `agents_paused`, `idempotency_key_required`, `idempotency_conflict`, `revision_conflict` (with `current_revision`, and for a request that waited `changed`, the names of the records, or `asked_revision`), `invalid_arguments`, `undeclared_arguments`, `summary_invalid` (nothing ran) and `output_invalid`. Native `ToolRefusal` codes pass through unchanged, with their message. `agents_paused` carries `paused_by` (`business` or `local`) and `resume_url`; tool refusals for `policy_unavailable` carry `expired_at`; `policy_blocked` also carries `setup_url`; `rate_limited` carries `retry_after` and `limit`. Person, local policy and adoption JSON refusals use `{ "code": "..." }`.
+A refusal after which something may have been sent, paid or saved carries `uncertain: true`, or `read_only: true` for a tool that only reads. `started: false` says that nothing ran.
+Local policy returns `policy_document_invalid` with `path`, `policy_incomplete` with `problems`, both with a `message` for the person who wrote it, or `policy_managed_by_business`.
 
 Provider spend caps are **not enforced**. Standalone saves containing
 `spend.caps` return 409 `spend_caps_not_enforced`; `{ none: true }` works.

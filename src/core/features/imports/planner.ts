@@ -1,3 +1,4 @@
+import {intakePrivacy} from '../records/intake-privacy';
 import {freeMailDomains} from '../records/public-mail-domains';
 import {hubSpotCents} from './hubspot/deal-values';
 import {sourceInstant,sourceMoment} from './source-time';
@@ -48,7 +49,7 @@ const listReason=(value:string|undefined)=>{
 };
 
 export async function prepareImport(input:ImportInput,context:D1ImportContext,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource){
- const db=context.storage.database,{source,rows,namespace,erased}=await readWithoutErased(db,input,originals,connected),at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
+ const db=context.storage.database,screen=await intakePrivacy(db as unknown as D1Database),{source,rows,namespace,erased}=await readWithoutErased(db,input,originals,screen,connected),at=new Date().toISOString(),results=new Map<SourceRecord,MappingResult>(),references=new Map<string,string>();
  const ownerMappingTable=mapImportOwners(rows,input,await importOwners(db));
  // A file imported before other sources assigned deals says nothing of an owner. Without a chosen one it still reads as the same row.
  for(const row of rows)if(['deal','task'].includes(row.kind)&&row.ownerMapping&&(input.vendor==='hubspot'||row.ownerMapping.ownerId)){row.source.payload={...row.source.payload as any,chosenOwner:row.ownerMapping.ownerId};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
@@ -150,7 +151,7 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  /** A row that an earlier import brought. `record` is what it stands for in Orbit, so that erasing the record also finds this file. */
  const brought=(row:Row,held:boolean)=>({broughtBefore:true,record:references.get(`${row.kind}:${row.id}`)!,...held?{held}:{},...row.derivedContacts?{data:{name:row.data.name}}:{}});
  /** Keep a row in the plan without a copy of what it says. Nothing is written for it. */
- function setAside(row:Row,result:MappingResult,mark:Record<string,unknown>){results.set(row.source,result);row.source.sourceId=`rejected:${once(row.source.sourceId)}`;row.source.payload={...mark,...row.reviewColumns?{reviewColumns:row.reviewColumns}:{}};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
+ function setAside(row:Row,result:MappingResult,mark:Record<string,unknown>){results.set(row.source,result);row.source.sourceId=`rejected:${once(row.source.sourceId)}`;row.source.payload={...mark,...erased.has(row)?{erased:true}:{},...row.reviewColumns?{reviewColumns:row.reviewColumns}:{}};row.source.payloadHash=sha256(canonicalJson(row.source.payload));}
  /** A row that was brought before, when it or its record changed since. Orbit keeps the record; the plan names what is different. */
  function compared(row:Row,now:Extract<Before,{state:'differs'}>,next:NativeValue){
   const found=differences(row,now,next,input.files.find(file=>`${file.kind}/${file.name}`===row.source.location.artifact)?.customFields??[]),held=row.kind==='contact'&&(now.now.row.contactability==='do_not_contact'||stoppedNow.includes(now.now.row.id));
@@ -311,5 +312,5 @@ export async function prepareImport(input:ImportInput,context:D1ImportContext,or
  const payload={emails,...stopsHeld&&saved?{stop:stopId}:{}},safety:SourceRecord={namespace,kind:'safety',sourceId:stopsHeld?once(stopId):stopId,payload,payloadHash:sha256(canonicalJson(payload)),artifactHash:source.artifacts[0].sha256,location:{artifact:source.artifacts[0].name,pointer:'/suppression-first'}};
  const effect:TargetEffect={targetKind:'suppression',targetId:stopId,value:value as any};source.records=[safety,...taskSources.filter(record=>record.kind==='task-series'),...rows.map((r,i)=>duplicates.has(`${r.kind}:${r.id}`)?{...r.source,sourceId:`duplicate-row-${i}:${once(r.id)}`} :r.source),...ownershipSources,...taskSources.filter(record=>record.kind==='task-entry')];results.set(safety,{effects:!stopsHeld&&stops?[effect]:[]});
  const plan=await planD1Import(source,{version:'orbit-csv-v1',map:record=>{const original=record.kind==='safety'?safety:[...rows.map(row=>row.source),...ownershipSources,...taskSources].find(other=>other.kind===record.kind&&other.location.artifact===record.location.artifact&&other.location.row===record.location.row),result=original?results.get(original):undefined;if(!result)throw new Error('Import source mapping is unavailable.');return result;}},{...context,namespace});
- return {plan,refusedLinks,secondLoading:await secondLoading(db,namespace,rows,changed,references,stoppedNow)};
+ return {plan,refusedLinks,privacyFence:screen.fence,secondLoading:await secondLoading(db,namespace,rows,changed,references,stoppedNow)};
 }

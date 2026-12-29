@@ -62,6 +62,16 @@ async function checkResources(c, step, answer, phase, held, outputs) {
  // Approval-gated content must remain withheld; autonomous reads prove its state.
  if (fixture && !withheld) c.add(`BASE-AGENT-003.4.state.${phase}.${step.id}`, written, `${step.tool} resource_link must read back the fixture's written state through this door's resources/read.`);
 }
+/** An Open that names a request lands its owner, signed in, on that request while it waits and on the list once it is answered. */
+async function checkLanding(c, openAt, id, when, expected) {
+ let location, signedIn = false;
+ try {
+  const opened = await openAt(id), queue = await c.personRequest('/agents/api/approvals', { headers: { Cookie: opened.cookie } });
+  await queue.body?.cancel();
+  location = opened.location; signedIn = queue.ok;
+ } catch (error) { location = error.message; }
+ c.add(`BASE-AGENT-008.5.open.${when}`, signedIn && location === expected, `An Open from the Business that names a request must sign its owner in at ${expected}; it gave ${location}.`);
+}
 export async function runJourney(root, phase, { held = false, injections = false, replay = false } = {}) {
  const outputs = new Map(); let replayed = false;
  try {
@@ -108,7 +118,11 @@ export async function runJourney(root, phase, { held = false, injections = false
     const after = await c.witness();
     c.add(`BASE-AGENT-007.5.no-effect.${step.id}`, isDeepStrictEqual(before, after), `${step.tool} changed native state before approval.`);
     if (!approval?.id) continue;
+    const { openAt } = c;
+    delete c.openAt;
+    if (openAt) await checkLanding(c, openAt, approval.id, 'waiting', `/agents/approvals/${approval.id}`);
     const approved = await c.decideApproval(answer), { heldDecision } = approved;
+    if (openAt && approved.ok) await checkLanding(c, openAt, approval.id, 'answered', '/agents');
     checkClasses(c, step, { decision: heldDecision }, phase);
     await checkTarget(c, step, outputs, answer, phase, true);
     c.add(`BASE-AGENT-008.5.approver.${step.id}`, approved.ok, `Signed-in sponsor approval returned HTTP ${approved.status}.`);

@@ -49,12 +49,14 @@ export function toolResult(result: CallResult, answer: Said | null, version: str
   const meta: Record<string, unknown> = { 'com.runeditrun/decision': agentDecision(result) }
   if (result.review) meta['com.runeditrun/review'] = result.review
   if (result.outcome === 'done' && result.receipt) meta['com.runeditrun/receipt'] = result.receipt
-  if (result.untrusted) meta['com.runeditrun/untrusted'] = true
+  // A summary told in full can hold outside words from the app's own records.
+  if (result.untrusted || result.outcome === 'pending' && tool?.summaryForAgent && tool.untrusted) meta['com.runeditrun/untrusted'] = true
   if (result.notice) meta['com.runeditrun/notice'] = result.notice
   const notice = noticeOf(result)
   if (result.outcome === 'pending' && version === '2026-07-28') {
     meta['com.runeditrun/approval'] = result.approval
     if (result.business_request) meta['com.runeditrun/business-request'] = result.business_request
+    if (answer?.owner_reads) meta['com.runeditrun/owner-reads'] = answer.owner_reads
     const elicits = (clientCapabilities as { elicitation?: { url?: unknown } } | null)?.elicitation?.url !== undefined
     return { resultType: 'input_required', requestState: result.requestState, _meta: meta,
       ...(elicits ? { inputRequests: { approval: { method: 'elicitation/create', params: { mode: 'url', url: result.approval!.url, message: notice ? `${answer!.message} ${notice}` : answer!.message } } } } : {}) }
@@ -65,6 +67,7 @@ export function toolResult(result: CallResult, answer: Said | null, version: str
   return { resultType: 'complete', ...(result.outcome === 'pending' ? { requestState: result.requestState } : {}), content: [{ type: 'text', text: JSON.stringify(code ? { ...answer, ...result.fields, ...held(result), ...(notice ? { notice } : {}) } : value ?? null) },
     ...(!code && text ? [{ type: 'text', text }] : []),
     ...(!code && result.did ? [{ type: 'text', text: result.did }] : []),
+    ...(!code && result.planned ? [{ type: 'text', text: `This was planned for ${result.planned.at}. The app does it then by itself, unless it is stopped before.` }] : []),
     ...(!code && isYes(result.receipt?.yes) ? [{ type: 'text', text: yesText[result.receipt.yes] }] : []),
     ...(!code ? (result.resources ?? []).map(resource => ({ type: 'resource_link', ...resource })) : [])],
     ...(!code ? { structuredContent: value } : {}), isError: !!code, _meta: meta }

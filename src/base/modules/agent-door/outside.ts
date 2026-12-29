@@ -7,38 +7,53 @@ export type OutsideEvent = {
   id: string
   /** wrote, signed_up, booked, changed, paid, asked_to_stop, or a plain word of the tool's own. */
   kind: string
-  /** When the tool learnt of it (ISO, UTC). It must be listed within a day of this time. */
+  /** When the tool learnt of it (ISO, UTC, with its Z). It must be listed within a day of this time. */
   at: string
-  /** True when somebody in the company has to act. False when the tool has done all there is to do. */
+  /** True when somebody in the company has to act now. False when the tool has done all there is to do, as for an order that is paid and
+   * confirmed. Work it out for each event from the record: one answer for a whole kind says nothing. */
   waits: boolean
   /** The read that shows it, ready to call. Its arguments are ids and times. */
   open: { tool: string; args: Record<string, string> }
 }
-/** The events from `since` on that still stand, oldest first, at most `limit`. */
-export type OutsideRead = (query: { since: string; limit: number }, ctx: ToolContext) => Promise<OutsideEvent[]>
+/** A way in that takes nothing from anybody now, such as a closed sign-up form. Without it an empty list reads as a quiet day. */
+export type OutsideClosed = {
+  /** Names the form or page by its id. */
+  id: string
+  /** From when it is closed (ISO, UTC), where the tool knows it. */
+  since?: string
+}
+/** The events from `since` on that still stand, oldest first, at most `limit`. A tool whose ways in can be closed answers
+ * `{ events, closed }`, with every one that is closed now, whatever `since` says. */
+export type OutsideRead = (query: { since: string; limit: number }, ctx: ToolContext) => Promise<OutsideEvent[] | { events: OutsideEvent[]; closed: OutsideClosed[] }>
 
 const PAGE = 100
 const id = /^[\w.:-]{1,200}$/, kind = /^[a-z][a-z_]{0,31}$/
-const instant = { type: 'string', format: 'date-time' }
-const object = (properties: JsonSchemaObject['properties']): JsonSchemaObject => ({ type: 'object', properties, required: Object.keys(properties ?? {}), additionalProperties: false })
+const instant = { type: 'string', format: 'date-time' }, utc = { ...instant, description: 'UTC, as its Z says' }
+const object = (properties: JsonSchemaObject['properties'], required = Object.keys(properties ?? {})): JsonSchemaObject => ({ type: 'object', properties, required, additionalProperties: false })
 
 /** `<seed>.outside.list`: the same name, scope and shape in every tool. The tool supplies its query and the clauses it proves. */
 export function outsideTool(seed: string, clauses: string[], read: OutsideRead): ToolDefinition {
   return {
     name: `${seed}.outside.list`, title: 'List what people outside did', scope: 'events:read', readOnly: true, classes: ['standard'], clauses,
-    description: 'What people outside the company did here since a time: wrote, signed up, booked, changed, paid or asked to stop, oldest first. Ids and times only, never a person\'s words, name or address. waits is true when somebody in the company has to act. open is the read that shows it, which needs its own access. While more is true, read again with since set to the last at. Imports, spam, tests, the company\'s own people and agents, and what is already handled stay out.',
+    description: 'What people outside the company did here since a time: wrote, signed up, booked, changed, paid or asked to stop, oldest first. Ids and times only, never a person\'s words, name or address. Every time is in UTC and ends in Z: turn it into the reader\'s time zone, or say UTC, before you tell a person. waits is true when somebody in the company has to act. open is the read that shows it, which needs its own access. While more is true, read again with since set to the last at. Imports, spam, tests, the company\'s own people and agents, and what is already handled stay out. closed, where the tool answers it, lists the forms and pages that take nothing now, so an empty list there does not mean that nobody tried.',
     inputSchema: object({ since: instant }),
-    outputSchema: object({ more: { type: 'boolean' }, events: { type: 'array', items: object({ id: { type: 'string' }, kind: { type: 'string' }, at: instant,
-      waits: { type: 'boolean' }, open: object({ tool: { type: 'string' }, args: { type: 'object' } }) }) } }),
+    outputSchema: object({ more: { type: 'boolean' }, events: { type: 'array', items: object({ id: { type: 'string' }, kind: { type: 'string' }, at: utc,
+      waits: { type: 'boolean' }, open: object({ tool: { type: 'string' }, args: { type: 'object' } }) }) },
+      closed: { type: 'array', items: object({ id: { type: 'string' }, since: utc }, ['id']) } }, ['more', 'events']),
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],
     async run(args, ctx) {
-      const found = await read({ since: new Date(String(args.since)).toISOString(), limit: PAGE + 1 }, ctx)
+      const answer = await read({ since: new Date(String(args.since)).toISOString(), limit: PAGE + 1 }, ctx)
+      const { events: found, closed } = Array.isArray(answer) ? { events: answer, closed: undefined } : answer
       // A name or an address in an id would leave the tool with it, so nothing that is not a plain id gets out.
       for (const event of found) {
-        if (![event.id, event.open.tool, ...Object.values(event.open.args)].every(value => id.test(value)) || !kind.test(event.kind)) throw new TypeError('An outside event carries ids and times only')
+        if (![event.id, event.open.tool, ...Object.values(event.open.args)].every(value => id.test(value)) || !kind.test(event.kind) || Number.isNaN(Date.parse(event.at))) throw new TypeError('An outside event carries ids and times only')
       }
-      const events = [...found].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0)
-      return { result: { events: events.slice(0, PAGE), more: events.length > PAGE } }
+      for (const way of closed ?? []) {
+        if (!id.test(way.id) || way.since !== undefined && Number.isNaN(Date.parse(way.since))) throw new TypeError('A closed way in carries its id and a time only')
+      }
+      const events = found.map(event => ({ ...event, at: new Date(event.at).toISOString() })).sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0)
+      return { result: { events: events.slice(0, PAGE), more: events.length > PAGE,
+        ...(closed && { closed: closed.map(({ id, since }) => ({ id, ...(since !== undefined && { since: new Date(since).toISOString() }) })) }) } }
     },
   }
 }
