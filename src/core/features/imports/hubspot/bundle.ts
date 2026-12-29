@@ -8,10 +8,15 @@ export function bundle(portal:string,pages:Page[],options:Pick<ImportInput,'owne
  const decoded=pages.map(page=>JSON.parse(page.page_json)),totals:Record<string,number>={},unsupported:{object:string;property:string;reason:string}[]=[],properties=new Map<string,any[]>(),owners:any[]=[],pipelines:any[]=[];
  for(const {job,data} of decoded){if(job.kind==='properties')properties.set(job.object,data.results);if(job.kind==='owners')owners.push(...data.results);if(job.kind==='pipelines')pipelines.push(...data.results);}
  const stageNames=new Map<string,string>();for(const pipeline of pipelines)for(const stage of pipeline.stages??[])stageNames.set(`${pipeline.id}:${stage.id}`,`${pipeline.label}: ${stage.label}`);
+ const boundaries=['Attachments and their byte totals, leads, email activity and workflows are not included in this pull. Export them separately; their held migration obligations remain.'];
  const files:ImportInput['files']=[],sourceOwners=new Map<string,{value:string;name:string;kind:string}>();let associationCount=0;
  for(const [object,kind] of Object.entries(kinds) as [ObjectType,ImportKind][]){
   const items=decoded.filter(page=>page.job.kind==='objects'&&page.job.object===object).flatMap(page=>page.data.results);totals[object]=items.length;if(!items.length)continue;
-  const custom=(properties.get(object)??[]).filter(property=>!property.hubspotDefined&&!Object.values(sourceFields[object]).includes(property.name));
+  if(object==='contacts'){
+   const missing=items.filter(item=>!Object.hasOwn(item.properties??{},'hs_additional_emails')).length;
+   if(missing)boundaries.push(`Additional email data is missing for ${missing} ${missing===1?'contact':'contacts'}. Check all addresses and erasures in HubSpot before continuing. Use a screened export if uncertain.`);
+  }
+  const custom=(properties.get(object)??[]).filter(property=>!property.hubspotDefined&&!(object==='contacts'&&property.name==='hs_additional_emails')&&!Object.values(sourceFields[object]).includes(property.name));
   const supported=custom.filter(property=>['string','number','bool','enumeration','date','datetime'].includes(property.type)&&['contact','company','deal'].includes(kind));
   for(const property of custom.filter(property=>!supported.includes(property)))unsupported.push({object,property:property.name,reason:'Not mapped into this native record type. Export this property with the HubSpot record ID and retain it for manual reconciliation.'});
   const customNames=supported.map(property=>`HubSpot: ${property.name}`),base=sourceFields[object],headers=['id',...Object.keys(base),'company_ids','contact_ids','deal_ids',...(kind==='deal'?['stage']:[]),...customNames].filter(header=>fields[kind].includes(header)||customNames.includes(header));
@@ -26,5 +31,5 @@ export function bundle(portal:string,pages:Page[],options:Pick<ImportInput,'owne
   files.push({kind,name:`hubspot-${object}.csv`,csv:[headers.map(quote).join(','),...rows].join('\r\n'),mapping:Object.fromEntries(headers.filter(header=>fields[kind].includes(header)).map(header=>[header,header])),customFields:customNames,separator:';'});
  }
  if(!files.length)throw new HubSpotError(409,'HubSpot returned no records. Export the expected objects and associations to reconcile this account.');
- return{input:{vendor:'hubspot' as const,account:`HubSpot ${portal}`,files,...options},source:{portalId:portal,totals,associations:associationCount,pages:pages.length,pipelines:pipelines.map(p=>({id:p.id,name:p.label,stages:(p.stages??[]).map((s:any)=>({value:`${p.id}:${s.id}`,name:`${p.label}: ${s.label}`}))})),owners:[...sourceOwners.values()],unsupported,boundaries:['Attachments and their byte totals, leads, email activity and workflows are not included in this pull. Export them separately; their held migration obligations remain.']}};
+ return{input:{vendor:'hubspot' as const,account:`HubSpot ${portal}`,files,...options},source:{portalId:portal,totals,associations:associationCount,pages:pages.length,pipelines:pipelines.map(p=>({id:p.id,name:p.label,stages:(p.stages??[]).map((s:any)=>({value:`${p.id}:${s.id}`,name:`${p.label}: ${s.label}`}))})),owners:[...sourceOwners.values()],unsupported,boundaries}};
 }

@@ -1,3 +1,4 @@
+import {savedHubSpot,savedPipedrive} from './saved-pulls';
 import {connectedReviewAuthority} from './pipedrive/authority';
 import type {ConnectedSource} from './source';
 import type {D1Sql} from '../../../modules/import-kit/d1/index';
@@ -40,15 +41,30 @@ export class ImportRepository {
     review.id,this.actor.operatorId,review.id,...connection.params!,...currency.params!);
  }}};}
  async authorized(){const p=importAuthority(this.actor);if(!(await this.db.prepare(`SELECT (${p.sql}) AS ok`).bind(...p.params!).first<{ok:number}>())?.ok)throw new RecordError(403,'A current full native operator session is required.');}
- async dryRun(input:ImportInput,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource,authority?:D1Sql,extra?:(id:string)=>D1PreparedStatement[]){await this.authorized();const {plan,refusedLinks,privacyFence,...more}=await prepareImport(input,this.context(`orbit:${input.vendor}:${input.account}`),originals,connected),id=createId(),p=importAuthority(this.actor);
- await this.db.batch([privacyFence,...reviewStatements(this.db,id,this.actor.operatorId,plan,authority?sql(`(${p.sql}) AND (${authority.sql})`,...p.params!,...authority.params!):p),...extra?.(id)??[]]);
+ async dryRun(input:ImportInput,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource,authority?:D1Sql,extra?:(id:string,review:ReturnType<typeof summary>)=>D1PreparedStatement[]){await this.authorized();const {plan,refusedLinks,privacyFence,...more}=await prepareImport(input,this.context(`orbit:${input.vendor}:${input.account}`),originals,connected),id=createId(),p=importAuthority(this.actor);
  const review=summary(plan);
+ await this.db.batch([privacyFence,...reviewStatements(this.db,id,this.actor.operatorId,plan,authority?sql(`(${p.sql}) AND (${authority.sql})`,...p.params!,...authority.params!):p),...extra?.(id,review)??[]]);
  // The native response can point to the exact source line during review.
  // Agent call outcomes are durable, so never copy a refused buyer ID into one.
  if(!('agent' in this.actor))for(const row of review.rows)if(row.kind==='deal'&&row.status==='rejected')row.reason=refusedLinks.get(row.sourceId)??row.reason;
  return{id,...review,...more};
  }
- async review(id:string,reversing=false){await this.authorized();const row=await this.db.prepare('SELECT * FROM crm_import_reviews WHERE id=? AND actor_id=?').bind(id,this.actor.operatorId).first<{id:string;namespace:string;fingerprint:string;plan_json:string;job_id:string|null;safety_pending:number}>();if(!row)throw new RecordError(404,'Import review not found for this operator.');const fence=connectedReviewAuthority(id),available=(await this.db.prepare(`SELECT (${fence.sql}) AS ok`).bind(...fence.params!).first<{ok:number}>())?.ok;return {...row,sourceWithdrawalReason:available?'erasure':'connection',plan_json:!available?'null':reversing?await reviewPlan(this.db,id,row.plan_json):await screenedReview(this.db,id,row.plan_json,importAuthority(this.actor))};}
+ async review(id:string,reversing=false){
+  await this.authorized();
+  const row=await this.db.prepare(`SELECT r.*,h.pull_id AS hubspot,p.pull_id AS pipedrive FROM crm_import_reviews r
+   LEFT JOIN crm_import_hubspot_reviews h ON h.review_id=r.id LEFT JOIN crm_import_pipedrive_reviews p ON p.review_id=r.id
+   WHERE r.id=? AND r.actor_id=?`).bind(id,this.actor.operatorId).first<{id:string;namespace:string;fingerprint:string;plan_json:string;job_id:string|null;safety_pending:number;hubspot:string|null;pipedrive:string|null}>();
+  if(!row)throw new RecordError(404,'Import review not found for this operator.');
+  // Even a withdrawn review can have live pages. Conversely a screened
+  // CSV plan may have been built from an unchecked provider snapshot.
+  const pull=row.hubspot?await savedHubSpot(this.db,this.actor,row.hubspot):row.pipedrive?await savedPipedrive(this.db,this.actor,row.pipedrive):null;
+  const fence=connectedReviewAuthority(id),available=(await this.db.prepare(`SELECT (${fence.sql}) AS ok`).bind(...fence.params!).first<{ok:number}>())?.ok;
+  const active=pull?.state==='reviewable'||pull?.state==='ready';
+  const body=reversing&&row.job_id&&available?await reviewPlan(this.db,id,row.plan_json)
+   :pull?.removed?'null':await screenedReview(this.db,id,row.plan_json,importAuthority(this.actor),active);
+  const erased=available||pull?.state==='withdrawn'||body==='null';
+  return {...row,sourceWithdrawalReason:erased?'erasure':'connection',plan_json:available?body:'null'};
+ }
  async list(){await this.authorized();return(await this.db.prepare('SELECT r.id,r.namespace,r.created_at,r.safety_pending,j.state,j.error FROM crm_import_reviews r LEFT JOIN ik_jobs j ON j.id=r.job_id WHERE r.actor_id=? ORDER BY r.created_at DESC LIMIT 50').bind(this.actor.operatorId).all()).results;}
  async undoReport(id:string,context:D1ImportContext){const dispositions=[];let offset=0;for(;;){const page=await readD1ImportUndoReport(id,context,{offset,limit:1000});dispositions.push(...page.dispositions.map(d=>({targetKind:d.targetKind,targetId:d.targetId,disposition:d.disposition,reason:d.reason})));if(page.nextOffset===null)break;offset=page.nextOffset;}return{dispositions};}
  async status(id:string){

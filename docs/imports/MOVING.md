@@ -41,6 +41,12 @@ Without a recorded permission or an explicit attestation, new contacts start as 
 
 **Generic CSV** covers module exports. The [CSV guide](../../tools/csv-move.md) also describes calls, meetings, email, tasks, currency rates, duplicate companies and notes that name only their parent.
 
+## Saved HubSpot and Pipedrive pulls
+
+After an update, [check earlier pulls and copies](../../MIGRATION-RECOVERY.md#check-saved-crm-pulls) with the owner before continuing. A saved page can contain additional addresses that never appeared in the mapped rows. Orbit checks returned values against available erasure marks. A new HubSpot contact request asks for `hs_additional_emails` when advertised. If the provider omitted an address or an older erasure lost its only mark, Orbit cannot reliably recognise the person. Screen the entire source separately.
+
+**Pull withdrawn?** No part of that saved pull can continue. Check for earlier applied work first. For customers still to move, remove erased people and their links at source. In **Move in**, use **Pull HubSpot records** or **Pull supported data** only for an entirely screened account. Otherwise use screened CSVs with stable IDs and the original account label. Compare people, associations, notes and stops against independent totals before applying a new dry run. Review rejected rows and gaps individually. Keep all existing stops.
+
 ## HubSpot
 
 Only connect if the whole pull can be screened at source. Check any saved pages before continuing. The [HubSpot guide](../../tools/hubspot-move.md) explains earlier receipts and the limits of exported email history.

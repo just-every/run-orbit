@@ -9,13 +9,17 @@ import {email,ids,nativeId,readImport,type ConnectedSource,type Row} from './sou
 const history=new Set(['note','call','meeting','email','task']),within='IN(SELECT value FROM json_each(?))';
 const erasedSource=(namespace:string,kind:string,id:string)=>sha256(canonicalJson(['workspace',namespace,kind,id]));
 
-/** Which of these source IDs an erasure marked, and the record that is in Orbit all the same: a deal, company or contact is also marked
- * when its row only named the erased person. */
-export async function erasedSources(db:D1Database,namespace:string,wanted:{kind:string;id:string}[]){
+export async function markedSources(db:D1Database,namespace:string,wanted:{kind:string;id:string}[]){
  const sources=({kind,id}:{kind:string;id:string})=>[kind,`${kind}-reference`].map(name=>erasedSource(namespace,name,id)),all=[...new Set(wanted.flatMap(sources))],marked=new Set<string>();
  // One value sent to D1 has at most 2 MB.
  for(let at=0;at<all.length;at+=5000)for(const row of (await db.prepare(`SELECT identity FROM ik_d1_erased_sources WHERE destination='workspace' AND identity ${within}`).bind(JSON.stringify(all.slice(at,at+5000))).all<{identity:string}>()).results)marked.add(row.identity);
- const erased=wanted.filter(source=>sources(source).some(identity=>marked.has(identity))),held=new Map<string,string>();
+ return wanted.filter(source=>sources(source).some(identity=>marked.has(identity)));
+}
+
+/** Which of these source IDs an erasure marked, and the record that is in Orbit all the same: a deal, company or contact is also marked
+ * when its row only named the erased person. */
+export async function erasedSources(db:D1Database,namespace:string,wanted:{kind:string;id:string}[]){
+ const erased=await markedSources(db,namespace,wanted),held=new Map<string,string>();
  for(const [row,record] of await pointedRecords(db,namespace,erased as Row[]))held.set(`${row.kind}:${row.id}`,record.id);
  // A new file may add an erased buyer to a deal whose earlier row was safe.
  const deals=new Map(wanted.filter(source=>source.kind==='deal').map(source=>[nativeId(namespace,'deal',source.id),source.id]));

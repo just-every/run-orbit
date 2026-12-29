@@ -765,3 +765,69 @@ of its time is the import itself: allow about six minutes.
 ```sh
 "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/move-in.mjs
 ```
+
+## Saved HubSpot and Pipedrive pages after erasure
+
+On 2026-12-29 UTC, local D1 stores used the same migrations and frozen
+dependencies at all three revisions. Only the provider HTTP responses were
+simulated. The upgrade journey uses operator routes to import two stopped
+people with notes, change one primary address, erase that person, then save
+partial and complete pulls and dry runs on 0.4.72. Each mixed pull contains
+a new ID and primary, the former primary as a secondary, a linked note and an
+ordinary customer with a note.
+
+From a frozen installation on Node 22.20.0, with the two historical commits
+available locally, run the following in Bash. The last argument enables the
+before comparison on separate synthetic stores. Omit it to run just the
+upgrade, isolated return and forward checks.
+
+```sh
+proof=$(mktemp -d "$HOME/orbit-saved.XXXXXXXX")
+mkdir "$proof/old" "$proof/base"
+git archive 34589f9deb4f421daaea4713116469109981168e | tar -x -C "$proof/old"
+git archive e5012ca199dfe6746ed2748c4fb38a084ee2b9bc | tar -x -C "$proof/base"
+ln -s "$PWD/node_modules" "$proof/old/node_modules"
+ln -s "$PWD/node_modules" "$proof/base/node_modules"
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/manual/saved-crm-upgrade.ts "$proof/old" "$proof/base"
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx --test tests/core/{crm-import-erasure,contact-erasure}.test.ts
+```
+
+At the base, both connectors reported four input rows and zero erased rows,
+created a stopped contact and its note, and retained the former address in
+decoded originals. A separate withdrawn review left 24 HubSpot pages or nine
+Pipedrive resources. The HubSpot comparison deliberately includes an extra
+returned field that 0.4.72 did not request. The routine test also uses a
+provider returning only selected properties.
+
+On the candidate, check one matched row per mixed pull, zero remaining pages
+or resources for those pulls, zero chunks for their unstarted reviews and no
+new provider requests on refusal. The other review keeps its original bytes
+and fingerprint. The upgrade case separately includes an already applied
+copy. Its job, evidence and native stop stay for reconciliation. The clean
+review takes two surviving contacts and two notes to three of each. Return
+to the previous reader only on this same isolated current store, without a
+restore, re-apply or undo. An old alternate without a retained mark still
+needs source screening. Neither this exercise nor a missing property
+establishes live provider coverage.
+
+Run the two existing connector journeys separately from the upgrade stores.
+The Pipedrive revocation check first verifies refusal of a page containing
+the erased person, then refusal of a deal still linked by person ID.
+It uses a screened replacement without that person, deal or either related
+note for the revocation itself.
+
+```sh
+mkdir -p .cache
+journeys=$(mktemp .cache/crm-journeys-XXXXXXXX.mts)
+cat > "$journeys" <<'JS'
+import {launchFixture} from '../tests/support/launch-fixture.ts';
+import {hubspotApiFlow} from '../tests/support/hubspot-api-proof.ts';
+import {pipedriveApiProof} from '../tests/support/pipedrive-api-proof.ts';
+for(const journey of [hubspotApiFlow,pipedriveApiProof]){
+ const store=await launchFixture();
+ try{await journey(store);console.log(journey.name,'passed');}
+ finally{await store.dispose();}
+}
+JS
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx "$journeys"
+```
