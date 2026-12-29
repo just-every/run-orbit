@@ -6,20 +6,27 @@ import {cells,money} from '../../src/core/features/reports/source-format.ts';
 import {formsWorker} from '../support/forms-worker.ts';
 import {shiftTaskDay} from '../../src/core/features/tasks/time.ts';
 
-const worker = await formsWorker();
 const key = () => crypto.randomUUID();
-const call = async (name, args, scope) => {
-  const answer = await worker.call('orbit.' + name, args, scope);
-  assert.ok(answer.data, name + ' ' + answer.code);
-  return answer.data;
-};
-const write = (name, args, scope = 'records:write') => call(name, {...args, idempotency_key: key()}, scope);
-const cost = args => write('costs.record', {...args, incurredOn: today}, 'costs:write');
 const today = new Date().toISOString().slice(0, 10);
-const report = (args = {}) => call('sources.results', {from: today, through: today, includeRetained: true, ...args}, 'reports:read signals:read');
 const channel = data => data.sources.find(row => row.source === 'Channel');
 
-try {
+for (const journey of [compareSources, walkInReturn]) {
+  const worker = await formsWorker();
+  try {
+    await journey(await shop(worker));
+  } finally {
+    await worker.dispose();
+  }
+}
+
+async function shop(worker) {
+  const call = async (name, args, scope) => {
+    const answer = await worker.call('orbit.' + name, args, scope);
+    assert.ok(answer.data, name + ' ' + answer.code);
+    return answer.data;
+  };
+  const write = (name, args, scope = 'records:write') => call(name, {...args, idempotency_key: key()}, scope);
+  const report = (args = {}) => call('sources.results', {from: today, through: today, includeRetained: true, ...args}, 'reports:read signals:read');
   await worker.adopt();
   const source = key();
   const {secret} = await (await worker.native('/api/v1/sources/' + source, {name: 'Shop', enabled: true, websiteEnquiries: true}, 'PUT')).json();
@@ -31,9 +38,19 @@ try {
     assert.equal(response.status, 201, JSON.stringify(answer));
     return answer;
   }
-  const payment = (deal, id, amountMinor, type = 'received', currency = 'USD') => post({
-    type: 'payment.' + type, eventId: key(), record: {type: 'opportunity', id: deal}, data: {payment: {id, amountMinor, currency}},
+  const payment = (deal, id, amountMinor, type = 'received', currency = 'USD', occurredAt = new Date().toISOString()) => post({
+    type: 'payment.' + type, eventId: key(), occurredAt, record: {type: 'opportunity', id: deal}, data: {payment: {id, amountMinor, currency}},
   });
+  const win = async id => {
+    const {ref, fields} = await call('records.read', {kind: 'opportunity', id}, 'records:read');
+    await write('opp.lifecycle', {id, state: 'won', reason: 'Accepted estimate', expected_revision: ref.revision});
+    return fields;
+  };
+  return {worker, call, write, report, post, payment, win};
+}
+
+async function compareSources({worker, call, write, report, post, payment, win}) {
+  const cost = args => write('costs.record', {...args, incurredOn: today}, 'costs:write');
   for (const name of ['one', 'two', 'three', 'four']) {
     await post({type: 'form.submitted', eventId: name, subject: 'Estimate', email: name + '@example.test',
       data: {name, message: 'Please estimate', source: name === 'four' ? 'Directory' : 'Channel'}});
@@ -43,8 +60,7 @@ try {
   const [one, two, three, other] = ids;
   for (const id of ids) {
     await write('records.update', {kind: 'opportunity', id, fields: {value_cents: 9900}});
-    const {ref} = await call('records.read', {kind: 'opportunity', id}, 'records:read');
-    await write('opp.lifecycle', {id, state: 'won', reason: 'Accepted estimate', expected_revision: ref.revision});
+    await win(id);
     if (id !== other) await cost({kind: 'job', opportunityId: id, amountCents: 0});
   }
   await cost({kind: 'spend', source: 'Channel', amountCents: 18000});
@@ -55,6 +71,9 @@ try {
   await payment(two, 'p2', 9900);
   const tool = (await worker.discover('reports:read')).find(tool => tool.name === 'orbit.sources.results');
   assert.equal(tool.inputSchema.properties.includeRetained.type, 'boolean');
+  const direct = tool.outputSchema.properties.noRecordedSource.properties;
+  assert.deepEqual(direct.retained.properties.amountCents.type, ['integer', 'null']);
+  assert.deepEqual(direct.weeks.items.properties.retained, direct.retained);
   const plain = await call('sources.results', {from: today, through: today}, 'reports:read');
   assert.equal(channel(plain).netSoFarCents, 11700);
   for (const row of [plain.totals, channel(plain), ...channel(plain).weeks]) assert.ok(!('retained' in row));
@@ -115,6 +134,8 @@ try {
   const separate = await report();
   assert.equal(separate.totals.retained.amountCents, 27800);
   assert.equal(separate.noRecordedSource.deals, 1);
+  assert.equal(separate.noRecordedSource.retained.amountCents, null); // The walk-in is still open.
+  assert.deepEqual(separate.noRecordedSource.weeks[0].retained, separate.noRecordedSource.retained);
   check('Unassigned batch and walk-in', separate, 17900, -100);
 
   await payment(other, 'foreign', 700, 'received', 'EUR');
@@ -137,6 +158,72 @@ try {
   assert.equal(review.possible_copies.length, 1);
   assert.equal(review.deals.find(d => d.id === one).retained[0].amount_minor, 8000);
   assert.equal(check('Possible copy and unmatched refund', await report(), null, null).needsReview, 2);
-} finally {
-  await worker.dispose();
+}
+
+// One buyer, two wins. The earlier enquiry is evidence for the first deal only.
+async function walkInReturn({worker, call, write, report, post, payment, win}) {
+  const week = {from: '2026-12-21', through: '2026-12-27'};
+  const tuesday = '2026-12-22T12:00:00.000Z', friday = '2026-12-25T12:00:00.000Z';
+  await post({type: 'form.submitted', eventId: 'one', occurredAt: tuesday, subject: 'Estimate', email: 'one@example.test',
+    data: {name: 'one', message: 'Please estimate', source: 'Channel'}});
+  const {enquiries: [lead]} = await call('enquiries.list', {state: 'all'}, 'signals:read');
+  const [first] = lead.opportunity_ids;
+  await write('records.update', {kind: 'opportunity', id: first, fields: {value_cents: 3700}});
+  const {stage_id} = await win(first);
+  await payment(first, 'p1', 3700, 'received', 'USD', tuesday);
+  const {id: walkIn} = await write('records.create', {kind: 'opportunity', record: {title: 'Walk-in', stage_id,
+    contact_ids: [lead.contact_id], primary_contact_id: lead.contact_id, value_cents: 9900}});
+  await win(walkIn);
+  await payment(walkIn, 'walk-in', 9900, 'received', 'USD', friday);
+
+  // As in source-results, set the fixture's arrival dates only while the Worker is stopped.
+  await worker.restart(async db => {
+    const dated = (id, at) => db.prepare('UPDATE opportunities SET created_at=?1,closed_at=?1 WHERE id=?2').bind(at, id);
+    await db.batch([db.prepare('UPDATE signals SET received_at=? WHERE id=?').bind(tuesday, lead.id),
+      dated(first, tuesday), dated(walkIn, friday)]);
+  });
+  const plain = await call('sources.results', week, 'reports:read');
+  for (const row of [plain.noRecordedSource, ...plain.noRecordedSource.weeks]) assert.ok(!('retained' in row));
+
+  async function read(gross, returned) {
+    const result = await report(week), direct = result.noRecordedSource, sourced = channel(result);
+    const drill = await call('sources.deals', {...week, unattributed: true, state: 'won'}, 'reports:read');
+    assert.equal(drill.dealCount, 1);
+    assert.deepEqual(drill.deals.map(d => [d.id, d.source, d.recordedBy, d.week, d.valueCents]),
+      [[walkIn, null, null, week.from, 9900]]);
+    const sales = await call('sales.list', {}, 'signals:read');
+    assert.deepEqual([sales.more, sales.unassigned, sales.balance_issues, sales.possible_copies], [false, [], [], []]);
+    const original = sales.deals.find(d => d.id === first), sale = sales.deals.find(d => d.id === drill.deals[0].id);
+    assert.deepEqual([original.contacts[0].id, sale.contacts[0].id], [lead.contact_id, lead.contact_id]);
+    assert.deepEqual(original.retained, [{currency: 'USD', amount_minor: 3700}]);
+    assert.deepEqual(sale.retained, [{currency: 'USD', amount_minor: gross - returned}]);
+    assert.deepEqual(sales.came_in, [{currency: 'USD', payments: 2, received_minor: 3700 + gross,
+      returned_minor: returned, amount_unknown: 0}]);
+    assert.deepEqual([result.from, result.through, result.sourceCount], [week.from, week.through, 1]);
+    for (const row of [sourced, sourced.weeks[0], result.totals]) {
+      assert.deepEqual([row.won, row.wonValueCents, row.retained.amountCents], [1, 3700, original.retained[0].amount_minor]);
+    }
+    const amountCents = sale.retained[0].amount_minor;
+    assert.deepEqual(direct.weeks.map(row => row.week), [week.from]);
+    for (const row of [direct, ...direct.weeks]) {
+      assert.deepEqual([row.deals, row.won, row.currency, row.wonValueCents, row.jobCostCents], [1, 1, 'USD', 9900, null]);
+      assert.deepEqual(row.retained, {amountCents, netCents: null, missingReceipt: 0, needsReview: 0, incompatibleCurrency: 0, more: false});
+      assert.ok(cells(row).payment.note.includes(money(amountCents, row.currency)));
+    }
+    const native = await (await worker.native('/api/v2/workspaces/workspace/sources/results?'
+      + new URLSearchParams({...week, includeRetained: 'true'}))).json();
+    assert.deepEqual(native.noRecordedSource, direct);
+    console.log('Walk-in (USD cents)', {gross, returned, sales: amountCents, direct: direct.retained.amountCents,
+      week: direct.weeks[0].retained.amountCents, sourced: sourced.retained.amountCents, totals: result.totals.retained.amountCents});
+  }
+  await read(9900, 0);
+  await payment(walkIn, 'walk-in', 1900, 'refunded', 'USD', '2026-12-28T12:00:00.000Z');
+  await read(9900, 1900);
+  await payment(walkIn, 'walk-in', 9400, 'received', 'USD', '2026-12-28T13:00:00.000Z');
+  await read(9400, 1900);
+  const booked = await call('sources.results', {...week, includeRetained: false}, 'reports:read');
+  assert.deepEqual(booked.noRecordedSource, plain.noRecordedSource);
+  const later = await report({from: '2026-12-28', through: '2026-12-28'});
+  assert.deepEqual([later.totals.won, later.noRecordedSource.deals, later.noRecordedSource.won, later.noRecordedSource.weeks], [0, 0, 0, []]);
+  assert.equal(later.noRecordedSource.retained.amountCents, null);
 }

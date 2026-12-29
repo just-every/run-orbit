@@ -17,6 +17,11 @@ const input = (schema:z.ZodObject) => {
 };
 const text = {type:'string'} as const, whole = {type:'integer'} as const, part = {type:'object',additionalProperties:true} as const;
 const span = {from:text,through:text,timezone:text,currency:text,asOf:text,next:textOrNull,meaning:part};
+const cents = {type:['integer','null']} as const;
+const retained = objectSchema({amountCents:cents,netCents:cents,missingReceipt:whole,needsReview:whole,incompatibleCurrency:whole,more:{type:'boolean'}});
+// The booked report omits retained. When requested, every row uses the same comparison.
+const figures = {...part,properties:{retained}};
+const weeklyFigures = {...part,properties:{retained,weeks:{type:'array',items:figures}}};
 /** What Orbit found under the source's name, so spend on a name no lead carries is noticed at once. */
 const matched = {leadsRecorded:{type:'boolean'},otherEntriesSameDay:whole,sourcesWithLeads:{type:'array',items:text}} as const;
 const uri = (id:unknown) => `orbit://costs/${id}`;
@@ -48,10 +53,13 @@ export function sourceResultTools(bindings:PlatformBindings) {
   return [
     defineTool({name:'orbit.sources.results',title:'Compare lead sources by week',
       description:'Weekly spend, leads, qualified, won, lost, open, deal values, job cost and contribution by lead arrival. netSoFarCents uses booked wins and ignores payments and refunds. '
-        +'Before repeating spend, add includeRetained:true with signals:read to compare retained.amountCents and retained.netCents after costs. Check won IDs in orbit.sources.deals against orbit.sales.list without filters. '
+        +'Add includeRetained:true with signals:read for current receipts after refunds (retained.amountCents) and the balance after costs and spend (retained.netCents). '
+        +'noRecordedSource and its weeks show the amount kept separately from source totals, by week of deal creation. No source is credited and retained.netCents stays null. '
+        +'Check won IDs in orbit.sources.deals (unattributed:true for noRecordedSource) against a fresh orbit.sales.list without filters. '
         +'Defaults to the last 8 weeks. null means unknown. Read open beside won before you judge a young source. A source records where the lead came from. It cannot establish what caused a sale. '
-        +'Deals nobody recorded a source for are in noRecordedSource. Amounts are in cents, each row in one currency. Pass next as cursor for more sources.',
-      scope:'reports:read',readOnly:true,inputSchema:input(readResults),outputSchema:resultSchema({...span,currentWeek:text,qualifiedStages:items,sources:items,sourceCount:whole,totals:part,noRecordedSource:part}),classes:['standard'],clauses:['REPORT-001'],untrusted:true,
+        +'Amounts are in cents, each row in one currency. Pass next as cursor for more sources.',
+      scope:'reports:read',readOnly:true,inputSchema:input(readResults),outputSchema:resultSchema({...span,currentWeek:text,qualifiedStages:items,
+        sources:{type:'array',items:weeklyFigures},sourceCount:whole,totals:figures,noRecordedSource:weeklyFigures}),classes:['standard'],clauses:['REPORT-001'],untrusted:true,
       classify:async (args,ctx) => {await paymentAccess(args,ctx);return risk(args,ctx);},
       run:async (args,ctx) => explained(async () => {
         await paymentAccess(args,ctx);

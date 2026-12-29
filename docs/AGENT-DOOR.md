@@ -1714,7 +1714,9 @@ Read each row this way:
 - **`otherSpend`** holds spend in another currency. Orbit never converts it or
   adds it to the rest.
 - **`noRecordedSource`** holds deals typed in by hand, imported, or opened for
-  someone already in Orbit. No source is credited with them.
+  someone already in Orbit. These deals count in the week they were created,
+  separately from the source `totals`. Never credit an earlier source for
+  another deal with the same person.
 - **A source is where the lead was recorded as coming from.** It does not show
   that the source caused the sale, and a win does not show payment.
 
@@ -1730,14 +1732,20 @@ People can choose **Compare payments** under Reports → Lead sources.
   receipts are known. Refresh the report or read again after
   later events. An open report can still show the previous amounts. Back
   from a deal keeps the comparison on.
+- For **No recorded source**, read `noRecordedSource.retained.amountCents`
+  and `retained.amountCents` on each entry in `noRecordedSource.weeks`.
+  A later refund or receipt correction changes the amount kept in the
+  original week. The booked value and win count stay the same. Orbit cannot
+  assign source spend to these deals, so `retained.netCents` stays `null`.
 - Check `missingReceipt`, `needsReview` and `incompatibleCurrency` for counts
   of wins left unresolved. Any gap, no wins or `more: true` leaves both
   amounts unknown. Orbit checks up to 100 deals and 5,000 recent sales facts
   across the business. The comparison requires a workspace currency with
   two decimal places and never converts another currency.
-- Page `orbit.sources.deals` with the source, the same dates and `state: "won"`.
-  For one week set both dates to its Monday. Match each deal ID to
-  [`orbit.sales.list` without filters](#see-each-deals-calls-offers-and-money).
+- Page `orbit.sources.deals` with the same dates and `state: "won"`. Pass
+  `unattributed: true` for **No recorded source** or `source` for a named
+  source. For one week set both dates to its Monday. Match each deal ID to
+  `retained` in a fresh [`orbit.sales.list` without filters](#see-each-deals-calls-offers-and-money).
   Check each issuer, payment ID, deal assignment, currency and linked return
   with the owner. Review `balance_issues`, `possible_copies` and `unassigned`.
   For `possible_payout`, check fees, conversions and the bank statement.

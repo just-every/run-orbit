@@ -42,8 +42,8 @@ export const resultsMeaning = {
   contribution:'Won value less recorded job cost, over the won deals that have both (contributionDeals).',
   netSoFar:'Booked net uses won value less recorded job costs on all deals and spend. Payments and refunds never change it. Missing spend, won value or won job cost, or spend in another currency leaves it unknown.',
   retained:'Before repeating spend, request includeRetained:true with signals:read. For the same wins, amountCents is current assigned receipts less returns, including later reports. netCents deducts the same costs and spend. No wins, missing receipts, unresolved reviews, incompatible currencies or incomplete sales evidence (more) leave both amounts unknown.',
-  paymentCheck:'Page orbit.sources.deals with the same source, from, through and state won. Match each id to retained in orbit.sales.list without filters (signals:read, limit 100). Check issuer, payment ID, explicit deal, returns, balance_issues, possible_copies and unassigned with the owner. Never use business-wide came_in or add successive reads. Leave gaps open.',
-  noRecordedSource:'Deals nobody recorded a source for, by the week they were created. No source is credited with them.',
+  paymentCheck:'Page orbit.sources.deals with the same from, through and state won. Pass the source or use unattributed:true for noRecordedSource. Match each id to retained in a fresh orbit.sales.list without filters (signals:read, limit 100). Check issuer, payment ID, explicit deal, returns, balance_issues, possible_copies and unassigned with the owner. Never use business-wide came_in or add successive reads. Leave gaps open.',
+  noRecordedSource:'Deals without a recorded source count in the week they were created, separately from source totals. No source is credited. With includeRetained:true, this row and its weeks show retained.amountCents for their wins. No spend is attributed to these deals, so retained.netCents stays null.',
 };
 
 type Input = {from?:string;through?:string;qualifiedStageId?:string};
@@ -78,7 +78,7 @@ export class SourceResultsReader extends ScopedMutations {
     const payments = input.includeRetained ? {...await retainedByDeal(this.db,setting.asOf),
       inCents:new Intl.NumberFormat('en-US',{style:'currency',currency}).resolvedOptions().maximumFractionDigits===2} : undefined;
     const tally = () => new Tally(currency,setting.stages.length>0,payments), place = weekOf(weeks), totals = tally();
-    const groups = new Map<string,Group>(), none = new Group(() => new Tally(currency,setting.stages.length>0)), noneCount = new Map<string,number>();
+    const groups = new Map<string,Group>(), none = new Group(tally), noneCount = new Map<string,number>();
     const group = (key:string) => {const found = groups.get(key)??new Group(tally);groups.set(key,found);return found;};
     for (const intake of evidence.intakes) this.addIntake(group(intake.key),intake,place.at(intake.at),totals);
     for (const deal of evidence.deals) {
