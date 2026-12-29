@@ -1,8 +1,8 @@
-import type {DealFigures} from '../sources/results';
-import type {CurrencySpend,Figures} from '../sources/tally';
+import type {DealFigures,SourceResults} from '../sources/results';
+import type {CurrencySpend} from '../sources/tally';
 
 /** A source has every figure. Deals nobody recorded a source for have no spend or leads. */
-export type RowFigures = DealFigures&Partial<Figures>;
+export type RowFigures = DealFigures&Partial<SourceResults['totals']>;
 
 export const money = (cents:number, currency:string) => new Intl.NumberFormat('en-US',{style:'currency',currency,
   minimumFractionDigits:cents%100===0 ? 0 : 2,maximumFractionDigits:2}).format(cents/100);
@@ -16,7 +16,7 @@ const missing = (n:number, what:string) => n ? `${count(n,'deal')} ${what}` : un
 const net = (cents:number|null|undefined,currency:string):Shown =>
   cents==null ? {text:'Unknown',unknown:true} : {text:money(cents,currency),loss:cents<0};
 
-function paymentNet({retained,currency,won,wonWithoutJobCost,wonWithoutValue}:RowFigures):Shown {
+function paymentNet({retained,currency,won,wonWithoutJobCost,spendCents,sourcesWithoutSpend}:RowFigures, other:CurrencySpend[]):Shown {
   if (!retained) return {text:'—'};
   const {amountCents,netCents,missingReceipt,needsReview,incompatibleCurrency,more} = retained;
   const shown = net(netCents,currency);
@@ -27,12 +27,19 @@ function paymentNet({retained,currency,won,wonWithoutJobCost,wonWithoutValue}:Ro
       missing(incompatibleCurrency,'in incompatible currency')].filter(Boolean);
     return {...shown,note:['Retained unknown',...gaps].join(' · ')};
   }
-  const reason = wonWithoutJobCost ? 'Job cost missing' : wonWithoutValue ? 'Won value missing' : 'Check spend';
-  return {...shown,note:`Retained ${money(amountCents,currency)}`+(netCents===null ? ' · '+reason : '')};
+  const notes = [`Retained ${money(amountCents,currency)}`];
+  if (netCents===null) {
+    if (wonWithoutJobCost) notes.push('Job cost missing');
+    if (spendCents===undefined) notes.push('No source spend assigned');
+    else if (sourcesWithoutSpend) notes.push(`Spend missing for ${count(sourcesWithoutSpend,'source')}`);
+    else if (spendCents===null && !other.length) notes.push('Spend missing');
+    if (other.length) notes.push('Spend in another currency');
+  }
+  return {...shown,note:notes.join(' · ')};
 }
 
 /** One row's cells in reading order: what it cost, what came back, what is still open. An unknown says so in words. */
-export function cells(row:RowFigures, other:CurrencySpend[] = []) {
+export function cells(row:RowFigures, other:CurrencySpend[] = row.otherSpend??[]) {
   const {currency} = row, abroad = other.map(spend => money(spend.spendCents,spend.currency)).join(' and ');
   return {
     spend:row.spendCents===null && abroad ? {text:abroad} : known(row.spendCents??null,currency,abroad ? `and ${abroad}` : undefined),
@@ -45,7 +52,7 @@ export function cells(row:RowFigures, other:CurrencySpend[] = []) {
     contribution:row.contributionCents===null ? {text:NOT_RECORDED,note:missing(row.wonWithoutJobCost,'without a job cost'),unknown:true}
       : {text:money(row.contributionCents,currency),note:row.contributionDeals<row.won ? `${row.contributionDeals} of ${count(row.won,'won deal')}` : undefined},
     net:net(row.netSoFarCents,currency),
-    payment:paymentNet(row),
+    payment:paymentNet(row,other),
   } satisfies Record<string,Shown>;
 }
 export type {Shown};

@@ -1729,11 +1729,14 @@ People can choose **Compare payments** under Reports → Lead sources.
 
 - On each source, week and total, `retained.amountCents` counts current
   assigned receipts after returns for those wins, including later reports.
-  `retained.netCents` deducts the same recorded job costs and spend. A full
-  refund can leave zero. Missing costs can leave net unknown even when
-  receipts are known. Refresh the report or read again after
+  A full refund can leave zero. Refresh the report or read again after
   later events. An open report can still show the previous amounts. Back
   from a deal keeps the comparison on.
+- `retained.netCents` deducts the same recorded job costs and spend. Missing
+  spend, spend in another currency or a missing job cost on any win leaves
+  this net unknown even when receipts are known. A missing booked value
+  leaves `netSoFarCents` unknown. With $135 retained, $30 in job costs and
+  $20 spent, `retained.netCents` is still `8500` ($85).
 - For **No recorded source**, read `noRecordedSource.retained.amountCents`
   and `retained.amountCents` on each entry in `noRecordedSource.weeks`.
   A later refund or receipt correction changes the amount kept in the
