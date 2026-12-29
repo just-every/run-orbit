@@ -10875,7 +10875,7 @@
       "executable": false
     },
     "tests/agent-door/lead-delivery.mjs": {
-      "sha256": "fb44931de4c48ab08b6d7d060ba9adc6c385f09e1d958fe0debab5ed1b823223",
+      "sha256": "1da389d6dce8f398b46aa2527b5556f22f180b0ebcb1a4267caa88a4ee02b743",
       "executable": false
     },
     "tests/agent-door/letters-desk.mjs": {
