@@ -11387,7 +11387,7 @@
       "executable": false
     },
     "tests/e2e/imports-hubspot.mjs": {
-      "sha256": "4afcad5b57d5e2ce20e58ad98e598ba359ea63975564467b7b0e7b9421720233",
+      "sha256": "5ffb192f9258da3c382d5f5bfa91071658c88cdcf058bb019f9a82d15e090893",
       "executable": false
     },
     "tests/e2e/imports-hydration.mjs": {
