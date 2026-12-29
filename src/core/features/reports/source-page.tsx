@@ -56,7 +56,7 @@ function Sources({workspace,search}:{workspace:string;search:SourceSearch}) {
         {data && <button ref={costs} type="button" className="reports-pill" onClick={event => show({kind:'costs'},event.currentTarget)}>Record spend</button>}</>}/>
     {error ? <ReadFailure error={error} retry={reload}/> : !data ? <p className="reports-status" role="status">Loading lead sources…</p>
       : <div aria-busy={busy}><Totals data={data}/>
-        {data.totals.retained && <p className="reports-quiet">Retained shows payments on these wins after returns, including later reports. Payment net deducts the same costs and spend. Verify receipts before spending again. The source alone cannot explain why a deal closed.</p>}
+        {data.totals.retained && <p className="reports-quiet">Retained shows payments on these wins after returns, including later reports. Payment net deducts job costs and spend even when a win has no booked value. Verify receipts before spending again. The source alone cannot explain why a deal closed.</p>}
         {sources.length || data.noRecordedSource.deals ? <SourceTable data={data} sources={sources} onDeals={(scope,name,from) => show({kind:'deals',scope,name},from)}/>
           : <p className="reports-status">No leads arrived and no spend is recorded for these weeks. Leads added from a source and enquiries from your forms appear here.</p>}
         {next && <button type="button" className="reports-outline sources-next" disabled={busy} onClick={more}>Show {count(data.sourceCount-sources.length,'more source','more sources')}</button>}
@@ -76,7 +76,7 @@ const basis = {
   'Open':'Deals still being worked. A new source has most of its leads here.',
   'After job cost':'The value of won deals less the job costs recorded on them.',
   'Booked net':'After job cost, less spend and recorded job costs on deals not won. It needs spend and every won deal’s value and job cost in the workspace currency.',
-  'Payment net':'Compare payments to see what remains after the same deductions. A missing receipt, a payment under review, incompatible currencies or an incomplete sales list leaves the balance unknown. Verify the original payment and refund IDs for each deal.',
+  'Payment net':'Retained payments less spend and recorded job costs on all deals. It needs spend and a job cost for every win. A missing receipt, a payment under review, incompatible currencies or an incomplete sales list leaves the balance unknown. Verify the original payment and refund IDs for each deal.',
 };
 
 function Totals({data}:{data:SourceResults}) {

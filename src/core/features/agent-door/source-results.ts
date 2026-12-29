@@ -53,7 +53,7 @@ export function sourceResultTools(bindings:PlatformBindings) {
   return [
     defineTool({name:'orbit.sources.results',title:'Compare lead sources by week',
       description:'Weekly spend, leads, qualified, won, lost, open, deal values, job cost and contribution by lead arrival. netSoFarCents uses booked wins and ignores payments and refunds. '
-        +'Add includeRetained:true with signals:read for current receipts after refunds (retained.amountCents) and the balance after costs and spend (retained.netCents). '
+        +'Add includeRetained:true with signals:read for current receipts after refunds (retained.amountCents) and the balance after job costs and spend (retained.netCents), even without a booked value. '
         +'noRecordedSource and its weeks show the amount kept separately from source totals, by week of deal creation. No source is credited and retained.netCents stays null. '
         +'Check won IDs in orbit.sources.deals (unattributed:true for noRecordedSource) against a fresh orbit.sales.list without filters. '
         +'Defaults to the last 8 weeks. null means unknown. Read open beside won before you judge a young source. A source records where the lead came from. It cannot establish what caused a sale. '

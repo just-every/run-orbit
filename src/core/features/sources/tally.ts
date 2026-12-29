@@ -72,11 +72,12 @@ export class Tally {
 
   figures(missingSpend=false):Figures {
     const own = this.spend.get(this.currency), {won} = this, some = (known:number, sum:number) => won>0 && known===0 ? null : sum;
-    const settled = !missingSpend && own && this.spend.size===1 && this.contributionDeals===won;
-    const netSoFarCents = settled ? this.contribution-(this.otherDealCost??0)-own.cents : null;
+    const spendKnown = !missingSpend && own && this.spend.size===1;
+    const netSoFarCents = spendKnown && this.contributionDeals===won ? this.contribution-(this.otherDealCost??0)-own.cents : null;
     const {missingReceipt,needsReview,incompatibleCurrency} = this, more = this.payments?.more??false;
     const amountCents = won && !more && !missingReceipt && !needsReview && !incompatibleCurrency ? this.kept : null;
-    const netCents = settled && amountCents!==null ? amountCents-this.jobCost-(this.otherDealCost??0)-own.cents : null;
+    const netCents = spendKnown && this.wonWithoutJobCost===0 && amountCents!==null
+      ? amountCents-this.jobCost-(this.otherDealCost??0)-own.cents : null;
     return {
       currency:this.currency,spendCents:own?.cents??null,spendEntries:own?.entries??0,
       leads:this.leads,repeatEnquiries:this.repeats,leadsWithoutDeal:this.leadsWithoutDeal,

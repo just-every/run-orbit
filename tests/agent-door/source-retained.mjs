@@ -10,7 +10,7 @@ const key = () => crypto.randomUUID();
 const today = new Date().toISOString().slice(0, 10);
 const channel = data => data.sources.find(row => row.source === 'Channel');
 
-for (const journey of [compareSources, walkInReturn]) {
+for (const journey of [changeEstimate, compareSources, walkInReturn]) {
   const worker = await formsWorker();
   try {
     await journey(await shop(worker));
@@ -47,6 +47,87 @@ async function shop(worker) {
     return fields;
   };
   return {worker, call, write, report, post, payment, win};
+}
+
+// A booking estimate can change without changing any receipt, cost or spend.
+async function changeEstimate({worker, call, write, report, post, payment, win}) {
+  const previous = shiftTaskDay(today, -7), week = {from: previous, through: previous};
+  for (const [name, source] of Object.entries({first: 'Channel', second: 'Channel', open: 'Channel', other: 'Directory'})) {
+    await post({type: 'form.submitted', eventId: name, subject: 'Estimate', email: name + '@example.test',
+      data: {name, message: 'Please estimate', source}});
+  }
+  const {enquiries} = await call('enquiries.list', {state: 'all'}, 'signals:read');
+  const lead = name => enquiries.find(e => e.enquiry_id === name);
+  const [first, second, open] = ['first', 'second', 'open'].map(name => lead(name).opportunity_ids[0]);
+  await worker.restart(async db => {
+    await db.prepare('UPDATE signals SET received_at=? WHERE id=?').bind(previous + 'T12:00:00.000Z', lead('first').id).run();
+  });
+  const estimate = (id, value_cents) => write('records.update', {kind: 'opportunity', id, fields: {value_cents}});
+  const cost = args => write('costs.record', {incurredOn: today, ...args}, 'costs:write');
+  await estimate(first, 15000);
+  await win(first);
+  await payment(first, 'first', 15000);
+  await payment(first, 'first', 1500, 'refunded');
+  await cost({kind: 'job', opportunityId: first, amountCents: 3000});
+  const spend = {kind: 'spend', source: 'Channel', incurredOn: previous};
+  const {entry} = await cost({...spend, amountCents: 2000});
+  await estimate(second, 10000);
+  await win(second);
+  await payment(second, 'second', 9000);
+  await cost({kind: 'job', opportunityId: second, amountCents: 2000});
+  await cost({kind: 'job', opportunityId: open, amountCents: 500});
+  await cost({kind: 'spend', source: 'Channel', amountCents: 500});
+
+  const original = await report(week);
+  await estimate(first, null);
+  const cleared = await report(week);
+  await estimate(first, 15000);
+  const restored = await report(week);
+  assert.deepEqual(restored.sources, original.sources);
+  assert.deepEqual(restored.totals, original.totals);
+  assert.deepEqual([channel(original).wonValueCents, channel(original).netSoFarCents, channel(original).retained.netCents], [15000, 10000, 8500]);
+  for (const row of [channel(cleared), channel(cleared).weeks[0], cleared.totals]) {
+    assert.deepEqual([row.won, row.wonWithoutValue, row.wonValueCents, row.contributionCents, row.netSoFarCents], [1, 1, null, null, null]);
+    assert.deepEqual([row.jobCostCents, row.spendCents, row.retained.amountCents, row.retained.netCents], [3000, 2000, 13500, 8500]);
+    assert.ok(cells(row).net.unknown);
+    assert.deepEqual(cells(row).payment, {text: '$85', loss: false, note: 'Retained $135'});
+  }
+
+  // The second week includes a cost on an open deal. Directory has no spend entry yet.
+  await estimate(first, null);
+  const partial = await report({from: previous});
+  assert.deepEqual([partial.totals.sourcesWithoutSpend, partial.totals.spendCents, partial.totals.retained.amountCents,
+    partial.totals.retained.netCents], [1, 2500, 22500, null]);
+  assert.equal(cells(partial.totals).payment.note, 'Retained $225 · Spend missing for 1 source');
+  assert.equal(channel(partial).retained.netCents, 14500);
+  await cost({kind: 'spend', source: 'Directory', amountCents: 0});
+  const grouped = await report({from: previous});
+  assert.equal(grouped.totals.sourcesWithoutSpend, 0);
+  const native = await (await worker.native('/api/v2/workspaces/workspace/sources/results?from=' + previous + '&includeRetained=true')).json();
+  assert.deepEqual(native.sources, grouped.sources);
+  assert.deepEqual(native.totals, grouped.totals);
+  assert.deepEqual(channel(grouped).weeks.map(row => [row.netSoFarCents, row.retained.netCents]), [[null, 8500], [7000, 6000]]);
+  for (const row of [channel(grouped), grouped.totals]) {
+    assert.deepEqual([row.won, row.wonWithoutValue, row.contributionDeals, row.netSoFarCents], [2, 1, 1, null]);
+    assert.deepEqual([row.jobCostCents, row.otherDealCostCents, row.spendCents, row.retained.amountCents, row.retained.netCents],
+      [5000, 500, 2500, 22500, 14500]);
+    assert.equal(cells(row).payment.text, '$145');
+  }
+  console.log('Estimate set, cleared, restored and both weeks', [original, cleared, restored, grouped].map(data => cells(channel(data)).payment.text));
+
+  // A missing estimate must never obscure missing or incompatible spend.
+  await write('costs.correct', {id: entry.id, removed: true, reason: 'Wrong invoice', expected_revision: 1}, 'costs:write');
+  const missing = channel(await report(week));
+  assert.deepEqual([missing.spendCents, missing.retained.amountCents, missing.retained.netCents], [null, 13500, null]);
+  assert.deepEqual(cells(missing).payment, {text: 'Unknown', unknown: true, note: 'Retained $135 · Spend missing'});
+  await cost({...spend, amountCents: 10500});
+  assert.deepEqual(cells(channel(await report(week))).payment, {text: '$0', loss: false, note: 'Retained $135'});
+  await cost({...spend, amountCents: 1});
+  assert.deepEqual(cells(channel(await report(week))).payment, {text: '-$0.01', loss: true, note: 'Retained $135'});
+  await cost({...spend, amountCents: 100, currency: 'EUR'});
+  const mixed = channel(await report(week));
+  assert.deepEqual([mixed.spendCents, mixed.retained.amountCents, mixed.retained.netCents], [10501, 13500, null]);
+  assert.equal(cells(mixed).payment.note, 'Retained $135 · Spend in another currency');
 }
 
 async function compareSources({worker, call, write, report, post, payment, win}) {
@@ -109,6 +190,7 @@ async function compareSources({worker, call, write, report, post, payment, win})
   assert.deepEqual([directory.retained.amountCents, directory.wonWithoutJobCost, directory.retained.netCents], [9900, 1, null]);
   const incomplete = cells(directory).payment;
   assert.ok(incomplete.unknown && incomplete.note.includes(money(directory.retained.amountCents,directory.currency)));
+  assert.match(incomplete.note, /Job cost missing/);
   assert.deepEqual([returned.totals.retained.amountCents, returned.totals.retained.netCents], [27800, null]);
   const native = await (await worker.native('/api/v2/workspaces/workspace/sources/results?from=' + today + '&includeRetained=true')).json();
   assert.deepEqual(native.sources, returned.sources);
@@ -209,6 +291,7 @@ async function walkInReturn({worker, call, write, report, post, payment, win}) {
       assert.deepEqual([row.deals, row.won, row.currency, row.wonValueCents, row.jobCostCents], [1, 1, 'USD', 9900, null]);
       assert.deepEqual(row.retained, {amountCents, netCents: null, missingReceipt: 0, needsReview: 0, incompatibleCurrency: 0, more: false});
       assert.ok(cells(row).payment.note.includes(money(amountCents, row.currency)));
+      assert.match(cells(row).payment.note, /No source spend assigned/);
     }
     const native = await (await worker.native('/api/v2/workspaces/workspace/sources/results?'
       + new URLSearchParams({...week, includeRetained: 'true'}))).json();

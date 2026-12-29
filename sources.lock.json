@@ -731,7 +731,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "f70914dda10f7f6c0c7fb3135af9fa95b734c13cb0cb423b5bb6d38983bc1541",
+      "sha256": "2d364ff5a25499cf9033d4e429d9776772666f2e86e99bade385a795606d3940",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -5051,7 +5051,7 @@
       "executable": false
     },
     "src/core/features/agent-door/source-results.ts": {
-      "sha256": "156400b80d756c5b5f62a02bc3761518fa8d55132cd4f53f0f2ec0e07d4d8187",
+      "sha256": "332cc628b84390dab04dab5cc7eaefedd36c5d933c84cd0f1010136abbec69e1",
       "executable": false
     },
     "src/core/features/agent-door/start.ts": {
@@ -8471,11 +8471,11 @@
       "executable": false
     },
     "src/core/features/reports/source-format.ts": {
-      "sha256": "35d767e94bbb0072b5a27800cddd536b76ca4f2422adb2e63fc12898236adebf",
+      "sha256": "4f03e742b4d2665f2bb3a0012fa4f3ef10047cbd17e365888131dafca78fd4d5",
       "executable": false
     },
     "src/core/features/reports/source-page.tsx": {
-      "sha256": "c0d3c0bd288062bffb8024e83f998a3458dc18536536f3a902fc72218494c455",
+      "sha256": "d721eb70fe7f46103aa9e86a7e0220a518564dee824253038d685fd1be9ed878",
       "executable": false
     },
     "src/core/features/reports/source-results.css": {
@@ -8663,7 +8663,7 @@
       "executable": false
     },
     "src/core/features/sources/results.ts": {
-      "sha256": "49c79971ba36ad3e06494eb1006a0ce18e7d295e98c4fb7af1236e39d3eb8434",
+      "sha256": "0ebf67a8f03a0b5985362080295e6e485e157c5df9f84005de0e2f925744ab5d",
       "executable": false
     },
     "src/core/features/sources/routes.ts": {
@@ -8671,7 +8671,7 @@
       "executable": false
     },
     "src/core/features/sources/tally.ts": {
-      "sha256": "3b1ef9b48e76ae47be5df1aae3479e9249ae5afe5445f4605e09040a4c2e4e7a",
+      "sha256": "7b26d3f0cf769963cd4ce260e82b29b9427cb454fec29d58baa4ae34cb010ff8",
       "executable": false
     },
     "src/core/features/sources/weeks.ts": {
@@ -11059,7 +11059,7 @@
       "executable": false
     },
     "tests/agent-door/source-retained.mjs": {
-      "sha256": "6eecfc8dfed13f21c202664891a7ac55b7cf439a7d2901f5b2eb8811283a460b",
+      "sha256": "dc3b2441e6bf4be8f02f97157424e614ec5713f5be027aea47a37cb9f748863f",
       "executable": false
     },
     "tests/agent-door/supply-mail.mjs": {
