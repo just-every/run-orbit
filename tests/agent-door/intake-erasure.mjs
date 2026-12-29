@@ -2,12 +2,15 @@
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 import {heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {mailTransportKeys} from '../support/mail-transport-client.ts';
+import {inbound} from './form-reply.mjs';
 import {formsWorker} from '../support/forms-worker.ts';
 import {importCopies} from '../support/crm-import-privacy.ts';
 import {finish,json} from '../support/crm-import-flow.ts';
 import {publishRepeatForm} from './form-cohort.mjs';
 
-const worker=await formsWorker();
+const provider=mailTransportKeys(),sends=[];
+const worker=await formsWorker({parseKey:provider.bindings.SENDGRID_PARSE_PUBLIC_KEY,sends});
 const {native,call,request}=worker;
 const api={request:(path,method,body)=>native('/api/v1/'+path,body,method)};
 const read=async(path,body,method)=>json(await api.request(path,method,body));
@@ -25,7 +28,7 @@ const inspect=async db=>{
   for(const artifact of JSON.parse(body).source.artifacts)if(artifact.original?.status==='available')
    assert.equal(removed.test(Buffer.from(artifact.original.base64,'base64').toString('utf8')),false,'decoded review original');
  }
- for(const table of ['contacts','opportunities','sales_tasks','signals','agent_door_calls','agent_door_approvals','agent_door_reviews','form_spam','marketing_form_submissions','form_abuse_refusals']){
+ for(const table of ['contacts','opportunities','sales_tasks','unlinked_replies','signals','agent_door_calls','agent_door_approvals','agent_door_reviews','form_spam','marketing_form_submissions','form_abuse_refusals']){
   assert.equal(removed.test(JSON.stringify((await db.prepare('SELECT * FROM '+table).all()).results)),false,table);
  }
 };
@@ -84,6 +87,8 @@ try{
  assert.equal((await plan()).code,'subject_erased');
  await worker.restart(inspect);
 
+ const post=await inbound(worker,provider,alias,'<other@example.test>','<new-reply@example.test>','Private Visitor');
+ for(let i=0;i<2;i++)assert.equal((await json(await post())).results[0].outcome,'unlinked');
  const {formId,operationId,revision}=await publishRepeatForm(worker);
  const route='/api/public/forms/again';
  async function submit(email){
@@ -109,5 +114,6 @@ try{
  });
  assert.equal((await find(alias)).length,0);
  assert.equal((await find('new-visitor@example.test')).length,1);
+ assert.equal(sends.length,0);
  console.log('PASS intake erasure, changed IDs, prior, alternate and merged addresses, mixed review, undo, agent, form and restart');
 }finally{await worker.dispose();}
