@@ -60,6 +60,7 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
   return <section className="operator-surface settings-card" aria-labelledby="switch-on-summary">
     <h2 id="switch-on-summary">{count(counts.sends,'email')} planned{counts.shown<counts.sends ? '' : ` for ${recipients(plan.people.filter(person=>person.planned.length))}`}</h2>
     {counts.shown<counts.sends && <p className="settings-card__line">This page and its counts cover {count(counts.shown,'email')} to {recipients(plan.people)}, those in your files first. The other {count(counts.sends-counts.shown,'email')} {counts.sends-counts.shown===1 ? 'is' : 'are'} not checked here.</p>}
+    <p className="settings-card__line">The plan covers all dates, including mail to blocked addresses. For tomorrow’s count, check each planned time separately.</p>
     <dl className="switch-on-counts">
       <div className={counts.contacted ? 'is-hit' : undefined}><dt>Already contacted</dt><dd>{logs.length ? counts.contacted : counts.contacted ? `${counts.contacted} known` : 'Unknown'}</dd></div>
       <div><dt>No send in your log</dt><dd>{logs.length ? counts.notInLog : 'Unknown'}</dd></div>
@@ -69,7 +70,7 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
       : coverage?.from && coverage.to ? <>Your loaded files run from {day(coverage.from)} to {day(coverage.to)}. Sends outside those dates{logs.length>1 && ', or in a gap between files,'} are unknown.</> : 'Your loaded files have no readable times, so their dates are unknown.'}
       {counts.logOnly>0 && ` ${count(counts.logOnly,'other address','other addresses')} in your files ${counts.logOnly===1 ? 'is' : 'are'} not in this plan.`}</p>
     {notes?.summary && <p className="switch-on-note">{notes.by ?? 'Your manager'}: {notes.summary}</p>}
-    <p className="settings-card__line">Check saved drafts, approvals, scheduled mail and in-flight outcomes with the owner. Mail already submitted can still arrive.</p>
+    <p className="settings-card__line">Even with no send in the log, check the old tool’s queue with the owner. Review drafts, approvals, scheduled mail and in-flight outcomes. Submitted mail can still arrive.</p>
   </section>;
 }
 

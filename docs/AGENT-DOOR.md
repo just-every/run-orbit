@@ -1,6 +1,6 @@
 # Agents in Orbit
 
-## Before loading or sending on Orbit 0.4.74
+## Before loading or sending on Orbit 0.4.75
 
 These checks replace earlier blanket warnings. They grant no access or approval.
 
@@ -131,10 +131,11 @@ resume, undo, replay or restore an older copy to investigate.
 [Check receipts and returns with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid)
 for reports through 0.4.70. Activity alone gives no deal or campaign credit.
 A [paused return](../MIGRATION-RECOVERY.md#going-back) to original signed
-0.4.73 with its own lock is for inspection on the same isolated current store
-only. It omits retained amounts on the no-source row and its weeks. Check
-the deals in a fresh unfiltered `orbit.sales.list`. Keep 0108, 0116, all
-history, erasures and every hold. No old writers, setup or replay.
+0.4.74 with its own lock is for inspection on the same isolated current store
+under enforced read-only access. It can overstate saved proposals and hide
+distinct sends. Check original intentions and logs. Keep 0108, 0116, all
+history, decisions, erasures, stops and every hold. No old writers, setup,
+replay or further downgrade.
 
 Use the [move guide](imports/MOVING.md#check-an-earlier-move) to review an
 earlier move. For file formats see [HubSpot](../tools/hubspot-move.md),
@@ -1797,7 +1798,17 @@ sending it. The last eligible proposal for the same address and step wins.
 `saved` counts the proposals kept from this batch. In `superseded`, each
 `index` points to an earlier input and `byIndex` to the one kept. Both
 start at zero, as does `refused[].index`. Check before using `replace: true`,
-which clears previous proposals and notes.
+which clears previous proposals and notes. Read the plan back even when
+`superseded` is empty. A later batch can replace a previously saved step.
+An update cannot recover a proposal already replaced.
+
+Count the requested dates separately from the whole plan. For tomorrow,
+choose the time zone and count `planned` entries with `sendAt` from midnight
+up to the next midnight. Count distinct destinations separately, keep blocked
+ones in the totals and set aside entries with no time. Check `counts.shown`
+against `counts.sends` for missing entries. Keep shared destinations paused.
+Even `not_in_log` cannot tell you what another sender has queued. Ask the
+owner to reconcile every queue. Never forecast contact from this comparison.
 
 `actual` shows recorded history. A log entry alone cannot prove delivery.
 Repeated exports can fill in missing details. If `possibleOverlap` is true,

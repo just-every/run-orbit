@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.75 — 2026-12-29
+
+**Which follow-ups are still in the plan?** Open Settings › Mail › Before you switch on. If two proposals share an address and a step, the last eligible one replaces the first. Seven inputs can leave six proposals. Different steps keep their own intended names. When the names differ, Orbit flags the mailbox for review. Keep it on hold until the owner resolves who each entry concerns.
+
+**Check the original logs.** Two recorded sends can share the same second and subject. Orbit now shows both when the file distinguishes them by step, campaign or message. Repeated exports can fill gaps. A partial entry that could fit either send stays visible as a possible overlap. Check it before counting another send. A log cannot establish delivery or who read a message.
+
+**For agents**, `orbit.switch_on.propose` returns the number kept from this batch in `saved`. Check `refused` and `superseded`. An `index` of 0 with `byIndex` 1 means the second input replaced the first. Read back with `orbit.switch_on.read`. Check `identity`, `possibleOverlap` and each proposal’s name. Bodies and names from the send log stay on the owner’s page. Updating cannot recover replaced proposals.
+
+**Count tomorrow separately.** Check each planned time in the chosen time zone. Count proposals and destinations separately, including blocked addresses. Seven proposals at six addresses across all dates can mean six at five tomorrow. Check every sender’s queue even where the log shows no send. A proposal schedules nothing. The comparison cannot predict contact or grant permission.
+
+**Upgrade from 0.4.74.** No new migration, grant or dependency. Isolate and drain writers, agents, timers, decisions, imports and sending. Reconcile in-flight effects. Keep a private copy of the stopped installation, current store, history and lock. For hosted D1 record a restore point, serving Worker and bindings and arrange a lasting copy with the owner. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` after 0115 before any updated request or cleanup. Keep decisions, erasures, refusals, stops and holds. Pause unscreened intake and uncertain contact. No rollout.
+
+**Return only for owner-directed inspection.** Use original signed 0.4.74 with its own source lock, paused under enforced read-only access on the same isolated current store. It can overstate saved proposals, group names incorrectly and hide distinct sends. Reconcile original intentions and logs. Preserve all history and migrations. No old writers, setup, key commands, replay, further downgrade or restoration of older data. If reads could write, stay stopped for a forward fix. See RELEASE.md and MIGRATION-RECOVERY.md at this tag.
+
 ## 0.4.74 — 2026-12-29
 
 **How much did you keep from a walk-in?** Open Reports → Lead sources, choose **Compare payments** and expand **No recorded source**. The row and each week now show assigned receipts after refunds. Refresh after a refund or correction. The amount changes in the week you created the deal. The booked win stays the same.

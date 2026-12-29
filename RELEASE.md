@@ -1,6 +1,18 @@
-# Orbit 0.4.74
+# Orbit 0.4.75
 
-29 December 2026 · Previous version 0.4.73
+29 December 2026 · Previous version 0.4.74
+
+## Shared mailboxes
+
+**Which follow-ups are still in the plan?** Open Settings › Mail › Before you switch on. If two proposals share an address and a step, the last eligible one replaces the first. Seven inputs can leave six proposals. Different steps keep their own intended names. When the names differ, Orbit flags the mailbox for review. Keep it on hold until the owner resolves who each entry concerns.
+
+**Check the original logs.** Two recorded sends can share the same second and subject. Orbit now shows both when the file distinguishes them by step, campaign or message. Repeated exports can fill gaps. A partial entry that could fit either send stays visible as a possible overlap. Check it before counting another send. A log cannot establish delivery or who read a message.
+
+**For agents**, `orbit.switch_on.propose` returns the number kept from this batch in `saved`. Check `refused` and `superseded`. An `index` of 0 with `byIndex` 1 means the second input replaced the first. Read back with `orbit.switch_on.read`. Check `identity`, `possibleOverlap` and each proposal’s name. Bodies and names from the send log stay on the owner’s page. Updating cannot recover replaced proposals.
+
+**Count tomorrow separately.** Check each planned time in the chosen time zone. Count proposals and destinations separately, including blocked addresses. Seven proposals at six addresses across all dates can mean six at five tomorrow. Check every sender’s queue even where the log shows no send. A proposal schedules nothing. The comparison cannot predict contact or grant permission.
+
+Check [earlier send logs](MIGRATION-RECOVERY.md#check-earlier-send-logs) without reloading files. Keep the original plan revisions and log rows. A stop can apply without any send. An unsubscribe can also accompany a recorded send. Reconcile both with the owner, including earlier addresses and every sender and relay. [Read the agent guide](docs/AGENT-DOOR.md) before replacing a plan.
 
 ## Payments on deals without a recorded source
 
@@ -65,7 +77,7 @@ Under isolation, [compare the books with the owner](MIGRATION-RECOVERY.md#check-
 
 With `more: true`, deals or older evidence can be missing. Check the full issuer records. Use `since` only to find recent events. Never add successive totals. A correction or assignment can show the same receipt at its full amount again. A review linking an older event can be missing.
 
-| What you find | How to read it on 0.4.74 |
+| What you find | How to read it on 0.4.75 |
 | --- | --- |
 | An address, signed offer, matching price, contact review or only open deal | Activity can show the match. Without a specific assignment the money appears in `unassigned`. It counts once in `came_in` for the business and on no deal. |
 | The issuer named a deal for that payment ID, or a reviewer selected that receipt and deal | That deal gets the credit. A linked refund for the same issuer and receipt follows it, even if the refund arrived first. Earlier Activity stays in place. |
@@ -88,7 +100,7 @@ The history checks from 0.4.69 still apply. After a merge and erasure you can se
 
 ## Upgrade and recovery
 
-There is no new migration since 0.4.73. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` from 0.4.73 after 0115 and before any updated request or cleanup. No new grant, setting, binding or dependency. Keep rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. The agent door comes from [Base 2b469d4b](https://github.com/runeditrun/base/commit/2b469d4bf9e96730eee0e341d27b7e33b9e53608), an untagged source revision with Orbit’s recorded adaptations.
+There is no new migration since 0.4.74. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` from 0.4.73 after 0115 and before any updated request or cleanup. No new grant, setting, binding or dependency. Keep rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. The agent door comes from [Base 2b469d4b](https://github.com/runeditrun/base/commit/2b469d4bf9e96730eee0e341d27b7e33b9e53608), an untagged source revision with Orbit’s recorded adaptations.
 
 1. Follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Agree on the outage with the owner. [Isolate the installation](#recovery) before switching. Record the commit and source lock, take a fresh private copy while stopped and rehearse separately. For hosted Orbit [record a restore point and ask the owner for a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
 2. Keep old writers stopped. Verify 0116, waiting requests, refusals and erasures. Use one updated writer on the **current store** for the [history check](MIGRATION-RECOVERY.md#check-workflow-history). Keep the minute timer, other schedules, agents, **Process due runs**, approvals, imports and retries paused through reconciliation. A first read can change stored history. Never use Process, Resume, Undo or an approval to find out what happened.
@@ -190,9 +202,11 @@ The moves were tried with invented companies and the documented export shapes, n
 
 A code change cannot restore erased evidence or removed tasks, reopen approvals or undo completed actions. Never replay, resend, clear a stop or reverse migrations. Leave imports and send logs in place.
 
-If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.73 with its own source lock on the same isolated current store** for checks only. Preserve the 0108 bindings, 0116, all history, decisions, erasures, stops and every hold. Never re-sign 0.4.73. Reads can write. Stay stopped if writes cannot be excluded.
+If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.74 with its own source lock on the same isolated current store** under enforced read-only access for inspection only. Preserve the 0108 bindings, 0116, all history, decisions, erasures, stops and every hold. Never re-sign 0.4.74. Reads can write. Stay stopped if writes cannot be excluded.
 
-In 0.4.73 the no-source row and its weeks omit retained amounts. Check the same won deal IDs against fresh unfiltered Sales under enforced read-only access. A missing amount cannot be treated as zero. Do not go back to 0.4.72. On that version keep sending, list previews, forms, imports and pulls stopped.
+In 0.4.74 the plan can report a replaced proposal as saved and a shared mailbox can show one name or omit a send. Compare the original intentions and revisions with the logs and outside queues. Keep uncertain destinations paused.
+
+Do not step back to 0.4.73. In 0.4.73 the no-source row and its weeks omit retained amounts. Check the same won deal IDs against fresh unfiltered Sales under enforced read-only access. A missing amount cannot be treated as zero. Do not go back to 0.4.72. On that version keep sending, list previews, forms, imports and pulls stopped.
 
 Keep all old writers stopped. Do not run old setup or client commands. Leave timers, agents, Process, imports, decisions and sending paused. Earlier code can lose sight of a refusal, trust a withdrawn source, show a false stop or suggest a completed reply again. Never act on those results. Do not go further back. Return forward isolated and reconcile every intervening effect with the owner.
 

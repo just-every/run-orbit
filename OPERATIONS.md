@@ -1,7 +1,7 @@
 # Orbit operations
 
 > [!WARNING]
-> **Orbit 0.4.74.** On a new installation without prior erasures, you can [load lists](docs/imports/MOVING.md). Preserve every stop. The business decides when to send for each recipient under its permissions, policy and required approvals.
+> **Orbit 0.4.75.** On a new installation without prior erasures, you can [load lists](docs/imports/MOVING.md). Preserve every stop. The business decides when to send for each recipient under its permissions, policy and required approvals.
 >
 > **Before preview or load**, exclude anyone erased at source, including earlier and alternate addresses, linked rows and new IDs. Pause forms, pulls and other intake you cannot screen.
 >
@@ -13,7 +13,7 @@
 >
 > [Reconcile receipts and returns](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid) even from 0.4.70. Check each issuer’s payment ID and explicit deal assignment, including corrections and older grouped reviews. Activity or a return alone cannot assign a receipt. Compare `possible_copies` with the original bank entries, then check unassigned money and each deal’s balance after returns. Leave conflicts and unknowns unresolved. Give no campaign credit.
 >
-> The [only paused source return](MIGRATION-RECOVERY.md#going-back) uses original signed 0.4.73 and its own lock on the same isolated current store for checks only. It omits retained amounts for deals without a source and their weeks. Check those deals in fresh unfiltered Sales. Preserve 0108, 0116, decisions, stops, erasures and all history. Keep old writers stopped. Do not run old setup or client commands. Every hold remains. Never replay or restore an older copy.
+> The [only paused source return](MIGRATION-RECOVERY.md#going-back) uses original signed 0.4.74 and its own lock on the same isolated current store under enforced read-only access. It can overstate saved proposals and hide distinct history at a shared mailbox. Reconcile the original intentions, logs and outside queues. Keep those destinations paused. Preserve 0108, 0116, decisions, stops, erasures and all history. Keep old writers stopped. Do not run old setup or client commands. Every hold remains. Never replay or restore an older copy.
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-orbit

@@ -2,7 +2,9 @@
 
 Orbit is the Sales edition for account selling guided by customer evidence. Its interface keeps stage, owner, score, queue and message state separate. Customer outreach follows the company’s policy and the permission for that customer and channel.
 
-## Start with Orbit 0.4.74
+## Start with Orbit 0.4.75
+
+**Two follow-ups at the same address?** Open Settings › Mail › Before you switch on. Check the name and step on each proposal against the original plan. A later proposal for the same address and step replaces the earlier one. [Review the shared mailbox](RELEASE.md#shared-mailboxes) and hold both follow-ups while you check the original logs and the other sender’s queue.
 
 **How much did you keep from walk-ins?** In Reports → Lead sources, choose **Compare payments** and expand **No recorded source**. A refund changes the amount retained in the week you created the deal. The booked win stays the same. These deals count separately from every named source. [Check the receipts after a correction](RELEASE.md#payments-on-deals-without-a-recorded-source).
 

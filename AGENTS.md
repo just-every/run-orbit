@@ -149,7 +149,7 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 ## Work on Orbit
 
-Orbit 0.4.74 uses the checks below in place of earlier blanket warnings.
+Orbit 0.4.75 uses the checks below in place of earlier blanket warnings.
 These take precedence over generic setup, scheduled work and restore examples.
 Keep `RER_OPEN` private. Local dev also runs a timer.
 
@@ -203,12 +203,17 @@ Keep `RER_OPEN` private. Local dev also runs a timer.
   `state: "won"` in `orbit.sources.deals` for the same dates. Check each ID
   against a fresh unfiltered `orbit.sales.list`. Keep net unknown and give
   no campaign credit.
-- [Return only to original signed 0.4.73](MIGRATION-RECOVERY.md#going-back)
-  with its own lock, paused on the same isolated current store for checks only.
-  That version omits retained amounts on the no-source row and its weeks.
-  Check those deals in fresh unfiltered Sales. Preserve 0108, 0116, erasures,
-  all history and every hold. No old setup, key commands or writers.
-  Never replay work or restore an older copy.
+- Compare `orbit.switch_on.propose` with the original inputs. Check `saved`,
+  `superseded` and `refused`, then read the plan with `orbit.switch_on.read`.
+  Count each date window separately, including blocked addresses. Hold shared
+  destinations and check the original logs and every outside queue, even when
+  no earlier send appears. Neither a proposal nor a log grants permission.
+- [Return only to original signed 0.4.74](MIGRATION-RECOVERY.md#going-back)
+  with its own lock, paused on the same isolated current store under enforced
+  read-only access. It can overstate saved proposals, hide distinct sends and
+  group multiple names under one. Check original intentions and logs. Keep
+  0108, 0116, all history, decisions, erasures, stops and holds. No old setup,
+  key commands, writers, replay, further downgrade or restore of older data.
 
 Use Node 22.20.0 and pnpm 10.12.4. Read `README.md`, `OPERATIONS.md`,
 `DIVERGENCE.md` and any recorded owner intent before changing behavior.
