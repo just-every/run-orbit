@@ -43,7 +43,9 @@ export class ImportRepository {
  async dryRun(input:ImportInput,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource,authority?:D1Sql,extra?:(id:string)=>D1PreparedStatement[]){await this.authorized();const {plan,refusedLinks,privacyFence,...more}=await prepareImport(input,this.context(`orbit:${input.vendor}:${input.account}`),originals,connected),id=createId(),p=importAuthority(this.actor);
  await this.db.batch([privacyFence,...reviewStatements(this.db,id,this.actor.operatorId,plan,authority?sql(`(${p.sql}) AND (${authority.sql})`,...p.params!,...authority.params!):p),...extra?.(id)??[]]);
  const review=summary(plan);
- for(const row of review.rows)if(row.kind==='deal'&&row.status==='rejected')row.reason=refusedLinks.get(row.sourceId)??row.reason;
+ // The native response can point to the exact source line during review.
+ // Agent call outcomes are durable, so never copy a refused buyer ID into one.
+ if(!('agent' in this.actor))for(const row of review.rows)if(row.kind==='deal'&&row.status==='rejected')row.reason=refusedLinks.get(row.sourceId)??row.reason;
  return{id,...review,...more};
  }
  async review(id:string,reversing=false){await this.authorized();const row=await this.db.prepare('SELECT * FROM crm_import_reviews WHERE id=? AND actor_id=?').bind(id,this.actor.operatorId).first<{id:string;namespace:string;fingerprint:string;plan_json:string;job_id:string|null;safety_pending:number}>();if(!row)throw new RecordError(404,'Import review not found for this operator.');const fence=connectedReviewAuthority(id),available=(await this.db.prepare(`SELECT (${fence.sql}) AS ok`).bind(...fence.params!).first<{ok:number}>())?.ok;return {...row,sourceWithdrawalReason:available?'erasure':'connection',plan_json:!available?'null':reversing?await reviewPlan(this.db,id,row.plan_json):await screenedReview(this.db,id,row.plan_json,importAuthority(this.actor))};}

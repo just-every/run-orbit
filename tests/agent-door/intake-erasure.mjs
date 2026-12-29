@@ -10,7 +10,9 @@ import {finish,json} from '../support/crm-import-flow.ts';
 import {publishRepeatForm} from './form-cohort.mjs';
 
 const provider=mailTransportKeys(),sends=[];
-const worker=await formsWorker({parseKey:provider.bindings.SENDGRID_PARSE_PUBLIC_KEY,sends});
+const priorConfig=process.argv.find(arg=>arg.startsWith('--prior-config='))?.slice('--prior-config='.length);
+const options={parseKey:provider.bindings.SENDGRID_PARSE_PUBLIC_KEY,sends,config:priorConfig};
+const worker=await formsWorker(options);
 const {native,call,request}=worker;
 const api={request:(path,method,body)=>native('/api/v1/'+path,body,method)};
 const read=async(path,body,method)=>json(await api.request(path,method,body));
@@ -32,7 +34,36 @@ const inspect=async db=>{
   assert.equal(removed.test(JSON.stringify((await db.prepare('SELECT * FROM '+table).all()).results)),false,table);
  }
 };
+// Optional rehearsal with an independently built, pre-repair Worker.
+// Keep the store, stop one build before starting the other, never replay.
+async function upgrade(){
+ const before='before@example.test',after='after@example.test',control='control@example.test';
+ const {id}=await read(people,{name:'Synthetic upgrade',email:before});
+ await read(people+'/'+id,{email:after},'PUT');
+ await read(people+'/'+id,{confirmed:true},'DELETE');
+ const list=source(['new1,Former,'+before+',','new2,Current,'+after+',','new3,Control,'+control+',']);
+ const old=await read('imports/dry-run',list);
+ assert.equal(old.rows.filter(row=>row.status==='ready').length,3);
+ const reopen=async config=>{
+  options.config=config;
+  await worker.restart(async()=>{});
+ };
+ await reopen(undefined);
+ assert.equal((await read('imports/'+old.id)).sourceWithdrawn,true);
+ assert.equal((await api.request('imports/'+old.id+'/apply','POST',{confirmed:true,fingerprint:old.fingerprint})).status,409);
+ const safe=await read('imports/dry-run',list);
+ assert.equal(safe.erasedRows,2);
+ assert.equal((await finish(api,safe)).job.state,'completed');
+ const counts=async()=>Promise.all([before,after,control].map(async address=>(await find(address)).length));
+ assert.deepEqual(await counts(),[0,0,1]);
+ await reopen(priorConfig);
+ assert.deepEqual(await counts(),[0,0,1]);
+ await reopen(undefined);
+ assert.deepEqual(await counts(),[0,0,1]);
+ console.log('PASS upgrade, withdrawal of unstarted review, paused read on prior build, same store, no replay');
+}
 try{
+ if(priorConfig)await upgrade();
  await worker.adopt();
  const old=await read('imports/dry-run',source(['old,Private Visitor,'+prior+','+other]));
  assert.equal((await finish(api,old)).job.state,'completed');
@@ -53,21 +84,24 @@ try{
   fromList:true,stageId:stages[0].id,valueCents:0}),{erasedRows:1});
  const input=source(['changed-private,Private Visitor, '+now.toUpperCase()+' ,','new2,Private Visitor,'+prior+',',
   'new3,Private Visitor,'+alias+',','new4,Private Visitor,'+other+',','new5,Private Visitor,bad,'+alias+',extra','good,Neighbour,'+good+',']);
+ input.stages.Open=stages[0].id;
+ input.files.push({kind:'deal',name:'deals.csv',mapping:{id:'ID',title:'Title',stage:'Stage',contact_ids:'Contact'},separator:';',
+  csv:'ID,Title,Stage,Contact\nd1,Private Visitor,Open,changed-private'});
  input.files.push({kind:'task',name:'work.csv',mapping:{id:'ID',title:'Title',contact_ids:'Contact'},separator:';',
   csv:'ID,Title,Contact\nt1,Private task,changed-private'});
  const plan=()=>call('orbit.imports.plan',{...input,idempotency_key:crypto.randomUUID()},'imports:write');
  const {data:review,code}=await plan();
  assert.ok(review?.id,code);
- assert.equal(review.erasedRows,6);
+ assert.equal(review.erasedRows,7);
  assert.equal(review.rows.filter(row=>row.status==='ready').length,1);
  assert.equal(removed.test(JSON.stringify(review)),false);
  await worker.restart(inspect);
- assert.equal((await read('imports/'+review.id)).erasedRows,6);
+ assert.equal((await read('imports/'+review.id)).erasedRows,7);
  assert.equal((await finish(api,review)).job.state,'completed');
  assert.equal((await find(good)).length,1);
  for(const address of [now,prior,alias,other])assert.equal((await find(address)).length,0);
  const again=await read('imports/dry-run',input);
- assert.equal(again.erasedRows,6);
+ assert.equal(again.erasedRows,7);
  assert.equal((await finish(api,again)).job.state,'completed');
  assert.equal((await finish(api,again,'undo')).job.state,'undone');
  assert.equal((await find(good)).length,1);
