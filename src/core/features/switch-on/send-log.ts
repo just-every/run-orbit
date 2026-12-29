@@ -53,6 +53,8 @@ const affirmed = (status:string) => status.replace(/[_-]+/g,' ').replace(answere
 export const saysStop = (status:string) => stopWords.test(affirmed(status));
 const saysWish = (status:string) => wishWords.test(affirmed(status));
 export const saysReplied = (status:string) => !saysStop(status) && replyWords.test(status.replaceAll('_',' ').replace(noReply,''));
+/** Beyond saying that mail went, the row reports what came of it. */
+export const reportsOutcome = (status:string|null) => Boolean(status) && (saysStop(status!) || saysReplied(status!));
 /** Repeated exports may add the outcome to an otherwise identical send. */
 export function combinedStatus(first:string|null, next:string|null) {
   if (!first || !next) return first || next;
@@ -177,7 +179,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     if (entry.rows.at(-1)!==row) entry.rows.push(row);
     reports.set(key,entry);
   };
-  const latest = options.now.getTime()+86_400_000, sends:LoggedSend[] = [], seen = new Map<string,Map<string,LoggedSend>>();
+  const latest = options.now.getTime()+86_400_000, sends:LoggedSend[] = [], seen = new Map<string,Set<string>>(), kept = new Map<string,LoggedSend>();
   const stopped = new Map<string,number[]>(), wishes = new Set<string>(), undeliveredRows:number[] = [], replied = new Set<string>();
   for (const row of rows) {
     const written = [value(row,'recipient'),...copies.map(column=>row.cells[column] ?? '')].join(' , ');
@@ -221,31 +223,27 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     const text = (field:Field) => value(row,field) || null;
     for (const email of people) {
       const send:LoggedSend = {row:row.number,email,name:people.length===1 ? text('name') : null,sentAt,dayOnly,subject:text('subject'),body:text('body'),step:text('step'),campaign:text('campaign'),status:status || null};
-      // One send, however often it is listed. Rows that name someone else, or only one of which gives a time of day, are both kept as evidence.
-      const same = sendIdentity(send), key = JSON.stringify([same,dayOnly]), known = seen.get(key), other = seen.get(JSON.stringify([same,!dayOnly]));
-      const person = send.name ? nameKey(send.name) : '', copies = known ?? new Map<string,LoggedSend>();
-      const copy = person ? copies.get(person) ?? copies.get('') : [...copies.values()][0];
-      if (known || other) report('repeated',copy ? 'the same send is on an earlier row' : known ? 'the same send is on an earlier row under another name'
-        : 'the same send is on an earlier row, and only one of them gives a time of day',row.number);
-      if (copy) {
-        copy.status = combinedStatus(copy.status,send.status);
-        if (!copy.name && person) { copies.delete(''); copies.set(person,copy); copy.name = send.name; }
-        continue;
-      }
-      seen.set(key,copies.set(person,send)); sends.push(send);
+      // One send, however often it is listed. A row that gives another name, another precision of time or a new outcome stays as evidence of its own.
+      const same = JSON.stringify([sendIdentity(send),dayOnly]), person = send.name ? nameKey(send.name) : '', named = seen.get(same) ?? new Set<string>();
+      if (named.size || seen.has(JSON.stringify([sendIdentity(send),!dayOnly]))) report('repeated',!named.size ? 'the same send is on an earlier row, and only one of them gives a time of day'
+        : person && !named.has(person) && !named.has('') ? 'the same send is on an earlier row under another name' : 'the same send is on an earlier row',row.number);
+      seen.set(same,named.add(person));
+      const key = JSON.stringify([same,person,reportsOutcome(send.status)]), copy = kept.get(key);
+      if (copy) { copy.status = combinedStatus(copy.status,send.status); continue; }
+      kept.set(key,send); sends.push(send);
     }
   }
-  const kept = new Set([...taken.values(),...copies,...others]);
+  const used = new Set([...taken.values(),...copies,...others]);
   return {
     rows:rows.length,sends,stopped,undelivered:new Set([...stopped.keys()].filter(email=>!wishes.has(email))),undeliveredRows,replied:[...replied].filter(email=>!stopped.has(email)),reports:[...reports.values()],guessed,dateOrder:times.order,
     columns:Object.fromEntries([...[...taken].map(([field,column])=>[field,headers[column]!]),...(copies.length ? [['copied',copies.map(column=>headers[column]!).join(', ')]] : [])]),
-    ignored:headers.filter((_,column)=>!kept.has(column)),
+    ignored:headers.filter((_,column)=>!used.has(column)),
   };
 }
 
 /** Two rows are the same send when person, time and words agree, whichever file they came from. */
 export const sendIdentity = (send:LoggedSend) => JSON.stringify([send.email,send.sentAt,send.subject,send.step,send.campaign,send.body]);
-/** The first row for a send carries its plain fingerprint, as every row did through 0.4.75. Another row kept for the same send in that file adds a number. */
+/** The first row for a send carries its plain fingerprint, as every row did through 0.4.75. Each further row kept for the same send in that file adds a number. */
 export async function fingerprints(sends:LoggedSend[]) {
   const listed = new Map<string,number>();
   return (await Promise.all(sends.map(send=>payloadHash(sendIdentity(send))))).map(print=>{

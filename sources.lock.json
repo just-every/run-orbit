@@ -8683,7 +8683,7 @@
       "executable": false
     },
     "src/core/features/switch-on/log-history.ts": {
-      "sha256": "de70ad65b25fa6bec3f9653785f3426358c4c6f5b984ba59c76b103f26e7ba30",
+      "sha256": "eee0122dc9a20b31d1ce6c4fb8b37485269cc42666286fa87f501ebfc8134768",
       "executable": false
     },
     "src/core/features/switch-on/logged-contact.ts": {
@@ -8719,7 +8719,7 @@
       "executable": false
     },
     "src/core/features/switch-on/send-log.ts": {
-      "sha256": "105a384a830ff0b02fc5651b94469c9b0ec87313a0ddf51e3e65cfe3f4835e2c",
+      "sha256": "633c53695b0c37d4e133c872aa23f69f20e98af145b436a1109cc5855feed1f3",
       "executable": false
     },
     "src/core/features/switch-on/send-times.ts": {
@@ -11087,7 +11087,7 @@
       "executable": false
     },
     "tests/agent-door/switch-on.mjs": {
-      "sha256": "758b3872547df5107eaeb111b5f759ff0a36f3a5b14dcc690776641c8c4dcffc",
+      "sha256": "fe2b96f306168b5f5b3290b8a9a9de7f05eb77390ef7d93c7562cfbda46f8cc3",
       "executable": false
     },
     "tests/agent-door/verification-kit/package.json": {

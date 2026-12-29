@@ -440,13 +440,26 @@ try {
     await load('twins-reply.csv', `To,Sent At,Subject,Status\n${twins[n]},${sent},Halo,replied`);
   }
   assert.ok((await ownerPlan()).logs.filter(log => log.name.startsWith('twins')).every(log => log.sends === 1));
+  // A report goes to a send only when nothing else on record fits what it says, whatever the hour. Otherwise it stays at the mailbox.
+  const afternoon = '2026-12-28T15:40:00Z', east = `East,${midnight},,sent`, west = `West,${afternoon},,sent`, reply = ',2026-12-28,,replied', apart = [['East', 'sent', false], ['West', 'sent', false]];
+  const reports = [
+    [[east, west, reply], [apart[0], [null, 'replied', true], apart[1]]],
+    [[[east, west, reply].join('\n')], [apart[0], [null, 'replied', true], apart[1]]],
+    [[reply, `East,${midnight},One,sent`, `West,${midnight},Two,sent`, east], [...apart, [null, 'replied', true]]],
+    [[east, west, ',,,Bounced'], [[null, 'Bounced', true], ...apart]],
+    [[east, west, `,${afternoon},,replied`], [apart[0], ['West', 'replied', false]]],
+    [[reply, west], [['West', 'replied', false]]],
+  ], gates = reports.map((_, n) => `gate${n}@loom.example.test`);
+  for (const [n, [files]] of reports.entries()) for (const [i, rows] of files.entries())
+    await load(`gate${n}-${i}.csv`, 'To,Name,Sent At,Step,Status\n' + rows.split('\n').map(row => `${gates[n]},${row}`).join('\n'));
   const uncertain = async () => {
-    const mailboxes = [...hubs, ...twins], agent = await tool('orbit.switch_on.read', {emails: mailboxes}, 'prospects:read');
+    const mailboxes = [...hubs, ...twins, ...gates], agent = await tool('orbit.switch_on.read', {emails: mailboxes}, 'prospects:read');
     const owner = await request('GET', '/api/v1/switch-on?from=2026-12-27T00:00:00Z&to=2026-12-29T00:00:00Z');
     return mailboxes.map(mailbox => {
       const [mine, theirs] = [owner, agent].map(plan => plan.people.find(p => p.email === mailbox));
       assert.deepEqual(theirs.actual, mine.actual.map(({body, name, names, ...send}) => send));
-      assert.deepEqual([mine.identity, theirs.identity], ['ambiguous', 'ambiguous']);
+      assert.deepEqual([mine.identity, theirs.identity], Array(2).fill(mailbox === gates.at(-1) ? 'mailbox' : 'ambiguous'));
+      assert.deepEqual([mine, theirs].map(p => Boolean(p.blocked)), Array(2).fill(mailbox === gates[3]));
       return mine.actual.map(({id, ...send}) => send);
     });
   };
@@ -456,7 +469,8 @@ try {
     assert.deepEqual(history.map(s => [s.step, s.name, s.status, s.dayOnly, Boolean(s.possibleOverlap)]),
       [['One', 'Unit-A', 'sent', false, false], ['Two', 'Unit-B', 'sent', false, false], [null, null, 'replied', false, true]]);
   }
-  for (const history of evidence.slice(6)) {
+  for (const [n, [, entries]] of reports.entries()) assert.deepEqual(evidence[8 + n].map(s => [s.name, s.status, Boolean(s.possibleOverlap)]), entries, gates[n]);
+  for (const history of evidence.slice(6, 8)) {
     assert.deepEqual(history, evidence[6]);
     assert.deepEqual(history.map(s => [s.name, s.names, s.status, Boolean(s.possibleOverlap)]), [[null, ['Fern Vale', 'Ivo Glen'], 'sent', false], [null, undefined, 'replied', true]]);
   }
@@ -464,6 +478,10 @@ try {
   await expect(page.getByText('Names differ for this mailbox.')).toBeVisible();
   for (const who of pair[0]) await expect(page.getByText(who)).toBeVisible();
   await look('9-names-in-one-file');
+  await page.goto(origin + '/app/settings/mail/switch-on?email=' + gates[0]);
+  await expect(page.getByText('Recipient name unknown')).toBeVisible();
+  await expect(page.getByText(/^Possible overlap/)).toHaveCount(1);
+  await look('10-date-only-reply');
   await stored(async () => {});
   assert.deepEqual(await uncertain(), evidence);
   assert.equal(outbound, 0);

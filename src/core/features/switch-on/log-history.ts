@@ -1,5 +1,5 @@
 import type {ActualSend} from './model';
-import {combinedStatus,nameKey,recordedSend} from './send-log';
+import {combinedStatus,nameKey,recordedSend,reportsOutcome} from './send-log';
 
 export interface LoggedRow {
   id:string; contact_id:string|null; email:string; name:string|null; at:string|null; day_only:number;
@@ -7,10 +7,11 @@ export interface LoggedRow {
   log:string; log_id:string; fingerprint:string;
 }
 
-const details = ['subject','body','step','campaign'] as const;
-interface Reading {email:string; prints:Set<string>; send:ActualSend; files:Set<string>; names:Map<string,string>}
+const details = ['subject','body','step','campaign'] as const, dayMs = 86_400_000, ever = 8.64e15;
+/** What one row says by itself. A blank stays blank until it is known which send the row is about. */
+interface Report {from:number; to:number; print:string; person:string|null; outcome:boolean; files:Set<string>; send:ActualSend; about:Report[]; unsettled:boolean}
 
-/** Everything a reading depends on, without the order or the moment of loading. A blank comes after the words it could stand for. */
+/** Everything a report depends on, without the order or the moment of loading. A blank comes after the words it could stand for. */
 const content = ['at','step','campaign','subject','body','name','status','log','day_only','fingerprint'] as const;
 function byContent(a:LoggedRow, b:LoggedRow) {
   for (const field of content) {
@@ -22,96 +23,93 @@ function byContent(a:LoggedRow, b:LoggedRow) {
   return 0;
 }
 
-const sameWords = (a:Reading, b:Reading) => details.every(field=>!a.send[field] || !b.send[field] || a.send[field]===b.send[field]);
-const namesDiffer = (a:Reading, b:Reading) => a.names.size>0 && b.names.size>0 && ![...a.names.keys()].some(name=>b.names.has(name));
-const conflicting = (reading:Reading) => reading.names.size>1;
-const couldBeSame = (a:Reading, b:Reading) => sameWords(a,b) && !namesDiffer(a,b);
+/** Nothing the two say disagrees. A date meets every moment in its day, and no time at all meets any. */
+const agree = (a:Report, b:Report) => a.from<b.to && b.from<a.to && !(a.person && b.person && a.person!==b.person)
+  && details.every(field=>!a.send[field] || !b.send[field] || a.send[field]===b.send[field]);
+const saysNoMore = (a:Report, b:Report) => a.from<=b.from && a.to>=b.to && (!a.person || Boolean(b.person)) && details.every(field=>!a.send[field] || b.send[field]);
+/** One file lists its sends on separate rows. Only a reply or a stop there can be about the send on another row. */
+const listedApart = (a:Report, b:Report) => a.print!==b.print && [...a.files].some(file=>b.files.has(file))
+  && !(a.outcome && saysNoMore(a,b)) && !(b.outcome && saysNoMore(b,a));
+const oneSend = (a:Report, b:Report) => agree(a,b) && !listedApart(a,b);
 
-// Distinct rows retained from one export must stay distinct. Other exports can omit columns.
-const mayCopy = (a:Reading, b:Reading) => couldBeSame(a,b) && ![...a.files].some(file=>b.files.has(file));
-const compatible = (a:Reading, b:Reading) => mayCopy(a,b) && !conflicting(a) && !conflicting(b);
-const saysLess = (a:Reading, b:Reading) => details.some(field=>!a.send[field] && b.send[field]);
-
-function combine(first:Reading, next:Reading) {
-  for (const file of next.files) first.files.add(file);
-  for (const print of next.prints) first.prints.add(print);
-  // A fingerprint identifies the recorded send, not the person who used this address.
-  for (const [key,name] of next.names) if (!first.names.has(key)) first.names.set(key,name);
-  for (const field of details) first.send[field] ??= next.send[field];
-  first.send.status = combinedStatus(first.send.status,next.send.status);
-}
-
-/** Match copies of the sends reported for one address at one exact time. */
-function matchMoment(group:Reading[]) {
-  // A sparse export must not attach a status or message to an arbitrary recipient.
-  // Check all alternatives before combining any.
-  for (const item of group) {
-    const matches:Reading[] = [];
-    for (const other of group) {
-      if (!mayCopy(item,other)) continue;
-      // Where the names conflict, nobody can tell whose send the sparser report describes.
-      if ((conflicting(item) || conflicting(other)) && saysLess(item,other)) item.send.possibleOverlap = true;
-      if (conflicting(item)) continue;
-      if (matches.some(match=>!compatible(match,other))) item.send.possibleOverlap = true;
-      matches.push(other);
+/** The rows of all files, each statement once. */
+function reportsIn(rows:LoggedRow[]) {
+  const reports = new Map<string,Report>(), people = new Map<string,Set<string>>();
+  for (const row of rows) {
+    const {id,name,subject,body,step,campaign,status,log} = row, at = row.at ? new Date(row.at).toISOString() : null;
+    const print = `${recordedSend(row.fingerprint)}:${row.day_only}`, person = name ? nameKey(name) : null, outcome = reportsOutcome(status);
+    const key = JSON.stringify([print,person,outcome]), known = reports.get(key);
+    if (person) people.set(print,(people.get(print) ?? new Set()).add(person));
+    if (known) {
+      known.files.add(row.log_id);
+      known.send.status = combinedStatus(known.send.status,status);
+      continue;
     }
+    const from = at ? Date.parse(at) : -ever, to = !at ? ever : from+(row.day_only ? dayMs : 1);
+    reports.set(key,{from,to,print:recordedSend(row.fingerprint),person,outcome,files:new Set([row.log_id]),about:[],unsettled:false,
+      send:{source:'log',id,at,dayOnly:Boolean(row.day_only),name,subject,body,step,campaign,status,log}});
   }
-  const kept:Reading[] = [];
-  for (const item of group) {
-    const copy = item.send.possibleOverlap ? undefined : kept.find(other=>!other.send.possibleOverlap && compatible(other,item));
-    if (copy) combine(copy,item); else kept.push(item);
-  }
-  return kept;
+  // Beside two names for one send, a copy without a name or an outcome adds nothing.
+  return [...reports.values()].filter(({print,person,outcome,send})=>person || outcome || (people.get(`${print}:${Number(send.dayOnly)}`)?.size ?? 0)<2);
 }
 
-/** A date alone starts at midnight, so its row carries the fingerprint of a send at exactly midnight. It joins that send
- * unless it could as well describe another one that day. */
-function placeDay(day:Reading, entries:Reading[]) {
-  const [print] = day.prints, midnight = entries.find(entry=>entry.prints.has(print!)), start = Date.parse(day.send.at!);
-  const another = midnight && !midnight.send.possibleOverlap && entries.some(entry=>{
-    const after = entry.send.at ? Date.parse(entry.send.at)-start : -1;
-    return entry!==midnight && !entry.send.possibleOverlap && entry.email===day.email && after>=0 && after<86_400_000 && couldBeSame(entry,day);
-  });
-  if (another) day.send.possibleOverlap = true;
-  return another ? undefined : midnight;
+/** One entry from reports of one send. The most exact time leads, and the others fill in what it leaves blank. */
+function entryOf(group:Report[]) {
+  const [first,...others] = [...group].sort((a,b)=>(a.to-a.from)-(b.to-b.from)) as [Report,...Report[]], send = {...first.send};
+  for (const {send:next} of others) {
+    for (const field of ['name',...details] as const) send[field] ??= next[field];
+    send.status = combinedStatus(send.status,next.status);
+  }
+  return first.unsettled ? {...send,possibleOverlap:true} : send;
+}
+
+/** The other reports whose time could meet this one's, without comparing a busy mailbox row by row. */
+function nearby(reports:Report[]) {
+  const days = new Map<number,Report[]>(), untimed = reports.filter(report=>!report.send.at);
+  const span = ({from,to}:Report) => [...new Set([Math.floor(from/dayMs),Math.floor((to-1)/dayMs)])];
+  for (const report of reports) if (report.send.at) for (const day of span(report)) {
+    const list = days.get(day);
+    if (list) list.push(report); else days.set(day,[report]);
+  }
+  return (report:Report) => (report.send.at ? [...new Set(span(report).flatMap(day=>days.get(day)!)),...untimed] : reports).filter(other=>other!==report);
+}
+
+function mailboxHistory(rows:LoggedRow[]) {
+  const reports = reportsIn(rows), others = nearby(reports);
+  for (const report of reports) {
+    // Without a name, a reply or stop could be about any send that nothing in it rules out, even one listed apart from it.
+    const nameless = report.outcome && !report.person;
+    const about = report.about = others(report).filter(other=>agree(report,other) && (nameless || !listedApart(report,other) || saysNoMore(report,other)));
+    // Credit it only if everything it could be about is one send. Check that before any report is combined.
+    report.unsettled = (nameless || about.some(other=>!listedApart(report,other))) && about.some((one,index)=>about.some((other,later)=>later>index && !oneSend(one,other)));
+  }
+  const groups = new Map<Report,Report[]>(), open = new Map<string,Report[]>();
+  for (const report of reports) {
+    // An unsettled report joins only its own repeats.
+    const repeats = report.unsettled ? JSON.stringify([report.print,report.to,report.person]) : '';
+    const group = (report.unsettled ? open.get(repeats) : groups.get(report.about.find(other=>groups.has(other) && !other.unsettled && oneSend(other,report))!)) ?? [];
+    group.push(report);
+    groups.set(report,group);
+    if (report.unsettled) open.set(repeats,group);
+  }
+  // The same moment and words under different names are one send, and nobody can tell whose.
+  const sends = new Map<string,ActualSend>();
+  for (const entry of [...new Set(groups.values())].map(entryOf)) {
+    const key = JSON.stringify([entry.at,entry.dayOnly,...details.map(field=>entry[field]),entry.possibleOverlap ? entry.id : null]), other = sends.get(key);
+    if (!other) { sends.set(key,entry); continue; }
+    const names = [...other.names ?? [other.name],entry.name].filter(name=>name!==null).sort();
+    Object.assign(other,names.length>1 ? {name:null,names} : {name:names[0] ?? null},{status:combinedStatus(other.status,entry.status)});
+  }
+  return [...sends.values()];
 }
 
 /** Reconcile copies for this comparison only. A contact can have several different mailboxes.
  * The same rows give the same history whichever file was loaded first. */
 export function logHistory(rows:LoggedRow[]) {
-  const exact = new Map<string,Reading>(), names = new Map<string,Map<string,string>>();
+  const mailboxes = new Map<string,LoggedRow[]>();
   for (const row of [...rows].sort(byContent)) {
-    const {id,name,subject,body,step,campaign,status,log} = row;
-    const print = recordedSend(row.fingerprint), dayOnly = Boolean(row.day_only);
-    const send:ActualSend = {source:'log',id,at:row.at ? new Date(row.at).toISOString() : null,dayOnly,name:null,subject,body,step,campaign,status,log};
-    const reading:Reading = {email:row.email,prints:new Set([print]),send,files:new Set([row.log_id]),names:new Map(name ? [[nameKey(name),name]] : [])};
-    const key = `${print}:${dayOnly}`, previous = exact.get(key);
-    if (previous) combine(previous,reading); else exact.set(key,reading);
-    // The names for one send count together, whether or not a row also gave the time of day.
-    const given = names.get(print) ?? new Map<string,string>();
-    for (const [person,label] of reading.names) if (!given.has(person)) given.set(person,label);
-    names.set(print,given);
+    const mailbox = mailboxes.get(row.email);
+    if (mailbox) mailbox.push(row); else mailboxes.set(row.email,[row]);
   }
-
-  const entries:Reading[] = [], days:Reading[] = [], moments = new Map<string,Reading[]>();
-  for (const reading of exact.values()) {
-    reading.names = new Map(names.get([...reading.prints][0]!));
-    if (!reading.send.at) entries.push(reading);
-    else if (reading.send.dayOnly) days.push(reading);
-    else {
-      const key = JSON.stringify([reading.email,reading.send.at]), group = moments.get(key) ?? [];
-      group.push(reading);
-      moments.set(key,group);
-    }
-  }
-  for (const group of moments.values()) entries.push(...matchMoment(group));
-  const timed = [...entries];
-  for (const day of days) {
-    const send = placeDay(day,timed);
-    if (send) combine(send,day); else entries.push(day);
-  }
-  return entries.map(({send,names:given}):ActualSend=>{
-    const labels = [...given.values()].sort();
-    return labels.length>1 ? {...send,names:labels} : {...send,name:labels[0] ?? null};
-  });
+  return [...mailboxes.values()].flatMap(mailboxHistory);
 }
