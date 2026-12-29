@@ -5547,7 +5547,7 @@
       "executable": false
     },
     "src/core/features/delegation/effects.ts": {
-      "sha256": "e1a12642a33d2c9715eae2daf5b6614a515c1eb45e8b8d04705c60ba80209f39",
+      "sha256": "b16f96b4baa378d85aaf9370e7506dde71b7b3cfbd2fc7363ec8a8a76ac1d790",
       "executable": false
     },
     "src/core/features/delegation/evidence.ts": {
@@ -5555,7 +5555,7 @@
       "executable": false
     },
     "src/core/features/delegation/handoff-queue.ts": {
-      "sha256": "60a1b8140bfa0feaefc9023b959669410b686a7c467424e84e3fd8e9bece37fe",
+      "sha256": "bc052cfc6cad3ad825610ec863573da09e868c44fb8b9a2cfcc2988e2ab3fb7b",
       "executable": false
     },
     "src/core/features/delegation/lifetime.ts": {
@@ -6314,8 +6314,16 @@
       "sha256": "76f59688feda93c62d79f0e4ac3b1f4a1bec7424c9eb7f8d6b3a540628115417",
       "executable": false
     },
+    "src/core/features/meetings/changes.ts": {
+      "sha256": "e5293bd8ea9bb7a96505b140d4fcd21e47902c381fd756f5b2a47b3a2d8e8982",
+      "executable": false
+    },
     "src/core/features/meetings/ledger.ts": {
-      "sha256": "afff88c96ce8e5cf8178f0a0fa33ed6fa29e16bc5ff6305556ca3017207085bc",
+      "sha256": "d43e1adcd23219a2539645129d7c3c09f464da448860b76d8c63c0665d958947",
+      "executable": false
+    },
+    "src/core/features/meetings/queue.ts": {
+      "sha256": "b4cb83151200b908c4a5a7d361d64a07149efa65c1254f0c5a2f5c5a15d3fd1f",
       "executable": false
     },
     "src/core/features/notifications/collaborator.ts": {
@@ -6983,7 +6991,7 @@
       "executable": false
     },
     "src/core/features/operator/ui/record/next-action.tsx": {
-      "sha256": "880dacf9e0e9e015ba477523f92af3f8a694335d4b9484a5e12e36057cde9165",
+      "sha256": "54bf5ae649a0397eb930b0ab9821add9681e5b6272297427037582f02a3523ff",
       "executable": false
     },
     "src/core/features/operator/ui/record/obligation-panel.tsx": {
@@ -7339,7 +7347,7 @@
       "executable": false
     },
     "src/core/features/opportunities/repository.ts": {
-      "sha256": "5da00b3fb587d8c00e7c523296b568330b598c1fb274f1550958c7c785ec07c4",
+      "sha256": "2c68597dc90d85c028b7e52891fb2c500aad19b898a5f2b5aa0794a3d80e7ba7",
       "executable": false
     },
     "src/core/features/opportunities/routes.ts": {
@@ -7347,7 +7355,7 @@
       "executable": false
     },
     "src/core/features/opportunities/service.ts": {
-      "sha256": "6cb94a1c5fe7b398558548562216bbb9950e530fea891c3fd2a766576205d060",
+      "sha256": "fc9ddafac3187d84db6b0871e25b1806421156665bf52f3df387e9178d260515",
       "executable": false
     },
     "src/core/features/outreach/approval-repository.ts": {
@@ -8807,7 +8815,7 @@
       "executable": false
     },
     "src/core/features/workbench/evaluation-repository.ts": {
-      "sha256": "a1aadc77a1012a4695c7fc787362b0af17e511ef5dd0a2f417469719801f77dc",
+      "sha256": "4147ef4cc6ba7bb616081a5b2ea50baee478f1aa21ed0ca9a033118ef25a7362",
       "executable": false
     },
     "src/core/features/workbench/onboarding.ts": {
@@ -11243,7 +11251,7 @@
       "executable": false
     },
     "tests/core/signals-outreach.test.ts": {
-      "sha256": "5431463ebf8586f544efefbbe636a5f7506a0c20a08e8dc7823b8fe26a02c802",
+      "sha256": "a1e422eacb1d058203f0ff946bbed0ac0ac2f58ab0435bd4dcdc08ff15015dbc",
       "executable": false
     },
     "tests/core/source-onboarding.test.ts": {
@@ -12531,7 +12539,7 @@
       "executable": false
     },
     "tests/support/next-work.ts": {
-      "sha256": "2bcb5a2086b955dbcfd2f1a610e6aab718fb98620072bcb902c837c53e93429d",
+      "sha256": "701139ecb487c309fae1b218e1bcc6b54be3a4dc2da51e86ee69534daa6f489c",
       "executable": false
     },
     "tests/support/notification-automation.mjs": {

@@ -12,6 +12,7 @@ function queueSignalType({ queueState, queueReason }: NowOpportunity) {
     case "Customer reply": return "email.replied";
     case "Delivery problem": return "email.bounced";
     case "Meeting cancelled": return "meeting.cancelled";
+    case "Meeting rescheduled": return "meeting.rescheduled";
     case "Meeting no-show": return "meeting.no_show";
     default: return null;
   }

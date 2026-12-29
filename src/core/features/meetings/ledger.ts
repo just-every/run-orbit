@@ -9,6 +9,7 @@ import type {SignalTarget} from '../ingestion/linking-repository';
 import {IngestionRepository} from '../ingestion/repository';
 import {meetingSourceId} from '../ingestion/source-authority';
 import {contactEmailKey} from '../records/identity';
+import {reconcileBookingQueue} from './queue';
 
 const statuses=['booked','rescheduled','cancelled','completed','no_show'] as const;
 const text=(max:number)=>z.string().trim().min(1).max(max);
@@ -47,9 +48,11 @@ export async function recordMeeting(bindings:PlatformBindings,ctx:ToolContext,ra
   const tool=meeting.source.normalize('NFKC').toLowerCase().replace(/\s+/g,' '),key=async(kind:string,id:string)=>`${kind}:${(await payloadHash(`${tool}|${id}`)).slice(0,32)}`;
   const booking=await key('booking',meeting.booking_id),eventId=`${booking}:${await key('event',meeting.event_id)}`;
   const answer=(row:Row,recorded:boolean)=>({recorded,signal_id:row.id,recorded_at:row.received_at,meeting:facts(row)});
+  const sameBooking='s.source_id=? AND substr(s.source_event_id,1,?)=?';
+  const bookingArgs=[meetingSourceId,booking.length+1,booking+':'];
   const saved=async()=>(await db.prepare(`SELECT s.id,s.source_event_id,s.type,s.received_at,s.payload_json,l.record_id AS opportunity_id FROM signals s
-    LEFT JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity' WHERE s.source_id=? AND substr(s.source_event_id,1,?)=?`)
-    .bind(meetingSourceId,booking.length+1,booking+':').all<Row>()).results;
+    LEFT JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity' WHERE ${sameBooking}`)
+    .bind(...bookingArgs).all<Row>()).results;
   const prior=(rows:Row[])=>{
     const elsewhere=rows.find(row=>row.opportunity_id&&row.opportunity_id!==dealId);
     if(elsewhere)throw refuse(`This booking is already recorded on another deal (${elsewhere.opportunity_id}). Nothing was saved.`,'opportunity_id',
@@ -75,24 +78,34 @@ export async function recordMeeting(bindings:PlatformBindings,ctx:ToolContext,ra
   const payload=JSON.stringify({meeting,data:{start:meeting.starts_at}}),targets:SignalTarget[]=[{type:'opportunity',id:dealId,basis},{type:'contact',id:contact.id,basis}];
   const event={eventId,type,subject,occurredAt:meeting.occurred_at,record:{type:'opportunity' as const,id:dealId}};
   // Keep an older cancellation as evidence without undoing a newer change to this booking.
-  const lateCancellation=meeting.status==='cancelled'&&rows.some(row=>facts(row).occurred_at>meeting.occurred_at);
+  const isLateCancellation=(changes:Row[])=>meeting.status==='cancelled'&&changes.some(row=>facts(row).occurred_at>meeting.occurred_at);
   // The booking tool changed its mind about who came to the same meeting: the earlier mark no longer counts.
   const mark=marks.includes(meeting.status)?rows.find(row=>marks.some(one=>row.type===`meeting.${one}`)&&facts(row).starts_at===meeting.starts_at):undefined;
-  try {
-    await guarded.batch([
-      guarded.prepare("INSERT OR IGNORE INTO signal_sources(id,name,type,enabled,created_at,updated_at) VALUES(?,'Meetings','meeting_record',1,?,?)").bind(meetingSourceId,at,at),
-      // The agent reports what it read in the booking tool; Orbit did not observe it.
-      guarded.prepare('INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,payload_hash,confidence,linking_basis,created_at,payload_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
-        .bind(id,meetingSourceId,eventId,type,subject,meeting.occurred_at,at,await payloadHash(payload),'inferred',basis,at,payload),
-      guarded.prepare('UPDATE signal_sources SET last_accepted_at=? WHERE id=?').bind(at,meetingSourceId),
-      ...mark?await attendanceCorrection(guarded,meetingSourceId,{...event,corrects:mark.source_event_id},at):[],
-      ...await new IngestionRepository(guarded).linkStatements(id,event,targets,ctx.person.id,at,'operator',meeting.source,lateCancellation?{lateCancellation}:undefined),
-    ]);
-  } catch(error) {
-    // Another call saved the same change first.
-    const first=prior(await saved());
-    if(first)return answer(first,false);
-    throw error;
-  }
-  return {recorded:true,signal_id:id,recorded_at:at,meeting};
+  const write=async(late:boolean):Promise<ReturnType<typeof answer>>=>{
+    try {
+      await guarded.batch([
+        // A newer move can commit between saved() and this batch. In that case
+        // retry as history only, before cancellation attention clears a dated plan.
+        ...(meeting.status==='cancelled'&&!late?[guarded.prepare(`INSERT INTO runtime_controls(name,value)
+          SELECT 'meeting_order',NULL WHERE EXISTS(SELECT 1 FROM signals s WHERE ${sameBooking} AND s.occurred_at>?)`)
+          .bind(...bookingArgs,meeting.occurred_at)]:[]),
+        guarded.prepare("INSERT OR IGNORE INTO signal_sources(id,name,type,enabled,created_at,updated_at) VALUES(?,'Meetings','meeting_record',1,?,?)").bind(meetingSourceId,at,at),
+        // The agent reports what it read in the booking tool; Orbit did not observe it.
+        guarded.prepare('INSERT INTO signals(id,source_id,source_event_id,type,subject,occurred_at,received_at,payload_hash,confidence,linking_basis,created_at,payload_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+          .bind(id,meetingSourceId,eventId,type,subject,meeting.occurred_at,at,await payloadHash(payload),'inferred',basis,at,payload),
+        guarded.prepare('UPDATE signal_sources SET last_accepted_at=? WHERE id=?').bind(at,meetingSourceId),
+        ...mark?await attendanceCorrection(guarded,meetingSourceId,{...event,corrects:mark.source_event_id},at):[],
+        ...await new IngestionRepository(guarded).linkStatements(id,event,targets,ctx.person.id,at,'operator',meeting.source,late?{lateCancellation:true}:undefined),
+        ...(meeting.status==='rescheduled'||meeting.status==='booked'?[reconcileBookingQueue(guarded,dealId,id,at)]:[]),
+      ]);
+    } catch(error) {
+      // Another call saved the same change first.
+      const current=await saved(),first=prior(current);
+      if(first)return answer(first,false);
+      if(!late&&isLateCancellation(current))return write(true);
+      throw error;
+    }
+    return {recorded:true,signal_id:id,recorded_at:at,meeting};
+  };
+  return write(isLateCancellation(rows));
 }

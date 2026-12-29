@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import type {TestContext} from 'node:test';
 import {createId} from '../../src/core/shared/ids';
 import {evidenceTools} from '../../src/core/features/agent-door/evidence';
 import {handoffTools} from '../../src/core/features/agent-door/handoffs';
 import {meetingTools} from '../../src/core/features/agent-door/meetings';
 import {orbitPeople} from '../../src/core/features/agent-door/people';
 import {recordHistoryTools} from '../../src/core/features/agent-door/record-history';
+import {salesTools} from '../../src/core/features/agent-door/sales';
 import type {NowOpportunity, OpportunityDetail} from '../../src/core/features/opportunities/contracts';
 import type {BriefDeal} from '../../src/core/features/today/deal-order';
 import {createDependencies} from './dependencies';
@@ -16,7 +18,7 @@ async function sellerTools(db:D1Database, operator:string) {
   const bindings={DB:db,ASSETS:{fetch:unexpected,connect:unexpected}};
   const person=await orbitPeople(bindings).person(operator),agent={id:'sales',name:'Sales assistant'};
   assert.ok(person);
-  const tools=[...evidenceTools(bindings),...meetingTools(bindings),...recordHistoryTools(bindings),...handoffTools(bindings)];
+  const tools=[...evidenceTools(bindings),...meetingTools(bindings),...recordHistoryTools(bindings),...handoffTools(bindings),...salesTools(bindings)];
   return async <T>(name:string,args:Record<string,unknown>={})=>{
     const tool=tools.find(item=>item.name===name)!;
     const {result}=await tool.run(args,{
@@ -31,7 +33,7 @@ const finish=(seller:TodayApp,id:string,outcome:'completed'|'skipped',note:strin
   seller.call('/api/v1/workbench/recommendations/'+id+'/complete',{body:{outcome,note}}).then(response=>response.status);
 
 /** OPP-006/007/008. Reopen the same store as the next seller, with fresh HTTP and agent reads. */
-export async function exerciseNextWork() {
+export async function exerciseNextWork(context:TestContext) {
   const store=await isolatedDatabase();
   try {
     const day=createId(),night=createId(),deps=createDependencies(store.db);
@@ -59,6 +61,12 @@ export async function exerciseNextWork() {
     assert.notEqual(finished.evaluation?.id,before.evaluation?.id);
     assert.ok(!(await now()).some(row=>row.id===pilot));
     await edit(pilot,'owner_id',before.ownerId,night);
+
+    const renewal=await deal('Renewal');
+    const chat=await seller.event(renewal,'chat.started','Can we talk?',5),answered=await reply(renewal);
+    const handled=(await detail(renewal)).recommendation!;
+    assert.deepEqual(handled.evidenceSignalIds,[chat,answered].sort());
+    assert.equal(await finish(seller,handled.id,'completed','Answered the question'),200);
 
     const visit=await deal('Visit');
     await seller.event(visit,'meeting.booked','Walkthrough booked',0);
@@ -128,23 +136,24 @@ export async function exerciseNextWork() {
     assert.deepEqual(fresh.recommendation?.evidenceSignalIds,[first,second].sort(),'A different reply counts even with identical time and subject');
     assert.deepEqual(fresh.timeline.filter(row=>row.kind==='action.completed'),done);
 
-    const checkCancellation=async(id:string,signal:string)=>{
+    const checkMeeting=async(id:string,signal:string,reason='Meeting cancelled')=>{
       const record=await detail(id);
-      assert.equal((await now()).find(row=>row.id===id)?.queueReason,'Meeting cancelled');
-      assert.equal((await brief()).find(row=>row.id===id)?.queue_reason,'Meeting cancelled');
-      assert.equal(record.nextActionSignalId,signal);
+      assert.equal((await now()).find(row=>row.id===id)?.queueReason,reason);
+      assert.equal((await brief()).find(row=>row.id===id)?.queue_reason,reason);
+      assert.deepEqual([record.queueState,record.queueReason,record.nextActionSignalId],['now',reason,signal]);
       assert.deepEqual(record.evaluation?.contributions.map(row=>row.signalType),['meeting.booked']);
+      return record;
     };
-    await checkCancellation(visit,cancelled);
+    await checkMeeting(visit,cancelled);
     // An explicit, dated next step can answer a cancellation. A change of value leaves it waiting.
     const dueAt=new Date(Date.now()+86_400_000).toISOString();
-    const plan=async(id:string,signal:string)=>{
+    const plan=async(id:string,signal:string,expected='next')=>{
       const saved=await tool<{target:string;revision:string;audienceRevision:string}>('orbit.handoffs.read',{opportunity_id:id,id:createId()});
       const {queue}=await tool<{queue:{state:string}}>('orbit.handoffs.upsert',{
         target:saved.target,source_revision:saved.revision,audience_revision:saved.audienceRevision,idempotency_key:createId(),
         content:{title:'Review new dates',description:'',assigneeId:null,dueAt,status:'open',evidence:[signal]},
       });
-      assert.equal(queue.state,'next','A handoff can answer the cancellation on the action card');
+      assert.equal(queue.state,expected,'The dated handoff must cite the current change on the action card');
     };
     await plan(visit,cancelled);
     await edit(visit,'value_cents',1000,1500);
@@ -153,7 +162,7 @@ export async function exerciseNextWork() {
     // Two different cancellations can have the same occurred time. Cite the one that brought it back.
     const again=await seller.json<{id:string}>('/api/v1/workbench/opportunities/'+visit+'/events',{body:{
       type:'meeting.cancelled',eventId:createId(),occurredAt:(await detail(visit)).signals.find(row=>row.id===cancelled)!.occurredAt,subject:'Second visit cancelled'}},201);
-    await checkCancellation(visit,again.id);
+    await checkMeeting(visit,again.id);
     assert.equal((await brief()).find(row=>row.id===visit)?.next_due_at,null);
     const bounce=await seller.event(visit,'email.bounced','Delivery failure',1);
     await seller.event(visit,'meeting.cancelled','Another cancellation',0);
@@ -161,10 +170,12 @@ export async function exerciseNextWork() {
     assert.deepEqual([urgent.queueReason,urgent.nextActionSignalId],['Delivery problem',bounce]);
 
     const demo=await deal('Demo');
-    const meeting=(status:string,event_id=status,secondsEarlier=0,booking_id='demo')=>tool<{signal_id:string;recorded:boolean}>('orbit.meetings.record',{
-      opportunity_id:demo,source:'Trial diary',booking_id,event_id,status,occurred_at:new Date(Date.parse(occurredAt)-secondsEarlier*1000).toISOString(),
-      starts_at:new Date(Date.parse(occurredAt)+3600000).toISOString(),invitee_email:'demo@example.test',title:'Demo',
+    const start=new Date(Date.parse(occurredAt)+3600000).toISOString();
+    const diary=(opportunity_id:string,title:string)=>(status:string,event_id=status,secondsEarlier=0,booking_id='demo',starts_at=start,source='Trial diary')=>tool<{signal_id:string;recorded:boolean}>('orbit.meetings.record',{
+      opportunity_id,source,booking_id,event_id,status,occurred_at:new Date(Date.parse(occurredAt)-secondsEarlier*1000).toISOString(),
+      starts_at,invitee_email:title+'@example.test',title,
     });
+    const meeting=diary(demo,'Demo');
     await meeting('booked','booked',300);
     await meeting('rescheduled','moved',100);
     const rescheduled=await detail(demo);
@@ -172,16 +183,52 @@ export async function exerciseNextWork() {
     const unchanged=await detail(demo);
     assert.ok(unchanged.signals.some(row=>row.id===late.signal_id));
     assert.equal(unchanged.queueReason,rescheduled.queueReason,'A report older than the reschedule cannot move this booking');
+    const cancelledDemo=await meeting('cancelled','cancel-first',90);
+    const newStart=new Date(Date.parse(start)+86_400_000).toISOString();
+    // Move the two bookings in the opposite order to their cancellations.
+    const cancelledOther=await meeting('cancelled','cancel-other',85,'other');
+    await checkMeeting(demo,cancelledOther.signal_id);
+    await meeting('rescheduled','different-booking',80,'other',newStart);
+    await meeting('rescheduled','different-calendar',75,'demo',newStart,'Second diary');
+    await meeting('rescheduled','older-move',95,'demo',newStart);
+    await checkMeeting(demo,cancelledDemo.signal_id);
+    // Both writers may have seen the cancellation. Commit order must not decide the new time.
+    const [movedDemo,racing]=await Promise.all([
+      meeting('rescheduled','new-time',70,'demo',newStart),
+      meeting('cancelled','racing-cancellation',80),
+    ]);
+    assert.equal((await meeting('rescheduled','new-time',70,'demo',newStart)).recorded,false);
+    await meeting('cancelled','delayed',85);
+    await meeting('rescheduled','delayed-move',82);
+    const current=await checkMeeting(demo,movedDemo.signal_id,'Meeting rescheduled');
+    assert.deepEqual(current.evaluation,rescheduled.evaluation);
+    assert.equal(current.recommendation,null);
+    assert.ok(current.signals.some(row=>row.id===cancelledDemo.signal_id&&row.type==='meeting.cancelled'));
+    assert.ok(current.signals.some(row=>row.id===racing.signal_id&&row.type==='meeting.cancelled'));
+    assert.equal(current.signals.filter(row=>row.id===movedDemo.signal_id).length,1);
+    const sales=await tool<{deals:{calls:{signal_id:string;starts_at:string}[]}[]}>('orbit.sales.list',{opportunity_id:demo});
+    assert.equal(sales.deals[0]!.calls.find(call=>call.signal_id===movedDemo.signal_id)?.starts_at,newStart);
+    await plan(demo,cancelledDemo.signal_id,'now');
+    await plan(demo,movedDemo.signal_id);
+    await meeting('rescheduled','revised-time',65);
+    assert.equal((await brief()).find(row=>row.id===demo)?.next_due_at,dueAt);
     const change=await meeting('cancelled');
-    await checkCancellation(demo,change.signal_id);
+    await checkMeeting(demo,change.signal_id);
     await meeting('cancelled','another-old',150);
     assert.equal((await detail(demo)).nextActionSignalId,change.signal_id);
     assert.equal((await detail(demo)).recommendation,null,'A reported meeting remains inferred');
     await plan(demo,change.signal_id);
     // A backdated change on a different booking can still be new work.
     const another=await meeting('cancelled','other-change',60,'other-booking');
-    await checkCancellation(demo,another.signal_id);
+    await checkMeeting(demo,another.signal_id);
     await plan(demo,another.signal_id);
+    // Planned cancellations stay answered when the last outstanding one moves.
+    await meeting('cancelled','third-cancel',55,'third');
+    const third=await meeting('rescheduled','third-move',50,'third',newStart);
+    await meeting('booked','third-original',120,'third');
+    const lastMove=await detail(demo);
+    assert.deepEqual([lastMove.queueReason,lastMove.nextActionSignalId],['Meeting rescheduled',third.signal_id]);
+    await plan(demo,third.signal_id);
     const missed=await tool<{signal_id:string}>('orbit.meetings.record',{
       opportunity_id:demo,source:'Trial diary',booking_id:'earlier',event_id:'missed',status:'no_show',occurred_at:occurredAt,
       starts_at:new Date(Date.parse(occurredAt)-3600000).toISOString(),invitee_email:'demo@example.test',title:'Earlier demo',
@@ -196,6 +243,56 @@ export async function exerciseNextWork() {
     await seller.event(demo,'meeting.cancelled','After closing',0);
     assert.equal((await detail(demo)).queueState,'none');
     assert.ok(!(await brief()).some(row=>row.id===demo));
+
+    // The original booking may arrive last and raise the band. It is still history.
+    const delayed=await deal('Delayed'),report=diary(delayed,'Delayed');
+    await report('cancelled','cancelled',90,'delayed');
+    const latest=await report('rescheduled','rescheduled',60,'delayed',newStart);
+    await report('booked','booked',120,'delayed');
+    const raised=await checkMeeting(delayed,latest.signal_id,'Meeting rescheduled');
+    assert.deepEqual([raised.score,raised.band],[45,'medium']);
+    await plan(delayed,latest.signal_id);
+
+    // A dated plan can already be in place when that original booking turns up.
+    const planned=await deal('Planned'),schedule=diary(planned,'Planned');
+    await schedule('cancelled','cancelled',90,'planned');
+    const move=await schedule('rescheduled','rescheduled',60,'planned',newStart);
+    await plan(planned,move.signal_id);
+    await schedule('booked','booked',120,'planned');
+    const kept=(await brief()).find(row=>row.id===planned)!;
+    assert.deepEqual([kept.queue_state,kept.next_due_at,(await detail(planned)).score],['next',dueAt,45]);
+    const answer=await reply(planned);
+    await schedule('rescheduled','another-move',30,'planned');
+    const back=await detail(planned);
+    assert.deepEqual([back.queueState,back.queueReason,back.nextActionSignalId],['now','Customer reply',answer]);
+
+    // Four weeks later the chat has aged out, but the same reply still scores.
+    const clock=context.mock.timers;
+    clock.enable({apis:['Date'],now:Date.now()+28*86_400_000});
+    try {
+      seller=await todayApp(store.db,{operatorId:night});
+      await edit(renewal,'owner_id',day,night);
+      const aged=await detail(renewal);
+      assert.deepEqual(aged.evaluation?.contributions.map(row=>[row.signalId,row.contribution]),[[answered,3]]);
+      assert.deepEqual(aged.signals.map(row=>row.id),[answered,chat]);
+      assert.deepEqual([aged.recommendation,aged.nextActionSignalId,aged.queueState],[null,null,'none']);
+      assert.equal(await finish(seller,handled.id,'completed','Duplicate'),409);
+      assert.deepEqual((await history(renewal)).map(row=>[row.by,row.outcome,row.note]),[['Robin','completed','Answered the question']]);
+      await seller.json('/api/v1/workbench/opportunities/'+renewal+'/recommendation',{body:{}},200);
+      const intentional=(await detail(renewal)).recommendation;
+      assert.ok(intentional,'A seller can deliberately ask for a new action on the surviving reply');
+      assert.deepEqual(intentional.evidenceSignalIds,[answered]);
+      clock.tick(1);
+      await edit(renewal,'value_cents',1000,1500);
+      const active=(await detail(renewal)).recommendation!;
+      assert.deepEqual(active.evidenceSignalIds,[answered]);
+      assert.equal(await finish(seller,active.id,'skipped','No further work'),200);
+      assert.equal((await detail(renewal)).recommendation,null);
+      const incoming=await seller.event(renewal,'email.replied','Can we start?',0);
+      const reopened=await detail(renewal);
+      assert.deepEqual([reopened.queueState,reopened.queueReason,reopened.nextActionSignalId],['now','Customer reply',incoming]);
+      assert.deepEqual(reopened.recommendation?.evidenceSignalIds,[answered,incoming].sort());
+    } finally {clock.reset();}
     assert.equal(await store.db.prepare('SELECT COUNT(*) AS n FROM outbound_messages').first('n'),0);
   } finally {
     await store.dispose();

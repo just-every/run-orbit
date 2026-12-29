@@ -150,7 +150,7 @@ test('OUT-011 unknown delivery reconciles by durable provider key and never subm
  assert.equal((await service.submit(message)).state,'delivery-unknown');await service.reconcile(new Date(Date.now()+6*60000));await service.reconcile(new Date(Date.now()+12*60000));assert.equal(sends,1);assert.equal(lookups,1);assert.equal((await approval.message(message.id)).state,'accepted');
 });
 
-test('OPP-008 completion removes an exhausted recommendation; new observed evidence produces another',async()=>{
+test('OPP-008 completion removes an exhausted recommendation; new observed evidence produces another',async context=>{
  const f=await fixture(),workbench=new WorkbenchRepository(db);let sends=0;
  const app=createApp({database:db,assets:{fetch:async()=>new Response(null,{status:404})},outboundMail:{send:async()=>{sends++;return{providerMessageId:'synthetic-orbit-1'};}}}),session=await createDependencies(db).auth.createSession(f.actor);
  const request=(path:string,body?:unknown)=>app.request(`https://orbit.test/api/v1${path}`,{method:body?'POST':'GET',headers:{Cookie:`__Host-orbit_session=${session.token}`,Origin:'https://orbit.test','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
@@ -176,7 +176,7 @@ test('OPP-008 completion removes an exhausted recommendation; new observed evide
  assert.deepEqual(await inventory(),before,'Refusing obsolete completion changes no completion, evaluation, timeline, queue, draft or outbound rows');
  assert.deepEqual((await read()).recommendation,replacement,'The distinct replacement remains current after refusal');
  assert.equal(sends,0,'Manual completion and obsolete-action refusal send no customer mail');
- await exerciseNextWork();
+ await exerciseNextWork(context);
 });
 
 test('OUT-010 over-limit approval remains durably unsent with retry time',async()=>{
