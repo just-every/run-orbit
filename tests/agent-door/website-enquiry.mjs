@@ -271,8 +271,8 @@ try {
   const resent = await deliver(gone);
   assert.deepEqual([resent.status,resent.id,resent.erased],[201,null,true]);
   assert.deepEqual(await people(),[]);
-  const later=await deliver(enquiry('GONE@shop.example.test'));
-  assert.deepEqual([later.status,later.id,later.erased],[201,null,true]);
+  const afterErasure=await deliver(enquiry('GONE@shop.example.test'));
+  assert.deepEqual([afterErasure.status,afterErasure.id,afterErasure.erased],[201,null,true]);
   assert.deepEqual(await people(),[]);
   assert.equal((await deliver(enquiry('another@shop.example.test'))).linked,true);
 
