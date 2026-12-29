@@ -56,6 +56,8 @@ export interface ActualSend {
   subject:string|null; body:string|null; step:string|null; campaign:string|null; status:string|null; log:string|null;
   /** Recipient label in the file, for the owner's comparison only. */
   name:string|null;
+  /** The labels, when the files name different people for this one send. `name` is then null. */
+  names?:string[];
   /** A partial report could describe more than one of the other sends. */
   possibleOverlap?:boolean;
 }

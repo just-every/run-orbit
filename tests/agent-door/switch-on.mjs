@@ -8,7 +8,7 @@ import {chromium, expect as playwrightExpect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {unstable_DevEnv} from 'wrangler';
 import {isolatedDatabase} from '../support/isolated-database.ts';
-import {signJws, policyEnvelope, autonomousPolicy, accessToken} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
+import {signJws, policyEnvelope, renewalEnvelope, autonomousPolicy, accessToken} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 
 const port = 18746, origin = `https://127.0.0.1:${port}`, issuer = 'https://business.example.test', installationId = 'lab', business = 'lab-company', email = 'owner@orbit.test';
 const screens = process.argv.find((item) => item.startsWith('--screens='))?.slice(10);
@@ -50,10 +50,11 @@ async function request(method, path, body, status = 200) {
   assert.equal(response.status, status, `${method} ${path} ${response.status} ${text.slice(0, 300)}`);
   return Object.assign(text.startsWith('{') ? JSON.parse(text) : {}, {cookie: response.headers.get('set-cookie')});
 }
-let sequence = 0;
+let sequence = 0, renewPolicy = async () => {};
 async function tool(name, args, scope = 'prospects:write', status = 200) {
   const bearer = await accessToken({signer, origin, business, agentId: 'manager', person: {sub: 'owner', email}, surface: {tools: []}, consent: 'manager-consent'}, {scope, client_id: 'manager-client'});
   const write = !name.endsWith('.read') && !name.endsWith('.list');
+  await renewPolicy();
   const response = await worker.fetch(origin + '/mcp', {method: 'POST',
     headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + bearer, 'MCP-Protocol-Version': '2026-07-28', 'MCP-Method': 'tools/call', 'MCP-Name': name},
     body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name, arguments: {...args, ...(write ? {idempotency_key: `switch-on-${++sequence}`} : {})}, _meta: {'io.modelcontextprotocol/protocolVersion': '2026-07-28'}}})});
@@ -83,7 +84,15 @@ try {
   await request('POST', '/api/v1/setup', {ownerName: 'Seller', name: 'Synthetic', timezone: 'UTC', currency: 'USD', stages: 'Open\nQualified\nProposal'});
   await request('POST', '/api/rer/business-settings', {settings: await signJws(privateKey, 'test', 'rer-business-settings+jwt', {v: 1, iss: issuer, aud: origin, sub: installationId,
     business, email, jti: crypto.randomUUID(), iat: seconds, exp: seconds + 300, rev: 1, values: {display_name: 'Synthetic'}, logo: null, team: [], owner_id: 'owner'})});
-  await request('POST', '/api/rer/agent-policy', {policy: (await policyEnvelope({origin, business, seq: 0, revision: 0, signer}, autonomousPolicy())).policy});
+  const adopted = await policyEnvelope({origin, business, seq: 0, revision: 0, signer}, autonomousPolicy());
+  await request('POST', '/api/rer/agent-policy', {policy: adopted.policy});
+  // The Business renews its policy every few minutes, however long this takes.
+  let renewed = Date.now();
+  renewPolicy = async () => {
+    if (Date.now() - renewed < 120_000) return;
+    await request('POST', '/api/rer/agent-policy', {policy: (await renewalEnvelope({signer}, adopted.payload)).policy});
+    renewed = Date.now();
+  };
 
   // People Orbit already knows: one contacted by a script under an old address, one who said stop, one with a waiting draft.
   const company = (await request('POST', '/api/v1/records/company', {name: 'Alder Joinery', primary_domain: 'alder.example.test'}, 201)).id;
@@ -409,6 +418,54 @@ try {
     {...fern, email: orders.toUpperCase()}, ivo, {...fern, body: 'ana@alder.example.test'}]});
   assert.deepEqual([screened.saved, screened.superseded, screened.refused.map(r => r.index)], [1, [{index: 0, byIndex: 1}], [2]]);
   assert.ok(ordersEntry(screened).possibleOverlap);
+
+  // A date alone and an explicit midnight can be one send. Whichever file came first, the reply stays unattributed.
+  const midnight = '2026-12-28T00:00:00Z', hubs = [], files = {
+    times: hub => `To,Name,Sent At,Subject,Step,Status\n${hub},Unit-A,${midnight},Halo,One,sent\n${hub},Unit-B,${midnight},Halo,Two,sent`,
+    dates: hub => `To,Name,Sent At,Subject,Step,Status\n${hub},Unit-A,2026-12-28,Halo,One,sent`,
+    reply: hub => `To,Sent At,Subject,Status\n${hub},${midnight},Halo,replied`};
+  const orderings = [['times', 'dates', 'reply'], ['times', 'reply', 'dates'], ['dates', 'times', 'reply'], ['dates', 'reply', 'times'], ['reply', 'times', 'dates'], ['reply', 'dates', 'times']];
+  for (const [n, order] of orderings.entries()) {
+    const hub = `hub${n}@loom.example.test`;
+    hubs.push(hub);
+    for (const file of order) assert.equal((await load(`${file}.csv`, files[file](hub))).inEarlierLogs, file === 'dates' && order.indexOf('times') < order.indexOf('dates')
+      || file === 'times' && order.indexOf('dates') < order.indexOf('times') ? 1 : 0);
+  }
+  // One export names two people for the same send. It counts once, and both names stay whichever row came first.
+  const pair = [['Fern Vale', 'Ivo Glen'], ['Ivo Glen', 'Fern Vale']], twins = ['twin0@loom.example.test', 'twin1@loom.example.test'];
+  for (const [n, people] of pair.entries()) {
+    const csv = ['To,Name,Sent At,Subject,Step,Status', ...people.map(who => `${twins[n]},${who},${sent},Halo,One,sent`)].join('\n');
+    for (const preview of [true, false]) assert.deepEqual((({sends, reports}) => [sends, reports.flatMap(item => item.kind === 'repeated' ? item.rows : [])])(await load('twins.csv', csv, preview)), [1, [3]]);
+    assert.equal((await load('twins-again.csv', csv + '\n')).inEarlierLogs, 1);
+    await load('twins-reply.csv', `To,Sent At,Subject,Status\n${twins[n]},${sent},Halo,replied`);
+  }
+  assert.ok((await ownerPlan()).logs.filter(log => log.name.startsWith('twins')).every(log => log.sends === 1));
+  const uncertain = async () => {
+    const mailboxes = [...hubs, ...twins], agent = await tool('orbit.switch_on.read', {emails: mailboxes}, 'prospects:read');
+    const owner = await request('GET', '/api/v1/switch-on?from=2026-12-27T00:00:00Z&to=2026-12-29T00:00:00Z');
+    return mailboxes.map(mailbox => {
+      const [mine, theirs] = [owner, agent].map(plan => plan.people.find(p => p.email === mailbox));
+      assert.deepEqual(theirs.actual, mine.actual.map(({body, name, names, ...send}) => send));
+      assert.deepEqual([mine.identity, theirs.identity], ['ambiguous', 'ambiguous']);
+      return mine.actual.map(({id, ...send}) => send);
+    });
+  };
+  const evidence = await uncertain();
+  for (const history of evidence.slice(0, 6)) {
+    assert.deepEqual(history, evidence[0]);
+    assert.deepEqual(history.map(s => [s.step, s.name, s.status, s.dayOnly, Boolean(s.possibleOverlap)]),
+      [['One', 'Unit-A', 'sent', false, false], ['Two', 'Unit-B', 'sent', false, false], [null, null, 'replied', false, true]]);
+  }
+  for (const history of evidence.slice(6)) {
+    assert.deepEqual(history, evidence[6]);
+    assert.deepEqual(history.map(s => [s.name, s.names, s.status, Boolean(s.possibleOverlap)]), [[null, ['Fern Vale', 'Ivo Glen'], 'sent', false], [null, undefined, 'replied', true]]);
+  }
+  await page.goto(origin + '/app/settings/mail/switch-on?email=' + twins[0]);
+  await expect(page.getByText('Names differ for this mailbox.')).toBeVisible();
+  for (const who of pair[0]) await expect(page.getByText(who)).toBeVisible();
+  await look('9-names-in-one-file');
+  await stored(async () => {});
+  assert.deepEqual(await uncertain(), evidence);
   assert.equal(outbound, 0);
   assert.deepEqual(problems, []);
   console.log('Switch-on proof passed');

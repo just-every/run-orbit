@@ -36,7 +36,7 @@ export function switchOnTools(bindings:PlatformBindings) {
     // Bodies and recipient names from imported history stay on the owner's page.
     return {...plan,page:page(),people:plan.people.map(person=>({...person,
       planned:person.planned.map(({body:_,name,...send})=>send.kind==='proposal' ? {...send,name} : send),
-      actual:person.actual.map(({body:_,name:_name,...send})=>send)}))};
+      actual:person.actual.map(({body:_,name:_name,names:_names,...send})=>send)}))};
   }
   return [defineTool({
     name:'orbit.switch_on.read',title:'Review existing plans and contact history',

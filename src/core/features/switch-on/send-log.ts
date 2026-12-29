@@ -1,3 +1,4 @@
+import {payloadHash} from '../../platform/source-security';
 import {contactEmailKey} from '../records/identity';
 import {isClock,sendTimes,type DateOrder} from './send-times';
 
@@ -18,6 +19,7 @@ export interface LogReading {
 }
 export type Field = 'recipient'|'copied'|'time'|'clock'|'name'|'subject'|'body'|'step'|'campaign'|'status';
 export class SendLogError extends Error {}
+export const nameKey = (name:string) => name.trim().replace(/\s+/g,' ').toLowerCase();
 
 export const maxLogRows = 10_000, maxLogBytes = 2_000_000;
 
@@ -175,7 +177,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     if (entry.rows.at(-1)!==row) entry.rows.push(row);
     reports.set(key,entry);
   };
-  const latest = options.now.getTime()+86_400_000, sends:LoggedSend[] = [], seen = new Map<string,LoggedSend>();
+  const latest = options.now.getTime()+86_400_000, sends:LoggedSend[] = [], seen = new Map<string,Map<string,LoggedSend>>();
   const stopped = new Map<string,number[]>(), wishes = new Set<string>(), undeliveredRows:number[] = [], replied = new Set<string>();
   for (const row of rows) {
     const written = [value(row,'recipient'),...copies.map(column=>row.cells[column] ?? '')].join(' , ');
@@ -219,9 +221,18 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     const text = (field:Field) => value(row,field) || null;
     for (const email of people) {
       const send:LoggedSend = {row:row.number,email,name:people.length===1 ? text('name') : null,sentAt,dayOnly,subject:text('subject'),body:text('body'),step:text('step'),campaign:text('campaign'),status:status || null};
-      const same = sendIdentity(send), previous = seen.get(same);
-      if (previous) { previous.status = combinedStatus(previous.status,send.status); report('repeated','the same send is on an earlier row',row.number); continue; }
-      seen.set(same,send); sends.push(send);
+      // One send, however often it is listed. Rows that name someone else, or only one of which gives a time of day, are both kept as evidence.
+      const same = sendIdentity(send), key = JSON.stringify([same,dayOnly]), known = seen.get(key), other = seen.get(JSON.stringify([same,!dayOnly]));
+      const person = send.name ? nameKey(send.name) : '', copies = known ?? new Map<string,LoggedSend>();
+      const copy = person ? copies.get(person) ?? copies.get('') : [...copies.values()][0];
+      if (known || other) report('repeated',copy ? 'the same send is on an earlier row' : known ? 'the same send is on an earlier row under another name'
+        : 'the same send is on an earlier row, and only one of them gives a time of day',row.number);
+      if (copy) {
+        copy.status = combinedStatus(copy.status,send.status);
+        if (!copy.name && person) { copies.delete(''); copies.set(person,copy); copy.name = send.name; }
+        continue;
+      }
+      seen.set(key,copies.set(person,send)); sends.push(send);
     }
   }
   const kept = new Set([...taken.values(),...copies,...others]);
@@ -234,3 +245,14 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
 
 /** Two rows are the same send when person, time and words agree, whichever file they came from. */
 export const sendIdentity = (send:LoggedSend) => JSON.stringify([send.email,send.sentAt,send.subject,send.step,send.campaign,send.body]);
+/** The first row for a send carries its plain fingerprint, as every row did through 0.4.75. Another row kept for the same send in that file adds a number. */
+export async function fingerprints(sends:LoggedSend[]) {
+  const listed = new Map<string,number>();
+  return (await Promise.all(sends.map(send=>payloadHash(sendIdentity(send))))).map(print=>{
+    const times = (listed.get(print) ?? 0)+1;
+    listed.set(print,times);
+    return times>1 ? `${print}~${times}` : print;
+  });
+}
+/** Which send a stored row reports. */
+export const recordedSend = (fingerprint:string) => fingerprint.split('~',1)[0]!;

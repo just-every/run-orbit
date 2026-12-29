@@ -27,7 +27,7 @@ function Actual({send}:{send:ActualSend}) {
   const detail = [sourceWords[send.source],send.step,send.campaign,status(send)].filter(Boolean).join(' · ');
   return <li>
     <p className="switch-on-line"><strong>{when(send)}</strong><span>{detail}</span></p>
-    {send.source==='log' && <p>{send.name ? `Name in file · ${send.name}` : 'Recipient name unknown'}</p>}
+    {send.source==='log' && <p>{send.names ? `Names differ in the files · ${send.names.join(' / ')}` : send.name ? `Name in file · ${send.name}` : 'Recipient name unknown'}</p>}
     {send.possibleOverlap && <p className="switch-on-mark switch-on-mark--unknown">Possible overlap with other reports. Check the original files.</p>}
     {send.body ? <details><summary>{send.subject || 'No subject'}</summary><p className="switch-on-body">{send.body}</p></details> : <p>{send.subject || 'Subject not in the file'}</p>}
   </li>;

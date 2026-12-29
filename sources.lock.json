@@ -5063,7 +5063,7 @@
       "executable": false
     },
     "src/core/features/agent-door/switch-on.ts": {
-      "sha256": "cf588474bf8149ade9f86f4ad563e5bd1b7bf649e38775cd16f8f807edb69bc8",
+      "sha256": "3ea05093a5654d4c0c22a400f9b838d48ff23a81be9211f44cbbaee121478b87",
       "executable": false
     },
     "src/core/features/agent-door/tasks.ts": {
@@ -8679,15 +8679,15 @@
       "executable": false
     },
     "src/core/features/switch-on/comparison.ts": {
-      "sha256": "843669edd86b3d257828ae5eb35918626388c6a3c6ba87504bdeb1a3645be882",
+      "sha256": "c6fbde89ffddfcfee5c4ce59a9aa62649d683544d9aad4fdbcb3d0c3f03a3a7d",
       "executable": false
     },
     "src/core/features/switch-on/log-history.ts": {
-      "sha256": "fe02576ddc915294bfb5647b2a619346277f1a6be555c7455f8a5899256b7f0e",
+      "sha256": "de70ad65b25fa6bec3f9653785f3426358c4c6f5b984ba59c76b103f26e7ba30",
       "executable": false
     },
     "src/core/features/switch-on/logged-contact.ts": {
-      "sha256": "df572a0cf0ecab09f68c46955e198e591f90dbb53c66c4bfe8bbbbf9bfc8e472",
+      "sha256": "5ea587dea1f3017e0141a1b243d12a64c717dbd1ec4474f3374c933355890462",
       "executable": false
     },
     "src/core/features/switch-on/logged-stops.ts": {
@@ -8695,7 +8695,7 @@
       "executable": false
     },
     "src/core/features/switch-on/model.ts": {
-      "sha256": "2a357edc92f4baeaaed8fc09631612291144db3aacbf248376bb502801aff44e",
+      "sha256": "80c5c3a06c29d1d2b0948230e2c8fe38a2286785142ba4ff1afd686c0e4a2089",
       "executable": false
     },
     "src/core/features/switch-on/old-tool.ts": {
@@ -8711,7 +8711,7 @@
       "executable": false
     },
     "src/core/features/switch-on/repository.ts": {
-      "sha256": "a0cfe8dee7f0104860de4c788457bb6fe402a89afdb792848a106554f1610c42",
+      "sha256": "80da7400d28e3498638c206d0aaef072fdfdc6f89d362d3e8af81e0c6e3343eb",
       "executable": false
     },
     "src/core/features/switch-on/routes.ts": {
@@ -8719,7 +8719,7 @@
       "executable": false
     },
     "src/core/features/switch-on/send-log.ts": {
-      "sha256": "8a3c4e19fe78a814f95af4054379bbcd5b2df51c2d75395688e76157cd8ca372",
+      "sha256": "105a384a830ff0b02fc5651b94469c9b0ec87313a0ddf51e3e65cfe3f4835e2c",
       "executable": false
     },
     "src/core/features/switch-on/send-times.ts": {
@@ -8731,7 +8731,7 @@
       "executable": false
     },
     "src/core/features/switch-on/ui/planned-person.tsx": {
-      "sha256": "55ea05edac3d048c5a4d2a1c8307adeade8287077158496319c62d10cccb2820",
+      "sha256": "7111c6949da7e65e96c066880304877cf1b22aff8fb31158440cb3ab95da4a0b",
       "executable": false
     },
     "src/core/features/switch-on/ui/row-reports.tsx": {
@@ -11059,7 +11059,7 @@
       "executable": false
     },
     "tests/agent-door/source-retained.mjs": {
-      "sha256": "dc3b2441e6bf4be8f02f97157424e614ec5713f5be027aea47a37cb9f748863f",
+      "sha256": "0ebb00298de469e2f11939e7c019658af54b771955556929bf6f7bbf62a00517",
       "executable": false
     },
     "tests/agent-door/supply-mail.mjs": {
@@ -11087,7 +11087,7 @@
       "executable": false
     },
     "tests/agent-door/switch-on.mjs": {
-      "sha256": "b28cab54b38bf549bf1ff9c7989e432c78f774d9b2409432bd20cf52dda668df",
+      "sha256": "758b3872547df5107eaeb111b5f759ff0a36f3a5b14dcc690776641c8c4dcffc",
       "executable": false
     },
     "tests/agent-door/verification-kit/package.json": {

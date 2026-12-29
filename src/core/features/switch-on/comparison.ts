@@ -4,7 +4,8 @@ import {customerSignalSql} from '../signals/test-events';
 import {shownState} from '../outreach/approved-wait';
 import {RecordError} from '../records/shared';
 import {planScope,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
-import {logHistory,nameKey,type LoggedRow} from './log-history';
+import {logHistory,type LoggedRow} from './log-history';
+import {nameKey} from './send-log';
 import {readOldTool} from './old-tool';
 import {parsed,SwitchOnRepository} from './repository';
 

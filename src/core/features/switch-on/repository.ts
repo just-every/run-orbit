@@ -6,7 +6,7 @@ import {inputMailboxes,intakePrivacy} from '../records/intake-privacy';
 import {loggedStops} from './logged-stops';
 import {firstEmailsChoice,proposalInput,sendLogInput,type Actor,type LoadedLog,type StoredReading} from './model';
 import {dayOn,heldUntilSql,lookAgain,readOldTool} from './old-tool';
-import {readSendLog,SendLogError,sendIdentity,type LoggedSend} from './send-log';
+import {fingerprints,readSendLog,recordedSend,SendLogError,type LoggedSend} from './send-log';
 import type {z} from 'zod';
 
 const chunk = 250;
@@ -61,13 +61,14 @@ export class SwitchOnRepository {
       stopped:stops.length,stopRows,undeliveredRows:reading.undeliveredRows.filter(row=>stopRows.includes(row)),replied:reading.replied.filter(email=>!erased.has(email)).length,...(input.sendsUntil ? {sendsUntil:input.sendsUntil} : {})};
     const times = sends.flatMap(send=>send.sentAt ? [send.sentAt] : []).sort();
     const coveredFrom = [times[0],input.coveredFrom].filter(Boolean).sort()[0] ?? null, coveredTo = [times.at(-1),input.coveredTo].filter(Boolean).sort().at(-1) ?? null;
-    const prints = await Promise.all(sends.map(send=>payloadHash(sendIdentity(send))));
-    const known = prints.length ? await this.db.prepare('SELECT count(DISTINCT fingerprint) AS n FROM outside_sends WHERE fingerprint IN(SELECT value FROM json_each(?))').bind(JSON.stringify(prints)).first<number>('n') : 0;
+    // Two rows can be kept for one send. Count the send once.
+    const prints = await fingerprints(sends), distinct = sends.filter((_,index)=>prints[index]===recordedSend(prints[index]!));
+    const known = prints.length ? await this.db.prepare('SELECT count(DISTINCT fingerprint) AS n FROM outside_sends WHERE fingerprint IN(SELECT value FROM json_each(?))').bind(JSON.stringify(prints.map(recordedSend))).first<number>('n') : 0;
     const result = {
-      ...stored,sends:sends.length,people:new Set(sends.map(send=>send.email)).size,untimed:sends.filter(send=>!send.sentAt).length,
+      ...stored,sends:distinct.length,people:new Set(sends.map(send=>send.email)).size,untimed:distinct.filter(send=>!send.sentAt).length,
       inEarlierLogs:known ?? 0,coveredFrom,coveredTo,
     };
-    if (input.preview) return {preview:true,alreadyLoaded:Boolean(prior),...result,sample:sends.slice(0,5).map(({row,email,sentAt,dayOnly,subject})=>({row,email,sentAt,dayOnly,subject}))};
+    if (input.preview) return {preview:true,alreadyLoaded:Boolean(prior),...result,sample:distinct.slice(0,5).map(({row,email,sentAt,dayOnly,subject})=>({row,email,sentAt,dayOnly,subject}))};
     if (!sends.length && !stops.length && reading.rows) throw new RecordError(400,`No sends could be read from this file. ${reports.map(item=>`${item.rows.length} row${item.rows.length===1 ? '' : 's'}: ${item.reason}`).join('; ')}. Nothing was loaded.`);
 
     const id = createId(now.getTime());
@@ -80,7 +81,7 @@ export class SwitchOnRepository {
       ...(input.sendsUntil ? lookAgain(this.db,at) : []),
       ...await loggedStops(this.db,stops,reading.undelivered,at),
       ...this.insertSends(id,sends,prints),
-      audit(this.db,actor.operatorId,'switch_on.log_loaded','outside_send_log',id,{sends:sends.length,rows:reading.rows,stopped:stops.length}),
+      audit(this.db,actor.operatorId,'switch_on.log_loaded','outside_send_log',id,{sends:distinct.length,rows:reading.rows,stopped:stops.length}),
     ]);
     return {id,...result};
   }
@@ -108,7 +109,7 @@ export class SwitchOnRepository {
 
   async logs():Promise<LoadedLog[]> {
     return (await this.db.prepare(`SELECT l.id,l.name,l.loaded_by,l.loaded_at,l.covered_from,l.covered_to,l.reading_json,
-        count(s.id) AS sends,count(DISTINCT s.email_key) AS people,count(*) FILTER(WHERE s.id IS NOT NULL AND s.sent_at IS NULL) AS untimed
+        count(s.id) FILTER(WHERE instr(s.fingerprint,'~')=0) AS sends,count(DISTINCT s.email_key) AS people,count(s.id) FILTER(WHERE instr(s.fingerprint,'~')=0 AND s.sent_at IS NULL) AS untimed
       FROM outside_send_logs l LEFT JOIN outside_sends s ON s.log_id=l.id GROUP BY l.id ORDER BY l.loaded_at DESC,l.id DESC`)
       .all<{id:string;name:string;loaded_by:string|null;loaded_at:string;covered_from:string|null;covered_to:string|null;reading_json:string;sends:number;people:number;untimed:number}>()).results
       .map(row=>({id:row.id,name:row.name,loadedBy:row.loaded_by,loadedAt:row.loaded_at,coveredFrom:row.covered_from,coveredTo:row.covered_to,
