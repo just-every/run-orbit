@@ -79,7 +79,10 @@ export async function legacyProjection(db:D1Database,c:ActorContext,sql:string,a
    if(table==='notifications')condition+=' AND (opportunity_id IS NULL OR EXISTS(SELECT 1 FROM _legacy_derived_opportunities visible WHERE visible.id=b.opportunity_id))';
    if(table==='audit_entries')condition+=' AND EXISTS(SELECT 1 FROM _legacy_derivable visible WHERE visible.id=b.entity_id AND visible.kind=b.entity_type)';
    if(isActivity(table))ctes.push(openActivityRelation(table));
-   ctes.push(`${table} AS MATERIALIZED(SELECT b.* FROM main.${table} b ${isActivity(table)?`JOIN _legacy_open_${table} open ON open.id=b.id`:''} WHERE (${condition}))`);
+   // Booking changes break ties by insertion order. SQLite drops the implicit
+   // rowid from b.*, so carry it through the same filtered rows when requested.
+   const order=(table==='signal_links'||table==='signals')&&/\browid\b/i.test(sql)?',b.rowid AS rowid':'';
+   ctes.push(`${table} AS MATERIALIZED(SELECT b.*${order} FROM main.${table} b ${isActivity(table)?`JOIN _legacy_open_${table} open ON open.id=b.id`:''} WHERE (${condition}))`);
   }
  }
  ctes.push(...noDeal.relations);

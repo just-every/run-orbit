@@ -256,4 +256,5 @@ export async function assistanceApprovalScreens({page}) {
   }
   await page.screenshot({path:`verification/ui/${width}-ai-unsent-draft.png`,fullPage:true});
  }
+ return pending.id;
 }

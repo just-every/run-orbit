@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {getPlatformProxy} from 'wrangler';
-import {requestOfflineFixture} from '../../scripts/browser-runtime.mjs';
+import {browserAI,requestOfflineFixture} from '../../scripts/browser-runtime.mjs';
 import {orbitAgentDoor} from '../../src/core/features/agent-door';
 import {autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 import {identityVars} from './worker-identity.mjs';
@@ -14,7 +14,7 @@ const realFetch=globalThis.fetch;
 let requests=0;
 try {
  const db=platform.env.DB,origin=`http://127.0.0.1:${process.env.PORT??8722}`;
- const bindings={DB:db,ASSETS:{fetch:async()=>new Response('')},...identityVars(origin),OPENAI_API_KEY:'synthetic-orbit-169',AI_MODEL:'synthetic-orbit-model',AI_INPUT_COST_PER_MILLION:'1',AI_OUTPUT_COST_PER_MILLION:'2'} as PlatformBindings;
+ const bindings={DB:db,ASSETS:{fetch:async()=>new Response('')},...identityVars(origin),...browserAI} as PlatformBindings;
  const setPolicy=async(policy:object)=>db.prepare('INSERT INTO agent_door_state(id,local_document,local_revision) VALUES(1,?,1) ON CONFLICT(id) DO UPDATE SET local_document=excluded.local_document,local_revision=agent_door_state.local_revision+1').bind(JSON.stringify(policy)).run();
  const who={person:{id:sampleData.operators[0].id},agent:{id:'synthetic-orbit-ai-inspection',name:'Synthetic AI assistant'},scopes:['drafts:read','drafts:write']};
  const door=orbitAgentDoor(bindings),args={opportunity_id:sampleData.opportunities[0].id,feature:'draft'};

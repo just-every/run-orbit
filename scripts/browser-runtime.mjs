@@ -7,6 +7,13 @@ import {identityVarArgs} from '../tests/support/worker-identity.mjs';
 
 // Isolated browser verification only. This key never enters production bindings.
 export const BROWSER_TEST_ORBIT_ENCRYPTION_KEY = '7a'.repeat(32);
+// The approval is tied to the provider and model as well as the exact input.
+// Only the Worker inspecting this offline fixture gets its synthetic settings.
+export const browserAI = {
+  OPENAI_API_KEY: 'synthetic-orbit-169', AI_MODEL: 'synthetic-orbit-model',
+  AI_INPUT_COST_PER_MILLION: '1', AI_OUTPUT_COST_PER_MILLION: '2',
+};
+const aiFixture = 'tests/support/agent-door-ai-browser-source.ts';
 
 function socketPath() {
   const state = process.env.ORBIT_TEST_STATE;
@@ -47,13 +54,14 @@ export async function serveBrowserRuntime() {
     current.kill('SIGTERM');
     try { await exited; } finally { stopping = false; }
   }
-  async function start() {
+  async function start(ai = false) {
     const current = spawn(process.execPath, [
       'node_modules/wrangler/bin/wrangler.js', 'dev', '--config', 'dist/server/wrangler.json',
       '--local', '--ip', '127.0.0.1', '--port', String(port),
       '--inspector-port', process.env.ORBIT_INSPECTOR_PORT ?? '0', '--persist-to', state,
       ...identityVarArgs(origin), '--var', `ORBIT_ENCRYPTION_KEY:${BROWSER_TEST_ORBIT_ENCRYPTION_KEY}`,
-      '--var', `CAPTURE_MAIL_ADDRESS:${['synthetic-orbit','capture.example.test'].join('@')}`
+      '--var', `CAPTURE_MAIL_ADDRESS:${['synthetic-orbit','capture.example.test'].join('@')}`,
+      ...Object.entries(ai ? browserAI : {}).flatMap(([name, value]) => ['--var', `${name}:${value}`]),
     ], { stdio: 'inherit', env: process.env });
     worker = current;
     current.on('exit', code => {
@@ -76,12 +84,13 @@ export async function serveBrowserRuntime() {
     const noArguments = Array.isArray(request.args) && request.args.length === 0;
     const allowed = (request.name === 'tests/support/issue-operator-session.ts' && (noArguments || (Array.isArray(request.args) && request.args.length === 1 && ['--guide-owner','--notification-colleague'].includes(request.args[0]))))
       || (request.name === 'tests/support/capture-browser-source.ts' && noArguments)
-      || (request.name === 'tests/support/agent-door-ai-browser-source.ts' && noArguments)
+      || (request.name === aiFixture && noArguments)
       || (request.name === 'tests/archive/session.ts' && Array.isArray(request.args)
         && (noArguments || (request.args.length === 1 && request.args[0] === '--target-owner')));
     if (!allowed) throw new Error('Unknown fixture request.');
     if (closing) throw new Error('Browser runtime is closing.');
     await stop();
+    let inspectAI = false;
     try {
       const child = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', resolve(request.name), ...request.args], {
         env: { ...process.env, ORBIT_FIXTURE_OFFLINE: '1' }, stdio: ['ignore', 'pipe', 'pipe']
@@ -90,10 +99,11 @@ export async function serveBrowserRuntime() {
       child.stdout.on('data', chunk => { output += chunk; });
       child.stderr.on('data', chunk => { error += chunk; });
       const [status] = await once(child, 'exit');
+      inspectAI = status === 0 && request.name === aiFixture;
       return { status: status ?? 1, output, error };
     } finally {
       // The fixture awaits platform.dispose() before exit; only then may HTTP own D1 again.
-      if (!closing) await start();
+      if (!closing) await start(inspectAI);
     }
   }
   const server = createServer({ allowHalfOpen: true }, socket => {

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { contract } from "../contract.mjs";
 import {readFile} from "node:fs/promises";
+import {withdrawName} from "../../src/base/modules/agent-door/conformance/tool-name.mjs";
 import {proveIntegrationsApiGuide} from "../support/integrations-api-guide.mjs";
 
 const viewports = [
@@ -72,13 +73,15 @@ contract("DOCS-001", "installed docs navigation reaches every page and Integrati
   await expect(page.locator(".docs-sidebar [aria-current=page]")).toHaveAttribute("href", links[2]);
   expect((await page.request.get("/docs/not-a-page")).status()).toBe(404);
   const surface=JSON.parse(await readFile('agent-surface.json','utf8'));
+  // Writers also discover the door's built-in withdrawal alongside Orbit's declarations.
+  const offered=[...surface.tools.map(tool=>tool.name),withdrawName(surface.seed)].sort((a,b)=>a.localeCompare(b));
   for(const path of ['/docs/agents','/docs/agent-door']) {
     const response=await page.goto(path,{waitUntil:'networkidle'});
     expect(response.status()).toBe(200);
     await expect(page).toHaveURL(/\/docs\/agents$/);
     await expect(page.getByRole('heading',{level:1})).toBeVisible();
     const listed=heading=>page.locator('.docs-prose table').filter({has:page.locator('th',{hasText:heading})}).locator('tbody tr td:first-child').allTextContents();
-    expect(await listed(/^Tool$/)).toEqual(surface.tools.map(tool=>tool.name));
+    expect(await listed(/^Tool$/)).toEqual(offered);
     expect(await listed(/^Resource template$/)).toEqual(surface.resources);
     await expect(sidebar.locator('[aria-current="page"]')).toHaveAttribute('href','/docs/agents');
     await expectNoHorizontalOverflow(page);

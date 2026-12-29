@@ -8,6 +8,7 @@ import {FormService} from '../../src/core/features/forms/service';
 import {createPublicFormRoutes} from '../../src/core/features/forms/public-routes';
 import {RecordsRepository} from '../../src/core/features/records/repository';
 import {TestDataRepository} from '../../tests/support/record-data';
+import {suppressionHashes,suppressionPredicate} from '../../src/core/features/records/suppression';
 import {publication} from './publication-fixture';
 import {submitForm} from './form-submit';
 import {createApp,TEST_SESSION_SECRET} from '../../tests/support/app';
@@ -20,11 +21,28 @@ test('FORM-001 mapped cross-origin capture with picklist and declared hidden fie
  const second=await submitForm(p.forms,p.slug,{...intake,idempotencyKey:crypto.randomUUID(),values:{name:'Changed',email:'person@example.com'},consent:true});assert.equal(second.reviewRequired,true);assert.equal(await f.db.prepare('SELECT name FROM contacts WHERE id=?').bind(contact.id).first('name'),'Person');const consent=await f.db.prepare('SELECT wording,artifact_hash,form_revision FROM consent_events').first<any>();assert.deepEqual(consent,{wording:'Send product updates by email',artifact_hash:p.compiled.hash,form_revision:p.saved.revision});
  await assert.rejects(submitForm(p.forms,p.slug,{...intake,idempotencyKey:crypto.randomUUID(),values:{email:'invalid',name:''}}));assert.equal(await f.db.prepare('SELECT count(*) n FROM outbound_messages').first('n'),0);
  await f.records.save('contact',{name:'Person',email:'person@example.com',contactability:'do_not_contact'},f.operator.operatorId,contact.id);await new TestDataRepository(f.db).remove('contact',contact.id,f.operator.operatorId);assert.equal(await f.db.prepare('SELECT count(*) n FROM contacts').first('n'),0);
- const resubmitted=await submitForm(p.forms,p.slug,{...intake,idempotencyKey:crypto.randomUUID()});assert.equal(resubmitted.reviewRequired,false);assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email='person@example.com'").first('contactability'),'do_not_contact');assert.equal(await f.db.prepare('SELECT count(*) n FROM outbound_messages').first('n'),0);
- const inquiry=await publication(f,'enquiry-without-checkbox',null),publicForms=createPublicFormRoutes(f.db,{secret:TEST_SESSION_SECRET}),app=createApp({database:f.db,assets:{fetch:async()=>new Response(null,{status:404})}}),message='Please call about a trial.\nOur team needs <five> seats & onboarding.';
- const submitInquiry=async(email:string)=>{const key=crypto.randomUUID(),challenge=await publicForms.request(`https://orbit.test/${inquiry.slug}/challenge`,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://orbit.test'},body:JSON.stringify({idempotencyKey:key})}),token=(await challenge.json() as {token:string}).token;assert.equal(challenge.status,200);await new Promise(resolve=>setTimeout(resolve,2100));const response=await publicForms.request(`https://orbit.test/${inquiry.slug}`,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://orbit.test'},body:JSON.stringify({revision:inquiry.saved.revision,operationId:inquiry.compiled.operationId,idempotencyKey:key,fillToken:token,honeypot:'',values:{name:'Requested a trial',email,message}})});assert.equal(response.status,200,await response.clone().text());};
+ async function omitted(id:string){
+  const proof=suppressionPredicate(await suppressionHashes(f.db,intake.values.email));
+  assert.equal(await f.db.prepare(`SELECT ${proof} AS stopped`).first('stopped'),1,'The original sending stop still applies');
+  assert.equal(await f.db.prepare('SELECT id FROM contacts WHERE email=?').bind(intake.values.email).first(),null);
+  assert.equal(await f.db.prepare('SELECT reason FROM form_abuse_refusals WHERE id=?').bind(id).first('reason'),'erasure');
+  assert.equal(await f.db.prepare('SELECT id FROM form_spam WHERE id=?').bind(id).first(),null);
+  assert.equal(await f.db.prepare('SELECT id FROM marketing_form_submissions WHERE id=?').bind(id).first(),null);
+  for(const table of ['outbound_messages','record_mail_outbound_messages'])assert.equal(await f.db.prepare(`SELECT count(*) n FROM ${table}`).first('n'),0);
+ }
+ const again={...intake,idempotencyKey:crypto.randomUUID()},resubmitted=await submitForm(p.forms,p.slug,again);
+ assert.equal(resubmitted.reviewRequired,false);assert.equal(resubmitted.replayed,false);
+ assert.deepEqual(await submitForm(p.forms,p.slug,again),{...resubmitted,replayed:true});
+ await omitted(resubmitted.submissionId);
+ const inquiry=await publication(f,'enquiry-without-checkbox',null),app=createApp({database:f.db,assets:{fetch:async()=>new Response(null,{status:404})}}),message='Please call about a trial.\nOur team needs <five> seats & onboarding.';
+ const submitInquiry=(email:string)=>submitForm(inquiry.forms,inquiry.slug,{
+  revision:inquiry.saved.revision,operationId:inquiry.compiled.operationId,idempotencyKey:crypto.randomUUID(),
+  values:{name:'Requested a trial',email,message}
+ });
  await submitInquiry('trial@example.com');const trial=await f.db.prepare("SELECT id FROM contacts WHERE email='trial@example.com'").first<string>('id'),detailResponse=await app.request(`https://orbit.test/api/v1/records/contact/${trial}`,{headers:{Cookie:f.cookie}});assert.equal(detailResponse.status,200);const detail=await detailResponse.json() as any;assert.equal(JSON.parse(detail.timeline.find((entry:any)=>entry.kind==='signal.recorded').payload_json).text,message);assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email='trial@example.com'").first('contactability'),'contactable');
- await submitInquiry('person@example.com');assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email='person@example.com'").first('contactability'),'do_not_contact','An enquiry never clears an existing sending stop');
+ await omitted((await submitInquiry('person@example.com')).submissionId);
+ await f.records.save('contact',{name:'Stopped',email:'stopped@example.com',contactability:'do_not_contact'},f.operator.operatorId);
+ await submitInquiry('stopped@example.com');assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email='stopped@example.com'").first('contactability'),'do_not_contact','An enquiry never clears an existing sending stop');
  const other=await collaborator(f),actor=await f.access.resolveOperatorContext(other.operator,'workspace','denied-publication');await assert.rejects(p.forms.save(actor,{form:{},landing:{}}));await assert.rejects(p.forms.approve(actor,p.compiled.operationId,{artifactHash:p.compiled.hash,formRevision:p.saved.revision}));
  await p.forms.withdraw(await f.nativeContext(),p.compiled.operationId);await assert.rejects(p.forms.publicDocument(p.slug));await assert.rejects(submitForm(p.forms,p.slug,{...intake,idempotencyKey:crypto.randomUUID()}));
  await publicationAvailabilityJourney(f);
