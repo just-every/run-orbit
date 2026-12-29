@@ -2,7 +2,11 @@
 
 Orbit is the Sales edition for account selling guided by customer evidence. Its interface keeps stage, owner, score, queue and message state separate. Customer outreach follows the company’s policy and the permission for that customer and channel.
 
-## Start with Orbit 0.4.75
+## Start with Orbit 0.4.76
+
+**No estimate on a won deal?** In Reports → Lead sources, choose **Compare payments**. [Payment net](RELEASE.md#payment-net-without-a-booked-estimate) now shows what is left from known receipts, job costs and spend.
+
+**A reply that fits two sends?** Open Settings › Mail › Before you switch on. It stays unassigned with a warning in whatever order you loaded the files. [Settle it against the original files](RELEASE.md#reported-replies-and-names-in-send-logs) and every outside queue before anyone writes. A clean history is no clearance to send.
 
 **Two follow-ups at the same address?** Open Settings › Mail › Before you switch on. Check the name and step on each proposal against the original plan. A later proposal for the same address and step replaces the earlier one. [Review the shared mailbox](RELEASE.md#shared-mailboxes) and hold both follow-ups while you check the original logs and the other sender’s queue.
 

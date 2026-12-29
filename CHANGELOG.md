@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.76 — 2026-12-29
+
+**What is left after refunds, job costs and spend?** Open Reports → Lead sources and choose **Compare payments**. **Payment net** no longer needs a booked estimate. Keep $135 of a payment after a refund, record $30 of job costs and $20 of spend, and it shows **$85** even if nobody saved a value on the deal. **Booked net** stays unknown there, because it does use the estimate. When payment net is unknown the row says which part is missing: a receipt, a job cost or spend.
+
+**Who does that reply belong to?** Open Settings › Mail › Before you switch on. The same files now give the same history in whatever order you loaded them. In 0.4.75 a file with only dates, loaded before one with exact times, could hand a reported reply to the wrong send and drop the warning. A reply that fits more than one send now stays unassigned under **Possible overlap with other reports**. A date without a time joins a send at midnight only when no other send that day fits.
+
+**One send, two names?** If one file lists the same send for two people, Orbit counts it once, shows both names and warns that names differ, whichever row came first. Through 0.4.75 the second name was dropped while the file was read. **Updating cannot bring it back**, and loading the same file again changes nothing. Find the rows listed under **Counted once** and compare them with the original file.
+
+**A clean history is no clearance to send.** No warning means only that the loaded files do not contradict each other. Settle every overlap and every differing name against the original files, and check the queue in each outside sender, before anyone writes to that address. Keep shared and uncertain addresses on hold until then.
+
+**For agents**, `orbit.sources.results` with `includeRetained: true` returns `retained.netCents` when receipts, job costs and spend are known, even while `netSoFarCents` is null. In `orbit.switch_on.read` an unassigned report carries `possibleOverlap: true`, and `identity: "ambiguous"` covers names that differ inside one file. A `repeated` report from `orbit.switch_on.load_sends` says when the names differ. Names stay on the owner’s page. Never pick a send or a name yourself.
+
+**Upgrade from 0.4.75.** No new migration, grant or dependency. Files loaded earlier are read correctly at once. Leave them loaded. Isolate and drain writers, agents, timers, decisions, imports and sending. Reconcile in-flight effects. Keep a private copy of the stopped installation, current store, history and lock. For hosted D1 record a restore point, serving Worker and bindings and arrange a lasting copy with the owner. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` after 0115 before any updated request or cleanup. Keep decisions, erasures, refusals, stops and holds. No rollout.
+
+**Return only for owner-directed inspection.** Use original signed 0.4.75 with its own source lock, paused under enforced read-only access on the same isolated current store. Both corrections are lost there: payment net goes unknown without an estimate, and load order can again give a reply to the wrong send. A send kept under two names can show there as two entries. Preserve all history and migrations. No old writers, setup, key commands, replay, further downgrade or restoration of older data. If reads could write, stay stopped for a forward fix. See RELEASE.md and MIGRATION-RECOVERY.md at this tag.
+
 ## 0.4.75 — 2026-12-29
 
 **Which follow-ups are still in the plan?** Open Settings › Mail › Before you switch on. If two proposals share an address and a step, the last eligible one replaces the first. Seven inputs can leave six proposals. Different steps keep their own intended names. When the names differ, Orbit flags the mailbox for review. Keep it on hold until the owner resolves who each entry concerns.

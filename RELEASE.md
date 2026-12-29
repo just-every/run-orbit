@@ -1,6 +1,22 @@
-# Orbit 0.4.75
+# Orbit 0.4.76
 
-29 December 2026 · Previous version 0.4.74
+29 December 2026 · Previous version 0.4.75
+
+## Payment net without a booked estimate
+
+**What is left after refunds, job costs and spend?** Open Reports → Lead sources and choose **Compare payments**. **Payment net** no longer needs a booked estimate. Keep $135 of a payment after a refund, record $30 of job costs and $20 of spend, and it shows **$85** even if nobody saved a value on the deal. **Booked net** stays unknown there, because it does use the estimate. When payment net is unknown the row says which part is missing: a receipt, a job cost or spend.
+
+Check each receipt, refund and cost against its original before spending again. Missing or foreign spend, a win without a job cost, a receipt under review or an incomplete sales list still leaves it unknown. The source does not show what caused the sale.
+
+## Reported replies and names in send logs
+
+**Who does that reply belong to?** Open Settings › Mail › Before you switch on. The same files now give the same history in whatever order you loaded them. In 0.4.75 a file with only dates, loaded before one with exact times, could hand a reported reply to the wrong send and drop the warning. A reply that fits more than one send now stays unassigned under **Possible overlap with other reports**. A date without a time joins a send at midnight only when no other send that day fits.
+
+**One send, two names?** If one file lists the same send for two people, Orbit counts it once, shows both names and warns that names differ, whichever row came first. Through 0.4.75 the second name was dropped while the file was read. **Updating cannot bring it back**, and loading the same file again changes nothing. Find the rows listed under **Counted once** and compare them with the original file.
+
+**A clean history is no clearance to send.** No warning means only that the loaded files do not contradict each other. Settle every overlap and every differing name against the original files, and check the queue in each outside sender, before anyone writes to that address. Keep shared and uncertain addresses on hold until then.
+
+**For agents**, `orbit.sources.results` with `includeRetained: true` returns `retained.netCents` when receipts, job costs and spend are known, even while `netSoFarCents` is null. In `orbit.switch_on.read` an unassigned report carries `possibleOverlap: true`, and `identity: "ambiguous"` covers names that differ inside one file. A `repeated` report from `orbit.switch_on.load_sends` says when the names differ. Names stay on the owner’s page. Never pick a send or a name yourself.
 
 ## Shared mailboxes
 
@@ -77,7 +93,7 @@ Under isolation, [compare the books with the owner](MIGRATION-RECOVERY.md#check-
 
 With `more: true`, deals or older evidence can be missing. Check the full issuer records. Use `since` only to find recent events. Never add successive totals. A correction or assignment can show the same receipt at its full amount again. A review linking an older event can be missing.
 
-| What you find | How to read it on 0.4.75 |
+| What you find | How to read it on 0.4.76 |
 | --- | --- |
 | An address, signed offer, matching price, contact review or only open deal | Activity can show the match. Without a specific assignment the money appears in `unassigned`. It counts once in `came_in` for the business and on no deal. |
 | The issuer named a deal for that payment ID, or a reviewer selected that receipt and deal | That deal gets the credit. A linked refund for the same issuer and receipt follows it, even if the refund arrived first. Earlier Activity stays in place. |
@@ -100,7 +116,7 @@ The history checks from 0.4.69 still apply. After a merge and erasure you can se
 
 ## Upgrade and recovery
 
-There is no new migration since 0.4.74. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` from 0.4.73 after 0115 and before any updated request or cleanup. No new grant, setting, binding or dependency. Keep rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. The agent door comes from [Base 2b469d4b](https://github.com/runeditrun/base/commit/2b469d4bf9e96730eee0e341d27b7e33b9e53608), an untagged source revision with Orbit’s recorded adaptations.
+There is no new migration since 0.4.75. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` from 0.4.73 after 0115 and before any updated request or cleanup. No new grant, setting, binding or dependency. Keep rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. The agent door comes from [Base 2b469d4b](https://github.com/runeditrun/base/commit/2b469d4bf9e96730eee0e341d27b7e33b9e53608), an untagged source revision with Orbit’s recorded adaptations.
 
 1. Follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Agree on the outage with the owner. [Isolate the installation](#recovery) before switching. Record the commit and source lock, take a fresh private copy while stopped and rehearse separately. For hosted Orbit [record a restore point and ask the owner for a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
 2. Keep old writers stopped. Verify 0116, waiting requests, refusals and erasures. Use one updated writer on the **current store** for the [history check](MIGRATION-RECOVERY.md#check-workflow-history). Keep the minute timer, other schedules, agents, **Process due runs**, approvals, imports and retries paused through reconciliation. A first read can change stored history. Never use Process, Resume, Undo or an approval to find out what happened.
@@ -202,9 +218,11 @@ The moves were tried with invented companies and the documented export shapes, n
 
 A code change cannot restore erased evidence or removed tasks, reopen approvals or undo completed actions. Never replay, resend, clear a stop or reverse migrations. Leave imports and send logs in place.
 
-If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.74 with its own source lock on the same isolated current store** under enforced read-only access for inspection only. Preserve the 0108 bindings, 0116, all history, decisions, erasures, stops and every hold. Never re-sign 0.4.74. Reads can write. Stay stopped if writes cannot be excluded.
+If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.75 with its own source lock on the same isolated current store** under enforced read-only access for inspection only. Preserve the 0108 bindings, 0116, all history, decisions, erasures, stops and every hold. Never re-sign 0.4.75. Reads can write. Stay stopped if writes cannot be excluded.
 
-In 0.4.74 the plan can report a replaced proposal as saved and a shared mailbox can show one name or omit a send. Compare the original intentions and revisions with the logs and outside queues. Keep uncertain destinations paused.
+In 0.4.75 payment net is unknown on any win without a booked value, and the order in which files were loaded can give a reported reply to the wrong send without a warning. Read the original receipts, costs, spend and logs instead. A send kept under two names can show there as two entries.
+
+Do not step back to 0.4.74. In 0.4.74 the plan can report a replaced proposal as saved and a shared mailbox can show one name or omit a send. Compare the original intentions and revisions with the logs and outside queues. Keep uncertain destinations paused.
 
 Do not step back to 0.4.73. In 0.4.73 the no-source row and its weeks omit retained amounts. Check the same won deal IDs against fresh unfiltered Sales under enforced read-only access. A missing amount cannot be treated as zero. Do not go back to 0.4.72. On that version keep sending, list previews, forms, imports and pulls stopped.
 
