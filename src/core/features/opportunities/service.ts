@@ -5,6 +5,18 @@ import type { RecommendationsService } from "../recommendations";
 import type { SignalsService } from "../signals";
 import type { TimelineService } from "../timeline";
 
+// These reasons name the event that brought the deal to NOW, even when it scored no points.
+function queueSignalType({ queueState, queueReason }: NowOpportunity) {
+  if (queueState !== "now") return null;
+  switch (queueReason) {
+    case "Customer reply": return "email.replied";
+    case "Delivery problem": return "email.bounced";
+    case "Meeting cancelled": return "meeting.cancelled";
+    case "Meeting no-show": return "meeting.no_show";
+    default: return null;
+  }
+}
+
 export class OpportunitiesService {
   constructor(
     private readonly repository: OpportunitiesRepository,
@@ -38,17 +50,18 @@ export class OpportunitiesService {
     if (!opportunity) return null;
 
     const evaluation = await this.repository.findCurrentEvaluation(id);
-    const replyInNow = opportunity.queueState === "now" && opportunity.queueReason === "Customer reply";
+    const queueType = queueSignalType(opportunity);
     const [contacts, signals, recommendation, timeline, contributions, queueSignalId] = await Promise.all([
       this.records.listOpportunityContacts(id),
       this.signals.listOpportunitySignals(id),
       this.recommendations.findCurrent(id),
       this.timeline.listOpportunityEntries(id),
       evaluation ? this.repository.listEvaluationContributions(evaluation.id) : [],
-      replyInNow ? this.repository.findQueueReplyId(id) : null
+      queueType ? this.repository.findQueueSignalId(id, queueType) : null
     ]);
 
-    const citedSignalId = replyInNow ? queueSignalId
+    const citedSignalId = queueType ? queueSignalId
+      : !recommendation && opportunity.queueState === "none" ? null
       : [...contributions].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0]?.signalId;
     return {
       ...opportunity,

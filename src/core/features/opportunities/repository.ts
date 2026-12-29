@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import {customerSignalSql} from '../signals/test-events';
+import {currentCancellationSql} from '../ingestion/attendance-correction';
 import { drizzle } from "drizzle-orm/d1";
 
 import type { NowOpportunityFacets, NowOpportunityFilters } from "./contracts";
@@ -158,20 +159,20 @@ export class OpportunitiesRepository {
     )[0];
   }
 
-  async findQueueReplyId(opportunityId: string) {
+  async findQueueSignalId(opportunityId: string, type: "email.replied" | "email.bounced" | "meeting.cancelled" | "meeting.no_show") {
     // Queue decisions follow the order evidence was linked or accepted, even for backdated mail.
     return this.binding.prepare(`
       SELECT signal_id FROM (
         SELECT s.id AS signal_id, l.linked_at AS applied_at, 0 AS reviewed
         FROM signal_links l JOIN signals s ON s.id=l.signal_id
-        WHERE l.record_type='opportunity' AND l.record_id=? AND s.type='email.replied' AND ${customerSignalSql()}
+        WHERE l.record_type='opportunity' AND l.record_id=?1 AND s.type=?2 AND ${customerSignalSql()} AND ${currentCancellationSql}
         UNION ALL
         SELECT p.signal_id, p.decided_at, 1
         FROM capture_proposals p
-        WHERE p.record_type='opportunity' AND p.record_id=? AND p.kind='next_action' AND p.status='accepted'
+        WHERE ?2='email.replied' AND p.record_type='opportunity' AND p.record_id=?1 AND p.kind='next_action' AND p.status='accepted'
           AND json_extract(p.decided_value,'$.state')='now' AND json_extract(p.decided_value,'$.reason')='Customer reply'
       ) ORDER BY applied_at DESC, reviewed DESC, signal_id DESC LIMIT 1
-    `).bind(opportunityId, opportunityId).first<string>('signal_id');
+    `).bind(opportunityId, type).first<string>('signal_id');
   }
 
   async findCurrentEvaluation(opportunityId: string) {

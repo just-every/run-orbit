@@ -30,7 +30,7 @@ export async function factEvidence(db:D1Database,event:SignalEvent,targets:Signa
   late?'It came late: something newer was already known, so nothing else changed.':'',
   closed?`This deal was already ${closed.lifecycle}. It stays closed.`:'',
  ].filter(Boolean).join(' ');
- return {text};
+ return {text,...(late&&event.type==='meeting.cancelled'?{lateCancellation:true}:{})};
 }
 
 /** One fact from another tool becomes evidence on its deal, or stays open with the reason. Nothing is sent and no deal is won, lost or reopened by it. */

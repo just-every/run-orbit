@@ -1,4 +1,5 @@
 import {exerciseRecordMail} from '../support/record-mail';
+import {exerciseNextWork} from '../support/next-work';
 import {exercisePaymentAllocation} from '../support/payment-allocation';
 import assert from 'node:assert/strict';
 import { after,test } from 'node:test';
@@ -175,6 +176,7 @@ test('OPP-008 completion removes an exhausted recommendation; new observed evide
  assert.deepEqual(await inventory(),before,'Refusing obsolete completion changes no completion, evaluation, timeline, queue, draft or outbound rows');
  assert.deepEqual((await read()).recommendation,replacement,'The distinct replacement remains current after refusal');
  assert.equal(sends,0,'Manual completion and obsolete-action refusal send no customer mail');
+ await exerciseNextWork();
 });
 
 test('OUT-010 over-limit approval remains durably unsent with retry time',async()=>{

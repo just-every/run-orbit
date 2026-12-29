@@ -74,6 +74,8 @@ export async function recordMeeting(bindings:PlatformBindings,ctx:ToolContext,ra
   const type=`meeting.${meeting.status}`,subject=`Meeting ${said[meeting.status]}: ${meeting.title}`,basis='Person is a contact on this deal';
   const payload=JSON.stringify({meeting,data:{start:meeting.starts_at}}),targets:SignalTarget[]=[{type:'opportunity',id:dealId,basis},{type:'contact',id:contact.id,basis}];
   const event={eventId,type,subject,occurredAt:meeting.occurred_at,record:{type:'opportunity' as const,id:dealId}};
+  // Keep an older cancellation as evidence without undoing a newer change to this booking.
+  const lateCancellation=meeting.status==='cancelled'&&rows.some(row=>facts(row).occurred_at>meeting.occurred_at);
   // The booking tool changed its mind about who came to the same meeting: the earlier mark no longer counts.
   const mark=marks.includes(meeting.status)?rows.find(row=>marks.some(one=>row.type===`meeting.${one}`)&&facts(row).starts_at===meeting.starts_at):undefined;
   try {
@@ -84,7 +86,7 @@ export async function recordMeeting(bindings:PlatformBindings,ctx:ToolContext,ra
         .bind(id,meetingSourceId,eventId,type,subject,meeting.occurred_at,at,await payloadHash(payload),'inferred',basis,at,payload),
       guarded.prepare('UPDATE signal_sources SET last_accepted_at=? WHERE id=?').bind(at,meetingSourceId),
       ...mark?await attendanceCorrection(guarded,meetingSourceId,{...event,corrects:mark.source_event_id},at):[],
-      ...await new IngestionRepository(guarded).linkStatements(id,event,targets,ctx.person.id,at,'operator',meeting.source),
+      ...await new IngestionRepository(guarded).linkStatements(id,event,targets,ctx.person.id,at,'operator',meeting.source,lateCancellation?{lateCancellation}:undefined),
     ]);
   } catch(error) {
     // Another call saved the same change first.

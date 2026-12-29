@@ -1,4 +1,5 @@
 import {attention,newFromTool} from '../ingestion/sales-facts';
+import {currentCancellationSql} from '../ingestion/attendance-correction';
 import {customerSignalSql} from '../signals/test-events';
 import {weights} from '../workbench/policies';
 
@@ -32,7 +33,7 @@ export async function handoffQueue(db:D1Database, deal:Record<string,unknown>, h
   if (!customerReasons.includes(reason??'')) return keep('This handoff does not answer why the deal is in NOW.');
   if (!dated) return keep('The deal stays in NOW because this handoff has no future dueAt. Save it with the date you will come back to the deal, and the deal waits until then.');
   const newest = await db.prepare(`SELECT s.id FROM signals s JOIN signal_links l ON l.signal_id=s.id WHERE l.record_type='opportunity' AND l.record_id=?
-    AND s.type IN(SELECT value FROM json_each(?)) AND ${customerSignalSql()} ORDER BY s.received_at DESC,s.id DESC LIMIT 1`)
+    AND s.type IN(SELECT value FROM json_each(?)) AND ${customerSignalSql()} AND ${currentCancellationSql} ORDER BY s.received_at DESC,s.id DESC LIMIT 1`)
     .bind(deal.id,JSON.stringify(customerTypes)).first<string>('id');
   if (newest && !evidence.includes(newest)) return keep(`The deal stays in NOW because this handoff does not cite the customer’s newest signal, ${newest}. Read it, then save the handoff with that id in evidence, and the deal waits until dueAt.`);
   return change('next',waiting(handoff.title),dated);

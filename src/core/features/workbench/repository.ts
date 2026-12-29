@@ -4,6 +4,7 @@ import { suppressionHashes, suppressionPredicate, suppressionContextFence } from
 import {contactStopStatements} from '../records/suppression-effects';
 import { weights } from './policies';
 import { evaluationStatements } from './evaluation-repository';
+import { meetingAttention } from '../ingestion/attendance-correction';
 import { createId } from '../../shared/ids';
 import { contactEmailKey } from '../records/identity';
 import { opportunityAssignmentPolicy } from '../../../ext/records';
@@ -87,9 +88,10 @@ export class WorkbenchRepository {
       ...this.timeline(opportunityId,actor,'signal.recorded',{signalId:id,subject:input.subject,contactId:input.contactId??null,permanentBounce:input.permanentBounce===true},timestamp,input.occurredAt)
     ];
     if (opportunity.lifecycle === 'open' && (weights[input.type]??0)!==0) {
-      statements.push(...evaluationStatements(this.db,opportunityId,actor,'New customer evidence',now,input.type));
+      statements.push(...evaluationStatements(this.db,opportunityId,actor,'New customer evidence',now,{signalType:input.type}));
       if(['email.replied','email.bounced'].includes(input.type))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=?,next_due_at=NULL WHERE id=? AND lifecycle='open'").bind(input.type==='email.replied'?'Customer reply':'Delivery problem',opportunityId));
     }
+    statements.push(...meetingAttention(this.db,opportunityId,timestamp,input));
     if(input.contactId&&['email.replied','meeting.booked'].includes(input.type))statements.push(...stopExactContactFollowUps(this.db,input.contactId,timestamp,stopReason(input.type)));
     if(stopsContact)statements.push(...await contactStopStatements(this.db,input.contactId!,[],input.type==='email.unsubscribed'?'asked':undefined,{at:timestamp}));
     if (input.contactId) statements.push(this.db.prepare("INSERT INTO signal_links(signal_id,record_type,record_id,linking_basis,linked_at) VALUES(?,'contact',?,'operator-attested contact ID',?)").bind(id,input.contactId,timestamp));

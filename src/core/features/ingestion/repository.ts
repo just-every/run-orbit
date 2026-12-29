@@ -9,7 +9,7 @@ import { confidence, IngestionError, type SignalEvent } from './contracts';
 import { resolveTarget, targetsFor, type SignalTarget } from './linking-repository';
 import { mailboxStopStatements, stopsMailbox } from './stop-repository';
 import { linkTargetFence } from './linking-fence';
-import { attendanceCorrection, noShowStatements } from './attendance-correction';
+import { attendanceCorrection, meetingAttention } from './attendance-correction';
 import {isTestEvent,customerSignalSql} from '../signals/test-events';
 import {stopReason} from '../outreach/stop-reason';
 import {stopLinkedContactFollowUps} from '../outreach/contact-follow-up-stop';
@@ -137,14 +137,16 @@ export class IngestionRepository {
     for(const target of targets){
       const links=target.type==='contact'&&(follows||mailboxStop)?contactLinks:statements;
       links.push(this.db.prepare('INSERT INTO signal_links(signal_id,record_type,record_id,linking_basis,linked_at) VALUES(?,?,?,?,?)').bind(id,target.type,target.id,target.basis,at),this.db.prepare('INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) VALUES(?,?,?)').bind(id,target.type,target.id));
-      if(target.type==='opportunity'&&(weights[event.type]??0)!==0)statements.push(...evaluationStatements(this.db,target.id,actor,'New customer evidence',new Date(at),event.type));
+      if(target.type==='opportunity'&&(weights[event.type]??0)!==0)statements.push(...evaluationStatements(this.db,target.id,actor,'New customer evidence',new Date(at),{signalType:event.type}));
     }
     // Preserve the specific stop after evaluation and before contact-link triggers run.
     if(follows)statements.push(...stopLinkedContactFollowUps(this.db,contacts.map(contact=>contact.id),at,stopReason(event.type)));
     if(mailboxStop)for(const contact of contacts)statements.push(...await contactStopStatements(this.db,contact.id,[],event.type==='email.unsubscribed'?'asked':undefined,{at}));
     statements.push(...contactLinks);
     if(event.type==='form.submitted')for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=CASE WHEN queue_state='now' AND queue_reason IN ('Customer reply','Delivery problem') THEN queue_reason ELSE 'Form submitted' END,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'").bind(at,target.id));
-    if(event.type==='meeting.no_show')for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(noShowStatements(this.db,target.id,at));
+    if(evidence?.lateCancellation!==true){
+      for(const target of targets)if(target.type==='opportunity')statements.push(...meetingAttention(this.db,target.id,at,event));
+    }
     if(['email.replied','email.bounced'].includes(event.type))for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=?,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'").bind(event.type==='email.replied'?'Customer reply':'Delivery problem',at,target.id));
     if(notificationEventKey)statements.push(...replyNotificationStatements(this.db,id,notificationEventKey,targets.filter(t=>t.type==='opportunity').map(t=>t.id),at,contacts.map(t=>t.id)));
     return statements;

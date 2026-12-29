@@ -25,6 +25,7 @@ export function recordHistoryTools(bindings:PlatformBindings) {
       const payload=JSON.parse(line.payload_json) as Record<string,unknown>,text=typeof payload.text==='string'?payload.text:null;
       return {id:line.id,kind:line.kind,at:line.occurred_at,
         by:importTimelineActor({id:line.id,kind:line.kind,actorType:line.actor_type,actorId:line.actor_id,source:line.source,payloadJson:line.payload_json})??line.actor_name??line.source_name??line.source,
+        ...(line.kind==='action.completed'?{outcome:payload.outcome}:{}),
         ...Object.fromEntries(kept.filter(key=>payload[key]!=null&&payload[key]!=='').map(key=>[key,payload[key]])),
         ...(text===null?{}:{text:text.slice(0,longest),...(text.length>longest?{shortened_from:text.length}:{})})};
     })};
