@@ -124,10 +124,12 @@ export async function intake(db:D1Database,source:CaptureSource,fact:Fact,option
  }
  if(fact.kind==='message'&&fact.bounce?.originalMessageId&&fact.bounce.recipient){
   const message=await returnedMessage(db,fact.bounce.originalMessageId,fact.bounce.recipient),basis='Delivery report for an Orbit send';
-  if(message&&(message.opportunity_id||message.contact_id)){
+  if(message&&['accepted','delivered','bounced'].includes(message.state)&&(message.opportunity_id||message.contact_id)){
    bounce=fact.bounce.permanent?'permanent':'transient';
    attached=[...(message.opportunity_id?[{type:'opportunity' as const,id:message.opportunity_id,basis}]:[]),...(message.contact_id?[{type:'contact' as const,id:message.contact_id,basis}]:[])];
-   statements.push(...await returnedStatements(db,message,fact.bounce,at));
+   const receipt=await returnedStatements(db,message,fact.bounce,at);
+   if(!receipt.length)return {result:'replayed'};
+   statements.push(...receipt);
    Object.assign(event,{permanentBounce:fact.bounce.permanent});delete event.email;
   }
  }
