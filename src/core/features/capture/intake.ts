@@ -159,7 +159,7 @@ async function commit(db:D1Database,statements:D1PreparedStatement[],source:Capt
   // The evidence and every effect rolled back together. Re-read anonymous proofs
   // so an erasure racing resolution is counted as an intentional privacy skip.
   if(/NOT NULL constraint failed: runtime_controls/.test(String(error))){
-   const privacy=await capturePrivacy(db,fact);if(await privacy.blocked())return privacy.skipped;
+   const privacy=await capturePrivacy(db,fact);if(await privacy.blocked(true))return privacy.skipped;
    throw new CaptureError(409,'Capture authority or customer data changed; retry the item from the saved cursor.');
   }
   const raced=await db.prepare('SELECT payload_hash FROM signals WHERE source_id=? AND source_event_id=?').bind(source.id,fact.eventId).first<{payload_hash:string}>();

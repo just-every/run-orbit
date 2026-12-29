@@ -1,5 +1,4 @@
 import {contactEmailKey} from '../records/identity';
-import {erasedMailboxAction,suppressionHashes} from '../records/suppression';
 import {customerSignalSql} from '../signals/test-events';
 import {callTypes,offerTypes,paymentTypes,type PaymentFact,type SalesFact} from './sales-facts';
 import type {SignalEvent} from './contracts';
@@ -92,10 +91,3 @@ export const lateMark=(type:string)=>marks.includes(type)?`${type}.withdrawn`:ty
 /** The agent hears of every fact, joined or open. Reading it applies the caller's own scopes. */
 export const heard=(db:D1Database,id:string,type:string,uri:string,at:string)=>
  db.prepare("INSERT INTO agent_door_events(id,uri,event) VALUES(?1,?2,json_object('id',?1,'type',?3,'uri',?2,'at',?4,'actor',json('{\"kind\":\"business\"}')))").bind(id,uri,type,at);
-
-/** A person erased here stays erased: what another tool still sends about the time before that is answered and not kept. */
-export async function erasedSince(db:D1Database,event:SignalEvent):Promise<boolean>{
- if(!event.email||!await db.prepare('SELECT 1 FROM audit_entries WHERE action=? LIMIT 1').bind(erasedMailboxAction).first())return false;
- return Boolean(await db.prepare('SELECT 1 FROM audit_entries WHERE action=? AND entity_id IN(SELECT value FROM json_each(?)) AND occurred_at>=? LIMIT 1')
-  .bind(erasedMailboxAction,JSON.stringify(await suppressionHashes(db,event.email)),new Date(event.occurredAt).toISOString()).first());
-}

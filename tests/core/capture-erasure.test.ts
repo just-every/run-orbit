@@ -77,10 +77,14 @@ test('CAPTURE-007 DATA-002 erased provider originals stay erased after expired h
   assert.equal(await f.db.prepare('SELECT count(*) FROM capture_items').first('count(*)'),0,'reopen, reconnect and a new source retain the erasure barrier');
   const fresh=eml({From:'Ana <ana@acme.example>',To:'seller@orbit.test',Date:new Date(Date.now()+2000).toUTCString(),Subject:'New evidence after erasure','Message-ID':'<new-after-erasure@acme.example>'},'A new request after erasure.');
   assert.equal((await f.upload([{name:'fresh.eml',text:fresh}])).status,201);
+  assert.equal(await f.db.prepare('SELECT count(*) FROM capture_items').first('count(*)'),0,'a later date and new ID do not undo erasure');
+  assert.equal(await f.db.prepare('SELECT count(*) FROM capture_proposals').first('count(*)'),0);
+  const peer=fresh.replaceAll('ana@acme.example','joana@acme.example').replace('new-after-erasure@','peer@');
+  assert.equal((await f.upload([{name:'peer.eml',text:peer}])).status,201);
   assert.equal(await f.db.prepare('SELECT count(*) FROM capture_items').first('count(*)'),1,'new evidence at the retained company is still eligible');
-  const proposal=await f.db.prepare("SELECT id FROM capture_proposals WHERE kind='create_contact' AND proposed_value='ana@acme.example'").first<{id:string}>();assert.ok(proposal);
+  const proposal=await f.db.prepare("SELECT id FROM capture_proposals WHERE kind='create_contact' AND proposed_value='joana@acme.example'").first<{id:string}>();assert.ok(proposal);
   assert.equal((await f.request(`capture/proposals/${proposal.id}/accept`,{})).status,200);
-  assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email_key='ana@acme.example'").first('contactability'),'do_not_contact','capture never grants contact permission');
+  assert.equal(await f.db.prepare("SELECT contactability FROM contacts WHERE email_key='joana@acme.example'").first('contactability'),'do_not_contact','capture never grants contact permission');
  }finally{await f.dispose();}
 });
 
@@ -96,12 +100,14 @@ test('CAPTURE-007 DATA-002 erasure fences an already-resolved capture commit and
   assert.equal(await f.db.prepare('SELECT count(*) FROM capture_proposals').first('count(*)'),0);
   assert.equal((await f.upload([{name:'replayed.eml',text:original}],true)).status,201);
   assert.equal(await f.db.prepare('SELECT count(*) FROM capture_items').first('count(*)'),0);
-  const created=await f.request('records/contact',{name:'New Ana',email:'ana@acme.example',company_id:f.company});assert.equal(created.status,201);const contact=await created.json() as {id:string};
-  const fresh=original.replace(/^Date:[^\r\n]+/m,`Date: ${new Date(Date.now()+120000).toUTCString()}`).replace('in-flight-erasure@','in-flight-new@');
+  const created=await f.request('records/contact',{name:'New Ana',email:'new-ana@acme.example',company_id:f.company});assert.equal(created.status,201);const contact=await created.json() as {id:string};
+  const fresh=original.replace(/^Date:[^\r\n]+/m,`Date: ${new Date(Date.now()+120000).toUTCString()}`).replace('in-flight-erasure@','in-flight-new@').replace('ana@acme.example','new-ana@acme.example');
   const futurePause=f.pauseCommit();release=futurePause.release;inFlight=f.upload([{name:'new-raced.eml',text:fresh}]);await futurePause.ready;
   assert.equal((await f.request(`records/contact/${contact.id}`,{confirmed:true},'DELETE')).status,200);futurePause.release();release=undefined;
   assert.equal((await inFlight).status,409,'fresh evidence with stale contact resolution must stop before committing');
   assert.equal((await f.upload([{name:'new-retried.eml',text:fresh}])).status,201);
-  assert.equal(await f.db.prepare('SELECT count(*) FROM capture_items').first('count(*)'),1,'a fresh retry resolves the retained company and remains eligible');
+  assert.equal(await f.db.prepare('SELECT count(*) FROM capture_items').first('count(*)'),0,'the retry cannot revive the second erased address');
+  assert.equal((await f.upload([{name:'peer.eml',text:fresh.replace('new-ana@','other@').replace('in-flight-new@','other-request@')}])).status,201);
+  assert.equal(await f.db.prepare('SELECT count(*) FROM capture_items').first('count(*)'),1,'a new correspondent at the retained company remains eligible');
  }finally{release?.();await inFlight?.catch(()=>undefined);await f.dispose();}
 });

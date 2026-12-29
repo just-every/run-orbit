@@ -17,7 +17,7 @@ import {formSchema,hiddenValues} from '../forms/definition';
 import {prepareReplyLink,replyEventKey,replyNotificationStatements} from '../notifications/reply-events';
 import {factOf} from './sales-facts';
 import {prepareFact} from './sales-ingest';
-import {erasedSince} from './sales-targets';
+import {inputMailboxes,intakePrivacy,textMailboxes} from '../records/intake-privacy';
 
 interface SourceAuthority {secret_ciphertext:string|null}
 interface PreparedIngest {id:string;linked:boolean;held?:string|null;statements:D1PreparedStatement[]}
@@ -85,14 +85,15 @@ export class IngestionRepository {
       if(authority)await this.assertAuthority(source,authority);
       return this.replay(existing,hash);
     }
-    if(!isTestEvent(event)&&await erasedSince(this.db,event)){
+    const privacy=await intakePrivacy(this.db);
+    if(privacy.marked&&(await privacy.matches([event.email??'',...textMailboxes(raw),...inputMailboxes(event)])).size){
       // Nothing of an erased person comes back. A stop still counts: it is kept as a proof that holds no address.
-      const stop=await mailboxStopStatements(this.db,event,new Date().toISOString());
+      const stop=isTestEvent(event)?[]:await mailboxStopStatements(this.db,event,new Date().toISOString(),true);
       if(authority||stop.length)await this.db.batch([...(authority?[this.sourceFence(source,authority)]:[]),...stop]);
       return {id:null,linked:false,erased:true};
     }
     const plan=await prepare();
-    try{await this.db.batch([...(authority?[this.sourceFence(source,authority)]:[]),...plan.statements]);}
+    try{await this.db.batch([privacy.fence,...(authority?[this.sourceFence(source,authority)]:[]),...plan.statements]);}
     catch(error){
       if(authority&&await this.sourceChanged(source,authority))throw new IngestionError(403,'Source authority changed; use its current signing secret.');
       const raced=await this.existing(source,event.eventId);if(raced){if(authority)await this.assertAuthority(source,authority);return this.replay(raced,hash);}throw error;
