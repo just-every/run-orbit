@@ -5,7 +5,7 @@ import {recordsRequest} from '../../operator/ui/records-api';
 import {useOperatorResource} from '../../operator/ui/use-operator-resource';
 import type {LoadedLog,PlannedPerson,SwitchOnPlan} from '../model';
 import {PlannedPersonCard} from './planned-person';
-import {RowReports,StopRows} from './row-reports';
+import {DroppedColumns,RowReports,StopRows} from './row-reports';
 import {SendLogLoader} from './send-log-loader';
 import {count,day} from './words';
 import '../../operator/ui/settings/settings.css';
@@ -43,6 +43,7 @@ export function SwitchOnPage() {
         <section className="switch-on-people" aria-labelledby="switch-on-people-title">
           <h2 id="switch-on-people-title">Plans and history by mailbox</h2>
           <p>Proposals are for review only. Saving one does not schedule mail. A send log cannot confirm delivery or tell you who read an email.</p>
+          <p>Orbit does not continue a sequence that another tool began. Finish it in the old tool, and start Orbit with people that tool never wrote to.</p>
           {!plan.people.length && <p>No proposals, drafts or scheduled messages here.</p>}
           {groups.map(([standing,title])=>{
             const people = plan.people.filter(person=>person.standing===standing);
@@ -75,9 +76,10 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
 }
 
 function Needs({plan}:{plan:SwitchOnPlan}) {
-  const {logs,counts,coverage,oldTool,senderReady,notes} = plan, untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
+  const {logs,counts,coverage,oldTool,senderReady,notes} = plan, asking = plan.people.filter(person=>person.mayAskToStop.length && !person.blocked), untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
   const needs = [
     !logs.length && <>Check the old tool’s own history with the owner. Preview a screened export below.</>,
+    asking.length>0 && <><strong>{recipients(asking)} may ask us to stop</strong>, in a column Orbit did not keep. Read the original rows before anyone writes.</>,
     counts.contacted>0 && <>Check prior sends for {recipients(plan.people.filter(person=>person.standing==='contacted'))} already contacted. Avoid duplicate mail.</>,
     oldTool?.outOfDate && <>The log is out of date. Check coverage through the old tool’s last day, {day(oldTool.sendsUntil)}. Keep affected mail paused.</>,
     logs.length>0 && !oldTool && <>Check the old tool’s final export.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
@@ -120,6 +122,7 @@ function Log({log,onRemoved}:{log:LoadedLog;onRemoved:()=>void}) {
       {log.reading.stopped===undefined && <p>Loaded before Orbit checked for stops. Missing counts mean unknown. Compare old and current addresses with the owner.</p>}
       {log.reading.stopped!==undefined && <p>At load time, {count(log.reading.stopped,'address','addresses')} marked to stop and {count(log.reading.replied ?? 0,'address','addresses')} with a reported reply.</p>}
       <StopRows reading={log.reading}/>
+      <DroppedColumns reading={log.reading}/>
       {log.reading.reports.length>0 && <details><summary>{count(new Set(log.reading.reports.flatMap(item=>item.rows)).size,'row')} to check</summary><RowReports reports={log.reading.reports}/></details>}
       {error && <OperatorState kind="error">{error}</OperatorState>}
     </div>

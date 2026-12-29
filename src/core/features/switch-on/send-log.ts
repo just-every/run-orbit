@@ -1,6 +1,7 @@
 import {payloadHash} from '../../platform/source-security';
 import {contactEmailKey} from '../records/identity';
 import {isClock,sendTimes,type DateOrder} from './send-times';
+import {stopNotes,type NotedStop} from './stop-notes';
 
 /** One send found in a company's own export. A send whose time is unknown is still a send. */
 export interface LoggedSend {
@@ -15,6 +16,8 @@ export interface LogReading {
   /** Of the stopped, the addresses and rows where the file says only that mail could not be delivered. */
   undelivered:Set<string>; undeliveredRows:number[];
   columns:Partial<Record<Field,string>>; guessed:Field[]; ignored:string[];
+  /** Rows whose dropped columns may hold a request to stop, for people whom the file does not stop itself. */
+  mayAskToStop:NotedStop[];
   dateOrder:DateOrder|'unclear'|null;
 }
 export type Field = 'recipient'|'copied'|'time'|'clock'|'name'|'subject'|'body'|'step'|'campaign'|'status';
@@ -120,7 +123,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
   if (!rows.length) {
     const recipient = headers.find(header=>names.recipient.includes(words(header)));
     if (!options.complete || !recipient) throw new SendLogError('This file has column names but no rows. If nothing was sent, load it again with coveredTo as the moment it was exported.');
-    return {rows:0,sends:[],stopped:new Map(),undelivered:new Set(),undeliveredRows:[],replied:[],reports:[],guessed:[],dateOrder:null,columns:{recipient},ignored:[]};
+    return {rows:0,sends:[],stopped:new Map(),undelivered:new Set(),undeliveredRows:[],replied:[],reports:[],guessed:[],mayAskToStop:[],dateOrder:null,columns:{recipient},ignored:[]};
   }
   if (rows.length>maxLogRows) throw new SendLogError(`This file has ${rows.length} rows. Load up to ${maxLogRows} at a time. Nothing was loaded.`);
 
@@ -179,6 +182,15 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     if (entry.rows.at(-1)!==row) entry.rows.push(row);
     reports.set(key,entry);
   };
+  // What Orbit does not keep can still say that somebody wants no more email. A comma in an unquoted note spills it past the last column.
+  const used = new Set([...taken.values(),...copies,...others]), last = headers.length-1, short = (header:string) => header.slice(0,80);
+  const dropped = headers.flatMap((header,column)=>used.has(column) ? [] : [{column,name:short(header),asks:stopNotes(labels[column]!)}]), spilled = stopNotes(labels[last]!), noted:NotedStop[] = [];
+  const note = (row:{cells:string[];number:number}, people:string[]) => {
+    const beyond = row.cells.slice(headers.length).join(',');
+    const found = dropped.filter(({column,asks})=>asks(row.cells[column] ?? '') || (column===last && beyond && spilled(`${row.cells[last] ?? ''},${beyond}`))).map(({name})=>name);
+    if (beyond && used.has(last) && spilled(beyond)) found.push(`the cells after ${short(headers[last]!)}`);
+    for (const column of found) for (const email of people.length ? people : [null]) noted.push({row:row.number,column,email});
+  };
   const latest = options.now.getTime()+86_400_000, sends:LoggedSend[] = [], seen = new Map<string,Set<string>>(), kept = new Map<string,LoggedSend>();
   const stopped = new Map<string,number[]>(), wishes = new Set<string>(), undeliveredRows:number[] = [], replied = new Set<string>();
   for (const row of rows) {
@@ -191,10 +203,12 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
       const elsewhere = row.cells.length===headers.length ? [] : [...new Set(row.cells.flatMap(addresses))];
       if (elsewhere.length!==1) {
         report('refused',value(row,'recipient') ? 'the recipient is not an email address' : 'there is no recipient',row.number);
+        note(row,[]);
         continue;
       }
       people = elsewhere;
     }
+    note(row,people);
     if (row.cells.length>headers.length && row.cells.slice(headers.length).some(cell=>cell.trim())) report('partial','there are more cells than columns, so check the subject and time',row.number);
     const outcomes = statusColumns.map(column=>(row.cells[column] ?? '').trim()), primary = outcomes[0] ?? '';
     // A stop survives a failed attempt, a duplicate send and even a file with no sends at all.
@@ -233,11 +247,10 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
       kept.set(key,send); sends.push(send);
     }
   }
-  const used = new Set([...taken.values(),...copies,...others]);
   return {
     rows:rows.length,sends,stopped,undelivered:new Set([...stopped.keys()].filter(email=>!wishes.has(email))),undeliveredRows,replied:[...replied].filter(email=>!stopped.has(email)),reports:[...reports.values()],guessed,dateOrder:times.order,
     columns:Object.fromEntries([...[...taken].map(([field,column])=>[field,headers[column]!]),...(copies.length ? [['copied',copies.map(column=>headers[column]!).join(', ')]] : [])]),
-    ignored:headers.filter((_,column)=>!used.has(column)),
+    ignored:headers.filter((_,column)=>!used.has(column)),mayAskToStop:noted.filter(({email})=>!email || !wishes.has(email)),
   };
 }
 

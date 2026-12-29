@@ -7,6 +7,7 @@ import {loggedStops} from './logged-stops';
 import {firstEmailsChoice,proposalInput,sendLogInput,type Actor,type LoadedLog,type StoredReading} from './model';
 import {dayOn,heldUntilSql,lookAgain,readOldTool} from './old-tool';
 import {fingerprints,readSendLog,recordedSend,SendLogError,type LoggedSend} from './send-log';
+import type {NotedStop} from './stop-notes';
 import type {z} from 'zod';
 
 const chunk = 250;
@@ -29,15 +30,17 @@ export class SwitchOnRepository {
     if (input.sendsUntil && Date.parse(input.sendsUntil)>now.getTime()+2*366*86_400_000)
       throw new RecordError(400,'sendsUntil can be at most two years ahead. If nobody knows the last day yet, give the day on which you will ask again.');
     const contentHash = await payloadHash(JSON.stringify([input.csv,timezone,input.dateOrder??null,input.coveredTo??null,...(input.sendsUntil || input.coveredFrom ? [input.sendsUntil??null,input.coveredFrom??null] : [])]));
-    const prior = await this.db.prepare('SELECT id FROM outside_send_logs WHERE content_hash=?').bind(contentHash).first<string>('id');
-    if (prior && !input.preview) {
+    const known = await this.db.prepare("SELECT id,json_type(reading_json,'$.mayAskToStop') AS noted FROM outside_send_logs WHERE content_hash=?").bind(contentHash).first<{id:string;noted:string|null}>();
+    // A file whose dropped columns were never read can be loaded again for that alone.
+    const prior = known?.id, addsWarnings = Boolean(known && !known.noted);
+    if (prior && !addsWarnings && !input.preview) {
       // The owner's choice is not part of what the file said; the old tool beside this answer tells it.
       const {firstEmailsWait:_,...reading} = (await this.logs()).find(log=>log.id===prior)!.reading;
       return {id:prior,alreadyLoaded:true,...reading};
     }
 
     // An earlier last day would end what the owner chose, so an agent cannot name one while that holds.
-    const held = actor.agent && input.sendsUntil ? await readOldTool(this.db,now) : null;
+    const held = actor.agent && input.sendsUntil && !prior ? await readOldTool(this.db,now) : null;
     if (held?.firstEmailsHeld && input.sendsUntil!<held.sendsUntil)
       throw new RecordError(400,`${held.firstEmailsHeld} An earlier last day would let them go sooner, which only the owner decides. Ask them to take the choice back under Settings, Mail, Before you switch on, then load this file again. With sendsUntil ${held.sendsUntil} it can be loaded now.`);
 
@@ -46,29 +49,31 @@ export class SwitchOnRepository {
     catch (error) { if (error instanceof SendLogError) throw new RecordError(400,error.message); throw error; }
     const privacy=await intakePrivacy(this.db);
     const labels=[input.name,reading.ignored,reading.guessed,reading.columns];
-    const erased=await privacy.matches([...reading.sends.map(send=>send.email),...reading.stopped.keys(),...inputMailboxes(labels),...inputMailboxes(reading.sends)]);
+    const erased=await privacy.matches([...reading.sends.map(send=>send.email),...reading.stopped.keys(),...reading.mayAskToStop.flatMap(({email})=>email ?? []),...inputMailboxes(labels),...inputMailboxes(reading.sends)]);
     if(inputMailboxes(labels).some(value=>erased.has(value)))throw new RecordError(409,'Remove erased addresses from the file name and headings before loading.');
     const omitted=(send:LoggedSend)=>erased.has(send.email)||erased.size>0&&inputMailboxes(send).some(value=>erased.has(value));
     const sends = reading.sends.filter(send=>!omitted(send));
     const stops = [...reading.stopped.keys()].filter(email=>!erased.has(email));
+    const mayAskToStop = reading.mayAskToStop.filter(({email})=>!email || !erased.has(email));
+    if (prior && !input.preview) return this.addWarnings(prior,mayAskToStop,privacy.fence,actor);
     const stopRows = [...new Set(stops.flatMap(email=>reading.stopped.get(email)!))].sort((a,b)=>a-b);
     const reports = [...reading.reports];
     if (erased.size) {
-      const rows = [...reading.sends.filter(omitted).map(send=>send.row),...[...erased].flatMap(email=>reading.stopped.get(email) ?? [])];
+      const rows = [...reading.sends.filter(omitted).map(send=>send.row),...[...erased].flatMap(email=>reading.stopped.get(email) ?? []),...reading.mayAskToStop.flatMap(({email,row})=>email && erased.has(email) ? [row] : [])];
       reports.push({kind:'refused',reason:'this person was erased from Orbit',rows:[...new Set(rows)].sort((a,b)=>a-b)});
     }
-    const stored:StoredReading = {rows:reading.rows,reports,columns:reading.columns as Record<string,string>,guessed:reading.guessed,ignored:reading.ignored,dateOrder:reading.dateOrder,timezone,
+    const stored:StoredReading = {rows:reading.rows,reports,columns:reading.columns as Record<string,string>,guessed:reading.guessed,ignored:reading.ignored,mayAskToStop,dateOrder:reading.dateOrder,timezone,
       stopped:stops.length,stopRows,undeliveredRows:reading.undeliveredRows.filter(row=>stopRows.includes(row)),replied:reading.replied.filter(email=>!erased.has(email)).length,...(input.sendsUntil ? {sendsUntil:input.sendsUntil} : {})};
     const times = sends.flatMap(send=>send.sentAt ? [send.sentAt] : []).sort();
     const coveredFrom = [times[0],input.coveredFrom].filter(Boolean).sort()[0] ?? null, coveredTo = [times.at(-1),input.coveredTo].filter(Boolean).sort().at(-1) ?? null;
     // Two rows can be kept for one send. Count the send once.
     const prints = await fingerprints(sends), distinct = sends.filter((_,index)=>prints[index]===recordedSend(prints[index]!));
-    const known = prints.length ? await this.db.prepare('SELECT count(DISTINCT fingerprint) AS n FROM outside_sends WHERE fingerprint IN(SELECT value FROM json_each(?))').bind(JSON.stringify(prints.map(recordedSend))).first<number>('n') : 0;
+    const earlier = prints.length ? await this.db.prepare('SELECT count(DISTINCT fingerprint) AS n FROM outside_sends WHERE fingerprint IN(SELECT value FROM json_each(?))').bind(JSON.stringify(prints.map(recordedSend))).first<number>('n') : 0;
     const result = {
       ...stored,sends:distinct.length,people:new Set(sends.map(send=>send.email)).size,untimed:distinct.filter(send=>!send.sentAt).length,
-      inEarlierLogs:known ?? 0,coveredFrom,coveredTo,
+      inEarlierLogs:earlier ?? 0,coveredFrom,coveredTo,
     };
-    if (input.preview) return {preview:true,alreadyLoaded:Boolean(prior),...result,sample:distinct.slice(0,5).map(({row,email,sentAt,dayOnly,subject})=>({row,email,sentAt,dayOnly,subject}))};
+    if (input.preview) return {preview:true,alreadyLoaded:Boolean(prior),...(addsWarnings ? {addsWarnings} : {}),...result,sample:distinct.slice(0,5).map(({row,email,sentAt,dayOnly,subject})=>({row,email,sentAt,dayOnly,subject}))};
     if (!sends.length && !stops.length && reading.rows) throw new RecordError(400,`No sends could be read from this file. ${reports.map(item=>`${item.rows.length} row${item.rows.length===1 ? '' : 's'}: ${item.reason}`).join('; ')}. Nothing was loaded.`);
 
     const id = createId(now.getTime());
@@ -84,6 +89,16 @@ export class SwitchOnRepository {
       audit(this.db,actor.operatorId,'switch_on.log_loaded','outside_send_log',id,{sends:distinct.length,rows:reading.rows,stopped:stops.length}),
     ]);
     return {id,...result};
+  }
+
+  /** The same file again. Its sends, its stops and everything else it was read as stay as they were. */
+  private async addWarnings(id:string, mayAskToStop:NotedStop[], fence:D1PreparedStatement, actor:Actor) {
+    await this.db.batch([fence,
+      this.db.prepare("UPDATE outside_send_logs SET reading_json=json_set(reading_json,'$.mayAskToStop',json(?)) WHERE id=? AND json_type(reading_json,'$.mayAskToStop') IS NULL").bind(JSON.stringify(mayAskToStop),id),
+      audit(this.db,actor.operatorId,'switch_on.log_warnings_added','outside_send_log',id,{rows:new Set(mayAskToStop.map(({row})=>row)).size}),
+    ]);
+    const {firstEmailsWait:_,...reading} = (await this.logs()).find(log=>log.id===id)!.reading;
+    return {id,alreadyLoaded:true,addsWarnings:true,...reading};
   }
 
   private insertSends(log:string, sends:LoggedSend[], prints:string[]) {

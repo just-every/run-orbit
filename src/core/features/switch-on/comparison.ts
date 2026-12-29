@@ -8,6 +8,7 @@ import {logHistory,type LoggedRow} from './log-history';
 import {nameKey} from './send-log';
 import {readOldTool} from './old-tool';
 import {parsed,SwitchOnRepository} from './repository';
+import {stopMarks} from './stop-marks';
 
 const mostPlanned = 1000;
 
@@ -67,7 +68,7 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
       entry = {key,email:contact?.email_key ?? email,name:contact?.name ?? null,company:contact?.company ?? null,contactId:contact?.id ?? null,
         identity:contact ? 'contact' : 'mailbox',
         standing:'unknown',blocked:contact?.contactability==='do_not_contact' ? 'Marked do not contact' : null,
-        blockedSince:null,customerSince:customers.get(contact?.id ?? '') ?? null,planned:[],actual:[],replies:[]};
+        blockedSince:null,customerSince:customers.get(contact?.id ?? '') ?? null,planned:[],actual:[],replies:[],mayAskToStop:[]};
       people.set(key,entry);
     }
     return entry;
@@ -119,10 +120,11 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
   }
   for (const reply of replies) people.get(reply.contact_id)?.replies.push(new Date(reply.at).toISOString());
 
-  const stopped = await activeSuppressionTokens(db,true), match = stopped.size ? await privacyMatcher(db,[]) : null;
+  const marks = await stopMarks(db), stopped = await activeSuppressionTokens(db,true), match = stopped.size ? await privacyMatcher(db,[]) : null;
   const result = [...people.values()];
   for (const entry of result) {
     // Compare the original labels, even where repeated exports describe one send.
+    entry.mayAskToStop = marks.get(entry.key) ?? [];
     const names = [entry.name,...entry.planned.map(send=>send.name),...(logsFor.get(entry) ?? []).map(row=>row.name)];
     if (new Set(names.flatMap(name=>name ? [nameKey(name)] : [])).size>1) {
       entry.identity = 'ambiguous';

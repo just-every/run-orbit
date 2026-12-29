@@ -363,6 +363,55 @@ try {
   assert.deepEqual([flags.sends, flags.stopped, flags.stopRows], [2, 1, [2]]);
   assert.deepEqual(reported(flags)['refused: this person was erased from Orbit'], [5]);
 
+  // A column Orbit drops can hold a request to stop. The row and the person are named, never the note, and nobody is blocked for it.
+  const juno = 'juno@notes.example.test', kit = 'kit@notes.example.test', calm = ['pim', 'tom', 'ida'].map(who => `${who}@notes.example.test`), words = 'please stop emailing me';
+  const notes = ['To,Sent At,Outcome,Notes', `${juno},${at},sent,rang: ${words}`, `${kit},${at},skipped,"asked us to stop, by phone"`, `otto@notes.example.test,${at},Unsubscribed,wants no more emails`,
+    `${calm[0]},${at},sent,bought already`, `${calm[1]},${at},sent,please do not stop writing`, `${calm[2]},${at},sent,stopped by the stand`, `,${at},sent,do not contact`].join('\n');
+  const marks = (reading) => reading.mayAskToStop.map(({row, column, email}) => [row, column, email]);
+  const noted = [[2, 'Notes', juno], [3, 'Notes', kit], [8, 'Notes', null]], card = who => page.getByRole('article').filter({has: page.getByRole('heading', {name: who, exact: true})});
+  await tool('orbit.switch_on.propose', {proposals: [juno, kit, ...calm].map(who => proposal(who, 'Second note', ago(-2), 'Stools'))});
+  assert.deepEqual(marks(await load('notes.csv', notes, true)), noted);
+  await page.goto(origin + '/app/settings/mail/switch-on');
+  await page.getByLabel(/Export from your old tool/).setInputFiles({name: 'notes.csv', mimeType: 'text/csv', buffer: Buffer.from(notes)});
+  const shownFile = page.getByRole('region', {name: 'How the file was read'});
+  for (const who of [juno, kit]) await expect(shownFile.getByText(`(${who})`)).toBeVisible();
+  await look('11-notes-preview');
+  await page.getByRole('button', {name: 'Load 5 sends and 1 stop'}).click();
+  const file = page.getByRole('listitem').filter({has: page.getByText('notes.csv', {exact: true})});
+  await expect(file.getByText('Not kept: Notes')).toBeVisible();
+  for (const who of [juno, kit]) await expect(card(who).getByText(/May ask us to stop, in Notes/)).toBeVisible();
+  for (const who of calm) await expect(card(who).getByText(/May ask/)).toHaveCount(0);
+  await look('12-notes-loaded');
+  const ownerPlan = () => request('GET', '/api/v1/switch-on'), agentPlan = () => tool('orbit.switch_on.read', {}, 'prospects:read');
+  const asking = async (...people) => {
+    const agent = await agentPlan(), owner = await ownerPlan();
+    assert.ok(![agent, owner].some(plan => JSON.stringify(plan).includes(words)));
+    assert.ok(agent.logs.every(log => !JSON.stringify(log).includes('@notes')), 'The door names a file row by its number');
+    for (const plan of [agent, owner]) assert.deepEqual(people.map(who => plan.people.find(p => p.email === who)).map(p => [p.mayAskToStop.map(m => [m.row, m.column]), p.blocked]), people.map((_, n) => [[[n + 2, 'Notes']], null]));
+    return owner;
+  };
+  assert.ok((await asking(juno, kit)).people.filter(p => calm.includes(p.email)).every(p => !p.mayAskToStop.length));
+  assert.ok((await read('otto@notes.example.test')).blocked);
+  // The mark moves with the person, sent to or not, like the stop it may be.
+  const moves = [[juno, 'juno.new@notes.example.test'], [kit, 'kit.new@notes.example.test']], ids = [];
+  for (const [from, to] of moves) { const id = await contact('Moving', from); ids.push(id); await request('PATCH', '/api/v1/records/contact/' + id, {base: {email: from}, changes: {email: to}}); }
+  for (const [n, [, to]] of moves.entries()) assert.deepEqual((await read(to)).mayAskToStop, [{log: 'notes.csv', row: n + 2, column: 'Notes'}]);
+  // A file loaded before this holds no mark. The same file again adds it, and every send and stop stays as it was.
+  await stored(db => db.prepare("UPDATE outside_send_logs SET reading_json=json_remove(reading_json,'$.mayAskToStop') WHERE name='notes.csv'").run());
+  assert.deepEqual((await read(juno)).mayAskToStop, []);
+  await page.goto(origin + '/app/settings/mail/switch-on');
+  await expect(file.getByText(/loaded before Orbit looked there/)).toBeVisible();
+  const bare = (await ownerPlan()).logs.find(log => log.name === 'notes.csv');
+  assert.deepEqual(marks(await load('notes.csv', notes)), noted);
+  const {mayAskToStop, ...untouched} = (await ownerPlan()).logs.find(log => log.name === 'notes.csv').reading;
+  assert.deepEqual([untouched, mayAskToStop.length], [bare.reading, 3]);
+  await asking(juno, kit);
+  // An erased person's mark goes with them. The others stay until their file is removed.
+  await request('DELETE', '/api/v1/records/contact/' + ids[1], {confirmed: true});
+  assert.deepEqual(marks((await ownerPlan()).logs.find(log => log.name === 'notes.csv').reading), [noted[0], noted[2]]);
+  await request('DELETE', '/api/v1/switch-on/logs/' + bare.id, {});
+  assert.deepEqual((await read(moves[0][1])).mayAskToStop, []);
+
   // One mailbox, two intended recipients. Only the last eligible proposal for a step survives.
   const orders = 'orders@loom.example.test', subject = 'Winter samples', sent = '2026-12-27T09:15:00Z';
   const fern = {...proposal(orders, 'Follow-up', '2026-12-30T09:15:00Z', subject), name: 'Fern Vale'};
@@ -383,7 +432,6 @@ try {
     `${orders},Ivo Glen,${sent},${subject},Weft card,Weft one,Blue,Sent`,
     ...others.slice(0, 2).map(p => `${p.email},,${sent},Other samples,Other card,One,Green,Sent`)].join('\n');
   for (const preview of [true, false]) assert.equal((await load('loom.csv', history, preview)).sends, 4);
-  const ownerPlan = () => request('GET', '/api/v1/switch-on'), agentPlan = () => tool('orbit.switch_on.read', {}, 'prospects:read');
   const owner = await ownerPlan(), agent = await agentPlan();
   for (const plan of [owner, agent]) {
     assert.equal(loom(plan).flatMap(p => p.actual).length, 4);

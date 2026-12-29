@@ -143,5 +143,19 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
     .bind(kept.id).first('state'), 'accepted');
   await takeBack();
   assert.equal(await db.prepare('SELECT count(*) n FROM agent_door_standing_approvals WHERE revoked_at IS NULL').first('n'), 0);
+
+  // A column Orbit dropped may hold a request to stop. The person who says yes is told, also when they were asked before the file came. It holds nothing back.
+  const doubtful = await lead(), early = await first(doubtful), unaware = request(await early.send()), before = await shown(unaware);
+  const address = await db.prepare('SELECT email FROM contacts WHERE id=?').bind(doubtful.contactId).first<string>('email');
+  done(await call('orbit.switch_on.load_sends', {name: 'notes.csv', idempotency_key: crypto.randomUUID(), csv: `to,status,notes\n${address},skipped,rang: please stop emailing me`}));
+  await answer(unaware, before);
+  assert.equal(error(await early.send()).code, 'approval_evidence_changed');
+  const again = await first(doubtful), aware = request(await again.send()), told = await shown(aware);
+  assert.deepEqual([before, told].map(card => card.summary.items.filter((item: string) => /stop/.test(item) && item.includes('notes')).length), [0, 1]);
+  assert.ok(!JSON.stringify(told).includes('rang'));
+  assert.equal((await answer(aware, told)).status, 200);
+  assert.equal(done(await again.send()).state, 'accepted');
+  assert.equal(sends.length, start + 5);
+  await db.prepare('DELETE FROM outside_send_logs').run();
   console.log(JSON.stringify({proof: 'PROSPECT-003.first-email-yes', declined: 0, sent: sends.length - start}));
 }

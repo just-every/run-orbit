@@ -33,6 +33,9 @@
 .switch-on-person h3 { margin: 0; font-size: 18px; font-weight: 700; }
 .switch-on-person > header > p { color: var(--ob-muted); }
 .switch-on-person > header > .switch-on-blocked { flex-basis: 100%; color: var(--ob-lost); font-weight: 600; }
+.switch-on-may-ask { padding: 10px 14px; border-left: 3px solid var(--ob-tangerine-deep); border-radius: 0 8px 8px 0; background: var(--ob-tangerine-soft); }
+.switch-on-logs :is(.switch-on-may-ask, .switch-on-may-ask ~ p) { margin-top: 8px; }
+.switch-on-person > header > .switch-on-may-ask { flex-basis: 100%; margin-top: 8px; color: #7a2a07; }
 .switch-on-person h4 { margin: 0 0 8px; color: var(--ob-muted); font-size: 14.5px; font-weight: 600; }
 .switch-on-person ol { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .switch-on-person ol > li { display: grid; justify-items: start; gap: 4px; min-width: 0; }

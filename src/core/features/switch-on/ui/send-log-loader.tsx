@@ -1,12 +1,12 @@
 import {useId,useState,type FormEvent} from 'react';
 import {OperatorState} from '../../operator/ui/operator-shell';
 import {recordsRequest} from '../../operator/ui/records-api';
-import {RowReports,StopRows} from './row-reports';
+import {DroppedColumns,RowReports,StopRows} from './row-reports';
 import {count,when} from './words';
 import type {StoredReading} from '../model';
 
 interface Preview extends StoredReading {
-  alreadyLoaded?:boolean;
+  alreadyLoaded?:boolean;addsWarnings?:boolean;
   sends:number;people:number;untimed:number;inEarlierLogs:number;coveredFrom:string|null;coveredTo:string|null;
   sample:{row:number;email:string;sentAt:string|null;dayOnly:boolean;subject:string|null}[];
 }
@@ -40,8 +40,8 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
     const form = event.currentTarget;
     setBusy(true); setError('');
     try {
-      const saved = await recordsRequest<{sends:number;stopped?:number;alreadyLoaded?:boolean}>('switch-on/logs','POST',{...file,...(dateOrder ? {dateOrder} : {})});
-      setNotice(saved.alreadyLoaded ? 'This file was already loaded. Nothing changed.' : `Loaded ${summary(saved)} from ${file.name}.`);
+      const saved = await recordsRequest<{sends:number;stopped?:number;alreadyLoaded?:boolean;addsWarnings?:boolean}>('switch-on/logs','POST',{...file,...(dateOrder ? {dateOrder} : {})});
+      setNotice(saved.addsWarnings ? `Orbit has now read the columns it did not keep from ${file.name}. Its sends and stops are as they were.` : saved.alreadyLoaded ? 'This file was already loaded. Nothing changed.' : `Loaded ${summary(saved)} from ${file.name}.`);
       setFile(null); setPreview(null); form.reset(); onLoaded();
     } catch (problem) { setError((problem as Error).message); }
     finally { setBusy(false); }
@@ -57,12 +57,13 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
     {file && preview && <section className="switch-on-preview" aria-label="How the file was read">
       <h3>{count(preview.sends,'send')} to {count(preview.people,'address','addresses')}, from {count(preview.rows,'row')}</h3>
       <p><strong>Check the dates and columns.</strong> Changing the date order runs the preview again.</p>
-      {preview.alreadyLoaded && <p>This file is already loaded. Earlier counts can differ. Check for missed stops without reloading it.</p>}
+      {preview.addsWarnings && <p>This file is already loaded, by a version that did not look for requests to stop in the columns it dropped. You can add those warnings now. Its sends and stops stay as they are.</p>}
+      {preview.alreadyLoaded && !preview.addsWarnings && <p>This file is already loaded. Earlier counts can differ. Check for missed stops without reloading it.</p>}
       {!!preview.stopped && <p>{count(preview.stopped,'address','addresses')} marked to stop. Even unsent rows can carry stops. Keep <strong>Do not contact</strong> in force. Check waiting drafts and queued follow-ups. Mail already in progress may still arrive.</p>}
       <StopRows reading={preview}/>
+      <DroppedColumns reading={preview}/>
       <p>The file reports replies from {count(preview.replied ?? 0,'address','addresses')}. A reported reply gives no permission to email.</p>
-      <p>Read {Object.entries(preview.columns).map(([field,column])=>`${fieldWords[field]} from “${column}”${preview.guessed.includes(field) ? ' (guessed from its contents)' : ''}`).join(', ')}.
-        {preview.ignored.length>0 && ` Not kept: ${preview.ignored.join(', ')}.`} Times without a zone are read as {preview.timezone.replaceAll('_',' ')} time.</p>
+      <p>Read {Object.entries(preview.columns).map(([field,column])=>`${fieldWords[field]} from “${column}”${preview.guessed.includes(field) ? ' (guessed from its contents)' : ''}`).join(', ')}. Times without a zone are read as {preview.timezone.replaceAll('_',' ')} time.</p>
       {preview.inEarlierLogs>0 && <p>{count(preview.inEarlierLogs,'send')} {preview.inEarlierLogs===1 ? 'is' : 'are'} already in an earlier file and will show once.</p>}
       {(preview.dateOrder==='unclear' || dateOrder) && <label className="switch-on-order">Dates such as 03/04/2026 are
         <select value={dateOrder} disabled={busy} onChange={event=>{setDateOrder(event.target.value); void check(file,event.target.value);}}>
@@ -72,7 +73,7 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
       {preview.sample.length>0 && <div className="switch-on-sample" tabIndex={0} role="region" aria-label="First sends in the file"><table><thead><tr><th>Row</th><th>Recipient</th><th>Sent</th><th>Subject</th></tr></thead>
         <tbody>{preview.sample.map((send,index)=><tr key={index}><td>{send.row}</td><td>{send.email}</td><td>{when({at:send.sentAt,dayOnly:send.dayOnly})}</td><td>{send.subject ?? '—'}</td></tr>)}</tbody></table></div>}
       <p>Check missing rows and stops against the original before loading.</p>
-      <button type="submit" className="operator-primary-button" disabled={busy || preview.alreadyLoaded || (!preview.sends && !preview.stopped)}>{busy ? 'Loading…' : preview.alreadyLoaded ? 'Already loaded' : `Load ${summary(preview)}`}</button>
+      <button type="submit" className="operator-primary-button" disabled={busy || (!preview.addsWarnings && (preview.alreadyLoaded || (!preview.sends && !preview.stopped)))}>{busy ? 'Loading…' : preview.addsWarnings ? 'Add the warnings' : preview.alreadyLoaded ? 'Already loaded' : `Load ${summary(preview)}`}</button>
     </section>}
   </form>;
 }

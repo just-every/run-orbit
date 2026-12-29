@@ -1833,7 +1833,7 @@ was counted once. When repeated rows name different people, the reason says so
 and `identity` is `"ambiguous"`. Files loaded through 0.4.76 may have merged an
 unnamed reply into a named row when they were read. Through 0.4.75 they lost
 the second name. Loading the same file again returns `alreadyLoaded` and cannot restore
-it. Ask the owner to compare the `repeated` rows with the original file. A
+that. Ask the owner to compare the `repeated` rows with the original file. A
 `not_sent` row can still carry a stop. Check `stopRows`
 even for failed, skipped or suppressed attempts.
 
@@ -1855,8 +1855,8 @@ copies, status columns and earlier addresses.
   `Remove me`. `Not blocked` and `Unsubscribed: no` are no stop. `Sent` in
   **Status** with `Unsubscribed` in **Event** keeps the send
   and stops future mail. Missing or unfamiliar outcomes can count as sent.
-  A missing time still leaves a send. Check ignored columns, unusual wording,
-  unread rows and duplicates yourself. A file of attempts alone cannot
+  A missing time still leaves a send. Check [ignored columns](#check-the-columns-orbit-did-not-keep),
+  unusual wording, unread rows and duplicates yourself. A file of attempts alone cannot
   establish delivery or the full history of who was contacted.
 - `stopRows` gives file row numbers. `stopped` counts distinct stopped
   addresses, including ones already held. Matching contacts become **Do not
@@ -1874,9 +1874,35 @@ against its original time and source. A log hold alone cannot establish a
 personal refusal. Keep uncertain addresses blocked. Never lift a stop,
 recreate an erased person or undo an import to check a log.
 
+### Check the columns Orbit did not keep
+
+`ignored` names the columns a file had and Orbit dropped, such as **Notes**.
+`mayAskToStop` names the rows where one of them may hold a request to stop.
+A preview gives `row`, `column` and `email`. In `orbit.switch_on.read` each
+person has the `log`, `row` and `column`, and `logs[].reading` lists the rows
+by number. The mark follows a person to a new address or a merged contact.
+
+- **It is a warning to read the original, not a recorded stop.** It does not set
+  `blocked`, count in `stopped` or refuse a call. Hold that person yourself and
+  ask the owner to read the row. If they did ask to stop, record it with
+  `orbit.contacts.record_refusal`.
+- Orbit never keeps or shows the note. Only the original file has it. An
+  `email` of `null` means the row names nobody Orbit could read.
+- **No mark is no clearance.** Orbit recognises plain requests in English and some
+  in German and Spanish. It misses hints such as “not interested”, misspellings
+  and other languages. Have the owner read every ignored column.
+- A reading without `mayAskToStop` was loaded before 0.4.78 and was never
+  checked. An empty list was checked. The owner can load the same file again
+  with the same settings. That adds the marks, answers `alreadyLoaded` with
+  `addsWarnings`, and leaves its sends and stops as they were. If the
+  settings differ, it is stored as a second file and its sends still show once.
+- When Orbit asks for a yes to email this person, the request names the column.
+  A request made before the mark arrived has to be asked again.
+
 ### Check earlier sends
 
-Never reload logs to fill a gap or retry a refused email.
+Never reload logs to retry a refused email or to fill a gap, except to
+[check dropped columns](#check-the-columns-orbit-did-not-keep).
 
 Read `standing` alongside `blocked`.
 
@@ -1898,10 +1924,17 @@ Treat `already_contacted` as a reason to stop. For a second touch,
 `reason: second_touch` identifies the attempt. Check `stopped` separately.
 A recent send can block a follow-up without a stop, and an older unsubscribe
 can still block it. Keep the log and original evidence at source. Do not seek
-another approval. `senderReady` only says a sender is connected. An empty log,
+another approval. Check the log before you propose anyone, and do not put
+forward on your own anyone the old tool wrote to. `senderReady` only says a sender is connected. An empty log,
 a reply or a missing entry gives no permission to send.
 
 ### When the old tool still sends
+
+**Orbit does not continue a sequence that another tool began.** Finish it in the
+old tool and start Orbit with people that tool never wrote to.
+`orbit.prospects.continue` follows only a message Orbit itself holds. The card
+“Already contacted outside Orbit” is the owner’s own exception for one person,
+made knowingly. It is no way for an agent to send a second note.
 
 Avoid overlapping sequences. Give the actual last sending day as
 `sendsUntil`. Screen each new export before preview. Respect the owner’s

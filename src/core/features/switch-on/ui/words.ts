@@ -1,5 +1,5 @@
 import {formatDateTime,formatDay} from '../../operator/ui/formatters';
-import type {ActualSend,PlannedPerson,PlannedSend} from '../model';
+import type {ActualSend,PlannedPerson,PlannedSend,StopMark} from '../model';
 
 export const count = (n:number, one:string, many = `${one}s`) => `${n.toLocaleString('en-AU')} ${n===1 ? one : many}`;
 export const day = (at:string) => formatDay(at);
@@ -7,6 +7,10 @@ export const when = (send:{at:string|null;dayOnly:boolean}) => !send.at ? 'Time 
 export const plannedWhen = (send:PlannedSend) => send.sendAt ? `${Date.parse(send.sendAt)<Date.now() ? 'Would have gone ' : ''}${formatDateTime(send.sendAt)}`
   : send.kind==='draft' ? 'When someone approves it' : 'No time given';
 export const sourceWords:Record<ActualSend['source'],string> = {log:'Your old tool',mailbox:'Connected mailbox',old_crm:'Your old CRM',by_hand:'Sent by hand',orbit:'Orbit'};
+
+/** "May ask us to stop, in Notes. Row 4 of fair-list.csv." The note itself is only in the original file. */
+export const mayAsk = (marks:StopMark[]) => ({where:`May ask us to stop, in ${[...new Set(marks.map(({column})=>column))].join(', ')}.`,
+  rows:marks.map(({log,row})=>`row ${row} of ${log}`).filter((row,index,all)=>all.indexOf(row)===index).join(', ')});
 
 /** How far the nearest earlier contact sits from the planned send, in words a person would use. */
 export function collision(person:PlannedPerson, send:PlannedSend) {

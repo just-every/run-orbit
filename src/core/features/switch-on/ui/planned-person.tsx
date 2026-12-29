@@ -1,5 +1,5 @@
 import type {ActualSend,PlannedPerson,PlannedSend} from '../model';
-import {collision,day,plannedWhen,sourceWords,when} from './words';
+import {collision,day,mayAsk,plannedWhen,sourceWords,when} from './words';
 
 const kindWords:Record<PlannedSend['kind'],string> = {proposal:'Proposed',draft:'Saved draft',scheduled:'Scheduled in Orbit'};
 
@@ -35,7 +35,7 @@ function Actual({send}:{send:ActualSend}) {
 
 /** A linked contact or mailbox with the names supplied for individual entries. */
 export function PlannedPersonCard({person,logged,logEnds}:{person:PlannedPerson;logged:boolean;logEnds:string|null}) {
-  const named = person.identity==='contact' && person.name;
+  const named = person.identity==='contact' && person.name, asks = person.mayAskToStop.length>0 && mayAsk(person.mayAskToStop);
   return <article className={`operator-surface switch-on-person switch-on-person--${person.standing}`}>
     <header>
       <h3>{named ? <a href={`/app/contacts/${person.contactId}`}>{named}</a> : person.email}</h3>
@@ -44,6 +44,7 @@ export function PlannedPersonCard({person,logged,logEnds}:{person:PlannedPerson;
       {person.customerSince && <p>Customer since {day(person.customerSince)}</p>}
       {person.identity==='ambiguous' && <p><strong>Names differ for this mailbox.</strong> Check who each entry refers to before following up.</p>}
       {person.blocked && <p className="switch-on-blocked">{person.blocked}{person.blockedSince && `, recorded ${day(person.blockedSince)}`}. Orbit would not send to this address.</p>}
+      {asks && <p className="switch-on-may-ask"><strong>{asks.where}</strong> Read {asks.rows} in the original file before anyone writes.{!person.blocked && ' Orbit has recorded no stop.'}</p>}
     </header>
     <section><h4>Planned mail</h4>{person.planned.length ? <ol>{person.planned.map(send=><Planned key={send.kind+send.id} person={person} send={send} logEnds={logEnds}/>)}</ol> : <p>Nothing planned.</p>}</section>
     <section><h4>Recorded history</h4>

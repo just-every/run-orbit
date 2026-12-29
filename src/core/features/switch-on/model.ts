@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import type {OldTool} from './old-tool';
+import type {NotedStop} from './stop-notes';
 import {validZone} from './send-times';
 
 const text = (max:number) => z.string().trim().min(1).max(max);
@@ -61,6 +62,8 @@ export interface ActualSend {
   /** A partial report could describe more than one of the other sends. */
   possibleOverlap?:boolean;
 }
+/** A row whose dropped column may hold this person's request to stop. A reason to read the original, not a recorded stop. */
+export interface StopMark {log:string;row:number;column:string}
 export interface PlannedPerson {
   key:string; email:string; name:string|null; company:string|null; contactId:string|null;
   /** A mailbox or a name in a file does not identify who received the mail. */
@@ -70,7 +73,7 @@ export interface PlannedPerson {
   blockedSince:string|null;
   /** When this person or their company first had a won deal. */
   customerSince:string|null;
-  planned:PlannedSend[]; actual:ActualSend[]; replies:string[];
+  planned:PlannedSend[]; actual:ActualSend[]; replies:string[]; mayAskToStop:StopMark[];
 }
 export interface LoadedLog {
   id:string; name:string; loadedBy:string|null; loadedAt:string; coveredFrom:string|null; coveredTo:string|null;
@@ -81,6 +84,8 @@ export interface StoredReading {
   stopped?:number; stopRows?:number[]; replied?:number;
   /** Of the rows with stops, those that say only that mail could not be delivered. Absent on files loaded before this was kept. */
   undeliveredRows?:number[];
+  /** Rows whose dropped columns may hold a request to stop. Absent on files whose dropped columns were never read. */
+  mayAskToStop?:NotedStop[];
   rows:number; reports:{kind:string;reason:string;rows:number[]}[]; columns:Record<string,string>;
   guessed:string[]; ignored:string[]; dateOrder:string|null; timezone:string; sendsUntil?:string;
   /** The owner's choice beside the last day: no first emails until the old tool has stopped. */
