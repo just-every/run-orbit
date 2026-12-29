@@ -1,6 +1,6 @@
 # Agents in Orbit
 
-## Before loading or sending on Orbit 0.4.76
+## Before loading or sending on Orbit 0.4.77
 
 These checks replace earlier blanket warnings. They grant no access or approval.
 
@@ -131,10 +131,9 @@ resume, undo, replay or restore an older copy to investigate.
 [Check receipts and returns with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid)
 for reports through 0.4.70. Activity alone gives no deal or campaign credit.
 A [paused return](../MIGRATION-RECOVERY.md#going-back) to original signed
-0.4.75 with its own lock is for inspection on the same isolated current store
-under enforced read-only access. Payment net needs a booked value there and
-load order can give a reported reply to the wrong send. Check original
-receipts and logs. Keep 0108, 0116, all
+0.4.76 with its own lock is for inspection on the same isolated current store
+under enforced read-only access. It can credit a reported reply to a person
+the file does not name. Check original logs. Keep 0108, 0116, all
 history, decisions, erasures, stops and every hold. No old writers, setup,
 replay or further downgrade.
 
@@ -1816,19 +1815,24 @@ owner to reconcile every queue. Never forecast contact from this comparison.
 
 `actual` shows recorded history. A log entry alone cannot prove delivery.
 Repeated exports can fill in missing details. The order in which files were
-loaded changes nothing. If `possibleOverlap` is true, the entry fits more than
-one send, or one whose recipient names conflict. Its reply or stop belongs to
-none of them until the owner has checked the original files and every outside
-queue. With `dayOnly: true` the file gave a date and no time. No warning is no
-clearance to send. The proposer’s `sentBefore` counts
+loaded changes nothing. Each row counts for what it says itself. A reply, stop
+or bounce joins a send only when no other send on record fits its time, name
+and words. A date fits any send that day and a report without a time fits any
+send. If more than one fits, the entry has `possibleOverlap: true` and belongs
+to the mailbox. Report one reply with the recipient unknown and credit no
+person. A stop still holds the whole mailbox. An entry can also overlap because
+the names for one send conflict. The owner settles each against the original
+files and every outside queue. With `dayOnly: true` the file gave a date and no
+time. No warning is no clearance to send. The proposer’s `sentBefore` counts
 history entries, which can include unresolved copies. Message bodies and
 names from the send log stay on the owner’s page.
 
 When checking earlier reports, `refused` means a row was left out,
 `partial` means some fields were unreadable and `repeated` means a send
 was counted once. When repeated rows name different people, the reason says so
-and `identity` is `"ambiguous"`. Files loaded through 0.4.75 lost the second
-name. Loading the same file again returns `alreadyLoaded` and cannot restore
+and `identity` is `"ambiguous"`. Files loaded through 0.4.76 may have merged an
+unnamed reply into a named row when they were read. Through 0.4.75 they lost
+the second name. Loading the same file again returns `alreadyLoaded` and cannot restore
 it. Ask the owner to compare the `repeated` rows with the original file. A
 `not_sent` row can still carry a stop. Check `stopRows`
 even for failed, skipped or suppressed attempts.

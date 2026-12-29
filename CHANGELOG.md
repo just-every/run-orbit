@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.77 — 2026-12-29
+
+**Who does that reply belong to?** Open Settings › Mail › Before you switch on. Say East got an offer at midnight, West got the same offer at 15:40 at the same address, and a file adds only that someone replied that day. 0.4.76 credited East. Now the reply is one entry of its own, **Recipient name unknown**, with **Possible overlap with other reports**. The same goes for a stop or a bounce, for a report with no time at all, and at any hour of the day. A stop still holds the whole address.
+
+**How Orbit decides.** It reads each row by what that row says itself: its time or date, and any name, subject, step, campaign or message. If only one recorded send fits, the report joins it, so a reply timed 15:40 goes to West and a reply that names East goes to East. If more than one fits, it stays at the address. A date can now join a single send at any hour that day, and a report without a time can join the only send on record. Both used to be listed as a further entry.
+
+**Check replies you have already acted on.** A reply that 0.4.76 or earlier showed for a person may now read as unassigned. Files loaded earlier are read again at once, so leave them loaded. Settle each one with the owner against the original files. When it loaded a file, 0.4.76 or earlier could also merge a reply without a name into a row for a named person with the same time and words. **Updating cannot separate those.** Only the original file shows them.
+
+**No warning is no clearance to send.** It means only that the loaded files leave one reading. Settle every overlap and every differing name against the original files, and check the queue in each outside sender, before anyone writes to that address. Keep shared and uncertain addresses on hold until then.
+
+**For agents**, an unassigned report in `orbit.switch_on.read` carries `possibleOverlap: true` and its own `status`. Count it as one reported reply at the mailbox with the recipient unknown. It is not a reply from either person and not proof of a further send. `sentBefore` includes it. Names stay on the owner’s page. Never pick a send or a name yourself.
+
+**Upgrade from 0.4.76.** No new migration, grant or dependency. Stored files and their fingerprints are unchanged, and loading an old file again adds no send and loses no stop. Isolate and drain writers, agents, timers, decisions, imports and sending. Reconcile in-flight effects. Keep a private copy of the stopped installation, current store, history and lock. For hosted D1 record a restore point, serving Worker and bindings and arrange a lasting copy with the owner. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` after 0115 before any updated request or cleanup. Keep decisions, erasures, refusals, stops and holds. No rollout.
+
+**Return only for owner-directed inspection.** Use original signed 0.4.76 with its own source lock, paused under enforced read-only access on the same isolated current store. This correction is lost there: a reply dated without a time can again be credited to a person the file does not name, without a warning. Preserve all history and migrations. No old writers, setup, key commands, replay, further downgrade or restoration of older data. If reads could write, stay stopped for a forward fix. See RELEASE.md and MIGRATION-RECOVERY.md at this tag.
+
 ## 0.4.76 — 2026-12-29
 
 **What is left after refunds, job costs and spend?** Open Reports → Lead sources and choose **Compare payments**. **Payment net** no longer needs a booked estimate. Keep $135 of a payment after a refund, record $30 of job costs and $20 of spend, and it shows **$85** even if nobody saved a value on the deal. **Booked net** stays unknown there, because it does use the estimate. When payment net is unknown the row says which part is missing: a receipt, a job cost or spend.

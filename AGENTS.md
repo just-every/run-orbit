@@ -149,7 +149,7 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 ## Work on Orbit
 
-Orbit 0.4.76 uses the checks below in place of earlier blanket warnings.
+Orbit 0.4.77 uses the checks below in place of earlier blanket warnings.
 These take precedence over generic setup, scheduled work and restore examples.
 Keep `RER_OPEN` private. Local dev also runs a timer.
 
@@ -210,13 +210,14 @@ Keep `RER_OPEN` private. Local dev also runs a timer.
   no earlier send appears. Neither a proposal nor a log grants permission.
 - Leave a report with `possibleOverlap` and a mailbox with differing names
   unresolved until the owner settles them against the original files and every
-  outside queue. A history without a warning is no clearance to send. Through
+  outside queue. A history without a warning is no clearance to send. A reply
+  that 0.4.76 or earlier credited to a person can now be unassigned. Through
   0.4.75 a second name for one send in a file was dropped. Only the original
   file still has it.
-- [Return only to original signed 0.4.75](MIGRATION-RECOVERY.md#going-back)
+- [Return only to original signed 0.4.76](MIGRATION-RECOVERY.md#going-back)
   with its own lock, paused on the same isolated current store under enforced
-  read-only access. Payment net needs a booked value there and load order can
-  give a reply to the wrong send. Check original receipts and logs. Keep
+  read-only access. It can credit a dated reply to a person the file does not
+  name. Check original logs. Keep
   0108, 0116, all history, decisions, erasures, stops and holds. No old setup,
   key commands, writers, replay, further downgrade or restore of older data.
 
