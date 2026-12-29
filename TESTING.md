@@ -765,3 +765,123 @@ of its time is the import itself: allow about six minutes.
 ```sh
 "$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/move-in.mjs
 ```
+
+## Saved HubSpot and Pipedrive pages after erasure
+
+On 2026-12-29 UTC, local D1 stores used the same migrations and frozen
+dependencies at all three revisions. Only the provider HTTP responses were
+simulated. The upgrade journey uses operator routes to import two stopped
+people with notes, change one primary address, erase that person, then save
+partial and complete pulls and dry runs on 0.4.72. Each mixed pull contains
+a new ID and primary, the former primary as a secondary, a linked note and an
+ordinary customer with a note.
+
+From a frozen installation on Node 22.20.0, with the two historical commits
+available locally, run the following in Bash. The last argument enables the
+before comparison against the pre-repair writer on separate synthetic stores.
+Both modes run the upgrade, isolated return, forward check and an independent
+clean replacement for each connector.
+
+```sh
+proof=$(mktemp -d "$HOME/orbit-saved.XXXXXXXX")
+mkdir "$proof/old" "$proof/base"
+git archive 34589f9deb4f421daaea4713116469109981168e | tar -x -C "$proof/old"
+git archive e5012ca199dfe6746ed2748c4fb38a084ee2b9bc | tar -x -C "$proof/base"
+ln -s "$PWD/node_modules" "$proof/old/node_modules"
+ln -s "$PWD/node_modules" "$proof/base/node_modules"
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/manual/saved-crm-upgrade.ts "$proof/old" "$proof/base"
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx --test --test-concurrency=1 tests/core/{crm-import-erasure,contact-erasure,signals-outreach}.test.ts
+```
+
+At `e5012ca1`, both connectors reported four input rows and zero erased rows,
+created a stopped contact and its note, and retained the former address in
+decoded originals. A separate withdrawn review left 24 HubSpot pages or nine
+Pipedrive resources. The HubSpot comparison deliberately includes an extra
+returned field that 0.4.72 did not request. The routine test also uses a
+provider returning only selected properties.
+
+On the candidate, check one matched row per mixed pull, zero remaining pages
+or resources for those pulls, zero chunks for their unstarted reviews and no
+new provider requests on refusal. The other review keeps its original bytes
+and fingerprint. The upgrade case separately includes an already applied
+copy. Its job, evidence and native stop stay for reconciliation. The clean
+review takes two surviving contacts and two notes to three of each. Return
+to the previous reader only on this same isolated current store, without a
+restore, re-apply or undo. An old alternate without a retained mark still
+needs source screening. Neither this exercise nor a missing property
+establishes live provider coverage.
+
+For HubSpot, compare an old partial pull with no secondary in the returned
+properties against one paused just before the contacts request. A saved
+omission stays unknown. Resuming the queued request should select
+`hs_additional_emails` alongside `email`, `firstname` and `hs_email_optout`
+in this fixture and refuse the matching page before saving it. Pipedrive
+requests `/api/v2/persons` with `limit` and `cursor` and reads the returned
+`emails` array.
+
+The clean replacement starts on a new store with the candidate doing the
+erasure. Repeat the changed ID once with the former primary and once with the
+alternate known at erasure. Both should be refused. Then supply only the
+screened person and their note. After reopening, check two stopped people,
+one note each and no erased history in the decoded originals.
+
+Run the two existing connector journeys separately from the upgrade stores.
+The Pipedrive revocation check first verifies refusal of a page containing
+the erased person, then refusal of a deal still linked by person ID.
+It uses a screened replacement without that person, deal or either related
+note for the revocation itself.
+
+```sh
+mkdir -p .cache
+journeys=$(mktemp .cache/crm-journeys-XXXXXXXX.mts)
+cat > "$journeys" <<'JS'
+import {launchFixture} from '../tests/support/launch-fixture.ts';
+import {hubspotApiFlow} from '../tests/support/hubspot-api-proof.ts';
+import {pipedriveApiProof} from '../tests/support/pipedrive-api-proof.ts';
+for(const journey of [hubspotApiFlow,pipedriveApiProof]){
+ const store=await launchFixture();
+ try{await journey(store);console.log(journey.name,'passed');}
+ finally{await store.dispose();}
+}
+JS
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx "$journeys"
+```
+
+## Intake and the next seller
+
+Use new local stores and the emitted Worker. Only the test transports should
+receive messages. Run the Worker journeys one at a time.
+
+```sh
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx --test --test-concurrency=1 tests/core/{launch-suppression,capture-erasure,crm-second-loading}.test.ts
+"$HOME/reap" corepack pnpm@10.12.4 build
+for journey in intake-erasure lead-delivery website-enquiry returned-mail sales-facts lead-continuity; do
+  "$HOME/reap" corepack pnpm@10.12.4 exec tsx "tests/agent-door/$journey.mjs" || exit 1
+done
+```
+
+- Check an erased address on the published form and in list preview and
+  creation. Acknowledging the form or omitting a row creates no contact.
+  Separately, typing a new opportunity creates a **new** stopped contact.
+  Reopen and check the contact itself. A repeated creation must conflict.
+- For the same message, report a full mailbox followed by a permanent failure.
+  After reopening both mail stores, check **Do not contact**, the permanent
+  diagnostic and the two audit entries. Neither repeat should send a message
+  or record a personal refusal.
+- The signals test above hands an answered reply to another seller. After
+  29 days and a restart, narrow NOW by owner, stage and band. The original
+  completion stays attributed, a duplicate conflicts and a fresh reply appears
+  once. Check separate bookings and late changes through both the meeting
+  ledger and signed calendar. The card and dated handoff must use the same
+  evidence. Earlier reports stay in Activity.
+
+For the Worker version of the same-store check, keep the extracted 0.4.72
+source from the CRM rehearsal. Build it separately. The journey makes an old
+CSV review, switches to the candidate, rejects the old apply, then loads only
+the screened control. The old Worker reads the counts once on that same store.
+It must not apply or undo anything on return.
+
+```sh
+(cd "$proof/old" && "$HOME/reap" corepack pnpm@10.12.4 build)
+"$HOME/reap" corepack pnpm@10.12.4 exec tsx tests/agent-door/intake-erasure.mjs --prior-config="$proof/old/dist/server/wrangler.json"
+```

@@ -1,3 +1,4 @@
+import {inputMailboxes,intakePrivacy} from '../records/intake-privacy';
 import {MailboxSendError} from '../outreach/mailbox/errors';
 import {mailboxReview,sendMailboxes} from '../outreach/mailbox/binding';
 import {openDraftFence} from '../obligations/repository';
@@ -30,7 +31,7 @@ import { weights } from './policies';
 import {logUnexpected} from '../../platform/unexpected-error';
 const id=z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 const optionalText=z.preprocess(value=>typeof value==='string'&&!value.trim()?undefined:value,z.string().trim().min(1).max(200).optional());
-const createSchema=z.object({title:z.string().trim().min(1).max(200),ownerId:id.nullable().optional(),companyId:id.optional(),companyName:optionalText,contactIds:z.array(id).max(1000).refine(values=>new Set(values).size===values.length).optional(),primaryContactId:id.optional(),contactName:optionalText,email:z.preprocess(value=>typeof value==='string'&&!value.trim()?undefined:value,z.string().trim().email().optional()),stageId:id,valueCents:z.number().int().min(0).max(100000000000)}).refine(input=>!(input.companyId&&input.companyName),'Choose an existing company or enter a new company, not both.').refine(input=>!!input.contactName===!!input.email&&!!(input.contactIds?.length||input.email),'Choose existing contacts or enter a new contact.').refine(input=>!input.primaryContactId||input.contactIds?.includes(input.primaryContactId),'The primary contact must be selected.');
+const createSchema=z.object({fromList:z.boolean().optional(),title:z.string().trim().min(1).max(200),ownerId:id.nullable().optional(),companyId:id.optional(),companyName:optionalText,contactIds:z.array(id).max(1000).refine(values=>new Set(values).size===values.length).optional(),primaryContactId:id.optional(),contactName:optionalText,email:z.preprocess(value=>typeof value==='string'&&!value.trim()?undefined:value,z.string().trim().email().optional()),stageId:id,valueCents:z.number().int().min(0).max(100000000000)}).refine(input=>!(input.companyId&&input.companyName),'Choose an existing company or enter a new company, not both.').refine(input=>!!input.contactName===!!input.email&&!!(input.contactIds?.length||input.email),'Choose existing contacts or enter a new contact.').refine(input=>!input.primaryContactId||input.contactIds?.includes(input.primaryContactId),'The primary contact must be selected.');
 export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail, aiConfigured=false, hosted=false, mailEvents:DeliveryOutcomeKeys={}, origin='', mailSettings?:CustomerMailStatus) {
   const rootDatabase=database;
   const mailReady=(actor:string)=>mail?.available?mail.available(actor):Promise.resolve(Boolean(mail));
@@ -50,9 +51,23 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
   app.post('/records/:kind/:id/drafts',async c=>{const kind=z.enum(['contact','company','opportunity']).safeParse(c.req.param('kind')),input=z.object({contactId:id,opportunityId:id.nullable().optional(),obligationId:id.optional(),...manualDraftCreateContent(998)}).strict().safeParse(await c.req.json());if(!kind.success||!id.safeParse(c.req.param('id')).success||!input.success)return c.json({error:'Choose a recipient, deal link and message.'},400);return c.json(await new RecordMailRepository(database).create(kind.data,c.req.param('id'),input.data,c.get('operator').operatorId),201);});
   app.get('/records/contact/:id/mail',async c=>{if(!id.safeParse(c.req.param('id')).success)return c.json({error:'Invalid contact.'},400);return c.json({...await new RecordMailRepository(database).history(c.req.param('id')),mailProvider:await senderKind()});});
   app.post('/record-mail/:id/complete',async c=>{if(!id.safeParse(c.req.param('id')).success)return c.json({error:'Invalid message.'},400);return c.json(await new RecordMailRepository(database).complete(c.req.param('id'),c.get('operator').operatorId));});
+  // Private preview, never a saved upload. The create route checks again
+  // because an erasure can land between preview and submit.
+  app.post('/people-preview',async context=>{
+    const rows=z.array(z.object({name:z.string().max(200),email:z.string().max(320)})).max(1000).safeParse(await context.req.json());
+    if(!rows.success)return context.json({error:'Check the names and email addresses in this list.'},400);
+    const privacy=await intakePrivacy(database);
+    const candidates=rows.data.map(person=>[person.email.trim().toLowerCase(),...inputMailboxes(person.name)]);
+    const erased=await privacy.matches(candidates.flat());
+    const omitted=candidates.flatMap((addresses,index)=>addresses.some(value=>erased.has(value))?[index]:[]);
+    return context.json({omitted,erasedRows:omitted.length});
+  });
   app.post('/opportunities',async context=>{
     const input=createSchema.safeParse(await context.req.json());if(!input.success)return context.json({error:'Enter valid contact, owner, stage and opportunity details.'},400);
-    return context.json(await repository.createOpportunity(input.data,context.get('operator').operatorId),201);
+    const {fromList,email}=input.data;
+    const privacy=fromList&&email?await intakePrivacy(database):null;
+    if(privacy&&email&&(await privacy.matches([email,...inputMailboxes(input.data)])).size)return context.json({erasedRows:1});
+    return context.json(await repository.createOpportunity(input.data,context.get('operator').operatorId,privacy?.fence),201);
   });
   app.post('/opportunities/:id/events',async context=>{
     const input=z.object({type:z.string().refine(type=>Object.hasOwn(weights,type)),subject:z.string().trim().min(1).max(2000),occurredAt:z.iso.datetime(),eventId:z.string().min(1).max(128),contactId:id.optional(),permanentBounce:z.boolean().optional()}).safeParse(await context.req.json());
@@ -64,7 +79,7 @@ export function createWorkbenchRoutes(database: D1Database, mail?: OutboundMail,
     return context.json(await outreach.createDraft(context.req.param('id'),input.data,context.get('operator').operatorId),201);
   });
   app.get('/opportunities/:id/messages',async context=>context.json({messages:await outreach.messages(context.req.param('id')),outcomes:await followUpOutcomes(database,context.req.param('id')),mailProvider:await senderKind(),scheduler:hosted?await schedulerStatus(database):null,outcomesTracked:deliveryOutcomesTracked(mailEvents)}));
-  app.post('/opportunities/:id/recommendation',async c=>{await evaluateOpportunity(database,c.req.param('id'),c.get('operator').operatorId,'Operator requested a new recommendation');return c.json({refreshed:true});});
+  app.post('/opportunities/:id/recommendation',async c=>{await evaluateOpportunity(database,c.req.param('id'),c.get('operator').operatorId,'Operator requested a new recommendation',new Date(),{requestRecommendation:true});return c.json({refreshed:true});});
   app.post('/recommendations/:id/complete',async c=>{const input=z.object({outcome:z.enum(['completed','skipped']),note:z.string().max(5000).default('')}).safeParse(await c.req.json());if(!input.success)return c.json({error:'Choose completed or skipped and an optional note.'},400);await completeAction(database,c.req.param('id'),c.get('operator').operatorId,input.data.outcome,input.data.note);return c.json({completed:true});});
   app.post('/drafts/:id/review',async c=>{const database=await draftMailDatabase(rootDatabase,c.req.param('id'));const input=z.object({revision:z.number().int().positive(),reviewedUpdatedAt:z.iso.datetime(),recipientContactId:id,recipientEmail:z.email(),subject:z.string().min(1).max(998),body:z.string().min(1).max(100000)}).safeParse(await c.req.json());if(!input.success)return c.json({error:'Review the latest changed draft and its exact recipient and content.'},400);return c.json(await confirmDraftReview(database,c.req.param('id'),c.get('operator').operatorId,input.data));});
   app.post('/drafts/:id/sent-by-hand',async c=>c.json(await markDraftSentByHand(await draftMailDatabase(rootDatabase,c.req.param('id')),c.req.param('id'),c.get('operator').operatorId)));

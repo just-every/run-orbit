@@ -59,6 +59,7 @@ export type LeadSource = z.infer<typeof leadSource>;
 export type LeadInput = z.infer<typeof leadInput>;
 export interface OpenDeal {id:string;title:string;stage:string|null}
 export type LeadOutcome = {
+  erased?:true;
   index:number;
   outcome:'added'|'existing'|'duplicate'|'suppressed'|'refused'|'failed';
   reason?:string;

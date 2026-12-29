@@ -1,3 +1,4 @@
+import {textMailboxes} from '../records/intake-privacy';
 import {payloadHash} from '../../platform/source-security';
 import {createId} from '../../shared/ids';
 import {privacyMatcher,suppressionContextFence,erasedMailboxAction} from '../records/suppression';
@@ -16,27 +17,17 @@ async function itemKeys(match:Matcher,eventId:string,calendar:string[]|null=null
 }
 function mailboxes(fact:Fact){
  // Match all retained evidence, not only participants or the truncated original.
- // Walk out from each @: an allowed-character run without @ is never rescanned.
- // Each interval between @ signs is visited at most once from either end.
- const text=retainedEvidenceText(fact),found:string[]=[];
- for(let at=text.indexOf('@');at!==-1;at=text.indexOf('@',at+1)){
-  let start=at,end=at+1;
-  while(start>0&&/[a-z0-9.!#$%&'*+/=?^_`{|}~-]/i.test(text[start-1]!))start--;
-  if(start===at||text[start-1]==='@'||!/[a-z0-9]/i.test(text[end]??''))continue;
-  while(end<text.length&&/[a-z0-9_.-]/i.test(text[end]!))end++;
-  if(text[end]==='@')continue;
-  // A sentence's single terminal period is a boundary; suffixes and repeated dots are not.
-  if(text[end-1]==='.'&&text[end-2]!=='.')end--;
-  found.push(text.slice(start,end));
- }
+ const found=textMailboxes(retainedEvidenceText(fact));
  return [...new Set([...found,...fact.participants.map(person=>person.email)].map(value=>value.toLowerCase()))];
 }
 export async function capturePrivacy(db:D1Database,fact:Fact){
  const match=await privacyMatcher(db),keys=await itemKeys(match,fact.eventId,fact.kind==='event'?calendarPrivacyIdentity(fact):null);
  const epoch=await db.prepare(erasureEpoch).first<number>('COALESCE(MAX(rowid),0)');
- // Completion/cancellation time cannot make a pre-erasure calendar original new.
- const occurredAt=fact.kind==='event'?fact.originalAt??fact.occurredAt:fact.occurredAt;
- const blocked=async()=>{
+ // A different event ID or a newer date cannot revive an erased mailbox.
+ // Only acknowledge a racing commit as historical when its evidence
+ // predates deletion. The next intake screens all dates from scratch.
+ const blocked=async(racing=false)=>{
+  const occurredAt=fact.kind==='event'?fact.originalAt??fact.occurredAt:fact.occurredAt;
   if(!epoch)return false;
   if(await db.prepare('SELECT 1 FROM audit_entries WHERE action=? AND entity_id IN(SELECT value FROM json_each(?)) LIMIT 1').bind(itemAction,JSON.stringify(keys)).first())return true;
   const emails=mailboxes(fact);
@@ -45,7 +36,7 @@ export async function capturePrivacy(db:D1Database,fact:Fact){
   for(let offset=0;offset<emails.length;offset+=32){
    tokens.push(...(await Promise.all(emails.slice(offset,offset+32).map(email=>match(email)))).flat());
    if(tokens.length<8192&&offset+32<emails.length)continue;
-   if(await db.prepare('SELECT 1 FROM audit_entries WHERE action=? AND entity_id IN(SELECT value FROM json_each(?)) AND occurred_at>=? LIMIT 1').bind(mailboxAction,JSON.stringify(tokens),occurredAt).first())return true;
+   if(await db.prepare('SELECT 1 FROM audit_entries WHERE action=? AND entity_id IN(SELECT value FROM json_each(?)) AND occurred_at>=? LIMIT 1').bind(mailboxAction,JSON.stringify(tokens),racing?occurredAt:'').first())return true;
    tokens=[];
   }
   return false;

@@ -263,7 +263,7 @@ try {
   assert.match(unsure.why_not,/Review/);
   assert.ok((await operator('sources/unlinked')).signals.some(signal=>signal.id===unsure.id));
 
-  // An erased person stays erased when the tool sends their enquiry again; what they ask after that is new.
+  // Neither replay nor a new event ID and time can restore the erased address.
   const gone = enquiry('gone@shop.example.test'), people = async () => (await operator('records/contact?q=gone%40shop.example.test')).records;
   assert.equal((await deliver(gone)).linked,true);
   const [leaving] = await people();
@@ -271,7 +271,10 @@ try {
   const resent = await deliver(gone);
   assert.deepEqual([resent.status,resent.id,resent.erased],[201,null,true]);
   assert.deepEqual(await people(),[]);
-  assert.equal((await deliver(enquiry('gone@shop.example.test'))).linked,true);
+  const afterErasure=await deliver(enquiry('GONE@shop.example.test'));
+  assert.deepEqual([afterErasure.status,afterErasure.id,afterErasure.erased],[201,null,true]);
+  assert.deepEqual(await people(),[]);
+  assert.equal((await deliver(enquiry('another@shop.example.test'))).linked,true);
 
   // Stop ends the agent's access and its answers.
   await worker.stop();

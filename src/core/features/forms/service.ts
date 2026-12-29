@@ -1,3 +1,6 @@
+import {intakePrivacy,textMailboxes} from '../records/intake-privacy';
+import {submittedFormValues} from './field-values';
+import {mappedFormValues} from './mappings';
 import {operatorListingPredicate} from '../identity/operator-listing';
 import {FormAbuse,type FormAbuseOptions} from './abuse';
 import {admittedFormOrigin,formOriginFence} from './admission';
@@ -110,8 +113,27 @@ export class FormService extends ScopedMutations{
  async submitPublic(slug:string,raw:unknown,options:FormAbuseOptions,request:Request){
   const admission=await admittedFormOrigin(this.db,request);const {intake,operation,stored,form,payloadHash}=await this.submission(slug,raw);if(intake.operationId!==operation.id||intake.revision!==operation.form_revision){await this.refuse(slug,'publication',options,request);throw new AccessError('validation','The published form changed; reload before submitting.');}const replay=await this.replay(slug,stored,intake,payloadHash);if(replay)return replay;
   const abuse=new FormAbuse(this.db,options),{limited,flood}=await abuse.counters(stored.id,request);if(flood)throw new RecordError(429,'Too many submissions from this network. Try again in a minute.');const reason=limited?'rate_limit':await abuse.reason(intake,operation.id,form.turnstileSiteKey,admission.hostname);
-  if(reason)return refusalResult(await recordRefusal(this.db,operation,reason,intake,payloadHash));
-  try{return await this.capture(slug,operation,stored,form,intake,payloadHash,admission.external?formOriginFence(this.db,admission.origin):[]);}catch(error){if(error instanceof RecordError)return refusalResult(await recordRefusal(this.db,operation,'invalid_fields',intake,payloadHash));if(/CHECK constraint failed/.test(String(error)))return refusalResult(await recordRefusal(this.db,operation,'capture_authority',intake,payloadHash));throw error;}
+  const privacy=await intakePrivacy(this.db);
+  const omitValues=(await privacy.matches([intake.values.email??'',...Object.values(intake.values).flatMap(textMailboxes)])).size>0;
+  const guards=[privacy.fence,...admission.external?formOriginFence(this.db,admission.origin):[]];
+  const refuse=async(why:string)=>refusalResult(await recordRefusal(this.db,operation,why,intake,payloadHash,{omitValues,guards}));
+  if(reason)return refuse(reason);
+  try{
+   if(omitValues){
+    // Validate the same published fields and authority, but keep only an
+    // anonymous receipt. No spam payload, assignment, quota or enquiry.
+    mappedFormValues(form.fields,submittedFormValues(form,intake.values,intake.consent));
+    const current=this.db.prepare(`INSERT INTO access_write_guards SELECT 'form_omission',0
+     WHERE NOT EXISTS(SELECT 1 ${publicFormSql} AND t.slug=? AND p.id=? AND ${hasCapacity})`).bind(slug,operation.id);
+    const row=await recordRefusal(this.db,operation,'erasure',intake,payloadHash,{omitValues,guards:[...guards,current]});
+    return 'fresh' in row?{submissionId:row.id,replayed:false}:refusalResult(row);
+   }
+   return await this.capture(slug,operation,stored,form,intake,payloadHash,guards);
+  }catch(error){
+   if(error instanceof RecordError)return refuse('invalid_fields');
+   if(/CHECK constraint failed/.test(String(error)))return refuse('capture_authority');
+   throw error;
+  }
  }
  async preflight(slug:string,_options:FormAbuseOptions,request:Request){await admittedFormOrigin(this.db,request);await this.publicState(slug);}
  async challenge(slug:string,key:string,options:FormAbuseOptions,request?:Request){const operation=await this.publicState(slug);if(request)await admittedFormOrigin(this.db,request);return {token:await new FormAbuse(this.db,options).challenge(operation.id,key)};}
@@ -132,8 +154,10 @@ export class FormService extends ScopedMutations{
   await this.custodian(c);const row=await this.db.prepare('SELECT r.operation_id,r.payload_hash,r.created_at AS consent_occurred_at,s.* FROM form_abuse_refusals r JOIN form_spam s ON s.id=r.id WHERE r.form_id=? AND r.id=?').bind(formId,id).first<{operation_id:string;payload_hash:string;consent_occurred_at:string;state:string;intake_json:string;receipt_json:string|null}>();check(row,'Spam submission not found.');
   if(row.state==='released'&&row.receipt_json){await this.read(c,'SELECT 1');return {...JSON.parse(row.receipt_json),replayed:true};}check(row.state==='pending','This payload has been erased.');
   const operation=await this.operation(row.operation_id);check((await this.publicState(operation.slug)).id===operation.id,'The publication changed; this submission cannot be released.');const stored=await this.entity(formId,'form'),form=formSchema.parse(JSON.parse(stored.body_json).form),intake=intakeSchema.parse(JSON.parse(row.intake_json)),guard=crypto.randomUUID();
+  const privacy=await intakePrivacy(this.db);
+  check(!(await privacy.matches([intake.values.email??'',...Object.values(intake.values).flatMap(textMailboxes)])).size,'This submission cannot be released after erasure.');
   const extra=[...this.access.fence(c),...this.event(c,'form.spam_released',{...c,type:'form',id:formId},1,{refusalId:id}),{sql:"INSERT INTO access_write_guards VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM form_spam WHERE id=? AND state='pending' AND intake_json=?) THEN 1 ELSE 0 END)",bindings:[guard,id,row.intake_json]},{sql:'DELETE FROM access_write_guards WHERE id=?',bindings:[guard]}].map(s=>this.db.prepare(s.sql).bind(...s.bindings));
-  const result=await this.capture(operation.slug,operation,stored,form,intake,row.payload_hash,extra,id,row.consent_occurred_at);await this.read(c,'SELECT 1');return result;
+  const result=await this.capture(operation.slug,operation,stored,form,intake,row.payload_hash,[privacy.fence,...extra],id,row.consent_occurred_at);await this.read(c,'SELECT 1');return result;
  }
  async cohort(c:ActorContext,formId:string,window:CohortWindow){
   await this.custodian(c,'content.read');

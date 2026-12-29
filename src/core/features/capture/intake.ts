@@ -124,10 +124,12 @@ export async function intake(db:D1Database,source:CaptureSource,fact:Fact,option
  }
  if(fact.kind==='message'&&fact.bounce?.originalMessageId&&fact.bounce.recipient){
   const message=await returnedMessage(db,fact.bounce.originalMessageId,fact.bounce.recipient),basis='Delivery report for an Orbit send';
-  if(message&&(message.opportunity_id||message.contact_id)){
+  if(message&&['accepted','delivered','bounced'].includes(message.state)&&(message.opportunity_id||message.contact_id)){
    bounce=fact.bounce.permanent?'permanent':'transient';
    attached=[...(message.opportunity_id?[{type:'opportunity' as const,id:message.opportunity_id,basis}]:[]),...(message.contact_id?[{type:'contact' as const,id:message.contact_id,basis}]:[])];
-   statements.push(...await returnedStatements(db,message,fact.bounce,at));
+   const receipt=await returnedStatements(db,message,fact.bounce,at);
+   if(!receipt.length)return {result:'replayed'};
+   statements.push(...receipt);
    Object.assign(event,{permanentBounce:fact.bounce.permanent});delete event.email;
   }
  }
@@ -157,7 +159,7 @@ async function commit(db:D1Database,statements:D1PreparedStatement[],source:Capt
   // The evidence and every effect rolled back together. Re-read anonymous proofs
   // so an erasure racing resolution is counted as an intentional privacy skip.
   if(/NOT NULL constraint failed: runtime_controls/.test(String(error))){
-   const privacy=await capturePrivacy(db,fact);if(await privacy.blocked())return privacy.skipped;
+   const privacy=await capturePrivacy(db,fact);if(await privacy.blocked(true))return privacy.skipped;
    throw new CaptureError(409,'Capture authority or customer data changed; retry the item from the saved cursor.');
   }
   const raced=await db.prepare('SELECT payload_hash FROM signals WHERE source_id=? AND source_event_id=?').bind(source.id,fact.eventId).first<{payload_hash:string}>();

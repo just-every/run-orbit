@@ -23,6 +23,6 @@ export async function briefDeals(db:D1Database, brief:Brief):Promise<{deals:Brie
     WHERE o.lifecycle='open' AND (o.queue_state='now' OR o.id IN(SELECT value FROM json_each(?2)))
     ORDER BY CASE WHEN o.queue_state='now' THEN 0 WHEN overdue THEN 1 ELSE 2 END,
       CASE WHEN o.queue_state='now' THEN o.score END DESC,CASE WHEN o.queue_state='now' THEN o.last_contributing_signal_at END DESC,
-      o.value_cents DESC,o.id LIMIT ?3`).bind(JSON.stringify([...late]),JSON.stringify(named),limit+1).all<Omit<BriefDeal,'overdue'|'no_deal_yet'>&{overdue:number;no_deal_yet:number}>()).results;
+      CASE WHEN o.queue_state<>'now' THEN o.value_cents END DESC,o.id LIMIT ?3`).bind(JSON.stringify([...late]),JSON.stringify(named),limit+1).all<Omit<BriefDeal,'overdue'|'no_deal_yet'>&{overdue:number;no_deal_yet:number}>()).results;
   return {deals:rows.slice(0,limit).map(({no_deal_yet,...row})=>({...row,overdue:Boolean(row.overdue),...no_deal_yet?{no_deal_yet:true as const}:{}})),deals_incomplete:rows.length>limit};
 }

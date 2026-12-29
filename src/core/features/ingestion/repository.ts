@@ -9,7 +9,8 @@ import { confidence, IngestionError, type SignalEvent } from './contracts';
 import { resolveTarget, targetsFor, type SignalTarget } from './linking-repository';
 import { mailboxStopStatements, stopsMailbox } from './stop-repository';
 import { linkTargetFence } from './linking-fence';
-import { attendanceCorrection, noShowStatements } from './attendance-correction';
+import { attendanceCorrection, meetingAttention } from './attendance-correction';
+import { reconcileBookingQueue } from '../meetings/queue';
 import {isTestEvent,customerSignalSql} from '../signals/test-events';
 import {stopReason} from '../outreach/stop-reason';
 import {stopLinkedContactFollowUps} from '../outreach/contact-follow-up-stop';
@@ -17,7 +18,7 @@ import {formSchema,hiddenValues} from '../forms/definition';
 import {prepareReplyLink,replyEventKey,replyNotificationStatements} from '../notifications/reply-events';
 import {factOf} from './sales-facts';
 import {prepareFact} from './sales-ingest';
-import {erasedSince} from './sales-targets';
+import {inputMailboxes,intakePrivacy,textMailboxes} from '../records/intake-privacy';
 
 interface SourceAuthority {secret_ciphertext:string|null}
 interface PreparedIngest {id:string;linked:boolean;held?:string|null;statements:D1PreparedStatement[]}
@@ -85,14 +86,15 @@ export class IngestionRepository {
       if(authority)await this.assertAuthority(source,authority);
       return this.replay(existing,hash);
     }
-    if(!isTestEvent(event)&&await erasedSince(this.db,event)){
+    const privacy=await intakePrivacy(this.db);
+    if(privacy.marked&&(await privacy.matches([event.email??'',...textMailboxes(raw),...inputMailboxes(event)])).size){
       // Nothing of an erased person comes back. A stop still counts: it is kept as a proof that holds no address.
-      const stop=await mailboxStopStatements(this.db,event,new Date().toISOString());
+      const stop=isTestEvent(event)?[]:await mailboxStopStatements(this.db,event,new Date().toISOString(),true);
       if(authority||stop.length)await this.db.batch([...(authority?[this.sourceFence(source,authority)]:[]),...stop]);
       return {id:null,linked:false,erased:true};
     }
     const plan=await prepare();
-    try{await this.db.batch([...(authority?[this.sourceFence(source,authority)]:[]),...plan.statements]);}
+    try{await this.db.batch([privacy.fence,...(authority?[this.sourceFence(source,authority)]:[]),...plan.statements]);}
     catch(error){
       if(authority&&await this.sourceChanged(source,authority))throw new IngestionError(403,'Source authority changed; use its current signing secret.');
       const raced=await this.existing(source,event.eventId);if(raced){if(authority)await this.assertAuthority(source,authority);return this.replay(raced,hash);}throw error;
@@ -137,14 +139,20 @@ export class IngestionRepository {
     for(const target of targets){
       const links=target.type==='contact'&&(follows||mailboxStop)?contactLinks:statements;
       links.push(this.db.prepare('INSERT INTO signal_links(signal_id,record_type,record_id,linking_basis,linked_at) VALUES(?,?,?,?,?)').bind(id,target.type,target.id,target.basis,at),this.db.prepare('INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) VALUES(?,?,?)').bind(id,target.type,target.id));
-      if(target.type==='opportunity'&&(weights[event.type]??0)!==0)statements.push(...evaluationStatements(this.db,target.id,actor,'New customer evidence',new Date(at),event.type));
+      if(target.type==='opportunity'&&(weights[event.type]??0)!==0)statements.push(...evaluationStatements(this.db,target.id,actor,'New customer evidence',new Date(at),{signalType:event.type}));
     }
     // Preserve the specific stop after evaluation and before contact-link triggers run.
     if(follows)statements.push(...stopLinkedContactFollowUps(this.db,contacts.map(contact=>contact.id),at,stopReason(event.type)));
     if(mailboxStop)for(const contact of contacts)statements.push(...await contactStopStatements(this.db,contact.id,[],event.type==='email.unsubscribed'?'asked':undefined,{at}));
     statements.push(...contactLinks);
     if(event.type==='form.submitted')for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=CASE WHEN queue_state='now' AND queue_reason IN ('Customer reply','Delivery problem') THEN queue_reason ELSE 'Form submitted' END,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'").bind(at,target.id));
-    if(event.type==='meeting.no_show')for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(noShowStatements(this.db,target.id,at));
+    for(const target of targets)if(target.type==='opportunity'){
+      if(evidence?.lateCancellation!==true)statements.push(...meetingAttention(this.db,target.id,at,event));
+      // The same change can arrive in the meeting ledger, from a signed
+      // calendar, or when a seller joins a held call to this deal.
+      if(event.type==='meeting.rescheduled'||event.type==='meeting.booked')
+        statements.push(reconcileBookingQueue(this.db,target.id,id,at));
+    }
     if(['email.replied','email.bounced'].includes(event.type))for(const target of targets.filter(t=>t.type==='opportunity'))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=?,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open'").bind(event.type==='email.replied'?'Customer reply':'Delivery problem',at,target.id));
     if(notificationEventKey)statements.push(...replyNotificationStatements(this.db,id,notificationEventKey,targets.filter(t=>t.type==='opportunity').map(t=>t.id),at,contacts.map(t=>t.id)));
     return statements;

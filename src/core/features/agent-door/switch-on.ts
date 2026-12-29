@@ -1,3 +1,4 @@
+import {intakeItems,intakeReads} from './intake';
 import {z} from 'zod';
 import {defineTool,type ToolContext} from '../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../platform/assets';
@@ -59,9 +60,9 @@ export function switchOnTools(bindings:PlatformBindings) {
     name:'orbit.switch_on.propose',title:'Proposed email plan',
     description:'Save proposed emails for review. The same address and step replaces an earlier proposal. replace: true clears the plan first. Nothing is sent.',
     scope:prospectEvidenceScopes.write,readOnly:false,classes:['standard'],clauses:['PROSPECT-008'],
-    inputSchema:input(proposalInput),outputSchema:resultSchema({saved:whole,refused:items,people:items,page:text}),classify:standard,
-    summary:args=>{ const list = (args.proposals ?? []) as {email?:string;step?:string}[];
-      return {target:{name:'Proposed sends'},items:[`${list.length} proposed send${list.length===1 ? '' : 's'}. Nothing is sent.`,...list.map(item=>`${item.email} · ${item.step ?? 'First email'}`)]}; },
+    inputSchema:input(proposalInput),reads:intakeReads(bindings),outputSchema:resultSchema({saved:whole,refused:items,people:items,page:text}),classify:standard,
+    summary:async args=>{ const list = (args.proposals ?? []) as {email?:string;step?:string}[];
+      return {target:{name:'Proposed sends'},items:[`${list.length} proposed send${list.length===1 ? '' : 's'}. Nothing is sent.`,...await intakeItems(bindings.DB,list,item=>`${item.email} · ${item.step ?? 'First email'}`)]}; },
     run:async (args,ctx)=>{
       const {repository,by} = await writer(ctx), {idempotency_key:_,...plan} = args;
       const {saved,refused} = await repository.propose(plan,by);
@@ -73,7 +74,7 @@ export function switchOnTools(bindings:PlatformBindings) {
     name:'orbit.switch_on.load_sends',title:'Send log intake',
     description:'Before preview, exclude erased people at source, including earlier addresses and new IDs. Preview the CSV with preview: true. Check dates, guessed columns, rejected rows and stops before loading. Even unsent rows can mark Do not contact and cancel queued mail. Check earlier logs against originals.',
     scope:prospectEvidenceScopes.write,readOnly:false,imports:true,classes:['standard'],untrusted:true,clauses:['RECORD-012','PROSPECT-006','PROSPECT-008'],
-    inputSchema:input(sendLogInput),outputSchema:resultSchema({rows:whole,reports:items,columns:part,guessed:texts,ignored:texts,dateOrder:textOrNull,timezone:text,page:text,...loaded},Object.keys(loaded)),classify:standard,
+    inputSchema:input(sendLogInput),reads:intakeReads(bindings),outputSchema:resultSchema({rows:whole,reports:items,columns:part,guessed:texts,ignored:texts,dateOrder:textOrNull,timezone:text,page:text,...loaded},Object.keys(loaded)),classify:standard,
     summary:args=>({target:{name:`Send log ${args.name ?? ''}`.trim()},items:[args.preview ? 'Preview only' : 'Load past sends and mark stops Do not contact. This can cancel queued mail and flag drafts for review. Check mail already in progress. Removing the file keeps the stops. Nothing is sent.']}),
     run:async (args,ctx)=>{
       const {repository,by} = await writer(ctx), {idempotency_key:_,...log} = args;

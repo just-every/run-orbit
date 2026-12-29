@@ -1,3 +1,4 @@
+import {inputMailboxes,intakePrivacy} from '../../records/intake-privacy';
 import type {ToolContext} from '../../../../base/modules/agent-door/index.ts';
 import type {PlatformBindings} from '../../../platform/assets';
 import {payloadHash} from '../../../platform/source-security';
@@ -54,6 +55,8 @@ export class LeadIntake {
     await nativeAuthority(bindings.DB,ctx.person.id);
     const access = new AgentAccess(bindings,ctx), actor = await access.fullOperator();
     if (actor.principal.kind!=='operator') check(false,'A seller must sponsor lead intake.');
+    const screen=await intakePrivacy(bindings.DB);
+    check(!screen.marked||!(await screen.matches(inputMailboxes(source))).size,'Remove erased addresses from the source details.');
     const evidence = await ProspectEvidence.forAgent(bindings,ctx);
     const settings = await bindings.DB.prepare('SELECT free_mail_domains_json FROM workspace_settings').first<{free_mail_domains_json:string}>();
     const stage = stageId ?? await bindings.DB.prepare(`SELECT s.id FROM pipeline_stages s
@@ -73,13 +76,17 @@ export class LeadIntake {
     }
     const counts = Object.fromEntries(['added','existing','duplicate','suppressed','refused','failed']
       .map(outcome=>[outcome,results.filter(item=>item.outcome===outcome).length]));
-    return {source,receivedAt:now,counts,results};
+    const erasedRows=results.filter(item=>item.erased).length;
+    return {source,receivedAt:now,counts,results,...erasedRows?{erasedRows}:{}};
   }
 
   private async one(index:number, raw:unknown, seen:Set<string>, partial:LeadOutcome):Promise<LeadOutcome> {
     const parsed = leadInput.safeParse(raw);
     if (!parsed.success) return {index,outcome:'refused',reason:parsed.error.issues.map(issue=>`${issue.path.join('.')||'lead'}: ${issue.message}`)[0]};
     const lead = parsed.data, person = lead.person, email = person?.email?.trim().toLowerCase();
+    const privacy=await intakePrivacy(this.db);
+    if(privacy.marked&&(await privacy.matches([email??'',...inputMailboxes(lead)])).size)
+      return {index,outcome:'suppressed',erased:true,reason:'Left out after erasure. Nothing was stored.'};
     const named = Boolean(person?.name || email || person?.phone);
     if (person && !named) return {index,outcome:'refused',reason:'person: Give a name, an email address or a phone number.'};
     if (!lead.company && !person) return {index,outcome:'refused',reason:'lead: Give a company, a person, or both.'};
@@ -141,7 +148,7 @@ export class LeadIntake {
     const records = new RecordsRepository(this.db);
     const create = async (kind:'company'|'contact'|'opportunity', record:Record<string,unknown>) => {
       const plan = await records.prepareSave(kind,record,this.operatorId,undefined,{ordinaryEdit:true});
-      await this.db.batch(plan.statements);
+      await this.db.batch([privacy.fence,...plan.statements]);
       return plan.id;
     };
     const companyDeals = matched ? (await this.deals(null,matched)).openDeals : undefined, elsewhere = companyDeals ? {openDeals:companyDeals} : {};

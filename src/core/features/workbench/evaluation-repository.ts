@@ -1,16 +1,27 @@
 import { createId } from '../../shared/ids';
 import { weights, scoringPolicy } from './policies';
 import {customerSignalSql} from '../signals/test-events';
+import {supersededBookingSql} from '../meetings/changes';
+
+interface EvaluationOptions {
+  signalType?: string;
+  requestRecommendation?: boolean;
+}
+
+// Only the observed contributors are evidence for an action. A score change, a handover or
+// a retry can re-evaluate the deal without giving either seller a new action (OPP-008).
+const observed = `SELECT c.signal_id FROM evaluation_contributions c JOIN signals s ON s.id=c.signal_id
+  WHERE c.evaluation_id=?1 AND s.confidence='observed'`;
 
 /** SQL reads all committed evidence within the caller's D1 transaction. */
-export function evaluationStatements(db: D1Database, opportunityId: string, actor: string, reason: string, now = new Date(), signalType?: string) {
+export function evaluationStatements(db: D1Database, opportunityId: string, actor: string, reason: string, now = new Date(), {signalType, requestRecommendation=false}: EvaluationOptions = {}) {
   const at = now.toISOString(), evaluation = createId(), recommendation = createId();
   // Name the event that caused this evaluation, rather than its scoring consequence.
   const bandRiseReason = signalType ? signalType.replaceAll('.', ' ').replace(/^./, letter => letter.toUpperCase()) : 'Priority band rose';
+  const keepPlan = signalType==='meeting.booked' ? `AND NOT (queue_state='next' AND COALESCE(queue_reason,'') LIKE 'Waiting for: %' AND ${supersededBookingSql})` : '';
   const open = `EXISTS(SELECT 1 FROM opportunities WHERE id=? AND lifecycle='open')`;
   const weight = 'CASE s.type ' + Object.entries(weights).map(([type,value])=>`WHEN '${type}' THEN ${value}`).join(' ')+' ELSE 0 END';
   const contribution = `CAST(ROUND((${weight})*MAX(0,1-MAX(0,julianday('${at}')-julianday(s.occurred_at))/30)) AS INTEGER)`;
-  const completionGuard=reason.startsWith('Action ')?` AND NOT EXISTS(SELECT 1 FROM recommendations old WHERE old.opportunity_id='${opportunityId.replaceAll("'","''")}' AND old.completed_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM recommendation_evidence prior WHERE prior.recommendation_id=old.id AND NOT EXISTS(SELECT 1 FROM evaluation_contributions c JOIN signals s ON s.id=c.signal_id WHERE c.evaluation_id='${evaluation}' AND s.confidence='observed' AND s.id=prior.signal_id)) AND NOT EXISTS(SELECT 1 FROM evaluation_contributions c JOIN signals s ON s.id=c.signal_id WHERE c.evaluation_id='${evaluation}' AND s.confidence='observed' AND NOT EXISTS(SELECT 1 FROM recommendation_evidence prior WHERE prior.recommendation_id=old.id AND prior.signal_id=s.id)))`:'';
 
   return [
     db.prepare(`UPDATE evaluations SET status='stale' WHERE opportunity_id=? AND status='current' AND ${open}`).bind(opportunityId,opportunityId),
@@ -22,17 +33,33 @@ export function evaluationStatements(db: D1Database, opportunityId: string, acto
     db.prepare(`INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) SELECT ?||':'||id,'opportunity',? FROM recommendations WHERE opportunity_id=? AND is_current=1 AND ${open}`).bind(evaluation,opportunityId,opportunityId,opportunityId),
     db.prepare(`UPDATE recommendations SET is_current=0,superseded_at=?,updated_at=? WHERE opportunity_id=? AND is_current=1 AND ${open}`).bind(at,at,opportunityId,opportunityId),
     db.prepare(`UPDATE drafts SET is_stale=1,stale_reason=?,updated_at=? WHERE opportunity_id=? AND ${open}`).bind(reason,at,opportunityId,opportunityId),
-    db.prepare(`UPDATE opportunities SET queue_state='now',queue_reason=CASE WHEN queue_state='now' AND queue_reason IN ('Customer reply','Delivery problem') THEN queue_reason ELSE ? END,next_due_at=NULL,updated_at=? WHERE id=? AND lifecycle='open' AND (CASE band WHEN 'low' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END)<(SELECT CASE band WHEN 'low' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END FROM evaluations WHERE id=?)`).bind(bandRiseReason,at,opportunityId,evaluation),
+    db.prepare(`UPDATE opportunities SET queue_state='now',
+      queue_reason=CASE WHEN queue_state='now' AND queue_reason IN ('Customer reply','Delivery problem') THEN queue_reason ELSE ?2 END,
+      next_due_at=NULL,updated_at=?3 WHERE id=?1 AND lifecycle='open'
+      AND (CASE band WHEN 'low' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END)<(SELECT CASE band WHEN 'low' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END FROM evaluations WHERE id=?4)
+      ${keepPlan}`).bind(opportunityId,bandRiseReason,at,evaluation),
     db.prepare(`UPDATE opportunities SET score=(SELECT score FROM evaluations WHERE id=?),band=(SELECT band FROM evaluations WHERE id=?),last_contributing_signal_at=(SELECT MAX(s.occurred_at) FROM signals s JOIN evaluation_contributions c ON c.signal_id=s.id WHERE c.evaluation_id=?),updated_at=? WHERE id=? AND lifecycle='open'`).bind(evaluation,evaluation,evaluation,at,opportunityId),
-    db.prepare(`INSERT INTO recommendations(id,opportunity_id,action_type,explanation,policy_version,is_current,created_at,updated_at) SELECT ?,?,'manual_action',NULL,'opportunity.next-action.v1',1,?,? WHERE EXISTS(SELECT 1 FROM evaluation_contributions c JOIN signals s ON s.id=c.signal_id WHERE c.evaluation_id=? AND s.confidence='observed')${completionGuard}`).bind(recommendation,opportunityId,at,at,evaluation),
-    db.prepare(`INSERT INTO recommendation_evidence(recommendation_id,signal_id) SELECT ?,s.id FROM signals s JOIN evaluation_contributions c ON c.signal_id=s.id WHERE c.evaluation_id=? AND s.confidence='observed' AND EXISTS(SELECT 1 FROM recommendations WHERE id=?)`).bind(recommendation,evaluation,recommendation),
+    // The last action covering every remaining signal decides it. Losing points or aging
+    // out a contributor adds no work. A different reply ID or an explicit follow-up does.
+    db.prepare(`WITH evidence AS (${observed}), last_action AS (
+        SELECT r.completed_at FROM recommendations r WHERE r.opportunity_id=?3
+          AND NOT EXISTS(SELECT signal_id FROM evidence EXCEPT SELECT signal_id FROM recommendation_evidence WHERE recommendation_id=r.id)
+        ORDER BY r.created_at DESC,r.rowid DESC LIMIT 1
+      )
+      INSERT INTO recommendations(id,opportunity_id,action_type,explanation,policy_version,is_current,created_at,updated_at)
+      SELECT ?2,?3,'manual_action',NULL,'opportunity.next-action.v1',1,?4,?4
+      WHERE EXISTS(SELECT 1 FROM evidence) AND (?5 OR (SELECT completed_at FROM last_action) IS NULL)`)
+      .bind(evaluation,recommendation,opportunityId,at,Number(requestRecommendation)),
+    db.prepare(`WITH evidence AS (${observed})
+      INSERT INTO recommendation_evidence(recommendation_id,signal_id)
+      SELECT ?2,signal_id FROM evidence WHERE EXISTS(SELECT 1 FROM recommendations WHERE id=?2)`).bind(evaluation,recommendation),
     db.prepare(`INSERT INTO timeline_entries(id,kind,occurred_at,recorded_at,actor_type,actor_id,source,payload_json) SELECT ?,'opportunity.evaluated',?,?,'feature',?,'scoring',? WHERE ${open}`).bind(evaluation,at,at,actor,JSON.stringify({evaluationId:evaluation,policy:scoringPolicy,reason}),opportunityId),
     db.prepare(`INSERT INTO timeline_entry_records(timeline_entry_id,record_type,record_id) SELECT ?,'opportunity',? WHERE ${open}`).bind(evaluation,opportunityId,opportunityId),
   ];
 }
 
-export async function evaluateOpportunity(db:D1Database,id:string,actor:string,reason:string,now=new Date()) {
-  try { await db.batch(evaluationStatements(db,id,actor,reason,now)); }
+export async function evaluateOpportunity(db:D1Database,id:string,actor:string,reason:string,now=new Date(),options?:EvaluationOptions) {
+  try { await db.batch(evaluationStatements(db,id,actor,reason,now,options)); }
   catch(error) {
     await db.prepare("UPDATE evaluations SET failure_at=? WHERE opportunity_id=? AND status='current'").bind(now.toISOString(),id).run();
     throw error;

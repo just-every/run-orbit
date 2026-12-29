@@ -4,6 +4,7 @@ import { suppressionHashes, suppressionPredicate, suppressionContextFence } from
 import {contactStopStatements} from '../records/suppression-effects';
 import { weights } from './policies';
 import { evaluationStatements } from './evaluation-repository';
+import { meetingAttention } from '../ingestion/attendance-correction';
 import { createId } from '../../shared/ids';
 import { contactEmailKey } from '../records/identity';
 import { opportunityAssignmentPolicy } from '../../../ext/records';
@@ -27,7 +28,7 @@ export class WorkbenchRepository {
     ]);
     return { companies: companies.results, contacts: contacts.results, stages: stages.results.map(({required_fields_json,...stage})=>({...stage,required_fields:JSON.parse(required_fields_json)})), opportunities: opportunities.results, pipelines:pipelines.results };
   }
-  async createOpportunity(input: { title: string; ownerId?:string|null; companyId?:string; companyName?: string; contactIds?:string[]; primaryContactId?:string; contactName?: string; email?: string; stageId: string; valueCents: number }, actor: string) {
+  async createOpportunity(input: { title: string; ownerId?:string|null; companyId?:string; companyName?: string; contactIds?:string[]; primaryContactId?:string; contactName?: string; email?: string; stageId: string; valueCents: number }, actor: string, privacyFence?:D1PreparedStatement) {
     // Manual forms send null for Unassigned; omitted owners retain the installed policy for existing callers.
     const email=input.email?.trim().toLowerCase()||null,emailKey=contactEmailKey(email),eligibleOwners=await eligibleOpportunityOwners(this.db),ownerId=input.ownerId===undefined?opportunityAssignmentPolicy.ownerForNewOpportunity({actorId:actor,eligibleOperatorIds:eligibleOwners}):input.ownerId;
     if(ownerId&&!eligibleOwners.includes(ownerId))throw new WorkbenchError(400,'Owner must be an active operator.');
@@ -47,6 +48,7 @@ export class WorkbenchRepository {
     try{assertRequiredFields(policy,{title:input.title,stage_id:input.stageId,owner_id:ownerId,company_id:companyId,value_cents:input.valueCents,contact_ids:contactIds,primary_contact_id:primaryContactId,custom_fields:{}});}catch(error){if(error instanceof RecordError)throw new WorkbenchError(409,error.message);throw error;}
     for(const linkedId of contactIds)assertCommercialRelationship({ contactId:linkedId, opportunityId: id }, { contactIds: new Set(contactIds), opportunityIds: new Set([id]) });
     try{await this.db.batch([
+      ...privacyFence?[privacyFence]:[],
       ...suppressionContextFence(this.db,emailTokens),
       ...stagePolicyFence(this.db,[policy]),
       ...(input.companyName?[this.db.prepare('INSERT INTO companies(id,name,created_at,updated_at) VALUES(?,?,?,?)').bind(companyId,input.companyName!,now,now)]:[]),
@@ -87,9 +89,10 @@ export class WorkbenchRepository {
       ...this.timeline(opportunityId,actor,'signal.recorded',{signalId:id,subject:input.subject,contactId:input.contactId??null,permanentBounce:input.permanentBounce===true},timestamp,input.occurredAt)
     ];
     if (opportunity.lifecycle === 'open' && (weights[input.type]??0)!==0) {
-      statements.push(...evaluationStatements(this.db,opportunityId,actor,'New customer evidence',now,input.type));
+      statements.push(...evaluationStatements(this.db,opportunityId,actor,'New customer evidence',now,{signalType:input.type}));
       if(['email.replied','email.bounced'].includes(input.type))statements.push(this.db.prepare("UPDATE opportunities SET queue_state='now',queue_reason=?,next_due_at=NULL WHERE id=? AND lifecycle='open'").bind(input.type==='email.replied'?'Customer reply':'Delivery problem',opportunityId));
     }
+    statements.push(...meetingAttention(this.db,opportunityId,timestamp,input));
     if(input.contactId&&['email.replied','meeting.booked'].includes(input.type))statements.push(...stopExactContactFollowUps(this.db,input.contactId,timestamp,stopReason(input.type)));
     if(stopsContact)statements.push(...await contactStopStatements(this.db,input.contactId!,[],input.type==='email.unsubscribed'?'asked':undefined,{at:timestamp}));
     if (input.contactId) statements.push(this.db.prepare("INSERT INTO signal_links(signal_id,record_type,record_id,linking_basis,linked_at) VALUES(?,'contact',?,'operator-attested contact ID',?)").bind(id,input.contactId,timestamp));

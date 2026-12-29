@@ -2,7 +2,7 @@ import {createId} from '../../shared/ids';
 import {payloadHash} from '../../platform/source-security';
 import {contactEmailKey} from '../records/identity';
 import {audit,RecordError} from '../records/shared';
-import {erasedMailboxAction,privacyMatcher} from '../records/suppression';
+import {inputMailboxes,intakePrivacy} from '../records/intake-privacy';
 import {loggedStops} from './logged-stops';
 import {firstEmailsChoice,proposalInput,sendLogInput,type Actor,type LoadedLog,type StoredReading} from './model';
 import {dayOn,heldUntilSql,lookAgain,readOldTool} from './old-tool';
@@ -21,15 +21,6 @@ export function parsed<T>(schema:z.ZodType<T>, raw:unknown):T {
 /** Past sends and proposals never authorize mail. Stops also hold back work already prepared. */
 export class SwitchOnRepository {
   constructor(private readonly db:D1Database, private readonly now:()=>Date = ()=>new Date()) {}
-
-  /** An erased person never comes back through a file or a proposal. */
-  private async erased(emails:string[]) {
-    const proofs = new Set((await this.db.prepare('SELECT DISTINCT entity_id FROM audit_entries WHERE action=?').bind(erasedMailboxAction).all<{entity_id:string}>()).results.map(row=>row.entity_id));
-    if (!proofs.size) return new Set<string>();
-    const match = await privacyMatcher(this.db,[]), found = new Set<string>();
-    for (const email of new Set(emails)) if ((await match(email)).some(token=>proofs.has(token))) found.add(email);
-    return found;
-  }
 
   async loadLog(raw:unknown, actor:Actor) {
     const input = parsed(sendLogInput,raw), now = this.now(), at = now.toISOString();
@@ -53,13 +44,17 @@ export class SwitchOnRepository {
     let reading;
     try { reading = readSendLog(input.csv,{timezone,dateOrder:input.dateOrder,now,complete:Boolean(input.coveredTo)}); }
     catch (error) { if (error instanceof SendLogError) throw new RecordError(400,error.message); throw error; }
-    const erased = await this.erased([...reading.sends.map(send=>send.email),...reading.stopped.keys()]);
-    const sends = reading.sends.filter(send=>!erased.has(send.email));
+    const privacy=await intakePrivacy(this.db);
+    const labels=[input.name,reading.ignored,reading.guessed,reading.columns];
+    const erased=await privacy.matches([...reading.sends.map(send=>send.email),...reading.stopped.keys(),...inputMailboxes(labels),...inputMailboxes(reading.sends)]);
+    if(inputMailboxes(labels).some(value=>erased.has(value)))throw new RecordError(409,'Remove erased addresses from the file name and headings before loading.');
+    const omitted=(send:LoggedSend)=>erased.has(send.email)||erased.size>0&&inputMailboxes(send).some(value=>erased.has(value));
+    const sends = reading.sends.filter(send=>!omitted(send));
     const stops = [...reading.stopped.keys()].filter(email=>!erased.has(email));
     const stopRows = [...new Set(stops.flatMap(email=>reading.stopped.get(email)!))].sort((a,b)=>a-b);
     const reports = [...reading.reports];
     if (erased.size) {
-      const rows = [...reading.sends.filter(send=>erased.has(send.email)).map(send=>send.row),...[...erased].flatMap(email=>reading.stopped.get(email) ?? [])];
+      const rows = [...reading.sends.filter(omitted).map(send=>send.row),...[...erased].flatMap(email=>reading.stopped.get(email) ?? [])];
       reports.push({kind:'refused',reason:'this person was erased from Orbit',rows:[...new Set(rows)].sort((a,b)=>a-b)});
     }
     const stored:StoredReading = {rows:reading.rows,reports,columns:reading.columns as Record<string,string>,guessed:reading.guessed,ignored:reading.ignored,dateOrder:reading.dateOrder,timezone,
@@ -77,6 +72,7 @@ export class SwitchOnRepository {
 
     const id = createId(now.getTime());
     await this.db.batch([
+      privacy.fence,
       // While the owner's choice holds, it goes along with the last day that a new file names.
       this.db.prepare(`INSERT INTO outside_send_logs(id,name,content_hash,loaded_by,loaded_at,covered_from,covered_to,reading_json) VALUES(?1,?2,?3,?4,?5,?6,?7,
         CASE WHEN json_extract(?8,'$.sendsUntil') IS NOT NULL AND ${heldUntilSql}>=?9 THEN json_set(?8,'$.firstEmailsWait',json('true')) ELSE ?8 END)`)
@@ -148,8 +144,16 @@ export class SwitchOnRepository {
     const input = parsed(proposalInput,raw), at = this.now().toISOString();
     if (!input.proposals.length && !input.replace && !input.summary && !input.needs) throw new RecordError(400,'Give at least one proposed send, a summary or what you need from the owner.');
     const rows = input.proposals.map(item=>({...item,email:contactEmailKey(item.email)!}));
-    const erased = await this.erased(rows.map(row=>row.email)), kept = rows.filter(row=>!erased.has(row.email));
+    const privacy=await intakePrivacy(this.db),erased=await privacy.matches([...rows.map(row=>row.email),...inputMailboxes(input)]);
+    if(inputMailboxes([input.summary,input.needs]).some(value=>erased.has(value)))throw new RecordError(409,'Remove erased addresses from the proposal notes.');
+    const refused:{index:number;reason:string}[]=[];
+    const kept=rows.filter((row,index)=>{
+      if(!erased.has(row.email)&&!inputMailboxes(row).some(value=>erased.has(value)))return true;
+      refused.push({index,reason:'Left out after erasure.'});
+      return false;
+    });
     await this.db.batch([
+      privacy.fence,
       ...(input.replace ? [this.db.prepare('DELETE FROM send_proposals')] : []),
       ...kept.map(row=>this.db.prepare(`INSERT INTO send_proposals(id,email_key,name,step,send_at,subject,body,reason,proposed_by,proposed_at) VALUES(?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(email_key,step) DO UPDATE SET id=excluded.id,name=excluded.name,send_at=excluded.send_at,subject=excluded.subject,body=excluded.body,
@@ -160,6 +164,6 @@ export class SwitchOnRepository {
         .bind(input.summary??null,input.needs ? JSON.stringify(input.needs) : null,actor.agent,at)] : []),
       audit(this.db,actor.operatorId,'switch_on.proposed','send_proposal','plan',{proposals:kept.length,replaced:Boolean(input.replace)}),
     ]);
-    return {saved:kept.map(row=>row.email),refused:[...erased].map(email=>({email,reason:'This person was erased from Orbit.'}))};
+    return {saved:kept.map(row=>row.email),refused};
   }
 }

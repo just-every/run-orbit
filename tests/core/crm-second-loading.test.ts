@@ -233,14 +233,17 @@ async function erasedInOtherRows(){
   files['Stops.csv']=['Email,Reason','gil@reed.example.com,Opted out'];
   const two=await kit.load(files,value=>{more(value);value.files.unshift({kind:'suppression',path:'Stops.csv',mapping:{email:'Email',reason:'Reason'}});});
   assert.deepEqual(two.report.counts.note,{input:2,carried:2,notCarried:0});assert.deepEqual(two.report.counts.deal,{input:4,carried:4,notCarried:0});
-  assert.deepEqual(two.report.notCarried.map(row=>row.id),['Contacts.csv row 3','Contacts.csv row 4','Contacts.csv row 7','Tasks.csv row 3']);
+  assert.deepEqual(two.report.notCarried.map(row=>row.id),['Contacts.csv row 3','Contacts.csv row 4','Contacts.csv row 7','Contacts.csv row 8','Tasks.csv row 3']);
   assert.deepEqual(two.report.notes.filter(row=>/no amount/.test(row.reason)),[],'Every deal in the file has an amount');
   assert.equal((await two.apply())!.state,'completed');
   assert.deepEqual((await kit.deals()).filter(row=>!row.startsWith('New deal')),before);
   assert.ok(!/cleo@/i.test(await importCopies(f.db)),'The address is in no other row either');
-  // Somebody erased whom the file brings in again is stopped as the list says, by their own word.
-  assert.deepEqual(await kit.rows("SELECT name,contactability,json_extract(json_extract(custom_fields_json,'$.import_source'),'$.mailStop') FROM contacts WHERE email LIKE 'gil@%'"),['Gil Again|do_not_contact|asked']);
-  assert.equal(await f.db.prepare("SELECT count(*) n FROM crm_import_stops s,json_each(s.value_json,'$.asked') a WHERE a.value='gil@reed.example.com'").first('n'),1);
+  // A new source ID cannot make an erased address live. The stop still survives anonymously.
+  assert.deepEqual(await kit.rows("SELECT name FROM contacts WHERE email LIKE 'gil@%'"),[]);
+  assert.doesNotMatch(await importCopies(f.db),/gil@|Gil Again|jonas@/i);
+  const proof=await suppressionHashes(f.db,'gil@reed.example.com');
+  assert.equal(await f.db.prepare(`SELECT ${suppressionPredicate(proof)} AS held`).first('held'),1);
+  assert.equal(await f.db.prepare("SELECT count(*) n FROM crm_import_stops s,json_each(s.value_json,'$.asked') a WHERE a.value='gil@reed.example.com'").first('n'),0);
  }finally{await kit.done();await f.dispose();}
 }
 /** Erasing a person also clears a later file that had them again. */

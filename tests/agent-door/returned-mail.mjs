@@ -5,7 +5,7 @@ import {lab,key} from './conversation-lab.mjs';
 import {eml} from '../support/capture-mail.ts';
 import {autonomousPolicy,heldPolicy} from '../../src/base/modules/agent-door/conformance/crypto.mjs';
 
-const {worker,sends,draft,done,lead,operator} = await lab(), {call,adopt,native,request} = worker;
+const {worker,sends,draft,done,lead,operator,mail} = await lab(), {call,adopt,native,request} = worker;
 const contact = (person,saved,state) => call('orbit.prospects.contact',{id:saved.id,revision:saved.revision,evidence_id:person.firstEmailEvidenceId,idempotency_key:'send-'+saved.id},'outreach:send',state);
 const deal = async person => (await done('records.read',{kind:'opportunity',id:person.opportunityId},'records:read')).fields;
 const contactability = async person => (await operator('records/contact/'+person.contactId)).record.contactability;
@@ -18,10 +18,10 @@ async function sent(person) {
 }
 const returned = (message,fields={}) => call('orbit.outreach.record_returned',{message_id:message.id,email:message.email,status:'5.1.1',reason:'550 5.1.1 User unknown',idempotency_key:key(),...fields},'records:write');
 /** The delivery report a mail system puts in the company's inbox. */
-const report = message => eml({From:'Mail Delivery System <mailer-daemon@mx.example.test>',To:'seller@orbit.example.test',Subject:'Undelivered Mail Returned to Sender',Date:new Date().toUTCString(),
+const report = (message,status='5.1.1') => eml({From:'Mail Delivery System <mailer-daemon@mx.example.test>',To:'seller@orbit.example.test',Subject:'Undelivered Mail Returned to Sender',Date:new Date().toUTCString(),
   'Message-ID':`<${key()}@mx.example.test>`,'MIME-Version':'1.0','Content-Type':'multipart/report; report-type=delivery-status; boundary="report"'},
   ['--report','Content-Type: text/plain','','Your message could not be delivered.','','--report','Content-Type: message/delivery-status','','Reporting-MTA: dns; mx.example.test','',`Final-Recipient: rfc822; ${message.email}`,
-    'Action: failed','Status: 5.1.1','Diagnostic-Code: smtp; 550 5.1.1 User unknown','','--report','Content-Type: text/rfc822-headers','',`Message-ID: ${message.reference}`,`To: ${message.email}`,'','--report--'].join('\n'));
+    'Action: failed',`Status: ${status}`,status[0]==='5'?'Diagnostic-Code: smtp; 550 5.1.1 User unknown':'Diagnostic-Code: smtp; 450 Mailbox full','','--report','Content-Type: text/rfc822-headers','',`Message-ID: ${message.reference}`,`To: ${message.email}`,'','--report--'].join('\n'));
 
 try {
   // The company's own rule names customer sends, so the first emails here need no yes.
@@ -58,8 +58,44 @@ try {
   assert.deepEqual([(await returned(other,{status:'4.2.2',reason:'Mailbox full'})).data.stopped,await contactability(stranger)],[false,'contactable']);
   assert.equal((await deal(stranger)).queue_reason,'Delivery problem');
 
+  const permanent = (await returned(other)).data;
+  assert.deepEqual([permanent.changed,permanent.stopped,await contactability(stranger)],[true,true,'do_not_contact']);
+  const repeat = (await returned(other)).data;
+  assert.deepEqual([repeat.changed,repeat.stopped],[false,true]);
+  assert.equal((await returned(other,{status:'4.2.2',reason:'Mailbox full'})).data.changed,false);
+
+  // A deal draft uses the other mail store. Read the actual saved failure in
+  // each after a restart, including a report received through both doors.
+  const ordinary = await lead(), fourth = await mail.approve(ordinary);
+  assert.equal((await returned(fourth,{status:'4.2.2',reason:'Mailbox full'})).data.stopped,false);
+  const inbound = new FormData();
+  inbound.append('files',new File([report(fourth)],'permanent.eml'));
+  assert.equal((await (await native('/api/v1/capture/imports',inbound)).json()).summary.attached,1);
+  assert.equal(await contactability(ordinary),'do_not_contact');
+  assert.equal((await returned(fourth)).data.changed,false);
+  await worker.restart(async db=>{
+    for(const [table,message] of [['record_mail_outbound_messages',other],['outbound_messages',fourth]]){
+      assert.match(await db.prepare(`SELECT failure FROM ${table} WHERE id=? AND state='bounced'`).bind(message.id).first('failure'),/^5\.1\.1 .*User unknown/);
+      assert.equal(await db.prepare("SELECT count(*) n FROM audit_entries WHERE action='message.returned' AND entity_id=?").bind(message.id).first('n'),2);
+    }
+  });
+  assert.equal(await contactability(stranger),'do_not_contact');
+  for(const [person,message] of [[stranger,other],[ordinary,fourth]]){
+    assert.equal(await contactability(person),'do_not_contact');
+    for(const fields of [{},{status:'4.2.2',reason:'Mailbox full'}]){
+      const {data}=await returned(message,fields);
+      assert.deepEqual([data.changed,data.stopped,await contactability(person)],[false,true,'do_not_contact']);
+    }
+  }
+  assert.equal(sends.length,3,'Reopening and replaying reports must never send another message');
+  assert.deepEqual((await done('stops.read',{},'stops:read')).stops,[],'Delivery problems are not personal refusals');
+
   // The owner gives Orbit the returned mail itself.
   const uploaded = await lead(), third = await sent(uploaded), form = new FormData();
+  const temporary = new FormData();
+  temporary.append('files',new File([report(third,'4.2.2')],'temporary.eml'));
+  assert.equal((await (await native('/api/v1/capture/imports',temporary)).json()).summary.attached,1);
+  assert.equal(await contactability(uploaded),'contactable');
   form.append('files',new File([report(third)],'returned.eml'));
   const {summary} = await (await native('/api/v1/capture/imports',form)).json();
   assert.equal(summary.attached,1,JSON.stringify(summary));
@@ -90,5 +126,6 @@ try {
   assert.ok(review.summary.items.includes('Asks for “Your email”, required, saved on the contact as email'));
   assert.equal((await native('/agents/api/approvals/'+review.id+'/approve',{revision:review.revision,summary_sha256:review.summary_sha256})).status,200);
   assert.deepEqual(await closed(),{page:200,owner:[],agent:0});
+  assert.equal(sends.length,4,'Only the four original messages reach the fake transport');
   console.log('PASS returned mail reaches the owner, a closed form is told, and approvals read as written');
 } finally { await worker.dispose(); }

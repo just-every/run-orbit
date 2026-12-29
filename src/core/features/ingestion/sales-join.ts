@@ -1,3 +1,4 @@
+import {intakePrivacy} from '../records/intake-privacy';
 import {formOpportunity} from '../forms/opportunity-intake';
 import {stoppedAmong} from '../outreach/company-stop-list';
 import {heardStop} from '../outreach/stops';
@@ -78,6 +79,11 @@ export async function joinFact(db:D1Database,signalId:string,input:JoinInput,per
  const [item]=await openFacts(db,'s.id=?',[signalId]);
  if(!item)throw new IngestionError(409,'That fact is not open: it is already on a deal, or it is not a call, an offer or a payment from another tool.');
  const at=new Date().toISOString(),key=item.event.email?contactEmailKey(item.event.email):null,created:string[]=[],statements:D1PreparedStatement[]=[];
+ if(key){
+  const privacy=await intakePrivacy(db);
+  if((await privacy.matches([key])).size)throw new IngestionError(409,'This evidence was left out after erasure.');
+  statements.push(privacy.fence);
+ }
  const holder=key?await db.prepare("SELECT id,company_id FROM contacts WHERE email_key=?1 UNION SELECT c.id,c.company_id FROM record_aliases a JOIN contacts c ON c.id=a.survivor_id WHERE a.record_type='contact' AND a.identity_key=?1").bind(key).first<{id:string;company_id:string|null}>():null;
  let dealId=input.opportunityId,contactId=holder?.id??null,addressAdded=false;
  if(dealId){

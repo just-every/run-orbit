@@ -17,6 +17,7 @@ Since 0.4.65, in an Orbit linked to a Business, a person signed in through the c
 
 | If you come from a version before | This changes for a company that is already working |
 |---|---|
+| 0.4.73 (candidate) | [Check saved CRM pulls](#check-saved-crm-pulls) before continuing a move. Opening a checkpoint or review can withdraw it. [Check the handoff](#check-the-handoff) against Activity and the original returns. No new migration or grant for these changes. |
 | 0.4.72 | No migration or new grant. In Reports → Lead sources, compare booked wins with payments after returns. The default agent read still uses `reports:read`. Comparing payments also requires `signals:read`. Refresh after later events. [Check original receipts and refunds](#check-which-deal-each-receipt-paid), including possible copies and payout conflicts. |
 | 0.4.71 | No migration or grant. [Check receipts and returns](#check-which-deal-each-receipt-paid) even from 0.4.70. A deal can lose inferred credit or gain a linked refund. Compare agent copies across deals, partial refunds, unknown balances and older grouped reviews with the issuer. [Check original evidence with the owner](#check-stops-and-erased-people). Do not return to 0.4.70. It can credit the wrong deal. |
 | 0.4.70 | No new migration or grant. Deals can show less money than before, because one receipt no longer counts on two deals. [Check which deal each receipt paid](#check-which-deal-each-receipt-paid). |
@@ -58,6 +59,25 @@ The following earlier updates expanded existing grants without new consent. Comp
 New permissions are in no older grant until its issuer adds them: `outreach:continue` (0.4.53), `workflows:preview`, `workflows:activate` and `workflows:pause` (0.4.54), `outreach:answer` (0.4.55), `pipelines:write` (0.4.59), `costs:write` (0.4.60), `stops:read` and `stops:write` (0.4.63), `imports:read` and `imports:write` (0.4.65).
 
 **Only the owner can:** agree to the stop and its time; answer or reject what waits on `/agents`; say whether each agent may keep a grant that now allows more, or withdraw it at its issuer; read the policy rule for `external`; and decide on going back.
+
+### Check saved CRM pulls
+
+Keep the current store isolated with one updated writer. After the [history check](#check-workflow-history), have the original operator check **Settings › Data › Move in** with the owner. Keep unscreened sources, sends and uncertain records paused.
+
+1. Check **Import history**, the latest HubSpot pull and **Saved Pipedrive pulls**, including partial and complete pulls saved **after** an erasure. Open a saved review or checkpoint to check it. Do not resume to find out. On older versions even zero erased rows or a withdrawn review could leave the person in saved pages. The update checks the source when accessed. It does not scan every idle copy at installation.
+2. A matching saved row withdraws that entire pull and its unstarted reviews. The count describes matching source rows, never the number of people erased or customers imported. Other pulls keep their own checkpoints. If a job started, reconcile the job state, native customers, notes, linked history, stops, private originals and any earlier copies with the owner. Previously applied records and reversal evidence can remain. Isolate suspected copies for individual privacy review. Do not undo, replay, infer identity or erase a group.
+3. Check every previous ID and address independently at the source. An earlier erasure can leave a mark for a former primary but lose an address known only as an alternate. HubSpot could omit additional addresses even when it listed the property. Nothing in the update recovers absent values or creates a mark from a name, note or stop.
+4. For [the remaining customers](docs/imports/MOVING.md#saved-hubspot-and-pipedrive-pulls), reconcile independent totals and links, preserve all stops and exclude erased people and their history at source. Use a fresh screened selection for withdrawn work. Keep any uncertainty out of use.
+
+If this repair must be backed out, stop the updated writer first. Inspect only on the same isolated **current** store with the verified previous source and its own lock. Earlier code can reuse unsafe pages. Do not continue a pull, review, apply or undo there. Never restore an older copy or replay work. Return forward to one updated writer and repeat the checks before resuming.
+
+### Check the handoff
+
+Compare NOW and the deal’s Activity with the seller who finished the work. Check the author, outcome and note on a completed or skipped action. Reassignment and older evidence losing its score do not by themselves call for another answer. A fresh reply has its own signal ID, even if the subject and time match. Requesting a new recommendation can deliberately bring the same evidence back.
+
+For a moved meeting, match the source, booking ID, occurrence time and new start. A cancellation stays in Activity after a move. Check other bookings separately and preserve the dates on outstanding handoffs. Cite the signal behind the action in NOW. A later calendar change cannot answer a customer reply. Resolve unknown identities with the owner.
+
+For any earlier temporary then permanent return, [check the contact and every sender](#check-stops-and-erased-people). The update does not replay old reports. An earlier writer can suggest finished work again or miss the later stop. On an isolated source return, inspect only. Do not complete work, submit reports or send there.
 
 ### Check stops and erased people
 

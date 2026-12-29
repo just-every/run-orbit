@@ -25,7 +25,8 @@ export function signalContacts(opportunity:OpportunityDetail){
 export function nextActionCitation(opportunity:OpportunityDetail,presentation:WorkspacePresentation,contacts:Map<string,string>){
  const signal=opportunity.signals.find(item=>item.id===opportunity.nextActionSignalId);
  const subject=signal&&(signal.subject||`${signalKind(signal.type)} · from ${sourceLabel(signal.source)}`);
- const explanation=opportunity.recommendation?.explanation;
+ // A prior recommendation can explain the booking, but not a later change to it.
+ const explanation=signal?.type==='meeting.cancelled'||signal?.type==='meeting.rescheduled'||signal?.type==='meeting.no_show'?null:opportunity.recommendation?.explanation;
  const citeReply=opportunity.queueState==='now'&&opportunity.queueReason==='Customer reply';
  const when=signal&&(!explanation||citeReply)
   ? [explanation?subject:null,formatDateTime(signal.occurredAt,presentation),contacts.get(signal.id)].filter(Boolean).join(' · ')
