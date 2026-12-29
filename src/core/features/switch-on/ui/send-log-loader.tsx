@@ -55,7 +55,7 @@ export function SendLogLoader({onLoaded}:{onLoaded:()=>void}) {
     {error && <OperatorState kind="error">{error}</OperatorState>}
     {notice && <OperatorState>{notice}</OperatorState>}
     {file && preview && <section className="switch-on-preview" aria-label="How the file was read">
-      <h3>{count(preview.sends,'send')} to {count(preview.people,'person','people')}, from {count(preview.rows,'row')}</h3>
+      <h3>{count(preview.sends,'send')} to {count(preview.people,'address','addresses')}, from {count(preview.rows,'row')}</h3>
       <p><strong>Check the dates and columns.</strong> Changing the date order runs the preview again.</p>
       {preview.alreadyLoaded && <p>This file is already loaded. Earlier counts can differ. Check for missed stops without reloading it.</p>}
       {!!preview.stopped && <p>{count(preview.stopped,'address','addresses')} marked to stop. Even unsent rows can carry stops. Keep <strong>Do not contact</strong> in force. Check waiting drafts and queued follow-ups. Mail already in progress may still arrive.</p>}

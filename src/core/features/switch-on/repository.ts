@@ -139,17 +139,25 @@ export class SwitchOnRepository {
     return {wait};
   }
 
-  /** Saves what the manager would send. Proposing the same person and step again replaces the earlier version. */
+  /** The last eligible proposal for an address and step replaces the earlier version. */
   async propose(raw:unknown, actor:Actor) {
     const input = parsed(proposalInput,raw), at = this.now().toISOString();
     if (!input.proposals.length && !input.replace && !input.summary && !input.needs) throw new RecordError(400,'Give at least one proposed send, a summary or what you need from the owner.');
-    const rows = input.proposals.map(item=>({...item,email:contactEmailKey(item.email)!}));
+    const rows = input.proposals.map((item,index)=>({...item,index,email:contactEmailKey(item.email)!}));
     const privacy=await intakePrivacy(this.db),erased=await privacy.matches([...rows.map(row=>row.email),...inputMailboxes(input)]);
     if(inputMailboxes([input.summary,input.needs]).some(value=>erased.has(value)))throw new RecordError(409,'Remove erased addresses from the proposal notes.');
     const refused:{index:number;reason:string}[]=[];
-    const kept=rows.filter((row,index)=>{
+    const eligible=rows.filter(row=>{
       if(!erased.has(row.email)&&!inputMailboxes(row).some(value=>erased.has(value)))return true;
-      refused.push({index,reason:'Left out after erasure.'});
+      refused.push({index:row.index,reason:'Left out after erasure.'});
+      return false;
+    });
+    // Use original input positions, even across refusals. Point every displaced row at the final winner.
+    const superseded:{index:number;byIndex:number}[] = [];
+    const kept = eligible.filter(row=>{
+      const last = eligible.findLast(other=>other.email===row.email && other.step===row.step)!;
+      if (last===row) return true;
+      superseded.push({index:row.index,byIndex:last.index});
       return false;
     });
     await this.db.batch([
@@ -162,8 +170,8 @@ export class SwitchOnRepository {
       ...(input.summary!==undefined || input.needs || input.replace ? [this.db.prepare(`INSERT INTO send_proposal_notes(singleton,summary,needs_json,noted_by,noted_at) VALUES(1,?1,COALESCE(?2,'[]'),?3,?4)
         ON CONFLICT(singleton) DO UPDATE SET summary=${input.replace ? '?1' : 'COALESCE(?1,summary)'},needs_json=${input.replace ? "COALESCE(?2,'[]')" : 'COALESCE(?2,needs_json)'},noted_by=?3,noted_at=?4`)
         .bind(input.summary??null,input.needs ? JSON.stringify(input.needs) : null,actor.agent,at)] : []),
-      audit(this.db,actor.operatorId,'switch_on.proposed','send_proposal','plan',{proposals:kept.length,replaced:Boolean(input.replace)}),
+      audit(this.db,actor.operatorId,'switch_on.proposed','send_proposal','plan',{proposals:kept.length,superseded:superseded.length,replaced:Boolean(input.replace)}),
     ]);
-    return {saved:kept.map(row=>row.email),refused};
+    return {saved:kept.map(row=>row.email),refused,superseded};
   }
 }

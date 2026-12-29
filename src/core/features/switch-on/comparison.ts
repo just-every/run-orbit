@@ -3,16 +3,16 @@ import {activeSuppressionTokens,privacyMatcher} from '../records/suppression';
 import {customerSignalSql} from '../signals/test-events';
 import {shownState} from '../outreach/approved-wait';
 import {RecordError} from '../records/shared';
-import {planScope,type ActualSend,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
+import {planScope,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
+import {logHistory,nameKey,type LoggedRow} from './log-history';
 import {readOldTool} from './old-tool';
 import {parsed,SwitchOnRepository} from './repository';
-import {combinedStatus} from './send-log';
 
 const mostPlanned = 1000;
 
 interface PlannedRow {kind:PlannedSend['kind'];id:string;email:string;name:string|null;step:string|null;send_at:string|null;subject:string;body:string;reason:string|null;by:string|null;draft_id:string|null;stale:string|null;saved_at:string}
 interface ContactRow {id:string;name:string|null;email_key:string|null;contactability:string;company:string|null}
-interface SentRow {id:string;contact_id:string|null;email:string|null;at:string|null;day_only:number;subject:string|null;body:string|null;step:string|null;campaign:string|null;status:string|null;log:string|null;fingerprint:string|null}
+interface SentRow {id:string;contact_id:string|null;email:string|null;at:string|null;subject:string|null;body:string|null;status:string|null}
 
 /** Saved proposals beside the drafts and scheduled messages Orbit already holds. A draft counts while it could still be sent. */
 const stores = [['drafts','outbound_messages'],['record_mail_drafts','record_mail_outbound_messages']] as const;
@@ -27,7 +27,7 @@ const plannedSql = `SELECT 'proposal' AS kind,id,email_key AS email,name,step,se
 
 const keyOf = (email:string) => { try { return contactEmailKey(email); } catch { return null; } };
 
-/** What would be sent, person by person, beside what already was. Read only. */
+/** Plans and recorded history by linked contact or mailbox. Read only. */
 export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:boolean, now = new Date()):Promise<SwitchOnPlan> {
   const {emails,period} = parsed(planScope,raw), logs = await new SwitchOnRepository(db).logs(), asOf = now.toISOString();
   if (period && period.to>asOf) throw new RecordError(400,`The period must already have ended. It is now ${asOf}.`);
@@ -38,7 +38,7 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
   const asked = emails?.map(email=>contactEmailKey(email)!) ?? inPeriod ?? null, only = asked ? JSON.stringify(asked) : null;
   const filter = 'WHERE (?1 IS NULL OR email IN(SELECT value FROM json_each(?1)))';
   const [planned,total,notes] = await Promise.all([
-    all<PlannedRow>(`SELECT * FROM (${plannedSql}) ${filter} ORDER BY email NOT IN(SELECT email_key FROM outside_sends),send_at IS NULL,send_at,email LIMIT ${mostPlanned}`,only),
+    all<PlannedRow>(`SELECT * FROM (${plannedSql}) ${filter} ORDER BY email NOT IN(SELECT email_key FROM outside_sends),send_at IS NULL,send_at,email,step,kind,id LIMIT ${mostPlanned}`,only),
     db.prepare(`SELECT count(*) AS n FROM (${plannedSql}) ${filter}`).bind(only).first<number>('n'),
     db.prepare('SELECT summary,needs_json,noted_by,noted_at FROM send_proposal_notes').first<{summary:string|null;needs_json:string;noted_by:string|null;noted_at:string}>(),
   ]);
@@ -59,71 +59,74 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
   for (const alias of aliases) if (!contactOf.has(alias.email)) contactOf.set(alias.email,byId.get(alias.contact)!);
 
   const people = new Map<string,PlannedPerson>();
-  const person = (email:string, contactId?:string|null, name?:string|null) => {
+  const person = (email:string, contactId?:string|null) => {
     const contact = contactId ? byId.get(contactId) : contactOf.get(email), key = contact?.id ?? email;
     let entry = people.get(key);
     if (!entry) {
-      entry = {key,email:contact?.email_key ?? email,name:contact?.name ?? name ?? null,company:contact?.company ?? null,contactId:contact?.id ?? null,
+      entry = {key,email:contact?.email_key ?? email,name:contact?.name ?? null,company:contact?.company ?? null,contactId:contact?.id ?? null,
+        identity:contact ? 'contact' : 'mailbox',
         standing:'unknown',blocked:contact?.contactability==='do_not_contact' ? 'Marked do not contact' : null,
         blockedSince:null,customerSince:customers.get(contact?.id ?? '') ?? null,planned:[],actual:[],replies:[]};
       people.set(key,entry);
     }
-    entry.name ??= name ?? null;
     return entry;
   };
   const starts = logs.flatMap(log=>log.coveredFrom ?? []).sort(), ends = logs.flatMap(log=>log.coveredTo ?? []).sort();
   const coverage = logs.length ? {from:starts[0] ?? null,to:ends.at(-1) ?? null} : null;
   for (const email of asked ?? []) person(email);
-  for (const row of planned) person(keyOf(row.email) ?? row.email,null,row.name).planned.push({
-    kind:row.kind,id:row.id,step:row.step ?? '',sendAt:row.send_at,subject:row.subject,body:row.body,reason:row.reason,by:row.by,draftId:row.draft_id,needsReview:row.stale,savedAt:row.saved_at,
+  for (const row of planned) person(keyOf(row.email) ?? row.email).planned.push({
+    kind:row.kind,id:row.id,name:row.name,step:row.step ?? '',sendAt:row.send_at,subject:row.subject,body:row.body,reason:row.reason,by:row.by,draftId:row.draft_id,needsReview:row.stale,savedAt:row.saved_at,
     afterLog:Boolean(coverage && (!coverage.to || (row.send_at && row.send_at<asOf ? row.send_at : asOf)>coverage.to)),
   });
 
   const keys = JSON.stringify([...new Set([...JSON.parse(wanted) as string[],...contacts.flatMap(contact=>contact.email_key ?? []),...aliases.map(alias=>alias.email)])]);
-  const plain = "0 AS day_only,NULL AS step,NULL AS campaign,NULL AS log,NULL AS fingerprint";
   const linked = "JOIN signal_links l ON l.signal_id=s.id AND l.record_type='contact' WHERE l.record_id IN(SELECT value FROM json_each(?))";
   const imported = "FROM timeline_entries t JOIN timeline_entry_records l ON l.timeline_entry_id=t.id AND l.record_type='contact' WHERE t.kind='import.email' AND l.record_id IN(SELECT value FROM json_each(?))";
   const [logged,orbit,mailbox,oldCrm,byHand,replies] = await Promise.all([
-    all<SentRow>(`SELECT s.id,s.contact_id,s.email_key AS email,s.sent_at AS at,s.day_only,s.subject,s.body,s.step,s.campaign,s.status,l.name AS log,s.fingerprint
-      FROM outside_sends s JOIN outside_send_logs l ON l.id=s.log_id WHERE s.email_key IN(SELECT value FROM json_each(?1)) OR s.contact_id IN(SELECT value FROM json_each(?2)) ORDER BY l.loaded_at,s.id`,keys,ids),
-    all<SentRow>(stores.map(([,messages])=>`SELECT m.id,m.contact_id,lower(trim(m.recipient_email)) AS email,COALESCE(m.first_attempt_at,m.approved_at) AS at,m.subject,m.body,m.state AS status,${plain}
+    all<LoggedRow>(`SELECT s.id,s.contact_id,s.email_key AS email,s.name,s.sent_at AS at,s.day_only,s.subject,s.body,s.step,s.campaign,s.status,l.name AS log,s.log_id,s.fingerprint
+      FROM outside_sends s JOIN outside_send_logs l ON l.id=s.log_id WHERE s.email_key IN(SELECT value FROM json_each(?1)) OR s.contact_id IN(SELECT value FROM json_each(?2)) ORDER BY l.loaded_at,l.id,s.row_number,s.id`,keys,ids),
+    all<SentRow>(stores.map(([,messages])=>`SELECT m.id,m.contact_id,lower(trim(m.recipient_email)) AS email,COALESCE(m.first_attempt_at,m.approved_at) AS at,m.subject,m.body,m.state AS status
       FROM ${messages} m WHERE m.state IN('queued','reconciling','accepted','delivered','bounced','delivery-unknown')
         AND (m.contact_id IN(SELECT value FROM json_each(?1)) OR lower(trim(m.recipient_email)) IN(SELECT value FROM json_each(?2)))`).join(' UNION ALL '),ids,keys),
-    all<SentRow>(`SELECT s.id,l.record_id AS contact_id,NULL AS email,s.occurred_at AS at,s.subject,NULL AS body,NULL AS status,${plain} FROM signals s ${linked} AND s.type='email.sent' AND ${customerSignalSql()}`,ids),
-    all<SentRow>(`SELECT t.id,l.record_id AS contact_id,NULL AS email,t.occurred_at AS at,json_extract(t.payload_json,'$.subject') AS subject,json_extract(t.payload_json,'$.text') AS body,NULL AS status,${plain}
+    all<SentRow>(`SELECT s.id,l.record_id AS contact_id,NULL AS email,s.occurred_at AS at,s.subject,NULL AS body,NULL AS status FROM signals s ${linked} AND s.type='email.sent' AND ${customerSignalSql()}`,ids),
+    all<SentRow>(`SELECT t.id,l.record_id AS contact_id,NULL AS email,t.occurred_at AS at,json_extract(t.payload_json,'$.subject') AS subject,json_extract(t.payload_json,'$.text') AS body,NULL AS status
       ${imported} AND json_extract(t.payload_json,'$.direction') IS NOT 'received'`,ids),
-    all<SentRow>(`SELECT t.id,NULL AS contact_id,lower(trim(json_extract(t.payload_json,'$.recipient'))) AS email,t.occurred_at AS at,json_extract(t.payload_json,'$.subject') AS subject,json_extract(t.payload_json,'$.body') AS body,NULL AS status,${plain}
+    all<SentRow>(`SELECT t.id,NULL AS contact_id,lower(trim(json_extract(t.payload_json,'$.recipient'))) AS email,t.occurred_at AS at,json_extract(t.payload_json,'$.subject') AS subject,json_extract(t.payload_json,'$.body') AS body,NULL AS status
       FROM timeline_entries t WHERE t.kind='draft.sent-by-hand' AND lower(trim(json_extract(t.payload_json,'$.recipient'))) IN(SELECT value FROM json_each(?))`,keys),
     all<{contact_id:string;at:string}>(`SELECT l.record_id AS contact_id,s.received_at AS at FROM signals s ${linked} AND s.type='email.replied' AND ${customerSignalSql()}
       UNION ALL SELECT l.record_id,t.occurred_at ${imported} AND json_extract(t.payload_json,'$.direction')='received' ORDER BY 2`,ids,ids),
   ]);
-  const seen = new Map<string,ActualSend>(), reached = new Set(JSON.parse(keys) as string[]);
+  const logsFor = new Map<PlannedPerson,LoggedRow[]>(), reached = new Set(JSON.parse(keys) as string[]);
   // A send can belong to whoever holds the address now and to the contact who held it when it went.
-  const holders = (row:SentRow) => [...new Set([...(row.contact_id && byId.has(row.contact_id) ? [person('',row.contact_id)] : []),...(!row.contact_id || reached.has(row.email ?? '') ? [person(row.email ?? '')] : [])])];
-  for (const [source,rows] of [['log',logged],['mailbox',mailbox],['old_crm',oldCrm],['by_hand',byHand],['orbit',orbit]] as const) for (const row of rows) {
-    for (const entry of source==='log' ? holders(row) : [person(row.email ?? '',row.contact_id)]) {
-    const key = row.fingerprint && entry.key+':'+row.fingerprint;
+  for (const row of logged) {
+    const holders = new Set<PlannedPerson>();
+    if (row.contact_id && byId.has(row.contact_id)) holders.add(person('',row.contact_id));
+    if (!row.contact_id || reached.has(row.email)) holders.add(person(row.email));
+    for (const entry of holders) {
+      const rows = logsFor.get(entry) ?? [];
+      rows.push(row);
+      logsFor.set(entry,rows);
+    }
+  }
+  for (const [entry,rows] of logsFor) entry.actual = logHistory(rows);
+  for (const [source,rows] of [['mailbox',mailbox],['old_crm',oldCrm],['by_hand',byHand],['orbit',orbit]] as const) for (const row of rows) {
+    const entry = person(row.email ?? '',row.contact_id);
     const at = row.at ? new Date(row.at).toISOString() : null;
     // A script that sends through a connected mailbox, or that the old CRM recorded, appears in both the log and there. Show it once.
     if ((source==='mailbox' || source==='old_crm') && entry.actual.some(send=>send.source==='log' && send.subject===row.subject && send.at && at && Math.abs(Date.parse(send.at)-Date.parse(at))<600_000)) continue;
-    // Two exports of the same send can carry different columns. Same person, same moment: keep the fuller one.
-    const kept = (key && seen.get(key)) || (source==='log' && at && !row.day_only && entry.actual.find(send=>send.source==='log' && send.at===at && !send.dayOnly && (!send.subject || !row.subject || send.subject===row.subject)));
-    if (kept) {
-      for (const field of ['subject','body','step','campaign'] as const) kept[field] ??= row[field];
-      kept.status = combinedStatus(kept.status,row.status);
-      if (key) seen.set(key,kept);
-      continue;
-    }
-    const send = {source,id:row.id,at,dayOnly:Boolean(row.day_only),subject:row.subject,body:row.body,step:row.step,campaign:row.campaign,status:row.status,log:row.log};
-    entry.actual.push(send);
-    if (key) seen.set(key,send);
-    }
+    entry.actual.push({source,id:row.id,at,dayOnly:false,name:null,subject:row.subject,body:row.body,step:null,campaign:null,status:row.status,log:null});
   }
   for (const reply of replies) people.get(reply.contact_id)?.replies.push(new Date(reply.at).toISOString());
 
   const stopped = await activeSuppressionTokens(db,true), match = stopped.size ? await privacyMatcher(db,[]) : null;
   const result = [...people.values()];
   for (const entry of result) {
+    // Compare the original labels, even where repeated exports describe one send.
+    const names = [entry.name,...entry.planned.map(send=>send.name),...(logsFor.get(entry) ?? []).map(row=>row.name)];
+    if (new Set(names.flatMap(name=>name ? [nameKey(name)] : [])).size>1) {
+      entry.identity = 'ambiguous';
+      entry.name = null;
+    } else if (entry.planned.every(send=>send.name) && entry.actual.every(send=>send.name)) entry.name ??= entry.planned[0]?.name ?? null;
     entry.actual.sort((a,b)=>(a.at ?? '').localeCompare(b.at ?? ''));
     entry.standing = entry.actual.some(send=>send.source!=='orbit') ? 'contacted' : logs.length ? 'not_in_log' : 'unknown';
     const since = match ? (await match(entry.email)).flatMap(token=>stopped.get(token) ?? []).sort()[0] : undefined;

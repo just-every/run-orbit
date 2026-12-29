@@ -65,6 +65,8 @@ function reach(logs:SwitchOnPlan['logs'], {from,to}:Period) {
 export function replay(plan:SwitchOnPlan, period:Period, links:{page:string;contact:(id:string)=>string}):Replay {
   if (plan.counts.shown<plan.counts.sends) throw new RecordError(400,'Too many planned emails touch this period to compare them all. Name a shorter period.');
   const cases = plan.people.map(person=>look(person,period)).filter(item=>item.old.length || item.planned.length);
+  const shared = cases.some(item=>item.person.identity==='ambiguous');
+  const overlap = cases.some(item=>item.old.some(send=>send.possibleOverlap));
   const covered = reach(plan.logs,period), logged = covered!=='none', hasPlan = cases.some(item=>item.planned.length);
   const unread = plan.logs.reduce((sum,log)=>sum+new Set(log.reading.reports.flatMap(report=>['refused','partial'].includes(report.kind) ? report.rows : [])).size,0);
   // Only then is a count of what the scripts did a total. Otherwise it is what is known.
@@ -97,17 +99,20 @@ export function replay(plan:SwitchOnPlan, period:Period, links:{page:string;cont
   ];
 
   // The end is not included, so a period up to midnight ends on the day before.
-  const span = `From ${day(period.from)} to ${day(new Date(Date.parse(period.to)-1).toISOString())} (UTC)`, mark = (n:number, words:string) => n ? words : '';
+  const span = `From ${day(period.from)} to ${day(new Date(Date.parse(period.to)-1).toISOString())} (UTC)`, mark = (condition:number|boolean, words:string) => condition ? words : '';
   const saved = cases.flatMap(item=>item.person.planned.flatMap(send=>send.sendAt && send.sendAt>=period.from && send.sendAt<period.to ? [send.savedAt] : [])).sort().at(-1);
-  const theirs = wrote ? `your scripts wrote to ${whole ? '' : 'at least '}${people(wrote)}${mark(stopped,`, ${stopped} of whom ${stopped===1 ? 'was' : 'were'} already marked not to contact`)}` : `${whole ? 'your log shows' : 'what could be read of your log shows'} nobody written to`;
-  const ours = `Orbit would have written to ${people(wouldWrite)}${mark(held,` and held ${held} back for you to decide`)}`;
-  const headline = logged && hasPlan ? `${span}, ${theirs}, while ${ours}${mark(total(missed),`; ${people(total(missed))} who replied ${total(missed)===1 ? 'was' : 'were'} not in Orbit's plan`)}.`
+  const recipients = (n:number) => shared ? count(n,'mailbox or linked contact','mailboxes or linked contacts') : people(n);
+  const theirs = wrote ? `your scripts wrote to ${whole ? '' : 'at least '}${recipients(wrote)}${mark(stopped,`, ${stopped} already marked not to contact`)}` : `${whole ? 'your log shows' : 'what could be read of your log shows'} nobody written to`;
+  const ours = `Orbit would have written to ${recipients(wouldWrite)}${mark(held,` and held ${held} back for you to decide`)}`;
+  const headline = logged && hasPlan ? `${span}, ${theirs}, while ${ours}${mark(total(missed),`. Orbit had no plan for ${recipients(total(missed))} with a recorded reply`)}.`
     : logged ? `${span}, ${theirs}, but what Orbit would have sent is unknown because no emails are planned for those dates.`
     : hasPlan ? `${span}, ${ours}, but no log of what your scripts sent covers those dates, so who had already been written to is unknown.`
     : `${span}, Orbit has no log of what your scripts sent and no planned emails, so there is nothing to compare yet.`;
 
   return {
-    basis:'replay',period:{from:period.from,to:period.to},ran_at:plan.asOf,cases:cases.length,headline,measures,
+    basis:'replay',period:{from:period.from,to:period.to},ran_at:plan.asOf,cases:cases.length,measures,
+    headline:headline + mark(shared,' Names differ for at least one mailbox. The number of individuals is uncertain.')
+      + mark(overlap,' Some reports may overlap. Check the original files before counting separate sends.'),
     examples:choose(cases.map(item=>example(item,{logged,whole,hasPlan,missed:missed(item),fewer,contact:links.contact}))),
     not_compared:[
       !logged ? 'No log of what your scripts sent covers these dates, so who was already written to is unknown, not clear.'
@@ -141,7 +146,8 @@ function example(item:Look, {logged,whole,hasPlan,missed,fewer,contact}:Facts):R
   if (customerOld.length || customerNew.length) return say(1,'Written to when already a customer',{at:(customerOld[0] ?? customerNew[0])!.at,better:fewer(customerOld.length ? 1 : 0,customerNew.length ? 1 : 0),
     note:`Their first won deal closed on ${day(person.customerSince!)}.${customerNew.length ? ' Orbit does not hold an email back for this by itself.' : ''}`});
   const spaced = (side:string|null, sends:Email[], close:boolean) => sends.length>1 ? `${side}, ${close ? 'two within a day' : 'more than a day apart'}` : side;
-  if (twice || twiceNew) return say(2,'Two emails to the same person within a day',{old:spaced(base.old,old,twice),new:spaced(base.new,mine,twiceNew),better:fewer(twice ? 1 : 0,twiceNew ? 1 : 0)});
+  if (twice || twiceNew) return say(2,person.contactId ? 'Two entries for one linked contact within a day' : 'Two entries for one mailbox within a day',
+    {old:spaced(base.old,old,twice),new:spaced(base.new,mine,twiceNew),better:fewer(twice ? 1 : 0,twiceNew ? 1 : 0)});
   if (missed) return say(3,'Replied to your email, and Orbit had no plan to write',{better:'old',note:'A reported or linked reply does not tell us whether the answer was yes or whether they would have replied to Orbit.'});
   if (person.blocked) return say(old.length || mine.length ? 4 : 6,old.length || mine.length ? 'Now marked not to contact, but not known at the time' : 'Planned, but marked not to contact',
     {note:person.blockedSince ? `Orbit recorded the stop on ${day(person.blockedSince)}.` : 'Orbit holds no date for this.'});

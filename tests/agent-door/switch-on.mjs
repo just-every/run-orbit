@@ -179,7 +179,7 @@ try {
   await expect(page.getByText('Orbit cannot tell who your old tool has already written to')).toBeVisible();
   await look('1-nothing-loaded');
   await page.getByLabel(/Export from your old tool/).setInputFiles({name: 'march-script.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)});
-  await expect(page.getByRole('heading', {name: /5 sends to 5 people, from 9 rows/})).toBeVisible();
+  await expect(page.getByRole('heading', {name: '5 sends to 5 addresses, from 9 rows', exact: true})).toBeVisible();
   await look('2-preview');
   await page.getByRole('button', {name: 'Load 5 sends'}).click();
   await expect(page.getByText('Loaded 5 sends from march-script.csv.')).toBeVisible();
@@ -353,6 +353,62 @@ try {
     'z@logs.example.test,yes,soft bounce', 'ana@alder.example.test,no,suppressed'].join('\n'), true);
   assert.deepEqual([flags.sends, flags.stopped, flags.stopRows], [2, 1, [2]]);
   assert.deepEqual(reported(flags)['refused: this person was erased from Orbit'], [5]);
+
+  // One mailbox, two intended recipients. Only the last eligible proposal for a step survives.
+  const orders = 'orders@loom.example.test', subject = 'Winter samples', sent = '2026-12-27T09:15:00Z';
+  const fern = {...proposal(orders, 'Follow-up', '2026-12-30T09:15:00Z', subject), name: 'Fern Vale'};
+  const ivo = {...fern, name: 'Ivo Glen', sendAt: '2026-12-30T10:15:00Z'};
+  const others = [1, 2, 3, 4, 5].map(n => ({...fern, email: `desk${n}@loom.example.test`, name: `Desk ${n}`}));
+  const batch = await tool('orbit.switch_on.propose', {proposals: [fern, ivo, ...others]});
+  assert.deepEqual([batch.saved, batch.refused, batch.superseded], [6, [], [{index: 0, byIndex: 1}]]);
+  const loom = plan => plan.people.filter(p => p.email.endsWith('@loom.example.test'));
+  const ordersEntry = plan => plan.people.find(p => p.email === orders);
+  const first = await request('GET', '/api/v1/switch-on');
+  assert.equal(loom(first).flatMap(p => p.planned).length, 6);
+  assert.deepEqual(ordersEntry(first).planned.map(p => [p.name, p.sendAt]), [[ivo.name, '2026-12-30T10:15:00.000Z']]);
+  const added = await tool('orbit.switch_on.propose', {proposals: [{...fern, step: 'Warp follow-up'}]});
+  assert.deepEqual([added.saved, ordersEntry(added).identity], [1, 'ambiguous']);
+
+  const history = ['To,Name,Sent At,Subject,Body,Step,Campaign,Status',
+    `${orders},Fern Vale,${sent},${subject},Warp card,Warp one,Red,Sent`,
+    `${orders},Ivo Glen,${sent},${subject},Weft card,Weft one,Blue,Sent`,
+    ...others.slice(0, 2).map(p => `${p.email},,${sent},Other samples,Other card,One,Green,Sent`)].join('\n');
+  for (const preview of [true, false]) assert.equal((await load('loom.csv', history, preview)).sends, 4);
+  const ownerPlan = () => request('GET', '/api/v1/switch-on'), agentPlan = () => tool('orbit.switch_on.read', {}, 'prospects:read');
+  const owner = await ownerPlan(), agent = await agentPlan();
+  for (const plan of [owner, agent]) {
+    assert.equal(loom(plan).flatMap(p => p.actual).length, 4);
+    assert.ok(loom(plan).every(p => !p.contactId && p.planned.every(s => s.kind === 'proposal') && p.actual.every(s => s.source === 'log')));
+    const shared = ordersEntry(plan);
+    assert.deepEqual([shared.name, shared.identity, shared.standing], [null, 'ambiguous', 'contacted']);
+    assert.deepEqual(shared.planned.map(p => [p.name, p.step]), [[fern.name, 'Warp follow-up'], [ivo.name, 'Follow-up']]);
+    assert.deepEqual(shared.actual.map(s => [s.step, s.campaign]), [['Warp one', 'Red'], ['Weft one', 'Blue']]);
+  }
+  assert.deepEqual(ordersEntry(owner).actual.map(s => [s.name, s.body]), [[fern.name, 'Warp card'], [ivo.name, 'Weft card']]);
+  assert.ok([...ordersEntry(agent).planned, ...ordersEntry(agent).actual].every(s => !('body' in s)));
+  assert.ok(ordersEntry(agent).actual.every(s => !('name' in s)));
+  assert.deepEqual(loom(await ownerPlan()), loom(owner));
+  assert.deepEqual(loom(await agentPlan()), loom(agent));
+  await page.goto(origin + '/app/settings/mail/switch-on?email=' + orders);
+  await expect(page.getByRole('heading', {name: '2 emails planned for 1 mailbox'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: orders})).toBeVisible();
+  await expect(page.getByText('Names differ for this mailbox.')).toBeVisible();
+  for (const person of [fern, ivo]) await expect(page.getByText('Proposed for ' + person.name)).toBeVisible();
+  await look('8-shared-mailbox');
+  const period = await replay('2026-12-27T09:00:00Z', '2026-12-27T10:00:00Z');
+  assert.match(period.headline, /number of individuals is uncertain/);
+  assert.ok(period.examples.some(item => item.title === 'Two entries for one mailbox within a day'));
+  assert.doesNotMatch(JSON.stringify(period), /@|Fern|Ivo|Winter samples|Warp card|Weft card/);
+
+  // A thinner export can identify one send or fit both. Never guess which one got the reply.
+  await load('red.csv', `To,Sent At,Campaign,Status\n${orders},${sent},Red,Replied`);
+  assert.deepEqual((await read(orders)).actual.map(s => [s.campaign, s.status]), [['Red', 'Replied'], ['Blue', 'Sent']]);
+  await load('partial.csv', `To,Sent At,Subject\n${orders},${sent},${subject}`);
+  assert.equal((await read(orders)).actual.filter(s => s.possibleOverlap).length, 1);
+  const screened = await tool('orbit.switch_on.propose', {proposals: [
+    {...fern, email: orders.toUpperCase()}, ivo, {...fern, body: 'ana@alder.example.test'}]});
+  assert.deepEqual([screened.saved, screened.superseded, screened.refused.map(r => r.index)], [1, [{index: 0, byIndex: 1}], [2]]);
+  assert.ok(ordersEntry(screened).possibleOverlap);
   assert.equal(outbound, 0);
   assert.deepEqual(problems, []);
   console.log('Switch-on proof passed');

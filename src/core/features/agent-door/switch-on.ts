@@ -33,13 +33,14 @@ export function switchOnTools(bindings:PlatformBindings) {
   }
   async function read(emails:string[]|undefined, ctx:ToolContext) {
     const plan = await readSwitchOnPlan(bindings.DB,emails ? {emails} : {},Boolean(customerSender(bindings)),new Date(ctx.now()));
-    // The words of past sends stay on the owner's page. A manager needs who, when and which step.
+    // Bodies and recipient names from imported history stay on the owner's page.
     return {...plan,page:page(),people:plan.people.map(person=>({...person,
-      planned:person.planned.map(({body:_,...send})=>send),actual:person.actual.map(({body:_,...send})=>send)}))};
+      planned:person.planned.map(({body:_,name,...send})=>send.kind==='proposal' ? {...send,name} : send),
+      actual:person.actual.map(({body:_,name:_name,...send})=>send)}))};
   }
   return [defineTool({
     name:'orbit.switch_on.read',title:'Review existing plans and contact history',
-    description:'Compare plans, drafts and scheduled mail with earlier sends. Check blocked separately from standing. A stop can apply without a send. unknown means no log is loaded, not_in_log means no outside send was found. Neither grants permission.',
+    description:'Compare plans, drafts and scheduled mail with recorded sends. A mailbox may be shared. An ambiguous identity means names differ. Check possibleOverlap against the original files. Proposals do not queue mail and a log does not prove delivery. Check blocked separately from standing. A stop can apply without a send. unknown means no log is loaded, not_in_log means no outside send was found. Neither grants permission.',
     scope:prospectEvidenceScopes.read,readOnly:true,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
     inputSchema:input(planQuery),outputSchema:resultSchema({asOf:text,senderReady:{type:'boolean'},logs:items,people:items,counts:part,coverage:partOrNull,oldTool:partOrNull,notes:partOrNull,page:text}),classify:standard,
     run:async (args,ctx)=>{ await new AgentAccess(bindings,ctx).fullOperator(); return {result:await read(args.emails as string[]|undefined,ctx)}; },
@@ -58,17 +59,21 @@ export function switchOnTools(bindings:PlatformBindings) {
     },
   }),defineTool({
     name:'orbit.switch_on.propose',title:'Proposed email plan',
-    description:'Save proposed emails for review. The same address and step replaces an earlier proposal. replace: true clears the plan first. Nothing is sent.',
+    description:'Save proposed emails for review. The last eligible proposal for each address and step wins. saved counts survivors in this batch. superseded gives each earlier index and its winning byIndex, starting at zero. replace: true clears the plan first. Nothing is sent or scheduled.',
     scope:prospectEvidenceScopes.write,readOnly:false,classes:['standard'],clauses:['PROSPECT-008'],
-    inputSchema:input(proposalInput),reads:intakeReads(bindings),outputSchema:resultSchema({saved:whole,refused:items,people:items,page:text}),classify:standard,
+    inputSchema:input(proposalInput),reads:intakeReads(bindings),outputSchema:resultSchema({saved:whole,refused:items,
+      superseded:{type:'array',items:resultSchema({index:whole,byIndex:whole})},people:items,page:text}),classify:standard,
     summary:async args=>{ const list = (args.proposals ?? []) as {email?:string;step?:string}[];
-      return {target:{name:'Proposed sends'},items:[`${list.length} proposed send${list.length===1 ? '' : 's'}. Nothing is sent.`,...await intakeItems(bindings.DB,list,item=>`${item.email} · ${item.step ?? 'First email'}`)]}; },
+      return {target:{name:'Proposed sends'},items:[`${list.length} proposed send${list.length===1 ? '' : 's'}. Only the last eligible entry per address and step is kept. Nothing is sent or scheduled.`,...await intakeItems(bindings.DB,list,item=>`${item.email} · ${item.step ?? 'First email'}`)]}; },
     run:async (args,ctx)=>{
       const {repository,by} = await writer(ctx), {idempotency_key:_,...plan} = args;
-      const {saved,refused} = await repository.propose(plan,by);
-      const people = saved.length ? (await read([...new Set(saved)],ctx)).people.map(({email,standing,blocked,actual,planned})=>({
-        email,standing,blocked,sentBefore:actual.length,lastSentAt:actual.at(-1)?.at ?? null,afterLog:planned.some(send=>send.afterLog)})) : [];
-      return {result:{saved:saved.length,refused,people,page:page()},did:`Saved ${saved.length} proposed send${saved.length===1 ? '' : 's'}. Nothing was sent.`};
+      const {saved,refused,superseded} = await repository.propose(plan,by);
+      // Warn a proposer about ambiguity without disclosing names or whether a contact exists.
+      const people = saved.length ? (await read([...new Set(saved)],ctx)).people.map(({email,identity,standing,blocked,actual,planned})=>({
+        email,standing,blocked,...(identity==='ambiguous' ? {identity} : {}),sentBefore:actual.length,possibleOverlap:actual.some(send=>send.possibleOverlap),
+        lastSentAt:actual.at(-1)?.at ?? null,afterLog:planned.some(send=>send.afterLog)})) : [];
+      return {result:{saved:saved.length,refused,superseded,people,page:page()},
+        did:`Saved ${saved.length} proposed send${saved.length===1 ? '' : 's'}.${superseded.length ? ` ${superseded.length} superseded in this batch.` : ''} Nothing was sent or scheduled.`};
     },
   }),defineTool({
     name:'orbit.switch_on.load_sends',title:'Send log intake',

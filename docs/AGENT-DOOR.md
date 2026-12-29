@@ -1787,7 +1787,23 @@ even if policy now asks for approval.
 
 For a saved plan, `orbit.switch_on.read` (`prospects:read`) shows `blocked`
 and `standing` separately. A stop can apply even with no recorded sends.
-`orbit.switch_on.propose` saves a plan for review. Check before replacing it.
+Each entry in `people` groups a linked contact (`identity: "contact"`) or
+a mailbox (`"mailbox"`). When names differ, `identity` is `"ambiguous"` and
+the group name is empty. Check the name on each proposal. Prior contact
+at a shared address cannot establish who received the mail.
+
+`orbit.switch_on.propose` saves a plan for review without scheduling or
+sending it. The last eligible proposal for the same address and step wins.
+`saved` counts the proposals kept from this batch. In `superseded`, each
+`index` points to an earlier input and `byIndex` to the one kept. Both
+start at zero, as does `refused[].index`. Check before using `replace: true`,
+which clears previous proposals and notes.
+
+`actual` shows recorded history. A log entry alone cannot prove delivery.
+Repeated exports can fill in missing details. If `possibleOverlap` is true,
+check the original files with the owner. The proposer’s `sentBefore` counts
+history entries, which can include unresolved copies. Message bodies and
+names from the send log stay on the owner’s page.
 
 When checking earlier reports, `refused` means a row was left out,
 `partial` means some fields were unreadable and `repeated` means a send

@@ -46,7 +46,7 @@ export interface Actor {operatorId:string;agent:string|null}
 
 export type Standing = 'contacted'|'unknown'|'not_in_log';
 export interface PlannedSend {
-  kind:'proposal'|'draft'|'scheduled'; id:string; step:string; sendAt:string|null;
+  kind:'proposal'|'draft'|'scheduled'; id:string; name:string|null; step:string; sendAt:string|null;
   subject:string; body:string; reason:string|null; by:string|null; draftId:string|null; needsReview:string|null; savedAt:string;
   /** The send falls after the last thing any loaded log covers. */
   afterLog:boolean;
@@ -54,9 +54,15 @@ export interface PlannedSend {
 export interface ActualSend {
   source:'log'|'mailbox'|'old_crm'|'by_hand'|'orbit'; id:string; at:string|null; dayOnly:boolean;
   subject:string|null; body:string|null; step:string|null; campaign:string|null; status:string|null; log:string|null;
+  /** Recipient label in the file, for the owner's comparison only. */
+  name:string|null;
+  /** A partial report could describe more than one of the other sends. */
+  possibleOverlap?:boolean;
 }
 export interface PlannedPerson {
   key:string; email:string; name:string|null; company:string|null; contactId:string|null;
+  /** A mailbox or a name in a file does not identify who received the mail. */
+  identity:'contact'|'mailbox'|'ambiguous';
   standing:Standing; blocked:string|null;
   /** When Orbit recorded the stop, which can be later than when they said it. Null when it holds no date. */
   blockedSince:string|null;
