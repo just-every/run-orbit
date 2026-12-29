@@ -2,7 +2,9 @@
 
 Orbit is the Sales edition for account selling guided by customer evidence. Its interface keeps stage, owner, score, queue and message state separate. Customer outreach follows the company’s policy and the permission for that customer and channel.
 
-## Start with Orbit 0.4.73
+## Start with Orbit 0.4.74
+
+**How much did you keep from walk-ins?** In Reports → Lead sources, choose **Compare payments** and expand **No recorded source**. A refund changes the amount retained in the week you created the deal. The booked win stays the same. These deals count separately from every named source. [Check the receipts after a correction](RELEASE.md#payments-on-deals-without-a-recorded-source).
 
 **Returning to a deal?** Check NOW and Activity together. A handoff leaves the original seller’s completed reply in history. A new reply can need an answer of its own. After a cancellation and a later move, open the deal to check the new meeting time and the event behind it. [Check the handoff](MIGRATION-RECOVERY.md#check-the-handoff).
 

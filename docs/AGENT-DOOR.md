@@ -1,6 +1,6 @@
 # Agents in Orbit
 
-## Before loading or sending on Orbit 0.4.73
+## Before loading or sending on Orbit 0.4.74
 
 These checks replace earlier blanket warnings. They grant no access or approval.
 
@@ -131,8 +131,10 @@ resume, undo, replay or restore an older copy to investigate.
 [Check receipts and returns with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid)
 for reports through 0.4.70. Activity alone gives no deal or campaign credit.
 A [paused return](../MIGRATION-RECOVERY.md#going-back) to original signed
-0.4.72 with its own lock is for inspection on the same isolated current store
-only. Keep 0116, erasures and every hold. No old writers or setup.
+0.4.73 with its own lock is for inspection on the same isolated current store
+only. It omits retained amounts on the no-source row and its weeks. Check
+the deals in a fresh unfiltered `orbit.sales.list`. Keep 0108, 0116, all
+history, erasures and every hold. No old writers, setup or replay.
 
 Use the [move guide](imports/MOVING.md#check-an-earlier-move) to review an
 earlier move. For file formats see [HubSpot](../tools/hubspot-move.md),

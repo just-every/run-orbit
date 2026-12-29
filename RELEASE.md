@@ -1,6 +1,20 @@
-# Orbit 0.4.73
+# Orbit 0.4.74
 
-29 December 2026 · Previous version 0.4.72
+29 December 2026 · Previous version 0.4.73
+
+## Payments on deals without a recorded source
+
+**How much did you keep from a walk-in?** Open Reports → Lead sources, choose **Compare payments** and expand **No recorded source**. The row and each week now show assigned receipts after refunds. Refresh after a refund or correction. The amount changes in the week you created the deal. The booked win stays the same.
+
+Suppose a customer paid $37 on a deal from a named source and $99 on a separate walk-in. A $19 refund leaves $80 on the walk-in. If the issuer then corrects the original $99 receipt to $94, the walk-in shows **$75 retained** and **$99 booked**. The source total stays **$37**. No source spend is assigned to the walk-in, so its payment net stays unknown. Give no campaign credit.
+
+**Check the same wins.** `orbit.sources.results` still returns booked figures with `reports:read`. With `signals:read` as well, pass `includeRetained: true`. Read `noRecordedSource.retained.amountCents` and the retained amount on each entry in `noRecordedSource.weeks`. For the same dates, page `orbit.sources.deals` with `unattributed: true` and `state: "won"`. Match each deal ID to a fresh `orbit.sales.list` without filters. Check issuer, receipt ID, assignment, currency and refunds against originals. Leave missing, partial or conflicting evidence unresolved.
+
+The original week and the whole row use the same Sales calculation. `retained.netCents` stays `null` for these deals. A missing receipt or an incomplete comparison can also leave `retained.amountCents` unknown. Never substitute the business total or a different deal with the same buyer.
+
+Read [Upgrade and recovery](#upgrade-and-recovery) and [Undo](#undo) before switching.
+
+## Checks carried forward from 0.4.73
 
 **Picking up a deal?** Check NOW and the deal’s Activity. A completed reply stays with the seller who handled it through reassignment and a month away. A new reply has its own signal ID and can still need an answer. A seller with read access to the deal and its linked records can see that a reply arrived. The reply body stays private. When a cancelled meeting moves, the deal shows the new start when known and labels the time of the change. Check the booking ID in the calendar. The earlier cancellation stays in Activity. Check separate bookings separately.
 
@@ -51,7 +65,7 @@ Under isolation, [compare the books with the owner](MIGRATION-RECOVERY.md#check-
 
 With `more: true`, deals or older evidence can be missing. Check the full issuer records. Use `since` only to find recent events. Never add successive totals. A correction or assignment can show the same receipt at its full amount again. A review linking an older event can be missing.
 
-| What you find | How to read it on 0.4.73 |
+| What you find | How to read it on 0.4.74 |
 | --- | --- |
 | An address, signed offer, matching price, contact review or only open deal | Activity can show the match. Without a specific assignment the money appears in `unassigned`. It counts once in `came_in` for the business and on no deal. |
 | The issuer named a deal for that payment ID, or a reviewer selected that receipt and deal | That deal gets the credit. A linked refund for the same issuer and receipt follows it, even if the refund arrived first. Earlier Activity stays in place. |
@@ -74,7 +88,7 @@ The history checks from 0.4.69 still apply. After a merge and erasure you can se
 
 ## Upgrade and recovery
 
-The only new migration since 0.4.72 is `0116_orbit_draft_requests.sql`. Apply it after 0115 and before any updated request or cleanup. No new grant, setting, binding or dependency. Keep rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. The agent door comes from [Base 2b469d4b](https://github.com/runeditrun/base/commit/2b469d4bf9e96730eee0e341d27b7e33b9e53608), an untagged source revision with Orbit’s recorded adaptations.
+There is no new migration since 0.4.73. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` from 0.4.73 after 0115 and before any updated request or cleanup. No new grant, setting, binding or dependency. Keep rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. The agent door comes from [Base 2b469d4b](https://github.com/runeditrun/base/commit/2b469d4bf9e96730eee0e341d27b7e33b9e53608), an untagged source revision with Orbit’s recorded adaptations.
 
 1. Follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Agree on the outage with the owner. [Isolate the installation](#recovery) before switching. Record the commit and source lock, take a fresh private copy while stopped and rehearse separately. For hosted Orbit [record a restore point and ask the owner for a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
 2. Keep old writers stopped. Verify 0116, waiting requests, refusals and erasures. Use one updated writer on the **current store** for the [history check](MIGRATION-RECOVERY.md#check-workflow-history). Keep the minute timer, other schedules, agents, **Process due runs**, approvals, imports and retries paused through reconciliation. A first read can change stored history. Never use Process, Resume, Undo or an approval to find out what happened.
@@ -176,7 +190,9 @@ The moves were tried with invented companies and the documented export shapes, n
 
 A code change cannot restore erased evidence or removed tasks, reopen approvals or undo completed actions. Never replay, resend, clear a stop or reverse migrations. Leave imports and send logs in place.
 
-If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.72 with its own lock on the same isolated current store** for checks only. Preserve 0116, decisions, erasures and every hold. Never re-sign 0.4.72. Reads can write. Stay stopped if writes cannot be excluded.
+If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.73 with its own source lock on the same isolated current store** for checks only. Preserve the 0108 bindings, 0116, all history, decisions, erasures, stops and every hold. Never re-sign 0.4.73. Reads can write. Stay stopped if writes cannot be excluded.
+
+In 0.4.73 the no-source row and its weeks omit retained amounts. Check the same won deal IDs against fresh unfiltered Sales under enforced read-only access. A missing amount cannot be treated as zero. Do not go back to 0.4.72. On that version keep sending, list previews, forms, imports and pulls stopped.
 
 Keep all old writers stopped. Do not run old setup or client commands. Leave timers, agents, Process, imports, decisions and sending paused. Earlier code can lose sight of a refusal, trust a withdrawn source, show a false stop or suggest a completed reply again. Never act on those results. Do not go further back. Return forward isolated and reconcile every intervening effect with the owner.
 

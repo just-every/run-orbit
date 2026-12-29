@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.74 — 2026-12-29
+
+**How much did you keep from a walk-in?** Open Reports → Lead sources, choose **Compare payments** and expand **No recorded source**. The row and each week now show assigned receipts after refunds. Refresh after a refund or correction. The amount changes in the week you created the deal. The booked win stays the same.
+
+Suppose a customer paid $37 on a deal from a named source and $99 on a separate walk-in. A $19 refund leaves $80 on the walk-in. If the issuer then corrects the original $99 receipt to $94, the walk-in shows **$75 retained** and **$99 booked**. The source total stays **$37**. No source spend is assigned to the walk-in, so its payment net stays unknown. Give no campaign credit.
+
+**Check the same wins.** `orbit.sources.results` still returns booked figures with `reports:read`. With `signals:read` as well, pass `includeRetained: true`. Read `noRecordedSource.retained.amountCents` and the retained amount on each entry in `noRecordedSource.weeks`. For the same dates, page `orbit.sources.deals` with `unattributed: true` and `state: "won"`. Match each deal ID to a fresh `orbit.sales.list` without filters. Check issuer, receipt ID, assignment, currency and refunds against originals. Leave missing, partial or conflicting evidence unresolved.
+
+**Upgrade from 0.4.73.** No new migration, permission or dependency. Isolate and drain writers, agents, schedules, imports, decisions and sending. Reconcile in-flight effects at their destinations. Keep a private copy of the stopped installation and its current store, history and source lock. For hosted D1, record a restore point, serving Worker and bindings and arrange a lasting copy with the owner. Keep the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` after 0115 before any updated request or cleanup. Reads can write. Keep every erasure, refusal, stop and hold. Pause unscreened intake and uncertain contact. No rollout.
+
+**Return only for owner-directed inspection.** Use the original signed 0.4.73 with its own source lock on the same isolated current store, paused and read-only. It omits retained amounts on **No recorded source** and its weeks. Check the deals in fresh unfiltered Sales. Preserve all history and migrations. No old setup, writers or key commands. Do not step back to 0.4.72. Keep its restrictions in force there. Never replay work or restore an older copy. If you cannot exclude writes, stay stopped for a forward fix. See RELEASE.md and MIGRATION-RECOVERY.md at this tag.
+
 ## 0.4.73 — 2026-12-29
 
 **Picking up a deal?** Check NOW and the deal’s Activity. A completed reply stays with the seller who handled it through reassignment and a month away. A new reply has its own signal ID and can still need an answer. A seller with read access to the deal and its linked records can see that a reply arrived. The reply body stays private. When a cancelled meeting moves, the deal shows the new start when known and labels the time of the change. Check the booking ID in the calendar. The earlier cancellation stays in Activity. Check separate bookings separately.

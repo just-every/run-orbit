@@ -149,7 +149,7 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 ## Work on Orbit
 
-Orbit 0.4.73 uses the checks below in place of earlier blanket warnings.
+Orbit 0.4.74 uses the checks below in place of earlier blanket warnings.
 These take precedence over generic setup, scheduled work and restore examples.
 Keep `RER_OPEN` private. Local dev also runs a timer.
 
@@ -197,9 +197,17 @@ Keep `RER_OPEN` private. Local dev also runs a timer.
 - Refresh Lead sources after later payments or refunds. Compare payments uses
   the same wins and costs as booked net. Check originals for repeated Activity,
   missing links, possible copies and payout conflicts. Leave gaps open.
-- [Return only to original signed 0.4.72](MIGRATION-RECOVERY.md#going-back)
+- For wins without a source, read `noRecordedSource.retained.amountCents`
+  and each week's retained amount with `includeRetained: true` and the existing
+  `reports:read` and `signals:read` scopes. Use `unattributed: true` and
+  `state: "won"` in `orbit.sources.deals` for the same dates. Check each ID
+  against a fresh unfiltered `orbit.sales.list`. Keep net unknown and give
+  no campaign credit.
+- [Return only to original signed 0.4.73](MIGRATION-RECOVERY.md#going-back)
   with its own lock, paused on the same isolated current store for checks only.
-  Keep 0116, erasures and every hold. No old setup, key commands or writers.
+  That version omits retained amounts on the no-source row and its weeks.
+  Check those deals in fresh unfiltered Sales. Preserve 0108, 0116, erasures,
+  all history and every hold. No old setup, key commands or writers.
   Never replay work or restore an older copy.
 
 Use Node 22.20.0 and pnpm 10.12.4. Read `README.md`, `OPERATIONS.md`,
