@@ -8,7 +8,7 @@ const contactFields=['name','email','phone','job_title','timezone','company_id',
 /** Settings › Data: moving records in, duplicate review and the workspace archive. */
 export function DataArea(){
  return <SettingsArea title="Data">
-  <LinkCard title="Move in" text="Do not load, reload or preview customer, lead or unsubscribe lists. Keep sending off and preserve every stop. Check earlier imports only." href="/app/settings/data/import" action="Check history"/>
+  <LinkCard title="Move in" text="Exclude erased people at source before preview. Review files, mappings and stops." href="/app/settings/data/import" action="Review imports"/>
   <section className="operator-surface settings-card" aria-labelledby="data-duplicates"><h2 id="data-duplicates">Duplicates</h2>
    <p className="settings-card__line">Review contacts or companies with matching names, then merge them.</p>
    <div className="settings-card__actions"><DuplicateReview kind="contact" fields={contactFields}/><DuplicateReview kind="company" fields={companyFields}/></div>

@@ -1,9 +1,8 @@
 # Move a sheet and a mail folder into Orbit
 
-> [!WARNING]
-> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Do not load or reload customer lists. Keep sending off. Preserve every stop.** Skip lead lists, unsubscribe files, send logs, previews, corrected data, automatic pulls and rehearsals with customer data, even if the app offers them. A new source ID can bring back an erased person whose address is still blocked.
+**Before preview or load**, exclude anyone erased at source, including former and alternate addresses, new IDs and linked records. Pause any intake you cannot screen. With no prior erasures you can load lists. Preserve every stop.
 
-Do not make a key for a move. [Stop existing move keys](agent-key.md#the-owners-steps) and keep **Records coming in** off on Agents where available. Leave existing loads and checkpoints alone. Preserve original refusals and bounces privately at their source. Report gaps to the owner without retries or stop exchanges. Do not resume, undo, replay or restore an older copy.
+[Check stops before sending](../MIGRATION-RECOVERY.md#check-stops-and-erased-people) once after updating from 0.4.68 or earlier against originals, including import undo, earlier send logs, all addresses and every sender. Even without erasures, after a temporary then permanent return on one message, verify the actual contact and every sender. In 0.4.72, `stopped: true` can be wrong. Keep affected or uncertain people paused. Never retry, switch channels, recreate someone, reset stops or assume consent.
 
 ## Check an earlier move
 
@@ -11,11 +10,11 @@ After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRAT
 
 Reports from 0.4.68 or 0.4.69 can count one receipt twice. On 0.4.70, a receipt or refund could count on the wrong deal. [Verify each receipt, return and older grouped review with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
 
-Leave the spreadsheet and mailbox in place. Do not export a folder for the [CSV command](csv-move.md), run `plan` or `apply`, or connect the mailbox. Check existing receipts privately with the owner for missing amounts, unassigned work and people marked **Do not contact**.
+Use the [CSV command](csv-move.md) to plan and review the screened folder before applying it. Check existing receipts privately with the owner for missing amounts, unassigned work and people marked **Do not contact**.
 
 ## The folder
 
-**For a future move only, after the hold is lifted.** A CSV holds one sheet tab. The XLSX identifies merged cells. A shared mail folder can come from an `.mbox` file.
+A CSV holds one sheet tab. The XLSX identifies merged cells. A shared mail folder can come from an `.mbox` file.
 
 The [CSV manifest](csv-move.md#the-manifest) in `manifest.json` says which file holds what, which Orbit stage each stage word becomes, and whose work it is. With the column names below, only the day a deal began needs a mapping:
 
@@ -52,8 +51,6 @@ Each row needs a stable ID. A row number can change when a sheet is sorted.
 
 ## What a hand-kept sheet hides
 
-**For future file preparation only.** Leave customer files alone now.
-
 - **One company, several spellings.** Give all of them one row in `companies.csv`. The same website domain or address shows it. Keep the other spellings in a column of their own.
 - **Merged cells.** An empty company or contact cell under a filled one usually belongs to the row above. The XLSX says which cells are merged.
 - **Dates.** Write `YYYY-MM-DD`. Find a day above 12 in the same column before you decide which number is the day. Orbit refuses a date such as 03/04/2026, which reads two ways.
@@ -67,8 +64,8 @@ An extra address saved as text in a note or custom field does not link a stop to
 
 ## When somebody typed into the old sheet since
 
-**Do not load a newer sheet or mail folder.** Leave the original IDs and files alone. A changed row can refer to an erased person. Keep uncertain records out of use.
+Screen each newer sheet or mail folder again. Leave the original IDs and files alone. A changed row can refer to an erased person. Keep uncertain records out of use.
 
 ## What does not come
 
-Colours, comments, formulas, other tabs, attachments and the sheet’s edit history stay in the old files. Bills stay in the company’s books. Imported mail can show earlier contact. A missing message gives no permission to send. Keep both senders off.
+Colours, comments, formulas, other tabs, attachments and the sheet’s edit history stay in the old files. Bills stay in the company’s books. Imported mail can show earlier contact. A missing message gives no permission to send. Check both senders before any decision.

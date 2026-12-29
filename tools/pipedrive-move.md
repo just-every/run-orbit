@@ -1,9 +1,18 @@
 # Move a Pipedrive export into Orbit
 
-> [!WARNING]
-> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Do not load or reload customer lists. Keep sending off. Preserve every stop.** Skip lead lists, unsubscribe files, send logs, previews, corrected data, automatic pulls and rehearsals with customer data, even if the app offers them. A new source ID can bring back an erased person whose address is still blocked.
+**Before preview or load**, exclude anyone erased at source, including former and alternate addresses, new IDs and linked records. Pause any intake you cannot screen. With no prior erasures you can load lists. Preserve every stop.
 
-Do not make a key for a move. [Stop existing move keys](agent-key.md#the-owners-steps) and keep **Records coming in** off on Agents where available. Leave existing loads and checkpoints alone. Preserve original refusals and bounces privately at their source. Report gaps to the owner without retries or stop exchanges. Do not resume, undo, replay or restore an older copy.
+[Check stops before sending](../MIGRATION-RECOVERY.md#check-stops-and-erased-people) once after updating from 0.4.68 or earlier against originals, including import undo, earlier send logs, all addresses and every sender. Even without erasures, after a temporary then permanent return on one message, verify the actual contact and every sender. In 0.4.72, `stopped: true` can be wrong. Keep affected or uncertain people paused. Never retry, switch channels, recreate someone, reset stops or assume consent.
+
+## Plan and review the move
+
+Set up the workspace and back it up. Prepare the screened files and manifest below. For an authorized online move follow the [owner’s key steps](agent-key.md). If **Mail me a link** appears on `/agents/keys`, stop there. It fails before sending.
+
+```sh
+pnpm exec tsx scripts/move-pipedrive.ts plan --origin URL --key-file FILE --manifest MANIFEST --receipt-file RECEIPT
+```
+
+Use private paths and a new receipt file. Review counts, exclusions, ownership and stops with the owner. Only after approval, use `apply` in place of `plan` with the same reviewed files and receipt. If the outcome is unclear, preserve the checkpoint and investigate. Never replay a move or restore an older copy.
 
 ## Check an earlier move
 
@@ -11,11 +20,11 @@ After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRAT
 
 Reports from 0.4.68 or 0.4.69 can count one receipt twice. On 0.4.70, a receipt or refund could count on the wrong deal. [Verify each receipt, return and older grouped review with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
 
-Do not run `plan` or `apply`. If you have a receipt, keep it private. Compare `counts`, the value of open, won and lost deals, `plannedWork`, `staysBehind` and `warnings` with the owner.
+If you have a receipt, keep it private. Compare `counts`, the value of open, won and lost deals, `plannedWork`, `staysBehind` and `warnings` with the owner.
 
-## File formats for a future move
+## File formats
 
-**Only after a release lifts the hold.** [The Pipedrive command](../scripts/move-pipedrive.ts) expects CSVs with record IDs and linked IDs. Deal columns include Pipeline, Stage, Status, Value, Currency, Owner, Deal created, Won time and Lost time. Activity columns include Type, Subject, Due date, Due time, Duration, Done, Marked as done time and Assigned to user. People need every email column and Marketing status.
+[The Pipedrive command](../scripts/move-pipedrive.ts) expects CSVs with record IDs and linked IDs. Deal columns include Pipeline, Stage, Status, Value, Currency, Owner, Deal created, Won time and Lost time. Activity columns include Type, Subject, Due date, Due time, Duration, Done, Marked as done time and Assigned to user. People need every email column and Marketing status.
 
 ```json
 {
@@ -32,8 +41,6 @@ Do not run `plan` or `apply`. If you have a receipt, keep it private. Compare `c
 The command reads local CSV files for organizations, people, deals, activities, notes and leads. Finished work becomes history and planned visits become tasks. Large hosted moves can exceed the free Workers plan’s daily write limit.
 
 ## Choices the export cannot make
-
-**For a future move only, after the hold is lifted.**
 
 | `plan` says | Add to the manifest |
 | --- | --- |
@@ -59,7 +66,7 @@ The command saves extra addresses as text in **Other email addresses in Pipedriv
 
 ## The moment of the switch
 
-**Do not switch now.** Keep sending, automations, forms and pulls paused in both tools. Compare existing tasks with each seller’s calendar. A planned call can still appear for someone who asked to be left alone.
+**During cutover**, keep sending, automations, forms and pulls paused in both tools. Compare existing tasks with each seller’s calendar. A planned call can still appear for someone who asked to be left alone.
 
 ## What the owner sees afterwards
 
@@ -73,10 +80,10 @@ The command saves extra addresses as text in **Other email addresses in Pipedriv
 
 ## A newer export
 
-**Do not reload.** Orbit refuses a manifest with an `after` line. Leave the move paused. Do not change the manifest, account or IDs to get past a refusal.
+Screen each export. Orbit refuses a manifest with an `after` line. Leave that manifest paused. Do not change the manifest, account or IDs to get past a refusal.
 
 On an existing receipt, compare `differentInOrbit`, `goneFromTheFiles`, `staysBehind` and `stoppedInOrbit` with independent records. Missing rows leave records in place. A deal can keep an old value after Pipedrive drops it. A converted lead can also appear as a separate deal. Check both IDs and the original order before counting the sale.
 
 ## Going back
 
-Leave the move in place. **Do not use Undo, repeat the move or restore an old copy.** Undo writes nothing back to Pipedrive and can leave edited records and their links behind. Repeated large moves have also caused erasure to fail. Keep receipts private and [review existing records](../docs/imports/MOVING.md#check-an-earlier-move) with the owner.
+Review Undo separately with the owner. Never replay the move or restore an old copy. Undo writes nothing back to Pipedrive and can leave edited records and their links behind. Repeated large moves have also caused erasure to fail. Keep receipts private and [review existing records](../docs/imports/MOVING.md#check-an-earlier-move) with the owner.

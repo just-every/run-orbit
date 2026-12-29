@@ -33,7 +33,7 @@ async function json<T>(request:RequestOrbit, path:string, method:'GET'|'POST'='G
 }
 export const workspace = async (request:RequestOrbit) => {
  const settings = await json<Settings>(request,'settings');
- if(!settings.owner?.editable) throw new Error('Use a current Orbit installation owner session for this migration.');
+ if(!settings.owner?.editable) throw new Error('This migration lacks owner access. Stop and tell the owner. Never share a sign-in.');
  return settings;
 };
 

@@ -21,7 +21,7 @@ export const answerScope = 'outreach:answer';
 export const conversationTool = {
   name:'orbit.prospects.continue',scope:'outreach:continue',
   title:'Replies and follow-ups',
-  description:'Orbit 0.4.70 and 0.4.71 hold. Keep sending off and preserve every stop. Do not submit, schedule or retry replies, new messages or follow-ups. This tool can send a saved draft. Leave ambiguous replies held for the owner even if can_answer is true. Do not submit a reading. Consent and approval notices below do not lift the hold. Review existing correspondence with orbit.drafts.read.',
+  description:'Can send a saved reply or follow-up. Read the thread with orbit.drafts.read. Check permission, stops, policy and exact revision. Leave ambiguous replies to the owner even if can_answer is true. Never retry or switch channels.',
   clauses:['OUT-001','OUT-003','OUT-004','PROSPECT-005','PROSPECT-006','PROSPECT-008'],
   // The door ignores unknown top-level fields. Explicitly reject attempted
   // destination, thread and content overrides even with an otherwise valid call.

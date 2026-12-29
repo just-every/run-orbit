@@ -20,7 +20,7 @@ export function AddPeopleList({stages,owners}:{stages:Stage[];owners:Owner[]}){
  const stage=stageId||stages[0]?.id||'';
  async function choose(event:ChangeEvent<HTMLInputElement>){
   const file=event.target.files?.[0];setFileError('');if(!file)return;
-  if(file.size>1_000_000){setFileError('That file is over 1 MB. Leave it out. Do not retry with a smaller list.');return;}
+  if(file.size>1_000_000){setFileError('That file is over 1 MB. Use a screened file with just names and addresses.');return;}
   setText(await file.text());
  }
  async function add(){
@@ -43,9 +43,9 @@ export function AddPeopleList({stages,owners}:{stages:Stage[];owners:Owner[]}){
   <div className="workbench-create__fields">
    <section className="operator-surface workbench-form">
     <h2>People</h2>
-    <p><strong>Do not paste, upload or preview a customer, lead or unsubscribe list.</strong> Skip corrections and rehearsals with customer data. Keep sending off and preserve every stop. <a href="/moving-guide.html">Check earlier moves</a></p>
-    <label>List of people<textarea rows={10} disabled={busy} value={text} placeholder="Leave this list empty" onChange={event=>{setText(event.target.value);setDone([]);}}/></label>
-    <label>CSV or text file (leave empty)<input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" disabled={busy} onChange={event=>void choose(event)}/></label>
+    <p><strong>Before pasting or uploading, exclude erased people at source, including earlier addresses and new IDs.</strong> Enter one name and email per line. <a href="/moving-guide.html">Check stops before sending</a></p>
+    <label>List of people<textarea rows={10} disabled={busy} value={text} placeholder="Priya Nair, priya@example.org" onChange={event=>{setText(event.target.value);setDone([]);}}/></label>
+    <label>CSV or text file<input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" disabled={busy} onChange={event=>void choose(event)}/></label>
     {fileError?<OperatorState kind="error">{fileError}</OperatorState>:null}
    </section>
    <section className="operator-surface workbench-form">
@@ -54,7 +54,7 @@ export function AddPeopleList({stages,owners}:{stages:Stage[];owners:Owner[]}){
     <label>Owner<select aria-label="Owner" disabled={busy} value={ownerId} onChange={event=>setOwnerId(event.target.value)}><option value="">Unassigned</option>{owners.map(owner=><option key={owner.id} value={owner.id}>{owner.display_name}</option>)}</select></label>
    </section>
    {text.trim()&&!done.length?<section className="operator-surface workbench-form" aria-label="Ready to add">
-    <p><strong>Do not add these people.</strong> A new record can bring back an erased person.</p>
+    <p><strong>Check the list before adding.</strong> A new record gives no permission to send.</p>
     <h2>{list.people.length} {list.people.length===1?'person':'people'} ready</h2>
     {list.people.length?<ul className="people-list">{list.people.slice(0,200).map(person=><li key={person.email}>{person.name} · {person.email}{person.nameFromEmail?' (name taken from the address)':''}</li>)}</ul>:null}
     {list.people.length>200?<p>and {list.people.length-200} more.</p>:null}

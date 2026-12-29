@@ -1,6 +1,6 @@
 # Connect Outlook and Microsoft Calendar
 
-> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Leave capture paused.** Do not connect, pull, preview, retry or run a live proof. Keep sending off and preserve every stop. The steps below are for future reference.
+> Before connecting, exclude anyone erased from the source, including earlier addresses, new IDs and linked mail or meetings. Keep pulls paused if you cannot guarantee this for future items too. Capture gives no permission to send. [Check stops before sending](../MIGRATION-RECOVERY.md#check-stops-and-erased-people).
 
 Use your own Microsoft Entra application for your Orbit installation. This guide covers delegated access to the signed-in owner's Outlook.com or Microsoft 365 mailbox and calendars in the public Microsoft cloud. Allow about ten minutes for registration if you already have tenant registration rights; tenant creation or administrator approval can take longer. Official documentation was checked on 13 October 2026. Live-account proof remains separate: [OWNER-STEPS.md](../OWNER-STEPS.md).
 

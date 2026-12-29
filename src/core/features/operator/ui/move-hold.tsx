@@ -1,11 +1,11 @@
 import './move-hold.css';
 
-/** Show the hold before file selection, which can itself start a preview. */
+/** Show the checks before file selection, which can itself start a preview. */
 export function MoveHold() {
-  return <div className="move-hold" role="note" aria-label="Orbit 0.4.70 and 0.4.71 hold">
-    <p><strong>Do not load or reload customer, lead or unsubscribe lists or send logs. Keep sending off. Preserve every stop.</strong></p>
-    <p>Skip previews, corrections, dry runs, Apply and Resume. Do not rehearse with customer data. Leave earlier loads in place. Keep original evidence at its source. Do not exchange stops. Do not undo, replay or restore an older copy.</p>
-    <p>Pause agents, forms and automatic pulls, including mail and calendars. On Agents, leave <strong>Records coming in</strong> off where available. Do not make or use a move key. Stop existing move keys on <code>/agents/keys</code>. If you see <strong>Mail me a link</strong>, stop there. On 0.4.70 and 0.4.71 it fails before sending. Do not retry. Tell the maintainer if you cannot stop a key.</p>
-    <p>These controls can still run. Wait for a release that lifts the hold. <a href="/moving-guide.html">How to check earlier moves</a></p>
+  return <div className="move-hold" role="note" aria-label="Before loading or sending">
+    <p><strong>No prior erasures?</strong> You can load lists. Respect every stop and check permission before deciding when to send.</p>
+    <p><strong>Anyone erased?</strong> Before preview or load, exclude them at source, including earlier addresses, new IDs and linked rows. Pause forms, pulls and any intake you cannot screen.</p>
+    <p><strong>Updated from 0.4.68 or earlier?</strong> Before sending, check stops once against originals, including import undo, earlier send logs, former and alternate addresses and every sender.</p>
+    <p><strong>Temporary then permanent return on one message?</strong> Even without erasures, check the contact’s <strong>Do not contact</strong> status and every sender. Orbit 0.4.72 can say <code>stopped: true</code> without stopping the contact. Keep affected or uncertain people paused. Never retry or switch channels. <a href="/moving-guide.html">Moving guide</a></p>
   </div>;
 }

@@ -1,6 +1,12 @@
 # Getting started
 
-> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Keep sending and intake off. Preserve every stop.** Skip list loads, reloads, previews, forms and automatic pulls. Use only invented details in a fresh isolated trial. Returning to an installation? [Isolate it before starting](../MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest).
+> **Orbit 0.4.72.** On a new installation without prior erasures, you can [load lists](imports/MOVING.md). Preserve every stop. The business decides when to send for each recipient under its permissions, policy and required approvals.
+>
+> **Before preview or load**, exclude anyone erased at source, including earlier and alternate addresses, linked rows and new IDs. Pause forms, pulls and other intake you cannot screen.
+>
+> **Before sending**, [check stops once against originals](../MIGRATION-RECOVERY.md#check-stops-and-erased-people) after an update from 0.4.68 or earlier. Include import undo, earlier send logs, former and alternate addresses, every sender and relay. Even without erasures, after a temporary then permanent return on the same message, check the contact’s actual **Do not contact** status and every sender. `stopped: true` can be wrong. Keep affected or uncertain recipients paused. Never retry, switch channels, recreate people, reset stops or assume consent.
+>
+> Updating an installation? [Isolate it before starting](../MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest).
 
 Orbit runs on your own computer. Open a terminal (on a Mac, Terminal in Applications → Utilities; on Windows, your WSL2 distribution), copy this line into it and press Enter:
 

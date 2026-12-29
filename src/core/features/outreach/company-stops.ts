@@ -58,13 +58,13 @@ const heard = {
 export const STOP_CALLS = {
   read: {
     title: 'Read who said stop',
-    description: 'Read personal refusals in the order received. Pass mark as since for the next page when more is true. address_unknown counts stops with no readable address. Bounces and send-log holds can be absent. Preserve every stop and keep sending off.',
+    description: 'Read personal refusals in the order received. Pass mark as since for the next page when more is true. address_unknown counts stops with no readable address. Bounces and send-log holds can be absent.',
     input: closed({ since: mark }, []),
     output: closed(heard),
   },
   take: {
     title: 'Stops reported elsewhere',
-    description: 'Orbit 0.4.70 and 0.4.71 hold. Do not load, reload, preview or replay unsubscribe or stop lists. Do not exchange stops, even individually. Preserve every stop and keep sending off. Review existing refusals separately. A count of stops taken cannot prove every address is covered.',
+    description: 'Take verified refusals with their original times and sources. Exclude erased people at source, including earlier addresses and new IDs. Check unreadable and newer_yes. A stop counted as taken can match nobody.',
     input: closed({ stops: { type: 'array', maxItems: STOPS_AT_ONCE, items: stopRow }, since: mark }, ['stops']),
     output: closed({ taken: count, already: count, newer_yes: { type: 'array', items: closed({ email: text, yes_at: text }) },
       unreadable: { type: 'array', items: closed({ row: count, why: { enum: ['address', 'day', 'said_to'] } }) }, ...heard }, ['taken', 'already', 'newer_yes', 'unreadable']),
@@ -73,7 +73,7 @@ export const STOP_CALLS = {
 /** For the door's own instructions, where an agent reads it before it writes to anybody. */
 export const STOP_ROUND = (tool: string, relay: boolean) => relay
   ? `Check stops in ${tool}.stops.read against every sender and the company’s mail relay. Do not assume a stop reached them all.`
-  : `This installation does not use the company’s mail relay. Check ${tool}.stops.read against each sender separately. Leave automatic exchanges off.`
+  : `This installation does not use the company’s mail relay. Check ${tool}.stops.read against each sender separately.`
 
 /** What the relay answers a letter to somebody who said stop. A bill, code or order sent with its kind still goes, except after `did_not_ask`. */
 export const RELAY_STOPS: readonly string[] = ['business_mail_recipient_opted_out', 'business_mail_recipient_did_not_ask']

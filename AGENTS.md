@@ -149,29 +149,31 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 ## Work on Orbit
 
-**The 0.4.70 and 0.4.71 hold continues on 0.4.72**, even where a tool or
-guide names only the earlier versions. This takes
-precedence over generic setup, update, restore and scheduled work instructions,
-including the examples below. Keep sending and intake off. Preserve every stop.
-Use only invented records in a fresh isolated trial. Keep `RER_OPEN` private.
-For a returning owner, start with [recovery](MIGRATION-RECOVERY.md) before
-launching anything. Local dev also runs a timer.
+Orbit 0.4.72 uses the checks below in place of earlier blanket warnings.
+These take precedence over generic setup, scheduled work and restore examples.
+Keep `RER_OPEN` private. Local dev also runs a timer.
 
-- Do not load or reload customer, lead or unsubscribe lists or send logs.
-  Skip corrected files, previews, dry runs, forms and automatic pulls, including
-  mail and calendars. Leave files, reviews and checkpoints in place. Keep
-  **Records coming in** off where available. Do not make or use a move key.
-  Have the owner [stop existing move keys](tools/agent-key.md). If you see
-  **Mail me a link** on `/agents/keys`, stop there. It fails before sending.
-  Tell the maintainer if the owner cannot stop a key.
-- Keep original refusals, replies and bounces private at their source.
-  Leave ambiguous replies for the owner. A bounce alone cannot prove refusal.
-  Suspend contact in every channel, even with `can_answer: true` or approval.
-  Report gaps to the owner. Do not retry, exchange stops or change records.
-- Keep old writers stopped and agents, timers, **Process due runs**, imports
-  and decisions paused. Reads can change history. Under isolation have the
-  owner [check Workflows first](MIGRATION-RECOVERY.md#check-workflow-history)
-  with one updated writer on the current store. Review gives no clearance.
+- On a new installation with no prior erasures, lists can be loaded. The
+  business decides when to send under current policy, scope, recipient
+  permission and required approvals. These instructions grant no access.
+- Before preview or load, remove anyone erased at source, including related
+  rows, former and alternate addresses and new IDs. Pause unscreened forms,
+  pulls and other intake. Follow the [move key steps](tools/agent-key.md).
+  If **Mail me a link** appears on `/agents/keys`, stop. It fails before sending.
+- After updating from 0.4.68 or earlier, [check stops once against originals](MIGRATION-RECOVERY.md#check-stops-and-erased-people)
+  before sending. Include import undo, earlier send logs, former and alternate
+  addresses, every sender and relay. Even without erasures, after a temporary
+  then permanent return on one message, verify the actual contact and every
+  sender. `stopped: true` can appear without a contact stop.
+- Keep affected or uncertain recipients paused. Preserve every refusal and
+  original evidence privately. Leave ambiguous replies to the owner even with
+  `can_answer: true`. Never retry, change channels, recreate a person, reset a
+  stop or infer consent. A bounce alone cannot prove refusal.
+- Isolate updates and reconciliation after merges or erasures. Reads can
+  change history. Have the owner [check Workflows first](MIGRATION-RECOVERY.md#check-workflow-history)
+  and compare deal Activity with one updated writer on the current store.
+  Keep old writers stopped and agents, timers, **Process due runs**, imports
+  and decisions paused during reconciliation.
 - [Reconcile reports through 0.4.70](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid).
   Read `orbit.sales.list` without filters. Check each issuer, payment ID,
   explicit deal ID and linked refund. Verify older grouped reviews with the
@@ -214,13 +216,13 @@ with a `name`), `timeZone`, `currency`, `locale`, `email`, `phone` and
 workspace opens at `/app`. Keep access and deployment secrets out of the
 company content. Setup must preserve saved deals, forecasts and reports.
 
-Leave the reviewed import at `/app/settings/data/import` paused.
+Review screened imports at `/app/settings/data/import` before applying.
 Preserve Orbit’s native operator and collaborator grants, field access
 and audit attribution. The public
 [agent guide](docs/AGENT-DOOR.md) documents the tools in `agent-surface.json`.
 Preserve scope, company policy, native review and erasure on the MCP door.
 
-For future work after a release lifts the hold, an agent in Orbit paired
+An agent in Orbit paired
 with Business uses `rer business call app.access` with the
 installation and only the scopes the task needs. Keep the bearer in memory and
 use it at the returned resource. Request fresh access when it expires. A call
@@ -229,7 +231,7 @@ Follow the [paired Business door](https://github.com/runeditrun/agent-harness/bl
 Scheduled work uses the company's standing access and honors its holds,
 native approvals and delivery limits. Follow the [scheduled work guidance](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/manage-on-schedule/SKILL.md#scheduled-authority).
 
-Keep forms paused. For future reference, use the
+Use the
 [form publication journey](docs/AGENT-DOOR.md#publish-and-renew-an-enquiry-form)
 for a delegated enquiry page. Inspect the exact compiled operation before
 publishing or renewing it under company policy. Choose each term explicitly.
@@ -240,7 +242,7 @@ commitments with the owner.
 Keep source identity, event identity, occurred and received times, and
 immutable evidence on signals. Stage, owner, score, queue and delivery are
 independent. Native customer sends require a person's exact-revision review.
-Keep even approved mail unsent. After the hold, for an eligible first
+For an eligible first
 email answering a published enquiry, the paired
 Business agent follows the company's current policy and Pause on the exact
 saved revision. Require a person's approval when that policy calls for it.

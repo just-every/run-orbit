@@ -19,12 +19,12 @@ const accepted=`SELECT EXISTS(SELECT 1 FROM outbound_messages WHERE state IN('ac
 
 export async function mailState(bindings:PlatformBindings):Promise<MailState> {
   const settings_url=senderSettings(bindings),sender=customerSender(bindings);
-  if(!sender)return {sender:'missing',outside:'off',ready:false,says:'No customer-mail sender is connected. Keep sending off.',checked_at:null,settings_url};
+  if(!sender)return {sender:'missing',outside:'off',ready:false,says:'No customer-mail sender is connected.',checked_at:null,settings_url};
   const company=sender.company?await companyMailState(bindings.DB,sender.company.replyTo):null;
   if(company)return {sender:'connected',outside:company.outside,ready:!company.problem,checked_at:company.checkedAt,settings_url,
-    says:company.problem??'A sender is connected and the service allows outside mail. Keep sending off.'};
+    says:company.problem??'A sender is connected and the service allows outside mail.'};
   if(await bindings.DB.prepare(accepted).first<number>('sent'))return {sender:'connected',outside:'on',ready:true,checked_at:null,settings_url,
-    says:'A sender is connected and has accepted mail before. Keep sending off.'};
+    says:'A sender is connected and has accepted mail before.'};
   return {sender:'connected',outside:'not_known',ready:sender.company?null:true,checked_at:null,settings_url,
-    says:'A sender is connected. Outside delivery is unknown. Keep sending off and do not try a send.'};
+    says:'A sender is connected. Outside delivery is unknown. Check with the owner before sending.'};
 }

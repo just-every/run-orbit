@@ -25,6 +25,7 @@ export function DeliveryOutcomes(){
  return <section id="delivery-outcomes" className="operator-surface settings-card" aria-labelledby="delivery-reports-title"><div className="settings-card__head"><h2 id="delivery-reports-title">Delivery reports</h2><button type="button" onClick={resource.reload}>Check connection</button></div>
   {resource.error?<p role="alert">{resource.error.message}</p>:status?<>
    <p className="settings-card__line" data-testid="delivery-outcomes-status"><strong>{status.connected?'Connected':'Not connected'}.</strong> {summary(status)}</p>
+   <p className="settings-card__line">Temporary then permanent return on the same message? Even without erasures, check the contact’s <strong>Do not contact</strong> status and every sender. On 0.4.72 an agent report can say <code>stopped: true</code> without stopping the contact. Keep this recipient paused. Never retry or switch channels.</p>
    <details><summary>Set up delivery reports</summary>
    <p>In the same SendGrid account as your sender; about five minutes.</p>
    <ol className="capture-plain-steps">

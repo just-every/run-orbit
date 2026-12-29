@@ -6,8 +6,8 @@ import {readHeard,takeStops} from '../outreach/stops';
 import {AgentAccess,agentDatabase} from './native-access';
 import {standard} from './records';
 
-export const stopReview = 'Report gaps or conflicts to the owner. Before any later decision, have them reconcile each current, former and extra address in Orbit, every sender and any relay. This review cannot authorize a write or lift the hold.';
-export const outsideStop = `For a new bounce or individual refusal elsewhere, keep the original private at its source with the address and time. Suspend contact in every channel. Do not retry, change records or exchange stops. Matching counts can hide a stop Orbit missed. ${stopReview}`;
+export const stopReview = 'Check current, former and alternate addresses in Orbit, every sender and any relay. Report gaps to the owner.';
+export const outsideStop = `Respect refusals. Keep bounce and refusal evidence private at source. Keep affected or uncertain recipients paused. Never retry or switch channels.`;
 
 /** The two calls that carry a stop between the company's tools. Orbit's own are written down where they are heard; see features/outreach/stops.ts. */
 export function stopTools(bindings:PlatformBindings) {
@@ -20,7 +20,7 @@ export function stopTools(bindings:PlatformBindings) {
       classify:async(_args,ctx)=>{await operator(ctx);return standard();},
       run:async(args,ctx)=>{await operator(ctx);return {result:await readHeard(bindings.DB,args.since as string|undefined)};}}),
     defineTool({name:'orbit.stops.take',title:take.title,
-      description:`${take.description} Do not use this exchange to fill gaps, even one row at a time. Keep the original refusal at its source and alert the owner.`,
+      description:`${take.description} Keep originals at source. ${stopReview}`,
       scope:STOP_SCOPES.take,readOnly:false,classes:['standard'],clauses,untrusted:true,
       inputSchema:take.input as ToolDefinition['inputSchema'],outputSchema:take.output,
       classify:async(_args,ctx)=>{await operator(ctx);return standard();},

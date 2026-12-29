@@ -37,5 +37,5 @@ export async function broughtAnswers(db:D1Database,rows:{id:string;contact_id:st
   .bind(JSON.stringify(rows.map(row=>row.contact_id))).all<{contact_id:string;id:string}>();
  return Promise.all(rows.map(async row=>[row.id,{opportunity_ids:results.filter(deal=>deal.contact_id===row.contact_id).map(deal=>deal.id),
   answer:{why_not:await askedToStop(db,row.contact_id!)?askedToLeave
-   :'This letter came with the history from another CRM. Read it with orbit.records.history of the contact. Keep sending off.'}}] as [string,{opportunity_ids:string[];answer:{why_not:string}}]));
+   :'This letter came with the history from another CRM. Read it with orbit.records.history of the contact. Leave this reply to the owner.'}}] as [string,{opportunity_ids:string[];answer:{why_not:string}}]));
 }

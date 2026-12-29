@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Customer imports are on hold · Orbit 0.4.70 and 0.4.71</title>
+  <title>Move customer records · Orbit 0.4.72</title>
   <style>
     body { max-width: 44rem; margin: 2rem auto 4rem; padding: 0 1.2rem; background: #faf8f1; color: #1b2723; font: 1rem/1.55 system-ui; overflow-wrap: anywhere }
     h1, h2 { font-family: Georgia, serif; line-height: 1.2; margin-bottom: .5rem }
@@ -18,30 +18,31 @@
 </head>
 <body>
 <main>
-  <strong>Orbit 0.4.70 and 0.4.71 · Moving guide</strong>
-  <h1>Customer imports are on hold</h1>
+  <strong>Orbit 0.4.72 · Moving guide</strong>
+  <h1>Move customer records</h1>
+  <p>New installation with no prior erasures? You can load lists. In <a href="/app/settings/data/import">Move in</a>, choose the source and check the mapping. Review the dry run, rejected rows, totals and stops before applying.</p>
   <div class="hold">
-    <p><strong>Do not load or reload customer, lead or unsubscribe lists or send logs. Keep sending off. Preserve every stop.</strong></p>
-    <p>Skip uploads, pasted lists, previews, dry runs, corrections, Apply and Resume. Do not rehearse with customer data. The controls can still run. Wait for a release that explicitly lifts the hold.</p>
+    <p><strong>If anyone was erased, screen at source before preview or load.</strong> Remove them, earlier and alternate addresses, new IDs and linked history, even from corrections, unsubscribe files and send logs. A dry run can retain a file. A blocked address can return under a new ID.</p>
+    <p>Pause forms, pulls and other intake you cannot screen, including mail and calendar sync. <strong>Records coming in</strong> on Agents is available only with a Business link and cannot stop all intake.</p>
   </div>
-
-  <h2>Stop intake and sending</h2>
-  <p>Stop sequences and scheduled mail in every sender, including the old tool. Pause agents, forms and automatic pulls, including connected mailboxes and calendars. Do not connect or pull from HubSpot or Pipedrive.</p>
-  <p>On Agents, keep <strong>Records coming in</strong> off where available. Only installations linked to a Business have this switch. It does not cover mailboxes, calendars, forms, incoming events, individual entries and archive restores.</p>
-  <p><strong>Do not make or use a move key.</strong> On <code>/agents/keys</code>, choose <strong>Stop</strong> beside each existing move key. Signing out leaves it active. If you see <strong>Mail me a link</strong>, stop there. On both versions the button fails before sending. Do not retry. Tell the maintainer if you cannot stop a key.</p>
+  <h2>Before sending</h2>
+  <p>After updating from 0.4.68 or earlier, check stops once against originals, including import undo, earlier send logs, former and alternate addresses, every sender and relay.</p>
+  <p>After a temporary then permanent return on the same message, even without erasures, check the actual contact’s <strong>Do not contact</strong> status and every sender. Orbit 0.4.72 can report <code>stopped: true</code> without stopping the contact.</p>
+  <p>Keep affected or uncertain recipients paused. Never retry, switch channels, recreate a person, reset stops or assume consent. The business decides when to send to each eligible person under its permissions, policy and approvals.</p>
+  <p>For an agent move, stop the key when finished on <code>/agents/keys</code>. Signing out leaves it active. If you see <strong>Mail me a link</strong>, stop there. It fails before sending. Tell the maintainer if you cannot stop a key.</p>
 
   <h2>Check earlier work with the owner</h2>
-  <p>Leave files, reviews and checkpoints in place. <strong>Do not undo, replay or restore an older copy.</strong> A dry run can retain a file. An older copy can lose stops and bring back erased people. A new source ID can recreate someone even if their address stays blocked.</p>
+  <p>Preserve reviews and checkpoints during reconciliation. Never replay work or restore an older copy. It can lose stops and revive erased people.</p>
   <ul>
     <li>After a merge or erasure, keep old writers stopped and timers, agents, <strong>Process due runs</strong>, approvals, imports and retries paused. Use one updated writer on the current store. A read can change history. Check Workflows and deal Activity first for withdrawn versions, duplicates and missing tasks.</li>
     <li>Check <a href="/app/settings/data/import">Import history in Move in</a>. Leave withdrawn reviews and uncertain records out of use. Never change IDs to bypass a refusal. Compare refusals, bounces and erasures across every sender and relay, including former and extra addresses. A text field or a stop counted as “taken” can miss the person. Keep doubtful addresses blocked. Never recreate an erased person to record a stop.</li>
-    <li>Keep original refusals, replies and bounces private at their source. A bounce alone cannot prove a refusal. Suspend contact across channels and leave ambiguous replies for the owner even if <code>can_answer</code> is true. Report gaps without retries or stop exchanges.</li>
-    <li>Check <a href="/app/settings/mail/switch-on">existing send logs</a>. Do not replace or remove them, even with an empty or corrected file. A saved send may be the only link to a former address. Missing counts mean unknown. Check drafts, approvals and scheduled or in-flight mail separately. A first-email hold can expire and miss replies or follow-ups.</li>
+    <li>Keep original refusals, replies and bounces private at their source. A bounce alone cannot prove a refusal. Respect refusals across channels and leave ambiguous replies for the owner even if <code>can_answer</code> is true. Report gaps to the owner.</li>
+    <li>Check <a href="/app/settings/mail/switch-on">existing send logs</a>. Preserve earlier evidence. A saved send may be the only link to a former address. Missing counts mean unknown. Check drafts, approvals and scheduled or in-flight mail separately. A first-email hold can expire and miss replies or follow-ups.</li>
     <li>Reports from 0.4.68 or 0.4.69 can count a receipt twice. On 0.4.70 a payment or refund could count on the wrong deal. Activity alone gives no credit. Match each payment ID, return and explicit deal assignment with the issuer, including older grouped reviews. Leave conflicts and campaign credit open. Do not enter the payment again.</li>
   </ul>
 
-  <h2>File limits for a future move</h2>
-  <p>Only after a release lifts the hold. The picker takes one UTF-8 CSV per record type, up to 1,000 rows and 2 MB per file, with 100,000 characters per cell. Changing the import name can duplicate records. HubSpot pulls omit leads, email history, attachments and workflows. Deals arrive open in the workspace currency. Pipedrive pulls cover USD deals only and omit activities and leads. Extra addresses saved as text need independent stop checks.</p>
+  <h2>File limits</h2>
+  <p>The picker takes one UTF-8 CSV per record type, up to 1,000 rows and 2 MB per file, with 100,000 characters per cell. Changing the import name can duplicate records. HubSpot pulls omit leads, email history, attachments and workflows. Deals arrive open in the workspace currency. Pipedrive pulls cover USD deals only and omit activities and leads. Extra addresses saved as text need independent stop checks.</p>
   <p>See the <a href="/docs/moving-in">moving guide for file formats, provider limits and earlier stop checks</a>. Tests used synthetic records. Live accounts and real exports remain unverified.</p>
 </main>
 </body>

@@ -1,6 +1,6 @@
 # Owner steps: prove mail and calendar capture
 
-> **[Orbit 0.4.70 and 0.4.71](RELEASE.md) — Leave capture paused.** Do not connect, pull, preview, retry or run a live proof. Keep sending off and preserve every stop. The steps below are for future reference.
+> Before connecting, exclude anyone erased from the source, including earlier addresses, new IDs and linked mail or meetings. Keep pulls paused if you cannot guarantee this for future items too. Capture gives no permission to send. [Check stops before sending](MIGRATION-RECOVERY.md#check-stops-and-erased-people).
 
 Capture's default needs no OAuth client: create the Orbit address and add a calendar link from **Capture**. This page covers the guided Google and Microsoft connections (**Capture → Google account / Microsoft account**, one numbered step at a time with the exact console links and the callback to copy). Create an OAuth client you own, connect it in your own Orbit installation, then prove the capture path with real provider data. No account has been connected and no live-provider receipt is implied by these instructions.
 

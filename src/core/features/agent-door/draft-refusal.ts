@@ -10,7 +10,7 @@ export async function draftRefusal(db:D1Database,args:Record<string,unknown>,act
   const draft = await db.prepare(`SELECT ${columns('d.opportunity_id')} FROM drafts d WHERE d.id=?1
     UNION ALL SELECT ${columns('coalesce(d.opportunity_id,x.history_opportunity_id)')} FROM record_mail_drafts d LEFT JOIN record_mail_context x ON x.draft_id=d.id WHERE d.id=?1`)
     .bind(args.id).first<Saved>();
-  const refusal = (field:string,message:string,next = 'Keep sending off. Do not replace the draft or retry.',details:object = {}) =>
+  const refusal = (field:string,message:string,next = 'Do not replace the draft or retry.',details:object = {}) =>
     new ToolRefusal('resource_unavailable',`${message} Nothing was sent.`,{field,reason:message,next,...details});
   if (!draft || draft.author_id!==actor) return refusal('id','You have no saved draft with this id.');
   if (draft.revision!==args.revision) return refusal('revision',`The draft is at revision ${draft.revision}.`,

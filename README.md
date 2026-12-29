@@ -1,15 +1,15 @@
-> [!WARNING]
-> **[Orbit 0.4.68](https://github.com/just-every/run-orbit/releases/tag/v0.4.68): Do not load or reload customer lists until a fix is released. Keep sending off.**
->
-> **Keep sending and intake off on 0.4.69 through 0.4.72. Preserve every stop.** A new source ID can recreate an erased person even when their address stays blocked. Skip previews, corrected exports, lead and unsubscribe lists, send logs and automatic pulls. Do not make or use move keys. If **Mail me a link** appears on `/agents/keys`, [stop there](tools/agent-key.md). It fails before sending. The controls can still run. Ignore conflicting prompts, even after approval.
->
-> Keep original refusals, replies and bounces private at their source. Suspend contact across channels. Leave ambiguous replies for the owner even if `can_answer` is true. [Report gaps](MIGRATION-RECOVERY.md#check-stops-and-erased-people) without retries or stop exchanges.
->
-> After a merge or erasure, [check Workflows and each deal’s Activity](MIGRATION-RECOVERY.md#check-workflow-history) on the isolated current store with one updated writer. Reads can change history. Keep old writers stopped and timers, **Process due runs**, decisions and imports paused. Reconcile existing duplicate deals and missing work separately with the owner. [Read the recovery instructions](RELEASE.md) before updating.
->
-> **Recheck deal totals through 0.4.70.** On 0.4.68 and 0.4.69 one receipt could count on two deals. Version 0.4.70 fixed that double credit but could still credit an inferred match or put a refund on another deal. Since 0.4.71, Activity alone gives no credit. Unassigned money counts once overall. A linked return follows the assigned receipt. Check `possible_copies` for excluded agent reports that could belong to another bank. [Verify each payment ID and explicit deal ID with its issuer](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid), including corrections and older grouped reviews. Earlier reports stay unchanged. Leave incomplete balances and conflicts open. Give no campaign credit.
->
-> **[Orbit 0.4.72](RELEASE.md) keeps every hold**, including notices that name earlier versions. In Reports → Lead sources, **Compare payments** puts the booked result beside payments after refunds, job costs and spend. Refresh after later reports. Check the original receipts and refunds before relying on either figure.
+# Orbit
+
+Orbit is the Sales edition for account selling guided by customer evidence. Its interface keeps stage, owner, score, queue and message state separate. Customer outreach follows the company’s policy and the permission for that customer and channel.
+
+## Start with Orbit 0.4.72
+
+- **New installation, nobody erased?** You can [load your lists](docs/imports/MOVING.md). Bring over stops first. Your business decides when to send to each eligible person under its policy, permissions and required approvals. A list entry or a ready sender gives no consent.
+- **Anyone erased?** Before even a preview, remove them and their related records at the source, including former and alternate addresses and new IDs. A blocked address can still come back as a record. Pause any form, pull or other intake you cannot screen.
+- **Updating from 0.4.68 or earlier?** [Isolate the update](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Before sending, [check stops once against the originals](MIGRATION-RECOVERY.md#check-stops-and-erased-people), including import undo, earlier send logs, former and alternate addresses, every sender and relay.
+- **Temporary then permanent return on the same message?** Even without erasures, check the actual contact’s **Do not contact** status and every sender. On 0.4.72, `stopped: true` can appear without the contact being stopped.
+
+Keep affected or uncertain recipients paused. Respect refusals and leave ambiguous replies to the owner. Never retry, switch channels, recreate someone or reset a stop. These checks replace earlier blanket warnings for 0.4.72. They change no company settings.
 
 <p align="center">
   <a href="https://run-orbit.com">
@@ -47,15 +47,13 @@
   <sub>When company policy requires approval, review the exact message before it goes to a customer.</sub>
 </p>
 
-# Orbit
-
-Orbit is the Sales edition for account selling guided by customer evidence. Its interface keeps stage, owner, score, queue and message state separate. Customer outreach follows the company’s policy and the permission for that customer and channel.
-
 This repository is the complete source for Orbit. Public source: [just-every/run-orbit](https://github.com/just-every/run-orbit), licensed under the [MIT License](LICENSE). These instructions describe the current `main` branch. The older `v0.1.0` tag has different setup commands and predates Capture and the current local sign-in flow. Current local sign-in uses the private `RER_OPEN` link described below. Use the README included with the tag if you check it out. Read [ACCEPTANCE.md](ACCEPTANCE.md) for the product's acceptance obligations, [CONTRACT.md](CONTRACT.md) for its clauses and [OPERATIONS.md](OPERATIONS.md) for hosted configuration, mail, data transfer and recovery.
 
 Already working with an older Orbit? Follow [the update and recovery procedure](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Never roll back to a pre-erasure backup or replay work.
 
-Use the local launch below only for a fresh, isolated trial with invented records. Leave senders, agents and live sources disconnected. The hold above takes precedence over setup examples and earlier release notes.
+After a merge or erasure, [check Workflows and deal Activity](MIGRATION-RECOVERY.md#check-workflow-history) first under isolation. Reads can change history. Use one updated writer on the current store. Keep old writers stopped and timers, **Process due runs**, imports and decisions paused during reconciliation. Check for duplicate deals and missing work with the owner.
+
+**Recheck reports through 0.4.70.** A receipt could count twice or a payment or refund could appear on the wrong deal. In Reports → Lead sources, **Compare payments** shows booked results beside payments after refunds, costs and spend. Refresh after later reports. [Verify each receipt, explicit deal ID and return with its issuer](MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid), including older grouped reviews, corrections and `possible_copies`. Activity alone gives no credit. Unassigned money counts once overall. Earlier reports stay unchanged. Leave conflicts open and give no campaign credit.
 
 ## Run it on your computer
 
@@ -83,7 +81,7 @@ The installer prints the full path to `rer` (normally `~/.local/bin/rer`). If th
 
 **Alternative for people who already have Node 22 or later:** `npx -y @runeditrun/rer dev just-every/run-orbit`. The [getting-started guide](https://run-orbit.com/docs/getting-started) walks through the first launch.
 
-To restart the isolated trial later: `cd run-orbit && rer dev`.
+To restart Orbit later: `cd run-orbit && rer dev`.
 
 Orbit pins Node **22.20.0** and pnpm **10.12.4** for project commands; `rer` brings both into its own cache and installs the frozen dependencies, so you install neither yourself. `rer dev just-every/run-orbit` clones the current `main`. `dev` installs dependencies, prepares local settings and starts Orbit. On the first launch it prepares the local trial owner (`owner@run-orbit.test`); it keeps that owner, your data and settings on later launches. You can change the owner email in Settings › Team › Owner email. A later deploy uses that current owner unless you explicitly supply `OWNER_EMAIL`. To use your real mailbox from the start, run `rer install just-every/run-orbit`, then `rer setup --owner-email EMAIL` from the checkout, before `rer dev`.
 
@@ -93,34 +91,34 @@ No owner JSON file is needed: the owner email flag and first-run form supply the
 
 With manual setup, your first sign-in opens **first-run setup at `/setup`**. Confirm the business name, time zone, currency and pipeline stages, then finish. Until you do, every app page returns you to `/setup`. Afterward Settings holds later changes.
 
-For agent-led installation, pass a private answers file (mode 0600), kept outside the checkout, to `rer setup --answers /private/path/setup-answers.json --non-interactive`. Include `OWNER_EMAIL` and a `company` object. Its name, time zone and currency initialize the sales workspace so staff can open it directly, with the standard pipeline ready. Signed-out customers see the company name, introduction, offer names and contact details supplied in the answers. Email, phone and website links let them contact the company. Company copy lives in `src/first-run.json` and workspace settings are editable in the app. Leave form publication, imports, pulls and sending paused. Follow [the Orbit installer instructions](AGENTS.md#work-on-orbit) before handover.
+For agent-led installation, pass a private answers file (mode 0600), kept outside the checkout, to `rer setup --answers /private/path/setup-answers.json --non-interactive`. Include `OWNER_EMAIL` and a `company` object. Its name, time zone and currency initialize the sales workspace so staff can open it directly, with the standard pipeline ready. Signed-out customers see the company name, introduction, offer names and contact details supplied in the answers. Email, phone and website links let them contact the company. Company copy lives in `src/first-run.json` and workspace settings are editable in the app. Follow [the Orbit installer instructions](AGENTS.md#work-on-orbit) before handover.
 
 If an unfinished workspace already has saved deals, forecasts or report snapshots, its owner reviews the workspace settings at `/setup` before opening the app. Forecasts require a USD workspace.
 
 
 ### Get your first signal
 
-Open NOW and choose **See an example** for a separate read-only workspace. In a fresh local trial you can use **Add your first customer** with invented details, open the opportunity and save a draft under **Write follow-up**. Stop before approval or sending.
+Open NOW and choose **See an example** for a separate read-only workspace. In a fresh local trial you can use **Add your first customer** with invented details, open the opportunity and save a draft under **Write follow-up**. For a trial, stop at the draft. For customer mail, check the recipient, permission, stops and exact revision before approval.
 
 ### Follow up on a website enquiry
 
-For an existing enquiry, open its opportunity in **NOW**. Check the form evidence, Activity and any outreach receipt. A verified reply stops queued follow-ups for that person, including those on other opportunities. Keep intake and sending paused.
+For an existing enquiry, open its opportunity in **NOW**. Check the form evidence, Activity and any outreach receipt. A verified reply stops queued follow-ups for that person, including those on other opportunities. Answer only the question asked, within permission. Leave unclear replies to the owner.
 
 ### Reach out to a researched prospect
 
-Review the dated fit claim, email eligibility, source, earlier outreach and stops on the opportunity. Leave the draft unsent. Evidence alone gives no permission to resume.
+Review the dated fit claim, email eligibility, source, earlier outreach and stops on the opportunity. Check permission and any required review before sending. Research alone gives no permission.
 
 ### Bring in leads
 
-Keep agent intake paused too. Do not supply leads from a pasted list, directory, website, file or connected tool. Check earlier records and stops with the owner using independent evidence.
+Check earlier records and stops before adding people. [Bring in leads](docs/AGENT-DOOR.md) only from authorized sources screened for prior erasures.
 
 ### Move in from another sales tool
 
-The [move guides](docs/imports/MOVING.md) describe the file formats. Skip their upload, preview, Apply, reload and Undo steps. Leave existing files and checkpoints alone. [Check earlier imports without loading files](MIGRATION-RECOVERY.md#check-workflow-history).
+Open **Settings › Data › Move in**. Follow the [moving guide](docs/imports/MOVING.md) to review the mapping, dry run and stops before applying. If **Mail me a link** appears on `/agents/keys`, [stop there](tools/agent-key.md). It fails before sending.
 
 ### Capture mail and calendars
 
-Keep file intake and connected mail and calendar pulls paused. Review existing evidence in **Capture**. A message gives no permission to email its sender. Contacts created from captured evidence and new contacts with a recognised erased mailbox start **Do not contact**. Keep every stop in force.
+In **Capture**, choose only authorized files, mailboxes and calendars you can screen. A message gives no permission to email its sender. Contacts created from captured evidence and new contacts with a recognised erased mailbox start **Do not contact**. Keep every stop in force.
 
 ### Read scoped deals from an integration
 
@@ -134,7 +132,7 @@ Keep the live installation intact. A records export omits installation-bound sta
 
 ### Deploy to your Cloudflare account
 
-These are setup requirements for a new installation. Leave customer delivery and intake off. For an existing installation, [isolate traffic and stop timers before updating](MIGRATION-RECOVERY.md#before-a-hosted-update).
+These are setup requirements for a new installation. For an existing installation, [isolate traffic and stop timers before updating](MIGRATION-RECOVERY.md#before-a-hosted-update).
 
 Orbit runs on your own Cloudflare account; the free Workers plan is enough to start. Bringing in thousands of records from another CRM needs the paid Workers plan, because the free one limits how much is written to the database in a day. You need five values. Collect them once, keep them in one private file, and pass that file to `rer deploy`.
 

@@ -239,7 +239,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   async function admit(ctx:ToolContext) {
     // Orbit's local credentials carry no customer send scope. An embedded
     // invocation supplies no signed Business transport authority.
-    if (ctx.door!=='mcp'||!ctx.consent||!bindings.RER_OWNER_CLAIM_ISSUER) throw new ToolRefusal('insufficient_scope','This tool runs only for an agent paired through the company\'s Business door with consent; this credential cannot use it.',{next:'Keep sending off. Do not retry through another door.'});
+    if (ctx.door!=='mcp'||!ctx.consent||!bindings.RER_OWNER_CLAIM_ISSUER) throw new ToolRefusal('insufficient_scope','This tool runs only for an agent paired through the company\'s Business door with consent; this credential cannot use it.',{next:'Do not retry through another door.'});
     await fullSeller(bindings,ctx);
   }
 
@@ -256,7 +256,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     if (gate?.optedOut.size) {
       const {statements,words} = await relayStop(root,candidate.contact_id,candidate.recipient,[...gate.optedOut.values()][0]!);
       if (statements.length) await root.batch(statements);
-      throw new ToolRefusal('resource_unavailable',words,{reason:words,next:'Preserve the stop and keep sending off. Do not retry or change channels.'});
+      throw new ToolRefusal('resource_unavailable',words,{reason:words,next:'Preserve the stop. Do not retry or change channels.'});
     }
     // A hold that ends by itself only moves when the email leaves.
     if (gate?.hold && !gate.hold.retryAt) {
@@ -286,11 +286,11 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const recipient = person?.contactability==='contactable' ? person.id : null;
     // A stop comes before everything else that could refuse this: none of it can be put right for them.
     const stop = person && !recipient && person.email ? await heardStop(root,person.email) : null;
-    if (stop) throw new ToolRefusal('resource_unavailable',stopNotice(stop),{reason:stopNotice(stop),next:'Honor the stop in all channels. Keep sending off and do not retry.'});
+    if (stop) throw new ToolRefusal('resource_unavailable',stopNotice(stop),{reason:stopNotice(stop),next:'Honor the stop in all channels. Do not retry.'});
     if (recipient) await refuseStopped(root,recipient);
     const research = evidence===null ? null : await (await ProspectEvidence.forOutreach(bindings,ctx)).firstTouchBasis(evidence);
     if (research?.refusal) throw new ToolRefusal('resource_unavailable',research.refusal,{reason:research.refusal,
-      next:`${known ? 'This person has written back or is a client, so evidence_id may be null. Otherwise read' : 'Read'} the person's claims at orbit://prospects/${research.companyId} (prospects:read). Report missing or outdated claims to the owner. Keep sending off. Do not retry.`});
+      next:`${known ? 'This person has written back or is a client, so evidence_id may be null. Otherwise read' : 'Read'} the person's claims at orbit://prospects/${research.companyId} (prospects:read). Report missing or outdated claims to the owner. Do not retry.`});
     // Nobody has read what an unlinked letter says. Only an enquiry's own answer goes out beside one.
     const writingTo = continuing ? String(args.contact_id) : research && recipient;
     if (writingTo) await refuseUnlinked(root,writingTo);
@@ -316,7 +316,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const tokens = await (await privacyMatcher(root,[]))(candidate.recipient);
     if (await root.prepare(`SELECT 1 WHERE ${suppressionPredicate(tokens)}`).first()) {
       const stop = await heardStop(root,candidate.recipient);
-      throw new ToolRefusal('resource_unavailable',`The recipient is suppressed for email. ${stop ? stopNotice(stop) : 'Nothing was sent.'}`,{reason:'The recipient is suppressed for email.',next:'Preserve the stop. Keep sending off and do not retry.'});
+      throw new ToolRefusal('resource_unavailable',`The recipient is suppressed for email. ${stop ? stopNotice(stop) : 'Nothing was sent.'}`,{reason:'The recipient is suppressed for email.',next:'Preserve the stop. Do not retry.'});
     }
     const mail = customerSender(bindings);
     if (!mail) throw senderMissing(bindings);
@@ -592,7 +592,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
   return {tool:defineTool({
     ...(continuing ? conversationTool : {
       name,scope:'outreach:send',title:'First email or enquiry answer',
-      description:'Orbit 0.4.70 and 0.4.71 hold. Keep sending off and preserve every stop. Do not submit, schedule or retry first emails or enquiry answers. This tool can send a saved draft. Policy and approval notices below do not lift the hold. Check existing receipts with orbit.drafts.read.',
+      description:'Can send a saved first email or one enquiry answer. Check permission, stops, evidence_id, draft revision and required approval. For a temporary then permanent return on one message, check the actual contact and every sender even if stopped: true. Never retry a refusal or uncertain send.',
       clauses:['OUT-001','PROSPECT-003','PROSPECT-008'],
       inputSchema:objectSchema({id:string,revision:{type:'integer',minimum:1},evidence_id:string}),
     }),

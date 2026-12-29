@@ -1,9 +1,18 @@
 # Move any CRM into Orbit from its CSV files
 
-> [!WARNING]
-> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Do not load or reload customer lists. Keep sending off. Preserve every stop.** Skip lead lists, unsubscribe files, send logs, previews, corrected data, automatic pulls and rehearsals with customer data, even if the app offers them. A new source ID can bring back an erased person whose address is still blocked.
+**Before preview or load**, exclude anyone erased at source, including former and alternate addresses, new IDs and linked records. Pause any intake you cannot screen. With no prior erasures you can load lists. Preserve every stop.
 
-Do not make a key for a move. [Stop existing move keys](agent-key.md#the-owners-steps) and keep **Records coming in** off on Agents where available. Leave existing loads and checkpoints alone. Preserve original refusals and bounces privately at their source. Report gaps to the owner without retries or stop exchanges. Do not resume, undo, replay or restore an older copy.
+[Check stops before sending](../MIGRATION-RECOVERY.md#check-stops-and-erased-people) once after updating from 0.4.68 or earlier against originals, including import undo, earlier send logs, all addresses and every sender. Even without erasures, after a temporary then permanent return on one message, verify the actual contact and every sender. In 0.4.72, `stopped: true` can be wrong. Keep affected or uncertain people paused. Never retry, switch channels, recreate someone, reset stops or assume consent.
+
+## Plan and review the move
+
+Set up the workspace and back it up. Prepare the screened files and manifest below. For an authorized online move follow the [owner’s key steps](agent-key.md). If **Mail me a link** appears on `/agents/keys`, stop there. It fails before sending.
+
+```sh
+pnpm exec tsx scripts/move-csv.ts plan --origin URL --key-file FILE --manifest MANIFEST --receipt-file RECEIPT
+```
+
+Use private paths and a new receipt file. Review counts, exclusions, ownership and stops with the owner. Only after approval, use `apply` in place of `plan` with the same reviewed files and receipt. If the outcome is unclear, preserve the checkpoint and investigate. Never replay a move or restore an older copy.
 
 ## Check an earlier move
 
@@ -11,13 +20,13 @@ After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRAT
 
 Reports from 0.4.68 or 0.4.69 can count one receipt twice. On 0.4.70, a receipt or refund could count on the wrong deal. [Verify each receipt, return and older grouped review with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
 
-The CSV command covers Zoho CRM, [sheets and shared mail](sheet-move.md) and other CSV exports. [HubSpot](hubspot-move.md) and [Pipedrive](pipedrive-move.md) have separate guides. Do not run `plan` or `apply` now.
+The CSV command covers Zoho CRM, [sheets and shared mail](sheet-move.md) and other CSV exports. [HubSpot](hubspot-move.md) and [Pipedrive](pipedrive-move.md) have separate guides.
 
 Keep any receipt private. Compare `deals` by outcome and currency rate, `inCharge` by seller and **Do not contact** against the old CRM. A null seller means nobody owns that record.
 
 ## The manifest
 
-**For use only after a release lifts the hold.** [The CSV command](../scripts/move-csv.ts) reads paths relative to the manifest. This example uses Zoho CRM headers. They vary with the account and language.
+[The CSV command](../scripts/move-csv.ts) reads paths relative to the manifest. This example uses Zoho CRM headers. They vary with the account and language.
 
 Email history needs one row per email with `id,title,text,occurred_at,direction,contact_ids`. The title is the subject and direction is `sent` or `received`. IDs must match across files. Zoho’s API omits the `zcrm_` prefix used in CSVs.
 
@@ -71,11 +80,11 @@ An extra address saved as text in a note or custom field does not link a stop to
 
 ## If the old tool still sends
 
-Keep both senders off. Stop sequences in the old tool and [check existing send logs](../docs/imports/MOVING.md#while-the-old-tool-still-sends). Do not preview, replace or remove a log.
+Avoid overlapping sends. Stop sequences in the old tool and [check existing send logs](../docs/imports/MOVING.md#while-the-old-tool-still-sends). Preserve the original log and compare any new one before loading.
 
 ## Load a newer export
 
-**Do not reload, even to correct one row.** Leave the source IDs and `account` alone. A different account can duplicate the whole move.
+Screen corrections again before planning. Leave the source IDs and `account` alone. A different account can duplicate the whole move.
 
 On an existing receipt, `differentInOrbit` lists differences, `goneFromTheFiles` lists missing rows and `otherImport` warns of IDs already used under another name. A missing row does not remove a record. Check `stoppedInOrbit` against independent stop evidence with the owner. A missing opt-out never gives permission.
 

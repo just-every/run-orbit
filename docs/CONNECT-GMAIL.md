@@ -1,6 +1,6 @@
 # Connect Gmail and Google Calendar
 
-> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Leave capture paused.** Do not connect, pull, preview, retry or run a live proof. Keep sending off and preserve every stop. The steps below are for future reference.
+> Before connecting, exclude anyone erased from the source, including earlier addresses, new IDs and linked mail or meetings. Keep pulls paused if you cannot guarantee this for future items too. Capture gives no permission to send. [Check stops before sending](../MIGRATION-RECOVERY.md#check-stops-and-erased-people).
 
 Use your own Google OAuth client for your own Orbit installation. Start with an External client in Testing and your mailbox on its test-user list. Allow about ten minutes for console setup if you already have access to a Google Cloud project; organizational approvals and production verification take longer. This guide was checked against Google's official documentation on 13 October 2026. Live-account acceptance still requires the proof in [OWNER-STEPS.md](../OWNER-STEPS.md).
 

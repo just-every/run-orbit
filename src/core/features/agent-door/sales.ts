@@ -18,7 +18,7 @@ export function salesTools(bindings:PlatformBindings) {
       name:'orbit.sales.list',title:'See each deal’s calls, offers and money',
       description:'Read current calls, offers and payments with their source, event time and arrival time. todo flags issues. retained gives assigned receipts less returns by currency, null for incomplete balances. Amounts use the currency’s smallest unit and include tax_minor. '
         +'Reconcile without filters. came_in reports movements including unassigned money once. possible_copies shows excluded agent reports and issuer evidence across deals. balance_issues explains unknown balances, including missing receipts and amounts that may overlap but still count. For possible_payout only the issuer receipt counts. Compare both amounts in todo. Check partial refunds, fees, conversion, corrections and separate banks with the owner. Confirm issuer, payment ID and explicit deal ID. Activity, an offer or a refund alone cannot assign a receipt. '
-        +'Use opportunity_id for one deal. Omit it to see open facts awaiting a link. Pass the last as_of as since to find recent events. A review linking an old event can be missing. Never add successive totals. When more is true, deals or evidence can be missing. Report gaps. During the hold leave reviews open. Do not join, re-record, chase payment or credit a campaign. '
+        +'Use opportunity_id for one deal. Omit it to see open facts awaiting a link. Pass the last as_of as since to find recent events. A review linking an old event can be missing. Never add successive totals. When more is true, deals or evidence can be missing. Report gaps. Leave disputed reviews open. Do not join, re-record, chase payment or credit a campaign. '
         +'still_waiting counts enquiries and replies to answer. orbit.waiting.list names them. tools says when each source was last heard from.',
       scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-004','SIGNAL-005'],untrusted:true,
       inputSchema:objectSchema({opportunity_id:string,since:{type:'string',minLength:20,maxLength:35,format:'date-time'},limit:{type:'integer',minimum:1,maximum:100}},[]),
@@ -36,8 +36,8 @@ export function salesTools(bindings:PlatformBindings) {
     }),
     defineTool({
       name:'orbit.sales.join',title:'Say which deal an open call, offer or payment belongs to',
-      description:'Leave reviews held during the hold. Only a line under open in orbit.sales.list can be joined. Choosing a refund, offer or contact leaves the related receipt unassigned. A linked receipt needs explicit issuer evidence. '
-        +'After the hold, pass the open fact’s signal_id with the opportunity_id it belongs to. Everything else said about the same call or offer joins too. When nobody here had its address, that address is kept with the deal’s contact, so the next call or offer finds the deal by itself. Name contact_id when the deal has several people. '
+      description:'Keep disputed facts open. Only a line under open in orbit.sales.list can be joined. Choosing a refund, offer or contact leaves the related receipt unassigned. A linked receipt needs explicit issuer evidence. '
+        +'For a verified match, pass the open fact’s signal_id with the opportunity_id it belongs to. Everything else said about the same call or offer joins too. When nobody here had its address, that address is kept with the deal’s contact, so the next call or offer finds the deal by itself. Name contact_id when the deal has several people. '
         +'Join only what you know belongs together, from the person’s own words or what the company told you. Leave opportunity_id out for somebody new: that starts a deal, and a contact who may not be emailed until a person or their own agreement permits it. Nothing is sent. If either address of the person asked for no more email, the contact stays stopped.',
       scope:'records:write',readOnly:false,classes:['standard'],clauses:['SIGNAL-004','RECORD-012'],
       inputSchema:objectSchema({signal_id:string,opportunity_id:string,contact_id:string,title:{type:'string',minLength:1,maxLength:300,description:'Title for a new deal.'},name:{type:'string',minLength:1,maxLength:300,description:'Name of a new person, when the tool did not say it.'}},['signal_id']),
@@ -59,7 +59,7 @@ export function salesTools(bindings:PlatformBindings) {
         }catch(error){
           if(!(error instanceof IngestionError))throw error;
           if(error.status===404)throw refused('resource_unavailable');
-          throw new ToolRefusal('invalid_arguments',`${error.message} Nothing changed.`,{next:'Check orbit.sales.list with the owner. Leave reviews held and do not retry during the hold.'});
+          throw new ToolRefusal('invalid_arguments',`${error.message} Nothing changed.`,{next:'Check orbit.sales.list with the owner. Leave reviews held and do not retry.'});
         }
       },
     }),

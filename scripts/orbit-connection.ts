@@ -54,18 +54,18 @@ export function agentConnection(origin:string, key:string, waitingFile:string, s
     throw new Error(`${origin} answered HTTP ${response.status}, not as an Orbit agents can use. Check the address.`);
    // No answer says nothing about what happened. The same name asks for that step again and never does it twice.
    if(!answer?.result && !answer?.error || soon.has(said.code!)){
-    if(tries===10) throw new Error(`${said.message ?? `Orbit did not answer (${response ? `HTTP ${response.status}` : lost}).`} Run the same command again: it goes on where it stopped.`);
+    if(tries===10) throw new Error(`${said.message ?? `Orbit did not answer (${response ? `HTTP ${response.status}` : lost}).`} The outcome is uncertain. Check Activity, the receipt and any checkpoint with the owner. Do not retry.`);
     await pause(Math.min(Number(response?.headers.get('retry-after')) || 2**Math.min(tries,5),60)*1000);
     continue;
    }
    if(answer.result?.resultType==='input_required'){
     keep(name,write ? step : answer.result.requestState);
     const {url} = answer.result._meta!['com.runeditrun/approval'] as {url:string};
-    throw new Error(`This step waits for the owner’s yes. The owner answers at ${url}. Then run the same command again: it goes on from here.`);
+    throw new Error(`This step waits for the owner’s yes. The owner answers at ${url}. Continue only from this checkpoint after approval. Respect a refusal or expiry.`);
    }
    if(said.code || said.message){
     if(held) keep(name);
-    if(response!.status===401) throw new Error(`Orbit does not accept this key: it was stopped or its time is over. Nothing is lost. The owner can make a new one at ${origin}/agents/keys; put it in the same file and run the same command again.`);
+    if(response!.status===401) throw new Error(`Orbit does not accept this key. It may be stopped or expired. Tell the owner. If ${origin}/agents/keys shows “Mail me a link”, it fails before sending. Do not retry or use an owner session.`);
     // A yes to a look that ran out, or was given under other rules, is worth nothing. Asking anew changes nothing.
     if(held && !write && said.code!=='approval_rejected') return call<T>(tool,args,write);
     throw new Error([said.message ?? said.code,said.next].filter(Boolean).join(' '));
@@ -113,6 +113,6 @@ export function agentConnection(origin:string, key:string, waitingFile:string, s
   if(id) return Response.json(await whole(id,await call<Lists>('orbit.imports.read',{id},false)));
   if(contact) return Response.json({record:(await call<{fields:object}>('orbit.records.read',{kind:'contact',id:contact},false)).fields});
   if(path==='settings/operators') throw new Error('A key adds nobody to Orbit. The owner adds these people in Settings › Team; then plan again without --confirm-team.');
-  throw new Error(`A key does not open ${method} ${path}. Use the owner’s session file for this.`);
+  throw new Error(`A key does not open ${method} ${path}. Stop and tell the owner. Never share a sign-in.`);
  };
 }

@@ -21,7 +21,7 @@ export function CompanyStopList({count,onDecided}:{count:number;onDecided:()=>vo
   finally{setBusy(false);}
  }
  return <details data-testid="company-stop-list"><summary>{people(count)} on Do not contact without a record that they asked to stop</summary>
-  <p>Orbit does not write to them, and has not told the company’s mail relay. Choose who did ask, so that the relay is told. For the others, say that they did not ask, and nothing changes.</p>
+  <p>Orbit does not write to them, and has not told the company’s mail relay. Check each original before deciding who asked to stop. A bounce alone does not prove a refusal. Only confirmed refusals go to the relay. Leave uncertain cases undecided.</p>
   {error?<p role="alert">{error.message}</p>:!data?<p>Loading…</p>:[...groups].map(([said,group])=>{const emails=group.map(person=>person.email),all=emails.every(email=>chosen.has(email));return <fieldset key={said} style={space}><legend>{said}</legend>
    {group.length>1?<label style={row}><input style={box} type="checkbox" checked={all} onChange={()=>choose(emails,!all)}/> <span>All {group.length}</span></label>:null}
    <ul>{group.map(person=><li key={person.email}><label style={row}><input style={box} type="checkbox" checked={chosen.has(person.email)} onChange={event=>choose([person.email],event.target.checked)}/> <span style={{overflowWrap:'anywhere'}}>{person.name&&person.name!==person.email?`${person.name} · `:''}{person.email}</span></label></li>)}</ul></fieldset>;})}

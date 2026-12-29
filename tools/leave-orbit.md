@@ -1,9 +1,8 @@
 # Take everything out of Orbit into plain files
 
-> [!WARNING]
-> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Do not load or reload customer lists. Keep sending off. Preserve every stop.** Skip lead lists, unsubscribe files, send logs, previews, corrected data, automatic pulls and rehearsals with customer data, even if the app offers them. A new source ID can bring back an erased person whose address is still blocked.
+**Before preview or load**, exclude anyone erased at source, including former and alternate addresses, new IDs and linked records. Pause any intake you cannot screen. With no prior erasures you can load lists. Preserve every stop.
 
-Do not make a key for a move. [Stop existing move keys](agent-key.md#the-owners-steps) and keep **Records coming in** off on Agents where available. Leave existing loads and checkpoints alone. Preserve original refusals and bounces privately at their source. Report gaps to the owner without retries or stop exchanges. Do not resume, undo, replay or restore an older copy.
+[Check stops before sending](../MIGRATION-RECOVERY.md#check-stops-and-erased-people) once after updating from 0.4.68 or earlier against originals, including import undo, earlier send logs, all addresses and every sender. Even without erasures, after a temporary then permanent return on one message, verify the actual contact and every sender. In 0.4.72, `stopped: true` can be wrong. Keep affected or uncertain people paused. Never retry, switch channels, recreate someone, reset stops or assume consent.
 
 ## Check an earlier move
 
@@ -13,7 +12,7 @@ Reports from 0.4.68 or 0.4.69 can count one receipt twice. On 0.4.70, a receipt 
 
 The files below describe an existing export. A Records archive leaves out import files. Neither it nor a spreadsheet proves every stop reached another tool.
 
-**Only after a release lifts the hold** can the owner consider a transfer. The conversion command reads a private Orbit archive and writes plain files.
+The conversion command reads a verified current private Orbit archive and writes plain files.
 
 ```sh
 rer export --output exports/leaving.rer
@@ -36,13 +35,13 @@ The folder must be new. It holds names, addresses and letters of customers, and 
 | `history.csv` | Change of stage, outcome, seller, permission or field |
 | `sellers.csv` | Person with a sign-in |
 
-`counts.json` has the totals to hold against Orbit: lines in each file, deals by outcome with their money, letters sent, received and never sent, and how many addresses are stopped. Its `notInTheFiles` names every kind of row the files leave behind, with its number. `manifest.json` describes the files for the [CSV move command](csv-move.md). Do not import them.
+`counts.json` has the totals to hold against Orbit: lines in each file, deals by outcome with their money, letters sent, received and never sent, and how many addresses are stopped. Its `notInTheFiles` names every kind of row the files leave behind, with its number. `manifest.json` describes the files for the [CSV move command](csv-move.md).
 
 Text that a spreadsheet would run as a formula has a `'` in front. `company_ids`, `contact_ids` and `deal_ids` hold Orbit’s IDs, separated by `;`. Times are those of your company’s time zone, with the difference from UTC behind them: `2027-03-31T00:00:00+01:00` is 31 March. Deals are in the workspace currency; a deal imported in another currency has its original amount in its own field. Payments are in the currency they were made in.
 
 ## Go back in seven steps
 
-**Do not reverse a move now, even for one deal.** Keep sending off in both tools. These checks are for files you already hold.
+Before changing tools, stop overlapping sends and compare the screened files. Never replay work or restore a pre-erasure archive.
 
 1. Keep the current store and all receipts intact.
 2. Check `counts.json` against independent evidence with the owner.

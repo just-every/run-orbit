@@ -11,7 +11,7 @@ import {useWorkspaceSettings} from './use-workspace-settings';
 export function MailArea(){
  const settings=useWorkspaceSettings();
  return <SettingsArea title="Mail">
-  <LinkCard title="Before you switch on" text="Keep sending off. Check existing readings and stops. Do not load, preview, replace or remove send logs." href="/app/settings/mail/switch-on"/>
+  <LinkCard title="Before you switch on" text="Compare planned mail with earlier send logs. Check stops and returns across every sender." href="/app/settings/mail/switch-on"/>
   <SenderStatus local={settings.data?.local}/>
   <OwnerEnquiryMailSettings/>
   <SendingCapacity/>

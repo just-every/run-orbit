@@ -1,9 +1,18 @@
 # Move a HubSpot export into Orbit
 
-> [!WARNING]
-> **[Orbit 0.4.70 and 0.4.71](../RELEASE.md) — Do not load or reload customer lists. Keep sending off. Preserve every stop.** Skip lead lists, unsubscribe files, send logs, previews, corrected data, automatic pulls and rehearsals with customer data, even if the app offers them. A new source ID can bring back an erased person whose address is still blocked.
+**Before preview or load**, exclude anyone erased at source, including former and alternate addresses, new IDs and linked records. Pause any intake you cannot screen. With no prior erasures you can load lists. Preserve every stop.
 
-Do not make a key for a move. [Stop existing move keys](agent-key.md#the-owners-steps) and keep **Records coming in** off on Agents where available. Leave existing loads and checkpoints alone. Preserve original refusals and bounces privately at their source. Report gaps to the owner without retries or stop exchanges. Do not resume, undo, replay or restore an older copy.
+[Check stops before sending](../MIGRATION-RECOVERY.md#check-stops-and-erased-people) once after updating from 0.4.68 or earlier against originals, including import undo, earlier send logs, all addresses and every sender. Even without erasures, after a temporary then permanent return on one message, verify the actual contact and every sender. In 0.4.72, `stopped: true` can be wrong. Keep affected or uncertain people paused. Never retry, switch channels, recreate someone, reset stops or assume consent.
+
+## Plan and review the move
+
+Set up the workspace and back it up. Prepare the screened files and manifest below. For an authorized online move follow the [owner’s key steps](agent-key.md). If **Mail me a link** appears on `/agents/keys`, stop there. It fails before sending.
+
+```sh
+pnpm exec tsx scripts/move-hubspot.ts plan --origin URL --key-file FILE --manifest MANIFEST --receipt-file RECEIPT
+```
+
+Use private paths and a new receipt file. Review counts, exclusions, ownership and stops with the owner. Only after approval, use `apply` in place of `plan` with the same reviewed files and receipt. If the outcome is unclear, preserve the checkpoint and investigate. Never replay a move or restore an older copy.
 
 ## Check an earlier move
 
@@ -11,11 +20,11 @@ After a merge or erasure, [check Workflows and each deal’s Activity](../MIGRAT
 
 Reports from 0.4.68 or 0.4.69 can count one receipt twice. On 0.4.70, a receipt or refund could count on the wrong deal. [Verify each receipt, return and older grouped review with the issuer](../MIGRATION-RECOVERY.md#check-which-deal-each-receipt-paid). Leave campaign credit open.
 
-Do not run `plan`, `plan --confirm-team` or `apply`. Confirming a team can give people full access without an invitation. If a move already started, keep its receipt private. Check the listed roles, exclusions, `inCharge`, deals by outcome and **Do not contact** with the owner.
+A move key cannot add colleagues. The owner can add them in Settings › Team. Keep `plan --confirm-team` separate from import approval. Confirming a team can give people full access without an invitation. If a move already started, keep its receipt private. Check the listed roles, exclusions, `inCharge`, deals by outcome and **Do not contact** with the owner.
 
 ## Choices the export cannot make
 
-**Only after a release lifts the hold.** The [example manifest](../tests/fixtures/hubspot-meridian/manifest.json) uses invented data. The [HubSpot command](../scripts/move-hubspot.ts) expects English UTF-8 CSVs with all properties and associations. A stable account label and the original record IDs identify the source. Dates use the workspace time zone. The owner decides team access separately from any import review.
+The [example manifest](../tests/fixtures/hubspot-meridian/manifest.json) uses invented data. The [HubSpot command](../scripts/move-hubspot.ts) expects English UTF-8 CSVs with all properties and associations. A stable account label and the original record IDs identify the source. Dates use the workspace time zone. The owner decides team access separately from any import review.
 
 | `plan` says | Add to the manifest |
 | --- | --- |
@@ -31,21 +40,19 @@ An extra address saved as text in a note or custom field does not link a stop to
 
 ## The moment of the switch
 
-**Do not switch now.** Keep HubSpot sequences, scheduled emails and workflows that contact customers paused. Check the sellers’ own mailboxes too. Do not publish a replacement form or send follow-ups.
+**During cutover**, keep HubSpot sequences, scheduled emails and workflows that contact customers paused. Check the sellers’ own mailboxes too. Check screening before publishing a replacement form.
 
 If you already moved, compare the private receipt with HubSpot. In `atTheSwitch`, check `midSequence` and the last logged email, `unanswered` and `unansweredForms` from the last 30 days, and every `leaveAlone` reason. A count of logged emails cannot tell you the exact step in a sequence. Verify outstanding tasks separately.
 
 ## Load a newer export
 
-**Do not reload or start another plan.** On an earlier receipt, `differentInOrbit` lists changed rows, `goneFromTheFiles` lists missing ones and `otherImport` warns of IDs under another account. A new account name can duplicate records. Check `stoppedInOrbit` independently. Keep every stop even if it disappeared from HubSpot.
+Screen each export before planning. On an earlier receipt, `differentInOrbit` lists changed rows, `goneFromTheFiles` lists missing ones and `otherImport` warns of IDs under another account. A new account name can duplicate records. Check `stoppedInOrbit` independently. Keep every stop even if it disappeared from HubSpot.
 
 ## Field mapping
 
-**For a future move only, after the hold is lifted.** Keep exports and provider pulls paused.
-
 | Source export | Destination |
 | --- | --- |
-| Companies, Contacts, Deals with Record ID | Native records keyed by account and source ID. Excel can round large numeric IDs, so use the unedited CSV. |
+| Companies, Contacts, Deals with Record ID | Native records keyed by account and source ID. Excel can round large numeric IDs, so keep IDs as exported in the screened CSV. |
 | Company name and domain, contact name, email, phone and job title | Native company and contact fields. Additional selected scalar columns become custom fields. Source descriptions remain readable in import provenance. |
 | Associated Company IDs and Associated Contact IDs | Native association IDs. Orbit keeps one company for each contact or deal: the primary one, with the others listed in the receipt. Supply referenced records in the same review. |
 | Deal stage, outcome, Amount, Close date, Currency | The outcome comes from **Is Closed Won** and **Is closed lost**, which HubSpot exports; a Deal Status column is used when the file has one. Include Amount, and the currency as a column or in the manifest. A missing value, fractional cent or currency mismatch is reported. Apply checks the reviewed currency again. If two pipelines share a stage label, name both in the manifest with their pipeline, such as `"Websites / Proposal sent"` and `"Care plans / Proposal sent"`. ISO dates and local date-times use the workspace clock. Offset timestamps keep their instant. Closed deals carry Close date as their actual close and Create date when supplied. |

@@ -25,8 +25,8 @@ export function moneyTools(bindings:PlatformBindings) {
       return {result:{...result,...Object.fromEntries(money)},did:result.recorded?`Saved the ${definition.label.toLowerCase()} report. Check possible_copies, balance_issues and unassigned money in orbit.sales.list. This tool moved no money.`:'This report was already saved. Nothing changed.',resources:[{uri:recordUri('opportunity',ref.id),name:'CRM record'}]};
     },
   });
-  const guidance='Keep payments and refunds unchanged during the hold. Do not copy a connected tool’s report. Check orbit.sales.list without filters for unassigned money, possible_copies and balance_issues. Subtotals can include overlapping reports. A different reference can double count the same money. '
-    +'After the hold, a saved report is evidence only. Each source and reference pair is saved once. A matching repeat returns the first record (recorded: false). A different amount, currency or deal for that pair is refused. Issuer evidence takes precedence over apparent copies in totals. This tool moves no money. ';
+  const guidance='Do not copy a connected tool’s report. Check orbit.sales.list without filters for unassigned money, possible_copies and balance_issues. Subtotals can include overlapping reports. A different reference can double count the same money. '
+    +'A saved report is evidence only. Each source and reference pair is saved once. A matching repeat returns the first record (recorded: false). A different amount, currency or deal for that pair is refused. Issuer evidence takes precedence over apparent copies in totals. This tool moves no money. ';
   return [tool({
     name:'orbit.payments.record',title:'Record a payment on a deal',label:'Payment',input:paymentInput,output:{payment:saved,payments:items,paid:items},save:recordPayment,
     description:guidance+'Save what arrived according to the bank statement or payment tool, even when it differs from the bill. Include the reference, amount, currency, time and any bill number. Recording a payment creates no bill and leaves the deal’s value, outcome and reason unchanged. '

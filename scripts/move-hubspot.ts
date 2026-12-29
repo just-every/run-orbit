@@ -57,7 +57,7 @@ const location = ({kind,file,row,id}:SourceRow) => ({kind,file,row,id});
 
 export async function ownerSettings(request:RequestOrbit){
  const settings = await json<Settings>(request,'settings');
- if(!settings.owner?.editable) throw new Error('Use a current Orbit installation owner session for this migration.');
+ if(!settings.owner?.editable) throw new Error('This migration lacks owner access. Stop and tell the owner. Never share a sign-in.');
  return settings;
 }
 export async function prepareMove(request:RequestOrbit, source:Export, admit:boolean){
@@ -187,7 +187,7 @@ export async function orbitConnection(origin:string, sessionFile?:string, devKey
  let cookie:string, devKey:string|undefined;
  if(sessionFile) ({cookie,devKey} = await credentials({sessionFile,devKeyFile}));
  else {
-  if(!devKeyFile) throw new Error('Supply the agent’s own key file, an owner session file or the local checkout’s dev-key file.');
+  if(!devKeyFile) throw new Error('Agents need their own key file. Only the owner should use their session file or the local checkout’s dev-key file.');
   const value = await privateText(devKeyFile,'Dev-key file');
   devKey = /^RER_DEV_KEY=([A-Za-z0-9_-]{43,256})$/m.exec(value)?.[1];
   if(!devKey) throw new Error('Dev-key file is malformed.');
@@ -203,7 +203,7 @@ export async function orbitConnection(origin:string, sessionFile?:string, devKey
    method,headers:{Cookie:cookie,Origin:url.origin,'Content-Type':'application/json',...(devKey?{'x-rer-dev-key':devKey}:{})},
    redirect:'error',signal:AbortSignal.timeout(2*60_000),...body===undefined?{}:{body:JSON.stringify(body)},
   });
-  if(sessionFile && response.status===401) throw new Error('Orbit does not accept the sign-in in the session file: the owner signed out, 14 days have passed, or it belongs to another Orbit. Nothing is lost. Ask the owner to sign in again and put the new value in the file, then run the same command again.');
+  if(sessionFile && response.status===401) throw new Error('Orbit does not accept the sign-in in the session file. The owner may have signed out, 14 days may have passed or the session may belong to another Orbit. Stop and check the receipt with the owner. Never share a sign-in or replay the move.');
   return response;
  };
 }

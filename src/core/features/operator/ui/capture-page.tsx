@@ -45,18 +45,18 @@ function Start({ forward }: { forward: Overview['forward'] }) {
       <span className="capture-start__icon">{icons.mail}</span>
       <div className="capture-start__main">
         <h3 id="capture-start-heading">Your {publicProductConfig.name} address</h3>
-        <p>Leave forwarding off. A captured message gives no permission to send.</p>
+        <p>Forward screened mail to a private address. A captured message gives no permission to send.</p>
         {ready ? <form method="post" action="/api/v1/capture/forward"><button className="orbit-button orbit-button--primary capture-start__button" type="submit">Create my {publicProductConfig.name} address</button></form>
           : <a className="orbit-button orbit-button--primary capture-start__button" href="/app/settings/capture/connect/address">Get my {publicProductConfig.name} address</a>}
         {ready ? null : <p className="capture-note">Receiving mail requires Orbit hosted on Cloudflare with a domain of your own.</p>}
       </div>
       <ol className="capture-start__hints">
-        <li><span aria-hidden="true">1</span>Keep intake paused</li>
-        <li><span aria-hidden="true">2</span>Check earlier replies and stops</li>
-        <li><span aria-hidden="true">3</span>Leave approvals paused</li>
+        <li><span aria-hidden="true">1</span>Copy your private address</li>
+        <li><span aria-hidden="true">2</span>Bcc it or forward a screened thread</li>
+        <li><span aria-hidden="true">3</span>Review proposed changes</li>
       </ol>
     </section>
-    <OtherWays title="For a future connection only" />
+    <OtherWays title="Other ways to connect" />
   </>;
 }
 
@@ -74,9 +74,9 @@ function Daily({ data, onChanged, focus }: { data: Overview; onChanged: () => vo
       {data.sources.map((source) => <CaptureSource key={source.id} source={source} onChanged={onChanged} receivesMail={data.forward.configured && data.forward.available} />)}
     </section>
     {!hasAddress ? <section className="capture-ways-list" aria-labelledby="capture-address-way"><h3 id="capture-address-way">Add your {publicProductConfig.name} address</h3><ul><li>
-      <span className="capture-ways-list__icon">{icons.mail}</span><h3>{publicProductConfig.name} address</h3><p>Do not Bcc or forward customer mail to this address.</p>
+      <span className="capture-ways-list__icon">{icons.mail}</span><h3>{publicProductConfig.name} address</h3><p>Bcc or forward screened mail to your private address.</p>
       <a href="/app/settings/capture/connect/address" aria-label={`Set up your ${publicProductConfig.name} address`}>Set up <span aria-hidden="true">→</span></a></li></ul></section> : null}
-    <OtherWays title="For a future connection only" />
+    <OtherWays title="Other ways to connect" />
   </>;
 }
 
@@ -109,7 +109,7 @@ export function CaptureSettings() {
   return <>
     <section className="operator-surface settings-card capture-card" aria-labelledby="capture-mail-meetings">
       <h2 id="capture-mail-meetings">Mail and meetings</h2>
-      <p className="settings-card__line"><strong>Pause automatic pulls, mail forwarding and calendar sync.</strong> Skip connections, uploads and rehearsals with customer data. Keep sending off and preserve every stop. Check existing history only. <a href="/moving-guide.html">Moving guide</a></p>
+      <p className="settings-card__line"><strong>Screen mail and calendars at source.</strong> Exclude erased people, earlier addresses, new IDs and linked history. Pause any pull or forwarding rule you cannot screen. <a href="/moving-guide.html">Moving guide</a></p>
       {notice ? <OperatorState>{notice}</OperatorState> : null}
       {error ? <OperatorState kind="error">{error}</OperatorState> : null}
       {overview.loading ? <OperatorState>Loading Capture…</OperatorState> : null}

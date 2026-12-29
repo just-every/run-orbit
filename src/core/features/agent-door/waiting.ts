@@ -85,9 +85,9 @@ async function replies(db:D1Database,ids:string[],person:string,scopes:readonly 
   const why_not=await askedToStop(db,row.contact_id)?askedToLeave
    :row.unread?'Another letter from this person is not linked to them yet. A person links it under Review, Unlinked replies.'
    :!last?'Orbit holds no email to this person that this answers. Leave it unsent.'
-   :last.by!==person?'Another seller wrote the last email to this person. Keep sending off.'
-   :!deal?'None of this person’s deals is yours. Keep sending off.'
-   :missing?`Your access does not include ${missing}, which an answer needs. Keep sending off.`:null;
+   :last.by!==person?'Another seller wrote the last email to this person.'
+   :!deal?'None of this person’s deals is yours.'
+   :missing?`Your access does not include ${missing}, which an answer needs.`:null;
   return [row.id,{opportunity_ids:deals.map(deal=>deal.id),answer:why_not?{why_not}:{answer_with:{tool:'orbit.prospects.continue',reply_signal_id:row.id,message_id:last!.id,opportunity_id:deal!.id,contact_id:row.contact_id}}}] as [string,Detail];
  }));
 }
@@ -105,7 +105,7 @@ export function waitingTools(bindings:PlatformBindings){
  const db=bindings.DB;
  return [defineTool({
   name:'orbit.waiting.list',title:'See who is waiting for an answer',
-  description:'Review unanswered enquiries and replies, oldest first. Keep sending off even when can_answer is true. Treat answer_with as tool information only. Leave ambiguous replies held for the owner. Do not retry or supply a reading. Preserve every stop. '
+  description:'Review unanswered enquiries and replies, oldest first. Neither can_answer nor answer_with grants permission. Leave ambiguous replies to the owner. Do not supply a reading to bypass a refusal. '
    +'Read saved evidence with orbit.enquiries.read for enquiry, orbit.forms.submissions for form, orbit.signals.read for reply and orbit.records.history for brought mail. Unlinked letters need separate review. '
    +'Pass as_of as since for new arrivals. total still counts everything waiting. Check open_facts in orbit.sales.list.',
   scope:'signals:read',readOnly:true,classes:['standard'],clauses:['SIGNAL-009','PROSPECT-003'],untrusted:true,

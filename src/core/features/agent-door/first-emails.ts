@@ -59,14 +59,14 @@ export async function firstEmailPermission(bindings:PlatformBindings, {agent,per
   const {result} = decide({document:state.document,revision:state.revision,usageToday:()=>0,
     call:{seed:'orbit',specialist:agent.specialist??null,agent:agent.id,classes:[{class:'external',facts:{measure:1,counterparty:'new'}}]}});
   switch (result) {
-    case 'approval': return {state:'each_asks',explanation:'Company policy requires approval for each first email. Keep sending off even with approval.'};
-    case 'blocked': return {state:'blocked',explanation:`Company policy blocks first emails (${setupUrl(rt,state)}). Keep sending off.`};
+    case 'approval': return {state:'each_asks',explanation:'Company policy requires approval for each first email.'};
+    case 'blocked': return {state:'blocked',explanation:`Company policy blocks first emails (${setupUrl(rt,state)}).`};
     case 'autonomous': case 'review': break;
-    default: return {state:'not_set',explanation:`Company policy for first emails is unset (${setupUrl(rt,state)}). Keep sending off.`};
+    default: return {state:'not_set',explanation:`Company policy for first emails is unset (${setupUrl(rt,state)}).`};
   }
-  if (kind!.yes==='needed') return {state:'first_asks',explanation:'The owner’s first approval is outstanding. Do not request it. Keep sending off, including replies.'};
-  if (result==='review') return {state:'allowed_with_review',explanation:'Company policy calls for review after sending. Keep sending off.'};
+  if (kind!.yes==='needed') return {state:'first_asks',explanation:'The first email needs the owner’s approval. Submit only an eligible draft for review.'};
+  if (result==='review') return {state:'allowed_with_review',explanation:'Company policy calls for review after sending.'};
   return {state:'allowed',explanation:kind!.yes==='standing'
-    ? 'The owner gave standing approval for first emails. Keep sending off even with that approval.'
-    : 'Current policy allows first emails within its limits. Keep sending off.'};
+    ? 'The owner gave standing approval for first emails. Check each recipient’s permission and stops.'
+    : 'Current policy allows first emails within its limits.'};
 }

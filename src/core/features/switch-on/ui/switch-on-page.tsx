@@ -30,13 +30,13 @@ export function SwitchOnPage() {
         {plan.oldTool && plan.asOf<plan.oldTool.stoppedFrom && <OldToolChoice sendsUntil={plan.oldTool.sendsUntil} waits={Boolean(plan.oldTool.firstEmailsHeld)} onChanged={resource.reload}/>}
         <section id="send-logs" className="operator-surface settings-card" aria-labelledby="send-logs-title">
           <h2 id="send-logs-title">What your old tool already sent</h2>
-          <p><strong>Do not replace or remove any send log.</strong> A saved send may be the only link to a former address. Check stops in every sender and the relay, including failed sends and extra addresses.</p>
+          <p><strong>Preserve earlier evidence.</strong> A saved send may be the only link to a former address. Check stops in every sender and the relay, including failed sends and extra addresses.</p>
           {plan.logs.length>0 && <ul className="switch-on-logs">{plan.logs.map(log=><Log key={log.id} log={log} onRemoved={resource.reload}/>)}</ul>}
           <SendLogLoader onLoaded={resource.reload}/>
         </section>
         <section className="switch-on-people" aria-labelledby="switch-on-people-title">
           <h2 id="switch-on-people-title">What would be sent, person by person</h2>
-          {!plan.people.length && <p>No proposals, drafts or scheduled messages here. Leave the plan as it is.</p>}
+          {!plan.people.length && <p>No proposals, drafts or scheduled messages here.</p>}
           {groups.map(([standing,title])=>{
             const people = plan.people.filter(person=>person.standing===standing);
             return people.length ? <section key={standing} className="switch-on-group" aria-label={title}><h3 className="switch-on-group__title">{title} <span>{people.length}</span></h3>
@@ -69,15 +69,15 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
 function Needs({plan}:{plan:SwitchOnPlan}) {
   const {logs,counts,coverage,oldTool,senderReady,notes} = plan, untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
   const needs = [
-    !logs.length && <>Check the old tool’s own history with the owner. Do not load an export.</>,
-    counts.contacted>0 && <>Check prior sends for {count(counts.contacted,'person','people')} already contacted. Leave approvals paused.</>,
-    oldTool?.outOfDate && <>The log is out of date. Stop sequences in the old tool now, even if its last day is {day(oldTool.sendsUntil)}. Skip daily updates.</>,
-    logs.length>0 && !oldTool && <>Keep the old tool off. Do not load a final export.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
-    untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. Check independently. Leave the file unchanged.</>,
-    !senderReady && <>Leave the <a href="/app/settings/mail#mail-sender">mail sender</a> off.</>,
-    ...(notes?.needs ?? []).map(need=><>Saved request from {notes?.by ?? 'your manager'} (on hold): {need}</>),
+    !logs.length && <>Check the old tool’s own history with the owner. Preview a screened export below.</>,
+    counts.contacted>0 && <>Check prior sends for {count(counts.contacted,'person','people')} already contacted. Avoid duplicate mail.</>,
+    oldTool?.outOfDate && <>The log is out of date. Check coverage through the old tool’s last day, {day(oldTool.sendsUntil)}. Keep affected mail paused.</>,
+    logs.length>0 && !oldTool && <>Check the old tool’s final export.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
+    untimed>0 && <>{count(untimed,'loaded send')} {untimed===1 ? 'has' : 'have'} no readable time. {untimed===1 ? 'That person counts' : 'Those people count'} as contacted. Check independently.</>,
+    !senderReady && <>Check the <a href="/app/settings/mail#mail-sender">mail sender</a> with the owner.</>,
+    ...(notes?.needs ?? []).map(need=><>Saved request from {notes?.by ?? 'your manager'}: {need}</>),
   ].filter(Boolean);
-  return needs.length ? <section className="operator-surface settings-card" aria-labelledby="switch-on-needs"><h2 id="switch-on-needs">What to check while sending is off</h2>
+  return needs.length ? <section className="operator-surface settings-card" aria-labelledby="switch-on-needs"><h2 id="switch-on-needs">What to check before sending</h2>
     <ul className="switch-on-needs">{needs.map((need,index)=><li key={index}>{need}</li>)}</ul></section> : null;
 }
 
@@ -92,9 +92,9 @@ function OldToolChoice({sendsUntil,waits,onChanged}:{sendsUntil:string;waits:boo
   }
   return <section className="operator-surface settings-card" aria-labelledby="old-tool-title">
     <h2 id="old-tool-title">Last day on file for the old tool · {day(sendsUntil)}</h2>
-    <p className="settings-card__line">Stop scheduled mail in the old tool itself. Removing a seller’s access can leave it running. Do not lift a hold here.</p>
+    <p className="settings-card__line">Stop scheduled mail in the old tool itself. Removing a seller’s access can leave it running.</p>
     <label><input type="checkbox" checked={waits} disabled={busy} onChange={event=>void choose(event.target.checked)}/> No first emails until it has stopped</label>
-    <p className="switch-on-quiet">This first-email hold can expire. It does not cover replies or all follow-ups. Keep every sender off.</p>
+    <p className="switch-on-quiet">This first-email hold can expire. It does not cover replies or all follow-ups. Check those separately.</p>
     {error && <OperatorState kind="error">{error}</OperatorState>}
   </section>;
 }
@@ -109,13 +109,13 @@ function Log({log,onRemoved}:{log:LoadedLog;onRemoved:()=>void}) {
   return <li>
     <div><strong>{log.name}</strong>
       <p>{count(log.sends,'send')} to {count(log.people,'person','people')}{log.coveredFrom && log.coveredTo ? `, ${day(log.coveredFrom)} to ${day(log.coveredTo)}` : ''}. Loaded {day(log.loadedAt)}{log.loadedBy ? ` by ${log.loadedBy}` : ''}.</p>
-      {log.reading.stopped===undefined && <p>Loaded before Orbit checked for stops. Missing counts mean unknown. Compare old and current addresses with the owner. Do not preview, correct or remove this file.</p>}
+      {log.reading.stopped===undefined && <p>Loaded before Orbit checked for stops. Missing counts mean unknown. Compare old and current addresses with the owner.</p>}
       {log.reading.stopped!==undefined && <p>At load time, {count(log.reading.stopped,'address','addresses')} marked to stop and {count(log.reading.replied ?? 0,'address','addresses')} with a reported reply.</p>}
       <StopRows reading={log.reading}/>
       {log.reading.reports.length>0 && <details><summary>{count(new Set(log.reading.reports.flatMap(item=>item.rows)).size,'row')} to check</summary><RowReports reports={log.reading.reports}/></details>}
       {error && <OperatorState kind="error">{error}</OperatorState>}
     </div>
-    {confirming ? <div className="switch-on-confirm"><p>Choose <strong>Keep it</strong>. Removing this log loses sends held only here and can hide a former address. Preserve every stop.{log.reading.firstEmailsWait && ' If no other file names your old tool’s last day, first emails no longer wait for it.'}</p><button type="button" disabled={busy} onClick={()=>void remove()}>Remove file</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setConfirming(false)}>Keep it</button></div>
+    {confirming ? <div className="switch-on-confirm"><p>Removing this log loses sends held only here and can hide a former address. Preserve every stop.{log.reading.firstEmailsWait && ' If no other file names your old tool’s last day, first emails no longer wait for it.'}</p><button type="button" disabled={busy} onClick={()=>void remove()}>Remove file</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setConfirming(false)}>Keep it</button></div>
       : <button type="button" className="operator-text-button" aria-label={`Remove ${log.name}`} onClick={()=>setConfirming(true)}>Remove</button>}
   </li>;
 }

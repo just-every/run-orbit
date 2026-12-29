@@ -16,7 +16,7 @@ const keeps = 'Orbit keeps a message only when someone in it is already a contac
 function NotConfigured() {
   return <div className="capture-panel">
     <h2>{publicProductConfig.name} can’t receive mail yet</h2>
-    <p>The installer needs to connect a receiving domain once. Leave calendar links and file uploads on hold too.</p>
+    <p>The installer needs to connect a receiving domain once. Calendar links and file uploads work in the meantime.</p>
     <CaptureHostedSetupAction />
   </div>;
 }
@@ -54,9 +54,9 @@ function TryLocally({ onCaptured }: { onCaptured: () => void }) {
     } finally { setBusy(false); }
   }
   return <div className="capture-local-note">
-    <p><strong>Running on this computer.</strong> Mail from the internet can’t reach this local address. Leave mail intake paused on hosted Orbit too.</p>
+    <p><strong>Running on this computer.</strong> Mail from the internet can’t reach this local address. After you connect a receiving domain, create your private address on the hosted Orbit.</p>
     <CaptureHostedSetupAction />
-    <p>Do not rehearse with customer mail on this computer.</p>
+    <p>To try capture on this computer, save a fictional message as an .eml file (in Gmail, choose ⋮ › Download message) and send it to your address.</p>
     <form className="capture-try-form" onSubmit={send}>
       <label>Saved email (.eml)<input type="file" name="message" accept=".eml,message/rfc822" required /></label>
       <button className="orbit-button orbit-button--quiet" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send to my Orbit address'}</button>
@@ -82,7 +82,7 @@ function Address({ status, onChanged }: { status: ForwardStatus & { address: str
       {status.local ? <TryLocally onCaptured={onChanged} /> : null}
     </div>
     {status.confirmations.map((confirmation) => <ConfirmationNotice key={confirmation.receivedAt} confirmation={confirmation} />)}
-    <h2 className="capture-section-title">For use only after the hold is lifted</h2>
+    <h2 className="capture-section-title">Three ways to use it</h2>
     <div className="capture-ways">
       <section className="capture-way" aria-labelledby="way-bcc">
         <span className="capture-way__number" aria-hidden="true">1</span>
