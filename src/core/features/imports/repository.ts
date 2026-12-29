@@ -13,7 +13,7 @@ import { targets,sql } from './targets';
 import { prepareUndo } from './undo';
 import {permissionHolds,stopRemove} from './targets-stop';
 import {rememberStops} from '../outreach/stops';
-import {reviewStatements,reviewPlan} from './reviews';
+import {reviewStatements,reviewPlan,screenedReview} from './reviews';
 import {importOwnerSummary} from './owners';
 import {importReviewRows} from './review-labels';
 import {planTotals} from './plan-totals';
@@ -40,13 +40,13 @@ export class ImportRepository {
     review.id,this.actor.operatorId,review.id,...connection.params!,...currency.params!);
  }}};}
  async authorized(){const p=importAuthority(this.actor);if(!(await this.db.prepare(`SELECT (${p.sql}) AS ok`).bind(...p.params!).first<{ok:number}>())?.ok)throw new RecordError(403,'A current full native operator session is required.');}
- async dryRun(input:ImportInput,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource,authority?:D1Sql,extra?:(id:string)=>D1PreparedStatement[]){await this.authorized();const {plan,refusedLinks,...more}=await prepareImport(input,this.context(`orbit:${input.vendor}:${input.account}`),originals,connected),id=createId(),p=importAuthority(this.actor);
- await this.db.batch([...reviewStatements(this.db,id,this.actor.operatorId,plan,authority?sql(`(${p.sql}) AND (${authority.sql})`,...p.params!,...authority.params!):p),...extra?.(id)??[]]);
+ async dryRun(input:ImportInput,originals:import('../../../modules/import-kit/d1/index').SourceBundle['artifacts']=[],connected?:ConnectedSource,authority?:D1Sql,extra?:(id:string)=>D1PreparedStatement[]){await this.authorized();const {plan,refusedLinks,privacyFence,...more}=await prepareImport(input,this.context(`orbit:${input.vendor}:${input.account}`),originals,connected),id=createId(),p=importAuthority(this.actor);
+ await this.db.batch([privacyFence,...reviewStatements(this.db,id,this.actor.operatorId,plan,authority?sql(`(${p.sql}) AND (${authority.sql})`,...p.params!,...authority.params!):p),...extra?.(id)??[]]);
  const review=summary(plan);
  for(const row of review.rows)if(row.kind==='deal'&&row.status==='rejected')row.reason=refusedLinks.get(row.sourceId)??row.reason;
  return{id,...review,...more};
  }
- async review(id:string){await this.authorized();const row=await this.db.prepare('SELECT * FROM crm_import_reviews WHERE id=? AND actor_id=?').bind(id,this.actor.operatorId).first<{id:string;namespace:string;fingerprint:string;plan_json:string;job_id:string|null;safety_pending:number}>();if(!row)throw new RecordError(404,'Import review not found for this operator.');const fence=connectedReviewAuthority(id),available=(await this.db.prepare(`SELECT (${fence.sql}) AS ok`).bind(...fence.params!).first<{ok:number}>())?.ok;return {...row,sourceWithdrawalReason:available?'erasure':'connection',plan_json:available?await reviewPlan(this.db,id,row.plan_json):'null'};}
+ async review(id:string,reversing=false){await this.authorized();const row=await this.db.prepare('SELECT * FROM crm_import_reviews WHERE id=? AND actor_id=?').bind(id,this.actor.operatorId).first<{id:string;namespace:string;fingerprint:string;plan_json:string;job_id:string|null;safety_pending:number}>();if(!row)throw new RecordError(404,'Import review not found for this operator.');const fence=connectedReviewAuthority(id),available=(await this.db.prepare(`SELECT (${fence.sql}) AS ok`).bind(...fence.params!).first<{ok:number}>())?.ok;return {...row,sourceWithdrawalReason:available?'erasure':'connection',plan_json:available?await (reversing?reviewPlan:screenedReview)(this.db,id,row.plan_json):'null'};}
  async list(){await this.authorized();return(await this.db.prepare('SELECT r.id,r.namespace,r.created_at,r.safety_pending,j.state,j.error FROM crm_import_reviews r LEFT JOIN ik_jobs j ON j.id=r.job_id WHERE r.actor_id=? ORDER BY r.created_at DESC LIMIT 50').bind(this.actor.operatorId).all()).results;}
  async undoReport(id:string,context:D1ImportContext){const dispositions=[];let offset=0;for(;;){const page=await readD1ImportUndoReport(id,context,{offset,limit:1000});dispositions.push(...page.dispositions.map(d=>({targetKind:d.targetKind,targetId:d.targetId,disposition:d.disposition,reason:d.reason})));if(page.nextOffset===null)break;offset=page.nextOffset;}return{dispositions};}
  async status(id:string){
@@ -82,7 +82,7 @@ export class ImportRepository {
  if(job.state==='completed')await this.db.batch([importOwnerNotice(this.db,job.id,this.actor.operatorId,importAuthority(this.actor))]);
  return {id,job};
  }
- async undo(id:string){const row=await this.review(id),context=this.context(row.namespace,undefined,{released:row.job_id&&row.plan_json!=='null'?permissionHolds(JSON.parse(row.plan_json)):[]});if(!row.job_id){const p=importAuthority(this.actor);await this.db.prepare(`DELETE FROM crm_import_reviews WHERE id=? AND actor_id=? AND ${p.sql}`).bind(id,this.actor.operatorId,...p.params!).run();return {id,job:null};}
+ async undo(id:string){const row=await this.review(id,true),context=this.context(row.namespace,undefined,{released:row.job_id&&row.plan_json!=='null'?permissionHolds(JSON.parse(row.plan_json)):[]});if(!row.job_id){const p=importAuthority(this.actor);await this.db.prepare(`DELETE FROM crm_import_reviews WHERE id=? AND actor_id=? AND ${p.sql}`).bind(id,this.actor.operatorId,...p.params!).run();return {id,job:null};}
  const current=await readD1ImportJob(row.job_id,context);
  // Whoever asked to be left alone keeps the time and the place of it once the import's own list is gone.
  if(!['undoing','undone','rolling_back','rolled_back'].includes(current.state))await rememberStops(this.db);

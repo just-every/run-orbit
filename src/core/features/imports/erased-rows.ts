@@ -1,10 +1,9 @@
 import {canonicalJson,sha256,type D1Database,type SourceBundle} from '../../../modules/import-kit/d1/index';
-import {contactEmailKey} from '../records/identity';
-import {erasedMailboxAction,privacyMatcher} from '../records/suppression';
+import {textMailboxes,type intakePrivacy} from '../records/intake-privacy';
+import {RecordError} from '../records/shared';
 import {parseCsv} from '../../shared/csv';
 import type {ImportInput} from './contracts';
 import {pointedRecords} from './loaded-before';
-import {importOwners} from './owners';
 import {email,ids,nativeId,readImport,type ConnectedSource,type Row} from './source';
 
 const history=new Set(['note','call','meeting','email','task']),within='IN(SELECT value FROM json_each(?))';
@@ -24,29 +23,46 @@ export async function erasedSources(db:D1Database,namespace:string,wanted:{kind:
  return {marked:new Set(erased.map(source=>`${source.kind}:${source.id}`)),held};
 }
 
-/** Rows whose record was erased in Orbit, stops for an erased person, and history about nobody but erased people. `cells` are the erased
- * addresses that other rows still name. */
-async function erasedRows(db:D1Database,namespace:string,rows:Row[],input:ImportInput){
- const people=(row:Row)=>history.has(row.kind)&&!row.data.company_ids&&!row.data.deal_ids?ids(row.data.contact_ids,row.separator):[];
- const {marked,held}=await erasedSources(db,namespace,rows.flatMap(row=>{
-  const named=row.kind==='deal'?ids(row.data.contact_ids,row.separator):people(row);
-  return [{kind:row.kind,id:row.id},...named.map(id=>({kind:'contact',id}))];
- }));
- const found=new Set(rows.filter(row=>{const named=people(row);return marked.has(`${row.kind}:${row.id}`)||!!named.length&&named.every(id=>marked.has(`contact:${id}`)&&!held.has(`contact:${id}`));}));
- const mailboxes=new Set((await db.prepare('SELECT DISTINCT entity_id FROM audit_entries WHERE action=?').bind(erasedMailboxAction).all()).results.map(row=>row.entity_id)),cells=new Set<string>();
- if(mailboxes.size){
-  const match=await privacyMatcher(db as any);
-  for(const file of input.files)for(const text of parseCsv(file.csv.replace(/^\uFEFF/,'')).slice(1).flat())if(text.includes('@')){const address=email(text.trim());if(address)cells.add(address);}
-  for(const address of cells)if(!(await match(address)).some(token=>mailboxes.has(token)))cells.delete(address);
+type Screen=Awaited<ReturnType<typeof intakePrivacy>>;
+const contains=(cell:string,blocked:ReadonlySet<string>)=>blocked.size>0&&cell.includes('@')&&
+ (blocked.has(cell.trim().toLowerCase())||textMailboxes(cell).some(address=>blocked.has(address)));
+
+/** The incoming file is evidence, never proof that an erased address is live.
+ * Match before planning, even on malformed, unmapped and alternate columns.
+ * Keep new source IDs only in memory to find dependent rows in this load. */
+async function erasedRows(db:D1Database,namespace:string,rows:Row[],input:ImportInput,screen:Screen){
+ const {marked,held}=await erasedSources(db,namespace,rows.flatMap(row=>[
+  {kind:row.kind,id:row.id},...ids(row.data.contact_ids,row.separator).map(id=>({kind:'contact',id}))
+ ]));
+ const found=new Set<Row>(),cells=new Set<string>();
+ if(screen.marked){
+  const metadata=[input.account,...Object.keys(input.owners??{})];
+  const candidates=new Set<string>(),additional=new Map<string,string[]>();
+  for(const file of input.files){
+   const [headers,...lines]=parseCsv(file.csv.replace(/^\uFEFF/,''));
+   metadata.push(file.name,...headers);
+   for(const [index,line] of lines.entries()){
+    for(const cell of line)if(cell.includes('@')){
+     const address=email(cell.trim());if(address)candidates.add(address);
+     for(const value of textMailboxes(cell))candidates.add(value);
+    }
+    if(file.kind==='contact')additional.set(`${file.kind}/${file.name}#${index+2}`,
+     line.filter((_,column)=>headers[column]!==file.mapping.owner));
+   }
+  }
+  for(const value of metadata.flatMap(textMailboxes))candidates.add(value);
+  for(const address of await screen.matches(candidates))cells.add(address);
+  if(metadata.some(cell=>contains(cell,cells)))throw new RecordError(409,'Remove erased addresses from file names, headers and import settings before review.');
+  for(const row of rows){
+   const alternate=additional.get(`${row.source.location.artifact}#${row.source.location.row}`);
+   if(contains(row.id,cells)||contains(row.data.email??'',cells)||alternate?.some(cell=>contains(cell,cells))
+     ||history.has(row.kind)&&[...Object.values(row.data),...Object.values(row.custom)].some(cell=>contains(cell,cells))){
+    found.add(row);
+    if(row.kind==='contact')marked.add('contact:'+row.id);
+   }
+  }
  }
- const stops=rows.filter(row=>row.kind==='suppression'),addresses=[...cells,...stops.filter(row=>found.has(row)).flatMap(row=>email(row.data.email??'')??[])],keys=JSON.stringify(addresses.map(contactEmailKey));
- // Somebody in Orbit, or a person this file brings, has the address now: what the file says of it is about them. A seller's address is no erased person's.
- const live=new Set((await db.prepare(`SELECT email_key AS key FROM contacts WHERE email_key ${within} UNION SELECT identity_key AS key FROM record_aliases WHERE record_type='contact' AND identity_key ${within}`).bind(keys,keys).all()).results.map(row=>row.key));
- // An address that is not valid is nobody's: the plan lists its row.
- for(const row of rows){const address=row.kind==='contact'&&!found.has(row)&&email(row.data.email??'');if(address)live.add(contactEmailKey(address));}
- if(cells.size)for(const address of [...(await importOwners(db)).map(owner=>owner.email),...Object.entries(input.owners??{}).flatMap(([name,id])=>id?[name]:[])])cells.delete(address.trim().toLowerCase());
- for(const address of cells)if(live.has(contactEmailKey(address)))cells.delete(address);
- for(const row of stops){const address=email(row.data.email??'');if(address&&live.has(contactEmailKey(address)))found.delete(row);else if(address&&cells.has(address))found.add(row);}
+ for(const row of rows)if(marked.has(`${row.kind}:${row.id}`))found.add(row);
  // The contact's scoped source receipt is enough, even without a People
  // file or a previous deal. Blank the row before making the kept original.
  // A surviving deal is still a destination for independent notes.
@@ -59,13 +75,19 @@ async function erasedRows(db:D1Database,namespace:string,rows:Row[],input:Import
   found.add(row);
   refused.set(row,person);
  }
+ // History on an existing deal can still be independent. Never save
+ // a new task, note or other original with a refused buyer or missing deal.
+ const deals=new Set([...found].filter(row=>row.kind==='deal'&&!held.has('deal:'+row.id)).map(row=>row.id));
+ for(const row of rows)if(history.has(row.kind)&&(
+  ids(row.data.contact_ids,row.separator).some(id=>marked.has('contact:'+id)&&!held.has('contact:'+id))||
+  ids(row.data.deal_ids,row.separator).some(id=>deals.has(id))))found.add(row);
  return {found:[...found],held,cells,refused};
 }
 
 /** The same file with these rows, and every cell that is one of these addresses, empty. Everything else keeps its bytes and its place. */
 function blankRows(csv:string,blank:ReadonlySet<number>,cells:ReadonlySet<string>){
  const empty=','.repeat(parseCsv(csv.replace(/^\uFEFF/,''))[0].length-1);
- const kept=(cell:string)=>cells.size&&cell.includes('@')&&cells.has((parseCsv(cell)[0]?.[0]??'').trim().toLowerCase())?'':cell;
+ const kept=(cell:string)=>cell.includes('@')&&contains(parseCsv(cell)[0]?.[0]??'',cells)?'':cell;
  let text='',line='',start=0,row=1,quoted=false,end='\n';
  for(let at=0;at<=csv.length;at++){
   const char=csv[at];
@@ -86,14 +108,14 @@ function blankRows(csv:string,blank:ReadonlySet<number>,cells:ReadonlySet<string
 /** Read the files without what they say about anybody erased in Orbit, so that no plan, stop or kept original has it again.
  * `erased` are the emptied rows with what they said, which stays in memory, and the record that is in Orbit all the same.
  * `originals` and `connected` are what a connected account answered. That has no rows to empty, so Orbit then keeps only its name and digest. */
-export async function readWithoutErased(db:D1Database,input:ImportInput,originals:SourceBundle['artifacts'],connected?:ConnectedSource){
- const read=readImport(input,connected),{found,held,cells,refused}=await erasedRows(db,read.namespace,read.rows,input),erased=new Map<Row,{said:Row;record?:string;refusedContact?:string}>();
- if(!found.length&&!cells.size){read.source.artifacts.push(...originals);return {...read,erased};}
+export async function readWithoutErased(db:D1Database,input:ImportInput,originals:SourceBundle['artifacts'],screen:Screen,connected?:ConnectedSource){
+ const read=readImport(input,connected),{found,held,cells,refused}=await erasedRows(db,read.namespace,read.rows,input,screen),erased=new Map<Row,{said:Row;record?:string;refusedContact?:string}>();
+ if(!found.length&&!cells.size){read.source.artifacts.push(...originals);return {...read,erased,removedCells:false};}
  const place=(row:Row)=>`${row.source.location.artifact}#${row.source.location.row}`,before=new Map(found.map(row=>[place(row),row]));
  const named=new Set(found.map(row=>`${row.kind}:${row.id}`)),digest=(artifact:SourceBundle['artifacts'][number])=>({...artifact,original:{status:'unavailable',reason:'not-supplied'} as const});
  const next=readImport({...input,files:input.files.map(file=>({...file,csv:blankRows(file.csv,new Set(found.filter(row=>row.source.location.artifact===`${file.kind}/${file.name}`).map(row=>row.source.location.row!)),cells)}))},
   connected&&{...connected,artifacts:connected.artifacts.map(digest),diagnostics:connected.diagnostics.filter(({kind,sourceId})=>!named.has(`${kind}:${sourceId}`))});
  next.source.artifacts.push(...originals.map(digest));
  for(const row of next.rows){const said=before.get(place(row));if(said){row.id=row.source.sourceId=`erased:${place(row)}`;row.error=undefined;erased.set(row,{said,refusedContact:refused.get(said),record:held.get(`${said.kind}:${said.id}`)});}}
- return {...next,erased};
+ return {...next,erased,removedCells:cells.size>0};
 }

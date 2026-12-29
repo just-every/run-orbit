@@ -54,7 +54,10 @@ export class DataRepository {
    const affected=(await db.prepare('SELECT opportunity_id FROM opportunity_contacts WHERE contact_id=?').bind(id).all<{opportunity_id:string}>()).results;
    // Remove every signal carrying this contact, including copies linked to other records.
    const signalIds="SELECT signal_id FROM record_erasure_signals WHERE contact_id=?";
-   const aliases=(await db.prepare("SELECT identity_key FROM record_aliases WHERE record_type='contact' AND survivor_id=?").bind(id).all<{identity_key:string}>()).results.map(row=>row.identity_key);
+   const aliasQuery="SELECT json_group_array(identity_key) AS addresses FROM (SELECT identity_key FROM record_aliases WHERE record_type='contact' AND survivor_id=? ORDER BY identity_key)";
+   const aliases=JSON.parse((await db.prepare(aliasQuery).bind(id).first<string>('addresses'))!) as string[];
+   statements.push(db.prepare(`INSERT INTO runtime_controls(name,value) SELECT 'erasure_address_check',NULL
+    WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE id=? AND email IS ?) OR (${aliasQuery})<>?`).bind(id,record.email,id,JSON.stringify(aliases)));
    const known=[...new Set([record.email,...aliases].filter((value):value is string=>typeof value==='string'&&value.length>0))];
    const identities=[...known,...(await formerAddresses(db,id)).filter(email=>!known.some(value=>value.trim().toLowerCase()===email))];
    contactEmails=identities;

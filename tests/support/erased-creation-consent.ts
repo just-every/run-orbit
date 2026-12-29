@@ -31,10 +31,15 @@ export async function erasedCreationConsent(f:Awaited<ReturnType<typeof launchFi
  assert.equal(linked.length,1);assert.equal(linked[0].contactability,'do_not_contact','New-deal entry also inherits erasure protection');
  await json(await f.request(`records/contact/${linked[0].id}`,'DELETE',{confirmed:true}));
  const source={vendor:'csv',account:'Synthetic erased address consent',files:[{kind:'contact',name:'synthetic-orbit-consent.csv',csv:`email,name,permission\r\n${primary},Reimported primary,subscribed\r\n${alias},Reimported alias,subscribed\r\nsynthetic-orbit-consent-control@example.test,Existing customer,subscribed\r\ninvalid-email,Rejected customer,subscribed`,mapping:{email:'email',name:'name',permission:'permission'},separator:';'}],stages:{},contactability:'mapped_permission'};
- const dry=await json(await f.request('imports/dry-run','POST',source));assert.equal(dry.counts.rejected,1,'Invalid addresses remain row-level rejections alongside erased-address holds');await finish(f,dry);
+ const dry=await json(await f.request('imports/dry-run','POST',source));assert.equal(dry.counts.rejected,3,'Both erased rows and the malformed row stay out');
+ assert.equal(dry.erasedRows,2);assert.doesNotMatch(JSON.stringify(dry),/Reimported|synthetic-orbit-erased/i);
+ await finish(f,dry);
  for(const email of [primary,alias]){
-  const records=(await json(await f.request(`records/contact?q=${encodeURIComponent(email)}`))).records;assert.equal(records.length,1);assert.equal(records[0].contactability,'do_not_contact');
-  assert.equal((await json(await f.request(`records/contact/${records[0].id}`))).record.contactability_reason,'erased_address');
+  const records=(await json(await f.request(`records/contact?q=${encodeURIComponent(email)}`))).records;assert.deepEqual(records,[]);
+  const manual=await create(email,'New customer');
+  const detail=await json(await f.request(`records/contact/${manual.id}`));
+  assert.equal(detail.record.contactability,'do_not_contact');
+  assert.equal(detail.record.contactability_reason,'erased_address');
  }
  // Once a person explicitly permits this current record, another import must preserve that choice.
  const current=(await json(await f.request(`records/contact?q=${encodeURIComponent(primary)}`))).records[0],reviewed=(await json(await f.request(`records/contact/${current.id}`))).record;
