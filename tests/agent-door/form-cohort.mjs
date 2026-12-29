@@ -47,7 +47,7 @@ export async function publishRepeatForm(worker) {
     return row;
   }
   const from = now();
-  return {formId, from, submit};
+  return {formId, from, submit, operationId, revision};
 }
 
 export async function stoppedCohort(worker, form, receipt) {
