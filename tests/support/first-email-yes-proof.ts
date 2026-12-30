@@ -147,7 +147,7 @@ export async function firstEmailYesProof({tick, bindings, door, cookie, adopt, c
   // A column Orbit dropped may hold a request to stop. The person who says yes is told, also when they were asked before the file came. It holds nothing back.
   const doubtful = await lead(), early = await first(doubtful), unaware = request(await early.send()), before = await shown(unaware);
   const address = await db.prepare('SELECT email FROM contacts WHERE id=?').bind(doubtful.contactId).first<string>('email');
-  done(await call('orbit.switch_on.load_sends', {name: 'notes.csv', idempotency_key: crypto.randomUUID(), csv: `to,status,notes\n${address},skipped,rang: please stop emailing me`}));
+  done(await call('orbit.switch_on.load_sends', {name: 'notes.csv', idempotency_key: crypto.randomUUID(), csv: `to,status,notes\n${address},skipped,rang: please stop emailing me\nother@notes.example.test,sent,`}));
   await answer(unaware, before);
   assert.equal(error(await early.send()).code, 'approval_evidence_changed');
   const again = await first(doubtful), aware = request(await again.send()), told = await shown(aware);

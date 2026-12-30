@@ -679,7 +679,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "b2247e06a512e8d593380b7500aff1132c0e6e8568be637f67c9146c2ed8830f",
+      "sha256": "f1ee75633adfa702c5ee0c2f6daa06167b09dbdf8cb26b7102e81927e5a5f195",
       "executable": false
     },
     "CLAUDE.md": {
@@ -2979,11 +2979,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "330dc4acee267b4543f96e79cafdc5a1e4147bbcf677683e726fbde7ea31785f",
+      "sha256": "447a2bd95ba2874cce04757d2f6c1070847899d7d383cedbc33a549e04622225",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "5402a5307f8070259ea37d5c12eb423cda28128aa75cd574f4fa824f7bd7fd4b",
+      "sha256": "323ba5daea5bfbbbdebc6e0cc905bf598b70ffc0495e89505216ce249ac07a69",
       "executable": false
     },
     "rer-project.json": {
@@ -12543,7 +12543,7 @@
       "executable": false
     },
     "tests/support/first-email-yes-proof.ts": {
-      "sha256": "9d3391ecc6f76179cc90d7dc7e09d0d45cd0204c32ccec0ce1f5663d9e0c73f7",
+      "sha256": "de7f90a9392ba0fa757c7449477ae3bc0a46bbd98ce05eb649299e9190bc6d00",
       "executable": false
     },
     "tests/support/forms-worker.ts": {

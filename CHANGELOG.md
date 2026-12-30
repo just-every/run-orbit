@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.78 — 2026-12-29
+## 0.4.78 — 2026-12-30
 
 **Did somebody ask you to stop, in your own notes?** Open Settings › Mail › Before you switch on. Say your send log has a Notes column and Juno’s row says “rang: please stop emailing me”. Orbit does not keep that column, and 0.4.77 stopped mentioning it once the file was loaded. Now the page says **Not kept: Notes** beside the file for as long as it is loaded. If a dropped column may hold a request to stop, the preview gives the row, the address and the column, and Juno’s entry says **May ask us to stop, in Notes**. The same line appears where you approve an email to Juno. A row your old tool skipped or could not send is checked too.
 

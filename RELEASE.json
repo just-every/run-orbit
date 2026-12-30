@@ -1,14 +1,14 @@
 {
   "version": "0.4.78",
   "previousVersion": "0.4.77",
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "publicReleaseNotes": "Did somebody ask you to stop, in your own notes? Open Settings › Mail › Before you switch on. Say your send log has a Notes column and Juno’s row says “rang: please stop emailing me”. Orbit does not keep that column, and 0.4.77 stopped mentioning it once the file was loaded. Now the page says Not kept: Notes beside the file for as long as it is loaded. If a dropped column may hold a request to stop, the preview gives the row, the address and the column, and Juno’s entry says May ask us to stop, in Notes. The same line appears where you approve an email to Juno. A row your old tool skipped or could not send is checked too.\n\nIt is a warning, not a stop. Orbit blocks nobody for it, counts no opt-out and never keeps or shows the note. Read that row in the original file before anyone writes. If the person did ask, mark them Do not contact. The warning follows them to a new address or a merged contact, and goes when they are erased or the file is removed.\n\nNo warning is no clearance to send. Orbit recognises plain requests in English and some in German and Spanish. It misses hints such as “not interested”, misspellings and other languages, and it can warn about an innocent note. Read every column it did not keep yourself.\n\nFiles loaded before 0.4.78 show their dropped columns at once but carry no warning, because Orbit never kept the words. Read the original file. You can also choose the same file again and press Add the warnings. That doubles no send and changes no stop.\n\nA sequence your old tool began stays there. Orbit does not continue it. Finish it in the old tool and start Orbit with people that tool never wrote to. This was already so, and the page and the agent guide now say it.\n\nFor agents, orbit.switch_on.load_sends and orbit.switch_on.read return mayAskToStop with the row and column, and orbit.switch_on.propose returns it for the people you propose. Hold those people and ask the owner to read the original row. A reading without the field was never checked. A request for approval that was made before the warning arrived has to be asked again, so that the owner sees it. An email already approved and waiting for sending hours still goes. Discard its draft if it should not.\n\nUpgrade from 0.4.77. No new migration, grant or dependency. Isolate and drain writers, agents, timers, decisions, imports and sending. Reconcile in-flight effects. Keep a private copy of the stopped installation, current store, history and lock. For hosted D1 record a restore point, serving Worker and bindings and arrange a lasting copy with the owner. Preserve the original 0108 bindings. Verify 0116_orbit_draft_requests.sql after 0115 before any updated request or cleanup. Keep decisions, erasures, refusals, stops and holds. No rollout.\n\nReturn only for owner-directed inspection. Use original signed 0.4.77 with its own source lock, paused under enforced read-only access on the same isolated current store. It shows neither the dropped columns nor any warning on the owner’s page or on a request for approval. Write down the marked rows before you go back. The stored warnings stay in place and return with 0.4.78. Preserve all history and migrations. No old writers, setup, key commands, replay, further downgrade or restoration of older data. If reads could write, stay stopped for a forward fix. See RELEASE.md and MIGRATION-RECOVERY.md at this tag.",
   "contractChanges": {},
   "proseChanges": [
     {
       "document": "README.md",
       "change": "changed",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "summary": "A request to stop in a dropped column is now shown.",
       "was": "After loading, the page did not name the columns Orbit dropped.",
       "now": "It names them and marks people whose row may ask to stop.",
@@ -17,7 +17,7 @@
     {
       "document": "AGENTS.md",
       "change": "changed",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "summary": "Hold people marked mayAskToStop, and leave another tool’s sequences to it.",
       "was": "An agent saw only that a column was ignored.",
       "now": "The person, row and column are named. No stop is recorded.",
@@ -26,7 +26,7 @@
     {
       "document": "MIGRATION-RECOVERY.md",
       "change": "changed",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "summary": "Inspect the previous signed version only while paused.",
       "was": "The return from 0.4.77 named 0.4.76.",
       "now": "From 0.4.78 use only original signed 0.4.77 and its lock on the same isolated current store. Its page shows none of these warnings.",
