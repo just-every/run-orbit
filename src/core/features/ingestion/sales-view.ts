@@ -10,8 +10,8 @@ import {quoted} from '../../shared/quoted';
 const agentTypes=['sent','changed','signed','declined','expired','withdrawn'].map(status=>`${proposalSourceId}:${status}`);
 const agentMoney=[`${paymentSourceId}:recorded`,`${refundSourceId}:recorded`],moneyTypes=[...paymentTypes,...agentMoney];
 const types=JSON.stringify([...callTypes,...offerTypes,...moneyTypes,...agentTypes]);
-interface Row {id:string;type:string;subject:string;occurred_at:string;received_at:string;payload_json:string;source_id:string;source:string;deal_id:string|null;linking_basis:string|null;reason:string|null}
-const salesRows=`SELECT s.id,s.type,s.subject,s.occurred_at,s.received_at,s.payload_json,s.source_id,ss.name AS source,l.record_id AS deal_id,l.linking_basis,u.reason
+interface Row {id:string;source_event_id:string;type:string;subject:string;occurred_at:string;received_at:string;payload_json:string;source_id:string;source:string;deal_id:string|null;linking_basis:string|null;reason:string|null}
+export const salesRows=`SELECT s.id,s.source_event_id,s.type,s.subject,s.occurred_at,s.received_at,s.payload_json,s.source_id,ss.name AS source,l.record_id AS deal_id,l.linking_basis,u.reason
  FROM signals s JOIN signal_sources ss ON ss.id=s.source_id LEFT JOIN signal_links l ON l.signal_id=s.id AND l.record_type='opportunity'
  LEFT JOIN unlinked_signals u ON u.signal_id=s.id AND u.resolved_at IS NULL
  WHERE s.type IN(SELECT value FROM json_each(?1)) AND ${customerSignalSql()} AND (l.record_id IS NOT NULL OR u.signal_id IS NOT NULL)`;
@@ -58,11 +58,11 @@ function recordedMoney(row:Row,zone:string):Payment {
 /** Stable spelling for repeat ledger writes. Never use the label to identify an issuer. */
 export const sourceKey=(name:string)=>name.trim().normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
 
-type PaymentReport=Row & {payment:PaymentFact};
+export type PaymentReport=Row & {payment:PaymentFact};
 interface ToolOffer {offer:Offer;row:Row}
 interface Allocation {payment:Payment;dealId:string|null;history:Row[];links:Row[];conflict:boolean;receipts?:Allocation[]}
 interface IssuerMovement extends Allocation {history:PaymentReport[];assignments:PaymentReport[];context:PaymentReport[];receipts:Allocation[]}
-function paymentReports(rows:Row[]):PaymentReport[]{
+export function paymentReports(rows:Row[]):PaymentReport[]{
  return rows.flatMap(row=>{
   const fact=factOf(eventOf(row));
   return fact?.kind==='payment'?[{...row,payment:fact.value}]:[];
@@ -87,7 +87,7 @@ async function paymentHistory(db:D1Database,rows:Row[],deposits:ToolOffer[]){
 
 /** A refund can reuse the payment's id. Two returns at different moments are two refunds.
  * Keep distinct deposits and payments separate. An omitted kind alone cannot create a second receipt. */
-function receipts(rows:PaymentReport[]){
+export function receipts(rows:PaymentReport[]){
  const reports=grouped(rows,row=>JSON.stringify([row.source_id,row.type,row.payment.id,row.type==='payment.refunded'?row.occurred_at:null]));
  return [...reports.values()].flatMap(history=>{
   const kinds=grouped(history,row=>row.payment.kind);

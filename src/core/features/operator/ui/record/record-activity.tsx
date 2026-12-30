@@ -9,7 +9,7 @@ import {CallPanel,MeetingPanel,NotePanel} from './activity-panels';
 import {timelineEntry} from './timeline-entries';
 
 /** A record read's timeline row (payload as JSON text). */
-export interface TimelineRow{id:string;kind:string;occurred_at:string;recorded_at:string;actor_type:string;actor_name:string|null;source:string;source_name:string|null;signal_type:string|null;payload_json:string}
+export interface TimelineRow{id:string;kind:string;occurred_at:string;recorded_at:string;actor_type:string;actor_name:string|null;source:string;source_name:string|null;signal_type:string|null;payment_note?:string;payload_json:string}
 
 /** A company plans a meeting with one of its people. */
 function CompanyMeeting({contacts,onChanged}:{contacts:CustomerRecord[];onChanged:()=>void}){
@@ -28,7 +28,7 @@ export function RecordActivity({kind,id,record,timeline,contacts,mail,reloadMail
   ...timeline.map((row):ActivityEntry|null=>{
    const payload=JSON.parse(row.payload_json??'{}') as Record<string,unknown>,message=row.kind==='message.accepted'?messages.get(String(payload.messageId)):undefined;
    if(message)merged.add(message.id);
-   const entry=timelineEntry({line:{id:row.id,kind:row.kind,occurredAt:row.occurred_at,recordedAt:row.recorded_at,actorType:row.actor_type,actorName:row.actor_name,sourceName:row.source_name??row.source,signalType:row.signal_type,payload},kind,recordId:id,contactNames:names,reload,onChanged:reload});
+   const entry=timelineEntry({line:{id:row.id,kind:row.kind,occurredAt:row.occurred_at,recordedAt:row.recorded_at,actorType:row.actor_type,actorName:row.actor_name,sourceName:row.source_name??row.source,signalType:row.signal_type,paymentNote:row.payment_note,payload},kind,recordId:id,contactNames:names,reload,onChanged:reload});
    return entry?{...entry,tools:<>{entry.tools}{message?<MailTools message={message} reload={reloadMail}/>:null}<CapturedMailLinks payload={payload} onChanged={reload}/></>}:null;
   }).filter((entry):entry is ActivityEntry=>Boolean(entry)),
  ];

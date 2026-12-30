@@ -40,7 +40,8 @@ import {addressedEmail,checkRefusals} from './draft-requests';
 import {draftRefusal} from './draft-refusal';
 import {customerSender, senderMissing} from './mail-sender';
 import {loggedContact, loggedContactFence, type LoggedContact, type LoggedReason} from '../switch-on/logged-contact';
-import {stopMarks} from '../switch-on/stop-marks';
+import {fileMarks} from '../switch-on/stop-marks';
+import {SwitchOnRepository} from '../switch-on/repository';
 import {readOldTool} from '../switch-on/old-tool';
 import {AgentAccess, agentDatabase} from './native-access';
 import {assertStanding, firstEmailStanding, standingFence} from './first-emails';
@@ -365,7 +366,7 @@ function prospectMailTool(bindings:PlatformBindings,continuing:boolean) {
     const {logged,id,revision,candidate,research,known,rendered:{review},optOut,thread,company} = prepared;
     const sender = bindings.MAIL_FROM!, held = continuing || answers(prepared) ? null : (await readOldTool(root,new Date()))?.firstEmailsHeld;
     // Named by column alone, so a later export of the same note leaves the question as it was asked.
-    const marks = [...new Set((await stopMarks(root)).get(candidate.contact_id)?.map(({column})=>column))].sort();
+    const marks = [...new Set((await fileMarks(root,await new SwitchOnRepository(root).logs())).asks.get(candidate.contact_id)?.map(({column})=>column))].sort();
     const fingerprint = await digest({candidate,...outgoing(prepared)});
     return {
       text:review.body,target:{id,name:review.subject},recipients:[review.recipientEmail],

@@ -5,11 +5,15 @@ export interface LoggedRow {
   id:string; contact_id:string|null; email:string; name:string|null; at:string|null; day_only:number;
   subject:string|null; body:string|null; step:string|null; campaign:string|null; status:string|null;
   log:string; log_id:string; fingerprint:string;
+  /** The clock its file was read on, and the name of its time column. */
+  zone:string|null; time_column:string|null;
 }
+/** One entry of the history, and the rows it rests on. `unsettled`: its rows fit more than one of the other sends. */
+export interface LoggedEntry {send:ActualSend; rows:LoggedRow[]; unsettled:boolean}
 
 const details = ['subject','body','step','campaign'] as const, dayMs = 86_400_000, ever = 8.64e15;
 /** What one row says by itself. A blank stays blank until it is known which send the row is about. */
-interface Report {from:number; to:number; print:string; person:string|null; outcome:boolean; files:Set<string>; send:ActualSend; about:Report[]; unsettled:boolean}
+interface Report {from:number; to:number; print:string; person:string|null; outcome:boolean; files:Set<string>; rows:LoggedRow[]; send:ActualSend; about:Report[]; unsettled:boolean}
 
 /** Everything a report depends on, without the order or the moment of loading. A blank comes after the words it could stand for. */
 const content = ['at','step','campaign','subject','body','name','status','log','day_only','fingerprint'] as const;
@@ -42,11 +46,12 @@ function reportsIn(rows:LoggedRow[]) {
     if (person) people.set(print,(people.get(print) ?? new Set()).add(person));
     if (known) {
       known.files.add(row.log_id);
+      known.rows.push(row);
       known.send.status = combinedStatus(known.send.status,status);
       continue;
     }
     const from = at ? Date.parse(at) : -ever, to = !at ? ever : from+(row.day_only ? dayMs : 1);
-    reports.set(key,{from,to,print:recordedSend(row.fingerprint),person,outcome,files:new Set([row.log_id]),about:[],unsettled:false,
+    reports.set(key,{from,to,print:recordedSend(row.fingerprint),person,outcome,files:new Set([row.log_id]),rows:[row],about:[],unsettled:false,
       send:{source:'log',id,at,dayOnly:Boolean(row.day_only),name,subject,body,step,campaign,status,log}});
   }
   // Beside two names for one send, a copy without a name or an outcome adds nothing.
@@ -54,13 +59,13 @@ function reportsIn(rows:LoggedRow[]) {
 }
 
 /** One entry from reports of one send. The most exact time leads, and the others fill in what it leaves blank. */
-function entryOf(group:Report[]) {
+function entryOf(group:Report[]):LoggedEntry {
   const [first,...others] = [...group].sort((a,b)=>(a.to-a.from)-(b.to-b.from)) as [Report,...Report[]], send = {...first.send};
   for (const {send:next} of others) {
     for (const field of ['name',...details] as const) send[field] ??= next[field];
     send.status = combinedStatus(send.status,next.status);
   }
-  return first.unsettled ? {...send,possibleOverlap:true} : send;
+  return {send:first.unsettled ? {...send,possibleOverlap:true} : send,rows:group.flatMap(report=>report.rows),unsettled:first.unsettled};
 }
 
 /** The other reports whose time could meet this one's, without comparing a busy mailbox row by row. */
@@ -93,10 +98,11 @@ function mailboxHistory(rows:LoggedRow[]) {
     if (report.unsettled) open.set(repeats,group);
   }
   // The same moment and words under different names are one send, and nobody can tell whose.
-  const sends = new Map<string,ActualSend>();
-  for (const entry of [...new Set(groups.values())].map(entryOf)) {
-    const key = JSON.stringify([entry.at,entry.dayOnly,...details.map(field=>entry[field]),entry.possibleOverlap ? entry.id : null]), other = sends.get(key);
-    if (!other) { sends.set(key,entry); continue; }
+  const sends = new Map<string,LoggedEntry>();
+  for (const {send:entry,rows,unsettled} of [...new Set(groups.values())].map(entryOf)) {
+    const key = JSON.stringify([entry.at,entry.dayOnly,...details.map(field=>entry[field]),entry.possibleOverlap ? entry.id : null]), twin = sends.get(key), other = twin?.send;
+    if (!twin || !other) { sends.set(key,{send:entry,rows,unsettled}); continue; }
+    twin.rows.push(...rows);
     const names = [...other.names ?? [other.name],entry.name].filter(name=>name!==null).sort();
     Object.assign(other,names.length>1 ? {name:null,names} : {name:names[0] ?? null},{status:combinedStatus(other.status,entry.status)});
   }

@@ -64,6 +64,7 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
     <p className="settings-card__line">The plan covers all dates, including mail to blocked addresses. For tomorrow’s count, check each planned time separately.</p>
     <dl className="switch-on-counts">
       <div className={counts.contacted ? 'is-hit' : undefined}><dt>Already contacted</dt><dd>{logs.length ? counts.contacted : counts.contacted ? `${counts.contacted} known` : 'Unknown'}</dd></div>
+      <div className={counts.replied ? 'is-hit' : undefined}><dt>Replied</dt><dd>{logs.length ? counts.replied : counts.replied ? `${counts.replied} known` : 'Unknown'}</dd></div>
       <div><dt>No send in your log</dt><dd>{logs.length ? counts.notInLog : 'Unknown'}</dd></div>
       <div><dt>Orbit would not send</dt><dd>{counts.blocked}</dd></div>
     </dl>
@@ -76,10 +77,11 @@ function Summary({plan}:{plan:SwitchOnPlan}) {
 }
 
 function Needs({plan}:{plan:SwitchOnPlan}) {
-  const {logs,counts,coverage,oldTool,senderReady,notes} = plan, asking = plan.people.filter(person=>person.mayAskToStop.length && !person.blocked), untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
+  const {logs,counts,coverage,oldTool,senderReady,notes} = plan, asking = plan.people.filter(person=>person.mayAskToStop.length && !person.blocked), answers = plan.people.filter(person=>person.replied && !person.blocked), untimed = logs.reduce((sum,log)=>sum+log.untimed,0);
   const needs = [
     !logs.length && <>Check the old tool’s own history with the owner. Preview a screened export below.</>,
     asking.length>0 && <><strong>{recipients(asking)} may ask us to stop</strong>, in a column Orbit did not keep. Read the original rows before anyone writes.</>,
+    answers.length>0 && <><strong>{recipients(answers)} replied</strong>, by a file you loaded or linked mail. Read each answer before anyone writes again.</>,
     counts.contacted>0 && <>Check prior sends for {recipients(plan.people.filter(person=>person.standing==='contacted'))} already contacted. Avoid duplicate mail.</>,
     oldTool?.outOfDate && <>The log is out of date. Check coverage through the old tool’s last day, {day(oldTool.sendsUntil)}. Keep affected mail paused.</>,
     logs.length>0 && !oldTool && <>Check the old tool’s final export.{coverage?.to && <> Your latest file ends {day(coverage.to)}.</>}</>,
@@ -123,7 +125,7 @@ function Log({log,onRemoved}:{log:LoadedLog;onRemoved:()=>void}) {
       {log.reading.stopped!==undefined && <p>At load time, {count(log.reading.stopped,'address','addresses')} marked to stop and {count(log.reading.replied ?? 0,'address','addresses')} with a reported reply.</p>}
       <StopRows reading={log.reading}/>
       <DroppedColumns reading={log.reading}/>
-      {log.reading.reports.length>0 && <details><summary>{count(new Set(log.reading.reports.flatMap(item=>item.rows)).size,'row')} to check</summary><RowReports reports={log.reading.reports}/></details>}
+      {log.reading.reports.length>0 && <details><summary>{count(new Set(log.reading.reports.flatMap(item=>item.rows)).size,'row')} to check</summary><RowReports reading={log.reading}/></details>}
       {error && <OperatorState kind="error">{error}</OperatorState>}
     </div>
     {confirming ? <div className="switch-on-confirm"><p>Removing this log loses sends held only here and can hide a former address. Preserve every stop.{log.reading.firstEmailsWait && ' If no other file names your old tool’s last day, first emails no longer wait for it.'}</p><button type="button" disabled={busy} onClick={()=>void remove()}>Remove file</button><button type="button" className="operator-text-button" disabled={busy} onClick={()=>setConfirming(false)}>Keep it</button></div>

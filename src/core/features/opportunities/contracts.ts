@@ -46,6 +46,7 @@ export interface OpportunityDetail extends NowOpportunity {
     isPrimary: boolean;
   }>;
   signals: Array<{
+    paymentNote?: string;
     id: string;
     type: string;
     subject: string | null;
@@ -80,6 +81,7 @@ export interface OpportunityDetail extends NowOpportunity {
     evidenceSignalIds: string[];
   } | null;
   timeline: Array<{
+    paymentNote?: string;
     id: string;
     kind: string;
     occurredAt: string;

@@ -12,6 +12,7 @@ import type {PlatformBindings} from '../../platform/assets';
 import {objectSchema,outputSchema,standard,string} from './records';
 import {asOfInput,cutoff} from './evidence-cutoff';
 import {replyPage,signalListInput} from './reply-pages';
+import {paymentNotes} from '../ingestion/payment-notes';
 import {signalEvidence} from './signal-evidence';
 import {enquiryWords} from './enquiry-words';
 
@@ -28,10 +29,11 @@ async function readRisks(bindings:PlatformBindings,id:string) {
 }
 
 async function readSignal(bindings:PlatformBindings,id:string) {
-  const signal=await bindings.DB.prepare('SELECT id,source_id,source_event_id,type,subject,occurred_at,received_at FROM signals WHERE id=?').bind(id).first();
+  const signal=await bindings.DB.prepare('SELECT id,source_id,source_event_id,type,subject,occurred_at,received_at FROM signals WHERE id=?').bind(id).first<{type:string}>();
   if(!signal)throw refused('resource_unavailable');
   const links=(await bindings.DB.prepare('SELECT record_type,record_id FROM signal_links WHERE signal_id=? ORDER BY record_type,record_id').bind(id).all()).results;
-  return {signal,links};
+  const payment=(await paymentNotes(bindings.DB,[{id,type:signal.type}])).get(id);
+  return {signal:payment?{...signal,payment}:signal,links};
 }
 // A letter to a closed deal, or one a person linked by hand, names its writer
 // and no deal. It still belongs in front of whoever works that person's deal.
@@ -59,7 +61,7 @@ export function evidenceTools(bindings:PlatformBindings) {
   return [
     defineTool({
       name:'orbit.signals.list',title:'Find linked signal evidence',
-      description:'Opportunity alone lists 50 current signals, each with the source’s own event id (source_event_id), and the source and reason of a lead or later enquiry, with letters from the deal’s people that name no deal. Add contact_id and inclusive UTC asOf to page retained email.replied candidates for this pair. Repeat both IDs and cutoff with after_signal_id from next_signal_id. IDs only enumerate. Check receiptTied, occurrenceOrder, ambiguousLinks and current stops. Verify each with orbit.signals.read at the same cutoff. History can be incomplete.',
+      description:'Opportunity alone lists 50 current signals, each with the source’s own event id (source_event_id), for a payment event which payment it is about and what it repeats or replaces (payment), and the source and reason of a lead or later enquiry, with letters from the deal’s people that name no deal. Add contact_id and inclusive UTC asOf to page retained email.replied candidates for this pair. Repeat both IDs and cutoff with after_signal_id from next_signal_id. IDs only enumerate. Check receiptTied, occurrenceOrder, ambiguousLinks and current stops. Verify each with orbit.signals.read at the same cutoff. History can be incomplete.',
       scope:'signals:read',readOnly:true,inputSchema:signalListInput,outputSchema,classes:['standard'],clauses:['SIGNAL-001'],untrusted:true,
       classify:async(args,ctx)=>{await fullSeller(bindings,ctx);cutoff(args.asOf,ctx);return standard();},
       run:async(args,ctx)=>{
@@ -70,8 +72,9 @@ export function evidenceTools(bindings:PlatformBindings) {
             json_extract(s.payload_json,'$.corrects') AS corrects,
             CASE WHEN s.source_id='orbit-leads' THEN json_extract(s.payload_json,'$.source.name') END AS lead_source,
             CASE WHEN s.source_id='orbit-leads' THEN json_extract(s.payload_json,'$.fit.reason') END AS lead_reason
-          FROM signals s WHERE s.id IN (${onDeal}) ORDER BY s.occurred_at DESC,s.id LIMIT 50`).bind(args.opportunity_id).all();
-        return {result:{signals:signals.results}};
+          FROM signals s WHERE s.id IN (${onDeal}) ORDER BY s.occurred_at DESC,s.id LIMIT 50`).bind(args.opportunity_id).all<{id:string;type:string}>();
+        const payments=await paymentNotes(bindings.DB,signals.results);
+        return {result:{signals:signals.results.map(signal=>payments.has(signal.id)?{...signal,payment:payments.get(signal.id)}:signal)}};
       },
     }),
     defineTool({

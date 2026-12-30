@@ -37,3 +37,17 @@ export async function loggedStops(db:D1Database, emails:string[], undelivered:Re
     db.prepare(`UPDATE contacts SET contactability='do_not_contact',updated_at=? WHERE id IN (${open})`).bind(at,...addresses));
   return statements;
 }
+
+/** A row of a loaded file that holds mail to this address. `undelivered`: the file says only that mail to them failed. */
+export interface LoggedHold {email:string;file:string;row:number;undelivered:boolean}
+/** Rows with stops whose hold still stands. A file gives no day on which somebody refused, so these are no personal refusals. */
+export async function loggedHolds(db:D1Database, active:ReadonlyMap<string,unknown>) {
+  const rows = active.size ? (await db.prepare(`SELECT l.name AS file,json_extract(a.value,'$.row') AS row,json_extract(a.value,'$.email') AS email,
+      EXISTS(SELECT 1 FROM json_each(l.reading_json,'$.undeliveredRows') u WHERE u.value=json_extract(a.value,'$.row')) AS undelivered
+    FROM outside_send_logs l,json_each(l.reading_json,'$.rowAddresses') a
+    WHERE json_extract(a.value,'$.row') IN(SELECT value FROM json_each(l.reading_json,'$.stopRows')) ORDER BY l.loaded_at,l.id,a.key`)
+    .all<{file:string;row:number;email:string;undelivered:number}>()).results : [];
+  const match = rows.length ? await privacyMatcher(db,[]) : null, tokens = new Map<string,string[]>();
+  for (const email of new Set(rows.map(row=>row.email))) { const own = await match!(email); if (own.some(token=>active.has(token))) tokens.set(email,own); }
+  return {tokens,holds:rows.filter(row=>tokens.has(row.email)).map(({undelivered,...row}):LoggedHold=>({...row,undelivered:Boolean(undelivered)}))};
+}

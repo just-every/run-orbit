@@ -10,6 +10,7 @@ import {clearedAt,knownStops,toldAmong} from './company-stop-list';
 import {readStops,STOPS_AT_ONCE,type Stop} from './company-stops';
 import {stopContactFollowUps} from './contact-follow-up-stop';
 import {doNotContactReason,staleDraftReason,stopNotice} from './stop-reason';
+import {loggedHolds} from '../switch-on/logged-stops';
 
 /** The stops Orbit holds, for the calls that carry them between the company's tools: RECORD-012 and OUT-033. A stop is a suppression proof that
  * also says when and where. Orbit keeps no address for it, so only somebody whose address it still has for another reason can be named. */
@@ -34,6 +35,8 @@ export interface HeardStops{stops:Stop[];mark:string;more:boolean;address_unknow
  * `given`: what the caller just gave, with its time. Only a later stop of the same person is news to them. */
 export async function readHeard(db:D1Database,since='',given:ReadonlyMap<string,string>=new Map()):Promise<HeardStops>{
  const {active,tokens}=await rememberStops(db),names=new Map([...tokens].flatMap(([email,own])=>own.map(token=>[token,email] as const)));
+ // A row of a loaded send log can name whom it holds, though it is no refusal with a day.
+ for(const [email,own] of (await loggedHolds(db,active)).tokens)for(const token of own)if(!names.has(token))names.set(token,email);
  const [row,id]=since.split('.'),from=/^\d{1,15}$/.test(row!)&&id&&await db.prepare("SELECT 1 FROM audit_entries WHERE rowid=? AND id=? AND action='contact.suppressed'").bind(Number(row),id).first()?Number(row):0;
  const rows=(await db.prepare(`SELECT proof.rowid AS place,proof.id,proof.entity_id AS token,json_extract(proof.details_json,'$.at') AS at,json_extract(proof.details_json,'$.said_to') AS said_to
   FROM audit_entries proof WHERE ${activeProof} AND json_extract(proof.details_json,'$.at') IS NOT NULL AND proof.rowid>? ORDER BY proof.rowid LIMIT ?`)

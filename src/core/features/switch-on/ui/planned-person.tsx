@@ -1,12 +1,13 @@
 import type {ActualSend,PlannedPerson,PlannedSend} from '../model';
-import {collision,day,mayAsk,plannedWhen,sourceWords,when} from './words';
+import {answered,collision,day,mayAsk,plannedWhen,rowSays,sentOutside,sourceWords,when} from './words';
 
 const kindWords:Record<PlannedSend['kind'],string> = {proposal:'Proposed',draft:'Saved draft',scheduled:'Scheduled in Orbit'};
 
 function Mark({person,send,logEnds}:{person:PlannedPerson;send:PlannedSend;logEnds:string|null}) {
-  if (person.standing==='contacted') return <span className="switch-on-mark switch-on-mark--hit">{person.identity!=='contact' && 'Mailbox · '}{collision(person,send)}</span>;
-  if (person.standing==='unknown') return <span className="switch-on-mark switch-on-mark--unknown">Collision unknown</span>;
-  return <span className="switch-on-mark">{send.afterLog ? `No send in your log${logEnds ? `, which ends ${day(logEnds)}` : ''}` : 'No send in your log'}</span>;
+  const reply = answered(person);
+  if (person.standing==='contacted') return <span className="switch-on-mark switch-on-mark--hit">{reply || (person.identity!=='contact' && 'Mailbox · ')}{collision(person,send)}</span>;
+  if (person.standing==='unknown') return <span className={`switch-on-mark switch-on-mark--${reply ? 'hit' : 'unknown'}`}>{reply}Collision unknown</span>;
+  return <span className={`switch-on-mark${reply ? ' switch-on-mark--hit' : ''}`}>{reply}{send.afterLog ? `No send in your log${logEnds ? `, which ends ${day(logEnds)}` : ''}` : 'No send in your log'}</span>;
 }
 
 function Planned({person,send,logEnds}:{person:PlannedPerson;send:PlannedSend;logEnds:string|null}) {
@@ -42,12 +43,14 @@ export function PlannedPersonCard({person,logged,logEnds}:{person:PlannedPerson;
       {!named && person.contactId && <a href={`/app/contacts/${person.contactId}`}>Open linked contact</a>}
       {(named || person.company) && <p>{[named ? person.email : null,person.company].filter(Boolean).join(' · ')}</p>}
       {person.customerSince && <p>Customer since {day(person.customerSince)}</p>}
-      {person.identity==='ambiguous' && <p><strong>Names differ for this mailbox.</strong> Check who each entry refers to before following up.</p>}
+      {person.identity==='ambiguous' && <p><strong>Names differ for this mailbox.</strong> Check who each entry refers to before following up.{person.notPlanned.length>0 && ` No planned email names ${person.notPlanned.join(' or ')}.`}</p>}
       {person.blocked && <p className="switch-on-blocked">{person.blocked}{person.blockedSince && `, recorded ${day(person.blockedSince)}`}. Orbit would not send to this address.</p>}
+      {person.fileRows.map(row=><p key={row.log+row.row+row.why} className={row.stops ? 'switch-on-blocked' : undefined}>{rowSays(row)}</p>)}
       {asks && <p className="switch-on-may-ask"><strong>{asks.where}</strong> Read {asks.rows} in the original file before anyone writes.{!person.blocked && ' Orbit has recorded no stop.'}</p>}
     </header>
     <section><h4>Planned mail</h4>{person.planned.length ? <ol>{person.planned.map(send=><Planned key={send.kind+send.id} person={person} send={send} logEnds={logEnds}/>)}</ol> : <p>Nothing planned.</p>}</section>
     <section><h4>Recorded history</h4>
+      {sentOutside(person) && <p>{sentOutside(person)}</p>}
       {person.actual.length ? <ol>{person.actual.map(send=><Actual key={send.source+send.id} send={send}/>)}</ol>
         : <p>{logged ? 'No send in the files you loaded.' : 'Unknown. Check the original sender’s history.'}</p>}
       {person.replies.length>0 && <p>Reply received {person.replies.map(at=>day(at)).join(', ')}.</p>}

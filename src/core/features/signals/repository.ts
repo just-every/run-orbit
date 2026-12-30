@@ -1,3 +1,4 @@
+import {paymentNotes} from '../ingestion/payment-notes';
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import {customerSignalSql} from './test-events';
 import { drizzle } from "drizzle-orm/d1";
@@ -41,6 +42,10 @@ export class SignalsRepository {
     linkedAt: string;
   }): Promise<void> {
     await drizzle(this.binding).insert(signalLinks).values(input).onConflictDoNothing();
+  }
+
+  async listPaymentNotes(signals: readonly {id: string; type: string | null}[]) {
+    return paymentNotes(this.binding, signals);
   }
 
   async listOpportunitySignals(opportunityId: string) {

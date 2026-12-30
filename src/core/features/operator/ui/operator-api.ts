@@ -33,6 +33,7 @@ const opportunityDetailSchema = nowOpportunitySchema.extend({
   })),
   signals: z.array(z.object({
     id: z.string(),
+    paymentNote: z.string().optional(),
     type: z.string(),
     subject: z.string().nullable(),
     occurredAt: z.string(),
@@ -67,6 +68,7 @@ const opportunityDetailSchema = nowOpportunitySchema.extend({
   }).nullable(),
   timeline: z.array(z.object({
     id: z.string(),
+    paymentNote: z.string().optional(),
     kind: z.string(),
     occurredAt: z.string(),
     recordedAt: z.string(),

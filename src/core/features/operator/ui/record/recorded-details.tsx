@@ -12,7 +12,7 @@ export function RecordedDetails({opportunity,presentation,reload,readOnly=false}
    <li>{recordStateLabel(opportunity.queueState)} · {recordStateLabel(opportunity.lifecycle)} deal · score {opportunity.score}, {recordStateLabel(opportunity.band)} priority</li>
    <li data-testid="current-evaluation">{evaluation?`${label(evaluation.policyVersion)} · ${label(evaluation.status).toLowerCase()} · evaluated ${formatDateTime(evaluation.evaluatedAt,presentation)} · score ${evaluation.score}`:'Not evaluated yet.'}</li>
    <li data-testid="current-recommendation">{rec?`${label(rec.actionType)} · ${label(rec.policyVersion)} · based on ${rec.evidenceSignalIds.length} recorded customer ${rec.evidenceSignalIds.length===1?'event':'events'}`:'No recommendation yet.'}</li>
-   {opportunity.signals.map(signal=><li key={signal.id}>{signal.subject??label(signal.type)} · {label(signal.type)} · {sourceLabel(signal.source)} · {linked(signal.linkingBasis)}</li>)}
+   {opportunity.signals.map(signal=><li key={signal.id}>{signal.subject??label(signal.type)} · {label(signal.type)} · {sourceLabel(signal.source)} · {linked(signal.linkingBasis)}{signal.paymentNote?` · ${signal.paymentNote}`:''}</li>)}
    {opportunity.timeline.map(entry=><li key={entry.id}>{label(entry.kind)} · Occurred {formatDateTime(entry.occurredAt,presentation)} · Recorded {formatDateTime(entry.recordedAt,presentation)} · Actor {entry.actorName} ({label(entry.actorType)}) · source {sourceLabel(entry.sourceName)}</li>)}
   </ul>
   {!readOnly&&<div className="r-fold-body"><RecommendationRefresh opportunityId={opportunity.id} reload={reload}/></div>}

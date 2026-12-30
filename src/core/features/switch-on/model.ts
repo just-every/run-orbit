@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import type {OldTool} from './old-tool';
 import type {NotedStop} from './stop-notes';
+import type {RowAddress} from './send-log';
 import {validZone} from './send-times';
 
 const text = (max:number) => z.string().trim().min(1).max(max);
@@ -62,6 +63,8 @@ export interface ActualSend {
   /** A partial report could describe more than one of the other sends. */
   possibleOverlap?:boolean;
 }
+/** A row of a loaded file that stops this person or could not be read in full, and what it says. */
+export interface FileRow {log:string;row:number;stops:boolean;why:string}
 /** A row whose dropped column may hold this person's request to stop. A reason to read the original, not a recorded stop. */
 export interface StopMark {log:string;row:number;column:string}
 export interface PlannedPerson {
@@ -73,19 +76,29 @@ export interface PlannedPerson {
   blockedSince:string|null;
   /** When this person or their company first had a won deal. */
   customerSince:string|null;
-  planned:PlannedSend[]; actual:ActualSend[]; replies:string[]; mayAskToStop:StopMark[];
+  planned:PlannedSend[]; actual:ActualSend[]; replies:string[];
+  /** Emails sent outside Orbit. `known` counts what the records show to be separate emails, `possible` what may be one of those once more.
+   * `unresolved`: a reported reply, stop or bounce fits more than one of them, and is not counted as an email. */
+  sentOutside:{known:number;possible:number;unresolved:boolean};
+  /** Where names differ for this mailbox: who was written to, and is named by no planned email. */
+  notPlanned:string[];
+  /** A loaded file or linked mail reports an answer from this mailbox. It does not say what the answer was. */
+  replied:boolean;
+  mayAskToStop:StopMark[]; fileRows:FileRow[];
 }
 export interface LoadedLog {
   id:string; name:string; loadedBy:string|null; loadedAt:string; coveredFrom:string|null; coveredTo:string|null;
   sends:number; people:number; untimed:number; reading:StoredReading;
 }
 export interface StoredReading {
-  /** Older files predate stop and reply recognition. Only counts and file row numbers belong here. */
+  /** Older files predate stop and reply recognition. Apart from `mayAskToStop` and `rowAddresses`, which erasure reaches, only counts and file row numbers belong here. */
   stopped?:number; stopRows?:number[]; replied?:number;
   /** Of the rows with stops, those that say only that mail could not be delivered. Absent on files loaded before this was kept. */
   undeliveredRows?:number[];
   /** Rows whose dropped columns may hold a request to stop. Absent on files whose dropped columns were never read. */
   mayAskToStop?:NotedStop[];
+  /** Who the rows named here are about, for the owner's page. Absent on files loaded before this was kept. */
+  rowAddresses?:RowAddress[];
   rows:number; reports:{kind:string;reason:string;rows:number[]}[]; columns:Record<string,string>;
   guessed:string[]; ignored:string[]; dateOrder:string|null; timezone:string; sendsUntil?:string;
   /** The owner's choice beside the last day: no first emails until the old tool has stopped. */
@@ -93,7 +106,7 @@ export interface StoredReading {
 }
 export interface SwitchOnPlan {
   asOf:string; senderReady:boolean; logs:LoadedLog[]; people:PlannedPerson[];
-  counts:{people:number;sends:number;contacted:number;unknown:number;notInLog:number;blocked:number;shown:number;logOnly:number};
+  counts:{people:number;sends:number;contacted:number;unknown:number;notInLog:number;blocked:number;replied:number;shown:number;logOnly:number};
   coverage:{from:string|null;to:string|null}|null; oldTool:OldTool|null;
   notes:{summary:string|null;needs:string[];by:string|null;at:string}|null;
 }

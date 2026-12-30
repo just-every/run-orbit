@@ -148,7 +148,10 @@ For existing records, these details can help the owner check what happened.
   deal’s Activity, newest first: notes, calls, meetings, tasks, stage moves and
   imported email (`import.email`, with its `subject` and `direction`). Pass
   `next_cursor` back as `cursor` for the page before. Company policy sees a page
-  with imported email as sensitive.
+  with imported email as sensitive. On a payment, `payment` gives its reference
+  in the payment tool and says when an event only repeats an earlier report or
+  replaces its amount. Two references are two payments. `orbit.signals.list` and
+  `orbit.signals.read` give the same.
 - `orbit.tasks.list` with `records:read` returns the team’s open tasks. Set
   `due_through` to the last day of the week for this week’s work, overdue tasks
   included.
@@ -1821,11 +1824,32 @@ and words. A date fits any send that day and a report without a time fits any
 send. If more than one fits, the entry has `possibleOverlap: true` and belongs
 to the mailbox. Report one reply with the recipient unknown and credit no
 person. A stop still holds the whole mailbox. An entry can also overlap because
-the names for one send conflict. The owner settles each against the original
+the names for one send conflict, or because two files may list one email twice:
+same mailbox, no different subject, and times that could be less than a day apart.
+Another step number, hour or name in the second file does not make it a second
+email, so Orbit warns on both and joins neither. The owner settles each against the original
 files and every outside queue. With `dayOnly: true` the file gave a date and no
-time. No warning is no clearance to send. The proposer’s `sentBefore` counts
-history entries, which can include unresolved copies. Message bodies and
+time. No warning is no clearance to send. Message bodies and
 names from the send log stay on the owner’s page.
+
+`sentOutside` counts the emails other tools sent. `known` is the number the
+records prove. `possible` is what may be more emails or copies of those.
+`unresolved: true` means that a reply, stop or bounce fits more than one of
+them. That outcome is no email and is in neither number. The proposer’s
+`sentBefore` is `known` plus what Orbit itself sent. When a file is loaded,
+`unresolved` counts its rows of that kind.
+
+`notPlanned` counts the names at a shared mailbox that have no proposal
+while the plan covers another name there. Their follow-up may be missing.
+
+`replied` is true when a loaded file or linked mail reports an answer from that
+mailbox. It says nothing of who answered or what they said. Read the answer
+before anyone writes again. `counts.replied` counts them.
+
+`fileRows` names, by `log` and `row`, the rows that stop this person (`stops`)
+or were not read in full, and `why`. It is empty for a file loaded before 0.4.79
+until the owner loads the same file again. The list of files at the door gives
+row numbers alone. The owner’s page shows the address beside each.
 
 When checking earlier reports, `refused` means a row was left out,
 `partial` means some fields were unreadable and `repeated` means a send
@@ -1893,7 +1917,8 @@ by number. The mark follows a person to a new address or a merged contact.
   and other languages. Have the owner read every ignored column.
 - A reading without `mayAskToStop` was loaded before 0.4.78 and was never
   checked. An empty list was checked. The owner can load the same file again
-  with the same settings. That adds the marks, answers `alreadyLoaded` with
+  with the same settings. That adds the marks, and the address beside each
+  reported row if the file was loaded before 0.4.79. It answers `alreadyLoaded` with
   `addsWarnings`, and leaves its sends and stops as they were. If the
   settings differ, it is stored as a second file and its sends still show once.
 - When Orbit asks for a yes to email this person, the request names the column.
@@ -1957,7 +1982,13 @@ It repeats no work. `old` describes the recorded sends and
   `orbit.switch_on.propose` and a `sendAt` in it. A side that is missing is `null`:
   unknown, never zero and never clear.
 - A number followed by `known` is a minimum, because the logs miss some of the period
-  or hold rows that could not be fully read.
+  or hold rows that could not be fully read. What may be one email in two files is
+  never in it. `4 known, 1 more possible` means that the files prove it for four
+  people and leave it open for one.
+- Two entries are proven to be two emails if they went to different addresses, have
+  different subjects, went a day or more apart, or stand on two rows of one file. An
+  `Opened`, `Replied` or `Bounced` row can be a later word on an email listed
+  elsewhere. It proves no other email, unless the file’s time column says when mail was sent.
 - `better` is `old`, `new` or `same` only where the records show it. A reply is known
   only for an email that was sent, so nothing says whether Orbit's would have had one.
 - Missing people and deals limit the comparison. `not_compared` counts
@@ -2236,6 +2267,10 @@ Read existing results this way.
   Orbit learned of them. `mark` indicates the place reached and `more`
   means the result is incomplete. `address_unknown` counts stops Orbit
   cannot name. Keep independent evidence private.
+- `send_log_holds` appears when a loaded file holds somebody. Each names the
+  `email`, `file` and `row`, and `undelivered` when the file says only that mail
+  failed. The file gives no day on which they refused, so it is not in `stops`
+  and must not be passed on as a dated refusal.
 - Bounces, missing permission and [send log holds](#carry-stops-from-a-send-log)
   can block mail without appearing as personal refusals. Check them too.
 

@@ -5,7 +5,7 @@ import type {PlatformBindings} from '../../platform/assets';
 import {customerSender} from './mail-sender';
 import {nativeAuthority} from '../delegation/native-authority';
 import {prospectEvidenceScopes} from '../prospecting/evidence';
-import {readSwitchOnPlan} from '../switch-on/comparison';
+import {readComparison,readSwitchOnPlan} from '../switch-on/comparison';
 import {periodQuery,planQuery,proposalInput,sendLogInput,type Actor} from '../switch-on/model';
 import {replay} from '../switch-on/replay';
 import {readOldTool} from '../switch-on/old-tool';
@@ -19,7 +19,7 @@ const text = {type:'string'} as const, whole = {type:'integer'} as const, part =
 const partOrNull = {type:['object','null'],additionalProperties:true} as const;
 const sides = {old:textOrNull,new:textOrNull,better:{type:['string','null'],enum:['old','new','same',null]}} as const;
 // A file loaded before answers with its first reading, a preview with a sample, a new file with its id.
-const loaded = {id:text,alreadyLoaded:{type:'boolean'},preview:{type:'boolean'},sample:items,sends:whole,people:whole,untimed:whole,inEarlierLogs:whole,coveredFrom:textOrNull,coveredTo:textOrNull,
+const loaded = {id:text,alreadyLoaded:{type:'boolean'},preview:{type:'boolean'},sample:items,sends:whole,people:whole,untimed:whole,inEarlierLogs:whole,unresolved:whole,coveredFrom:textOrNull,coveredTo:textOrNull,
   stopped:whole,stopRows:{type:'array',items:whole},undeliveredRows:{type:'array',items:whole},replied:whole,sendsUntil:text,oldTool:partOrNull,mayAskToStop:items,addsWarnings:{type:'boolean'}} as const;
 
 /** Proposals and send logs work with sending off. A loaded stop can cancel pending work. */
@@ -35,14 +35,14 @@ export function switchOnTools(bindings:PlatformBindings) {
     const plan = await readSwitchOnPlan(bindings.DB,emails ? {emails} : {},Boolean(customerSender(bindings)),new Date(ctx.now()));
     // Bodies and recipient names from imported history stay on the owner's page.
     // A row outside the plan is named by its number, and its address stays on the owner's page too.
-    const logs = plan.logs.map(({reading:{mayAskToStop,...reading},...log})=>({...log,reading:{...reading,...(mayAskToStop ? {mayAskToStop:mayAskToStop.map(({row,column})=>({row,column}))} : {})}}));
-    return {...plan,logs,page:page(),people:plan.people.map(person=>({...person,
+    const logs = plan.logs.map(({reading:{mayAskToStop,rowAddresses:_,...reading},...log})=>({...log,reading:{...reading,...(mayAskToStop ? {mayAskToStop:mayAskToStop.map(({row,column})=>({row,column}))} : {})}}));
+    return {...plan,logs,page:page(),people:plan.people.map(person=>({...person,notPlanned:person.notPlanned.length,
       planned:person.planned.map(({body:_,name,...send})=>send.kind==='proposal' ? {...send,name} : send),
       actual:person.actual.map(({body:_,name:_name,names:_names,...send})=>send)}))};
   }
   return [defineTool({
     name:'orbit.switch_on.read',title:'Review existing plans and contact history',
-    description:'Compare plans, drafts and scheduled mail with recorded sends. A mailbox may be shared. An ambiguous identity means names differ. Check possibleOverlap against the original files. Proposals do not queue mail and a log does not prove delivery. Check blocked separately from standing. A stop can apply without a send. mayAskToStop names rows where a column Orbit did not keep may hold that person’s request to stop. Hold them until the original row is read. unknown means no log is loaded, not_in_log means no outside send was found. Neither grants permission.',
+    description:'Compare plans, drafts and scheduled mail with recorded sends. A mailbox may be shared. An ambiguous identity means names differ. Check possibleOverlap against the original files. Proposals do not queue mail and a log does not prove delivery. Check blocked separately from standing. A stop can apply without a send. mayAskToStop names rows where a column Orbit did not keep may hold that person’s request to stop. Hold them until the original row is read. replied means a file or linked mail reports an answer, not what it said. fileRows names the rows that stop this person or were not read in full. sentOutside counts emails known and possible, apart from an unresolved reply. notPlanned counts the names at a shared mailbox that no planned email bears. unknown means no log is loaded, not_in_log means no outside send was found. Neither grants permission.',
     scope:prospectEvidenceScopes.read,readOnly:true,classes:['standard'],untrusted:true,clauses:['PROSPECT-006','PROSPECT-008'],
     inputSchema:input(planQuery),outputSchema:resultSchema({asOf:text,senderReady:{type:'boolean'},logs:items,people:items,counts:part,coverage:partOrNull,oldTool:partOrNull,notes:partOrNull,page:text}),classify:standard,
     run:async (args,ctx)=>{ await new AgentAccess(bindings,ctx).fullOperator(); return {result:await read(args.emails as string[]|undefined,ctx)}; },
@@ -56,8 +56,8 @@ export function switchOnTools(bindings:PlatformBindings) {
       not_compared:{...texts,maxItems:6},url:text}),classify:standard,
     run:async (args,ctx)=>{
       await new AgentAccess(bindings,ctx).fullOperator();
-      const period = parsed(periodQuery,args), plan = await readSwitchOnPlan(bindings.DB,{period},Boolean(customerSender(bindings)),new Date(ctx.now()));
-      return {result:replay(plan,period,{page:`${page()}?${new URLSearchParams(period)}`,contact:id=>new URL(`/app/contacts/${id}`,bindings.AUTH_ORIGIN).href})};
+      const period = parsed(periodQuery,args), compared = await readComparison(bindings.DB,{period},Boolean(customerSender(bindings)),new Date(ctx.now()));
+      return {result:replay(compared,period,{page:`${page()}?${new URLSearchParams(period)}`,contact:id=>new URL(`/app/contacts/${id}`,bindings.AUTH_ORIGIN).href})};
     },
   }),defineTool({
     name:'orbit.switch_on.propose',title:'Proposed email plan',
@@ -71,8 +71,8 @@ export function switchOnTools(bindings:PlatformBindings) {
       const {repository,by} = await writer(ctx), {idempotency_key:_,...plan} = args;
       const {saved,refused,superseded} = await repository.propose(plan,by);
       // Warn a proposer about ambiguity without disclosing names or whether a contact exists.
-      const people = saved.length ? (await read([...new Set(saved)],ctx)).people.map(({email,identity,standing,blocked,mayAskToStop,actual,planned})=>({
-        email,standing,blocked,mayAskToStop,...(identity==='ambiguous' ? {identity} : {}),sentBefore:actual.length,possibleOverlap:actual.some(send=>send.possibleOverlap),
+      const people = saved.length ? (await read([...new Set(saved)],ctx)).people.map(({email,identity,standing,blocked,replied,sentOutside,notPlanned,mayAskToStop,actual,planned})=>({
+        email,standing,blocked,mayAskToStop,...(identity==='ambiguous' ? {identity} : {}),sentBefore:sentOutside.known+actual.filter(send=>send.source==='orbit').length,sentOutside,...(notPlanned ? {notPlanned} : {}),possibleOverlap:actual.some(send=>send.possibleOverlap),replied,
         lastSentAt:actual.at(-1)?.at ?? null,afterLog:planned.some(send=>send.afterLog)})) : [];
       return {result:{saved:saved.length,refused,superseded,people,page:page()},
         did:`Saved ${saved.length} proposed send${saved.length===1 ? '' : 's'}.${superseded.length ? ` ${superseded.length} superseded in this batch.` : ''} Nothing was sent or scheduled.`};
@@ -85,7 +85,9 @@ export function switchOnTools(bindings:PlatformBindings) {
     summary:args=>({target:{name:`Send log ${args.name ?? ''}`.trim()},items:[args.preview ? 'Preview only' : 'Load past sends and mark stops Do not contact. This can cancel queued mail and flag drafts for review. Check mail already in progress. Removing the file keeps the stops. Nothing is sent.']}),
     run:async (args,ctx)=>{
       const {repository,by} = await writer(ctx), {idempotency_key:_,...log} = args;
-      return {result:{...await repository.loadLog(log,by),oldTool:await readOldTool(bindings.DB,new Date(ctx.now())),page:page()}};
+      // The caller holds the file, so its row numbers are enough.
+      const {rowAddresses:_a,...loaded} = await repository.loadLog(log,by) as {rowAddresses?:unknown};
+      return {result:{...loaded,oldTool:await readOldTool(bindings.DB,new Date(ctx.now())),page:page()}};
     },
   })];
 }

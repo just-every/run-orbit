@@ -374,7 +374,7 @@ try {
   await page.goto(origin + '/app/settings/mail/switch-on');
   await page.getByLabel(/Export from your old tool/).setInputFiles({name: 'notes.csv', mimeType: 'text/csv', buffer: Buffer.from(notes)});
   const shownFile = page.getByRole('region', {name: 'How the file was read'});
-  for (const who of [juno, kit]) await expect(shownFile.getByText(`(${who})`)).toBeVisible();
+  for (const who of [juno, kit]) await expect(shownFile.getByText(`(${who})`).first()).toBeVisible();
   await look('11-notes-preview');
   await page.getByRole('button', {name: 'Load 5 sends and 1 stop'}).click();
   const file = page.getByRole('listitem').filter({has: page.getByText('notes.csv', {exact: true})});
@@ -408,9 +408,48 @@ try {
   await asking(juno, kit);
   // An erased person's mark goes with them. The others stay until their file is removed.
   await request('DELETE', '/api/v1/records/contact/' + ids[1], {confirmed: true});
+  assert.ok(!JSON.stringify((await ownerPlan()).logs).includes(kit), 'Nor does their address stay beside a row');
   assert.deepEqual(marks((await ownerPlan()).logs.find(log => log.name === 'notes.csv').reading), [noted[0], noted[2]]);
   await request('DELETE', '/api/v1/switch-on/logs/' + bare.id, {});
   assert.deepEqual((await read(moves[0][1])).mayAskToStop, []);
+
+  // One email in two files is one that is known and one that may be. Only what the files prove is counted as known.
+  const then = ago(85).slice(0, 10), [bea, wyn, vic] = ['bea', 'wyn', 'vic'].map(who => `${who}@copies.example.test`), beside = async () => (await agentPlan()).people.find(p => p.email === bea);
+  const planned = new Date(Date.parse(then) + 13 * 86_400_000 + 48_000_000).toISOString();
+  await tool('orbit.switch_on.propose', {proposals: [bea, vic].map(who => proposal(who, 'Second note', planned, 'Stools'))});
+  await load('bench.csv', ['To,Sent At,Subject,Step,Status', `${bea},${then}T14:20:10Z,Quotes,First note,sent`, `${wyn},${then}T09:00:00Z,Handles,First note,sent`, `${wyn},${then}T15:00:00Z,Oak,Second note,sent`].join('\n'));
+  await load('night.csv', ['Recipient,Time,Subject,Step,Status', `${bea},${then} 00:00:00,Quotes,1,ok`, `${vic},${then} 00:00:00,Quotes,1,suppressed`].join('\n'));
+  const copies = await replay(ago(87), ago(83));
+  for (const label of ['People written to twice or more', 'People written to twice within a day']) assert.match(measured(copies, label)[0], /^1 known, 1 more/, label);
+  assert.deepEqual((await beside()).actual.map(send => send.possibleOverlap), [true, true]);
+  // A later file brings the answer. The badge, the count and the door say so. Twelve days and 23 hours are not 13 days.
+  assert.equal((await beside()).replied, false);
+  const answers = (await agentPlan()).counts.replied;
+  await load('bench-late.csv', `To,Sent At,Subject,Step,Status\n${bea},${then}T14:20:10Z,Quotes,First note,Replied`);
+  assert.deepEqual([(await beside()).replied, (await agentPlan()).counts.replied], [true, answers + 1]);
+  // Two confirmed sends stay two when a reply fits both, and when a fuller copy of that reply follows. A plan for one name covers only that name.
+  const desk = 'desk@copies.example.test', day = ago(65).slice(0, 10), rows = [`${desk},Fay,${day}T00:00:00Z,Offer,sent`, `${desk},Gil,${day}T15:40:00Z,Offer,sent`, `${desk},,${day},,replied`, `${desk},,${day},Offer,replied`];
+  const headed = (...list) => ['To,Name,Sent At,Subject,Status', ...list].join('\n'), shared = async () => (await agentPlan()).people.find(p => p.email === desk);
+  await tool('orbit.switch_on.propose', {proposals: [{...proposal(desk, 'Second note', planned, 'Stools'), name: 'Gil'}]});
+  for (const [name, list, unresolved] of [['desk.csv', rows.slice(0, 2), false], ['desk-reply.csv', rows.slice(2, 3), true], ['desk-copy.csv', rows.slice(3), true]]) {
+    await load(name, headed(...list));
+    assert.deepEqual((await shared()).sentOutside, {known: 2, possible: 0, unresolved}, name);
+    assert.match((await replay(ago(67), ago(63))).examples[0].old, /^2 emails/, name);
+  }
+  assert.deepEqual([(await load('desk-all.csv', headed(...rows), true)).unresolved, (await shared()).notPlanned], [2, 1]);
+  // A stop names its person: beside the row on the page, by the row at the door, and never in the door's list of files.
+  const heldBy = (await agentPlan()).people.find(p => p.email === vic);
+  assert.deepEqual([Boolean(heldBy.blocked), heldBy.fileRows.filter(row => row.stops).map(({log, row}) => [log, row])], [true, [['night.csv', 3]]]);
+  assert.ok(!JSON.stringify((await agentPlan()).logs).includes('@copies'));
+  const stopList = await tool('orbit.stops.read', {}, 'stops:read');
+  assert.deepEqual(stopList.send_log_holds.filter(hold => hold.email === vic), [{email: vic, file: 'night.csv', row: 3, undelivered: false}]);
+  assert.ok(!stopList.stops.some(stop => stop.email === vic), 'A file gives no day on which they refused');
+  await page.goto(origin + '/app/settings/mail/switch-on');
+  await expect(card(bea).getByText(/replied.*12 days/i)).toBeVisible();
+  const night = page.getByRole('listitem').filter({has: page.getByText('night.csv', {exact: true})});
+  await night.getByText('Rows with stops').click();
+  await expect(night.getByText(`(${vic})`).first()).toBeVisible();
+  await look('13-copies-and-answers');
 
   // One mailbox, two intended recipients. Only the last eligible proposal for a step survives.
   const orders = 'orders@loom.example.test', subject = 'Winter samples', sent = '2026-12-27T09:15:00Z';

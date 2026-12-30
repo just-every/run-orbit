@@ -3,12 +3,14 @@ import {activeSuppressionTokens,privacyMatcher} from '../records/suppression';
 import {customerSignalSql} from '../signals/test-events';
 import {shownState} from '../outreach/approved-wait';
 import {RecordError} from '../records/shared';
-import {planScope,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
-import {logHistory,type LoggedRow} from './log-history';
-import {nameKey} from './send-log';
+import {planScope,type ActualSend,type PlannedPerson,type PlannedSend,type SwitchOnPlan} from './model';
+import {knownSends} from './known-sends';
+import type {LoggedEntry,LoggedRow} from './log-history';
+import {loggedHistory,recordedEntry} from './possible-copies';
+import {nameKey,saysReplied} from './send-log';
 import {readOldTool} from './old-tool';
 import {parsed,SwitchOnRepository} from './repository';
-import {stopMarks} from './stop-marks';
+import {fileMarks} from './stop-marks';
 
 const mostPlanned = 1000;
 
@@ -29,14 +31,24 @@ const plannedSql = `SELECT 'proposal' AS kind,id,email_key AS email,name,step,se
 
 const keyOf = (email:string) => { try { return contactEmailKey(email); } catch { return null; } };
 
+/** Names on the recorded sends that no planned email bears. A plan for one person at a mailbox is none for the other. */
+function notNamed({planned,actual}:PlannedPerson) {
+  const wanted = new Set(planned.flatMap(({name})=>name ? [nameKey(name)] : [])), written = new Map(actual.flatMap(({name,names})=>names ?? (name ? [name] : [])).map(name=>[nameKey(name),name]));
+  return [...written].flatMap(([key,name])=>wanted.has(key) ? [] : [name]);
+}
+
 /** Plans and recorded history by linked contact or mailbox. Read only. */
-export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:boolean, now = new Date()):Promise<SwitchOnPlan> {
+export const readSwitchOnPlan = async (...args:Parameters<typeof readComparison>) => (await readComparison(...args)).plan;
+
+/** The plan, and the evidence behind each send, which stays out of every answer. */
+export async function readComparison(db:D1Database, raw:unknown, senderReady:boolean, now = new Date()):Promise<{plan:SwitchOnPlan;evidence:Map<ActualSend,LoggedEntry>}> {
   const {emails,period} = parsed(planScope,raw), logs = await new SwitchOnRepository(db).logs(), asOf = now.toISOString();
   if (period && period.to>asOf) throw new RecordError(400,`The period must already have ended. It is now ${asOf}.`);
   const all = async <T>(sql:string, ...values:unknown[]) => (await db.prepare(sql).bind(...values).all<T>()).results;
   // In a period, everyone the logs or the plan reach. A loaded send stays with the contact who has since changed address.
-  const inPeriod = period && (await all<{email:string}>(`SELECT COALESCE(c.email_key,s.email_key) AS email FROM outside_sends s LEFT JOIN contacts c ON c.id=s.contact_id WHERE s.sent_at>=?1 AND s.sent_at<?2
-    UNION SELECT email FROM (${plannedSql}) WHERE send_at>=?1 AND send_at<?2 AND email IS NOT NULL`,period.from,period.to)).map(row=>row.email);
+  const inPeriod = period && (await all<{email:string}>(`SELECT COALESCE(c.email_key,s.email_key) AS email FROM outside_sends s LEFT JOIN contacts c ON c.id=s.contact_id
+      WHERE s.sent_at<?2 AND (s.sent_at>=?1 OR (s.day_only=1 AND s.sent_at>?3))
+    UNION SELECT email FROM (${plannedSql}) WHERE send_at>=?1 AND send_at<?2 AND email IS NOT NULL`,period.from,period.to,new Date(Date.parse(period.from)-86_400_000).toISOString())).map(row=>row.email);
   const asked = emails?.map(email=>contactEmailKey(email)!) ?? inPeriod ?? null, only = asked ? JSON.stringify(asked) : null;
   const filter = 'WHERE (?1 IS NULL OR email IN(SELECT value FROM json_each(?1)))';
   const [planned,total,notes] = await Promise.all([
@@ -68,7 +80,7 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
       entry = {key,email:contact?.email_key ?? email,name:contact?.name ?? null,company:contact?.company ?? null,contactId:contact?.id ?? null,
         identity:contact ? 'contact' : 'mailbox',
         standing:'unknown',blocked:contact?.contactability==='do_not_contact' ? 'Marked do not contact' : null,
-        blockedSince:null,customerSince:customers.get(contact?.id ?? '') ?? null,planned:[],actual:[],replies:[],mayAskToStop:[]};
+        blockedSince:null,customerSince:customers.get(contact?.id ?? '') ?? null,planned:[],actual:[],replies:[],replied:false,sentOutside:{known:0,possible:0,unresolved:false},notPlanned:[],mayAskToStop:[],fileRows:[]};
       people.set(key,entry);
     }
     return entry;
@@ -85,7 +97,8 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
   const linked = "JOIN signal_links l ON l.signal_id=s.id AND l.record_type='contact' WHERE l.record_id IN(SELECT value FROM json_each(?))";
   const imported = "FROM timeline_entries t JOIN timeline_entry_records l ON l.timeline_entry_id=t.id AND l.record_type='contact' WHERE t.kind='import.email' AND l.record_id IN(SELECT value FROM json_each(?))";
   const [logged,orbit,mailbox,oldCrm,byHand,replies] = await Promise.all([
-    all<LoggedRow>(`SELECT s.id,s.contact_id,s.email_key AS email,s.name,s.sent_at AS at,s.day_only,s.subject,s.body,s.step,s.campaign,s.status,l.name AS log,s.log_id,s.fingerprint
+    all<LoggedRow>(`SELECT s.id,s.contact_id,s.email_key AS email,s.name,s.sent_at AS at,s.day_only,s.subject,s.body,s.step,s.campaign,s.status,l.name AS log,s.log_id,s.fingerprint,
+        json_extract(l.reading_json,'$.timezone') AS zone,json_extract(l.reading_json,'$.columns.time') AS time_column
       FROM outside_sends s JOIN outside_send_logs l ON l.id=s.log_id WHERE s.email_key IN(SELECT value FROM json_each(?1)) OR s.contact_id IN(SELECT value FROM json_each(?2)) ORDER BY l.loaded_at,l.id,s.row_number,s.id`,keys,ids),
     all<SentRow>(stores.map(([,messages])=>`SELECT m.id,m.contact_id,lower(trim(m.recipient_email)) AS email,COALESCE(m.first_attempt_at,m.approved_at) AS at,m.subject,m.body,m.state AS status
       FROM ${messages} m WHERE m.state IN('queued','reconciling','accepted','delivered','bounced','delivery-unknown')
@@ -110,24 +123,32 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
       logsFor.set(entry,rows);
     }
   }
-  for (const [entry,rows] of logsFor) entry.actual = logHistory(rows);
+  const evidence = new Map<ActualSend,LoggedEntry>();
+  for (const [entry,rows] of logsFor) for (const logged of loggedHistory(rows)) { entry.actual.push(logged.send); evidence.set(logged.send,logged); }
   for (const [source,rows] of [['mailbox',mailbox],['old_crm',oldCrm],['by_hand',byHand],['orbit',orbit]] as const) for (const row of rows) {
     const entry = person(row.email ?? '',row.contact_id);
     const at = row.at ? new Date(row.at).toISOString() : null;
     // A script that sends through a connected mailbox, or that the old CRM recorded, appears in both the log and there. Show it once.
     if ((source==='mailbox' || source==='old_crm') && entry.actual.some(send=>send.source==='log' && send.subject===row.subject && send.at && at && Math.abs(Date.parse(send.at)-Date.parse(at))<600_000)) continue;
-    entry.actual.push({source,id:row.id,at,dayOnly:false,name:null,subject:row.subject,body:row.body,step:null,campaign:null,status:row.status,log:null});
+    const send:ActualSend = {source,id:row.id,at,dayOnly:false,name:null,subject:row.subject,body:row.body,step:null,campaign:null,status:row.status,log:null};
+    entry.actual.push(send);
+    if (source!=='orbit') evidence.set(send,recordedEntry(send));
   }
   for (const reply of replies) people.get(reply.contact_id)?.replies.push(new Date(reply.at).toISOString());
 
-  const marks = await stopMarks(db), stopped = await activeSuppressionTokens(db,true), match = stopped.size ? await privacyMatcher(db,[]) : null;
+  const marks = await fileMarks(db,logs), stopped = await activeSuppressionTokens(db,true), match = stopped.size ? await privacyMatcher(db,[]) : null;
   const result = [...people.values()];
   for (const entry of result) {
     // Compare the original labels, even where repeated exports describe one send.
-    entry.mayAskToStop = marks.get(entry.key) ?? [];
+    entry.mayAskToStop = marks.asks.get(entry.key) ?? [];
+    entry.fileRows = marks.rows.get(entry.key) ?? [];
+    entry.replied = entry.replies.length>0 || entry.actual.some(send=>send.source==='log' && saysReplied(send.status ?? ''));
+    const outside = knownSends(entry.actual,evidence);
+    entry.sentOutside = {known:outside.known,possible:outside.sends.length-outside.known,unresolved:outside.unresolved};
     const names = [entry.name,...entry.planned.map(send=>send.name),...(logsFor.get(entry) ?? []).map(row=>row.name)];
     if (new Set(names.flatMap(name=>name ? [nameKey(name)] : [])).size>1) {
       entry.identity = 'ambiguous';
+      if (entry.planned.length) entry.notPlanned = notNamed(entry);
       entry.name = null;
     } else if (entry.planned.every(send=>send.name) && entry.actual.every(send=>send.name)) entry.name ??= entry.planned[0]?.name ?? null;
     entry.actual.sort((a,b)=>(a.at ?? '').localeCompare(b.at ?? ''));
@@ -142,10 +163,11 @@ export async function readSwitchOnPlan(db:D1Database, raw:unknown, senderReady:b
   const standing = (value:PlannedPerson['standing']) => result.filter(entry=>entry.standing===value).length;
   const logOnly = await db.prepare(`SELECT count(DISTINCT email_key) AS n FROM outside_sends WHERE email_key NOT IN(SELECT value FROM json_each(?1))
     AND (contact_id IS NULL OR contact_id NOT IN(SELECT value FROM json_each(?2))) AND email_key NOT IN(SELECT email FROM (${plannedSql}) WHERE email IS NOT NULL)`).bind(keys,ids).first<number>('n');
-  return {
+  const plan:SwitchOnPlan = {
     asOf,senderReady,logs,people:result,coverage,oldTool:await readOldTool(db,now),
     counts:{people:result.length,sends:total ?? 0,shown:planned.length,contacted:standing('contacted'),unknown:standing('unknown'),notInLog:standing('not_in_log'),
-      blocked:result.filter(entry=>entry.blocked).length,logOnly:logOnly ?? 0},
+      blocked:result.filter(entry=>entry.blocked).length,replied:result.filter(entry=>entry.replied).length,logOnly:logOnly ?? 0},
     notes:notes ? {summary:notes.summary,needs:JSON.parse(notes.needs_json) as string[],by:notes.noted_by,at:notes.noted_at} : null,
   };
+  return {plan,evidence};
 }

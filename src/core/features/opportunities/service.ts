@@ -49,6 +49,8 @@ export class OpportunitiesService {
       queueType ? this.repository.findQueueSignal(id, queueType) : null
     ]);
 
+    const payments = await this.signals.listPaymentNotes(signals);
+    const noted = <T extends {id: string}>(entry: T) => payments.has(entry.id) ? {...entry, paymentNote: payments.get(entry.id)!} : entry;
     const citedSignalId = queueType ? queueSignal?.signal_id
       : !recommendation && opportunity.queueState === "none" ? null
       : [...contributions].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0]?.signalId;
@@ -60,7 +62,7 @@ export class OpportunitiesService {
       nextActionSignalId,
       ...(start?.success ? { nextActionMeetingStart: start.data } : {}),
       contacts,
-      signals,
+      signals: signals.map(noted),
       evaluation: evaluation
         ? {
             id: evaluation.id,
@@ -74,7 +76,7 @@ export class OpportunitiesService {
           }
         : null,
       recommendation,
-      timeline: timeline.map((entry) => ({ ...entry, payload: JSON.parse(entry.payloadJson) }))
+      timeline: timeline.map((entry) => noted({ ...entry, payload: JSON.parse(entry.payloadJson) }))
     };
   }
 }

@@ -425,6 +425,17 @@ try {
   await post('same-time', 'received', simultaneous);
   for (const eventId of ['one', 'two']) reports.push((await till({eventId, type: 'payment.refunded', occurredAt: at(222),
     record: {type: 'opportunity', id: simultaneous}, data: {payment: {id: 'same-time', amountMinor: 10634, currency}}})).id);
+  // The same payment reported again and a real second one read differently, on the page's record and at the door, and so does a corrected amount.
+  const told = await sale(), paidIn = (eventId, id, amountMinor, minutes) => till({eventId, type: 'payment.received', occurredAt: at(minutes), record: {type: 'opportunity', id: told}, data: {payment: {id, amountMinor, currency}}});
+  const lines = {};
+  for (const args of [['t1', 'T-1', 12000, 221], ['t2', 'T-1', 12000, 222], ['t3', 'T-2', 12000, 223], ['t4', 'T-1', 16000, 224]]) lines[args[0]] = (await paidIn(...args)).id;
+  const noted = (await call('orbit.records.history', {kind: 'opportunity', id: told, limit: 100})).entries, note = id => noted.find(entry => entry.id === id).payment;
+  assert.ok(['t1', 't2', 't4'].every(id => note(lines[id]).includes('T-1')) && note(lines.t3).includes('T-2'));
+  assert.ok(note(lines.t2).includes('t1') && note(lines.t1).includes('t4') && note(lines.t4).includes('t2'), 'Each names the event it repeats, replaces or gave way to');
+  const toldPage = (await (await request('/api/v1/opportunities/' + told, {method: 'GET', headers: owner})).json()).opportunity, listed = (await call('orbit.signals.list', {opportunity_id: told})).signals;
+  for (const id of Object.values(lines)) assert.deepEqual([toldPage.timeline.find(entry => entry.id === id).paymentNote, toldPage.signals.find(signal => signal.id === id).paymentNote, listed.find(signal => signal.id === id).payment], [note(id), note(id), note(id)]);
+  assert.deepEqual((await sales({opportunity_id: told})).came_in, [{currency, received_minor: 28000, returned_minor: 0, payments: 2, amount_unknown: 0}]);
+
   const checkReconciliation = async () => {
     const all = await sales();
     const read = async id => {

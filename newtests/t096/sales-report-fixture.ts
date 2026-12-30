@@ -85,7 +85,8 @@ export async function seedSalesReport(f:Fixture){
   return author<{id:string;scheduledAt:string}>(path+'/approve',approval);
  };
  const m1=await schedule(owner,d.dune,people.Dune!.contact,'Dune pilot next steps',ownerId),m2=await schedule(riley,d.elm,people.Elm!.contact,'Elm upgrade timing',rileyId),m3=await schedule(owner,d.hazel,people.Hazel!.contact,'Hazel proposal review');
- for(const message of [m1,m2,m3])await new OutreachService(f.db,transport).dispatchDue(new Date(Date.parse(message.scheduledAt)+60000));
+ // Orbit chose this very minute inside the recipient's sending hours. A minute later the hours can be over.
+ for(const message of [m1,m2,m3])await new OutreachService(f.db,transport).dispatchDue(new Date(message.scheduledAt));
  const directDraft=await draft(owner,d.dune,people.Dune!.contact,'Dune pilot recap'),review=await owner<{localTime:string}>(`/api/v1/workbench/drafts/${directDraft}/approval-preview`);
  const direct=await owner<{id:string}>(`/api/v1/workbench/drafts/${directDraft}/approve`,{revision:1,quietHoursConfirmation:review.localTime});
  const sent=async(id:string)=>(await f.db.prepare('SELECT id,state,provider_message_id,message_id FROM outbound_messages WHERE id=?').bind(id).first<{id:string;state:string;provider_message_id:string;message_id:string}>())!;

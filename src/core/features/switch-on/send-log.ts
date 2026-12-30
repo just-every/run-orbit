@@ -18,8 +18,11 @@ export interface LogReading {
   columns:Partial<Record<Field,string>>; guessed:Field[]; ignored:string[];
   /** Rows whose dropped columns may hold a request to stop, for people whom the file does not stop itself. */
   mayAskToStop:NotedStop[];
+  /** Who the reported rows and the rows with stops are about. A row that names nobody is not here. */
+  rowAddresses:RowAddress[];
   dateOrder:DateOrder|'unclear'|null;
 }
+export interface RowAddress {row:number;email:string}
 export type Field = 'recipient'|'copied'|'time'|'clock'|'name'|'subject'|'body'|'step'|'campaign'|'status';
 export class SendLogError extends Error {}
 export const nameKey = (name:string) => name.trim().replace(/\s+/g,' ').toLowerCase();
@@ -123,7 +126,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
   if (!rows.length) {
     const recipient = headers.find(header=>names.recipient.includes(words(header)));
     if (!options.complete || !recipient) throw new SendLogError('This file has column names but no rows. If nothing was sent, load it again with coveredTo as the moment it was exported.');
-    return {rows:0,sends:[],stopped:new Map(),undelivered:new Set(),undeliveredRows:[],replied:[],reports:[],guessed:[],mayAskToStop:[],dateOrder:null,columns:{recipient},ignored:[]};
+    return {rows:0,sends:[],stopped:new Map(),undelivered:new Set(),undeliveredRows:[],replied:[],reports:[],guessed:[],mayAskToStop:[],rowAddresses:[],dateOrder:null,columns:{recipient},ignored:[]};
   }
   if (rows.length>maxLogRows) throw new SendLogError(`This file has ${rows.length} rows. Load up to ${maxLogRows} at a time. Nothing was loaded.`);
 
@@ -192,7 +195,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     for (const column of found) for (const email of people.length ? people : [null]) noted.push({row:row.number,column,email});
   };
   const latest = options.now.getTime()+86_400_000, sends:LoggedSend[] = [], seen = new Map<string,Set<string>>(), kept = new Map<string,LoggedSend>();
-  const stopped = new Map<string,number[]>(), wishes = new Set<string>(), undeliveredRows:number[] = [], replied = new Set<string>();
+  const stopped = new Map<string,number[]>(), wishes = new Set<string>(), undeliveredRows:number[] = [], replied = new Set<string>(), listed:RowAddress[] = [];
   for (const row of rows) {
     const written = [value(row,'recipient'),...copies.map(column=>row.cells[column] ?? '')].join(' , ');
     let people = addresses(written);
@@ -209,6 +212,7 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
       people = elsewhere;
     }
     note(row,people);
+    for (const email of people) listed.push({row:row.number,email});
     if (row.cells.length>headers.length && row.cells.slice(headers.length).some(cell=>cell.trim())) report('partial','there are more cells than columns, so check the subject and time',row.number);
     const outcomes = statusColumns.map(column=>(row.cells[column] ?? '').trim()), primary = outcomes[0] ?? '';
     // A stop survives a failed attempt, a duplicate send and even a file with no sends at all.
@@ -238,8 +242,9 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
     for (const email of people) {
       const send:LoggedSend = {row:row.number,email,name:people.length===1 ? text('name') : null,sentAt,dayOnly,subject:text('subject'),body:text('body'),step:text('step'),campaign:text('campaign'),status:status || null};
       // One send, however often it is listed. A row that gives another name, another precision of time or a new outcome stays as evidence of its own.
-      const same = JSON.stringify([sendIdentity(send),dayOnly]), person = send.name ? nameKey(send.name) : '', named = seen.get(same) ?? new Set<string>();
-      if (named.size || seen.has(JSON.stringify([sendIdentity(send),!dayOnly]))) report('repeated',!named.size ? 'the same send is on an earlier row, and only one of them gives a time of day'
+      const same = JSON.stringify([sendIdentity(send),dayOnly]), person = send.name ? nameKey(send.name) : '', named = seen.get(same) ?? new Set<string>(), otherwise = JSON.stringify([sendIdentity(send),!dayOnly]);
+      if (named.size || seen.has(otherwise)) report('repeated',!named.size ? person && seen.get(otherwise)?.size && !seen.get(otherwise)!.has(person) && !seen.get(otherwise)!.has('') ? 'an earlier row may be the same send, but it has another name, and only one of them gives a time of day'
+        : 'the same send is on an earlier row, and only one of them gives a time of day'
         : person && !named.has(person) && !named.has('') ? 'the same send is on an earlier row under another name' : 'the same send is on an earlier row',row.number);
       seen.set(same,named.add(person));
       const key = JSON.stringify([same,person,reportsOutcome(send.status)]), copy = kept.get(key);
@@ -247,8 +252,9 @@ export function readSendLog(source:string, options:{timezone:string;dateOrder?:D
       kept.set(key,send); sends.push(send);
     }
   }
+  const told = new Set([...[...reports.values()].flatMap(item=>item.rows),...[...stopped.values()].flat()]);
   return {
-    rows:rows.length,sends,stopped,undelivered:new Set([...stopped.keys()].filter(email=>!wishes.has(email))),undeliveredRows,replied:[...replied].filter(email=>!stopped.has(email)),reports:[...reports.values()],guessed,dateOrder:times.order,
+    rows:rows.length,sends,rowAddresses:listed.filter(({row})=>told.has(row)),stopped,undelivered:new Set([...stopped.keys()].filter(email=>!wishes.has(email))),undeliveredRows,replied:[...replied].filter(email=>!stopped.has(email)),reports:[...reports.values()],guessed,dateOrder:times.order,
     columns:Object.fromEntries([...[...taken].map(([field,column])=>[field,headers[column]!]),...(copies.length ? [['copied',copies.map(column=>headers[column]!).join(', ')]] : [])]),
     ignored:headers.filter((_,column)=>!used.has(column)),mayAskToStop:noted.filter(({email})=>!email || !wishes.has(email)),
   };

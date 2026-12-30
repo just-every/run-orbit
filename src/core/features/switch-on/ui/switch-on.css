@@ -4,7 +4,7 @@
 .switch-on p { margin: 0; }
 .switch-on-quiet { color: var(--ob-muted); font-size: 14.5px; }
 .switch-on-note { padding-left: 14px; border-left: 3px solid var(--ob-line-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
-.switch-on-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.switch-on-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .switch-on-counts > div { padding: 14px 16px; border: 1px solid var(--ob-line); border-radius: 10px; }
 .switch-on-counts dt { color: var(--ob-muted); font-size: 14.5px; }
 .switch-on-counts dd { margin: 4px 0 0; font-size: 26px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
