@@ -1,6 +1,6 @@
 # Updating and recovering Orbit
 
-**Orbit 0.4.78.** These [checks for loading and sending](#check-stops-and-erased-people) replace earlier blanket warnings. A fresh installation without prior erasures can load lists and decide when to send after respecting stops. An update still requires isolation and reconciliation.
+**Orbit 0.4.79.** These [checks for loading and sending](#check-stops-and-erased-people) replace earlier blanket warnings. A fresh installation without prior erasures can load lists and decide when to send after respecting stops. An update still requires isolation and reconciliation.
 
 ## From the version you have to the newest
 
@@ -17,6 +17,7 @@ Since 0.4.65, in an Orbit linked to a Business, a person signed in through the c
 
 | If you come from a version before | This changes for a company that is already working |
 |---|---|
+| 0.4.79 | No new migration or grant. [Check earlier sends and replies](#check-earlier-send-logs) against originals. Hold marked people and queued drafts. Row addresses can now be stored with the file. |
 | 0.4.78 | No new migration or grant. Each loaded send log now names the columns Orbit did not keep. Files loaded earlier carry no warning about requests to stop in them. [Read the originals](#check-earlier-send-logs), or load the same file again to add the warnings. |
 | 0.4.77 | No new migration or grant. A reply, stop or bounce that 0.4.76 or earlier showed for a person can now be unassigned with a warning. [Settle it against the original files](#check-earlier-send-logs) and undo any follow-up planned on the earlier reading. Leave the files loaded. |
 | 0.4.76 | No new migration or grant. **Payment net** can now show an amount on wins without a booked value. Check it against the original receipts, costs and spend. A reported reply that load order gave to a send can now be unassigned with a warning. [Check it in the original files](#check-earlier-send-logs) and undo any follow-up planned on the earlier reading. Leave the files loaded. |
@@ -177,14 +178,17 @@ From 0.4.61 to 0.4.66 a lasting yes the owner took back could return when an ear
 7. After updating to 0.4.77, look again at every reply, stop or bounce you had put down to a person at a shared address. If a file gave only its date, 0.4.76 could credit whoever had a send recorded at midnight. It now stays with the address when more than one send fits. Files loaded through 0.4.76 may also have merged a reply without a name into a named row with the same time and words. The store cannot separate them, so compare the original file.
 8. After updating to 0.4.78, look at **Not kept** beside every loaded file. A notes, comments or reason column can hold a request to stop that no status shows. Read it in the original file for every person you mean to write to. For a file loaded earlier, choosing the same file again under **Export from your old tool** offers **Add what is missing**. That keeps every stored send and stop. The warnings catch plain wording only, so read the column even where there is none.
 
+9. After updating to 0.4.79, check every possible copy and every reply against the originals. Hold marked people and queued drafts. Never continue another tool’s sequence. Older files lack row addresses. Only after screening for erasures, choose the same original with the same settings and use **Add what is missing** to add them. Never replay mail.
+
 ### Going back
 
 **Keep the current store intact.** If validation fails or the version or outcome is uncertain, stay isolated. Preserve the installation for the maintainer. Do not swap Workers manually, undo migrations, reset live data, replay decisions or restore a pre-erasure copy.
 
-If the owner requires a source return from 0.4.78, isolate and drain first. Account for in-flight work and take another private copy. Use only the **original signed 0.4.77 with its own source lock**, paused for inspection under enforced read-only access on the **same isolated current store**. Never re-sign it. Keep the original 0108 bindings, 0116 after 0115, all earlier migrations, history, decisions, revocations, stops, erasures, holds and refusal facts intact. Keep old writers, including the old Worker, stopped. Do not run old setup or client commands. Leave timers, agents, **Process due runs**, imports, decisions and retries paused. Reads can write. If writes cannot be excluded, do not go back.
+If the owner requires a source return from 0.4.79, isolate and drain first. Account for in-flight work and take another private copy. Use only the **original signed 0.4.78 with its own source lock**, paused for inspection under enforced read-only access on the **same isolated current store**. Never re-sign it. Keep the original 0108 bindings, 0116 after 0115, all earlier migrations, history, decisions, revocations, stops, erasures, holds and refusal facts intact. Keep old writers, including the old Worker, stopped. Do not run old setup or client commands. Leave timers, agents, **Process due runs**, imports, decisions and retries paused. Reads can write. If writes cannot be excluded, do not go back.
 
-- In 0.4.77 the page does not name the columns a loaded file dropped, and nobody is marked when one may hold a request to stop. A request for approval does not say so either. Write down the marked rows first, and keep those people on hold. The stored warnings are kept.
-- Do not step back again. In 0.4.76 a reported reply that gives only a date can be credited to a person the file does not name, without a warning. Use the original files. Keep those addresses on hold. Every stop still applies.
+- In 0.4.78 a single email can count twice, the badge omits replies and payment references disappear. Never write or erase there. Agents with file access can see stored row addresses, and erasure there would leave them behind.
+- Do not step back again. In 0.4.77 the page does not name the columns a loaded file dropped, and nobody is marked when one may hold a request to stop. A request for approval does not say so either. Write down the marked rows first, and keep those people on hold. The stored warnings are kept.
+- In 0.4.76 a reported reply that gives only a date can be credited to a person the file does not name, without a warning. Use the original files. Keep those addresses on hold. Every stop still applies.
 - In 0.4.75 payment net is unknown on any win without a booked value. Work it out from the original receipts, refunds, job costs and spend. Load order can give a reported reply to the wrong send without a warning, and one send kept under two names can show as two entries. Use the original files. Keep those addresses on hold.
 - In 0.4.74 a batch can report seven proposals saved when only six survive. One name can hide another and a comparison can omit a send. Match original intentions, revisions and log entries outside that comparison. Keep the mailbox on hold and check every sender’s queue separately. If writes cannot be excluded, stay stopped for a forward fix.
 - In 0.4.73 **No recorded source** and its weeks omit retained receipts. The missing amount is unknown. Compare the won deal IDs with a fresh unfiltered `orbit.sales.list` on the isolated current store under enforced read-only access. If a safe read is impossible, stay stopped for a forward fix. Keep the original 0108 bindings and all history.

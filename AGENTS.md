@@ -149,7 +149,7 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 ## Work on Orbit
 
-Orbit 0.4.78 uses the checks below in place of earlier blanket warnings.
+Orbit 0.4.79 uses the checks below in place of earlier blanket warnings.
 These take precedence over generic setup, scheduled work and restore examples.
 Keep `RER_OPEN` private. Local dev also runs a timer.
 
@@ -219,10 +219,12 @@ Keep `RER_OPEN` private. Local dev also runs a timer.
   absence is no clearance. Files loaded before 0.4.78 were never checked.
 - Orbit does not continue a sequence another tool began. Never put forward
   on your own anyone that tool wrote to.
-- [Return only to original signed 0.4.77](MIGRATION-RECOVERY.md#going-back)
+- Hold queued drafts too. Check earlier replies and possible copies against
+  the original files and every sender’s queue. A warning cannot stop delivery.
+- [Return only to original signed 0.4.78](MIGRATION-RECOVERY.md#going-back)
   with its own lock, paused on the same isolated current store under enforced
-  read-only access. It shows no warning for a request to stop in a dropped
-  column. Write down the marked rows first. Keep
+  read-only access for inspection only. Never write or erase there. Erasing
+  someone there leaves addresses beside file rows visible to file readers. Keep
   0108, 0116, all history, decisions, erasures, stops and holds. No old setup,
   key commands, writers, replay, further downgrade or restore of older data.
 

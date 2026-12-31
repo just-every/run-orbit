@@ -1,6 +1,24 @@
-# Orbit 0.4.78
+# Orbit 0.4.79
 
-30 December 2026 · Previous version 0.4.77
+31 December 2026 · Previous version 0.4.78
+
+## Earlier emails and payment reports
+
+**Hold marked people and their queued drafts.** Open Settings › Mail › Before you switch on. Check every overlap, shared address and possible request to stop against the original files and every sender’s queue. Read replies and dropped columns even where there is no warning. A warning alone blocks nothing. Already approved mail can still go, so discard affected drafts before sending resumes. Record confirmed refusals as **Do not contact**. Never continue a sequence another tool began.
+
+**One email in two files?** One export lists Bea’s email at midnight and another at 14:20 on the same day. Orbit used to count two. Now it shows **1 earlier email known, 1 more possible** and marks both entries **Possible overlap with other reports**. Period comparisons also separate what the files prove from what might be a copy. Different names, steps or hours across files alone prove little. Check the originals before counting another send.
+
+**The count depends on the files.** A wrong address or a reply time labelled as a send time can mislead. Two emails alike in every kept field can still count as one, so even the possible count can fall short. Pending requests for approval keep their wording and counts. Updating alone leaves them valid, and they can still count a possible copy twice.
+
+**Who replied?** A later file or linked mail can put **This mailbox replied** first and change the **Replied** count. A reply, stop or bounce that fits several sends stays with the mailbox and adds no email. Check who answered. If only one person at a shared address has a plan, Orbit names those still without one.
+
+**How long ago?** Orbit now counts six and a half days as six full days on the workspace clock, including across clock changes. A send known only by date says **by date**.
+
+**Which address is on that row?** Where available, the address now appears beside rows that hold someone or could not be read in full. For older files, read the originals again. Screen out erased people and related records before any preview or load. Where safe, choose the same file with the same settings and press **Add what is missing**. This adds missing details without doubling sends or changing stops. It cannot recover distinctions lost in earlier imports.
+
+**A second payment or a second report?** In Activity and Recorded details, check the payment reference and event from the connected tool. A repeated report points to the earlier event and counts once. A correction names the amount and event it replaced. Totals are unchanged. Match receipts and refunds with the issuer. A deal estimate of exactly zero still looks missing because both are stored as zero.
+
+**For agents**, check `replied`, `notPlanned`, `fileRows` and `sentOutside` in `orbit.switch_on.read`. Read `known`, `possible` and `unresolved` separately. In `orbit.switch_on.propose`, `sentBefore` now counts known outside sends plus Orbit’s own. Keep `mayAskToStop` on hold. In `orbit.stops.read`, `send_log_holds` lists local holds from files, separate from the company’s shared list. Check `payment` in `orbit.records.history`, `orbit.signals.list` and `orbit.signals.read`.
 
 ## Requests to stop in columns Orbit did not keep
 
@@ -10,7 +28,7 @@
 
 **No warning is no clearance to send.** Orbit recognises plain requests in English and some in German and Spanish. It misses hints such as “not interested”, misspellings and other languages, and it can warn about an innocent note. Read every column it did not keep yourself.
 
-**Files loaded before 0.4.78** show their dropped columns at once but carry no warning, because Orbit never kept the words. Read the original file. You can also choose the same file again and press **Add the warnings**. That doubles no send and changes no stop.
+**Files loaded before 0.4.78** show their dropped columns at once but carry no warning, because Orbit never kept the words. Read the original file. You can also choose the same file again and press **Add what is missing**. That doubles no send and changes no stop.
 
 **A sequence your old tool began stays there.** Orbit does not continue it. Finish it in the old tool and start Orbit with people that tool never wrote to. This was already so, and the page and the agent guide now say it.
 
@@ -28,7 +46,7 @@
 
 **No warning is no clearance to send.** It means only that the loaded files leave one reading. Settle every overlap and every differing name against the original files, and check the queue in each outside sender, before anyone writes to that address. Keep shared and uncertain addresses on hold until then.
 
-**For agents**, an unassigned report in `orbit.switch_on.read` carries `possibleOverlap: true` and its own `status`. Count it as one reported reply at the mailbox with the recipient unknown. It is not a reply from either person and not proof of a further send. `sentBefore` includes it. Names stay on the owner’s page. Never pick a send or a name yourself.
+**For agents**, an unassigned report in `orbit.switch_on.read` carries `possibleOverlap: true` and its own `status`. Count it as one reported reply at the mailbox with the recipient unknown. It is not a reply from either person and not proof of a further send. `sentBefore` excludes it. Names stay on the owner’s page. Never pick a send or a name yourself.
 
 ## Payment net without a booked estimate
 
@@ -113,7 +131,7 @@ Under isolation, [compare the books with the owner](MIGRATION-RECOVERY.md#check-
 
 With `more: true`, deals or older evidence can be missing. Check the full issuer records. Use `since` only to find recent events. Never add successive totals. A correction or assignment can show the same receipt at its full amount again. A review linking an older event can be missing.
 
-| What you find | How to read it on 0.4.78 |
+| What you find | How to read it on 0.4.79 |
 | --- | --- |
 | An address, signed offer, matching price, contact review or only open deal | Activity can show the match. Without a specific assignment the money appears in `unassigned`. It counts once in `came_in` for the business and on no deal. |
 | The issuer named a deal for that payment ID, or a reviewer selected that receipt and deal | That deal gets the credit. A linked refund for the same issuer and receipt follows it, even if the refund arrived first. Earlier Activity stays in place. |
@@ -136,7 +154,7 @@ The history checks from 0.4.69 still apply. After a merge and erasure you can se
 
 ## Upgrade and recovery
 
-There is no new migration since 0.4.77. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` from 0.4.73 after 0115 and before any updated request or cleanup. No new grant, setting, binding or dependency. Keep rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. The agent door comes from [Base 2b469d4b](https://github.com/runeditrun/base/commit/2b469d4bf9e96730eee0e341d27b7e33b9e53608), an untagged source revision with Orbit’s recorded adaptations.
+There is no new migration since 0.4.78. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` from 0.4.73 after 0115 and before any updated request or cleanup. No new grant, setting, binding or dependency. Keep rer 0.2.282, Node 22.20.0 and pnpm 10.12.4. The agent door comes from [Base 2b469d4b](https://github.com/runeditrun/base/commit/2b469d4bf9e96730eee0e341d27b7e33b9e53608), an untagged source revision with Orbit’s recorded adaptations.
 
 1. Follow [the update table](MIGRATION-RECOVERY.md#from-the-version-you-have-to-the-newest). Agree on the outage with the owner. [Isolate the installation](#recovery) before switching. Record the commit and source lock, take a fresh private copy while stopped and rehearse separately. For hosted Orbit [record a restore point and ask the owner for a lasting copy](MIGRATION-RECOVERY.md#back-up-the-deployed-database).
 2. Keep old writers stopped. Verify 0116, waiting requests, refusals and erasures. Use one updated writer on the **current store** for the [history check](MIGRATION-RECOVERY.md#check-workflow-history). Keep the minute timer, other schedules, agents, **Process due runs**, approvals, imports and retries paused through reconciliation. A first read can change stored history. Never use Process, Resume, Undo or an approval to find out what happened.
@@ -238,11 +256,13 @@ The moves were tried with invented companies and the documented export shapes, n
 
 A code change cannot restore erased evidence or removed tasks, reopen approvals or undo completed actions. Never replay, resend, clear a stop or reverse migrations. Leave imports and send logs in place.
 
-If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.77 with its own source lock on the same isolated current store** under enforced read-only access for inspection only. Preserve the 0108 bindings, 0116, all history, decisions, erasures, stops and every hold. Never re-sign 0.4.77. Reads can write. Stay stopped if writes cannot be excluded.
+If the owner requires a [paused source return](MIGRATION-RECOVERY.md#going-back), isolate and drain first, then take a fresh private copy. Use only the **original signed 0.4.78 with its own source lock on the same isolated current store** under enforced read-only access for inspection only. Preserve the 0108 bindings, 0116, all history, decisions, erasures, stops and every hold. Never re-sign 0.4.78. Reads can write. Stay stopped if writes cannot be excluded.
 
-In 0.4.77 nothing on the owner’s page names the columns a loaded file dropped or warns of a request to stop in them. Write down the marked rows first, keep those people on hold and read the original files.
+In 0.4.78 a single email can count twice, the badge omits replies and payment references disappear. Never write or erase there. Agents with file access can see stored row addresses, and erasure there would leave them behind.
 
-Do not step back to 0.4.76. In 0.4.76 a reply, stop or bounce that gives a date and no time can be credited to a person the file does not name, without a warning. A stop still holds the address. Read the original logs instead and keep those addresses on hold.
+Do not step back further. In 0.4.77 nothing on the owner’s page names the columns a loaded file dropped or warns of a request to stop in them. Write down the marked rows first, keep those people on hold and read the original files.
+
+In 0.4.76 a reply, stop or bounce that gives a date and no time can be credited to a person the file does not name, without a warning. A stop still holds the address. Read the original logs instead and keep those addresses on hold.
 
 In 0.4.75 payment net is unknown on any win without a booked value, and the order in which files were loaded can give a reported reply to the wrong send without a warning. Read the original receipts, costs, spend and logs instead. A send kept under two names can show there as two entries.
 

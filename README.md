@@ -2,7 +2,9 @@
 
 Orbit is the Sales edition for account selling guided by customer evidence. Its interface keeps stage, owner, score, queue and message state separate. Customer outreach follows the company’s policy and the permission for that customer and channel.
 
-## Start with Orbit 0.4.78
+## Start with Orbit 0.4.79
+
+**Hold marked people and queued drafts.** In Settings › Mail › Before you switch on, [check overlapping emails and replies](RELEASE.md#earlier-emails-and-payment-reports) against the originals and every sender’s queue. An approved draft can still go. Never continue a sequence another tool began.
 
 **No estimate on a won deal?** In Reports → Lead sources, choose **Compare payments**. [Payment net](RELEASE.md#payment-net-without-a-booked-estimate) now shows what is left from known receipts, job costs and spend.
 

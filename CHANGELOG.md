@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.79 — 2026-12-31
+
+**Hold marked people and their queued drafts.** Open Settings › Mail › Before you switch on. Check every overlap, shared address and possible request to stop against the original files and every sender’s queue. Read replies and dropped columns even where there is no warning. A warning alone blocks nothing. Already approved mail can still go, so discard affected drafts before sending resumes. Record confirmed refusals as **Do not contact**. Never continue a sequence another tool began.
+
+**One email in two files?** One export lists Bea’s email at midnight and another at 14:20 on the same day. Orbit used to count two. Now it shows **1 earlier email known, 1 more possible** and marks both entries **Possible overlap with other reports**. Period comparisons also separate what the files prove from what might be a copy. Different names, steps or hours across files alone prove little. Check the originals before counting another send.
+
+**The count depends on the files.** A wrong address or a reply time labelled as a send time can mislead. Two emails alike in every kept field can still count as one, so even the possible count can fall short. Pending requests for approval keep their wording and counts. Updating alone leaves them valid, and they can still count a possible copy twice.
+
+**Who replied?** A later file or linked mail can put **This mailbox replied** first and change the **Replied** count. A reply, stop or bounce that fits several sends stays with the mailbox and adds no email. Check who answered. If only one person at a shared address has a plan, Orbit names those still without one.
+
+**How long ago?** Orbit now counts six and a half days as six full days on the workspace clock, including across clock changes. A send known only by date says **by date**.
+
+**Which address is on that row?** Where available, the address now appears beside rows that hold someone or could not be read in full. For older files, read the originals again. Screen out erased people and related records before any preview or load. Where safe, choose the same file with the same settings and press **Add what is missing**. This adds missing details without doubling sends or changing stops. It cannot recover distinctions lost in earlier imports.
+
+**A second payment or a second report?** In Activity and Recorded details, check the payment reference and event from the connected tool. A repeated report points to the earlier event and counts once. A correction names the amount and event it replaced. Totals are unchanged. Match receipts and refunds with the issuer. A deal estimate of exactly zero still looks missing because both are stored as zero.
+
+**For agents**, check `replied`, `notPlanned`, `fileRows` and `sentOutside` in `orbit.switch_on.read`. Read `known`, `possible` and `unresolved` separately. In `orbit.switch_on.propose`, `sentBefore` now counts known outside sends plus Orbit’s own. Keep `mayAskToStop` on hold. In `orbit.stops.read`, `send_log_holds` lists local holds from files, separate from the company’s shared list. Check `payment` in `orbit.records.history`, `orbit.signals.list` and `orbit.signals.read`.
+
+**Upgrade from 0.4.78.** No new migration, grant or dependency. Isolate and drain writers, agents, timers, decisions, imports and sending. Reconcile in-flight effects. Keep a private copy of the stopped installation, current store, history and lock. For hosted D1 record a restore point, serving Worker and bindings and arrange a lasting copy with the owner. Preserve the original 0108 bindings. Verify `0116_orbit_draft_requests.sql` after 0115 before any updated request or cleanup. Keep decisions, erasures, refusals, stops and holds. No rollout.
+
+**Return only for owner-directed inspection.** Use original signed 0.4.78 with its own source lock, paused under enforced read-only access on the same isolated current store. Its counts can include one email twice, the badge omits replies and payment references disappear. An agent allowed to read the file list can see stored row addresses there. **Never erase anyone or write there.** Erasure in 0.4.78 would leave those addresses behind. Preserve all history and migrations. No old writers, setup, key commands, replay, further downgrade or restoration of older data. If uncertain, stay stopped for a forward fix. See RELEASE.md and MIGRATION-RECOVERY.md at this tag.
+
 ## 0.4.78 — 2026-12-30
 
 **Did somebody ask you to stop, in your own notes?** Open Settings › Mail › Before you switch on. Say your send log has a Notes column and Juno’s row says “rang: please stop emailing me”. Orbit does not keep that column, and 0.4.77 stopped mentioning it once the file was loaded. Now the page says **Not kept: Notes** beside the file for as long as it is loaded. If a dropped column may hold a request to stop, the preview gives the row, the address and the column, and Juno’s entry says **May ask us to stop, in Notes**. The same line appears where you approve an email to Juno. A row your old tool skipped or could not send is checked too.
